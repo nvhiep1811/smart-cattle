@@ -20,3 +20,6 @@ export * from './PhotoStack';
 export * from './FooterBar';
 export * from './ConfidenceRing';
 export * from './Pulse';
+export * from './ValueRows';
+export * from './RunHeader';
+export * from './SwipeSteps';

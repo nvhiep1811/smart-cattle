@@ -215,9 +215,7 @@ export function SelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
           onChangeText={setNote}
           maxLength={500}
           multiline
-          placeholder={
-            code ? 'Ví dụ: rửa vết xước ở chân sau' : 'Ví dụ: máng bẩn, đã cọ rồi thay nước'
-          }
+          placeholder="Nhập ghi chú"
         />
       </ScrollView>
       <FooterBar

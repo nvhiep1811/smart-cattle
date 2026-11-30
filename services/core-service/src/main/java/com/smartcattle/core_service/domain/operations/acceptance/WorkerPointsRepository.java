@@ -121,24 +121,42 @@ class WorkerPointsRepository {
                 """, (r, n) -> new UUID[] {r.getObject(1, UUID.class), r.getObject(2, UUID.class)}, now, limit);
     }
 
+    /**
+     * The one late rule (spec 2026-11-29-trang-thai-viec-design): work with someone on it, past its end (the redo deadline
+     * of work sent back) at the moment judged, not reported as impossible, not excused, not done on one's own, not a sale
+     * weighing, and no late line yet. The scan, a late hand-in and a lot handover all ask it.
+     */
+    private static final String LATE = """
+            SELECT t.farm_id, t.id, t.assigned_membership_id,
+                   (t.priority='URGENT' OR EXISTS (SELECT 1 FROM reading_rechecks r WHERE r.farm_id=t.farm_id AND r.work_task_id=t.id)),
+                   COALESCE(s.redo_due_at, t.due_at)::date
+            FROM work_tasks t
+            LEFT JOIN work_task_specs s ON s.farm_id=t.farm_id AND s.work_task_id=t.id
+            WHERE t.assigned_membership_id IS NOT NULL
+              AND COALESCE(s.redo_due_at, t.due_at) < ?
+              AND s.blocked_at IS NULL AND s.late_excused_at IS NULL
+              AND t.created_at >= (SELECT installed_on FROM flyway_schema_history WHERE version='170')
+              AND NOT EXISTS (SELECT 1 FROM work_task_review_events e WHERE e.farm_id=t.farm_id AND e.work_task_id=t.id
+                              AND e.event='SELF_REPORT')
+              AND NOT EXISTS (SELECT 1 FROM worker_points p WHERE p.work_task_id=t.id AND p.kind IN ('LATE_URGENT','LATE_NORMAL'))
+              AND NOT EXISTS (SELECT 1 FROM sale_plans sp WHERE sp.farm_id=t.farm_id AND sp.weigh_task_id=t.id)
+            """;
+
+    private static Late late(java.sql.ResultSet r) throws java.sql.SQLException {
+        return new Late(r.getObject(1, UUID.class), r.getObject(2, UUID.class), r.getObject(3, UUID.class), r.getBoolean(4),
+                r.getObject(5, LocalDate.class));
+    }
+
+    /** The scan: open work (not handed in) late now, the most overdue first. */
     List<Late> late(LocalDateTime now, int limit) {
-        return jdbc.query("""
-                SELECT t.farm_id, t.id, t.assigned_membership_id,
-                       (t.priority='URGENT' OR EXISTS (SELECT 1 FROM reading_rechecks r WHERE r.farm_id=t.farm_id AND r.work_task_id=t.id)),
-                       COALESCE(s.redo_due_at, t.due_at)::date
-                FROM work_tasks t
-                LEFT JOIN work_task_specs s ON s.farm_id=t.farm_id AND s.work_task_id=t.id
-                WHERE t.status IN ('PLANNED','IN_PROGRESS') AND t.assigned_membership_id IS NOT NULL
-                  AND COALESCE(s.redo_due_at, t.due_at) < ?
-                  AND COALESCE(s.review_state,'OPEN') NOT IN ('SUBMITTED','ACCEPTED')
-                  AND s.blocked_at IS NULL AND s.late_excused_at IS NULL
-                  AND t.created_at >= (SELECT installed_on FROM flyway_schema_history WHERE version='170')
-                  AND NOT EXISTS (SELECT 1 FROM work_task_review_events e WHERE e.farm_id=t.farm_id AND e.work_task_id=t.id
-                                  AND e.event='SELF_REPORT')
-                  AND NOT EXISTS (SELECT 1 FROM worker_points p WHERE p.work_task_id=t.id AND p.kind IN ('LATE_URGENT','LATE_NORMAL'))
-                  AND NOT EXISTS (SELECT 1 FROM sale_plans sp WHERE sp.farm_id=t.farm_id AND sp.weigh_task_id=t.id)
+        return jdbc.query(LATE + """
+                  AND t.status IN ('PLANNED','IN_PROGRESS') AND COALESCE(s.review_state,'OPEN') NOT IN ('SUBMITTED','ACCEPTED')
                 ORDER BY COALESCE(s.redo_due_at, t.due_at) LIMIT ?
-                """, (r, n) -> new Late(r.getObject(1, UUID.class), r.getObject(2, UUID.class), r.getObject(3, UUID.class),
-                r.getBoolean(4), r.getObject(5, LocalDate.class)), now, limit);
+                """, (r, n) -> late(r), now, limit);
+    }
+
+    /** One task judged at a moment (handed in, or handed over): late then, and not charged yet. */
+    Optional<Late> lateAt(UUID farm, UUID task, LocalDateTime at) {
+        return jdbc.query(LATE + " AND t.farm_id=? AND t.id=?", (r, n) -> late(r), at, farm, task).stream().findFirst();
     }
 }

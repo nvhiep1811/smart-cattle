@@ -122,8 +122,8 @@ export function signalWords(
   const seen: string[] = [];
   const rest: string[] = [];
   for (const s of signals) {
-    if (s.key === 'FEVER') temp.push(`Sốt ${comma(s.value)} °C`);
-    else if (s.key === 'WARM') temp.push(`Hơi sốt ${comma(s.value)} °C`);
+    if (s.key === 'FEVER')
+      temp.push(`${Number(s.value) >= 40 ? 'Sốt cao' : 'Sốt'} ${comma(s.value)} °C`);
     else if (s.key === 'SIGN') seen.push(signLabel(s.value));
     else if (s.key === 'OTHER_SIGN') seen.push(...typed);
     else if (s.key === 'AI')

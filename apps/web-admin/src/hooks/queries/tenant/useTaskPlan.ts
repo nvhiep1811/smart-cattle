@@ -1,4 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useCommandKey } from './useBarns';
 import { putStockReceipt, type StockReceiptRequest } from '@/api/tenant/taskAcceptance';
 import {
   assignCatchUps,
@@ -8,7 +10,11 @@ import {
   getTaskTypes,
   handOutPlans,
   listLotKeepers,
+  listRunningLotKeepers,
+  previewLotKeepers,
   setLotKeepers,
+  getTaskPhases,
+  type KeepersRequest,
   listDayWork,
   listTaskSpecs,
   listWorkLinks,
@@ -254,16 +260,44 @@ export const useLotKeepers = (lotId: string | undefined) => {
   });
 };
 
-/** Owner only: new keepers from a date; the lot's plan, the day lists and the people's load refresh. */
+/** Owner only: who keeps each running lot (one worker, one lot). */
+export const useRunningLotKeepers = (enabled = true) => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: ['tenant', 'running-lot-keepers', farmId] as const,
+    queryFn: () => listRunningLotKeepers(farmId),
+    enabled: !!farmId && enabled,
+  });
+};
+
+/** Owner only: what handing the lot to these people would do (nothing written); asked again as the choice changes. */
+export const useKeepersPreview = (lotId: string, body: KeepersRequest | null) => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: ['tenant', 'keepers-preview', farmId, lotId, body] as const,
+    queryFn: () => previewLotKeepers(farmId, lotId, body!),
+    enabled: !!farmId && !!body && body.membershipIds.length > 0,
+    retry: false,
+    staleTime: 0,
+    // Changing a choice keeps the last summary on screen until the new one arrives (no jump while it loads).
+    placeholderData: keepPreviousData,
+  });
+};
+
+/**
+ * Owner only: the lot handover. One idempotency key per body until it succeeds, so a retry (a double click, the network
+ * dropping the answer) is the same handover; then the lot, the day lists and the people's load refresh.
+ */
 export const useSetLotKeepers = (lotId: string) => {
   const farmId = useFarmId();
   const queryClient = useQueryClient();
+  const keyFor = useCommandKey();
   return useMutation({
-    mutationFn: (r: { membershipIds: string[]; fromDate: string }) =>
-      setLotKeepers(farmId, lotId, r.membershipIds, r.fromDate),
+    mutationFn: (body: KeepersRequest) => setLotKeepers(farmId, lotId, body, keyFor(body)),
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: taskPlanKeys.keepers(farmId, lotId) }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'running-lot-keepers', farmId] }),
         queryClient.invalidateQueries({ queryKey: ['tenant', 'plan-day', farmId] }),
         queryClient.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] }),
         queryClient.invalidateQueries({ queryKey: ['tenant', 'workers', farmId] }),
@@ -283,5 +317,21 @@ export const useGiveIntake = () => {
         queryClient.invalidateQueries({ queryKey: ['tenant', 'workers', farmId] }),
         queryClient.invalidateQueries({ queryKey: ['tenant', 'ear-tags', farmId] }),
       ]),
+  });
+};
+
+/**
+ * The server's phase and lateness of these tasks (one meaning for the whole portal and the field app), asked again
+ * every 30 seconds; a task the server does not answer for is left out of the map.
+ */
+export const useTaskPhases = (ids: string[]) => {
+  const farmId = useFarmId();
+  const key = useMemo(() => [...new Set(ids)].sort().slice(0, 200), [ids]);
+  return useQuery({
+    queryKey: ['tenant', 'task-phases', farmId, key.join(',')] as const,
+    queryFn: () => getTaskPhases(farmId, key),
+    enabled: !!farmId && key.length > 0,
+    refetchInterval: 30_000,
+    select: (r) => new Map(r.items.map((i) => [i.taskId, i] as const)),
   });
 };

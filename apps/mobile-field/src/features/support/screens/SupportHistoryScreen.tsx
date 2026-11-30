@@ -53,7 +53,7 @@ export function SupportHistoryScreen() {
           <Search size={u(17)} color={colors.inkMuted} />
           <TextInput
             accessibilityLabel="Tìm theo tiêu đề hoặc mã phiếu"
-            placeholder="Tìm theo tiêu đề hoặc mã phiếu"
+            placeholder="Tìm tiêu đề, mã phiếu"
             placeholderTextColor={colors.faint}
             value={q}
             onChangeText={setQ}

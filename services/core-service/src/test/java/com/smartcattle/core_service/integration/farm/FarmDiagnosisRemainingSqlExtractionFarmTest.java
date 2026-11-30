@@ -248,7 +248,8 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
                         null, null, null, null, null)));
         return new FarmWorkerService(access, guard, new UserAccountProvisioning(users, passwords, new MailboxProofRepository(jdbc), entities), memberships, scopes,
                 new FarmWorkerAuditRepository(jdbc), invitationService(), new SubscriptionWorkerCapacity(usage, features, mock(FarmSubscriptionAccess.class)),
-                profiles, handover, sessions, clock, entities, mock(FarmSubscriptionAccess.class),
+                profiles, handover, mock(com.smartcattle.core_service.domain.farm.spi.WorkerLotHandover.class), sessions, clock, entities,
+                mock(FarmSubscriptionAccess.class),
                 mock(com.smartcattle.core_service.domain.auth.api.AuthWorkerPasswordResets.class));
     }
 

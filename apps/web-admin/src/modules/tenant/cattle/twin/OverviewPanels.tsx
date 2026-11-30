@@ -28,7 +28,7 @@ const SEVERITY = {
     return tr`vừa`;
   },
   get SEVERE() {
-    return tr`nặng`;
+    return tr`khẩn`;
   },
 } as const;
 
@@ -37,7 +37,7 @@ const SEVERITY = {
 const TEMP_MIN = 37;
 const TEMP_MAX = 41;
 const tempWord = (c: number) =>
-  c < 38 ? tr`Thấp` : c <= 39.3 ? tr`Bình thường` : c <= 39.8 ? tr`Hơi cao` : tr`Sốt`;
+  c < 38 ? tr`Thấp` : c < 39.5 ? tr`Bình thường` : c < 40 ? tr`Sốt` : tr`Sốt cao`;
 const tempX = (c: number) =>
   `${Math.min(100, Math.max(0, ((c - TEMP_MIN) / (TEMP_MAX - TEMP_MIN)) * 100))}%`;
 
@@ -56,7 +56,7 @@ export const TemperaturePanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
           <div className="relative mt-2 h-2">
             <div className="absolute inset-0 flex overflow-hidden rounded-full">
               <span className="h-full w-[25%] bg-[#bfdbfe] dark:bg-[#1e3a5f]" />
-              <span className="h-full w-[32.5%] bg-[#99f6e4] dark:bg-[#134e4a]" />
+              <span className="h-full w-[37.5%] bg-[#99f6e4] dark:bg-[#134e4a]" />
               <span className="h-full w-[12.5%] bg-[#fde68a] dark:bg-[#713f12]" />
               <span className="h-full flex-1 bg-[#fecdd3] dark:bg-[#7f1d1d]" />
             </div>
@@ -75,8 +75,12 @@ export const TemperaturePanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
             />
           </div>
           <div className="relative h-4 font-mono text-[10px] text-ink-muted">
-            {[37, 38, 39.3, 41].map((t) => (
-              <span key={t} className="absolute -translate-x-1/2" style={{ left: tempX(t) }}>
+            {[37, 38, 39.5, 41].map((t, idx, arr) => (
+              <span
+                key={t}
+                className={`absolute ${idx === 0 ? 'translate-x-0' : idx === arr.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`}
+                style={{ left: tempX(t) }}
+              >
                 {num(t)}°
               </span>
             ))}
@@ -221,13 +225,13 @@ export const FeedPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
     <TwinPanel icon={Wheat} title={twin.barn ? tr`Khẩu phần · ${twin.barn.name}` : tr`Khẩu phần`}>
       {f ? (
         <>
-          <div className="flex items-end justify-between gap-3">
-            <Reading value={num(f.averageKgPerHead)} unit={tr`kg/con/ngày`} />
-            <span className="flex h-9 items-end gap-[3px]" aria-hidden>
+          <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+            <Reading value={num(f.averageKgPerHead)} unit={tr`kg/con/ngày`} className="min-w-0" />
+            <span className="flex h-9 shrink-0 items-end gap-[3px]" aria-hidden>
               {f.days.map((d) => (
                 <span
                   key={d.date}
-                  className="w-2.5 rounded-sm bg-[var(--c)] opacity-75"
+                  className="w-2 rounded-sm bg-[var(--c)] opacity-75 @[1160px]:w-2.5"
                   style={{ height: `${Math.max(8, (d.kgPerHead / top) * 100)}%` }}
                 />
               ))}
@@ -397,7 +401,7 @@ export const VaccinePanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
                 />
                 <span className="flex-1 truncate text-ink">{v.vaccineName}</span>
                 <span
-                  className={`text-[11px] ${days < 0 ? 'font-bold text-danger' : 'text-ink-muted'}`}
+                  className={`shrink-0 whitespace-nowrap text-[11px] ${days < 0 ? 'font-bold text-danger' : 'text-ink-muted'}`}
                 >
                   <Trans>hạn</Trans> {dayMonth(v.scheduledDate)} ·{' '}
                   {days < 0 ? tr`trễ ${-days} ngày` : tr`còn ${days} ngày`}

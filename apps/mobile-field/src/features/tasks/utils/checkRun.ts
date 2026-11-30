@@ -15,6 +15,13 @@ export const CHECK_KINDS: readonly string[] = ['herdcheck', 'readings', 'bath', 
 export const PHOTO_KINDS: readonly string[] = ['bath', 'hoof'];
 
 /**
+ * Tiêm phòng as the catalogue gives it (the server's TaskTargetService.photoByCow): the vial's label, the batch, then
+ * each cow's photos — two photo steps. A vaccination with evidence of its own stays step by step.
+ */
+export const vaccByCow = (spec: { taskType: string; evidence: readonly { kind: string }[] }) =>
+  spec.taskType === 'vacc' && spec.evidence.filter((e) => e.kind === 'cam').length >= 2;
+
+/**
  * ok: looked over and fine; sent: its readings went (Có dấu hiệu, or its full set); skipped: not found or not done;
  * boarded: a sale's cow whose readings showed nothing, on the truck.
  */

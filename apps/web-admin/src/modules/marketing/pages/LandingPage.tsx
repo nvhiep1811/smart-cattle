@@ -1,35 +1,45 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
+import { appLink, appOrigin } from '@/config/hosts';
 import { useLingui } from '@lingui/react/macro';
 import {
   ArrowRight,
   Menu,
   X,
-  Check,
   Camera,
   Mail,
-  Phone,
-  Sparkles,
   Sun,
   Moon,
   Play,
   FileCheck,
-  Users,
+  Bot,
   WifiOff,
 } from 'lucide-react';
-import { CowHeadIcon } from '../../../components/ui/CowHeadIcon';
 import { LanguageSwitcher } from '../../../components/ui/LanguageSwitcher';
 import { MarketingPricingCarousel } from '../MarketingPricingCarousel';
 
-import heroLightImg from '../../../assets/hero-light-cattle-farmer.jpg';
-import heroDarkImg from '../../../assets/hero-farmer-cattle.jpg';
-import pastureAiScanImg from '../../../assets/pasture-ai-lumpy-normal-scan.jpg';
-import farmerIphoneScanImg from '../../../assets/farmer-iphone-scan-cow.jpg';
+// Fixed public URLs, preloaded by index.html (which also paints them before the app's script runs).
+const heroLightImg = '/hero/farmer-day.webp';
+const heroDarkImg = '/hero/farmer-sunset.webp';
+/** 40 px previews, shown blurred under the photo until it is decoded. */
+const HERO_LQIP_DAY =
+  'data:image/webp;base64,UklGRiYBAABXRUJQVlA4IBoBAADQBgCdASooABYAPu1urlIppiQipWsxMB2JbACsMzRCv42KGiFYhQvcVxKaTDaXuYHoS9LoZDjGInZ5wCod8FAA+mDSYQOlE6Fs6tZN/1XU9iqnhP+AzXL5SKp5Xs++IBkVrb1GIHkcOqOaKFfprEvWFx86sg6B97IXvTDzTle7FGgzMO91231Cw7VDAJLDWTRVZ/dH+48Vd+q9qw2ssCObIdav3n0wCjwiaDBHzvc4ppu6na1ZvwZEs0atADYBvcBtLXwNcq7k+d4BIhhz9D8aVrTUFKO2C1WJHYPmRO6m4P2h3o6uAmLXRWdySByhv660DFdTtLKbWf+wgwvMGkYyD3ehr1/qh4ARqFF0tTlgkepd0rvmndQgAAA=';
+const HERO_LQIP_SUNSET =
+  'data:image/webp;base64,UklGRh4BAABXRUJQVlA4IBIBAACQBgCdASoYACcAPu1urVIppiQipWsxMB2JZACxHyTApF71/qlhhMVaN4l6dtSlL/1dDQG60nn3vWfSsI8AAP6141o5byPwX1WmOHTLcNgallrrWgWf7vexpjGH5sjdNa67NvelohDR7yp8DZ068AHYf12HsgHSih+muf0kWbxnM05xq1Sv19htwFlaMrtyqh8WVITOP9jUC0wdLMPq0P4LxKReP5Iizfa8gZ6WZDOBJRD7B95p3JGPcW4XeBGcZhs6EjylR/XRJuZFHWeX7W1Pc1p8YVcHX3a8tWdhJgnOfEdhyExLIHHIzgRmVlqX0IPHEkpq+klZSz4rnvcb5hqywF2YFlBNxqC8MVKuu+mnJgAA';
 
-import bentoCowScanImg from '../../../assets/bento-cow-ai-scan.jpg';
-import bentoRfidTagImg from '../../../assets/bento-rfid-ear-tag.jpg';
-import bentoStaffManagementImg from '../../../assets/bento-staff-management.jpg';
-import bentoProfitCurveImg from '../../../assets/bento-weight-profit-curve.jpg';
+/** A 1x1 transparent gif: what the hidden hero <picture> loads, so it costs no request. */
+const BLANK_IMG = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+// Real screens of the product (owner web on the demo farm, field app intro), not illustrations.
+import webCowProfileImg from '../../../assets/landing/web-cow-profile.webp';
+import appWorkTodayImg from '../../../assets/landing/app-work-today.webp';
+import appAiScanImg from '../../../assets/landing/app-ai-scan.webp';
+import appAssistantImg from '../../../assets/landing/app-assistant.webp';
+import appCowHistoryImg from '../../../assets/landing/app-cow-history.webp';
+import { BrandMark } from '@/components/ui/BrandLogo';
+import { BrowserShot, PhoneShot } from '../ProductShot';
+import { IPadStory } from '../IPadStory';
 
 /* Robust React-State Driven Reveal Component (Immune to theme toggle / re-renders) */
 function Reveal({
@@ -82,50 +92,186 @@ function Reveal({
   );
 }
 
+/** Uses `<a href>` across domains when split onto `app.*`, and `<Link>` in single-host dev mode. */
+function PortalLink({
+  to,
+  className,
+  onClick,
+  children,
+}: {
+  to: string;
+  className?: string;
+  onClick?: () => void;
+  children: React.ReactNode;
+}) {
+  if (appOrigin()) {
+    return (
+      <a href={appLink(to)} onClick={onClick} className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link to={to} onClick={onClick} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 export default function SmartCattleLanding() {
   const { t } = useLingui();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [isDark, setIsDark] = useState(false);
 
-  /* Growth Simulator */
-  const [growthDays, setGrowthDays] = useState(105);
-  const [activeBreed, setActiveBreed] = useState<'angus' | 'bbb' | 'brahman'>('angus');
-
+  // Field app pinned while scrolled through (wide screens, motion allowed): writes data-step and --fan on the section.
+  const fieldRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener('scroll', onScroll);
-    return () => window.removeEventListener('scroll', onScroll);
+    const el = fieldRef.current;
+    if (!el) return;
+    const mq = window.matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)');
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const r = el.getBoundingClientRect();
+      const total = r.height - window.innerHeight;
+      const p = total > 0 ? Math.min(1, Math.max(0, -r.top / total)) : 1;
+      el.dataset.step = String(p < 0.27 ? 0 : p < 0.54 ? 1 : p < 0.78 ? 2 : 3);
+      el.style.setProperty('--fan', String(Math.min(1, Math.max(0, (p - 0.78) / 0.16))));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    const off = () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    const apply = () => {
+      off();
+      if (mq.matches) {
+        el.dataset.pin = 'on';
+        update();
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', onScroll);
+      } else {
+        delete el.dataset.pin;
+        delete el.dataset.step;
+        el.style.removeProperty('--fan');
+      }
+    };
+    apply();
+    mq.addEventListener('change', apply);
+    return () => {
+      off();
+      mq.removeEventListener('change', apply);
+    };
   }, []);
 
-  // Economic simulator specs
-  const breeds = {
-    angus: { name: t`Bò Black Angus (F1)`, base: 330, adg: 1.6, fcr: 6.3, price: 89000 },
-    bbb: { name: t`Bò 3B (Blanc-Bleu-Belge)`, base: 340, adg: 1.65, fcr: 6.2, price: 88000 },
-    brahman: { name: t`Brahman lai Sind`, base: 290, adg: 1.25, fcr: 6.9, price: 84000 },
+  /**
+   * One quiet cross-fade of the whole page (View Transitions) instead of 40-odd colour transitions fading
+   * on their own; element transitions are off while it switches.
+   */
+  const toggleTheme = () => {
+    const root = document.documentElement;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    root.classList.add('sc-theme-switching');
+    const flip = () => flushSync(() => setIsDark((v) => !v));
+    const done = () => requestAnimationFrame(() => root.classList.remove('sc-theme-switching'));
+    if (!document.startViewTransition || reduce) {
+      flip();
+      done();
+      return;
+    }
+    document.startViewTransition(flip).finished.finally(done);
   };
 
-  const curBreed = breeds[activeBreed];
-  const estWeight = Math.round(curBreed.base + growthDays * curBreed.adg);
-  const totalGain = (growthDays * curBreed.adg).toFixed(1);
-  const totalRev = (estWeight * curBreed.price).toLocaleString('vi-VN') + ' ₫';
-  const estFeedCost =
-    Math.round(growthDays * curBreed.adg * curBreed.fcr * 5800).toLocaleString('vi-VN') + ' ₫';
-  const estNetProfit =
-    (
-      estWeight * curBreed.price -
-      (curBreed.base * curBreed.price * 0.68 + growthDays * curBreed.adg * curBreed.fcr * 5800)
-    ).toLocaleString('vi-VN') + ' ₫';
+  // In combined single-host mode, warm sign-up/sign-in chunks while idle.
+  // When split by domain (marketing → app.*), skip prefetching chunks of another origin and preconnect instead.
+  useEffect(() => {
+    const origin = appOrigin();
+    if (origin) {
+      const link = document.createElement('link');
+      link.rel = 'preconnect';
+      link.href = origin;
+      document.head.appendChild(link);
+      return () => link.remove();
+    }
+    const warm = () => {
+      void import('@/layouts/AuthLayout');
+      void import('@/modules/auth/pages/RegisterFarmPage');
+      void import('@/modules/auth/pages/LoginPage');
+      void import('@/assets/authPhoto').then((m) => m.preloadAuthPhoto());
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm, { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(warm, 2500);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  // The header only changes at 20 px: read once per frame, passively, and skip the render when nothing flips.
+  useEffect(() => {
+    let raf = 0;
+    const read = () => {
+      raf = 0;
+      setScrolled(window.scrollY > 20);
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(read);
+    };
+    read();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
 
   return (
     <div
-      className={`min-h-screen font-sans transition-colors duration-700 overflow-x-hidden ${
+      className={`min-h-screen font-sans transition-colors duration-700 overflow-x-clip ${
         isDark
           ? 'bg-night-900 text-mkt-snow selection:bg-mkt-lime selection:text-black'
           : 'bg-mkt-mist text-mkt-ink selection:bg-mkt-green selection:text-white'
       }`}
     >
       <style>{`
+        .sc-theme-switching, .sc-theme-switching * { transition: none !important; }
+        .sc-finger { animation: sc-finger 2.4s ease-in-out infinite; }
+        @keyframes sc-finger { 50% { scale: .94; } }
+        .sc-press-halo { animation: sc-press-halo .9s cubic-bezier(.2,.8,.2,1) both; }
+        @keyframes sc-press-halo { 0% { opacity: 0; scale: .6; } 25% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1.25; } }
+        .sc-press-dot { animation: sc-press-dot .5s cubic-bezier(.2,.8,.2,1) both; }
+        .sc-press-ring { animation: sc-press-ring .75s cubic-bezier(.2,.8,.2,1) both; }
+        @keyframes sc-press-dot { 0% { scale: 1; opacity: 1; } 35% { scale: .78; opacity: 1; } 100% { scale: .9; opacity: 0; } }
+        @keyframes sc-press-ring { 0% { scale: .8; opacity: .9; } 100% { scale: 2.6; opacity: 0; } }
+        /* Scroll-linked motion: transform and opacity only; static where unsupported or motion is reduced. */
+        @supports (animation-timeline: scroll()) {
+          @media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
+            .sc-hero-photo { animation: sc-hero-photo linear both; animation-timeline: scroll(root); animation-range: 0 100vh; }
+            .sc-hero-copy { animation: sc-hero-copy linear both; animation-timeline: scroll(root); animation-range: 0 85vh; }
+          }
+        }
+        @keyframes sc-hero-photo { to { transform: translateY(16vh) scale(1.06); } }
+        @keyframes sc-hero-copy { to { transform: translateY(-10vh); opacity: 0; } }
+        /* Field app, pinned on wide screens: the phone stays while its screen and the lit feature follow the scroll. */
+        [data-pin] { height: 330vh; padding-top: 0 !important; padding-bottom: 0 !important; overflow: visible !important; }
+        [data-pin] > .sc-pin-stage { position: sticky; top: 0; height: 100vh; display: flex; align-items: center; }
+        [data-pin] .sc-phones { height: min(660px, 74vh); max-width: min(720px, 46vw); }
+        [data-screen] { opacity: 0; transform: scale(1.015); transition: opacity .45s ease, transform .6s cubic-bezier(.16,1,.3,1); }
+        [data-pin][data-step="0"] [data-screen="work"], [data-pin][data-step="2"] [data-screen="ask"] { opacity: 1; transform: none; }
+        [data-feat] { transition: opacity .45s ease, transform .45s cubic-bezier(.16,1,.3,1); }
+        [data-pin][data-step="0"] [data-feat]:not([data-feat="0"]),
+        [data-pin][data-step="1"] [data-feat]:not([data-feat="1"]),
+        [data-pin][data-step="2"] [data-feat]:not([data-feat="2"]) { opacity: .32; }
+        [data-pin][data-step="0"] [data-feat="0"], [data-pin][data-step="1"] [data-feat="1"], [data-pin][data-step="2"] [data-feat="2"] { transform: translateX(6px); }
+        .sc-fan-l, .sc-fan-r { will-change: transform, opacity; }
+        .sc-fan-l { transform: perspective(1600px) translateX(calc((1 - var(--fan, 1)) * 72%)) rotateY(calc(var(--fan, 1) * 24deg)) rotateZ(calc(var(--fan, 1) * -2deg)); opacity: var(--fan, 1); }
+        .sc-fan-r { transform: perspective(1600px) translateX(calc((1 - var(--fan, 1)) * -72%)) rotateY(calc(var(--fan, 1) * -24deg)) rotateZ(calc(var(--fan, 1) * 2deg)); opacity: var(--fan, 1); }
+        ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 320ms; animation-timing-function: cubic-bezier(.4,0,.2,1); }
         /* Authentic Apple Optical Typography */
         .apple-headline {
           font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif;
@@ -197,14 +343,6 @@ export default function SmartCattleLanding() {
           50% { transform: scale(1.03) translate(-0.5%, -0.5%); }
           100% { transform: scale(1); }
         }
-        @keyframes pulseGlowBlack {
-          0%, 100% { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); }
-          50% { box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35); }
-        }
-        @keyframes pulseGlowDark {
-          0%, 100% { box-shadow: 0 0 20px rgba(163, 230, 53, 0.25); }
-          50% { box-shadow: 0 0 45px rgba(163, 230, 53, 0.6); }
-        }
 
         .animate-hero-bg {
           animation: slowZoomKenBurns 32s ease-in-out infinite;
@@ -224,12 +362,18 @@ export default function SmartCattleLanding() {
         .animate-entrance-5 {
           animation: heroFadeInUp 1.1s cubic-bezier(0.16, 1, 0.3, 1) both 0.65s;
         }
-        .btn-black-glow {
-          animation: pulseGlowBlack 3s ease-in-out infinite;
+        /* The breathing glow is a second shadow faded in and out (opacity runs on the GPU), not an animated
+           box-shadow, which made Chrome repaint the button on every frame, forever. */
+        .btn-black-glow, .btn-lime-glow { position: relative; isolation: isolate; }
+        .btn-black-glow { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2) !important; }
+        .btn-lime-glow { box-shadow: 0 0 20px rgba(163, 230, 53, 0.25) !important; }
+        .btn-black-glow::after, .btn-lime-glow::after {
+          content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+          opacity: 0; will-change: opacity; animation: scGlowBreath 3s ease-in-out infinite;
         }
-        .btn-lime-glow {
-          animation: pulseGlowDark 3s ease-in-out infinite;
-        }
+        .btn-black-glow::after { box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35); }
+        .btn-lime-glow::after { box-shadow: 0 0 45px rgba(163, 230, 53, 0.6); }
+        @keyframes scGlowBreath { 50% { opacity: 1; } }
       `}</style>
 
       {/* ============ 1. TRANSLUCENT APPLE GLASS HEADER NAVBAR ============ */}
@@ -246,30 +390,23 @@ export default function SmartCattleLanding() {
       >
         <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
           {/* Brand Logo */}
-          <a href="#overview" className="flex items-center gap-3 group cursor-pointer">
-            <div
-              className={`w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center transition-transform group-hover:scale-105 shadow-md bg-white border ${
-                isDark
-                  ? 'border-mkt-lime/40 shadow-mkt-lime/20'
-                  : 'border-mkt-green/30 shadow-emerald-600/20'
+          <a
+            href="#overview"
+            aria-label="SmartCattle"
+            className={`group flex cursor-pointer items-center gap-2.5 ${
+              isDark ? 'text-white' : 'text-white md:text-mkt-green'
+            }`}
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#00875a] text-white shadow-[0_6px_18px_-6px_rgba(0,135,90,.6)] ring-1 ring-white/40 transition-transform duration-500 group-hover:scale-105">
+              <BrandMark className="h-[34px] w-[34px]" />
+            </span>
+            <span
+              className={`text-[15px] font-extrabold uppercase tracking-[0.14em] transition-colors ${
+                isDark ? 'text-white' : scrolled ? 'text-mkt-ink' : 'text-white md:text-mkt-ink'
               }`}
             >
-              <CowHeadIcon className="w-full h-full object-cover" />
-            </div>
-            <div>
-              <span
-                className={`font-bold text-[17px] tracking-tight ${isDark ? 'text-white' : 'text-white md:text-mkt-ink'}`}
-              >
-                SmartCattle
-              </span>
-              <span
-                className={`block text-[9.5px] font-mono -mt-1 font-semibold tracking-wider ${
-                  isDark ? 'text-mkt-lime' : 'text-mkt-green'
-                }`}
-              >
-                AGRITECH OS
-              </span>
-            </div>
+              SmartCattle
+            </span>
           </a>
 
           {/* Navigation Links (Apple Style Clean Typography & Smooth Transitions) */}
@@ -301,12 +438,6 @@ export default function SmartCattleLanding() {
               {t`Công nghệ AI`}
             </a>
             <a
-              href="#simulator"
-              className={`whitespace-nowrap px-2 py-1 transition-colors ${isDark ? 'hover:text-mkt-lime' : 'hover:text-mkt-green'}`}
-            >
-              {t`Dự toán tăng trọng`}
-            </a>
-            <a
               href="#field-app"
               className={`whitespace-nowrap px-2 py-1 transition-colors ${isDark ? 'hover:text-mkt-lime' : 'hover:text-mkt-green'}`}
             >
@@ -326,7 +457,7 @@ export default function SmartCattleLanding() {
 
             {/* Theme Toggle Button */}
             <button
-              onClick={() => setIsDark(!isDark)}
+              onClick={toggleTheme}
               className={`p-2 rounded-full border transition-all flex items-center justify-center ${
                 isDark
                   ? 'bg-white/10 border-white/20 text-yellow-300 hover:bg-white/20'
@@ -338,14 +469,14 @@ export default function SmartCattleLanding() {
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
-            <Link
+            <PortalLink
               to="/login"
               className={`text-[13px] font-semibold px-3 py-2 transition-colors ${
                 isDark ? 'text-zinc-300 hover:text-white' : 'text-zinc-700 hover:text-black'
               }`}
             >
               {t`Đăng nhập`}
-            </Link>
+            </PortalLink>
 
             <a
               href="#pricing"
@@ -363,7 +494,7 @@ export default function SmartCattleLanding() {
           <div className="flex items-center gap-2 xl:hidden">
             <LanguageSwitcher variant="landing" isDark={isDark} />
             <button
-              onClick={() => setIsDark(!isDark)}
+              onClick={toggleTheme}
               aria-label={isDark ? t`Chuyển sang giao diện sáng` : t`Chuyển sang giao diện tối`}
               className="p-1.5 rounded-full border border-neutral-300 text-neutral-800 bg-white"
             >
@@ -420,13 +551,6 @@ export default function SmartCattleLanding() {
                 {t`Công nghệ AI`}
               </a>
               <a
-                href="#simulator"
-                onClick={() => setMobileOpen(false)}
-                className="block rounded-2xl px-3.5 py-3 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-              >
-                {t`Dự toán tăng trọng`}
-              </a>
-              <a
                 href="#field-app"
                 onClick={() => setMobileOpen(false)}
                 className="block rounded-2xl px-3.5 py-3 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
@@ -444,20 +568,20 @@ export default function SmartCattleLanding() {
             <div
               className={`mt-2 flex flex-col gap-2 border-t px-1 pt-3 sm:flex-row sm:items-center sm:justify-between ${isDark ? 'border-white/10' : 'border-black/10'}`}
             >
-              <Link
+              <PortalLink
                 to="/login"
                 onClick={() => setMobileOpen(false)}
                 className={`rounded-2xl px-3.5 py-3 font-semibold transition-colors ${isDark ? 'text-emerald-300 hover:bg-white/10' : 'text-emerald-700 hover:bg-emerald-500/10'}`}
               >
                 {t`Đăng nhập`}
-              </Link>
-              <Link
+              </PortalLink>
+              <PortalLink
                 to="/register"
                 onClick={() => setMobileOpen(false)}
                 className={`flex items-center justify-center gap-2 rounded-2xl px-4 py-3 font-bold shadow-lg transition-transform active:scale-[0.98] ${isDark ? 'bg-mkt-lime text-night-900 shadow-mkt-lime/20' : 'bg-black text-white shadow-black/15'}`}
               >
                 {t`Tạo trang trại`} <ArrowRight className="h-4 w-4" />
-              </Link>
+              </PortalLink>
             </div>
           </div>
         )}
@@ -470,29 +594,45 @@ export default function SmartCattleLanding() {
       >
         {/* Full-Bleed Background Images */}
         <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-          {/* Light Mode Photo (Daylight Morning Ranch, Crisp, Engineer on Right) */}
-          <img
-            src={heroLightImg}
-            alt={t`Kỹ sư nông nghiệp quản lý trang trại bò thịt ban ngày`}
-            className={`absolute inset-0 hidden w-full h-full object-cover object-center animate-hero-bg will-change-transform transition-opacity duration-700 md:block ${
-              isDark ? 'opacity-0' : 'opacity-100'
-            }`}
-          />
+          {/*
+            One photo for both themes (dark mode dims it); it drifts slower than the page (sc-hero-photo).
+          */}
+          <div
+            className="sc-hero-photo absolute inset-0 hidden bg-cover bg-center md:block"
+            style={{ backgroundImage: `url(${HERO_LQIP_DAY})` }}
+          >
+            {/* Each device downloads only its own hero: wide screens this photo, phones the one below. */}
+            <picture>
+              <source media="(min-width: 768px)" srcSet={heroLightImg} />
+              <img
+                src={BLANK_IMG}
+                alt={t`Kỹ sư nông nghiệp quản lý trang trại bò thịt ban ngày`}
+                width={1376}
+                height={768}
+                fetchPriority="high"
+                decoding="async"
+                className={`absolute inset-0 w-full h-full object-cover object-center animate-hero-bg will-change-transform md:block ${
+                  isDark ? 'brightness-[.62] saturate-[.8] hue-rotate-[-8deg]' : ''
+                }`}
+              />
+            </picture>
+          </div>
 
-          {/* Dark Mode Photo (Sunset Ranch, Deep Forest Shadows) */}
-          <img
-            src={heroDarkImg}
-            alt={t`Kỹ sư nông nghiệp quản lý trang trại bò thịt hoàng hôn`}
-            className={`absolute inset-0 hidden w-full h-full object-cover object-center animate-hero-bg will-change-transform transition-opacity duration-700 md:block ${
-              isDark ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-
-          <img
-            src={heroDarkImg}
-            alt={t`Toàn cảnh trang trại bò thịt lúc hoàng hôn`}
-            className="absolute inset-0 block h-full w-full object-cover object-[68%_center] md:hidden"
-          />
+          <picture
+            className="absolute inset-0 block bg-cover bg-center md:hidden"
+            style={{ backgroundImage: `url(${HERO_LQIP_SUNSET})` }}
+          >
+            <source media="(min-width: 768px)" srcSet={BLANK_IMG} />
+            <img
+              src={heroDarkImg}
+              alt={t`Toàn cảnh trang trại bò thịt lúc hoàng hôn`}
+              width={1376}
+              height={768}
+              fetchPriority="high"
+              decoding="async"
+              className="absolute inset-0 block h-full w-full object-cover object-center md:hidden"
+            />
+          </picture>
 
           {/* Dark Mode Shadow Overlay */}
           <div
@@ -509,24 +649,8 @@ export default function SmartCattleLanding() {
         </div>
 
         {/* Hero Content Container — Placed on the Left */}
-        <div className="max-w-[1240px] mx-auto w-full my-auto relative z-20">
+        <div className="max-w-[1240px] mx-auto w-full my-auto relative z-20 sc-hero-copy">
           <div className="max-w-[22rem] sm:max-w-2xl">
-            {/* Eyebrow Tag */}
-            <div
-              className={`animate-entrance-1 inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] shadow-sm border transition-colors sm:px-3.5 sm:text-xs sm:tracking-wider mb-4 sm:mb-6 ${
-                isDark
-                  ? 'bg-night-650/90 border-night-500 text-mkt-lime'
-                  : 'bg-white/90 border-emerald-200 text-mkt-green shadow-md backdrop-blur-md'
-              }`}
-            >
-              <Sparkles
-                className={`h-3.5 w-3.5 shrink-0 animate-pulse ${isDark ? 'text-mkt-lime' : 'text-mkt-green'}`}
-              />
-              <span className="truncate sm:whitespace-normal">
-                {t`GIẢI PHÁP SỐ HÓA TRANG TRẠI BÒ THỊT TOÀN DIỆN`}
-              </span>
-            </div>
-
             {/* Master Heading */}
             <h1 className="animate-entrance-2 apple-headline mb-4 text-[2.75rem] leading-[0.98] tracking-tight sm:mb-6 sm:text-6xl md:text-7xl">
               <span
@@ -609,10 +733,10 @@ export default function SmartCattleLanding() {
       {/* ============ 3. SECTION: 3D SEAMLESS CANVAS SHOWCASE (LIGHT & DARK DYNAMIC) ============ */}
       <section
         id="solutions"
-        className={`py-28 px-6 border-t transition-colors duration-700 relative overflow-hidden isolate ${
+        className={`py-28 px-6 transition-colors duration-700 relative overflow-hidden isolate ${
           isDark
-            ? 'border-night-550 bg-night-900 text-white'
-            : 'border-neutral-200/80 bg-mkt-mist text-mkt-black'
+            ? 'bg-night-900 text-white'
+            : 'bg-gradient-to-b from-white via-mkt-mist to-mkt-mist text-mkt-black'
         }`}
       >
         {/* Ambient Spatial Spotlight on Common Ground */}
@@ -625,15 +749,6 @@ export default function SmartCattleLanding() {
         <div className="max-w-[1240px] mx-auto relative z-10">
           {/* Section Eyebrow & Master Title */}
           <div className="text-center max-w-3xl mx-auto mb-20">
-            <div
-              className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-mono font-bold uppercase tracking-widest mb-4 transition-colors ${
-                isDark
-                  ? 'text-mkt-lime bg-night-600 border border-night-450 shadow-lg shadow-black/40'
-                  : 'text-mkt-green bg-emerald-50 border border-emerald-200 shadow-sm'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" /> {t`HỆ SINH THÁI AGRITECH 4.0`}
-            </div>
             <h2 className="apple-headline text-3xl sm:text-5xl md:text-6xl tracking-tight mb-4">
               {t`Quản lý Thông minh.`}
               <br />
@@ -655,29 +770,24 @@ export default function SmartCattleLanding() {
           </div>
 
           {/* ============ TOP HERO 3D SPLIT: FLOATING AI CAMERA SCANNER ON COMMON GROUND ============ */}
-          <div
-            className={`rounded-[36px] p-6 sm:p-10 mb-10 transition-all duration-500 border ${
-              isDark
-                ? 'bg-night-850/80 border-white/10 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8)] backdrop-blur-2xl hover:border-emerald-500/30'
-                : 'bg-white border-black/[0.08] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.08)] hover:shadow-[0_30px_60px_-15px_rgba(0,135,90,0.15)] hover:border-emerald-500/30'
-            }`}
-          >
-            <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-10 items-center overflow-hidden">
+          <div className="mb-20">
+            <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-10 items-center">
               {/* Left: 3D Floating Cinematic AI Cow Scan Viewport */}
               <Reveal direction="left">
-                <div
-                  className={`rounded-[28px] overflow-hidden relative group transition-transform duration-700 hover:scale-[1.015] shadow-2xl border ${
-                    isDark ? 'border-white/15 bg-black' : 'border-black/10 bg-neutral-100'
-                  }`}
-                >
-                  <img
-                    src={bentoCowScanImg}
-                    alt={t`AI Chẩn đoán sức khỏe bò thịt qua camera`}
-                    className="w-full h-[280px] sm:h-[380px] object-cover object-center group-hover:scale-105 transition-transform duration-700 block"
+                <div className="relative pb-10 pr-10 sm:pb-12 sm:pr-14">
+                  <BrowserShot
+                    src={webCowProfileImg}
+                    width={1600}
+                    height={978}
+                    alt={t`Hồ sơ một con bò: nhiệt độ, cân nặng, tăng trọng và kết quả quét da bằng AI`}
+                    isDark={isDark}
                   />
-                  <div className="absolute top-4 left-4 bg-black/75 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-white/20 text-xs font-mono text-mkt-lime flex items-center gap-2 shadow-lg">
-                    <Camera className="w-3.5 h-3.5" /> {t`Camera Lô A1 · Live Stream 60 FPS`}
-                  </div>
+                  <PhoneShot
+                    src={appCowHistoryImg}
+                    alt={t`Cùng con bò SC-27001 trên app của nhân viên: nhiệt, cân và lịch sử ghi`}
+                    isDark={isDark}
+                    className="absolute bottom-4 right-1 w-[30%] max-w-[190px] rotate-[4deg] transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] hover:rotate-0"
+                  />
                 </div>
               </Reveal>
 
@@ -689,31 +799,24 @@ export default function SmartCattleLanding() {
                       isDark ? 'text-mkt-lime' : 'text-mkt-green'
                     }`}
                   >
-                    <span
-                      className={`w-2 h-2 rounded-full animate-ping ${isDark ? 'bg-mkt-lime' : 'bg-mkt-green'}`}
-                    />
-                    Computer Vision & Deep Learning
+                    {t`MỘT CON BÒ · HAI MÀN HÌNH`}
                   </span>
                   <h3
                     className={`apple-headline text-2xl sm:text-4xl mb-4 ${isDark ? 'text-white' : 'text-mkt-black'}`}
                   >
-                    {t`Thị giác AI Tầm soát Bệnh da Liễu`}
+                    {t`Mỗi con bò một hồ sơ sống.`}
                   </h3>
                   <p
                     className={`apple-subhead text-sm mb-8 leading-relaxed ${isDark ? 'text-neutral-300' : 'text-mkt-muted'}`}
                   >
-                    {t`Chụp ảnh da bò ngay trong chuồng, AI phân loại viêm da nổi cục (LSD) hoặc khoẻ để sàng lọc sớm. Kết quả hỗ trợ, không thay thế chẩn đoán thú y.`}
+                    {t`Nhân viên ghi nhiệt, cân và chụp da ngay tại chuồng; chủ trại thấy liền trên web, AI sàng lọc sớm viêm da nổi cục. Kết quả hỗ trợ, không thay chẩn đoán thú y.`}
                   </p>
 
                   {/* 3 Metric Pills */}
                   <div
                     className={`grid grid-cols-3 gap-3 pt-6 border-t ${isDark ? 'border-white/10' : 'border-neutral-200'}`}
                   >
-                    <div
-                      className={`p-3.5 rounded-2xl text-center border transition-all ${
-                        isDark ? 'bg-black/40 border-white/5' : 'bg-neutral-50 border-neutral-200'
-                      }`}
-                    >
+                    <div>
                       <div
                         className={`text-xl font-bold font-mono ${isDark ? 'text-mkt-lime' : 'text-mkt-green'}`}
                       >
@@ -725,11 +828,7 @@ export default function SmartCattleLanding() {
                         {t`Bệnh được sàng lọc`}
                       </div>
                     </div>
-                    <div
-                      className={`p-3.5 rounded-2xl text-center border transition-all ${
-                        isDark ? 'bg-black/40 border-white/5' : 'bg-neutral-50 border-neutral-200'
-                      }`}
-                    >
+                    <div>
                       <div
                         className={`text-xl font-bold font-mono ${isDark ? 'text-white' : 'text-mkt-black'}`}
                       >
@@ -741,11 +840,7 @@ export default function SmartCattleLanding() {
                         {t`Ảnh mỗi lần quét`}
                       </div>
                     </div>
-                    <div
-                      className={`p-3.5 rounded-2xl text-center border transition-all ${
-                        isDark ? 'bg-black/40 border-white/5' : 'bg-neutral-50 border-neutral-200'
-                      }`}
-                    >
+                    <div>
                       <div
                         className={`text-xl font-bold font-mono ${isDark ? 'text-emerald-400' : 'text-mkt-green'}`}
                       >
@@ -762,480 +857,24 @@ export default function SmartCattleLanding() {
               </Reveal>
             </div>
           </div>
-
-          {/* ============ BOTTOM FEATURE TRIO: 3 FLOATING 3D PEDESTALS ON COMMON GROUND ============ */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Pod 1: Thẻ tai RFID Smart Tag */}
-            <Reveal direction="left" delay={100}>
-              <div
-                className={`h-full rounded-[32px] p-6 flex flex-col justify-between group hover:-translate-y-2 transition-all duration-500 border ${
-                  isDark
-                    ? 'bg-night-850/80 border-white/10 shadow-[0_15px_35px_-5px_rgba(0,0,0,0.6)] hover:border-mkt-lime/40'
-                    : 'bg-white border-black/[0.08] shadow-[0_15px_35px_-5px_rgba(0,0,0,0.06)] hover:shadow-[0_25px_50px_-10px_rgba(0,135,90,0.15)] hover:border-emerald-500/30'
-                }`}
-              >
-                <div>
-                  <div
-                    className={`rounded-[24px] overflow-hidden relative mb-5 border shadow-md ${
-                      isDark ? 'border-white/10 bg-black/40' : 'border-neutral-200 bg-neutral-100'
-                    }`}
-                  >
-                    <img
-                      src={bentoRfidTagImg}
-                      alt={t`Thẻ tai điện tử thông minh RFID cho bò thịt`}
-                      className="w-full h-[200px] object-cover object-center group-hover:scale-105 transition-transform duration-700 block"
-                    />
-                    <div className="absolute bottom-3 left-3 right-3 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/15 flex items-center justify-between text-[11px] font-mono text-white shadow-lg">
-                      <span className="font-bold text-amber-300">#TRAC-34810</span>
-                      <span className="text-emerald-400">{t`Đã Tiêm LMLM`}</span>
-                    </div>
-                  </div>
-
-                  <div
-                    className={`flex items-center gap-2 text-xs font-mono font-bold uppercase mb-1 ${
-                      isDark ? 'text-mkt-lime' : 'text-mkt-green'
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${isDark ? 'bg-mkt-lime' : 'bg-mkt-green'}`}
-                    />
-                    Smart RFID · 134.2 kHz
-                  </div>
-                  <h4
-                    className={`apple-headline text-xl mb-2 ${isDark ? 'text-white' : 'text-mkt-black'}`}
-                  >
-                    {t`Thẻ tai RFID & Gia phả`}
-                  </h4>
-                  <p
-                    className={`apple-subhead text-xs ${isDark ? 'text-neutral-300' : 'text-mkt-muted'}`}
-                  >
-                    {t`Quét NFC / RFID 1 chạm để tra cứu phả hệ 3 đời, cân nặng và nhật ký tiêm phòng.`}
-                  </p>
-                </div>
-              </div>
-            </Reveal>
-
-            {/* Pod 2: Quản lý Trại viên & Phân quyền Ô Chuồng (UC-07) */}
-            <Reveal direction="bottom" delay={200}>
-              <div
-                className={`h-full rounded-[32px] p-6 flex flex-col justify-between group hover:-translate-y-2 transition-all duration-500 border ${
-                  isDark
-                    ? 'bg-night-850/80 border-white/10 shadow-[0_15px_35px_-5px_rgba(0,0,0,0.6)] hover:border-mkt-lime/40'
-                    : 'bg-white border-black/[0.08] shadow-[0_15px_35px_-5px_rgba(0,0,0,0.06)] hover:shadow-[0_25px_50px_-10px_rgba(0,135,90,0.15)] hover:border-emerald-500/30'
-                }`}
-              >
-                <div>
-                  <div
-                    className={`rounded-[24px] overflow-hidden relative mb-5 border shadow-md ${
-                      isDark ? 'border-white/10 bg-black/40' : 'border-neutral-200 bg-neutral-100'
-                    }`}
-                  >
-                    <img
-                      src={bentoStaffManagementImg}
-                      alt={t`Giao diện Web Admin quản lý trại viên và phân công chuồng nuôi`}
-                      className="w-full h-[200px] object-cover object-center group-hover:scale-105 transition-transform duration-700 block"
-                    />
-                    <div className="absolute bottom-3 left-3 right-3 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/15 flex items-center justify-between text-[11px] font-mono text-white shadow-lg">
-                      <span className="font-bold text-emerald-300">{t`5 Trại viên`}</span>
-                      <span
-                        className={`font-bold ${isDark ? 'text-mkt-lime' : 'text-emerald-400'}`}
-                      >
-                        {t`Đang trực 100%`}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div
-                    className={`flex items-center gap-2 text-xs font-mono font-bold uppercase mb-1 ${
-                      isDark ? 'text-mkt-lime' : 'text-mkt-green'
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${isDark ? 'bg-mkt-lime' : 'bg-mkt-green'}`}
-                    />
-                    {t`Quản trị Nhân sự Trang trại`}
-                  </div>
-                  <h4
-                    className={`apple-headline text-xl mb-2 ${isDark ? 'text-white' : 'text-mkt-black'}`}
-                  >
-                    {t`Quản lý Trại viên & Phân quyền`}
-                  </h4>
-                  <p
-                    className={`apple-subhead text-xs ${isDark ? 'text-neutral-300' : 'text-mkt-muted'}`}
-                  >
-                    {t`Cấp tài khoản, phân chia ô chuồng và giám sát tiến độ ca trực của từng công nhân theo thời gian thực.`}
-                  </p>
-                </div>
-              </div>
-            </Reveal>
-
-            {/* Pod 3: Dự báo Điểm rơi Xuất chuồng */}
-            <Reveal direction="right" delay={300}>
-              <div
-                className={`h-full rounded-[32px] p-6 flex flex-col justify-between group hover:-translate-y-2 transition-all duration-500 border ${
-                  isDark
-                    ? 'bg-night-850/80 border-white/10 shadow-[0_15px_35px_-5px_rgba(0,0,0,0.6)] hover:border-mkt-lime/40'
-                    : 'bg-white border-black/[0.08] shadow-[0_15px_35px_-5px_rgba(0,0,0,0.06)] hover:shadow-[0_25px_50px_-10px_rgba(0,135,90,0.15)] hover:border-emerald-500/30'
-                }`}
-              >
-                <div>
-                  <div
-                    className={`rounded-[24px] overflow-hidden relative mb-5 border shadow-md ${
-                      isDark ? 'border-white/10 bg-black/40' : 'border-neutral-200 bg-neutral-100'
-                    }`}
-                  >
-                    <img
-                      src={bentoProfitCurveImg}
-                      alt={t`Dashboard iPad dự báo tăng trọng và lợi nhuận trang trại bò`}
-                      className="w-full h-[200px] object-cover object-center group-hover:scale-105 transition-transform duration-700 block"
-                    />
-                    <div className="absolute bottom-3 left-3 right-3 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/15 flex items-center justify-between text-[11px] font-mono text-white shadow-lg">
-                      <span className="font-bold text-mkt-lime">{t`+34.8% LỢI NHUẬN`}</span>
-                      <span className="text-neutral-300">585kg</span>
-                    </div>
-                  </div>
-
-                  <div
-                    className={`flex items-center gap-2 text-xs font-mono font-bold uppercase mb-1 ${
-                      isDark ? 'text-mkt-lime' : 'text-mkt-green'
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${isDark ? 'bg-mkt-lime' : 'bg-mkt-green'}`}
-                    />
-                    Growth Analytics
-                  </div>
-                  <h4
-                    className={`apple-headline text-xl mb-2 ${isDark ? 'text-white' : 'text-mkt-black'}`}
-                  >
-                    {t`Dự báo Điểm rơi Xuất chuồng`}
-                  </h4>
-                  <p
-                    className={`apple-subhead text-xs ${isDark ? 'text-neutral-300' : 'text-mkt-muted'}`}
-                  >
-                    {t`Thuật toán máy học phân tích điểm rơi chi phí thức ăn và giá thịt để đạt lợi nhuận ròng tối đa.`}
-                  </p>
-                </div>
-              </div>
-            </Reveal>
-          </div>
         </div>
       </section>
 
       {/* ============ 4. SECTION: OUR TECHNOLOGY — FEATURING PASTURE AI SCANNER ============ */}
-      <section
-        id="technology"
-        className={`py-24 px-6 border-t transition-colors duration-700 overflow-hidden ${
-          isDark ? 'border-night-550 bg-night-900' : 'border-neutral-200 bg-mkt-mist'
-        }`}
-      >
-        <div className="max-w-[1240px] mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-[0.85fr_1.15fr] gap-12 items-center">
-            {/* Left Text */}
-            <Reveal direction="left">
-              <div>
-                <span
-                  className={`text-xs font-mono uppercase tracking-wider font-semibold mb-2 block ${
-                    isDark ? 'text-mkt-lime' : 'text-mkt-green'
-                  }`}
-                >
-                  {t`NỀN TẢNG CÔNG NGHỆ THỊ GIÁC AI`}
-                </span>
-                <h2
-                  className={`apple-headline text-3xl sm:text-4xl md:text-5xl mb-6 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
-                >
-                  {t`Nhận diện từng cá thể.`}
-                  <br />
-                  {t`Chẩn đoán từng pixel.`}
-                </h2>
-                <p
-                  className={`apple-subhead text-sm sm:text-base mb-8 ${isDark ? 'text-neutral-300' : 'text-neutral-600'}`}
-                >
-                  {t`Mô hình học sâu (Deep Learning) bóc tách chính xác tổn thương da, giám sát sức khỏe toàn đàn và tự động ước tính trọng lượng xuất chuồng trực tiếp trên đồng cỏ.`}
-                </p>
-
-                <div className="space-y-4 mb-8">
-                  {[
-                    t`Giám sát đàn bò trên đồng cỏ tự nhiên qua camera AI`,
-                    t`Sàng lọc sớm viêm da nổi cục (LSD) từ ảnh chụp da bò`,
-                    t`Dự báo chính xác trọng lượng xuất chuồng và ADG tăng trọng`,
-                    t`Đồng bộ liên tục về hệ thống quản lý trung tâm`,
-                  ].map((item, i) => (
-                    <div key={i} className="flex items-center gap-3">
-                      <div
-                        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 shadow-sm ${
-                          isDark ? 'bg-mkt-lime text-black' : 'bg-mkt-green text-white'
-                        }`}
-                      >
-                        <Check className="w-3.5 h-3.5 stroke-[3]" />
-                      </div>
-                      <span
-                        className={`text-xs sm:text-sm ${isDark ? 'text-neutral-200' : 'text-neutral-700'}`}
-                      >
-                        {item}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                <a
-                  href="#simulator"
-                  className={`inline-flex items-center gap-2 text-xs font-bold px-6 py-3 rounded-full transition-all shadow-lg hover:scale-105 ${
-                    isDark
-                      ? 'bg-mkt-lime hover:bg-mkt-lime-soft text-black shadow-mkt-lime/20'
-                      : 'bg-black hover:bg-neutral-800 text-white shadow-black/20'
-                  }`}
-                >
-                  {t`Trải nghiệm mô phỏng tăng trọng`} <ArrowRight className="w-3.5 h-3.5" />
-                </a>
-              </div>
-            </Reveal>
-
-            {/* Right Side: 3D Floating Pasture AI Scanner (Cybernetic Laser Scan & HUD Overlays) */}
-            <Reveal direction="right">
-              <div className="relative group">
-                {/* Ambient Glowing Aura in background */}
-                <div
-                  className={`absolute -inset-4 rounded-[40px] opacity-40 blur-2xl transition-all duration-700 group-hover:opacity-75 ${
-                    isDark
-                      ? 'bg-gradient-to-tr from-night-550 via-mkt-lime/20 to-transparent'
-                      : 'bg-gradient-to-tr from-emerald-200/60 via-teal-100/40 to-transparent'
-                  } animate-pulse-glow`}
-                />
-
-                {/* Main Image Container */}
-                <div
-                  className={`relative rounded-[32px] overflow-hidden transition-all duration-700 hover:scale-[1.015] ${
-                    isDark
-                      ? 'shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)] border border-white/15'
-                      : 'shadow-[0_25px_60px_-15px_rgba(0,0,0,0.18)] border border-black/[0.08]'
-                  }`}
-                >
-                  <img
-                    src={pastureAiScanImg}
-                    alt={t`AI Quét phát hiện bệnh da Lumpy Skin và sức khỏe đàn bò trên đồng cỏ`}
-                    className="w-full h-auto object-cover rounded-[32px] block"
-                  />
-
-                  {/* Animated Cybernetic Laser Scan Beam */}
-                  <div className="absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-mkt-lime to-transparent shadow-[0_0_15px_4px_rgba(163,230,53,0.8)] pointer-events-none animate-laser-scan z-10">
-                    <div className="absolute right-6 -top-2.5 px-2 py-0.5 rounded bg-black/80 text-[9px] font-mono text-mkt-lime border border-mkt-lime/40 backdrop-blur-md">
-                      SCANNING...
-                    </div>
-                  </div>
-
-                  {/* Futuristic HUD Corner Crosshairs */}
-                  <div className="absolute top-4 left-4 w-6 h-6 border-t-2 border-l-2 border-mkt-lime/70 pointer-events-none z-10" />
-                  <div className="absolute top-4 right-4 w-6 h-6 border-t-2 border-r-2 border-mkt-lime/70 pointer-events-none z-10" />
-                  <div className="absolute bottom-4 left-4 w-6 h-6 border-b-2 border-l-2 border-mkt-lime/70 pointer-events-none z-10" />
-                  <div className="absolute bottom-4 right-4 w-6 h-6 border-b-2 border-r-2 border-mkt-lime/70 pointer-events-none z-10" />
-
-                  {/* Live Top HUD Tag */}
-                  <div className="absolute top-4 left-6 right-6 flex items-center justify-between pointer-events-none z-10">
-                    <div className="flex items-center gap-2 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/15 text-[11px] font-mono text-white shadow-lg">
-                      <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
-                      <span className="text-mkt-lime font-bold">LIVE AI TELEMETRY</span>
-                      <span className="text-neutral-400">· 60 FPS</span>
-                    </div>
-
-                    <div className="bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/15 text-[11px] font-mono text-white shadow-lg">
-                      <span className="text-mkt-lime font-semibold">INFERENCE:</span> 14.2ms
-                    </div>
-                  </div>
-                </div>
-
-                {/* Floating Bottom Telemetry Bar */}
-                <div className="flex items-center justify-between text-xs font-mono pt-3.5 px-3">
-                  <span
-                    className={`flex items-center gap-1.5 font-bold ${isDark ? 'text-mkt-lime' : 'text-mkt-green'}`}
-                  >
-                    <span
-                      className={`w-2 h-2 rounded-full animate-ping ${isDark ? 'bg-mkt-lime' : 'bg-mkt-green'}`}
-                    />{' '}
-                    Multi-Object Detection Engine
-                  </span>
-                  <span
-                    className={`font-semibold ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}
-                  >
-                    YOLOv11 · Skin Disease + Biometrics
-                  </span>
-                </div>
-              </div>
-            </Reveal>
-          </div>
-        </div>
-      </section>
-
-      {/* ============ 5. SECTION: DYNAMIC GROWTH & ECONOMIC SIMULATOR ============ */}
-      <section
-        id="simulator"
-        className={`py-24 px-6 border-t transition-colors duration-700 overflow-hidden ${
-          isDark ? 'border-night-550 bg-night-875' : 'border-neutral-200 bg-mkt-mist-2'
-        }`}
-      >
-        <div className="max-w-[1240px] mx-auto">
-          <Reveal direction="bottom">
-            <div className="text-center max-w-2xl mx-auto mb-16">
-              <span
-                className={`text-xs font-mono uppercase tracking-wider font-semibold mb-2 block ${
-                  isDark ? 'text-mkt-lime' : 'text-mkt-green'
-                }`}
-              >
-                {t`CÔNG CỤ DỰ TOÁN KINH TẾ`}
-              </span>
-              <h2
-                className={`apple-headline text-3xl sm:text-4xl md:text-5xl mb-4 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
-              >
-                {t`Mô phỏng Tăng trọng & Lợi nhuận Ròng`}
-              </h2>
-              <p
-                className={`apple-subhead text-sm sm:text-base ${isDark ? 'text-neutral-400' : 'text-neutral-600'}`}
-              >
-                {t`Kéo thanh trượt để tính toán trọng lượng xuất chuồng, chi phí thức ăn TMR và doanh thu tối ưu theo từng giống bò.`}
-              </p>
-            </div>
-          </Reveal>
-
-          <Reveal direction="scale">
-            <div
-              className={`max-w-4xl mx-auto p-8 rounded-3xl shadow-2xl transition-all duration-500 ${
-                isDark ? 'apple-card-dark border-night-400' : 'glass-card-clean border-neutral-200'
-              }`}
-            >
-              {/* Breed Picker */}
-              <div className="flex flex-wrap items-center justify-between gap-4 mb-8 pb-6 border-b border-neutral-200/50">
-                <div className={`text-sm font-bold ${isDark ? 'text-white' : 'text-mkt-ink'}`}>
-                  {t`Chọn giống bò vỗ béo:`}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {[
-                    { id: 'angus', label: t`Bò Black Angus (F1)` },
-                    { id: 'bbb', label: t`Bò 3B (Blanc-Bleu-Belge)` },
-                    { id: 'brahman', label: t`Brahman lai Sind` },
-                  ].map((b) => (
-                    <button
-                      key={b.id}
-                      onClick={() => setActiveBreed(b.id as 'angus' | 'bbb' | 'brahman')}
-                      className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${
-                        activeBreed === b.id
-                          ? isDark
-                            ? 'bg-mkt-lime text-black shadow-lg shadow-mkt-lime/20 scale-105'
-                            : 'bg-black text-white shadow-lg shadow-black/20 scale-105'
-                          : isDark
-                            ? 'bg-white/5 text-neutral-400 hover:text-white border border-white/10 hover:bg-white/10'
-                            : 'bg-white text-neutral-700 hover:text-black border border-neutral-300 hover:bg-neutral-100'
-                      }`}
-                    >
-                      {b.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Slider */}
-              <div className="mb-10">
-                <div className="flex items-center justify-between mb-3">
-                  <span
-                    className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}
-                  >
-                    {t`Thời gian vỗ béo:`}
-                  </span>
-                  <span
-                    className={`text-2xl font-bold font-mono ${isDark ? 'text-mkt-lime' : 'text-mkt-green'}`}
-                  >
-                    {t`${growthDays} Ngày`}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="30"
-                  max="180"
-                  step="5"
-                  value={growthDays}
-                  onChange={(e) => setGrowthDays(Number(e.target.value))}
-                  className={`w-full h-2.5 rounded-lg appearance-none cursor-pointer ${
-                    isDark ? 'bg-neutral-800 accent-mkt-lime' : 'bg-neutral-200 accent-mkt-green'
-                  }`}
-                />
-                <div
-                  className={`flex justify-between text-[11px] font-mono mt-2 ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}
-                >
-                  <span>{t`30 ngày (Nhập chuồng)`}</span>
-                  <span>{t`90 ngày (Tăng tốc cơ thăn)`}</span>
-                  <span>{t`180 ngày (Xuất chuồng tối ưu)`}</span>
-                </div>
-              </div>
-
-              {/* Result Stats */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div
-                  className={`p-5 rounded-2xl border ${isDark ? 'bg-black/40 border-white/10' : 'bg-neutral-50 border-neutral-200'}`}
-                >
-                  <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                    {t`Trọng lượng xuất chuồng`}
-                  </div>
-                  <div
-                    className={`text-3xl font-bold font-display mt-1 ${isDark ? 'text-mkt-lime' : 'text-mkt-green'}`}
-                  >
-                    {estWeight} kg
-                  </div>
-                  <div
-                    className={`text-[11px] mt-1 font-mono ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}
-                  >
-                    {t`Tăng trọng: +${totalGain} kg`}
-                  </div>
-                </div>
-
-                <div
-                  className={`p-5 rounded-2xl border ${isDark ? 'bg-black/40 border-white/10' : 'bg-neutral-50 border-neutral-200'}`}
-                >
-                  <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                    {t`Chi phí thức ăn TMR`}
-                  </div>
-                  <div
-                    className={`text-2xl sm:text-3xl font-bold font-display mt-1 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
-                  >
-                    {estFeedCost}
-                  </div>
-                  <div
-                    className={`text-[11px] mt-1 font-mono ${isDark ? 'text-teal-400' : 'text-teal-700'}`}
-                  >
-                    FCR: {curBreed.fcr}
-                  </div>
-                </div>
-
-                <div
-                  className={`p-5 rounded-2xl border ${isDark ? 'bg-black/40 border-white/10' : 'bg-neutral-50 border-neutral-200'}`}
-                >
-                  <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                    {t`Lợi nhuận ròng dự kiến`}
-                  </div>
-                  <div
-                    className={`text-2xl sm:text-3xl font-bold font-display mt-1 ${isDark ? 'text-mkt-lime' : 'text-mkt-green'}`}
-                  >
-                    +{estNetProfit}
-                  </div>
-                  <div
-                    className={`text-[11px] mt-1 ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}
-                  >
-                    {t`Doanh thu xuất: ${totalRev}`}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </Reveal>
-        </div>
+      <section id="technology" className="transition-colors duration-700">
+        <IPadStory isDark={isDark} />
       </section>
 
       {/* ============ 6. SECTION: OFFLINE FIELD APP (NATURAL PRODUCT COPY) ============ */}
       <section
+        ref={fieldRef}
         id="field-app"
-        className={`py-24 px-6 border-t transition-colors duration-700 overflow-hidden ${
-          isDark ? 'border-night-550 bg-night-900' : 'border-neutral-200 bg-mkt-mist'
+        className={`py-24 px-6 transition-colors duration-700 overflow-hidden ${
+          isDark ? 'bg-night-900' : 'bg-mkt-mist'
         }`}
       >
-        <div className="max-w-[1240px] mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-[0.9fr_1.1fr] gap-12 items-center">
+        <div className="sc-pin-stage max-w-[1240px] mx-auto">
+          <div className="grid w-full grid-cols-1 lg:grid-cols-[0.9fr_1.1fr] gap-12 items-center">
             {/* Left: Natural Product Features */}
             <Reveal direction="left">
               <div>
@@ -1244,14 +883,14 @@ export default function SmartCattleLanding() {
                     isDark ? 'text-mkt-lime' : 'text-mkt-green'
                   }`}
                 >
-                  {t`ỨNG DỤNG DI ĐỘNG THỰC ĐỊA (OFFLINE FIRST)`}
+                  {t`APP HIỆN TRƯỜNG CHO NHÂN VIÊN`}
                 </span>
                 <h2
                   className={`apple-headline text-3xl sm:text-4xl md:text-5xl mb-6 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
                 >
                   {t`Chụp ảnh quét bệnh ngay tại chuồng.`}
                   <br />
-                  {t`Hoạt động offline 100%.`}
+                  {t`Mất sóng vẫn ghi được.`}
                 </h2>
                 <p
                   className={`apple-subhead text-sm sm:text-base mb-8 ${isDark ? 'text-neutral-300' : 'text-neutral-600'}`}
@@ -1262,27 +901,27 @@ export default function SmartCattleLanding() {
                 <div className="space-y-4 mb-8">
                   {[
                     {
-                      icon: Camera,
-                      title: t`Chụp ảnh AI Chẩn đoán Bệnh da Liễu`,
-                      desc: t`Chụp nhanh vết da nghi ngờ, AI sàng lọc viêm da nổi cục (LSD) và báo ngay cho chủ trại.`,
-                    },
-                    {
                       icon: FileCheck,
                       title: t`Ghi nhận Cân nặng & Lịch Tiêm phòng`,
                       desc: t`Cập nhật nhanh lượt cân đối trọng, lượng cám ăn và lịch vaccine cho từng cá thể bò chỉ với vài chạm.`,
                     },
                     {
-                      icon: Users,
-                      title: t`Quản lý Đàn bò theo từng Ô chuồng`,
-                      desc: t`Dễ dàng tra cứu danh sách bò được phân công, lọc theo từng khu chuồng và xem hồ sơ sức khỏe chi tiết.`,
+                      icon: Camera,
+                      title: t`Chụp ảnh AI Sàng lọc Bệnh da`,
+                      desc: t`Chụp nhanh vết da nghi ngờ, AI sàng lọc viêm da nổi cục (LSD) và báo ngay cho chủ trại.`,
+                    },
+                    {
+                      icon: Bot,
+                      title: t`Trợ lý AI cho việc hằng ngày`,
+                      desc: t`Hỏi còn việc gì hôm nay, nhờ ghi cân, ghi cho ăn, ghi tiêm; mọi thao tác ghi đều chờ bạn xác nhận.`,
                     },
                     {
                       icon: WifiOff,
                       title: t`Không lo mất sóng — Tự động Đồng bộ`,
-                      desc: t`Hoạt động mượt mà 100% trong khu chuồng sâu không có 4G/WiFi, tự động đồng bộ dữ liệu ngay khi có mạng.`,
+                      desc: t`Chuồng xa không có sóng vẫn ghi được; app tự gửi lên khi có mạng lại.`,
                     },
                   ].map((item, idx) => (
-                    <div key={idx} className="flex items-start gap-3.5">
+                    <div key={idx} data-feat={idx} className="flex items-start gap-3.5">
                       <div
                         className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-sm ${
                           isDark ? 'bg-mkt-lime/15 text-mkt-lime' : 'bg-emerald-100 text-mkt-green'
@@ -1308,80 +947,47 @@ export default function SmartCattleLanding() {
               </div>
             </Reveal>
 
-            {/* Right: Masterclass iPhone In-Hand Showcase with Floating Glass Telemetry */}
+            {/* Right: the field app on a worker's iPhone: today's work, an AI skin scan, the assistant */}
             <Reveal direction="right">
-              <div className="relative group">
-                {/* Ambient Glowing Aura */}
+              <div className="sc-phones relative mx-auto h-[400px] w-full max-w-[560px] sm:h-[480px]">
                 <div
-                  className={`absolute -inset-4 rounded-[40px] opacity-40 blur-2xl transition-all duration-700 group-hover:opacity-75 ${
+                  aria-hidden
+                  className={`pointer-events-none absolute inset-x-6 top-1/2 h-3/4 -translate-y-1/2 rounded-full blur-3xl ${
                     isDark
-                      ? 'bg-gradient-to-tr from-night-550 via-mkt-lime/20 to-transparent'
-                      : 'bg-gradient-to-tr from-emerald-200/60 via-teal-100/40 to-transparent'
-                  } animate-pulse-glow`}
-                />
-
-                {/* Large Commanding Photograph */}
-                <div
-                  className={`relative rounded-[32px] overflow-hidden transition-all duration-700 hover:scale-[1.015] ${
-                    isDark
-                      ? 'shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)] border border-white/15'
-                      : 'shadow-[0_25px_60px_-15px_rgba(0,0,0,0.18)] border border-black/[0.08]'
+                      ? 'bg-[radial-gradient(closest-side,rgba(52,211,153,.32),transparent)]'
+                      : 'bg-[radial-gradient(closest-side,rgba(16,185,129,.30),transparent)]'
                   }`}
-                >
-                  <img
-                    src={farmerIphoneScanImg}
-                    alt={t`Trại viên cầm iPhone chụp ảnh AI chẩn đoán bệnh bò thực tế trong chuồng`}
-                    className="w-full h-auto object-cover rounded-[32px] block"
-                  />
-
-                  {/* Animated Laser Scan Beam */}
-                  <div className="absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-mkt-lime to-transparent shadow-[0_0_15px_4px_rgba(163,230,53,0.8)] pointer-events-none animate-laser-scan z-10" />
-
-                  {/* Futuristic Corner Brackets */}
-                  <div className="absolute top-4 left-4 w-6 h-6 border-t-2 border-l-2 border-mkt-lime/70 pointer-events-none z-10" />
-                  <div className="absolute top-4 right-4 w-6 h-6 border-t-2 border-r-2 border-mkt-lime/70 pointer-events-none z-10" />
-
-                  {/* Floating Glass Task & Sync Telemetry Overlay */}
-                  <div className="absolute bottom-4 left-4 right-4 bg-black/80 dark:bg-black/90 backdrop-blur-xl p-4 rounded-2xl border border-white/20 text-white shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 z-10 animate-float-slow">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-mkt-lime/20 border border-mkt-lime/30 flex items-center justify-center shrink-0">
-                        <Camera className="w-5 h-5 text-mkt-lime" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold font-mono text-white flex items-center gap-2">
-                          <span>{t`CAMERA AI CHẨN ĐOÁN`}</span>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-mkt-lime text-black font-bold">
-                            {t`Không thấy nốt`}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-neutral-300 mt-0.5">
-                          {t`Tự động lưu nhật ký & gửi thông báo về máy chủ`}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-xs font-mono text-emerald-400 shrink-0 self-end sm:self-center bg-white/10 px-3 py-1.5 rounded-xl border border-white/10">
-                      <Check className="w-3.5 h-3.5" /> {t`Sẵn sàng đồng bộ`}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Subtle Bottom Caption */}
-                <div className="flex items-center justify-between text-xs font-mono pt-3 px-2">
-                  <span
-                    className={`flex items-center gap-1.5 font-bold ${isDark ? 'text-mkt-lime' : 'text-mkt-green'}`}
-                  >
-                    <span
-                      className={`w-2 h-2 rounded-full animate-ping ${isDark ? 'bg-mkt-lime' : 'bg-mkt-green'}`}
-                    />{' '}
-                    {t`Giao diện Trại viên thực địa`}
-                  </span>
-                  <span
-                    className={`font-semibold ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}
-                  >
-                    {t`Hỗ trợ iOS & Android`}
-                  </span>
-                </div>
+                />
+                <PhoneShot
+                  src={appWorkTodayImg}
+                  alt={t`Việc trong ngày của nhân viên trên cung giờ, việc đang làm và việc tiếp theo`}
+                  isDark={isDark}
+                  className="sc-fan-l absolute left-0 top-12 w-[36%]"
+                />
+                <PhoneShot
+                  src={appAssistantImg}
+                  alt={t`Trợ lý AI trong app: việc còn lại hôm nay, ghi cân, ghi cho ăn, ghi tiêm`}
+                  isDark={isDark}
+                  className="sc-fan-r absolute right-0 top-12 w-[36%]"
+                />
+                <PhoneShot
+                  src={appAiScanImg}
+                  alt={t`Quét da bằng AI ngay tại chuồng: nghi viêm da nổi cục, kèm hướng dẫn cách ly và báo chủ trại`}
+                  layers={[
+                    {
+                      key: 'work',
+                      src: appWorkTodayImg,
+                      alt: t`Việc trong ngày của nhân viên trên cung giờ, việc đang làm và việc tiếp theo`,
+                    },
+                    {
+                      key: 'ask',
+                      src: appAssistantImg,
+                      alt: t`Trợ lý AI trong app: việc còn lại hôm nay, ghi cân, ghi cho ăn, ghi tiêm`,
+                    },
+                  ]}
+                  isDark={isDark}
+                  className="absolute left-1/2 top-0 z-10 w-[42%] -translate-x-1/2 transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] hover:-translate-y-2"
+                />
               </div>
             </Reveal>
           </div>
@@ -1389,12 +995,7 @@ export default function SmartCattleLanding() {
       </section>
 
       {/* ============ 7. SECTION: PRICING ============ */}
-      <section
-        id="pricing"
-        className={`py-24 px-6 border-t transition-colors duration-700 overflow-hidden ${
-          isDark ? 'border-night-550 bg-night-875' : 'border-neutral-200 bg-surface'
-        }`}
-      >
+      <section id="pricing" className="py-24 transition-colors duration-700 overflow-hidden">
         <div className="max-w-[1240px] mx-auto">
           <Reveal direction="bottom">
             <div className="text-center max-w-xl mx-auto mb-16">
@@ -1438,114 +1039,151 @@ export default function SmartCattleLanding() {
               {t`Cùng nhau xây dựng trang trại bò thịt bền vững & sinh lời cao.`}
             </h2>
             <p className="apple-subhead text-xs sm:text-sm text-emerald-100">
-              {t`Gia nhập hệ sinh thái SmartCattle cùng hơn 500+ chủ trang trại trên cả nước ngay hôm nay.`}
+              {t`Tạo trại miễn phí, mời nhân viên và bắt đầu ghi từ lô đầu tiên.`}
             </p>
           </div>
 
-          <a
-            href="#pricing"
-            className={`text-xs sm:text-sm font-bold rounded-full px-8 py-3.5 shrink-0 transition-all shadow-xl flex items-center gap-2 hover:scale-105 ${
+          <PortalLink
+            to="/register"
+            className={`text-xs sm:text-sm font-bold rounded-full px-8 py-3.5 shrink-0 transition-all shadow-xl flex items-center gap-2 no-underline hover:scale-105 ${
               isDark
                 ? 'bg-mkt-lime hover:bg-mkt-lime-soft text-black shadow-mkt-lime/30'
                 : 'bg-white hover:bg-emerald-50 text-mkt-green-deep shadow-white/20'
             }`}
           >
             {t`Bắt đầu với SmartCattle`} <ArrowRight className="w-4 h-4" />
-          </a>
+          </PortalLink>
         </div>
       </section>
 
       {/* ============ 9. FOOTER ============ */}
       <footer
-        className={`border-t pt-12 pb-8 px-6 text-xs transition-colors duration-700 ${
+        className={`border-t px-6 pb-8 pt-14 text-[13px] transition-colors duration-700 ${
           isDark
             ? 'border-night-550 bg-night-950 text-neutral-400'
             : 'border-neutral-200 bg-mkt-mist-2 text-neutral-600'
         }`}
       >
-        <div className="max-w-[1240px] mx-auto">
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-8 mb-12">
-            <div className="col-span-2">
-              <div className="flex items-center gap-2.5 mb-2">
-                <div className="w-7 h-7 rounded-lg overflow-hidden border border-emerald-600/30 bg-white flex items-center justify-center shrink-0">
-                  <CowHeadIcon className="w-full h-full object-cover" />
-                </div>
-                <span className={`font-bold text-sm ${isDark ? 'text-white' : 'text-mkt-ink'}`}>
-                  SmartCattle OS
+        <div className="mx-auto max-w-[1240px]">
+          <div className="mb-12 grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-[1.7fr_1fr_1fr_1fr_1.5fr]">
+            <div className="col-span-2 md:col-span-1">
+              <div
+                className={`mb-3 flex items-center gap-2.5 ${isDark ? 'text-mkt-lime' : 'text-mkt-green'}`}
+              >
+                <BrandMark className="h-8 w-8" />
+                <span
+                  className={`text-[13px] font-extrabold uppercase tracking-[0.14em] ${isDark ? 'text-white' : 'text-mkt-ink'}`}
+                >
+                  SmartCattle
                 </span>
               </div>
-              <p className="text-xs leading-relaxed max-w-xs">
-                {t`Hệ điều hành quản lý trang trại bò thịt ứng dụng AI Thị giác và IoT thời gian thực.`}
+              <p className="m-0 max-w-xs leading-relaxed">
+                {t`Quản lý trại bò thịt: web cho chủ trại, app hiện trường cho nhân viên, AI sàng lọc viêm da nổi cục.`}
               </p>
             </div>
-            <div>
+
+            {[
+              {
+                title: t`Sản phẩm`,
+                links: [
+                  { label: t`Web cho chủ trại`, href: '#technology' },
+                  { label: t`App hiện trường`, href: '#field-app' },
+                  { label: t`Sàng lọc da bằng AI`, href: '#solutions' },
+                  { label: t`Bảng giá`, href: '#pricing' },
+                ],
+              },
+              {
+                title: t`Tài khoản`,
+                links: [
+                  { label: t`Đăng ký`, to: '/register', portal: true },
+                  { label: t`Đăng nhập`, to: '/login', portal: true },
+                  { label: t`Quên mật khẩu`, to: '/forgot-password', portal: true },
+                ],
+              },
+              {
+                title: t`Pháp lý`,
+                links: [
+                  { label: t`Điều khoản sử dụng`, to: '/terms' },
+                  { label: t`Chính sách bảo mật`, to: '/privacy' },
+                ],
+              },
+            ].map((col) => (
+              <nav key={col.title} aria-label={col.title}>
+                <h4
+                  className={`mb-4 text-[11px] font-semibold uppercase tracking-wider ${isDark ? 'text-white' : 'text-mkt-ink'}`}
+                >
+                  {col.title}
+                </h4>
+                <ul className="m-0 list-none space-y-2.5 p-0">
+                  {col.links.map((l) => (
+                    <li key={l.label}>
+                      {'portal' in l && l.portal ? (
+                        <PortalLink
+                          to={l.to as string}
+                          className={`no-underline transition-colors ${isDark ? 'hover:text-white' : 'hover:text-mkt-ink'}`}
+                        >
+                          {l.label}
+                        </PortalLink>
+                      ) : 'to' in l ? (
+                        <Link
+                          to={l.to as string}
+                          className={`no-underline transition-colors ${isDark ? 'hover:text-white' : 'hover:text-mkt-ink'}`}
+                        >
+                          {l.label}
+                        </Link>
+                      ) : (
+                        <a
+                          href={l.href}
+                          className={`no-underline transition-colors ${isDark ? 'hover:text-white' : 'hover:text-mkt-ink'}`}
+                        >
+                          {l.label}
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
+
+            <div className="col-span-2 md:col-span-1">
               <h4
-                className={`font-semibold uppercase tracking-wider text-[11px] mb-3 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
-              >
-                {t`Sản phẩm`}
-              </h4>
-              <ul className="space-y-2">
-                <li>
-                  <a href="#overview" className="hover:underline">
-                    {t`Trang chủ`}
-                  </a>
-                </li>
-                <li>
-                  <a href="#solutions" className="hover:underline">
-                    {t`Giải pháp TMR`}
-                  </a>
-                </li>
-                <li>
-                  <a href="#technology" className="hover:underline">
-                    {t`Thị giác AI`}
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h4
-                className={`font-semibold uppercase tracking-wider text-[11px] mb-3 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
-              >
-                {t`Công nghệ`}
-              </h4>
-              <ul className="space-y-2">
-                <li>
-                  <a href="#field-app" className="hover:underline">
-                    SQLite Offline
-                  </a>
-                </li>
-                <li>
-                  <a href="#field-app" className="hover:underline">
-                    Spring Boot Core
-                  </a>
-                </li>
-                <li>
-                  <a href="#field-app" className="hover:underline">
-                    FastAPI Microservices
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h4
-                className={`font-semibold uppercase tracking-wider text-[11px] mb-3 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
+                className={`mb-4 text-[11px] font-semibold uppercase tracking-wider ${isDark ? 'text-white' : 'text-mkt-ink'}`}
               >
                 {t`Liên hệ`}
               </h4>
-              <ul className="space-y-2">
-                <li className="flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5" /> contact@smartcattle.vn
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5" /> 1900 6868
-                </li>
+              <ul className="m-0 list-none space-y-3 p-0">
+                {[
+                  /* eslint-disable lingui/no-unlocalized-strings -- people's names are not translated */
+                  { name: 'Nguyễn Võ Hiệp', email: 'nguyenvohiep2044@gmail.com' },
+                  { name: 'Lê Quang Huy', email: 'huylee2044@gmail.com' },
+                  /* eslint-enable lingui/no-unlocalized-strings */
+                ].map((c) => (
+                  <li key={c.email}>
+                    <span
+                      className={`block font-medium ${isDark ? 'text-neutral-200' : 'text-mkt-ink'}`}
+                    >
+                      {c.name}
+                    </span>
+                    <a
+                      href={`mailto:${c.email}`}
+                      className={`inline-flex items-center gap-1.5 no-underline transition-colors ${isDark ? 'hover:text-white' : 'hover:text-mkt-ink'}`}
+                    >
+                      <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      {c.email}
+                    </a>
+                  </li>
+                ))}
               </ul>
             </div>
           </div>
 
-          <div className="border-t border-neutral-200/50 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-neutral-500">
-            <span>{t`© 2026 SmartCattle. Đồ án Tốt nghiệp KLTN Đại học Bách Khoa TP.HCM.`}</span>
-            <span>{t`Phát triển vì ngành chăn nuôi bò thịt Việt Nam`}</span>
+          <div
+            className={`flex flex-col gap-2 border-t pt-6 text-[12px] sm:flex-row sm:items-center sm:justify-between ${
+              isDark ? 'border-white/10 text-neutral-500' : 'border-black/[0.07] text-neutral-500'
+            }`}
+          >
+            <span>{t`© 2026 SmartCattle. Bảo lưu mọi quyền.`}</span>
+            <span>{t`Khoá luận tốt nghiệp · Khoa Công nghệ Thông tin · Trường Đại học Công nghiệp TP.HCM (IUH)`}</span>
           </div>
         </div>
       </footer>

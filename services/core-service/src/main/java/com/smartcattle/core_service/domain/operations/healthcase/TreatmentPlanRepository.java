@@ -80,12 +80,6 @@ class TreatmentPlanRepository {
                 """, UUID.class, farm, date, date);
     }
 
-    /** The barn the cow stands in, for who looks after it. */
-    Optional<UUID> barnOf(UUID farm, UUID cattle) {
-        return jdbc.query("SELECT barn_id FROM cattle WHERE farm_id=? AND id=?", (r, n) -> r.getObject(1, UUID.class), farm, cattle)
-                .stream().filter(java.util.Objects::nonNull).findFirst();
-    }
-
     /** Work tasks handed out from the case's plan on a date (cancelled ones give their item back). */
     List<Link> links(UUID farm, UUID caseId, LocalDate date) {
         return jdbc.query("""

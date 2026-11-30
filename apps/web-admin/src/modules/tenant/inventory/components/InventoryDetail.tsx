@@ -1,7 +1,7 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React, { useMemo } from 'react';
-import { Package, Plus, Syringe } from 'lucide-react';
+import { Package, Pencil, Plus, Syringe } from 'lucide-react';
 import type { MovementRecord, StockItem } from '@/api/tenant/inventory';
 import { IosSection } from '@/components/ui/IosPanel';
 import { useBarnHerd, useBarnOverview } from '@/hooks/queries/tenant/useBarns';
@@ -14,12 +14,14 @@ import {
   dayLabel,
   daysBetween,
   doseText,
+  hasProjection,
   projection,
   qty,
   runOutText,
   suggestion,
   urgency,
 } from '../inventoryLabels';
+import { lotBarnIds } from '@/api/tenant/herd';
 
 const MOVE_LABEL: Record<MovementRecord['movement'], string> = {
   get RECEIPT() {
@@ -38,7 +40,7 @@ const red = 'text-[#d70015] dark:text-[#ff6961]';
 
 /** The next days of stock as bars, a dashed line once it is used up; dates as HTML under the bars. */
 const Forecast: React.FC<{ item: StockItem; today: string }> = ({ item, today }) => {
-  const days = projection(item);
+  const days = projection(item, today);
   const top = Math.max(...days, 1);
   return (
     <div className="flex flex-col gap-1.5 px-4 py-3">
@@ -65,23 +67,46 @@ const Forecast: React.FC<{ item: StockItem; today: string }> = ({ item, today })
   );
 };
 
-/** One "label … value" line of a grouped section. */
 /** A unit price in full: "312.500 đ". */
 const price = (n: number) => {
   const v = Math.round(n).toLocaleString('vi-VN');
   return t`${v} đ`;
 };
 
-const Line: React.FC<{ label: string; children: React.ReactNode; sub?: React.ReactNode }> = ({
-  label,
-  children,
-  sub,
-}) => (
-  <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-    <span className="text-[14px] text-ink-muted">{label}</span>
-    <span className="flex flex-col items-end">
-      <strong className="text-[15px] text-ink tabular-nums">{children}</strong>
-      {sub && <span className="text-[12px] text-ink-muted tabular-nums">{sub}</span>}
+/**
+ * One "label … value" line of a grouped section. With `slot`, every line keeps the same room at its right end, so the
+ * values stand in one column whether or not the line has an edit pencil.
+ */
+const Line: React.FC<{
+  label: string;
+  children: React.ReactNode;
+  sub?: React.ReactNode;
+  slot?: boolean;
+  onEdit?: () => void;
+  editLabel?: string;
+}> = ({ label, children, sub, slot, onEdit, editLabel }) => (
+  <div className="flex items-center justify-between gap-3 py-2.5 pl-4 pr-4 has-[[data-slot]]:pr-2">
+    <span className="shrink-0 whitespace-nowrap text-[14px] text-ink-muted">{label}</span>
+    <span className="flex items-center gap-1">
+      <span className="flex flex-col items-end">
+        <strong className="whitespace-nowrap text-[15px] text-ink tabular-nums">{children}</strong>
+        {sub && <span className="text-[12px] text-ink-muted tabular-nums">{sub}</span>}
+      </span>
+      {slot && (
+        <span data-slot className="flex h-8 w-8 shrink-0 items-center justify-center">
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label={editLabel}
+              title={editLabel}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-brand-ink hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden />
+            </button>
+          )}
+        </span>
+      )}
     </span>
   </div>
 );
@@ -113,18 +138,35 @@ export const InventoryDetail: React.FC<{
     const names = new Map((overview.data?.barns ?? []).map((b) => [b.id, b.name] as const));
     return new Map(
       (herd.data?.lots ?? []).map(
-        (l) => [l.id, l.barnId ? names.get(l.barnId) : undefined] as const,
+        (l) =>
+          [
+            l.id,
+            lotBarnIds(l)
+              .map((id) => names.get(id))
+              .filter(Boolean)
+              .join(', ') || undefined,
+          ] as const,
       ),
     );
   }, [herd.data, overview.data]);
   const left = item.runsOutOn ? daysBetween(today, item.runsOutOn) : null;
   const alarm = u === 'out' || u === 'soon' || (item.toBuy ?? 0) > 0;
+  const shortBy = item.toBuy ? amount(item, Math.ceil(item.toBuy), 0) : null;
   const Icon = item.kind === 'FEED' ? Package : Syringe;
+  const unit = item.unit;
+  // Feed kept in packs: the kg of one pack, said once on Đơn vị tính and under each amount, never squeezed beside it.
+  const packKg =
+    item.kind === 'FEED' && unit.toLowerCase() !== 'kg' && item.kgPerUnit != null
+      ? qty(item.kgPerUnit)
+      : null;
+  const kgOf = (n: number | null | undefined) =>
+    packKg && n != null && item.kgPerUnit != null ? `${qty(n * item.kgPerUnit, 0)} kg` : undefined;
+  // Owners get edit pencils on some lines; then every line keeps their room so the values line up.
+  const slot = owner && !!(onEditPrice || onEditMedication);
   // The newest receipt with a price (the book is newest first).
   const lastPrice =
     moves.data?.items.find((m) => m.movement === 'RECEIPT' && m.unitPrice != null)?.unitPrice ??
     null;
-  const lastText = lastPrice != null ? price(lastPrice) : '';
 
   return (
     <>
@@ -147,72 +189,69 @@ export const InventoryDetail: React.FC<{
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4 pt-4">
         <IosSection title="Kho">
-          {/* The price one unit is costed at: a feeding or a treatment copies it when recorded (lot costs, FCR page). */}
-          <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-            <span className="text-[14px] text-ink-muted">{t`Giá tính chi phí`}</span>
-            <span className="flex items-center gap-3">
-              <span className="flex flex-col items-end">
-                <strong className="text-[15px] text-ink tabular-nums">
-                  {item.referencePrice != null ? `${price(item.referencePrice)}/${item.unit}` : '—'}
-                </strong>
-                {lastPrice != null && lastPrice !== item.referencePrice && (
-                  <span className="text-[12px] text-warning tabular-nums">
-                    {t`lần nhập cuối ${lastText}`}
-                  </span>
-                )}
-              </span>
-              {owner && onEditPrice && (
-                <button
-                  type="button"
-                  onClick={onEditPrice}
-                  className="cursor-pointer border-0 bg-transparent p-0 text-[14px] font-semibold text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                >
-                  {t`Sửa`}
-                </button>
-              )}
-            </span>
-          </div>
-          {item.kind === 'MEDICATION' && withdrawalDays != null && (
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-              <span className="text-[14px] text-ink-muted">{t`Phân rã thuốc`}</span>
-              <span className="flex items-center gap-3">
-                <strong className="text-[15px] text-ink tabular-nums">{t`${withdrawalDays} ngày`}</strong>
-                {owner && onEditMedication && (
-                  <button
-                    type="button"
-                    onClick={onEditMedication}
-                    className="cursor-pointer border-0 bg-transparent p-0 text-[14px] font-semibold text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                  >
-                    {t`Sửa`}
-                  </button>
-                )}
-              </span>
-            </div>
+          {/* The price one unit is costed at: a feeding or a treatment copies it when recorded (lot costs, FCR page).
+              Price and unit are two lines, each one plain value. */}
+          <Line
+            slot={slot}
+            label={t`Giá`}
+            onEdit={owner ? onEditPrice : undefined}
+            editLabel={t`Sửa giá`}
+          >
+            {item.referencePrice != null ? price(item.referencePrice) : '—'}
+          </Line>
+          {lastPrice != null && lastPrice !== item.referencePrice && (
+            <Line slot={slot} label={t`Giá lần nhập cuối`}>
+              {price(lastPrice)}
+            </Line>
           )}
-          <Line label={t`Còn`}>
-            {item.onHand != null ? amount(item, item.onHand) : t`Chưa có số tồn`}
+          <Line
+            slot={slot}
+            label={t`Đơn vị tính`}
+            sub={packKg ? t`1 ${unit} = ${packKg} kg` : undefined}
+          >
+            {unit}
+          </Line>
+          {item.kind === 'MEDICATION' && withdrawalDays != null && (
+            <Line
+              slot={slot}
+              label={t`Phân rã thuốc`}
+              onEdit={owner ? onEditMedication : undefined}
+              editLabel={t`Sửa phân rã thuốc`}
+            >
+              {t`${withdrawalDays} ngày`}
+            </Line>
+          )}
+          <Line slot={slot} label={t`Còn`} sub={kgOf(item.onHand)}>
+            {item.onHand != null ? `${qty(item.onHand)} ${unit}` : t`Chưa có số tồn`}
           </Line>
           {item.dailyUse != null && item.dailyUse > 0 && (
-            <Line label={t`Dùng mỗi ngày`}>
+            <Line slot={slot} label={t`Dùng mỗi ngày`} sub={kgOf(item.dailyUse)}>
               {qty(item.dailyUse)} {item.unit}
             </Line>
           )}
           {item.planNeed != null && (
-            <Line label={t`Các lô cần đến hết lịch`}>{amount(item, item.planNeed)}</Line>
-          )}
-          {item.planNeed != null && (
-            <Line label={t`Thiếu`}>
-              <span className={item.toBuy ? red : 'text-brand-ink'}>
-                {item.toBuy ? amount(item, Math.ceil(item.toBuy), 0) : t`Đủ`}
-              </span>
+            <Line slot={slot} label={t`Tổng cần theo lịch lô`} sub={kgOf(item.planNeed)}>
+              {qty(item.planNeed)} {unit}
             </Line>
           )}
-          {item.onHand != null && (
+          {/* One verdict: short by how much (and when it runs out), or enough. */}
+          {(item.planNeed != null || item.onHand != null) && (
             <Line
-              label={t`Hết`}
-              sub={left != null && left > 0 && u !== 'ok' ? t`còn ${left} ngày` : undefined}
+              slot={slot}
+              label={t`Tình trạng`}
+              sub={
+                item.toBuy && item.onHand != null
+                  ? [runOutText(item, today), left != null && left > 0 ? t`còn ${left} ngày` : null]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : left != null && left > 0 && u !== 'ok'
+                    ? t`còn ${left} ngày`
+                    : undefined
+              }
             >
-              <span className={alarm ? red : 'text-brand-ink'}>{runOutText(item, today)}</span>
+              <span className={alarm ? red : 'text-brand-ink'}>
+                {shortBy ? t`Thiếu ${shortBy}` : runOutText(item, today)}
+              </span>
             </Line>
           )}
         </IosSection>
@@ -269,7 +308,7 @@ export const InventoryDetail: React.FC<{
           )}
         </IosSection>
 
-        {item.onHand != null && item.dailyUse != null && item.dailyUse > 0 && (
+        {hasProjection(item) && (
           <IosSection title={t`Tồn kho ${COVER_DAYS} ngày tới`}>
             <Forecast item={item} today={today} />
           </IosSection>

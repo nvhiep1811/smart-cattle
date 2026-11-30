@@ -69,7 +69,9 @@ export const PlanPanel: React.FC<{
   /** Copy this plan into a new one at another price. */
   onReprice: () => void;
   onChanged: () => Promise<unknown>;
-}> = ({ plan, onSale, position, onPrev, onNext, onEditing, onReprice, onChanged }) => {
+  /** The plan went on or off sale: the list follows it to that shelf. */
+  onMoved: (shelf: 'ON_SALE' | 'OFF_SALE') => void;
+}> = ({ plan, onSale, position, onPrev, onNext, onEditing, onReprice, onChanged, onMoved }) => {
   const { t } = useLingui();
   const p = plan.plan;
   const saved = limitsOf(plan);
@@ -127,12 +129,14 @@ export const PlanPanel: React.FC<{
       setDialog(null);
       onEditing(undefined);
       if (!offSale || publish) setEditing(false);
+      if (publish) onMoved('ON_SALE');
     },
   });
 
   const stop = useMutation({
     mutationFn: () => changePlanStatus(p.id, plan.version, 'DISABLED'),
     onSettled: () => onChanged(),
+    onSuccess: () => onMoved('OFF_SALE'),
   });
 
   const askStop = async () => {
@@ -234,6 +238,7 @@ export const PlanPanel: React.FC<{
                 value={form.name}
                 maxLength={150}
                 aria-label={t`Tên gói`}
+                placeholder={t`Nhập tên gói`}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 className={`${fieldClass} text-left!`}
               />

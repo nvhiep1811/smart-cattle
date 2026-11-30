@@ -1,3 +1,4 @@
+import { ApiError } from '@/api/errors';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo } from 'react';
@@ -11,6 +12,13 @@ import {
   type WorkTask,
 } from '@/api/tasks.api';
 import { getFarm, getWorkSchedule } from '@/api/farm.api';
+import {
+  fetchDayTasksBundle,
+  listAllTaskSpecs,
+  toLocalDayKey,
+  toLocalDayString,
+  workTaskKeys as keys,
+} from '@/lib/homePrefetch';
 import type { TimelineShiftItem } from '../components/SolarShiftArc';
 import {
   bindStepPhotos,
@@ -18,34 +26,80 @@ import {
   getTaskTypes,
   handInTask,
   listTaskSpecs,
+  listWorkLinks,
   reportBlocked,
-  withoutRunParts,
   type BlockedReason,
   submitEvidence,
   type EvidenceValue,
+  type TaskSpec,
 } from '@/api/acceptance.api';
 import type { SendPhoto } from '../utils/evidencePhotos';
 import { uploadStepPhoto } from '../utils/stepPhotoUpload';
 import { lateDays as lateDaysOf } from '../utils/carry';
 import { prefetchTargets } from './useTargets';
 import { lateness } from '../utils/lateness';
+import { phaseView } from '../utils/phaseView';
+import { pruneStepDrafts } from './useStepDraft';
+import { useTaskPhases } from './useTaskPhases';
 import { describeTask } from '../utils/taxonomy';
 import { provinceCentre, sunTimes, type SunTimes } from '../utils/sunTimes';
 import { toWorkSchedule, type WorkSchedule } from '../utils/workClock';
 import type { ActiveShiftTask, DailyTaskItem } from '../types';
-import { localStamp, outbox, sendOrQueue } from '@/sync';
+import { isOffline, localStamp, outbox, retryRead, sendOrQueue } from '@/sync';
 import type { QueryClient } from '@tanstack/react-query';
 
-const keys = {
-  all: (farmId: string) => ['work-tasks', farmId] as const,
-  types: (farmId: string) => ['task-types', farmId] as const,
-  specs: (farmId: string, ids: string) => ['work-tasks', farmId, 'specs', ids] as const,
-  spec: (farmId: string, id: string) => ['work-tasks', farmId, 'spec', id] as const,
-  today: (farmId: string, memberId?: string, dayKey?: string) =>
-    ['work-tasks', farmId, 'today', memberId, dayKey ?? 'current'] as const,
-  carry: (farmId: string, memberId?: string, dayKey?: string) =>
-    ['work-tasks', farmId, 'carry', memberId, dayKey] as const,
-};
+/** Fetches open carry-over tasks from the past week and seeds their specs in parallel. */
+async function fetchCarryTasksBundle(
+  queryClient: QueryClient,
+  farmId: string,
+  membershipId: string | undefined,
+  todayKey: string,
+  sinceStart: string,
+  todayStart: string,
+): Promise<WorkTask[]> {
+  const pages = await Promise.all(
+    (['PLANNED', 'IN_PROGRESS'] as const).map((status) =>
+      listWorkTasks(farmId, {
+        assignedMembershipId: membershipId,
+        status,
+        from: sinceStart,
+        to: todayStart,
+        size: 50,
+      }),
+    ),
+  );
+  const open = pages.flatMap((p) => p.items);
+  if (open.length === 0) {
+    queryClient.setQueryData(keys.carrySpecs(farmId, membershipId, todayKey), [], {
+      updatedAt: Date.now(),
+    });
+    return [];
+  }
+  const openIds = [...new Set(open.map((t) => t.id))];
+  const [links, freshSpecs] = await Promise.all([
+    listWorkLinks(farmId, openIds).catch(() => []),
+    listAllTaskSpecs(farmId, openIds).catch(() => null),
+  ]);
+  const parts = new Set(links.filter((l) => l.partOfTaskId).map((l) => l.workTaskId));
+  const kept = (parts.size ? open.filter((t) => !parts.has(t.id)) : open).sort((a, b) =>
+    a.scheduledAt.localeCompare(b.scheduledAt),
+  );
+  const keptSet = new Set(kept.map((t) => t.id));
+  const stamp = Date.now();
+  if (freshSpecs) {
+    const keptSpecs = freshSpecs.filter((sp) => keptSet.has(sp.workTaskId));
+    queryClient.setQueryData(keys.carrySpecs(farmId, membershipId, todayKey), keptSpecs, {
+      updatedAt: stamp,
+    });
+    for (const sp of keptSpecs) {
+      const existing = queryClient.getQueryState(keys.spec(farmId, sp.workTaskId));
+      if (!existing || existing.dataUpdatedAt < stamp) {
+        queryClient.setQueryData(keys.spec(farmId, sp.workTaskId), sp, { updatedAt: stamp });
+      }
+    }
+  }
+  return kept;
+}
 
 /**
  * Work started with no signal: every cached copy of the task shows it under way until the start reaches the server
@@ -61,29 +115,49 @@ function markStarted(client: QueryClient, farmId: string, taskId: string) {
   );
 }
 
+/**
+ * Keeps list-level spec caches (`specs` on Home, `month-specs` on Month/History) aligned with a freshly fetched
+ * single-task spec, so a returned or accepted review never stays stuck as "Đã nộp" when navigating back.
+ */
+function syncSpecIntoLists(client: QueryClient, farmId: string, updated: TaskSpec) {
+  let reviewChanged = false;
+  const patch = (data: unknown) => {
+    if (!Array.isArray(data)) return data;
+    const idx = data.findIndex(
+      (item): item is TaskSpec =>
+        !!item && typeof item === 'object' && (item as TaskSpec).workTaskId === updated.workTaskId,
+    );
+    if (idx < 0) return data;
+    const prev = data[idx];
+    if (prev.review?.state !== updated.review?.state) reviewChanged = true;
+    const next = data.slice();
+    next[idx] = updated;
+    return next;
+  };
+  client.setQueriesData({ queryKey: ['work-tasks', farmId, 'day-specs'] }, patch);
+  client.setQueriesData({ queryKey: ['work-tasks', farmId, 'carry-specs'] }, patch);
+  client.setQueriesData({ queryKey: ['work-tasks', farmId, 'month-specs'] }, patch);
+  if (reviewChanged) {
+    void client.invalidateQueries({ queryKey: ['work-tasks', farmId, 'phases'] });
+  }
+}
+
 /** A hand-in kept with no signal: the task shows as handed in (waiting for the owner) until it is sent. */
 function markHandedIn(client: QueryClient, farmId: string, taskId: string) {
-  client.setQueryData(keys.spec(farmId, taskId), (spec: TaskSpecLike | null | undefined) =>
+  const apply = (spec: TaskSpecLike | null | undefined) =>
     spec
       ? {
           ...spec,
           review: { ...spec.review, state: 'SUBMITTED', handedInAt: localStamp() },
         }
-      : spec,
-  );
+      : spec;
+  const next = client.setQueryData(keys.spec(farmId, taskId), apply) as TaskSpec | null | undefined;
+  if (next) syncSpecIntoLists(client, farmId, next);
 }
 type TaskSpecLike = { review?: Record<string, unknown> } & Record<string, unknown>;
 
 /** How far back the week strip marks days with work still open. */
 const CARRY_DAYS = 7;
-
-/** Format date as local ISO string without timezone (e.g. 2026-10-27T00:00:00) */
-function toLocalDayString(date: Date, isEnd = false): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return isEnd ? `${y}-${m}-${d}T23:59:59` : `${y}-${m}-${d}T00:00:00`;
-}
 
 /** Extract barn badge from task title or description (e.g. "Chuồng A" -> "A") */
 function extractBarn(text?: string | null): string | undefined {
@@ -132,7 +206,12 @@ export function useTaskRun(id: string) {
   const catalog = useTaskTypes();
   const spec = useQuery({
     queryKey: keys.spec(farmId, id),
-    queryFn: async () => (await listTaskSpecs(farmId, [id]))[0] ?? null,
+    queryFn: async () => {
+      const fresh = (await listTaskSpecs(farmId, [id]))[0] ?? null;
+      if (fresh) syncSpecIntoLists(queryClient, farmId, fresh);
+      return fresh;
+    },
+    staleTime: 0,
   });
   const submit = useMutation({
     mutationFn: (items: { index: number; value: EvidenceValue }[]) =>
@@ -192,6 +271,7 @@ export function useTaskRun(id: string) {
       uploaded(attachmentId);
       const next = await bindStepPhotos(farmId, id, step, [attachmentId], Crypto.randomUUID());
       queryClient.setQueryData(keys.spec(farmId, id), next);
+      void queryClient.invalidateQueries({ queryKey: ['work-tasks', farmId, 'step-files', id] });
     },
     [farmId, id, queryClient],
   );
@@ -199,6 +279,7 @@ export function useTaskRun(id: string) {
     async (attachmentId: string) => {
       const next = await unbindStepPhoto(farmId, id, attachmentId);
       queryClient.setQueryData(keys.spec(farmId, id), next);
+      void queryClient.invalidateQueries({ queryKey: ['work-tasks', farmId, 'step-files', id] });
     },
     [farmId, id, queryClient],
   );
@@ -248,94 +329,84 @@ export function useSunTimes(): SunTimes {
 }
 
 export function useWorkTasks(targetDate?: Date) {
-  const { farmId, membershipId } = useProfile();
+  const { userId, farmId, membershipId } = useProfile();
   const queryClient = useQueryClient();
 
   const target = targetDate ?? new Date();
-  const y = target.getFullYear();
-  const m = String(target.getMonth() + 1).padStart(2, '0');
-  const d = String(target.getDate()).padStart(2, '0');
-  const dayKey = `${y}-${m}-${d}`;
+  const dayKey = toLocalDayKey(target);
   const dayStart = toLocalDayString(target, false);
   const dayEnd = toLocalDayString(target, true);
 
+  const now = new Date();
+  const todayKey = toLocalDayKey(now);
+  const isToday = dayKey === todayKey;
+  const isPastDay = dayKey < todayKey;
+
   const query = useQuery({
     queryKey: keys.today(farmId, membershipId, dayKey),
-    queryFn: async () => {
-      const page = await listWorkTasks(farmId, {
-        assignedMembershipId: membershipId,
-        from: dayStart,
-        to: dayEnd,
-        size: 50,
-      });
-      return withoutRunParts(farmId, page.items);
-    },
-    refetchInterval: 30_000,
+    queryFn: () => fetchDayTasksBundle(queryClient, farmId, membershipId, dayKey, dayStart, dayEnd),
+    enabled: !!farmId && !!membershipId,
+    staleTime: 10_000,
+    retry: (failures, e) => (isOffline(e) ? retryRead(failures, e) : failures < 2),
+    refetchInterval: isToday ? 10_000 : false,
   });
 
   const rawTasks = useMemo(() => query.data ?? [], [query.data]);
+  const rawTaskIds = useMemo(() => rawTasks.map((t) => t.id), [rawTasks]);
 
   // Work of the last days still open stays on its own day; the week strip marks those days (lateDays).
-  const now = new Date();
-  const todayKey = toLocalDayString(now, false).slice(0, 10);
-  const isPastDay = dayKey < todayKey;
+  const since = new Date(now);
+  since.setDate(since.getDate() - CARRY_DAYS);
+  const carryFrom = toLocalDayString(since, false);
+  const carryTo = toLocalDayString(now, false);
   const carryQuery = useQuery({
     queryKey: keys.carry(farmId, membershipId, todayKey),
-    queryFn: async () => {
-      const since = new Date(now);
-      since.setDate(since.getDate() - CARRY_DAYS);
-      const pages = await Promise.all(
-        (['PLANNED', 'IN_PROGRESS'] as const).map((status) =>
-          listWorkTasks(farmId, {
-            assignedMembershipId: membershipId,
-            status,
-            from: toLocalDayString(since, false),
-            to: toLocalDayString(now, false),
-            size: 50,
-          }),
-        ),
-      );
-      const open = pages.flatMap((p) => p.items);
-      return (await withoutRunParts(farmId, open)).sort((a, b) =>
-        a.scheduledAt.localeCompare(b.scheduledAt),
-      );
-    },
-    enabled: !!membershipId,
+    queryFn: () =>
+      fetchCarryTasksBundle(queryClient, farmId, membershipId, todayKey, carryFrom, carryTo),
+    enabled: !!farmId && !!membershipId,
+    staleTime: 30_000,
     refetchInterval: 60_000,
   });
   const carried = useMemo(() => carryQuery.data ?? [], [carryQuery.data]);
+  const carriedIds = useMemo(() => carried.map((t) => t.id), [carried]);
+  // Quantized to the current minute so render-time Date ticks don't bust memoized timelines/lists.
+  const nowAt = Math.floor(now.getTime() / 60_000) * 60_000;
+  // One phase and one lateness per task of the selected day (already seeded atomically by `query`).
+  const phases = useTaskPhases(rawTaskIds);
 
-  // The shared taxonomy and each of today's tasks' spec (type, evidence, review), from the server.
+  // The shared taxonomy and each task's spec (seeded atomically by `query` and `carryQuery`; offline-cached too).
   const catalog = useTaskTypes();
-  const ids = useMemo(
-    () =>
-      [...rawTasks, ...carried]
-        .map((t) => t.id)
-        .sort()
-        .join(','),
-    [rawTasks, carried],
-  );
-  const specs = useQuery({
-    queryKey: keys.specs(farmId, ids),
-    queryFn: () => listTaskSpecs(farmId, ids.split(',')),
-    enabled: ids.length > 0,
+  const daySpecs = useQuery({
+    queryKey: keys.daySpecs(farmId, dayKey),
+    queryFn: () => listAllTaskSpecs(farmId, rawTaskIds),
+    enabled: rawTaskIds.length > 0,
+    staleTime: 30_000,
   });
-  const specOf = useMemo(
-    () => new Map((specs.data ?? []).map((sp) => [sp.workTaskId, sp])),
-    [specs.data],
-  );
+  const carrySpecs = useQuery({
+    queryKey: keys.carrySpecs(farmId, membershipId, todayKey),
+    queryFn: () => listAllTaskSpecs(farmId, carriedIds),
+    enabled: carriedIds.length > 0,
+    staleTime: 60_000,
+  });
+  const allSpecs = useMemo(() => {
+    const map = new Map<string, TaskSpec>();
+    for (const sp of carrySpecs.data ?? []) map.set(sp.workTaskId, sp);
+    for (const sp of daySpecs.data ?? []) map.set(sp.workTaskId, sp);
+    return [...map.values()];
+  }, [carrySpecs.data, daySpecs.data]);
+  const specOf = useMemo(() => new Map(allSpecs.map((sp) => [sp.workTaskId, sp])), [allSpecs]);
 
   // The owner's review of each task: handed in (waiting) or sent back (to redo).
   const reviewOf = useMemo(() => {
     const map = new Map<string, 'SUBMITTED' | 'RETURNED'>();
-    for (const sp of specs.data ?? [])
+    for (const sp of allSpecs)
       if (sp.review?.state === 'SUBMITTED' || sp.review?.state === 'RETURNED')
         map.set(sp.workTaskId, sp.review.state);
     return map;
-  }, [specs.data]);
+  }, [allSpecs]);
   const noteOf = useMemo(
-    () => new Map((specs.data ?? []).map((sp) => [sp.workTaskId, sp.review?.decisionNote ?? null])),
-    [specs.data],
+    () => new Map(allSpecs.map((sp) => [sp.workTaskId, sp.review?.decisionNote ?? null])),
+    [allSpecs],
   );
 
   // Remaining tasks: planned or in progress, not handed in (a returned task is work again).
@@ -349,15 +420,43 @@ export function useWorkTasks(targetDate?: Date) {
     [rawTasks, reviewOf],
   );
 
-  // Open work read ahead while online (each task's spec and cows), so it opens and can be done with no signal.
+  // Open work read ahead after the Home transition settles, so offline work is ready without mount jank.
   useEffect(() => {
-    if (!specs.data) return;
-    for (const sp of specs.data)
-      if (queryClient.getQueryData(keys.spec(farmId, sp.workTaskId)) === undefined)
-        queryClient.setQueryData(keys.spec(farmId, sp.workTaskId), sp);
-    const open = [...remainingTasks, ...carried].filter((t) => reviewOf.get(t.id) !== 'SUBMITTED');
-    prefetchTargets(queryClient, farmId, [...new Set(open.map((t) => t.id))]);
-  }, [queryClient, farmId, specs.data, remainingTasks, carried, reviewOf]);
+    if (allSpecs.length === 0) return;
+    const ids = [
+      ...new Set(
+        [...remainingTasks, ...carried]
+          .filter((t) => reviewOf.get(t.id) !== 'SUBMITTED')
+          .map((t) => t.id),
+      ),
+    ];
+    if (ids.length === 0) return;
+    const timer = setTimeout(() => prefetchTargets(queryClient, farmId, ids), 700);
+    return () => clearTimeout(timer);
+  }, [queryClient, farmId, allSpecs.length, remainingTasks, carried, reviewOf]);
+
+  // Prune orphaned/expired step drafts once today's task list, carry-over, and review states have all loaded.
+  const specsReady =
+    (rawTaskIds.length === 0 || daySpecs.isSuccess) &&
+    (carriedIds.length === 0 || carrySpecs.isSuccess);
+  useEffect(() => {
+    if (!isToday || !userId || !query.isSuccess || !carryQuery.isSuccess || !specsReady) return;
+    const openIds = new Set(
+      [...remainingTasks, ...carried]
+        .filter((t) => reviewOf.get(t.id) !== 'SUBMITTED')
+        .map((t) => t.id),
+    );
+    pruneStepDrafts(userId, openIds);
+  }, [
+    isToday,
+    userId,
+    query.isSuccess,
+    carryQuery.isSuccess,
+    specsReady,
+    remainingTasks,
+    carried,
+    reviewOf,
+  ]);
 
   // Active task: IN_PROGRESS task, or first PLANNED task
   const activeTask: ActiveShiftTask | null = useMemo(() => {
@@ -438,7 +537,8 @@ export function useWorkTasks(targetDate?: Date) {
             t.description || (t.status === 'COMPLETED' ? 'Đã hoàn thành' : 'Đang chờ thực hiện'),
           progressStr: t.status === 'COMPLETED' ? '100%' : `${t.progressPercent}%`,
           statusLabel:
-            t.status === 'COMPLETED'
+            phaseView(phases.byId.get(t.id), phases.offset, nowAt)?.label ??
+            (t.status === 'COMPLETED'
               ? 'ĐÃ XONG'
               : reviewOf.get(t.id) === 'SUBMITTED'
                 ? 'CHỜ DUYỆT'
@@ -446,17 +546,16 @@ export function useWorkTasks(targetDate?: Date) {
                   ? 'CẦN LÀM LẠI'
                   : t.status === 'IN_PROGRESS'
                     ? 'ĐANG LÀM'
-                    : 'TIẾP THEO',
+                    : 'TIẾP THEO'),
           isCompleted: t.status === 'COMPLETED',
           isUrgent: t.priority === 'URGENT' || t.priority === 'HIGH',
           barnBadge: barn,
           review: reviewOf.get(t.id),
         };
       });
-  }, [rawTasks, reviewOf]);
+  }, [rawTasks, reviewOf, phases, nowAt]);
 
   // Convert real database tasks to UpcomingTaskList items
-  const nowAt = now.getTime();
   const upcomingDailyTasks: DailyTaskItem[] = useMemo(() => {
     // Returned work first (due again), then what is still to start by its time; on a past day, or past its deadline
     // today, that is late work.
@@ -471,7 +570,12 @@ export function useWorkTasks(targetDate?: Date) {
       )
       .map((t) => {
         // "Trễ 15 phút" not started past its time, "Quá hạn 40 phút" not done past its end; a day before is late.
-        const late = lateness(t, nowAt)?.text ?? (isPastDay ? 'Trễ hạn' : null);
+        const view = phaseView(phases.byId.get(t.id), phases.offset, nowAt);
+        const guessed = lateness(t, nowAt)?.text ?? (isPastDay ? 'Trễ hạn' : null);
+        // The server's word when it has answered; the old reading meanwhile (compared while both run, in development).
+        const late = view ? view.late : guessed;
+        if (__DEV__ && view && view.late !== guessed)
+          console.info('[phase-shadow]', t.title, { guessed, server: view.late });
         const timeStr = t.scheduledAt ? t.scheduledAt.slice(11, 16) : '08:00';
         const parts = timeStr.split(':');
         const h = parseInt(parts[0], 10) || 8;
@@ -502,7 +606,7 @@ export function useWorkTasks(targetDate?: Date) {
           evidenceActions: look.evidenceActions,
         };
       });
-  }, [rawTasks, isPastDay, nowAt, specOf, catalog.data, reviewOf, noteOf]);
+  }, [rawTasks, isPastDay, nowAt, specOf, catalog.data, reviewOf, noteOf, phases]);
 
   // The day's work taken up and still open: being done, or handed in and waiting for the owner. What is still to do (or
   // sent back) is in upcomingDailyTasks; work done or accepted is in Lịch sử (HistoryScreen).
@@ -548,9 +652,9 @@ export function useWorkTasks(targetDate?: Date) {
       lateDaysOf(
         carried,
         reviewOf,
-        new Map((specs.data ?? []).map((sp) => [sp.workTaskId, sp.planDate ?? null])),
+        new Map(allSpecs.map((sp) => [sp.workTaskId, sp.planDate ?? null])),
       ),
-    [carried, reviewOf, specs.data],
+    [carried, reviewOf, allSpecs],
   );
 
   const startMutation = useMutation({
@@ -581,6 +685,11 @@ export function useWorkTasks(targetDate?: Date) {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.all(farmId) });
+    },
+    // Handed to the lot's new keeper, who started it already (bàn giao lô): the list drops it; the error says so.
+    onError: (e) => {
+      if (e instanceof ApiError && e.code === 'TASK_REASSIGNED')
+        void queryClient.invalidateQueries({ queryKey: keys.all(farmId) });
     },
   });
 
@@ -617,8 +726,17 @@ export function useWorkTasks(targetDate?: Date) {
     },
   });
 
+  // Both queries seed their specs & phases atomically inside queryFn, so two parallel refetches refresh everything.
+  const refetchAll = useCallback(async () => {
+    await Promise.all([query.refetch(), carryQuery.refetch()]);
+  }, [query, carryQuery]);
+
   return {
     ...query,
+    /** True before the first server/cache answer arrives (even if paused), preventing false "0 tasks" flashes. */
+    isInitialLoading: query.isPending && !query.isError && rawTasks.length === 0,
+    isRefetching: query.isRefetching || carryQuery.isRefetching,
+    refetch: refetchAll,
     tasks: rawTasks,
     remainingTasksCount: remainingTasks.length,
     activeTask,

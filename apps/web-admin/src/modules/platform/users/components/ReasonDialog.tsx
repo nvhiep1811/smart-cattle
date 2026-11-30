@@ -76,7 +76,7 @@ export const ReasonDialog: React.FC<{
         value={reason}
         autoFocus
         onChange={(e) => setReason(e.target.value)}
-        placeholder={t`Ghi lý do, lưu vào lịch sử thao tác`}
+        placeholder={t`Nhập lý do`}
         className="w-full resize-none rounded-[10px] border border-line bg-field px-3 py-2.5 text-[14px] text-ink outline-none placeholder:text-ink-placeholder focus:border-brand focus:ring-2 focus:ring-brand/20"
       />
     </Dialog>

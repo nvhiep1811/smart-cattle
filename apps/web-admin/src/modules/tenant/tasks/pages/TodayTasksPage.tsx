@@ -1,3 +1,4 @@
+import { TASK_PHASE, isOverdue, lateText, type PhaseItem } from '@smartcattle/task-core';
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React, { useMemo, useState } from 'react';
@@ -45,8 +46,10 @@ import {
   useTaskSpecs,
   useTaskTypes,
   useWorkLinks,
+  useTaskPhases,
 } from '@/hooks/queries/tenant/useTaskPlan';
 import { useWorkers } from '@/hooks/queries/tenant/useWorkers';
+import { TONE_TEXT } from '../phaseLook';
 import { useFarmSession } from '@/hooks/useFarmSession';
 import { useReviewStates } from '@/hooks/queries/tenant/useTaskReviews';
 import { lotPalette } from '@/modules/tenant/barns/barnLabels';
@@ -62,8 +65,8 @@ import { SaleMark } from '@/modules/tenant/lots/components/SaleMark';
 import { PeopleBoard } from '../components/PeopleBoard';
 import { PersonPicker } from '../components/PersonPicker';
 import { PersonMark, TeamFreePanel } from '../components/TeamFreePanel';
-import { WorkActions } from '../components/WorkActions';
-import { peopleOf, type Person } from '../dayModel';
+import { ReviewJump, WorkActions } from '../components/WorkActions';
+import { PERSON_COL, RIGHT_COLS, STATUS_COL, peopleOf, type Person } from '../dayModel';
 import {
   TREATMENT_TAB,
   TREATMENT_TONE,
@@ -168,6 +171,8 @@ const ItemRow: React.FC<{
   blocked?: { reason: string; note?: string | null } | null;
   /** The owner's ⋯ on handed-out work. */
   actions?: React.ReactNode;
+  /** The server's phase and lateness of its task (one meaning everywhere); absent while loading or unassigned. */
+  phase?: PhaseItem;
 }> = ({
   item,
   catalog,
@@ -181,6 +186,7 @@ const ItemRow: React.FC<{
   review,
   blocked,
   actions,
+  phase,
 }) => {
   const { t } = useLingui();
   const look = typeLook(catalog, item.taskType);
@@ -195,15 +201,23 @@ const ItemRow: React.FC<{
     const p = people.find((x) => x.id === id);
     return p ? [p] : [];
   });
-  const status = review ? STATUS[review] : item.status ? STATUS[item.status] : undefined;
   const from = minutesOf(item.time);
   const to = from + item.durationMinutes;
   const done = item.status === 'COMPLETED';
-  const late =
+  // Before the server answers (or for an item nobody has yet): the old reading, kept to compare while it runs side by side.
+  const guessed = review ? STATUS[review] : item.status ? STATUS[item.status] : undefined;
+  const guessedLate =
     nowMin != null &&
     !done &&
     review !== 'SUBMITTED' &&
     (item.workTaskId ? to < nowMin : from < nowMin);
+  const status = phase
+    ? { label: TASK_PHASE[phase.phase].label, tone: TONE_TEXT[TASK_PHASE[phase.phase].tone] }
+    : guessed;
+  const late = phase ? isOverdue(phase.lateness) : guessedLate;
+  const lateLine = phase ? lateText(phase.lateness) : null;
+  if (import.meta.env.DEV && phase && guessedLate !== late)
+    console.info('[phase-shadow]', item.title, { guessedLate, server: phase.lateness });
   const dose =
     item.quantity != null
       ? `${item.itemName ? `${item.itemName} ` : ''}${item.quantity.toLocaleString('vi-VN')} ${item.unit ?? ''}`
@@ -264,6 +278,11 @@ const ItemRow: React.FC<{
         )}
         <span className="flex min-w-0 items-center gap-2 text-[12.5px] text-ink-muted">
           <span className="truncate">{detail}</span>
+          {lateLine && (
+            <span className={`shrink-0 font-semibold ${TONE_TEXT[lateLine.tone]}`}>
+              {lateLine.text}
+            </span>
+          )}
           <span
             className="flex shrink-0 items-center gap-1"
             title={t`Nộp khi xong: ${handIn} · ${reviewLevel}`}
@@ -288,34 +307,36 @@ const ItemRow: React.FC<{
         )}
       </span>
       {item.workTaskId ? (
-        <span className="flex shrink-0 items-center gap-4">
-          {who && (
-            <span
-              className="flex items-center gap-2 text-[14px] font-semibold text-ink"
-              title={helpers.length ? t`Việc chung: ai làm cũng được, nộp một lần` : undefined}
-            >
-              <span className="flex -space-x-2">
-                <PersonMark person={who} />
-                {helpers.map((h) => (
-                  <span key={h.id} className="rounded-full ring-2 ring-surface">
-                    <PersonMark person={h} />
-                  </span>
-                ))}
-              </span>
-              {[who, ...helpers].map((p) => p.short).join(', ')}
-            </span>
-          )}
+        <span className={RIGHT_COLS}>
+          <span
+            className={`${PERSON_COL} text-[14px] font-semibold text-ink`}
+            title={helpers.length ? t`Việc chung: ai làm cũng được, nộp một lần` : undefined}
+          >
+            {who && (
+              <>
+                <span className="flex shrink-0 -space-x-2">
+                  <PersonMark person={who} />
+                  {helpers.map((h) => (
+                    <span key={h.id} className="rounded-full ring-2 ring-surface">
+                      <PersonMark person={h} />
+                    </span>
+                  ))}
+                </span>
+                <span className="truncate">{[who, ...helpers].map((p) => p.short).join(', ')}</span>
+              </>
+            )}
+          </span>
           {review && owner ? (
             <Link
               to={`/app/approvals?id=${item.workTaskId}`}
               title={t`Mở trong Duyệt kết quả`}
-              className={`inline-flex w-[76px] items-center justify-end gap-1 text-[13.5px] font-bold no-underline hover:underline ${status?.tone ?? ''}`}
+              className={`${STATUS_COL} text-[13.5px] font-bold no-underline hover:underline ${status?.tone ?? ''}`}
             >
               {status?.label}
             </Link>
           ) : (
             <span
-              className={`inline-flex w-[76px] items-center justify-end gap-1 text-[13.5px] font-bold ${
+              className={`${STATUS_COL} text-[13.5px] font-bold ${
                 blocked && !done
                   ? 'text-[#c2410c] dark:text-[#fdba74]'
                   : (status?.tone ?? 'text-ink-muted')
@@ -409,6 +430,16 @@ const TodayTasksPage: React.FC = () => {
 
   // Who said their handed-out work cannot be done, read from the tasks' specs.
   const workById = useMemo(() => new Map((work.data ?? []).map((t) => [t.id, t])), [work.data]);
+  // One phase and one lateness a task, from the server, for every task the day shows.
+  const phases = useTaskPhases(
+    useMemo(
+      () => [
+        ...(work.data ?? []).map((w) => w.id),
+        ...(day.data?.items ?? []).flatMap((i) => (i.workTaskId ? [i.workTaskId] : [])),
+      ],
+      [work.data, day.data],
+    ),
+  );
   const handedIds = useMemo(
     () => [
       ...(work.data ?? [])
@@ -419,6 +450,16 @@ const TodayTasksPage: React.FC = () => {
     [work.data, carried],
   );
   const specs = useTaskSpecs(handedIds, owner);
+  // Work done today: whether it was handed in and accepted, so its ⋯ opens it in Duyệt kết quả.
+  const doneIds = useMemo(
+    () => (work.data ?? []).filter((t) => t.status === 'COMPLETED').map((t) => t.id),
+    [work.data],
+  );
+  const doneSpecs = useTaskSpecs(doneIds, owner);
+  const reviewOf = (id: string) =>
+    reviews.get(id) ??
+    (doneSpecs.data ?? []).find((s) => s.workTaskId === id)?.review.state ??
+    null;
   // The plan day each task was for: one from a passed day is missed, not moved.
   const planDayOf = useMemo(
     () => new Map((specs.data ?? []).map((sp) => [sp.workTaskId, sp.planDate ?? null])),
@@ -864,6 +905,7 @@ const TodayTasksPage: React.FC = () => {
                 />
               </header>
               <PeopleBoard
+                phases={phases.data}
                 items={items.filter(matches)}
                 people={people}
                 catalog={types.data}
@@ -1005,9 +1047,10 @@ const TodayTasksPage: React.FC = () => {
                             blocked={blockedOf.get(e.task.id) ?? null}
                             error={errors[`off:${e.task.id}`] || undefined}
                             actions={
-                              owner &&
-                              e.task.status !== 'COMPLETED' &&
-                              reviews.get(e.task.id) !== 'SUBMITTED' ? (
+                              !owner ? null : e.task.status === 'COMPLETED' ||
+                                reviews.get(e.task.id) === 'SUBMITTED' ? (
+                                <ReviewJump task={e.task} state={reviewOf(e.task.id)} />
+                              ) : (
                                 <WorkActions
                                   task={e.task}
                                   people={people}
@@ -1017,7 +1060,7 @@ const TodayTasksPage: React.FC = () => {
                                   onBusy={busyAs(`off:${e.task.id}`)}
                                   onError={errorAs(`off:${e.task.id}`)}
                                 />
-                              ) : null
+                              )
                             }
                           />
                         ) : (
@@ -1032,13 +1075,17 @@ const TodayTasksPage: React.FC = () => {
                             error={errors[key(e.row)] || undefined}
                             onAssign={(m) => void handOut(e.row, m)}
                             review={e.row.workTaskId ? reviews.get(e.row.workTaskId) : undefined}
+                            phase={
+                              e.row.workTaskId ? phases.data?.get(e.row.workTaskId) : undefined
+                            }
                             blocked={e.row.workTaskId ? blockedOf.get(e.row.workTaskId) : null}
                             actions={(() => {
                               const t = e.row.workTaskId
                                 ? workById.get(e.row.workTaskId)
                                 : undefined;
-                              if (!owner || !t || e.row.status === 'COMPLETED') return null;
-                              if (reviews.get(t.id) === 'SUBMITTED') return null;
+                              if (!owner || !t) return null;
+                              if (e.row.status === 'COMPLETED' || reviews.get(t.id) === 'SUBMITTED')
+                                return <ReviewJump task={t} state={reviewOf(t.id)} />;
                               return (
                                 <WorkActions
                                   task={t}
@@ -1068,6 +1115,7 @@ const TodayTasksPage: React.FC = () => {
             </section>
 
             <TeamFreePanel
+              phases={phases.data}
               people={people}
               nowMin={nowMin}
               colorOf={colorOf}

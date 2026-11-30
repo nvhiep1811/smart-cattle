@@ -1,6 +1,19 @@
 import { useLingui } from '@lingui/react/macro';
-import { Scale, Syringe, Warehouse, Wheat, X, type LucideIcon } from 'lucide-react-native';
-import { memo, useCallback, useEffect, useRef, type ComponentRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import {
+  Camera,
+  Package,
+  Scale,
+  Send,
+  SquarePen,
+  Syringe,
+  Tag,
+  Warehouse,
+  X,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -21,28 +34,32 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import type { AgentMessage, Proposal } from '@/api/agent.api';
-import { ApiError } from '@/api/client';
+import type { AgentMessage } from '@/api/agent.api';
+import { listActiveCattle, listCattle, type Cow } from '@/api/cattle.api';
+import { listBarns } from '@/api/farm.api';
+import { useProfile } from '@/hooks/useAuth';
+import { TagScanner } from '@/features/tasks';
 import { useOnline } from '@/sync';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
-import { useAssistant, type Pending } from '../hooks/useAssistant';
-import type { SendMode } from '../utils/agentView';
+import { useAssistant, type HandoffTurn, type Pending } from '../hooks/useAssistant';
+import { classifyAgentFailure, type AgentFailure } from '../utils/agentView';
+import {
+  mergeConversationTimeline,
+  type AssistantScreenContext,
+  type FieldHandoff,
+  type ReadDestination,
+  type TodayTaskHint,
+} from '../utils/fieldHandoff';
 import { Composer, type ComposerHandle } from './Composer';
-import { KIND_LABEL } from './labels';
-import { ProposalCard } from './ProposalCard';
+import { HandoffCard } from './HandoffCard';
 import { AssistantMessage, AssistantText, AssistantTurn, Mascot, UserBubble } from './Turns';
 
-type Suggestion = { icon: LucideIcon; text: string; mode: SendMode; tone: string };
+type Suggestion = { icon: LucideIcon; text: string; tone: string };
 
 /** Firm, no bounce: the sheet lands where the finger left it heading. */
 const SPRING = { damping: 26, stiffness: 260, mass: 0.9 } as const;
 
-/**
- * Half the screen to start; dragged up it grows to the full screen, dragged down past half it slides away. Runs on the
- * UI thread (gesture handler + Reanimated): the finger moves the sheet with no JS in between. Growing changes the
- * height; going down only slides, so the conversation is not laid out again on every frame.
- */
 function useSheetMotion(half: number, full: number, onClosed: () => void) {
   const height = useSharedValue(half);
   const slide = useSharedValue(half);
@@ -61,6 +78,10 @@ function useSheetMotion(half: number, full: number, onClosed: () => void) {
     slide.set(half);
     slide.set(withSpring(0, SPRING));
   }, [height, slide, half]);
+
+  const expand = useCallback(() => {
+    height.set(withSpring(full, SPRING));
+  }, [height, full]);
 
   const toggle = useCallback(() => {
     height.set(withSpring(height.get() > (half + full) / 2 ? half : full, SPRING));
@@ -107,47 +128,48 @@ function useSheetMotion(half: number, full: number, onClosed: () => void) {
   const scrim = useAnimatedStyle(() => ({
     opacity: 1 - Math.min(1, slide.get() / Math.max(1, height.get())),
   }));
-  return { pan, panel, scrim, open, close, toggle };
+  return { pan, panel, scrim, open, close, expand, toggle };
 }
 
-/** The turns, kept apart from the input: they re-render only when a turn, a proposal or a decision changes. */
+/** The turns, kept apart from the input: they re-render only when a turn or handoff changes. */
 const Conversation = memo(function Conversation({
   greeting,
   messages,
-  paired,
+  handoffs,
   pending,
   loading,
   online,
   suggestions,
-  decidingId,
-  decideError,
-  onDecide,
   onPick,
+  onNavigateRead,
+  onOpenHandoff,
   onRetry,
+  onEditFailed,
+  onResetConversation,
   onDismiss,
 }: {
   greeting: string;
   messages: AgentMessage[];
-  paired: Map<string, Proposal>;
+  handoffs: HandoffTurn[];
   pending: Pending | null;
   loading: boolean;
   online: boolean;
   suggestions: Suggestion[];
-  decidingId: string | null;
-  decideError: { id: string | null; error: unknown } | null;
-  onDecide: (proposalId: string, accept: boolean, confirmed: boolean) => void;
   onPick: (s: Suggestion) => void;
+  onNavigateRead: (dest: ReadDestination) => void;
+  onOpenHandoff: (handoff: FieldHandoff) => void;
   onRetry: () => void;
+  onEditFailed: (p: Pending) => void;
+  onResetConversation: () => void;
   onDismiss: () => void;
 }) {
-  const { t, i18n } = useLingui();
+  const { t } = useLingui();
   const { u } = useDesign();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const shown = useRef(false);
-  const turns = messages.length + (pending ? 1 : 0);
+  const turns = messages.length + handoffs.length + (pending ? 1 : 0);
   const failed = !!pending?.error;
 
-  // Follows the newest turn only when one is added (or fails): the first time at once, then with a glide.
   useEffect(() => {
     const animated = shown.current;
     shown.current = true;
@@ -155,15 +177,89 @@ const Conversation = memo(function Conversation({
     return () => clearTimeout(id);
   }, [turns, failed]);
 
-  const failText = (e: unknown) => {
-    if (e instanceof ApiError) {
-      if (e.status === 0) return t`Cần có mạng để hỏi trợ lý.`;
-      if (e.code === 'AI_USAGE_LIMIT_EXCEEDED') return t`Trại đã dùng hết lượt trợ lý tháng này.`;
-      if (e.code === 'AI_REQUEST_IN_PROGRESS') return t`Trợ lý đang trả lời câu trước, chờ một chút.`;
-      if (e.status === 429) return t`Bạn hỏi nhanh quá, đợi một chút rồi gửi lại.`;
-      if (e.status === 503) return t`Trợ lý đang tạm nghỉ. Thử lại sau ít phút.`;
+  const failureCopy = (failure: AgentFailure): { label: string; text: string } => {
+    switch (failure.kind) {
+      case 'not_found_resource':
+        return {
+          label: t`Không tìm thấy dữ liệu`,
+          text: t`Không tìm thấy mã bò hoặc dữ liệu bạn hỏi trong trang trại hiện tại. Kiểm tra lại mã bò rồi sửa câu hỏi.`,
+        };
+      case 'not_found_conversation':
+        return {
+          label: t`Không tìm thấy hội thoại`,
+          text: t`Hội thoại này không còn tồn tại. Mở hội thoại mới để tiếp tục.`,
+        };
+      case 'ambiguous_cattle':
+        return {
+          label: t`Mã bò bị trùng`,
+          text: t`Mã bò khớp nhiều bản ghi khác nhau. Nhập chính xác mã bò rồi sửa câu hỏi.`,
+        };
+      case 'forbidden':
+        return {
+          label: t`Không có quyền`,
+          text: t`Bạn không có quyền xem dữ liệu hoặc thực hiện yêu cầu này.`,
+        };
+      case 'unauthorized':
+        return {
+          label: t`Hết phiên đăng nhập`,
+          text: t`Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục.`,
+        };
+      case 'feature_not_included':
+        return {
+          label: t`Chưa mở tính năng`,
+          text: t`Gói hiện tại của trại chưa có Trợ lý AI.`,
+        };
+      case 'usage_limit_exceeded':
+        return {
+          label: t`Hết lượt tháng này`,
+          text: t`Trại đã dùng hết lượt trợ lý tháng này.`,
+        };
+      case 'request_too_large':
+        return {
+          label: t`Câu hỏi quá dài`,
+          text: t`Nội dung quá dài. Rút gọn lại rồi gửi lại.`,
+        };
+      case 'invalid_input':
+        return {
+          label: t`Câu hỏi chưa hợp lệ`,
+          text: t`Câu này chưa hợp lệ. Kiểm tra lại nội dung rồi sửa câu hỏi.`,
+        };
+      case 'conflict':
+        return {
+          label: t`Hội thoại đã đầy`,
+          text: t`Hội thoại đã đầy hoặc xung đột trạng thái. Mở hội thoại mới để tiếp tục.`,
+        };
+      case 'request_in_progress':
+        return {
+          label: t`Đang xử lý câu trước`,
+          text: t`Trợ lý đang trả lời câu trước, chờ một chút.`,
+        };
+      case 'request_expired':
+        return {
+          label: t`Yêu cầu đã hết hạn`,
+          text: t`Yêu cầu trước đã hết hạn. Gửi lại bằng lượt mới.`,
+        };
+      case 'rate_limited':
+        return {
+          label: t`Gửi hơi nhanh`,
+          text: t`Bạn hỏi nhanh quá, đợi một chút rồi gửi lại.`,
+        };
+      case 'provider_unavailable':
+        return {
+          label: t`Trợ lý đang tạm nghỉ`,
+          text: t`Trợ lý đang tạm nghỉ. Thử lại sau ít phút.`,
+        };
+      case 'server_error':
+        return {
+          label: t`Máy chủ gặp lỗi`,
+          text: t`Máy chủ gặp lỗi khi xử lý yêu cầu. Thử lại sau ít phút.`,
+        };
+      case 'network':
+        return {
+          label: t`Mất kết nối`,
+          text: t`Cần có mạng để hỏi trợ lý.`,
+        };
     }
-    return t`Chưa gửi được. Thử lại sau.`;
   };
 
   return (
@@ -179,7 +275,7 @@ const Conversation = memo(function Conversation({
         <AssistantText text={greeting} />
       </AssistantTurn>
 
-      {messages.length === 0 && !pending && !loading && (
+      {messages.length === 0 && handoffs.length === 0 && !pending && !loading && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: u(8), paddingLeft: u(36) }}>
           {suggestions.map((s) => (
             <Pressable
@@ -191,8 +287,9 @@ const Conversation = memo(function Conversation({
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: u(6),
-                height: u(36),
+                minHeight: Math.max(40, u(40)),
                 paddingHorizontal: u(12),
+                paddingVertical: u(8),
                 borderRadius: u(10),
                 borderWidth: 1,
                 borderColor: colors.line,
@@ -214,68 +311,131 @@ const Conversation = memo(function Conversation({
 
       {loading && <ActivityIndicator color={colors.brand} />}
 
-      {messages.map((m) => {
-        if (m.role === 'USER') return <UserBubble key={m.id} text={m.content} />;
-        const proposal = paired.get(m.id);
-        if (proposal)
-          return (
-            <AssistantTurn key={m.id} label={i18n._(KIND_LABEL.DRAFT)}>
-              <ProposalCard
-                proposal={proposal}
-                busy={decidingId === proposal.proposalId}
-                error={decideError?.id === proposal.proposalId ? decideError.error : null}
-                onDecide={(accept, confirmed) => onDecide(proposal.proposalId, accept, confirmed)}
-              />
+      {mergeConversationTimeline(messages, handoffs).map((entry) => {
+        if (entry.kind === 'message') {
+          const m = entry.item;
+          if (m.role === 'USER') return <UserBubble key={m.id} text={m.content} />;
+          return <AssistantMessage key={m.id} message={m} onNavigate={onNavigateRead} />;
+        }
+        const h = entry.item;
+        return (
+          <View key={h.id} style={{ gap: u(12) }}>
+            <UserBubble text={h.userText} />
+            <AssistantTurn label="Chuyển sang đúng màn duyệt">
+              <HandoffCard handoff={h.handoff} onOpen={onOpenHandoff} />
             </AssistantTurn>
-          );
-        return <AssistantMessage key={m.id} message={m} />;
+          </View>
+        );
       })}
 
       {pending && (
         <>
-          <UserBubble text={pending.content} faded />
+          <UserBubble text={pending.content} faded={!pending.error} />
           {pending.error ? (
-            <AssistantTurn label={i18n._(KIND_LABEL.FAILURE)}>
-              <AssistantText text={failText(pending.error)} />
-              <View style={{ flexDirection: 'row', gap: u(8) }}>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={!online}
-                  onPress={onRetry}
-                  style={{
-                    height: u(36),
-                    paddingHorizontal: u(14),
-                    borderRadius: u(10),
-                    backgroundColor: colors.brand,
-                    justifyContent: 'center',
-                    opacity: online ? 1 : 0.5,
-                  }}
-                >
-                  <Text
-                    maxFontSizeMultiplier={MAX_SCALE}
-                    style={[iosText(u, 'subheadline', '600'), { color: '#ffffff' }]}
-                  >
-                    {t`Gửi lại`}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={onDismiss}
-                  style={{ height: u(36), paddingHorizontal: u(12), justifyContent: 'center' }}
-                >
-                  <Text
-                    maxFontSizeMultiplier={MAX_SCALE}
-                    style={[iosText(u, 'subheadline', '600'), { color: colors.inkMuted }]}
-                  >
-                    {t`Bỏ`}
-                  </Text>
-                </Pressable>
-              </View>
-            </AssistantTurn>
+            (() => {
+              const failure = classifyAgentFailure(pending.error);
+              const copy = failureCopy(failure);
+              const primaryEdit = !failure.retryable && !failure.suggestNewConversation;
+              return (
+                <AssistantTurn label={copy.label}>
+                  <AssistantText text={copy.text} />
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: u(8) }}>
+                    {failure.retryable && (
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={!online}
+                        onPress={onRetry}
+                        style={{
+                          minHeight: Math.max(40, u(40)),
+                          paddingHorizontal: u(14),
+                          borderRadius: u(10),
+                          backgroundColor: colors.brand,
+                          justifyContent: 'center',
+                          opacity: online ? 1 : 0.5,
+                        }}
+                      >
+                        <Text
+                          maxFontSizeMultiplier={MAX_SCALE}
+                          style={[iosText(u, 'subheadline', '600'), { color: '#ffffff' }]}
+                        >
+                          {t`Gửi lại`}
+                        </Text>
+                      </Pressable>
+                    )}
+                    {failure.suggestNewConversation && (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={onResetConversation}
+                        style={{
+                          minHeight: Math.max(40, u(40)),
+                          paddingHorizontal: u(14),
+                          borderRadius: u(10),
+                          backgroundColor: colors.brand,
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Text
+                          maxFontSizeMultiplier={MAX_SCALE}
+                          style={[iosText(u, 'subheadline', '600'), { color: '#ffffff' }]}
+                        >
+                          {t`Hội thoại mới`}
+                        </Text>
+                      </Pressable>
+                    )}
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => onEditFailed(pending)}
+                      style={
+                        primaryEdit
+                          ? {
+                              minHeight: Math.max(40, u(40)),
+                              paddingHorizontal: u(14),
+                              borderRadius: u(10),
+                              backgroundColor: colors.brand,
+                              justifyContent: 'center',
+                            }
+                          : { minHeight: Math.max(40, u(40)), paddingHorizontal: u(12), justifyContent: 'center' }
+                      }
+                    >
+                      <Text
+                        maxFontSizeMultiplier={MAX_SCALE}
+                        style={[
+                          iosText(u, 'subheadline', '600'),
+                          { color: primaryEdit ? '#ffffff' : colors.ink },
+                        ]}
+                      >
+                        {t`Sửa câu`}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={onDismiss}
+                      style={{ minHeight: Math.max(40, u(40)), paddingHorizontal: u(12), justifyContent: 'center' }}
+                    >
+                      <Text
+                        maxFontSizeMultiplier={MAX_SCALE}
+                        style={[iosText(u, 'subheadline', '600'), { color: colors.inkMuted }]}
+                      >
+                        {t`Bỏ`}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </AssistantTurn>
+              );
+            })()
           ) : (
             <AssistantTurn>
-              <View accessibilityLabel={t`Trợ lý đang trả lời`} style={{ paddingVertical: u(6) }}>
+              <View
+                accessibilityLabel={t`Trợ lý đang trả lời`}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: u(8), paddingVertical: u(6) }}
+              >
                 <ActivityIndicator size="small" color={colors.brand} />
+                <Text
+                  maxFontSizeMultiplier={MAX_SCALE}
+                  style={[iosText(u, 'footnote'), { color: colors.inkMuted }]}
+                >
+                  Đang tra dữ liệu trại…
+                </Text>
               </View>
             </AssistantTurn>
           )}
@@ -288,17 +448,31 @@ const Conversation = memo(function Conversation({
 /** Handle and head: the drag area; a tap on the handle switches half ↔ full. */
 function SheetHead({
   online,
+  hasTurns,
+  context,
+  onNewConversation,
+  onClearContext,
   onToggle,
   onClose,
 }: {
   online: boolean;
+  hasTurns: boolean;
+  context: AssistantScreenContext | null;
+  onNewConversation: () => void;
+  onClearContext: () => void;
   onToggle: () => void;
   onClose: () => void;
 }) {
   const { t } = useLingui();
   const { u } = useDesign();
+  const contextLabel = context?.cattleCode
+    ? `Bò ${context.cattleCode}${context.barnName ? ` · ${context.barnName}` : ''}`
+    : context?.barnName
+      ? context.barnName
+      : context?.taskTitle ?? null;
+
   return (
-    <View style={{ paddingTop: u(8), paddingBottom: u(10), backgroundColor: colors.ground }}>
+    <View style={{ paddingTop: u(8), paddingBottom: u(10), backgroundColor: colors.ground, gap: u(8) }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t`Mở rộng trợ lý`}
@@ -316,7 +490,6 @@ function SheetHead({
           alignItems: 'center',
           gap: u(10),
           paddingHorizontal: u(16),
-          paddingTop: u(10),
         }}
       >
         <View>
@@ -342,15 +515,33 @@ function SheetHead({
         >
           {t`Trợ lý`}
         </Text>
+        {hasTurns && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t`Hội thoại mới`}
+            hitSlop={8}
+            onPress={onNewConversation}
+            style={{
+              width: Math.max(36, u(36)),
+              height: Math.max(36, u(36)),
+              borderRadius: Math.max(18, u(18)),
+              backgroundColor: colors.fill,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <SquarePen size={u(16)} color={colors.inkMuted} />
+          </Pressable>
+        )}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t`Đóng trợ lý`}
-          hitSlop={8}
+          hitSlop={10}
           onPress={onClose}
           style={{
-            width: u(32),
-            height: u(32),
-            borderRadius: u(16),
+            width: Math.max(36, u(36)),
+            height: Math.max(36, u(36)),
+            borderRadius: Math.max(18, u(18)),
             backgroundColor: colors.fill,
             alignItems: 'center',
             justifyContent: 'center',
@@ -359,48 +550,217 @@ function SheetHead({
           <X size={u(16)} color={colors.inkMuted} />
         </Pressable>
       </View>
+
+      {contextLabel && (
+        <View style={{ paddingHorizontal: u(16) }}>
+          <View
+            style={{
+              alignSelf: 'flex-start',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: u(6),
+              paddingLeft: u(10),
+              paddingRight: u(6),
+              paddingVertical: u(5),
+              borderRadius: u(99),
+              backgroundColor: colors.brandSoft,
+            }}
+          >
+            <Tag size={u(13)} color={colors.brandInk} />
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={[iosText(u, 'caption1', '600'), { color: colors.brandInk, maxWidth: u(240) }]}
+            >
+              {`Đang gắn: ${contextLabel}`}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Gỡ ngữ cảnh đang gắn"
+              hitSlop={8}
+              onPress={onClearContext}
+              style={{
+                width: u(22),
+                height: u(22),
+                borderRadius: u(11),
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <X size={u(13)} color={colors.brandInk} />
+            </Pressable>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
 
-function Sheet({ greeting, onClosed }: { greeting: string; onClosed: () => void }) {
+function Sheet({
+  greeting,
+  screenContext,
+  openTasks,
+  onClosed,
+}: {
+  greeting: string;
+  screenContext?: AssistantScreenContext | null;
+  openTasks?: readonly TodayTaskHint[];
+  onClosed: () => void;
+}) {
   const { t } = useLingui();
   const { u } = useDesign();
   const insets = useSafeAreaInsets();
   const { height: screen } = useWindowDimensions();
+  const { farmId } = useProfile();
   const online = useOnline();
   const a = useAssistant(true);
   const composer = useRef<ComposerHandle>(null);
 
+  const [overrideContext, setOverrideContext] = useState<AssistantScreenContext | null | undefined>(
+    undefined,
+  );
+  const [scannerOpen, setScannerOpen] = useState(false);
+
+  const cattleQuery = useQuery({
+    queryKey: ['assistant-active-cattle', farmId],
+    queryFn: () => listActiveCattle(farmId),
+    enabled: Boolean(farmId) && online,
+    staleTime: 60_000,
+  });
+  const barnsQuery = useQuery({
+    queryKey: ['cattle-barns', farmId],
+    queryFn: () => listBarns(farmId),
+    enabled: Boolean(farmId) && online,
+    staleTime: 60_000,
+  });
+
+  const barnNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const barn of barnsQuery.data ?? []) {
+      map.set(barn.id, barn.name);
+    }
+    return map;
+  }, [barnsQuery.data]);
+
+  const { farmCodes, cattleMetaByCode, cattleByCode } = useMemo(() => {
+    const rows = cattleQuery.data;
+    if (!rows) {
+      return {
+        farmCodes: undefined as string[] | undefined,
+        cattleMetaByCode: undefined as Record<string, string> | undefined,
+        cattleByCode: new Map<string, Cow>(),
+      };
+    }
+    const codes: string[] = [];
+    const meta: Record<string, string> = {};
+    const byCode = new Map<string, Cow>();
+    for (const cow of rows) {
+      codes.push(cow.code);
+      byCode.set(cow.code.toLowerCase(), cow);
+      const parts = [cow.barnId ? barnNameById.get(cow.barnId) : null, cow.breed].filter(
+        (v): v is string => Boolean(v && v.trim()),
+      );
+      if (parts.length > 0) meta[cow.code] = parts.join(' · ');
+    }
+    return { farmCodes: codes, cattleMetaByCode: meta, cattleByCode: byCode };
+  }, [cattleQuery.data, barnNameById]);
+
+  const activeContext = overrideContext === undefined ? (screenContext ?? null) : overrideContext;
+
   const half = Math.round(screen * 0.62);
   const full = screen - Math.max(insets.top, 20) - 8;
   const motion = useSheetMotion(half, full, onClosed);
-  const { open, close } = motion;
+  const { open, close, expand } = motion;
 
   useEffect(() => {
     open();
   }, [open]);
 
-  const suggestions: Suggestion[] = [
-    { icon: Syringe, text: t`Lịch tiêm tuần này`, mode: 'ask', tone: '#7c3aed' },
-    { icon: Warehouse, text: t`Các chuồng đang nuôi bao nhiêu con?`, mode: 'ask', tone: '#c2410c' },
-    { icon: Scale, text: t`Ghi cân bò`, mode: 'act', tone: colors.brand },
-    { icon: Wheat, text: t`Ghi cho ăn`, mode: 'act', tone: colors.amber },
-    { icon: Syringe, text: t`Ghi tiêm bò`, mode: 'act', tone: colors.waiting },
-  ];
-  const { ask } = a;
+  const suggestions = useMemo<Suggestion[]>(() => {
+    if (activeContext?.cattleCode) {
+      const code = activeContext.cattleCode;
+      return [
+        { icon: Syringe, text: `Mũi tiêm gần nhất của ${code}?`, tone: '#7c3aed' },
+        { icon: Scale, text: `Cập nhật cân nặng / nhiệt độ ${code}`, tone: colors.brand },
+        { icon: Send, text: `Xin cách ly / chuyển chuồng ${code}`, tone: '#1d4ed8' },
+        { icon: Camera, text: 'Mở chụp kiểm tra da nổi cục', tone: colors.amber },
+      ];
+    }
+    return [
+      { icon: Syringe, text: t`Lịch tiêm tuần này`, tone: '#7c3aed' },
+      { icon: Warehouse, text: t`Các chuồng đang nuôi bao nhiêu con?`, tone: '#c2410c' },
+      { icon: Package, text: 'Tồn kho cám và thuốc hiện tại?', tone: colors.amber },
+      { icon: Scale, text: 'Cập nhật cân nặng / nhiệt độ', tone: colors.brand },
+      { icon: Send, text: 'Xin thêm vật tư / chuyển chuồng', tone: '#1d4ed8' },
+      { icon: Camera, text: 'Mở chụp kiểm tra da nổi cục', tone: colors.brand },
+    ];
+  }, [activeContext?.cattleCode, t]);
+
+  const { ask, dismiss } = a;
+  const handleSend = useCallback(
+    (text: string) => ask(text, activeContext, openTasks),
+    [ask, activeContext, openTasks],
+  );
   const onPick = useCallback(
-    (s: Suggestion) => {
-      // A question goes at once; a record needs the cow, the amount and when, so the worker finishes the sentence.
-      if (s.mode === 'ask') ask(s.text, 'ask');
-      else composer.current?.prefill(`${s.text} `, 'act');
+    (s: Suggestion) => handleSend(s.text),
+    [handleSend],
+  );
+  const onEditFailed = useCallback(
+    (failed: Pending) => {
+      composer.current?.prefill(failed.content);
+      dismiss();
     },
-    [ask],
+    [dismiss],
+  );
+  const handleNavigate = useCallback(
+    (dest: { pathname: string; params?: Record<string, string> }) => {
+      close();
+      router.push(dest as never);
+    },
+    [close],
+  );
+  const handleTagFound = useCallback(
+    (code: string) => {
+      setScannerOpen(false);
+      const cached = cattleByCode.get(code.trim().toLowerCase());
+      if (cached) {
+        setOverrideContext({
+          cattleId: cached.id,
+          cattleCode: cached.code,
+          barnId: cached.barnId,
+          barnName: cached.barnId ? (barnNameById.get(cached.barnId) ?? null) : null,
+        });
+        return;
+      }
+      if (!farmId || !online) {
+        composer.current?.prefill(`${code} `);
+        return;
+      }
+      void listCattle(farmId, code)
+        .then((cows) => {
+          const hit =
+            cows.find((c) => c.code.toLowerCase() === code.trim().toLowerCase()) ?? cows[0];
+          if (hit) {
+            setOverrideContext({
+              cattleId: hit.id,
+              cattleCode: hit.code,
+              barnId: hit.barnId,
+              barnName: hit.barnId ? (barnNameById.get(hit.barnId) ?? null) : null,
+            });
+          } else {
+            composer.current?.prefill(`${code} `);
+          }
+        })
+        .catch(() => {
+          composer.current?.prefill(`${code} `);
+        });
+    },
+    [farmId, online, cattleByCode, barnNameById],
   );
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={{ flex: 1, justifyContent: 'flex-end' }}
     >
       <Animated.View
@@ -437,22 +797,31 @@ function Sheet({ greeting, onClosed }: { greeting: string; onClosed: () => void 
       >
         <GestureDetector gesture={motion.pan}>
           <View>
-            <SheetHead online={online} onToggle={motion.toggle} onClose={close} />
+            <SheetHead
+              online={online}
+              hasTurns={a.messages.length > 0 || a.handoffs.length > 0}
+              context={activeContext}
+              onNewConversation={a.resetConversation}
+              onClearContext={() => setOverrideContext(null)}
+              onToggle={motion.toggle}
+              onClose={close}
+            />
           </View>
         </GestureDetector>
         <Conversation
           greeting={greeting}
           messages={a.messages}
-          paired={a.paired}
+          handoffs={a.handoffs}
           pending={a.pending}
           loading={a.loading}
           online={online}
           suggestions={suggestions}
-          decidingId={a.decidingId}
-          decideError={a.decideError}
-          onDecide={a.onDecide}
           onPick={onPick}
+          onNavigateRead={handleNavigate}
+          onOpenHandoff={handleNavigate}
           onRetry={a.retry}
+          onEditFailed={onEditFailed}
+          onResetConversation={a.resetConversation}
           onDismiss={a.dismiss}
         />
         <Composer
@@ -460,26 +829,41 @@ function Sheet({ greeting, onClosed }: { greeting: string; onClosed: () => void 
           online={online}
           sending={a.sending}
           bottom={Math.max(insets.bottom, 12) + u(4)}
-          onSend={ask}
+          onSend={handleSend}
+          onScanTag={() => setScannerOpen(true)}
+          onFocusInput={expand}
         />
       </Animated.View>
+      <TagScanner
+        open={scannerOpen}
+        codes={farmCodes}
+        fuzzy
+        loadingCodes={cattleQuery.isLoading}
+        metaByCode={cattleMetaByCode}
+        missLabel={(code) => `Thẻ ${code} không có trong trang trại`}
+        onFound={handleTagFound}
+        onClose={() => setScannerOpen(false)}
+      />
     </KeyboardAvoidingView>
   );
 }
 
 /**
- * The worker's assistant, from the cow on Việc hôm nay: a sheet over the day. Ask about the farm, or say what was done
- * and check the record it drafts before it is written. It needs the server: with no signal the input is locked and
- * nothing is queued (a record waits for the worker).
+ * The worker's assistant: read-only farm lookup & grounded advice with BOLA-verified screen context, plus
+ * audited handoff cards that open the real review-gated mobile workflows without direct AI DB writes.
  */
 export const AssistantSheet = memo(function AssistantSheet({
   open,
   onClose,
   greeting,
+  screenContext,
+  openTasks,
 }: {
   open: boolean;
   onClose: () => void;
   greeting: string;
+  screenContext?: AssistantScreenContext | null;
+  openTasks?: readonly TodayTaskHint[];
 }) {
   return (
     <Modal
@@ -490,7 +874,14 @@ export const AssistantSheet = memo(function AssistantSheet({
       statusBarTranslucent
     >
       <GestureHandlerRootView style={{ flex: 1 }}>
-        {open && <Sheet greeting={greeting} onClosed={onClose} />}
+        {open && (
+          <Sheet
+            greeting={greeting}
+            screenContext={screenContext}
+            openTasks={openTasks}
+            onClosed={onClose}
+          />
+        )}
       </GestureHandlerRootView>
     </Modal>
   );

@@ -69,7 +69,7 @@ class TaskEvidencePhotoIntegrationTest {
         String task = call(write(post("/work-tasks"), a), Map.of("title", "Sửa vòi nước", "scheduledAt", from,
                 "dueAt", to, "priority", "NORMAL", "assignedMembershipId", mai.member(), "busyUntil", to), 201)
                 .path("id").asText();
-        call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "repair"), 200);
+        call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "other", "evidence", List.of(Map.of("kind", "cam", "label", "Ảnh trước, sau", "optional", false), Map.of("kind", "ok", "label", "Đã thử, chạy bình thường", "optional", false))), 200);
         long version = call(as(get("/work-tasks/" + task), mai), null, 200).path("version").asLong();
         call(write(post("/work-tasks/" + task + "/start"), mai), Map.of("expectedVersion", version), 200);
         call(write(post("/work-tasks/" + task + "/evidence"), mai), Map.of("items", List.of(Map.of("index", 1, "value", true))), 200);
@@ -105,7 +105,7 @@ class TaskEvidencePhotoIntegrationTest {
         String task = call(write(post("/work-tasks"), a), Map.of("title", "Sửa vòi nước", "scheduledAt", from,
                 "dueAt", to, "priority", "NORMAL", "assignedMembershipId", mai.member(), "busyUntil", to), 201)
                 .path("id").asText();
-        call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "repair"), 200);
+        call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "other", "evidence", List.of(Map.of("kind", "cam", "label", "Ảnh trước, sau", "optional", false), Map.of("kind", "ok", "label", "Đã thử, chạy bình thường", "optional", false))), 200);
         long version = call(as(get("/work-tasks/" + task), mai), null, 200).path("version").asLong();
         call(write(post("/work-tasks/" + task + "/start"), mai), Map.of("expectedVersion", version), 200);
         call(write(post("/work-tasks/" + task + "/evidence"), mai), Map.of("items", List.of(Map.of("index", 1, "value", true))), 200);

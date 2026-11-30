@@ -29,6 +29,7 @@ import com.smartcattle.core_service.common.sync.ScopeVersionUpdater;
 import com.smartcattle.core_service.common.time.BusinessClock;
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerProfileRepository;
 import com.smartcattle.core_service.domain.farm.spi.WorkerCapacity;
+import com.smartcattle.core_service.domain.farm.spi.WorkerLotHandover;
 import com.smartcattle.core_service.domain.farm.spi.WorkerTaskHandover;
 import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import jakarta.persistence.EntityManager;
@@ -58,6 +59,7 @@ public class FarmWorkerService {
     private final WorkerCapacity capacity;
     private final FarmWorkerProfileRepository profiles;
     private final WorkerTaskHandover handover;
+    private final WorkerLotHandover lots;
     private final MembershipSessionAccess sessions;
     private final BusinessClock clock;
     private final EntityManager entities;
@@ -212,14 +214,19 @@ public class FarmWorkerService {
         if (membership.getVersion() != request.expectedVersion()) throw new AppException(ErrorCode.CONFLICT);
         ensureProfile(farmId, membershipId);
         if (profiles.hasLeft(membershipId)) throw new AppException(ErrorCode.CONFLICT);
-        sessions.revoke(farmId, membershipId, membership.getUser().getId());
         UUID handover = request.handoverMembershipId();
+        // Bàn giao lô #39: a worker keeping a lot leaves only with someone to take it (checked before anything is revoked).
+        boolean keeper = lots.keepsLot(farmId, membershipId);
+        if (keeper && handover == null)
+            throw new AppException(ErrorCode.KEEPER_HAS_LOT, "The worker keeps a running lot; name who takes their work");
+        sessions.revoke(farmId, membershipId, membership.getUser().getId());
         if (handover != null) {
             if (handover.equals(membershipId)) throw new AppException(ErrorCode.INVALID_INPUT);
             requireWorker(farmId, handover);
             for (var task : profiles.openStandaloneTasks(farmId, membershipId)) {
                 this.handover.reassign(farmId, task.getKey(), task.getValue(), membershipId, handover);
             }
+            if (keeper) lots.handOver(farmId, membershipId, handover);
         }
         String note = blank(request.note()) ? null : request.note().strip();
         profiles.markLeft(membershipId, request.leftOn(), request.reason(), note);

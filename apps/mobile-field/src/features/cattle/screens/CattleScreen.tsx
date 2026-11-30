@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ChevronDown, Plus, Search, ShieldPlus, Tag } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { IconCircleButton, PickerSheet, Segmented } from '@/components/ui';
 import { stateLabel, useCowStates } from '@/features/health';
+import { setActiveBarnContext } from '@/lib/assistantContext';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { BarnCard } from '../components/BarnCard';
@@ -70,6 +71,10 @@ export function CattleScreen() {
   const barnName =
     herd.barn?.name ?? herd.barns.find((b) => b.id === herd.barnId)?.name ?? 'Chuồng';
 
+  useEffect(() => {
+    setActiveBarnContext(herd.barnId ? { barnId: herd.barnId, barnName } : null);
+  }, [herd.barnId, barnName]);
+
   const header = (
     <View style={{ gap: u(14), paddingBottom: u(8) }}>
       {herd.barn && (
@@ -95,7 +100,7 @@ export function CattleScreen() {
         <TextInput
           value={search}
           onChangeText={setSearch}
-          placeholder="Tìm theo mã thẻ tai"
+          placeholder="Tìm mã tai"
           placeholderTextColor={colors.faint}
           accessibilityLabel="Tìm theo mã thẻ tai"
           autoCapitalize="characters"

@@ -384,7 +384,7 @@ class ProductionGateway(GatewaySmoke):
 
 
 class ProductionGatewayHostRoles(ProductionGateway):
-    """Every public host keeps one job: api serves only the API, frontends never expose /api."""
+    """api serves only the API; web (marketing) never exposes /api; portal (app/admin) serves UI + /api/v1."""
 
     roles_dir = None
 
@@ -392,8 +392,8 @@ class ProductionGatewayHostRoles(ProductionGateway):
     def setUpClass(cls):
         cls.roles_dir = tempfile.mkdtemp(prefix="sc-gateway-roles-")
         (Path(cls.roles_dir) / "roles.conf").write_text(
-            "\n".join(("default unknown;", "api.example.test api;", "app.example.test web;",
-                       "admin.example.test web;", "example.test web;", "staging.example.test combined;",
+            "\n".join(("default unknown;", "api.example.test api;", "app.example.test portal;",
+                       "admin.example.test portal;", "example.test web;", "staging.example.test combined;",
                        "127.0.0.1 combined;")) + "\n",
             encoding="utf-8")
         try:
@@ -424,15 +424,33 @@ class ProductionGatewayHostRoles(ProductionGateway):
             with self.subTest(path=path):
                 self.assertEqual(self.status("api.example.test", path), 404)
 
-    def test_frontend_hosts_never_expose_the_backend(self):
-        for host in ("app.example.test", "admin.example.test", "example.test"):
-            for path in ("/api/v1/cattle", "/api/v1/webhooks/payos", "/api/v1/auth/forgot-password",
-                         "/api/v1/actuator/health", "/api", "/api/", "/api/anything",
-                         "//api/v1/cattle", "/%61pi/v1/cattle", "/x/../api/v1/cattle"):
-                with self.subTest(host=host, path=path):
-                    self.assertEqual(self.status(host, path), 404)
-            self.assertEqual(self.status(host, "/"), 200)
-            self.assertEqual(self.status(host, "/health"), 200)
+    def test_marketing_host_never_exposes_the_backend(self):
+        for path in ("/api/v1/cattle", "/api/v1/webhooks/payos", "/api/v1/auth/forgot-password",
+                     "/api/v1/actuator/health", "/api", "/api/", "/api/anything",
+                     "//api/v1/cattle", "/%61pi/v1/cattle", "/x/../api/v1/cattle"):
+            with self.subTest(path=path):
+                self.assertEqual(self.status("example.test", path), 404)
+        self.assertEqual(self.status("example.test", "/"), 200)
+        self.assertEqual(self.status("example.test", "/health"), 200)
+
+    def test_portal_hosts_serve_frontend_and_only_v1_api_with_host_only_cookies(self):
+        for host in ("app.example.test", "admin.example.test"):
+            with self.subTest(host=host):
+                self.assertEqual(self.status(host, "/"), 200)
+                self.assertEqual(self.status(host, "/health"), 200)
+                self.assertEqual(self.status(host, "/api/v1/cattle"), 200)
+
+                status, headers, _ = self.request("/api/v1/auth/login", method="POST", data=b"{}", Host=host)
+                self.assertEqual(status, 200)
+                cookies = headers.get_all("Set-Cookie") or []
+                self.assertTrue(any("__Secure-sc_at=" in c and "HttpOnly" in c and "SameSite=Strict" in c
+                                    and "Domain=" not in c for c in cookies), cookies)
+
+                for blocked in ("/api", "/api/", "/api/v2/cattle", "/api/anything",
+                                "/api/v1/ai/ready", "/api/v1/actuator/health/readiness"):
+                    self.assertEqual(self.status(host, blocked), 404, f"{host}{blocked}")
+                for native_tls_only in ("/api/v1/mcp", "/api/v1/approvals/login"):
+                    self.assertEqual(self.status(host, native_tls_only), 426, f"{host}{native_tls_only}")
 
     def test_frontend_hosts_still_serve_cacheable_static_assets_and_uncached_runtime_config(self):
         status, headers, _ = self.request("/runtime-config.js", Host="app.example.test")

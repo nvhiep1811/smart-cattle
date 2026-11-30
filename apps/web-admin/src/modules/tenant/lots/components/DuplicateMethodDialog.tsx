@@ -62,6 +62,7 @@ export const DuplicateMethodDialog: React.FC<{
       <TextField
         id="dup-name"
         label={t`Tên phương pháp mới`}
+        placeholder={t`Nhập tên phương pháp`}
         required
         maxLength={150}
         value={name}

@@ -189,6 +189,33 @@ class GatewayComposeContract(unittest.TestCase):
         for var in ("AI_GATEWAY_ENABLED", "OPENAI_API_KEY", "DELEGATED_PROPOSALS_CREATION_ENABLED", "SUPPORT_ZONE"):
             self.assertIn(var, core_env)
 
+    def test_web_cookie_transport_and_auth_cookie_settings_reach_containers(self):
+        prod_default = render("docker-compose.prod.yml")
+        self.assertEqual(prod_default.returncode, 0, prod_default.stderr)
+        prod_services = json.loads(prod_default.stdout)["services"]
+        self.assertEqual(prod_services["gateway"]["environment"].get("GATEWAY_AUTH_TRANSPORT"), "cookie")
+        self.assertEqual(prod_services["core-service"]["environment"].get("AUTH_COOKIE_SECURE"), "true")
+        self.assertEqual(prod_services["core-service"]["environment"].get("AUTH_COOKIE_ACCESS_NAME"), "__Secure-sc_at")
+        self.assertEqual(prod_services["core-service"]["environment"].get("AUTH_COOKIE_REFRESH_NAME"), "__Secure-sc_rt")
+
+        prod_override = render("docker-compose.prod.yml", overrides={
+            "GATEWAY_AUTH_TRANSPORT": "bearer",
+            "GATEWAY_TENANT_PORTAL_URL": "https://app.smartcattle.id.vn",
+            "GATEWAY_WEBSITE_URL": "https://smartcattle.id.vn",
+        })
+        self.assertEqual(prod_override.returncode, 0, prod_override.stderr)
+        gw_env = json.loads(prod_override.stdout)["services"]["gateway"]["environment"]
+        self.assertEqual(gw_env.get("GATEWAY_AUTH_TRANSPORT"), "bearer")
+        self.assertEqual(gw_env.get("GATEWAY_TENANT_PORTAL_URL"), "https://app.smartcattle.id.vn")
+        self.assertEqual(gw_env.get("GATEWAY_WEBSITE_URL"), "https://smartcattle.id.vn")
+
+        dev_default = render("docker-compose.dev.yml")
+        self.assertEqual(dev_default.returncode, 0, dev_default.stderr)
+        dev_core = json.loads(dev_default.stdout)["services"]["core-service"]["environment"]
+        self.assertEqual(dev_core.get("AUTH_COOKIE_SECURE"), "false")
+        self.assertEqual(dev_core.get("AUTH_COOKIE_ACCESS_NAME"), "sc_at")
+        self.assertEqual(dev_core.get("AUTH_COOKIE_REFRESH_NAME"), "sc_rt")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

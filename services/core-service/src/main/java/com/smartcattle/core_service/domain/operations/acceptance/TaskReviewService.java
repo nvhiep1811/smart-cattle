@@ -52,6 +52,7 @@ public class TaskReviewService {
     private final ReadingReviewService readings;
     private final com.smartcattle.core_service.domain.operations.health.MedicationDoseRepository doses;
     private final SaleRun saleRun;
+    private final WorkerPointsService points;
 
     @Transactional
     public Spec handIn(UUID farm, UUID task, String note) {
@@ -63,9 +64,11 @@ public class TaskReviewService {
         // A second press, or a retry after a lost answer, changes nothing.
         if (state.equals("SUBMITTED") || state.equals("ACCEPTED")) return feedChecks.withRation(farm, spec);
         if (!ref.status().equals("IN_PROGRESS")) throw new AppException(ErrorCode.CONFLICT, "Start the work before handing it in");
+        // Handed in after its end: charged now, as the scan would have (it does not look at handed-in work).
+        points.chargeIfLateAt(farm, task, clock.now());
         // Work done cow by cow (Cập nhật thông số of some cows or a lot, Kiểm tra đàn): each cow its own check; a cow's
         // own readings ticket goes the readings' way.
-        boolean byCow = TaskTargetService.BY_COW.contains(spec.taskType()) && !readings.isTicket(farm, task);
+        boolean byCow = TaskTargetService.byCow(spec) && !readings.isTicket(farm, task);
         // Readings that waited for their plain photos: their triage and the owner's alarm were set when they were sent.
         if (spec.taskType().equals(ReadingReviewService.TYPE) && !byCow)
             return feedChecks.withRation(farm, readings.handedIn(farm, task, actor, note == null || note.isBlank() ? null : note.strip(), true));
@@ -91,7 +94,7 @@ public class TaskReviewService {
         List<Check> checks = feed ? feedChecks.check(farm, task, spec, why)
                 : spec.taskType().equals(StockReceipts.TYPE) ? stockReceipts.check(farm, task, spec) : List.of();
         // Cows not found when the herd was looked over, or not bathed / trimmed: the owner sees them.
-        if (spec.taskType().equals(TaskTargetService.HERDCHECK) || TaskTargetService.PHOTO_BY_COW.contains(spec.taskType())
+        if (spec.taskType().equals(TaskTargetService.HERDCHECK) || TaskTargetService.photoByCow(spec)
                 || spec.taskType().equals(TaskTargetService.SALE)) {
             var missing = targets.notFound(farm, task);
             if (!missing.isEmpty()) checks = List.of(new Check("MISSING", "WARN", "Không thấy: " + String.join(", ", missing)));
@@ -102,7 +105,7 @@ public class TaskReviewService {
         // A cow's readings are each reviewed on their own: the work of some cows or a lot is done once they are in. Each
         // cow's photo of a bath or a hoof trim is the owner's to look at, as the work's review level says.
         // A sale run waits for the owner: its cows' readings are accepted with the delivery, on the ticket.
-        boolean ownReviews = byCow && !TaskTargetService.PHOTO_BY_COW.contains(spec.taskType())
+        boolean ownReviews = byCow && !TaskTargetService.photoByCow(spec)
                 && !spec.taskType().equals(TaskTargetService.SALE);
         if (("auto".equals(spec.reviewLevel()) || ownReviews) && !flagged) {
             lifecycle.completeAccepted(farm, task, actor, at);
@@ -111,6 +114,7 @@ public class TaskReviewService {
             return feedChecks.withRation(farm, repo.handIn(farm, task, actor, at, "ACCEPTED"));
         }
         Spec result = repo.handIn(farm, task, actor, at, "SUBMITTED");
+        lifecycle.announce(farm, task, actor);
         if (failed.isEmpty()) notifications.handedIn(farm, task, actor);
         else notifications.suspect(farm, task, String.join(". ", failed.stream().map(Check::detail).toList()));
         return feedChecks.withRation(farm, result);
@@ -140,6 +144,7 @@ public class TaskReviewService {
             if (heldReadings(spec)) readings.returned(farm, task, actor, note);
             if (sale) saleRun.redo(farm, task, actor, note);
             Spec back = repo.decide(farm, task, "RETURNED", "RETURN", note, actor, r.redoDueAt());
+            lifecycle.announce(farm, task, actor);
             notifications.returned(farm, task);
             return feedChecks.withRation(farm, back);
         }
@@ -161,6 +166,7 @@ public class TaskReviewService {
         String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
         repo.event(farm, task, "BLOCKED", actor, note == null ? r.reason() : r.reason() + ": " + note, null);
         Spec result = repo.blocked(farm, task, r.reason(), note);
+        lifecycle.announce(farm, task, actor);
         notifications.blocked(farm, task, actor);
         return feedChecks.withRation(farm, result);
     }

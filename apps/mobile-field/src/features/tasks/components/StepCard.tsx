@@ -358,12 +358,12 @@ export function StepCard({
               keyboardType={step.input === 'number' ? 'decimal-pad' : 'default'}
               placeholder={
                 step.input === 'tags'
-                  ? 'A-01, A-02…'
+                  ? 'Nhập mã tai, cách nhau dấu phẩy'
                   : step.input === 'text'
-                    ? 'Ghi lại'
+                    ? 'Nhập ghi chú'
                     : step.kind === 'temp'
-                      ? '38,5'
-                      : 'Số'
+                      ? '—'
+                      : '0'
               }
               placeholderTextColor={colors.faint}
               accessibilityLabel={step.label}

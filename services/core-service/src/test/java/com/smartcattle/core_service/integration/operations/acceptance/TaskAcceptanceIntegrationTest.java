@@ -24,6 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -77,7 +78,7 @@ class TaskAcceptanceIntegrationTest {
                 for (String t : List.of("cattle_sale_items", "sale_previews", "sale_transactions", "sale_plan_items", "sale_plans",
                         "medication_doses", "vaccine_deferrals", "work_task_targets", "work_task_review_events", "work_task_specs", "work_time_slots", "work_time_plan_history", "work_time_plans",
                         "work_execution_rounds", "sync_change_logs", "sync_farm_counters", "notifications", "notification_deliveries", "notification_events", "operations_audit_logs",
-                        "farm_ai_operations", "farm_ai_usage_buckets", "farm_health_signs", "intake_line_scans", "reading_close_ups", "reading_side_photos", "worker_points", "reading_rechecks", "work_task_readings", "diagnosis_records", "diagnosis_previews", "intake_order_lines", "intake_orders", "ear_tags", "work_tasks", "lot_keepers", "production_batch_care_plans", "care_templates", "farm_worker_barns", "feed_completeness_confirmations",
+                        "farm_ai_operations", "farm_ai_usage_buckets", "farm_health_signs", "intake_line_scans", "reading_close_ups", "reading_side_photos", "worker_points", "reading_rechecks", "work_task_readings", "diagnosis_records", "diagnosis_previews", "intake_order_lines", "intake_orders", "ear_tags", "lot_handover_items", "lot_handovers", "work_tasks", "lot_keepers", "production_batch_care_plans", "care_templates", "farm_worker_barns", "feed_completeness_confirmations",
                         "batch_feed_revisions", "cattle_batch_memberships", "expense_records", "vaccination_records", "vaccination_targets",
                         "vaccination_schedules", "treatment_records", "health_case_events", "health_cases", "health_records", "care_records", "care_schedules", "daily_feed_logs",
                         "feeding_schedules", "inventory_movements", "medications", "cattle_exit_records", "cattle_command_receipts", "cattle_audit_logs", "growth_records", "cattle_movement_records",
@@ -114,11 +115,16 @@ class TaskAcceptanceIntegrationTest {
         Actor a = owner();
         JsonNode tax = read(a, "/task-types");
         assertThat(tax.path("groups")).hasSize(6);
-        assertThat(tax.path("types")).hasSize(20);
+        assertThat(tax.path("types")).hasSize(19);
         // The task sheet's two groups: work on the cows (counted by the lot's cows) and site checklists.
         assertThat(subjectOf(tax, "cow")).containsExactly("intake", "move", "sell", "cull", "vacc", "deworm", "exam", "treat",
                 "feed", "bath", "hoof", "readings", "herdcheck");
-        assertThat(subjectOf(tax, "site")).containsExactly("water", "clean", "repair", "sanit", "other");
+        // Sửa chữa is Việc khác with the owner's own steps; Dọn chuồng and Vệ sinh are a photo before and one after.
+        assertThat(subjectOf(tax, "site")).containsExactly("water", "clean", "sanit", "other");
+        assertThat(type(tax, "clean").path("evidence").findValuesAsText("label"))
+                .containsExactly("Ảnh nền chuồng trước khi dọn", "Ảnh nền chuồng sau khi dọn");
+        assertThat(type(tax, "sanit").path("evidence").findValuesAsText("label"))
+                .containsExactly("Ảnh trước khi phun", "Ảnh sau khi phun");
         assertThat(subjectOf(tax, "stock")).containsExactly("stockin", "stockcount");
         // Tắm and Cắt móng are their own work, each cow photographed.
         assertThat(tax.path("types").findValuesAsText("key")).doesNotContain("groom");
@@ -138,12 +144,15 @@ class TaskAcceptanceIntegrationTest {
     }
 
     @Test
-    void todaysWorkComesFromEachLotsPlanAndIsSuggestedToItsBarnsPeople() throws Exception {
+    void todaysWorkComesFromEachLotsPlanAndIsSuggestedToItsKeepersPrimaryFirst() throws Exception {
         Actor a = owner();
-        Actor mai = worker(a), lan = worker(a);
+        Actor mai = worker(a), lan = worker(a), tu = worker(a);
         UUID lot = lotWithPlan(a, today().minusDays(1));
         UUID barn = barnWithCattle(a, lot, 5);
-        for (Actor w : List.of(mai, lan)) jdbc.update("insert into farm_worker_barns(farm_id,membership_id,barn_id) values (?,?,?)", a.farm(), w.member(), barn);
+        keeps(a, lot, mai, "PRIMARY");
+        keeps(a, lot, lan, "HELPER");
+        // Who once was given the barn is no longer who looks after its lot: only the lot's keepers are suggested.
+        jdbc.update("insert into farm_worker_barns(farm_id,membership_id,barn_id) values (?,?,?)", a.farm(), tu.member(), barn);
 
         JsonNode day = read(a, "/care-plans/day?date=" + today());
         JsonNode items = day.path("items");
@@ -156,9 +165,9 @@ class TaskAcceptanceIntegrationTest {
         assertThat(first.path("heads").asInt()).isEqualTo(5);
         assertThat(first.path("evidence").findValuesAsText("kind")).containsExactly("cam", "trough", "num", "cam");
         assertThat(type(items, "herdcheck").path("taskType").asText()).isEqualTo("herdcheck");
-        // Barn work is split by minutes between the barn's people.
+        // The primary keeper leads whenever free, as the plan's hand-out does.
         var suggested = StreamSupport.stream(items.spliterator(), false).map(i -> i.path("suggestedMembershipId").asText()).distinct().toList();
-        assertThat(suggested).containsExactlyInAnyOrder(mai.member().toString(), lan.member().toString());
+        assertThat(suggested).containsExactly(mai.member().toString());
         assertThat(read(mai, "/care-plans/day?date=" + today()).path("items")).hasSize(3);
     }
 
@@ -168,8 +177,9 @@ class TaskAcceptanceIntegrationTest {
         Actor mai = worker(a), lan = worker(a);
         UUID lot = lotWithPlan(a, today().minusDays(1));
         UUID barn = barnWithCattle(a, lot, 5);
-        for (Actor w : List.of(mai, lan)) jdbc.update("insert into farm_worker_barns(farm_id,membership_id,barn_id) values (?,?,?)", a.farm(), w.member(), barn);
-        // Mai has 30 minutes, at 06:00; Lan has an hour, at 10:00. The 06:00 feed goes to Lan, who is free then.
+        keeps(a, lot, mai, "PRIMARY");
+        keeps(a, lot, lan, "HELPER");
+        // Mai, the primary, is busy at 06:00: the 06:00 feed goes to Lan, the other keeper, who is free then.
         standalone(a, mai, "06:00", "06:30");
         standalone(a, lan, "10:00", "11:00");
 
@@ -268,6 +278,308 @@ class TaskAcceptanceIntegrationTest {
     }
 
     @Test
+    void theOwnerMayHandALotBackAndForthBetweenKeepers() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a), bao = worker(a);
+        UUID lot = lotWithPlan(a, today());
+        barnWithCattle(a, lot, 2);
+        String path = "/production-batches/" + lot + "/keepers";
+        // Mai, then Bảo, then Mai again, then Bảo again: each change moves the work not started yet, never refused.
+        for (Actor who : List.of(mai, bao, mai, bao))
+            call(write(put(path), a), Map.of("membershipIds", List.of(who.member()), "fromDate", today().toString()), 200);
+        String check = planItem(a, today().plusDays(1), "16:30|Kiểm tra đàn").path("workTaskId").asText();
+        assertThat(read(a, "/work-tasks/" + check).path("assignedMembershipId").asText()).isEqualTo(bao.member().toString());
+    }
+
+    // ---------------------------------------------------------------- bàn giao lô (spec 2026-11-29-ban-giao-lo-design)
+
+    /** A lot on its plan with two cows, kept by one worker: tomorrow's feedings and herd check handed to them. */
+    record HandoverLot(UUID lot, String feed, String evening, String check) { }
+
+    HandoverLot keptBy(Actor a, Actor keeper) throws Exception {
+        UUID lot = lotWithPlan(a, today());
+        barnWithCattle(a, lot, 2);
+        call(write(put("/production-batches/" + lot + "/keepers"), a), keepersBody(keeper), 200);
+        LocalDate tomorrow = today().plusDays(1);
+        return new HandoverLot(lot, planItem(a, tomorrow, "06:00|Cho ăn · khẩu phần A").path("workTaskId").asText(),
+                planItem(a, tomorrow, "16:00|Cho ăn · khẩu phần A").path("workTaskId").asText(),
+                planItem(a, tomorrow, "16:30|Kiểm tra đàn").path("workTaskId").asText());
+    }
+
+    Map<String, Object> keepersBody(Actor... who) {
+        return new HashMap<>(Map.of("membershipIds", java.util.Arrays.stream(who).map(Actor::member).toList(), "fromDate", today().toString()));
+    }
+
+    /** Today's own plan items called off, so work moved into today's hours never meets them, whatever the hour the test runs. */
+    void cancelTodaysItems(Actor a) {
+        jdbc.update("""
+                update work_tasks set status='CANCELLED', cancellation_reason='test' where farm_id=?
+                  and id in (select work_task_id from work_task_specs where farm_id=? and plan_date=?)""", a.farm(), a.farm(), today());
+    }
+
+    String assignee(Actor a, String task) throws Exception { return read(a, "/work-tasks/" + task).path("assignedMembershipId").asText(); }
+
+    static String outcome(JsonNode handover, String task) {
+        for (JsonNode i : handover.path("items")) if (i.path("taskId").asText().equals(task)) return i.path("outcome").asText();
+        return null;
+    }
+
+    String errorCode(MockHttpServletRequestBuilder r, Object body, int expected) throws Exception {
+        if (body != null) r.contentType("application/json").content(json.writeValueAsString(body));
+        return json.readTree(mvc.perform(r).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString()).path("code").asText();
+    }
+
+    @Test
+    void aHandoverMovesWorkNotStartedKeepsStartedWorkAndIsDoneOnce() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a), bao = worker(a);
+        HandoverLot l = keptBy(a, mai);
+        start(a, l.feed());
+        String path = "/production-batches/" + l.lot() + "/keepers";
+
+        // Seen first: what would happen, nothing written.
+        JsonNode preview = call(write(post(path + "/preview"), a), keepersBody(bao), 200);
+        assertThat(outcome(preview, l.feed())).isEqualTo("KEPT_STARTED");
+        assertThat(outcome(preview, l.check())).isEqualTo("MOVED");
+        assertThat(assignee(a, l.check())).isEqualTo(mai.member().toString());
+
+        // Done, then sent again with the same key (a retry): one handover, the same answer.
+        String key = UUID.randomUUID().toString();
+        JsonNode done = call(as(put(path), a).header("Idempotency-Key", key), keepersBody(bao), 200);
+        JsonNode again = call(as(put(path), a).header("Idempotency-Key", key), keepersBody(bao), 200);
+        assertThat(again.path("id").asText()).isEqualTo(done.path("id").asText());
+        assertThat(done.path("moved").asInt()).isEqualTo(preview.path("moved").asInt()).isPositive();
+        assertThat(done.path("kept").asInt()).isEqualTo(1);
+        assertThat(done.path("keepers").findValuesAsText("membershipId")).containsExactly(bao.member().toString());
+        assertThat(assignee(a, l.check())).isEqualTo(bao.member().toString());
+        assertThat(assignee(a, l.evening())).isEqualTo(bao.member().toString());
+        assertThat(assignee(a, l.feed())).isEqualTo(mai.member().toString());
+        assertThat(jdbc.queryForObject("select count(*) from lot_handovers where id=?::uuid", Long.class, done.path("id").asText())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select outcome from lot_handover_items where work_task_id=?::uuid", String.class, l.feed()))
+                .isEqualTo("KEPT_STARTED");
+    }
+
+    @Test
+    void oneWorkerKeepsOneRunningLotAtATime() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a), bao = worker(a);
+        HandoverLot l = keptBy(a, mai);
+        String other = call(write(post("/production-batches"), a), Map.of("name", "Lô T11", "startDate", today().toString()), 201)
+                .path("id").asText();
+        assertThat(errorCode(write(put("/production-batches/" + other + "/keepers"), a), keepersBody(mai), 409)).isEqualTo("KEEPER_TAKEN");
+        // The database holds the rule too.
+        assertThatThrownBy(() -> jdbc.update("""
+                insert into lot_keepers(id,farm_id,production_batch_id,membership_id,role,from_date) values (?,?,?,?,'PRIMARY',?)""",
+                UUID.randomUUID(), a.farm(), UUID.fromString(other), mai.member(), today())).isInstanceOf(DataAccessException.class);
+        // Once Mai hands her lot over she may keep the other one.
+        call(write(put("/production-batches/" + l.lot() + "/keepers"), a), keepersBody(bao), 200);
+        call(write(put("/production-batches/" + other + "/keepers"), a), keepersBody(mai), 200);
+    }
+
+    @Test
+    void aHandoverOnStaleKeepersOrOfAFinishedLotIsRefused() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a), bao = worker(a), tu = worker(a);
+        HandoverLot l = keptBy(a, mai);
+        String path = "/production-batches/" + l.lot() + "/keepers";
+        // The owner still sees Mai, but another tab gave the lot to Bảo meanwhile.
+        call(write(put(path), a), keepersBody(bao), 200);
+        var stale = keepersBody(tu);
+        stale.put("basedOn", List.of(mai.member()));
+        assertThat(errorCode(write(put(path), a), stale, 409)).isEqualTo("KEEPERS_CHANGED");
+        // A finished lot keeps who it had.
+        jdbc.update("update production_batches set status='COMPLETED' where id=?", l.lot());
+        call(write(put(path), a), keepersBody(tu), 409);
+    }
+
+    @Test
+    void workAlreadyLateStaysWithItsKeeperUnlessTheOwnerMovesItAndTheLatenessStaysTheirs() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a), bao = worker(a);
+        HandoverLot l = keptBy(a, mai);
+        cancelTodaysItems(a);
+        // The plan runs from the lot's first day: Mai held the morning feeding all along and it is past its end, not done.
+        LocalDateTime from = clock.now().minusMinutes(90).withNano(0), to = from.plusMinutes(30);
+        jdbc.update("update work_tasks set scheduled_at=?, due_at=?, planned_starts_at=?, planned_ends_at=? where id=?::uuid",
+                from, to, from, to, l.feed());
+        // The herd check has begun (past its start) but is not past its end: nobody is late with it yet.
+        LocalDateTime begun = clock.now().minusMinutes(10).withNano(0), ends = begun.plusMinutes(40);
+        jdbc.update("update work_tasks set scheduled_at=?, due_at=?, planned_starts_at=?, planned_ends_at=? where id=?::uuid",
+                begun, ends, begun, ends, l.check());
+        String path = "/production-batches/" + l.lot() + "/keepers";
+        JsonNode seen = call(write(post(path + "/preview"), a), keepersBody(bao), 200);
+        assertThat(outcome(seen, l.feed())).isEqualTo("KEPT_OVERDUE");
+        assertThat(outcome(seen, l.check())).isEqualTo("KEPT_OVERDUE");
+
+        var move = keepersBody(bao);
+        move.put("overdue", "MOVE");
+        JsonNode done = call(write(put(path), a), move, 200);
+        assertThat(outcome(done, l.feed())).isEqualTo("MOVED");
+        assertThat(outcome(done, l.check())).isEqualTo("MOVED");
+        assertThat(assignee(a, l.feed())).isEqualTo(bao.member().toString());
+        // The lateness is Mai's, from before the handover; Bảo does the work and is never charged for it.
+        workerPoints.chargeLate(clock.now().plusHours(2), 100);
+        assertThat(jdbc.queryForList("""
+                select membership_id from worker_points where work_task_id=?::uuid and kind in ('LATE_NORMAL','LATE_URGENT')""",
+                UUID.class, l.feed())).containsExactly(mai.member());
+        assertThat(jdbc.queryForObject("select late_excused_at is null from work_task_specs where work_task_id=?::uuid", Boolean.class,
+                l.feed())).isTrue();
+        // The work only begun when handed over is Bảo's to finish in time: late after its end, it is his.
+        assertThat(jdbc.queryForList("""
+                select membership_id from worker_points where work_task_id=?::uuid and kind in ('LATE_NORMAL','LATE_URGENT')""",
+                UUID.class, l.check())).containsExactly(bao.member());
+    }
+
+    @Test
+    void workTheNewKeeperHasNoTimeForIsLeftForTheOwner() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a), bao = worker(a);
+        HandoverLot l = keptBy(a, mai);
+        LocalDate tomorrow = today().plusDays(1);
+        call(write(post("/work-tasks"), a), Map.of("title", "Việc khác", "scheduledAt", tomorrow + "T05:45:00", "dueAt", tomorrow + "T06:45:00",
+                "busyUntil", tomorrow + "T06:45:00", "priority", "NORMAL", "assignedMembershipId", bao.member()), 201);
+        JsonNode done = call(write(put("/production-batches/" + l.lot() + "/keepers"), a), keepersBody(bao), 200);
+        assertThat(outcome(done, l.feed())).isEqualTo("LEFT_BUSY");
+        assertThat(done.path("left").asInt()).isEqualTo(1);
+        assertThat(assignee(a, l.feed())).isEqualTo(mai.member().toString());
+        assertThat(assignee(a, l.check())).isEqualTo(bao.member().toString());
+    }
+
+    @Test
+    void theOldKeeperWhoDidMovedWorkOfflineGetsItBackUnlessTheNewKeeperStartedIt() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a), bao = worker(a);
+        HandoverLot l = keptBy(a, mai);
+        cancelTodaysItems(a);
+        // Two of the lot's items brought to the next half hour, so a worker may open them.
+        LocalDateTime now = clock.now().withNano(0);
+        jdbc.update("update work_tasks set scheduled_at=?, due_at=?, planned_starts_at=?, planned_ends_at=? where id=?::uuid",
+                now.plusMinutes(5), now.plusMinutes(15), now.plusMinutes(5), now.plusMinutes(15), l.feed());
+        jdbc.update("update work_tasks set scheduled_at=?, due_at=?, planned_starts_at=?, planned_ends_at=? where id=?::uuid",
+                now.plusMinutes(16), now.plusMinutes(26), now.plusMinutes(16), now.plusMinutes(26), l.check());
+        long seen = version(mai, l.feed()), seenCheck = version(mai, l.check());
+        JsonNode done = call(write(put("/production-batches/" + l.lot() + "/keepers"), a), keepersBody(bao), 200);
+        assertThat(outcome(done, l.feed())).isEqualTo("MOVED");
+        assertThat(outcome(done, l.check())).isEqualTo("MOVED");
+
+        // Bảo opens the herd check; Mai, offline with what she saw before, opens both.
+        start(bao, l.check());
+        call(write(post("/work-tasks/" + l.feed() + "/start"), mai), Map.of("expectedVersion", seen), 200);
+        assertThat(assignee(a, l.feed())).isEqualTo(mai.member().toString());
+        assertThat(read(a, "/work-tasks/" + l.feed()).path("status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(jdbc.queryForObject("""
+                select outcome from lot_handover_items where work_task_id=?::uuid order by recorded_at desc limit 1""", String.class, l.feed()))
+                .isEqualTo("TAKEN_BACK");
+        assertThat(errorCode(write(post("/work-tasks/" + l.check() + "/start"), mai), Map.of("expectedVersion", seenCheck), 409))
+                .isEqualTo("TASK_REASSIGNED");
+    }
+
+    @Test
+    void aKeeperLeavingTheFarmHandsTheirLotToWhoTakesTheirWork() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a), bao = worker(a);
+        HandoverLot l = keptBy(a, mai);
+        String path = "/farms/" + a.farm() + "/workers/" + mai.member() + "/offboard";
+        long v = jdbc.queryForObject("select version from farm_memberships where id=?", Long.class, mai.member());
+        var body = new HashMap<String, Object>(Map.of("leftOn", today().toString(), "reason", "RESIGNED", "expectedVersion", v));
+        assertThat(errorCode(write(post(path), a), body, 409)).isEqualTo("KEEPER_HAS_LOT");
+        body.put("handoverMembershipId", bao.member());
+        call(write(post(path), a), body, 200);
+        assertThat(read(a, "/production-batches/" + l.lot() + "/keepers").findValuesAsText("membershipId")).containsExactly(bao.member().toString());
+        assertThat(assignee(a, l.check())).isEqualTo(bao.member().toString());
+    }
+
+    // ---------------------------------------------------------------- trạng thái việc (spec 2026-11-29-trang-thai-viec-design)
+
+    /** The task's times moved: it started and ended this long ago (minutes). */
+    void ranAgo(String task, int startedAgo, int length) {
+        LocalDateTime from = clock.now().minusMinutes(startedAgo).withNano(0), to = from.plusMinutes(length);
+        jdbc.update("update work_tasks set scheduled_at=?, due_at=?, planned_starts_at=?, planned_ends_at=? where id=?::uuid",
+                from, to, from, to, task);
+    }
+
+    static JsonNode phaseOf(JsonNode phases, String task) {
+        for (JsonNode i : phases.path("items")) if (i.path("taskId").asText().equals(task)) return i;
+        throw new AssertionError("no phase for " + task);
+    }
+
+    long journal(String task) {
+        return jdbc.queryForObject("select count(*) from sync_change_logs where entity_id=?::uuid", Long.class, task);
+    }
+
+    @Test
+    void theServerSaysEachTasksPhaseAndLatenessToWhoMaySeeIt() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a), bao = worker(a);
+        String late = taskFor(a, mai, "stockcount"), other = taskFor(a, bao, "stockcount");
+        ranAgo(late, 50, 30);
+        JsonNode all = read(a, "/work-tasks/phases?ids=" + late + "," + other);
+        assertThat(all.path("serverTime").asText()).isNotBlank();
+        JsonNode item = phaseOf(all, late);
+        // Not started, past its end: still to start, and late (the scan charges it within minutes).
+        assertThat(item.path("phase").asText()).isEqualTo("DUE");
+        assertThat(item.at("/lateness/kind").asText()).isEqualTo("OVERDUE");
+        assertThat(item.at("/lateness/minutes").asInt()).isBetween(19, 21);
+        assertThat(item.path("dueAt").asText()).isNotBlank();
+        assertThat(phaseOf(all, other).path("phase").asText()).isEqualTo("UPCOMING");
+        // A worker hears of their own work only.
+        assertThat(read(mai, "/work-tasks/phases?ids=" + late + "," + other).path("items").findValuesAsText("taskId")).containsExactly(late);
+        call(as(get("/work-tasks/phases"), a), null, 400);
+    }
+
+    @Test
+    void workHandedInAfterItsEndIsChargedAtOnceAndTheSyncJournalHearsOfEachReview() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        String task = taskFor(a, mai, "stockcount");
+        ranAgo(task, 50, 30);
+        start(mai, task);
+        call(write(post("/work-tasks/" + task + "/evidence"), mai), Map.of("items", List.of(Map.of("index", 0, "value", 38))), 200);
+        long before = journal(task);
+        call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
+        // Charged as it is handed in, not left to a scan that no longer sees it (handed-in work is not scanned).
+        assertThat(jdbc.queryForList("select membership_id from worker_points where work_task_id=?::uuid and kind='LATE_NORMAL'",
+                UUID.class, task)).containsExactly(mai.member());
+        JsonNode in = phaseOf(read(a, "/work-tasks/phases?ids=" + task), task);
+        assertThat(in.path("phase").asText()).isEqualTo("SUBMITTED");
+        assertThat(in.at("/lateness/kind").asText()).isEqualTo("OVERDUE");
+        assertThat(in.at("/lateness/charged").asBoolean()).isTrue();
+        assertThat(journal(task)).isGreaterThan(before);
+
+        long handed = journal(task);
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "RETURN", "note", "Đếm lại"), 200);
+        assertThat(phaseOf(read(mai, "/work-tasks/phases?ids=" + task), task).path("phase").asText()).isEqualTo("RETURNED");
+        assertThat(journal(task)).isGreaterThan(handed);
+    }
+
+    @Test
+    void aWorkerReadsTheirTasksHandInsAndDecisionsNewestFirstAndNobodyElsesHistory() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a), bao = worker(a);
+        String task = taskFor(a, mai, "stockcount");
+        start(mai, task);
+        call(write(post("/work-tasks/" + task + "/evidence"), mai), Map.of("items", List.of(Map.of("index", 0, "value", 38))), 200);
+        call(write(post("/work-tasks/" + task + "/hand-in"), mai), Map.of("note", "Đếm đủ"), 200);
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "RETURN", "note", "Đếm lại"), 200);
+        call(write(post("/work-tasks/" + task + "/evidence"), mai), Map.of("items", List.of(Map.of("index", 0, "value", 40))), 200);
+        call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 200);
+
+        JsonNode h = read(mai, "/work-tasks/" + task + "/history");
+        assertThat(h.findValuesAsText("event")).containsExactly("ACCEPT", "HAND_IN", "RETURN", "HAND_IN");
+        assertThat(h.findValuesAsText("attempt")).containsExactly("2", "2", "1", "1");
+        assertThat(h.get(2).path("note").asText()).isEqualTo("Đếm lại");
+        assertThat(h.get(3).path("note").asText()).isEqualTo("Đếm đủ");
+        assertThat(h.get(3).path("actorName").asText()).isNotBlank();
+        // What was handed in each time stays as it was: the first count, then the second.
+        assertThat(h.get(3).at("/submitted/0/value").asInt()).isEqualTo(38);
+        assertThat(h.get(1).at("/submitted/0/value").asInt()).isEqualTo(40);
+        assertThat(read(a, "/work-tasks/" + task + "/history")).hasSize(4);
+        // Another worker's task is not theirs to read.
+        call(as(get("/work-tasks/" + task + "/history"), bao), null, 404);
+    }
+
+    @Test
     void aLotsWorkNotHandedInFollowsTheCowsOfTheLot() throws Exception {
         Actor a = owner();
         Actor mai = worker(a);
@@ -293,9 +605,46 @@ class TaskAcceptanceIntegrationTest {
         assertThat(now).contains(newcomer.toString(), seen.toString()).doesNotContain(gone.toString()).hasSize(3);
     }
 
+    /** A keeper of the lot from yesterday on, written as it stands (no hand-out runs). */
+    void keeps(Actor a, UUID lot, Actor who, String role) {
+        jdbc.update("insert into lot_keepers(id,farm_id,production_batch_id,membership_id,role,from_date) values (?,?,?,?,?,?)",
+                UUID.randomUUID(), a.farm(), lot, who.member(), role, today().minusDays(1));
+    }
+
     JsonNode planItem(Actor a, LocalDate date, String slot) throws Exception {
         for (JsonNode i : read(a, "/care-plans/day?date=" + date).path("items")) if (i.path("slot").asText().equals(slot)) return i;
         throw new AssertionError("no " + slot + " on " + date);
+    }
+
+    @Test
+    void aLotPlansWorkMovesWithinItsDayButNeverToAnotherDay() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        UUID lot = lotWithPlan(a, today());
+        barnWithCattle(a, lot, 4);
+        call(write(put("/production-batches/" + lot + "/keepers"), a),
+                Map.of("membershipIds", List.of(mai.member()), "fromDate", today().toString()), 200);
+        String check = planItem(a, today().plusDays(1), "16:30|Kiểm tra đàn").path("workTaskId").asText();
+        LocalDate day = today().plusDays(1);
+
+        // The same day, later: fine.
+        JsonNode later = call(write(patch("/work-tasks/" + check), a), Map.of("expectedVersion", version(a, check),
+                "scheduledAt", day.atTime(17, 35).toString(), "busyUntil", day.atTime(18, 5).toString(),
+                "dueAt", day.atTime(18, 5).toString()), 200);
+        assertThat(later.path("scheduledAt").asText()).startsWith(day + "T17:35");
+        // Another day: refused, the plan keeps its day (the owner postpones it through the plan instead).
+        var away = Map.of("expectedVersion", version(a, check), "scheduledAt", day.plusDays(1).atTime(17, 35).toString(),
+                "busyUntil", day.plusDays(1).atTime(18, 5).toString(), "dueAt", day.plusDays(1).atTime(18, 5).toString());
+        JsonNode refused = json.readTree(mvc.perform(write(patch("/work-tasks/" + check), a).contentType("application/json")
+                .content(json.writeValueAsString(away))).andExpect(status().isConflict()).andReturn().getResponse().getContentAsString());
+        assertThat(refused.path("code").asText()).isEqualTo("PLAN_TASK_DAY_FIXED");
+        assertThat(read(a, "/work-tasks/" + check).path("scheduledAt").asText()).startsWith(day + "T17:35");
+
+        // Work outside any plan still moves to another day.
+        String own = taskFor(a, mai, "stockcount");
+        LocalDateTime next = clock.now().plusDays(2).withHour(9).withMinute(0).withSecond(0).withNano(0);
+        call(write(patch("/work-tasks/" + own), a), Map.of("expectedVersion", version(a, own), "scheduledAt", next.toString(),
+                "busyUntil", next.plusMinutes(30).toString(), "dueAt", next.plusMinutes(30).toString()), 200);
     }
 
     @Test
@@ -728,6 +1077,65 @@ class TaskAcceptanceIntegrationTest {
     }
 
     @Test
+    void anIntakeTooBigForOneBarnFillsMoreEmptyBarnsAsOneLot() throws Exception {
+        Actor a = owner();
+        Actor bao = worker(a);
+        call(write(post("/ear-tags"), a), Map.of("codes", List.of("VN-0001", "VN-0002", "VN-0003")), 200);
+        UUID small = UUID.randomUUID(), next = UUID.randomUUID(), spare = UUID.randomUUID();
+        jdbc.update("insert into barns(id,farm_id,name,capacity,status) values (?,?,'Chuồng 1',2,'ACTIVE')", small, a.farm());
+        jdbc.update("insert into barns(id,farm_id,name,capacity,status) values (?,?,'Chuồng 2',2,'ACTIVE')", next, a.farm());
+        jdbc.update("insert into barns(id,farm_id,name,capacity,status) values (?,?,'Chuồng 3',2,'ACTIVE')", spare, a.farm());
+        String at = clock.now().withNano(0).format(LOCAL), until = clock.now().plusHours(2).withNano(0).format(LOCAL);
+        var give = new HashMap<String, Object>(Map.of("breed", "Brahman lai", "earTagCodes", List.of("VN-0001", "VN-0002", "VN-0003"),
+                "barnId", small, "pricePerHead", 18000000, "scheduledAt", at, "busyUntil", until, "assignedMembershipId", bao.member(),
+                "ageMonths", 14));
+        // Three cows do not fit a barn of two; a barn named that takes none of them is refused too.
+        call(write(post("/intake-orders"), a), give, 409);
+        give.put("moreBarnIds", List.of(next, spare));
+        call(write(post("/intake-orders"), a), give, 400);
+        give.put("moreBarnIds", List.of(next));
+        String taskId = call(write(post("/intake-orders"), a), give, 201).path("workTaskId").asText();
+        JsonNode order = read(bao, "/work-tasks/" + taskId + "/intake");
+        assertThat(order.path("barnName").asText()).isEqualTo("Chuồng 1, Chuồng 2");
+        assertThat(order.at("/lines/1/barnId").asText()).isEqualTo(small.toString());
+        assertThat(order.at("/lines/2/barnId").asText()).isEqualTo(next.toString());
+        assertThat(order.path("barns").findValuesAsText("id")).contains(small.toString(), next.toString());
+        // The second barn is taken by the intake still to come.
+        give.put("barnId", next);
+        give.put("moreBarnIds", List.of());
+        give.put("earTagCodes", List.of());
+        give.put("ownTagCodes", List.of("MUA-1"));
+        call(write(post("/intake-orders"), a), give, 409);
+
+        when(vision.diagnose(any(byte[].class), eq("image/png"))).thenReturn(
+                new VisionResult(VisionResult.Label.HEALTHY, 91.0, "test-model", "HEALTHY", "-", true, 8.0, "-"));
+        String line = "/work-tasks/" + taskId + "/intake/lines/";
+        start(bao, taskId);
+        for (int i = 0; i < 3; i++) {
+            // No barn named: each cow stays in the barn the order placed it in.
+            call(write(put(line + i), bao), Map.of("weightKg", 250, "temperature", 38.6, "healthy", true), 200);
+            skinSet(bao, line + i, 0);
+        }
+        call(write(post("/work-tasks/" + taskId + "/hand-in"), bao), null, 200);
+        // Bảo keeps another lot meanwhile: the new lot is not given to him (one worker, one lot), it waits for the owner.
+        String kept = call(write(post("/production-batches"), a), Map.of("name", "Lô Bảo giữ", "startDate", today().toString()), 201)
+                .path("id").asText();
+        call(write(put("/production-batches/" + kept + "/keepers"), a), keepersBody(bao), 200);
+        call(write(post("/work-tasks/" + taskId + "/review"), a), Map.of("decision", "ACCEPT"), 200);
+
+        // Đạt: one lot in both barns, each barn holding that one lot.
+        UUID lot = jdbc.queryForObject("select id from production_batches where farm_id=? and barn_id=?", UUID.class, a.farm(), small);
+        assertThat(jdbc.queryForList("select barn_id from lot_barns where production_batch_id=?", UUID.class, lot))
+                .containsExactlyInAnyOrder(small, next);
+        assertThat(jdbc.queryForObject("select count(*) from cattle where production_batch_id=? and barn_id=?", Long.class, lot, small)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from cattle where production_batch_id=? and barn_id=?", Long.class, lot, next)).isEqualTo(1);
+        assertThat(read(a, "/production-batches/" + lot).path("barnIds")).hasSize(2);
+        assertThat(jdbc.queryForObject("select count(*) from production_batches where farm_id=? and barn_id is not null", Long.class, a.farm()))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from lot_keepers where production_batch_id=?", Long.class, lot)).isZero();
+    }
+
+    @Test
     void anIntakeIsRecordedCowByCowScannedAndAcceptedIntoTheHerd() throws Exception {
         Actor a = owner();
         Actor bao = worker(a), hung = worker(a);
@@ -969,7 +1377,7 @@ class TaskAcceptanceIntegrationTest {
         // Its plan day: left undone, it is missed on that day, not moved to another.
         assertThat(spec.path("planDate").asText()).isEqualTo(today().toString());
         assertThat(read(a, "/care-plans/day?date=" + today()).path("items").get(0).path("workTaskId").asText()).isEqualTo(task);
-        String own = taskFor(a, mai, "repair");
+        String own = fixFor(a, mai);
         assertThat(read(a, "/work-task-specs?taskIds=" + own).get(0).path("planDate").isNull()).isTrue();
     }
 
@@ -1032,11 +1440,13 @@ class TaskAcceptanceIntegrationTest {
         String task = call(write(post("/work-tasks"), a), Map.of("title", "Sửa máy bơm", "scheduledAt", "2090-01-02T08:00:00",
                 "dueAt", "2090-01-02T09:00:00", "priority", "NORMAL", "assignedMembershipId", mai.member(), "busyUntil", "2090-01-02T09:00:00"), 201)
                 .path("id").asText();
-        JsonNode spec = call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "repair"), 200);
+        JsonNode spec = call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "other", "evidence", FIX_STEPS), 200);
         assertThat(spec.path("reviewLevel").asText()).isEqualTo("light");
         assertThat(spec.path("evidence").findValuesAsText("kind")).containsExactly("cam", "ok");
         call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "nope"), 400);
-        call(write(put("/work-tasks/" + task + "/spec"), mai), Map.of("taskType", "repair"), 403);
+        // Sửa chữa is no kind of its own any more: it is Việc khác with the owner's steps.
+        call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "repair"), 400);
+        call(write(put("/work-tasks/" + task + "/spec"), mai), Map.of("taskType", "other", "evidence", FIX_STEPS), 403);
     }
 
     @Test
@@ -1088,6 +1498,9 @@ class TaskAcceptanceIntegrationTest {
         Actor a = owner();
         Actor mai = worker(a);
         String task = taskFor(a, mai, "water");
+        // The owner's own evidence for this one: the tick only (the catalogue's takes the trough's photo first).
+        call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "water",
+                "evidence", List.of(Map.of("kind", "ok", "label", "Máng sạch, đủ nước", "optional", false))), 200);
         start(mai, task);
         call(write(post("/work-tasks/" + task + "/evidence"), mai), Map.of("items", List.of(Map.of("index", 0, "value", true))), 200);
         JsonNode in = call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
@@ -1191,7 +1604,16 @@ class TaskAcceptanceIntegrationTest {
         start(a, later);
     }
 
-    String repairFor(Actor a, Actor who) throws Exception { return taskFor(a, who, "repair"); }
+    String repairFor(Actor a, Actor who) throws Exception { return fixFor(a, who); }
+
+    /** Sửa chữa as it is now: Việc khác with the owner's two steps (the photo, then the tick). */
+    static final List<Map<String, Object>> FIX_STEPS = List.of(Map.of("kind", "cam", "label", "Ảnh trước, sau", "optional", false), Map.of("kind", "ok", "label", "Đã thử, chạy bình thường", "optional", false));
+
+    String fixFor(Actor a, Actor who) throws Exception {
+        String task = taskFor(a, who, "other");
+        call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "other", "evidence", FIX_STEPS), 200);
+        return task;
+    }
 
     /** A task the worker can start now: it is due to begin in a few minutes. */
     String taskFor(Actor a, Actor who, String type) throws Exception { return taskAt(a, who, type, clock.now().plusMinutes(5)); }
@@ -1355,7 +1777,7 @@ class TaskAcceptanceIntegrationTest {
         var spec = Map.of("taskType", "vacc", "medicationId", med, "evidence", List.of());
 
         // One cow of three skipped (sick): the two others get the dose, it does not.
-        String task = taskFor(a, mai, "repair");
+        String task = fixFor(a, mai);
         call(write(put("/work-tasks/" + task + "/spec"), a), spec, 200);
         call(write(put("/work-tasks/" + task + "/targets"), a), Map.of("cattleIds", cows), 200);
         start(mai, task);
@@ -1416,9 +1838,9 @@ class TaskAcceptanceIntegrationTest {
                 "basicInstructions", "Tiêm bắp", "withdrawalPeriodDays", 21, "referencePrice", 1000), 201).path("id").asText();
         UUID barn = barnWithCattle(a, null, 2);
         List<String> cows = jdbc.queryForList("select id::text from cattle where barn_id=? order by code", String.class, barn);
-        String task = taskFor(a, mai, "repair");
+        String task = fixFor(a, mai);
         // Only Tiêm phòng / Tẩy giun name a drug, and only one of the farm's in use.
-        call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "repair", "medicationId", med), 400);
+        call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "other", "medicationId", med), 400);
         call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "vacc", "medicationId", UUID.randomUUID()), 400);
         JsonNode spec = call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "vacc", "medicationId", med,
                 "evidence", List.of(Map.of("kind", "doc", "label", "Số lô thuốc", "optional", false))), 200);
@@ -1899,18 +2321,18 @@ class TaskAcceptanceIntegrationTest {
         Actor a = owner();
         Actor mai = worker(a);
         LocalDateTime done = clock.now().minusMinutes(30).withNano(0);
-        JsonNode spec = call(write(post("/work-tasks/self-reports"), mai), Map.of("taskType", "water",
-                "title", "Thay nước máng Chuồng A", "note", "Máng bẩn, đã cọ", "doneAt", done.toString(), "durationMinutes", 20,
-                "items", List.of(Map.of("index", 0, "value", true))), 201);
+        JsonNode spec = call(write(post("/work-tasks/self-reports"), mai), Map.of("taskType", "stockcount",
+                "title", "Đếm cám Kho A", "note", "Đếm lại sau khi nhập", "doneAt", done.toString(), "durationMinutes", 20,
+                "items", List.of(Map.of("index", 0, "value", 38))), 201);
         UUID task = UUID.fromString(spec.path("workTaskId").asText());
-        // Done on one's own is never passed automatically: the owner always sees it.
-        assertThat(spec.path("taskType").asText()).isEqualTo("water");
+        // Done on one's own is never passed automatically: the owner always sees it (Cho uống's is in FeedCheckIntegrationTest).
+        assertThat(spec.path("taskType").asText()).isEqualTo("stockcount");
         assertThat(spec.path("reviewLevel").asText()).isEqualTo("light");
-        assertThat(spec.at("/submitted/0/value").asBoolean()).isTrue();
+        assertThat(spec.at("/submitted/0/value").asInt()).isEqualTo(38);
         JsonNode work = read(mai, "/work-tasks/" + task);
         assertThat(work.path("status").asText()).isEqualTo("IN_PROGRESS");
         assertThat(work.path("assignedMembershipId").asText()).isEqualTo(mai.member().toString());
-        assertThat(work.path("title").asText()).isEqualTo("Thay nước máng Chuồng A");
+        assertThat(work.path("title").asText()).isEqualTo("Đếm cám Kho A");
         assertThat(work.path("scheduledAt").asText()).startsWith(done.minusMinutes(20).toString().substring(0, 16));
         assertThat(work.path("timingState").asText()).isEqualTo("UNSCHEDULED");
         assertThat(jdbc.queryForObject("select count(*) from work_task_review_events where work_task_id=? and event='SELF_REPORT'",
@@ -2087,8 +2509,8 @@ class TaskAcceptanceIntegrationTest {
         List<UUID> cows = jdbc.queryForList("select id from cattle where barn_id=? order by code", UUID.class, barnWithCattle(a, null, 3));
         UUID cow = cows.get(0);
         UUID lsd = scanPreview(mai, cow, VisionResult.Label.LSD);
-        // Warm, a skin the AI suspects, weight lost: none goes with Khoẻ.
-        call(write(post("/work-tasks/readings"), mai), full(mai, cow, Map.of("temperature", 39.3, "healthy", true)), 400);
+        // Fever, a skin the AI suspects, weight lost: none goes with Khoẻ.
+        call(write(post("/work-tasks/readings"), mai), full(mai, cow, Map.of("temperature", 39.5, "healthy", true)), 400);
         call(write(post("/work-tasks/readings"), mai), full(mai, cow, Map.of("closeUps", List.of(suspect(lsd), Map.of("previewId", scanPreview(mai, cow, VisionResult.Label.HEALTHY))),
                 "healthy", true)), 400);
         call(write(post("/work-tasks/readings"), mai), full(mai, cow, Map.of("weightKg", 150, "healthy", true)), 400);
@@ -2100,10 +2522,10 @@ class TaskAcceptanceIntegrationTest {
 
         // The signals are the condition: not healthy, with no sign ticked.
         UUID lost = send(mai, cow, Map.of("weightKg", 150));
-        UUID warm = send(mai, cows.get(1), Map.of("temperature", 39.3));
+        UUID fever = send(mai, cows.get(1), Map.of("temperature", 39.5, "choice", "HOLD", "reason", "Vừa vận động"));
         UUID suspect = send(mai, cows.get(2), Map.of("closeUps", List.of(suspect(scanPreview(mai, cows.get(2), VisionResult.Label.LSD)),
                 Map.of("previewId", scanPreview(mai, cows.get(2), VisionResult.Label.HEALTHY))), "choice", "HOLD", "reason", "Vết côn trùng cắn"));
-        for (UUID task : List.of(lost, warm, suspect))
+        for (UUID task : List.of(lost, fever, suspect))
             assertThat(read(a, "/work-tasks/" + task + "/readings").path("healthy").asText()).isEqualTo("false");
         assertThatThrownBy(() -> jdbc.update("update work_task_readings set healthy=true where work_task_id=?", lost))
                 .isInstanceOf(DataIntegrityViolationException.class);
@@ -2285,7 +2707,7 @@ class TaskAcceptanceIntegrationTest {
         assertThat(barnOf(cow)).isEqualTo(isolation);
         assertThat(jdbc.queryForObject("select status from health_cases where cattle_id=?", String.class, cow)).isEqualTo("SUSPECTED");
         assertThat(jdbc.queryForObject("select symptoms from health_records where cattle_id=?", String.class, cow))
-                .isEqualTo("Cập nhật thông số khẩn: Sốt 40,1 °C · Ủ rũ, đứng một chỗ");
+                .isEqualTo("Cập nhật thông số khẩn: Sốt cao 40,1 °C · Ủ rũ, đứng một chỗ");
         assertThat(count("growth_records", cow)).as("the weight waits for the owner").isEqualTo(weighIns);
         assertThat(jdbc.queryForObject("select count(*) from notifications where related_resource_id=? and priority='HIGH'",
                 Long.class, task)).isEqualTo(1);
@@ -2293,7 +2715,7 @@ class TaskAcceptanceIntegrationTest {
         assertThat(held.path("urgency").asText()).isEqualTo("URGENT");
         assertThat(held.path("choice").asText()).isEqualTo("SEND");
         assertThat(queued(a, task).at("/checks/0/key").asText()).isEqualTo("SICK");
-        assertThat(queued(a, task).at("/checks/0/detail").asText()).isEqualTo("Khẩn, đã tách: Sốt 40,1 °C · Ủ rũ, đứng một chỗ");
+        assertThat(queued(a, task).at("/checks/0/detail").asText()).isEqualTo("Khẩn, đã tách: Sốt cao 40,1 °C · Ủ rũ, đứng một chỗ");
         assertThat(pointsOf(mai)).isEmpty();
         // Undecided two hours on, the owner is reminded, once.
         workerPoints.remindUrgent(clock.now().plusHours(1), 100);
@@ -2469,35 +2891,36 @@ class TaskAcceptanceIntegrationTest {
         Actor mai = worker(a);
         List<UUID> cows = jdbc.queryForList("select id from cattle where barn_id=? order by code", UUID.class,
                 barnWithCattle(a, null, 4));
-        // One weak sign (warm, 39.3 °C): plain readings, not urgent, yet a sign of illness: in the book at once, waiting,
-        // what was seen on it, and nothing in the cow's record before the owner decides.
-        UUID warm = send(mai, cows.get(0), Map.of("temperature", 39.3));
+        // One weak sign (light sign at normal 39.3 °C): plain readings, not urgent, yet a sign of illness: in the book
+        // at once, waiting, with no bogus "Hơi sốt" for a normal temperature, and nothing in the record before review.
+        UUID mild = send(mai, cows.get(0), Map.of("temperature", 39.3, "signs", List.of("EAT_LESS")));
         JsonNode open = caseOf(a, cows.get(0));
         assertThat(open.path("status").asText()).isEqualTo("SUSPECTED");
         assertThat(open.path("awaiting").asBoolean()).isTrue();
-        assertThat(open.path("lastSymptoms").asText()).contains("Hơi sốt 39,3 °C");
+        assertThat(open.path("lastSymptoms").asText()).contains("Ăn giảm").doesNotContain("Hơi sốt");
         assertThat(open.path("lastTemperature").decimalValue()).isEqualByComparingTo("39.3");
         assertThat(records(cows.get(0))).isZero();
         // Accepted: the readings enter the record, in that case, now being handled.
-        call(write(post("/work-tasks/" + warm + "/review"), a), Map.of("decision", "ACCEPT"), 200);
+        call(write(post("/work-tasks/" + mild + "/review"), a), Map.of("decision", "ACCEPT"), 200);
         open = caseOf(a, cows.get(0));
-        assertThat(open.path("id").asText()).isEqualTo(caseIdOf(warm).toString());
+        assertThat(open.path("id").asText()).isEqualTo(caseIdOf(mild).toString());
         assertThat(open.path("status").asText()).isEqualTo("MONITORING");
         assertThat(open.path("awaiting").asBoolean()).isFalse();
         assertThat(jdbc.queryForObject("select count(*) from health_records where cattle_id=? and case_id=?", Long.class,
-                cows.get(0), caseIdOf(warm))).isEqualTo(1);
+                cows.get(0), caseIdOf(mild))).isEqualTo(1);
 
         // Urgent and held (the worker thinks it a false alarm): in the book all the same, waiting. The owner agreeing it
         // was a false alarm closes it as not sick.
         UUID held = send(mai, cows.get(1), Map.of("temperature", 40.0, "choice", "HOLD", "reason", "Vừa đuổi bò chạy"));
         assertThat(caseOf(a, cows.get(1)).path("awaiting").asBoolean()).isTrue();
+        assertThat(caseOf(a, cows.get(1)).path("lastSymptoms").asText()).contains("Sốt cao 40 °C");
         call(write(post("/work-tasks/" + held + "/review"), a), Map.of("decision", "ACCEPT"), 200);
         JsonNode closed = closedCaseOf(a, cows.get(1));
         assertThat(closed.path("outcome").asText()).isEqualTo("NOT_SICK");
         assertThat(closed.path("id").asText()).isEqualTo(caseIdOf(held).toString());
 
         // Refused, plain readings leave no case behind waiting for nothing: closed as not sick, with the owner's note.
-        UUID refused = send(mai, cows.get(2), Map.of("temperature", 39.3));
+        UUID refused = send(mai, cows.get(2), Map.of("signs", List.of("EAT_LESS")));
         call(write(post("/work-tasks/" + refused + "/review"), a), Map.of("decision", "RETURN", "note", "Nhiệt kế hỏng"), 200);
         closed = closedCaseOf(a, cows.get(2));
         assertThat(closed.path("outcome").asText()).isEqualTo("NOT_SICK");
@@ -2522,9 +2945,9 @@ class TaskAcceptanceIntegrationTest {
         List<UUID> cows = jdbc.queryForList("select id from cattle where barn_id=? order by code", UUID.class,
                 barnWithCattle(a, null, 3));
         // The book says which readings the case waits on.
-        UUID warm = send(mai, cows.get(0), Map.of("temperature", 39.3));
+        UUID mild = send(mai, cows.get(0), Map.of("signs", List.of("EAT_LESS")));
         JsonNode open = caseOf(a, cows.get(0));
-        assertThat(open.path("awaitingTaskId").asText()).isEqualTo(warm.toString());
+        assertThat(open.path("awaitingTaskId").asText()).isEqualTo(mild.toString());
         assertThat(open.path("awaitingHeld").asBoolean()).isFalse();
         // One way to each decision: refusing the readings is done on them, not by closing the case.
         decide(a, open, Map.of("action", "NOT_SICK", "note", "Không sao"), 409);
@@ -2532,21 +2955,21 @@ class TaskAcceptanceIntegrationTest {
         JsonNode taken = decide(a, open, Map.of("action", "TREAT"), 200);
         assertThat(taken.at("/summary/status").asText()).isEqualTo("TREATING");
         assertThat(taken.at("/summary/awaiting").asBoolean()).isFalse();
-        assertThat(read(a, "/work-tasks/" + warm + "/readings").path("state").asText()).isEqualTo("ACCEPTED");
-        assertThat(read(a, "/work-tasks/" + warm).path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(read(a, "/work-tasks/" + mild + "/readings").path("state").asText()).isEqualTo("ACCEPTED");
+        assertThat(read(a, "/work-tasks/" + mild).path("status").asText()).isEqualTo("COMPLETED");
         assertThat(jdbc.queryForObject("select count(*) from health_records where cattle_id=? and case_id=?", Long.class,
-                cows.get(0), caseIdOf(warm))).isEqualTo(1);
+                cows.get(0), caseIdOf(mild))).isEqualTo(1);
         assertThat(pointsOf(mai)).containsExactly("READINGS_OK:1");
         // The case shows its readings whole: the one that put it in the book, and those taken while it is open (newest
         // first), not the refused ones.
         UUID followUp = send(mai, cows.get(0), Map.of("temperature", 38.7));
         UUID refused = send(mai, cows.get(0), Map.of("temperature", 38.8));
         call(write(post("/work-tasks/" + refused + "/review"), a), Map.of("decision", "RETURN", "note", "Đo lại"), 200);
-        JsonNode detail = read(a, "/health-cases/" + caseIdOf(warm));
+        JsonNode detail = read(a, "/health-cases/" + caseIdOf(mild));
         assertThat(StreamSupport.stream(detail.path("readings").spliterator(), false).map(JsonNode::asText))
-                .containsExactly(followUp.toString(), warm.toString());
+                .containsExactly(followUp.toString(), mild.toString());
 
-        UUID watched = send(mai, cows.get(1), Map.of("temperature", 39.3));
+        UUID watched = send(mai, cows.get(1), Map.of("signs", List.of("EAT_LESS")));
         decide(a, caseOf(a, cows.get(1)), Map.of("action", "WATCH"), 200);
         assertThat(read(a, "/work-tasks/" + watched + "/readings").path("state").asText()).isEqualTo("ACCEPTED");
 
@@ -2728,7 +3151,7 @@ class TaskAcceptanceIntegrationTest {
         LocalDateTime at = clock.now().plusHours(1).withMinute(0).withSecond(0).withNano(0);
         UUID normal = given(a, mai, "Dọn chuồng", at, "NORMAL"), urgent = given(a, mai, "Tiêm gấp", at.plusHours(1), "URGENT"),
                 blocked = given(a, mai, "Sửa máng", at.plusHours(2), "NORMAL");
-        call(write(put("/work-tasks/" + blocked + "/spec"), a), Map.of("taskType", "repair"), 200);
+        call(write(put("/work-tasks/" + blocked + "/spec"), a), Map.of("taskType", "other", "evidence", FIX_STEPS), 200);
         call(write(post("/work-tasks/" + blocked + "/blocked"), mai), Map.of("reason", "MISSING_SUPPLY"), 200);
         // T-G1, T-G2, T-G4
         workerPoints.chargeLate(at.plusHours(5), 100);
@@ -3012,7 +3435,7 @@ class TaskAcceptanceIntegrationTest {
                 List.of(Map.of("index", 0, "value", 38.6))), 400);
         call(write(post("/work-tasks/" + task + "/targets/" + cows.get(0)), mai), Map.of("ok", true), 200);
         call(write(post("/work-tasks/" + task + "/targets/" + cows.get(0)), mai), Map.of("ok", true), 409);
-        UUID sick = send(mai, cows.get(1), Map.of("forTaskId", task, "temperature", 39.3));
+        UUID sick = send(mai, cows.get(1), Map.of("forTaskId", task, "signs", List.of("EAT_LESS")));
         assertThat(caseOf(a, cows.get(1)).path("awaiting").asBoolean()).isTrue();
         call(write(post("/work-tasks/" + task + "/targets/" + cows.get(2)), mai), Map.of("skipped", "NOT_FOUND"), 400);
         call(write(post("/work-tasks/" + task + "/targets/" + cows.get(2)), mai), Map.of("skipped", "NOT_FOUND", "note", "Không có ở chuồng"), 200);

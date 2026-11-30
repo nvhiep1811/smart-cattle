@@ -14,6 +14,7 @@ import { Segmented } from './Segmented';
 import { purposeLabel } from '../barnLabels';
 import { SlotPicker } from './SlotPicker';
 import { moveFrom, moveTitle } from '@/modules/tenant/tasks/taskLabels';
+import { lotBarnIds } from '@/api/tenant/herd';
 
 interface MoveCattleDialogProps {
   cow: SlotCattle;
@@ -79,9 +80,10 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
   const [reason, setReason] = useState('');
 
   const target = barns.find((b) => b.id === targetId) ?? null;
-  // One lot, one barn: the target barn's lot takes the animal; isolation keeps it in its own lot.
+  // A barn holds one lot: the target barn's lot takes the animal; isolation keeps it in its own lot.
   const lots = herd.data?.lots ?? [];
-  const lotIn = (barnId: string) => lots.find((l) => l.status === 'ACTIVE' && l.barnId === barnId);
+  const lotIn = (barnId: string) =>
+    lots.find((l) => l.status === 'ACTIVE' && lotBarnIds(l).includes(barnId));
   const currentId = herd.data?.cattle.find((c) => c.id === cow.id)?.productionBatchId ?? null;
   const current = lots.find((l) => l.id === currentId);
   const isolation = (b: BarnSummary) => b.layout.purpose === 'ISOLATION';
@@ -390,7 +392,7 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
             rows={3}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder={t`Ví dụ: Sốt cao, cách ly chờ thú y khám.`}
+            placeholder={t`Nhập ghi chú`}
             className="resize-none rounded-[10px] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-placeholder focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
           />
         </div>

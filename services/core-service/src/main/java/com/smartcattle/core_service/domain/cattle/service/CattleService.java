@@ -194,7 +194,7 @@ public class CattleService implements CattleIsolation, CattleWeighIns, com.smart
         joinBarnLot(farm,id,target,old);
         changes.cattle(actor,repo.get(farm,id));
     }
-    /** Another barn means that barn's lot (one lot, one barn): the animal joins it, or leaves a lot that has a barn. */
+    /** Another barn means that barn's lot (a barn holds one lot): the animal joins it, or leaves a lot that has a barn. */
     private void joinBarnLot(UUID farm,UUID id,BarnResponse target,CattleResponse old) {
         UUID lot=catalogs.runningLot(farm,target.id()).map(BatchResponse::id).orElse(null),current=old.productionBatchId();
         if(!Objects.equals(lot,current) && (lot!=null || catalogs.requireBatch(farm,current).barnId()!=null)) {
@@ -204,7 +204,7 @@ public class CattleService implements CattleIsolation, CattleWeighIns, com.smart
     private static boolean isolation(BarnResponse barn) {
         return barn.layout()!=null && barn.layout().purpose()==BarnPurpose.ISOLATION;
     }
-    /** One lot, one barn: an animal named for a lot stands in its barn, and one put in a barn joins the barn's lot. */
+    /** A barn holds one lot: an animal named for a lot stands in one of its barns, and one put in a barn joins the barn's lot. */
     private CreateCattleRequest placed(UUID farm,CreateCattleRequest r) {
         UUID barn=r.barnId(),lot=r.productionBatchId();
         if(barn==null && lot!=null) barn=catalogs.requireBatch(farm,lot).barnId();
@@ -222,8 +222,8 @@ public class CattleService implements CattleIsolation, CattleWeighIns, com.smart
         if(running.isPresent() && !running.get().id().equals(lotId))
             throw new AppException(ErrorCode.INVALID_INPUT,"Animals in this barn belong to its lot");
         if(lotId!=null) {
-            UUID home=catalogs.requireBatch(farm,lotId).barnId();
-            if(home!=null && !home.equals(barnId)) throw new AppException(ErrorCode.INVALID_INPUT,"A lot stays in its barn");
+            var homes=catalogs.requireBatch(farm,lotId).barnIds();
+            if(!homes.isEmpty() && !homes.contains(barnId)) throw new AppException(ErrorCode.INVALID_INPUT,"A lot stays in its barns");
         }
     }
     private void activeBatch(UUID farm,UUID batch,LocalDate entry) {

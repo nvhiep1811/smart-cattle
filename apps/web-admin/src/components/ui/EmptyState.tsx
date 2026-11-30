@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers } from 'lucide-react';
+import { Inbox } from 'lucide-react';
 
 interface EmptyStateProps {
   title: React.ReactNode;
@@ -9,7 +9,11 @@ interface EmptyStateProps {
   className?: string;
 }
 
-// Design System: EmptyState — shown where a list has no rows or a feature is not available yet.
+/**
+ * Design System: EmptyState — where a list has no rows yet. No box around it: it sits on the page, centred in the
+ * room the list would take, with the page's own icon in a soft tile ringed by two hairlines, a short title, one line
+ * of what to do, and the action under it.
+ */
 export const EmptyState: React.FC<EmptyStateProps> = ({
   title,
   description,
@@ -18,13 +22,20 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   className = '',
 }) => (
   <div
-    className={`flex flex-col items-center text-center gap-2 px-8 py-16 rounded-3xl border border-dashed border-line-strong bg-surface-sunken ${className}`}
+    className={`flex min-h-[340px] flex-1 flex-col items-center justify-center px-6 py-14 text-center ${className}`}
   >
-    <span className="text-ink-muted mb-1">
-      {icon ?? <Layers className="w-10 h-10" strokeWidth={1.5} />}
-    </span>
-    <h3 className="m-0 text-sm leading-5 font-bold text-ink">{title}</h3>
-    {description && <p className="m-0 max-w-md text-xs leading-4 text-ink-muted">{description}</p>}
-    {action && <div className="mt-3">{action}</div>}
+    <div aria-hidden className="relative mb-7 flex h-[132px] w-[132px] items-center justify-center">
+      <span className="absolute inset-0 rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--color-brand)_12%,transparent),transparent)]" />
+      <span className="absolute inset-0 rounded-full border border-[color-mix(in_srgb,var(--color-line)_70%,transparent)]" />
+      <span className="absolute inset-[22px] rounded-full border border-line" />
+      <span className="relative flex h-16 w-16 items-center justify-center rounded-[20px] bg-surface text-brand-ink shadow-[0_0_0_1px_var(--color-line),0_10px_24px_-12px_rgba(6,60,40,.35)] [&_svg]:h-7 [&_svg]:w-7">
+        {icon ?? <Inbox strokeWidth={1.75} />}
+      </span>
+    </div>
+    <h3 className="m-0 text-[17px] font-semibold leading-6 tracking-[-0.01em] text-ink">{title}</h3>
+    {description && (
+      <p className="m-0 mt-1.5 max-w-sm text-[14px] leading-6 text-ink-muted">{description}</p>
+    )}
+    {action && <div className="mt-6">{action}</div>}
   </div>
 );

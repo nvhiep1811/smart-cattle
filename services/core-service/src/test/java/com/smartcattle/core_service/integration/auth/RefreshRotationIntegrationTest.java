@@ -233,6 +233,35 @@ class RefreshRotationIntegrationTest {
         }
     }
 
+    @Test void rotatedRefreshTokenPreservesNonPersistentFlag() {
+        String name = "persist_" + UUID.randomUUID().toString().replace("-", "");
+        var first = registerVerified(new OnboardingRequest(name, name + "@example.test",
+                "StrongPass!123", name, "Persist farm", null));
+        UUID userId = first.getUser().getId();
+        UUID farmId = first.getUser().getMemberships().getFirst().farmId();
+        try {
+            var sessionOnly = auth.createAuthResponse(users.findById(userId).orElseThrow(), false);
+            Boolean storedBefore = jdbc.queryForObject(
+                    "select persistent from refresh_tokens where token=?", Boolean.class, sessionOnly.getRefreshToken());
+            assertThat(storedBefore).isFalse();
+
+            var rotated = auth.refreshSession(sessionOnly.getRefreshToken());
+            assertThat(rotated.persistent()).isFalse();
+            Boolean storedAfter = jdbc.queryForObject(
+                    "select persistent from refresh_tokens where token=?", Boolean.class, rotated.response().getRefreshToken());
+            assertThat(storedAfter).isFalse();
+        } finally {
+            new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                jdbc.update("delete from refresh_tokens where user_id=?", userId);
+                jdbc.update("delete from farm_subscriptions where farm_id=?", farmId);
+                jdbc.update("delete from farm_memberships where farm_id=?", farmId);
+                jdbc.update("delete from farms where id=?", farmId);
+                jdbc.update("delete from users where id=?", userId);
+                jdbc.update("delete from email_outbox where idempotency_key like ?", "farm-verify:" + name + ":%");
+            });
+        }
+    }
+
     private AuthResponse registerVerified(OnboardingRequest request) {
         onboarding.register(request);
         byte[] encrypted = jdbc.queryForObject("""

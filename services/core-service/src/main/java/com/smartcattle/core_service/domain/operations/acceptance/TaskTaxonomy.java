@@ -69,7 +69,7 @@ public final class TaskTaxonomy {
                     // Tiêu huỷ: only a cow of the case book is culled, its reason (died, sick past saving…) said when the case
                     // closes; the work is given from the case (CaseCullService), never as other work (CASE_ONLY).
                     t("cull", "life", "cow", "Tiêu huỷ", "Con", "strict", e("doc", "Biên bản thú y"), e("cam", "Ảnh, vị trí")),
-                    t("vacc", "vet", "cow", "Tiêm phòng", "Lô / con", "verify", e("tag", "Thẻ tai"), e("doc", "Số lô thuốc"), e("cam", "Ảnh tiêm")),
+                    t("vacc", "vet", "cow", "Tiêm phòng", "Lô / con", "verify", e("cam", "Nhãn lọ thuốc"), e("doc", "Số lô thuốc"), e("cam", "Ảnh tiêm từng con")),
                     t("deworm", "vet", "cow", "Tẩy giun, thuốc định kỳ", "Lô / con", "verify", e("tag", "Thẻ tai"), e("doc", "Liều")),
                     t("exam", "vet", "cow", "Khám bệnh", "Con", "light", e("doc", "Triệu chứng"), e("cam", "Ảnh")),
                     t("treat", "vet", "cow", "Điều trị", "Con", "auto", e("doc", "Thuốc, liều")),
@@ -80,8 +80,10 @@ public final class TaskTaxonomy {
                     // bags poured (the suggestion filled in), the bags photographed.
                     t("feed", "care", "cow", "Cho ăn", "Chuồng", "auto", e("cam", "Ảnh máng trước khi đổ"),
                             e("trough", "Máng còn hay hết"), e("num", "Số bao đã đổ"), e("cam", "Ảnh các bao đã đổ")),
-                    t("water", "care", "site", "Cho uống, máng nước", "Chuồng", "auto", e("ok", "Máng sạch, đủ nước")),
-                    t("clean", "care", "site", "Dọn chuồng", "Chuồng", "auto", e("cam", "Ảnh nền chuồng")),
+                    t("water", "care", "site", "Cho uống, máng nước", "Chuồng", "auto", e("cam", "Ảnh máng trước khi châm"),
+                            e("trough", "Máng còn nước hay hết"), e("cam", "Ảnh máng sau khi châm")),
+                    t("clean", "care", "site", "Dọn chuồng", "Chuồng", "auto", e("cam", "Ảnh nền chuồng trước khi dọn"),
+                            e("cam", "Ảnh nền chuồng sau khi dọn")),
                     // Tắm and Cắt móng: each cow of the lot (or those named) photographed after it (design 2026-11-15).
                     t("bath", "care", "cow", "Tắm", "Con / lô", "light", e("cam", "Ảnh từng con sau khi tắm")),
                     t("hoof", "care", "cow", "Cắt móng", "Con / lô", "light", e("cam", "Ảnh móng từng con")),
@@ -96,8 +98,8 @@ public final class TaskTaxonomy {
                     // Kiểm tra đàn: a lot's cows looked over one by one, each Ổn, a ticket of its readings when it shows
                     // signs, or not found (with a note, for the owner).
                     t("herdcheck", "measure", "cow", "Kiểm tra đàn", "Lô", "auto"),
-                    t("repair", "site", "site", "Sửa chữa", "Khu vực", "light", e("cam", "Ảnh trước, sau"), e("ok", "Đã thử, chạy bình thường")),
-                    t("sanit", "site", "site", "Vệ sinh, khử trùng", "Khu vực", "light", e("cam", "Ảnh")),
+                    t("sanit", "site", "site", "Vệ sinh, khử trùng", "Khu vực", "light", e("cam", "Ảnh trước khi phun"),
+                            e("cam", "Ảnh sau khi phun")),
                     t("other", "site", "site", "Việc khác", "Khu vực", "light", e("cam", "Ảnh"))),
             KINDS, LEVELS);
 

@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AgentMessage, Proposal } from '../api/agent.api.ts';
 import {
+  classifyAgentFailure,
   countdown,
   pairProposals,
   pickMode,
@@ -115,5 +116,48 @@ describe("the worker's assistant", () => {
       toServerText('Ghi cân SC-27001 350 kg ngày hôm nay 8h15', now),
       'Ghi cân SC-27001 350 kg ngày 23/11/2026 8h15',
     );
+  });
+
+  it('classifies 404/4xx errors as non-retryable and mints a fresh key only for terminal retryables', () => {
+    const missingCow = classifyAgentFailure({
+      status: 404,
+      code: 'RESOURCE_NOT_FOUND',
+      serverMessage: 'Cattle not found',
+    });
+    assert.deepEqual(missingCow, {
+      kind: 'not_found_resource',
+      retryable: false,
+      freshKeyOnRetry: false,
+      suggestNewConversation: false,
+    });
+
+    const missingConv = classifyAgentFailure({
+      status: 404,
+      code: 'AGENT_CONVERSATION_NOT_FOUND',
+    });
+    assert.equal(missingConv.kind, 'not_found_conversation');
+    assert.equal(missingConv.retryable, false);
+    assert.equal(missingConv.suggestNewConversation, true);
+
+    assert.equal(classifyAgentFailure({ status: 403, code: 'FORBIDDEN' }).retryable, false);
+    assert.equal(classifyAgentFailure({ status: 400, code: 'INVALID_INPUT' }).retryable, false);
+    assert.equal(
+      classifyAgentFailure({ status: 409, code: 'CONFLICT', serverMessage: 'Ambiguous cattle code' })
+        .kind,
+      'ambiguous_cattle',
+    );
+    assert.equal(
+      classifyAgentFailure({ status: 429, code: 'AI_USAGE_LIMIT_EXCEEDED' }).retryable,
+      false,
+    );
+
+    const unavailable = classifyAgentFailure({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+    assert.equal(unavailable.retryable, true);
+    assert.equal(unavailable.freshKeyOnRetry, true);
+
+    const offline = classifyAgentFailure({ status: 0, code: 'NETWORK' });
+    assert.equal(offline.kind, 'network');
+    assert.equal(offline.retryable, true);
+    assert.equal(offline.freshKeyOnRetry, false);
   });
 });

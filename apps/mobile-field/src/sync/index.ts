@@ -8,7 +8,7 @@
  */
 
 export type { KeyValueStorage, QueryStore } from './storage/types';
-export { queryStore } from './storage/offlineDb';
+export { kvStorage, queryStore } from './storage/offlineDb';
 
 export {
   localStore,

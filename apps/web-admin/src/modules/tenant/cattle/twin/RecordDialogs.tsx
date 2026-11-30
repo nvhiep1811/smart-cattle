@@ -87,7 +87,7 @@ export const WeightDialog: React.FC<{ cattleId: string; code: string; onClose: (
             autoFocus
             value={kg}
             onChange={(e) => setKg(e.target.value)}
-            placeholder="452"
+            placeholder="—"
             className="font-mono text-xl"
           />
         </label>
@@ -205,7 +205,7 @@ export const HealthDialog: React.FC<{ cattleId: string; code: string; onClose: (
             value={symptoms}
             maxLength={1000}
             onChange={(e) => setSymptoms(e.target.value)}
-            placeholder={tr`Ho khan, chảy nước mũi`}
+            placeholder={tr`Nhập triệu chứng`}
           />
         </label>
         <div className="flex flex-col gap-2">
@@ -244,7 +244,7 @@ export const HealthDialog: React.FC<{ cattleId: string; code: string; onClose: (
               inputMode="decimal"
               value={temp}
               onChange={(e) => setTemp(e.target.value)}
-              placeholder="38,6"
+              placeholder="—"
               className="font-mono"
             />
           </label>
@@ -268,7 +268,7 @@ export const HealthDialog: React.FC<{ cattleId: string; code: string; onClose: (
             value={followUp}
             maxLength={1000}
             onChange={(e) => setFollowUp(e.target.value)}
-            placeholder={tr`Đo nhiệt 2 lần/ngày trong 3 ngày`}
+            placeholder={tr`Nhập cách theo dõi`}
           />
         </label>
       </div>

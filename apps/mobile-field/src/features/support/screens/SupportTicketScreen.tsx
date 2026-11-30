@@ -777,7 +777,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
               <TextInput
                 accessibilityLabel="Nhắn cho SmartCattle"
                 placeholder={
-                  reopeningMode ? 'Ghi rõ lý do bạn thấy chưa ổn...' : 'Nhắn cho SmartCattle'
+                  reopeningMode ? 'Nhập lý do' : 'Nhập tin nhắn'
                 }
                 placeholderTextColor="#a7ada9"
                 value={draft}

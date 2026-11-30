@@ -4,6 +4,7 @@ import jakarta.validation.constraints.*;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.time.*;
+import java.util.List;
 import java.util.UUID;
 
 public final class CatalogDtos {
@@ -59,7 +60,16 @@ public final class CatalogDtos {
         }
     }
     public record BatchResponse(UUID id, UUID farmId, String name, LocalDate startDate,
-            LocalDate expectedEndDate, BatchStatus status, String note, Instant createdAt, Instant updatedAt, UUID barnId) {
+            LocalDate expectedEndDate, BatchStatus status, String note, Instant createdAt, Instant updatedAt, UUID barnId,
+            /** Every barn the running lot stands in, its first barn (barnId) first; one barn holds one running lot. */
+            List<UUID> barnIds) {
+        public BatchResponse {
+            barnIds = barnIds == null ? (barnId == null ? List.of() : List.of(barnId)) : List.copyOf(barnIds);
+        }
+        public BatchResponse(UUID id, UUID farmId, String name, LocalDate startDate,
+                LocalDate expectedEndDate, BatchStatus status, String note, Instant createdAt, Instant updatedAt, UUID barnId) {
+            this(id, farmId, name, startDate, expectedEndDate, status, note, createdAt, updatedAt, barnId, null);
+        }
         public BatchResponse(UUID id, UUID farmId, String name, LocalDate startDate,
                 LocalDate expectedEndDate, BatchStatus status, String note, Instant createdAt, Instant updatedAt) {
             this(id, farmId, name, startDate, expectedEndDate, status, note, createdAt, updatedAt, null);

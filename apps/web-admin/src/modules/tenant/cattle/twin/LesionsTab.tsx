@@ -61,10 +61,10 @@ export const LesionsTab: React.FC<{
   };
 
   return (
-    <div className="grid min-h-0 flex-1 gap-3.5 xl:grid-cols-[minmax(0,1fr)_300px]">
+    <div className="grid flex-[1_0_auto] gap-3.5 @[960px]:grid-cols-[minmax(0,1fr)_280px] @[1160px]:grid-cols-[minmax(0,1fr)_300px]">
       <section
         aria-label={t`Vị trí trên hologram`}
-        className="relative flex min-h-[420px] flex-col"
+        className="relative flex min-h-[300px] min-w-0 flex-col @[620px]:min-h-[380px] @[960px]:min-h-[420px]"
       >
         <div
           role="radiogroup"
@@ -121,7 +121,7 @@ export const LesionsTab: React.FC<{
           </TwinStage>
           {active && active.side === side && (
             <figure
-              className="absolute bottom-4 m-0 flex w-[220px] flex-col gap-2 rounded-md border-2 border-[#e11d48] bg-surface p-2.5 shadow-lg"
+              className="m-0 mt-3 flex w-full flex-col gap-2 rounded-md border-2 border-[#e11d48] bg-surface p-2.5 shadow-lg @[620px]:absolute @[620px]:bottom-4 @[620px]:mt-0 @[620px]:w-[220px]"
               style={{
                 [(side === 'RIGHT' ? 1 - active.x : active.x) > 0.5 ? 'right' : 'left']: '16px',
               }}

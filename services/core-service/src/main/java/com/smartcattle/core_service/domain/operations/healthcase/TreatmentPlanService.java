@@ -138,7 +138,6 @@ public class TreatmentPlanService {
         }
         rows.sort(Comparator.comparing((Row r) -> r.i().time()).thenComparing(r -> r.c().cattleCode()));
 
-        Map<UUID, Integer> load = new HashMap<>(days.minutes(farm, date));
         Map<UUID, List<CarePlanDayRepository.Window>> busy = new HashMap<>(days.busy(farm, date));
         var out = new ArrayList<WorkItem>();
         for (Row row : rows) {
@@ -148,13 +147,11 @@ public class TreatmentPlanService {
             if (i.workTaskId() == null) {
                 var at = date.atTime(i.time());
                 var window = new CarePlanDayRepository.Window(at, at.plusMinutes(i.durationMinutes()));
-                suggested = repo.barnOf(farm, c.cattleId()).map(b -> days.barnPeople(farm, List.of(b))).orElse(List.of()).stream()
+                // The cow's lot's keeper that day, the primary first when free (a cow in isolation keeps its lot).
+                suggested = days.cowKeepers(farm, c.cattleId(), date).stream()
                         .filter(m -> busy.getOrDefault(m, List.of()).stream().noneMatch(window::overlaps))
-                        .min(Comparator.comparingInt((UUID m) -> load.getOrDefault(m, 0))).orElse(null);
-                if (suggested != null) {
-                    load.merge(suggested, i.durationMinutes(), Integer::sum);
-                    busy.computeIfAbsent(suggested, k -> new ArrayList<>()).add(window);
-                }
+                        .findFirst().orElse(null);
+                if (suggested != null) busy.computeIfAbsent(suggested, k -> new ArrayList<>()).add(window);
             }
             var type = TaskTaxonomy.type(i.type()).orElseThrow();
             var evidence = evidenceFor(i);

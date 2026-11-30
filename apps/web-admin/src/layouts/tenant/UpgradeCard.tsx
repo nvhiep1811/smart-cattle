@@ -17,7 +17,8 @@ const readDismissed = () => {
 };
 
 /**
- * Upgrade suggestion above the user row; hidden per plan once dismissed, and when there is no higher plan.
+ * Plan suggestion above the user row: "continue paying" while an order is open, otherwise the next plan on sale;
+ * hidden once dismissed (per plan or order) and when the farm is already on the top plan.
  * Always a light card on the green column in both themes, so it uses fixed colours instead of theme tokens.
  */
 export const UpgradeCard = () => {
@@ -26,14 +27,18 @@ export const UpgradeCard = () => {
   const offer = useUpgradeOffer(currentFarmId);
   const [dismissed, setDismissed] = useState(readDismissed);
 
-  if (!offer || dismissed === offer.plan.id) return null;
-  const period = offer.plan.billingPeriodMonths;
-  const currentPlan = offer.currentPlanName;
+  if (!offer || dismissed === offer.key) return null;
+  const pending = offer.kind === 'pending';
+  const name = pending ? offer.planName : offer.plan.name;
+  const price = pending ? offer.price : offer.plan.price;
+  const period = pending ? offer.billingPeriodMonths : offer.plan.billingPeriodMonths;
+  const highlights = pending ? [] : offer.highlights;
+  const currentPlan = pending ? '' : offer.currentPlanName;
 
   const dismiss = () => {
-    setDismissed(offer.plan.id);
+    setDismissed(offer.key);
     try {
-      localStorage.setItem(DISMISS_KEY, offer.plan.id);
+      localStorage.setItem(DISMISS_KEY, offer.key);
     } catch {
       // Hidden for this tab only.
     }
@@ -59,23 +64,27 @@ export const UpgradeCard = () => {
             id="upsell-h"
             className="m-0 text-base font-extrabold leading-[22px] tracking-[-0.01em] text-ink"
           >
-            {offer.plan.name}
+            {name}
           </h2>
           <span className="text-[11px] leading-4 text-ink-muted">
-            <Trans>Bạn đang dùng gói {currentPlan}</Trans>
+            {pending ? (
+              <Trans>Đang chờ thanh toán</Trans>
+            ) : (
+              <Trans>Bạn đang dùng gói {currentPlan}</Trans>
+            )}
           </span>
         </div>
         <div className="flex items-baseline gap-1">
           <span className="text-[22px] font-extrabold leading-[26px] tracking-[-0.02em] text-brand-ink tabular-nums">
-            {formatVnd(offer.plan.price)}
+            {formatVnd(price)}
           </span>
           <span className="text-[11px] text-ink-muted">
             /{period === 1 ? t`tháng` : t`${period} tháng`}
           </span>
         </div>
-        {offer.highlights.length > 0 && (
+        {highlights.length > 0 && (
           <ul className="m-0 flex list-none flex-col gap-[7px] p-0">
-            {offer.highlights.map((line) => (
+            {highlights.map((line) => (
               <li key={line} className="flex items-center gap-2 text-xs text-ink">
                 <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-ink">
                   <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
@@ -89,7 +98,7 @@ export const UpgradeCard = () => {
           to="/app/billing"
           className="mt-0.5 flex h-[38px] items-center justify-center gap-1.5 rounded-full bg-action text-[13px] font-bold text-on-action no-underline shadow-[0_6px_14px_-6px_rgba(0,0,0,0.45)] hover:bg-action-hover"
         >
-          <Trans>Nâng cấp ngay</Trans>
+          {pending ? <Trans>Tiếp tục thanh toán</Trans> : <Trans>Nâng cấp ngay</Trans>}
           <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
       </section>

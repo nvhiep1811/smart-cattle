@@ -1,6 +1,27 @@
 import { i18n } from '@lingui/core';
 import { t as tr } from '@lingui/core/macro';
 import type { AgentMessage, AiMode, Proposal } from '@/api/tenant/agent';
+import {
+  busyUntilAnswer,
+  dateAnswer,
+  datetimeAnswer,
+  missingOf,
+  parseStartDateTime,
+  toDateTimeLocal,
+  withAnswer,
+  type Missing,
+} from './quickAnswers';
+
+export {
+  busyUntilAnswer,
+  dateAnswer,
+  datetimeAnswer,
+  missingOf,
+  parseStartDateTime,
+  toDateTimeLocal,
+  withAnswer,
+  type Missing,
+};
 
 /** Names of the farm's things by id, so a reply never shows a raw uuid. */
 export interface Names {
@@ -57,7 +78,7 @@ const READ_TITLES: Record<string, string> = {
     return tr`Tìm bò`;
   },
   get 'diagnosis.history'() {
-    return tr`Xem lịch sử chẩn đoán`;
+    return tr`Xem lịch sử sàng lọc da`;
   },
   get 'expense.get'() {
     return tr`Xem khoản chi`;
@@ -713,18 +734,6 @@ export const adviceFacts = (m: AgentMessage): Row[] => {
   }));
 };
 
-/** What a clarification asks for, so quick answers can be offered under it. */
-export type Missing = 'date' | 'time' | 'minutes' | null;
-export const missingOf = (text: string): Missing => {
-  const t = text.toLowerCase();
-  // Asking to re-check several things at once: no single quick answer fits.
-  if (/mã bò/.test(t) || (/phút|thời lượng/.test(t) && /ngày/.test(t))) return null;
-  if (/phút|thời lượng/.test(t)) return 'minutes';
-  if (/ngày/.test(t)) return 'date';
-  if (/giờ/.test(t)) return 'time';
-  return null;
-};
-
 // The answer text joins the request the server reads, so it keeps the server's Vietnamese date phrasing
 // (AgentDraftSourcePolicy); only the label is translated.
 /** The next weekdays as quick date answers: { label: "T2", day: "12/10", text: "ngày 12/10/2026" }. */
@@ -739,27 +748,45 @@ export const nextDays = (count: number, from = new Date()) =>
     };
   });
 
-/** "ngày 12/10/2026" from an <input type=date> value. */
-export const dateAnswer = (iso: string) =>
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- request text the server parses
-  `ngày ${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+/** Quick date+time presets for SCHEDULED_AT clarifications (always include both date and clock time). */
+export const datetimeOptions = (from = new Date()) => {
+  const slots = [
+    { days: 1, hour: 8, minute: 30 },
+    { days: 1, hour: 14, minute: 0 },
+    { days: 2, hour: 8, minute: 30 },
+  ];
+  return slots.map((slot) => {
+    const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + slot.days, slot.hour, slot.minute);
+    const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return {
+      label: `${weekday(d.getDay())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`,
+      value: hm,
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- request text the server parses
+      text: `ngày ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} lúc ${hm}`,
+      isoLocal: toDateTimeLocal(d),
+    };
+  });
+};
 
-/**
- * The request completed by a quick answer, in the order the assistant reads it: "… cho SC-01 ngày 12/10/2026
- * lúc 08:30 trong 30 phút" (a date goes before "lúc", a clock before "trong").
- */
-export const withAnswer = (request: string, addition: string) => {
-  /* eslint-disable lingui/no-unlocalized-strings -- the server's request phrasing, not display text */
-  const before = addition.startsWith('ngày ')
-    ? ' lúc '
-    : addition.startsWith('lúc ')
-      ? ' trong '
-      : null;
-  /* eslint-enable lingui/no-unlocalized-strings */
-  const at = before ? request.indexOf(before) : -1;
-  return at >= 0
-    ? `${request.slice(0, at)} ${addition}${request.slice(at)}`
-    : `${request} ${addition}`;
+/** Quick planned-finish presets anchored to the task's start time when present in the prior prompt. */
+export const busyUntilOptions = (request: string | undefined) => {
+  const start = parseStartDateTime(request);
+  if (!start) return [];
+  const offsets = [
+    { minutes: 30, label: tr`+30 phút` },
+    { minutes: 60, label: tr`+1 giờ` },
+    { minutes: 120, label: tr`+2 giờ` },
+  ];
+  return offsets.map((o) => {
+    const end = new Date(start.getTime() + o.minutes * 60_000);
+    const isoLocal = toDateTimeLocal(end);
+    return {
+      label: o.label,
+      value: `${pad(end.getHours())}:${pad(end.getMinutes())}`,
+      text: busyUntilAnswer(isoLocal),
+      isoLocal,
+    };
+  });
 };
 
 /** Who answers, as the panel names it. */

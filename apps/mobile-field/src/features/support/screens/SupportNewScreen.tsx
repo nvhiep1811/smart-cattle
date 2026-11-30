@@ -274,7 +274,7 @@ export function SupportNewScreen() {
               maxLength={200}
               value={title}
               onChangeText={setTitle}
-              placeholder="Ví dụ: Ảnh máng không đồng bộ lên"
+              placeholder="Nhập tiêu đề"
             />
             <View style={{ height: 1, marginHorizontal: u(16), backgroundColor: colors.line }} />
             <TextField
@@ -284,7 +284,7 @@ export function SupportNewScreen() {
               maxLength={9800}
               value={content}
               onChangeText={setContent}
-              placeholder="Chuyện gì xảy ra, ở chuồng nào, lúc mấy giờ"
+              placeholder="Nhập mô tả"
             />
             {!photosOff ? (
               <View

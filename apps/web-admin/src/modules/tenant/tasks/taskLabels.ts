@@ -27,7 +27,6 @@ import {
   Video,
   Soup,
   Wheat,
-  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import type { EvidenceKind, ReviewLevel, TaskCatalog } from '@/api/tenant/taskAcceptance';
@@ -51,7 +50,6 @@ export const TYPE_ICON: Record<string, LucideIcon> = {
   hoof: Scissors,
   readings: ClipboardPlus,
   herdcheck: ScanEye,
-  repair: Wrench,
   sanit: SprayCan,
   other: ClipboardCheck,
 };

@@ -108,7 +108,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               void submit();
             }
           }}
-          placeholder={placeholder ?? t`Trả lời ${recipient}…`}
+          placeholder={placeholder ?? t`Nhập tin nhắn`}
           className="min-h-[52px] max-h-40 resize-none border-0 bg-transparent px-4 pt-3 pb-1 text-sm leading-6 text-ink placeholder:text-ink-muted focus:outline-none"
         />
         <div className="flex items-center gap-3 px-3 pb-2.5 pt-1">
@@ -200,7 +200,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               void submit();
             }
           }}
-          placeholder={t`Nhắn cho ${recipient}…`}
+          placeholder={t`Nhập tin nhắn`}
           className="flex-1 min-w-0 max-h-40 resize-none border-0 bg-transparent py-2 text-sm leading-6 text-ink placeholder:text-ink-muted focus:outline-none"
         />
         <button

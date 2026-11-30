@@ -436,8 +436,8 @@ export interface components {
       memberships: components['schemas']['FarmMembershipSummary'][];
     };
     AuthResponse: {
-      token: string;
-      refreshToken: string;
+      token: string | null;
+      refreshToken: string | null;
       /** @default Bearer */
       tokenType: string;
       user: components['schemas']['User'];

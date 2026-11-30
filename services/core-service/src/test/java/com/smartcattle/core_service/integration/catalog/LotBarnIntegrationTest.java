@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.integration.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -126,6 +127,50 @@ class LotBarnIntegrationTest {
         call(write(patch("/production-batches/" + later), a), Map.of("barnId", barn), 409);
         call(write(patch("/production-batches/" + lot), a), Map.of("status", "COMPLETED"), 200);
         assertThat(call(write(patch("/production-batches/" + later), a), Map.of("barnId", barn), 200).path("barnId").asText()).isEqualTo(barn);
+    }
+
+    @Test
+    void aLotMayTakeMoreBarnsButABarnHoldsOneLot() throws Exception {
+        Actor a = owner();
+        String barnA = barn(a, "Chuồng A", null), barnB = barn(a, "Chuồng B", null), barnC = barn(a, "Chuồng C", null);
+        String sick = barn(a, "Chuồng cách ly", "ISOLATION");
+        String lot = lot(a, "Lô lớn", barnA), other = lot(a, "Lô khác", barnC);
+        cow(a, Map.of("barnId", barnA));
+
+        JsonNode both = call(write(put("/production-batches/" + lot + "/barns/" + barnB), a), null, 200);
+        assertThat(both.path("barnId").asText()).isEqualTo(barnA);
+        assertThat(List.of(both.path("barnIds").get(0).asText(), both.path("barnIds").get(1).asText())).containsExactly(barnA, barnB);
+        // Each barn one lot: not another lot's barn, not isolation, and no second lot opens in it.
+        call(write(put("/production-batches/" + other + "/barns/" + barnB), a), null, 409);
+        call(write(put("/production-batches/" + lot + "/barns/" + barnC), a), null, 409);
+        call(write(put("/production-batches/" + lot + "/barns/" + sick), a), null, 400);
+        call(write(post("/production-batches"), a), Map.of("name", "Lô mới", "startDate", "2026-01-01", "barnId", barnB), 409);
+        assertThat(jdbc.queryForObject("select count(*) from lot_barns where farm_id=? and barn_id=?", Long.class, a.farm(),
+                UUID.fromString(barnB))).isEqualTo(1);
+
+        // A cow put in either barn is the lot's; the plan counts the lot's cows in both barns.
+        String inB = cow(a, Map.of("barnId", barnB));
+        assertThat(lotOf(a, inB)).isEqualTo(lot);
+        call(write(post("/cattle"), a), body(Map.of("barnId", barnB, "productionBatchId", lot)), 201);
+        call(write(post("/cattle"), a), body(Map.of("barnId", barnC, "productionBatchId", lot)), 400);
+        String template = call(write(post("/care-templates"), a), template(), 201).path("id").asText();
+        call(write(put("/production-batches/" + lot + "/care-plan"), a), Map.of("templateId", template, "startDate", "2026-01-01"), 200);
+        assertThat(headsOn(a, lot)).isEqualTo(3);
+        // Moving between the lot's barns keeps the cow in the lot.
+        move(a, inB, barnA);
+        assertThat(lotOf(a, inB)).isEqualTo(lot);
+
+        // A barn the lot's cows still stand in stays; an empty one goes; the last barn stays.
+        call(write(delete("/production-batches/" + lot + "/barns/" + barnB), a), null, 409);
+        for (JsonNode c : read(a, "/cattle?size=50").path("items"))
+            if (c.path("barnId").asText().equals(barnB)) move(a, c.path("id").asText(), barnA);
+        JsonNode one = call(write(delete("/production-batches/" + lot + "/barns/" + barnB), a), null, 200);
+        assertThat(one.path("barnIds")).hasSize(1);
+        call(write(delete("/production-batches/" + lot + "/barns/" + barnA), a), null, 409);
+        // The freed barn may hold another lot; a finished lot frees all its barns.
+        call(write(put("/production-batches/" + other + "/barns/" + barnB), a), null, 200);
+        call(write(patch("/production-batches/" + other), a), Map.of("status", "COMPLETED"), 200);
+        assertThat(jdbc.queryForObject("select count(*) from lot_barns where production_batch_id=?", Long.class, UUID.fromString(other))).isZero();
     }
 
     // ---------------------------------------------------------------- helpers

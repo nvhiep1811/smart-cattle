@@ -23,11 +23,17 @@ final class AgentModelPrompts {
     }
 
     static GenerationRequest intent(String message, List<String> history, LocalDate businessDate) {
+        return intent(message, history, businessDate, List.of());
+    }
+
+    static GenerationRequest intent(String message, List<String> history, LocalDate businessDate,
+                                    List<String> screenContextHints) {
         if (message == null || message.isBlank() || message.length() > 2000) throw input();
         String instruction = businessDate == null ? Intent.INSTRUCTION
                 : Intent.INSTRUCTION + "\nCurrent business date: " + businessDate + " (timezone Asia/Ho_Chi_Minh).\n";
         return new GenerationRequest(Capability.INTENT, instruction,
-                withHistory(message, history), JSON.writeValueAsString(Intent.RESPONSE_SCHEMA), List.of());
+                withHistoryAndContext(message, history, screenContextHints),
+                JSON.writeValueAsString(Intent.RESPONSE_SCHEMA), List.of());
     }
 
     static GenerationRequest draft(String message) {
@@ -98,15 +104,39 @@ final class AgentModelPrompts {
     }
 
     static String withHistory(String current, List<String> history) {
-        if (history == null || history.isEmpty() || current.length() > 1300) return current;
-        StringBuilder text = new StringBuilder("Prior user messages (context only):\n");
-        for (String prior : history.stream().limit(4).toList()) {
-            if (prior == null || prior.isBlank()) continue;
-            String clipped = prior.substring(0, Math.min(prior.length(), 300));
-            if (text.length() + clipped.length() + current.length() + 30 > 2000) break;
-            text.append("- ").append(clipped).append('\n');
+        return withHistoryAndContext(current, history, List.of());
+    }
+
+    static String withHistoryAndContext(String current, List<String> history, List<String> screenContextHints) {
+        boolean hasHistory = history != null && !history.isEmpty();
+        boolean hasContext = screenContextHints != null && !screenContextHints.isEmpty();
+        if ((!hasHistory && !hasContext) || current.length() > 1300) return current;
+        StringBuilder text = new StringBuilder();
+        if (hasContext) {
+            StringBuilder ctx = new StringBuilder("Verified active screen context (server-resolved, non-PII): ");
+            for (String hint : screenContextHints.stream().limit(3).toList()) {
+                if (hint == null || hint.isBlank()) continue;
+                String clipped = hint.substring(0, Math.min(hint.length(), 160));
+                if (text.length() + ctx.length() + clipped.length() + current.length() + 40 > 2000) break;
+                ctx.append(clipped).append(' ');
+            }
+            if (ctx.length() > "Verified active screen context (server-resolved, non-PII): ".length()) {
+                text.append(ctx.toString().stripTrailing()).append('\n');
+            }
         }
-        if (text.length() == "Prior user messages (context only):\n".length()) return current;
+        if (hasHistory) {
+            StringBuilder priorBlock = new StringBuilder("Prior user messages (context only):\n");
+            for (String prior : history.stream().limit(4).toList()) {
+                if (prior == null || prior.isBlank()) continue;
+                String clipped = prior.substring(0, Math.min(prior.length(), 300));
+                if (text.length() + priorBlock.length() + clipped.length() + current.length() + 30 > 2000) break;
+                priorBlock.append("- ").append(clipped).append('\n');
+            }
+            if (priorBlock.length() > "Prior user messages (context only):\n".length()) {
+                text.append(priorBlock);
+            }
+        }
+        if (text.isEmpty()) return current;
         return text.append("Current request:\n").append(current).toString();
     }
 
@@ -187,7 +217,8 @@ final class AgentModelPrompts {
             When the user asks a valid farm read question about schedules, work tasks, feeding logs, vaccination logs/schedules, cattle weights in a barn/batch, or sale plans/transactions with natural filters (e.g. today, this week, overdue, urgent, unassigned, by barn name, by disease, by feed cost), select the single best matching .list tool with empty arguments ({}) (or growth.report / feeding.report / finance.summary when a date window applies, or herd.report for active cattle counts by barn/batch) — NEVER reject valid farm data read queries as UNSUPPORTED just because a list tool has empty arguments.
             notifications.list may use arguments.unreadOnly as a boolean. Lists return at most 10 rows.
             finance.summary requires arguments.from and arguments.to as YYYY-MM-DD for an owner-only period [from,to) up to 366 days; ALWAYS use finance.summary (NEVER expense.list) whenever the user asks for farm-wide expense/revenue/profit totals, monthly or quarterly expenses, spending in a named period (e.g., "tháng 11", "November", "tháng này", "quý này", "last quarter"), or category expenses over a month/period (e.g., "chi tiền thuốc thú y tháng 11", "chi phí cám"). Use Current business date when present to resolve relative or named periods (e.g. "this month"/"tháng này" -> [YYYY-MM-01, first day of next month), "tháng 11"/"November" -> [YYYY-11-01, YYYY-12-01), "last 30 days"/"30 ngày qua" -> [today-30d, today+1d), "this quarter"/"quý này"/"last quarter" -> bounded <=366-day [from,to)).
-            Use expense.list (with {}) ONLY for an undated list of expense items with no month, quarter or period specified; sale.plan.list (with {}) is owner-only for planned sales/projected revenue; sale.transaction.list (with {}) is owner-only for completed sales/net margins.
+            Use expense.list (with {}) ONLY for an undated list of expense items with no month, quarter or period specified (owner-only); sale.plan.list (with {}) is owner-only for planned sales/projected revenue; sale.transaction.list (with {}) is owner-only for completed sales/net margins.
+            When "Verified active screen context (server-resolved, non-PII)" is present and the user refers implicitly to the item on screen (e.g. "con này", "this cow", "chuồng này", "việc này"), use the verified cattle code/UUID, barn UUID, or work task UUID from that block instead of asking CLARIFICATION.
             health.record.list/get reads recorded observations; diagnosis.history requires a cattle UUID
             and is preliminary image-analysis history, never a clinical conclusion.
             herd.report is an owner-only current snapshot of active cattle and barn/batch counts with at most 10 groups per dimension.

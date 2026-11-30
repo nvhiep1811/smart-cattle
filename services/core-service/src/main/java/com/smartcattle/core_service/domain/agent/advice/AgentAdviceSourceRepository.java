@@ -54,8 +54,7 @@ public class AgentAdviceSourceRepository {
                 && jdbc.query("SELECT id FROM field_requests WHERE farm_id=? AND id=? AND requester_membership_id=? FOR SHARE",
                         (r, n) -> r.getObject(1, UUID.class), farm, source.resourceId(), current.membership()).isEmpty())
             throw forbidden();
-        if (source.resourceType().equals("EXPENSE_RECORD") && !current.owner()
-                && !expenses.visible(farm, source.resourceId(), actor)) throw forbidden();
+        if (source.resourceType().equals("EXPENSE_RECORD") && !current.owner()) throw forbidden();
         if (source.resourceType().equals("NOTIFICATION")) {
             if (jdbc.query("SELECT id FROM notifications WHERE id=? AND farm_id=? AND recipient_user_id=? FOR SHARE",
                     (r, n) -> r.getObject(1, UUID.class), source.resourceId(), farm, actor).isEmpty()) throw forbidden();

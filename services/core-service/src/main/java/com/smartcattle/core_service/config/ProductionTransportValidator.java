@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.config;
 
 import com.smartcattle.core_service.config.properties.AppProperties;
+import com.smartcattle.core_service.config.properties.AuthCookieProperties;
 import com.smartcattle.core_service.config.properties.WebAuthnProperties;
 import com.smartcattle.core_service.integration.email.EmailProperties;
 import org.springframework.beans.factory.InitializingBean;
@@ -18,6 +19,7 @@ public class ProductionTransportValidator implements InitializingBean {
     private final AppProperties appProperties;
     private final WebAuthnProperties webAuthnProperties;
     private final EmailProperties emailProperties;
+    private final AuthCookieProperties authCookieProperties;
     private final String mailHost;
     private final String mailUsername;
     private final String mailPassword;
@@ -28,6 +30,7 @@ public class ProductionTransportValidator implements InitializingBean {
             AppProperties appProperties,
             WebAuthnProperties webAuthnProperties,
             EmailProperties emailProperties,
+            AuthCookieProperties authCookieProperties,
             @Value("${spring.mail.host:}") String mailHost,
             @Value("${spring.mail.username:}") String mailUsername,
             @Value("${spring.mail.password:}") String mailPassword,
@@ -36,6 +39,7 @@ public class ProductionTransportValidator implements InitializingBean {
         this.appProperties = appProperties;
         this.webAuthnProperties = webAuthnProperties;
         this.emailProperties = emailProperties;
+        this.authCookieProperties = authCookieProperties;
         this.mailHost = mailHost;
         this.mailUsername = mailUsername;
         this.mailPassword = mailPassword;
@@ -59,12 +63,28 @@ public class ProductionTransportValidator implements InitializingBean {
         requireAddress("app.email.from", emailProperties.from());
         requireAddress("app.email.support-to", emailProperties.supportTo());
         requireEncryptionKey(emailProperties.outbox().encryptionKey());
+        requireAuthCookies();
         if (mailHost == null || mailHost.isBlank() || mailUsername == null || mailUsername.isBlank()
                 || mailPassword == null || mailPassword.isBlank()) {
             throw new IllegalStateException("spring.mail SMTP host, username and password are required in production");
         }
         if (!startTlsEnabled || !startTlsRequired) {
             throw new IllegalStateException("spring.mail.properties[mail.smtp.starttls.required] must be true in production");
+        }
+    }
+
+    private void requireAuthCookies() {
+        if (authCookieProperties == null || !authCookieProperties.secure()) {
+            throw new IllegalStateException("app.auth.cookie.secure must be true in production");
+        }
+        String accessName = authCookieProperties.accessName();
+        String refreshName = authCookieProperties.refreshName();
+        if (accessName == null || !accessName.startsWith("__Secure-")
+                || refreshName == null || !refreshName.startsWith("__Secure-")) {
+            throw new IllegalStateException("app.auth.cookie names must use the __Secure- prefix in production");
+        }
+        if (accessName.equals(refreshName)) {
+            throw new IllegalStateException("app.auth.cookie access-name and refresh-name must be distinct in production");
         }
     }
 

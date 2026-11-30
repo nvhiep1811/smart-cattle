@@ -8,7 +8,27 @@ msgstr ""
 "Language: vi\n"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:103
+#: ../task-core/src/index.ts:99
+msgid "task.span.days"
+msgstr "{d} ngày"
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:97
+msgid "task.span.hoursOnly"
+msgstr "{h} giờ"
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:96
+msgid "task.span.hours"
+msgstr "{h} giờ {m}"
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:91
+msgid "task.span.minutes"
+msgstr "{m} phút"
+
+#. js-lingui-explicit-id
+#: src/errors.ts:119
 msgid "error.AI_REQUEST_IN_PROGRESS"
 msgstr "AI vẫn đang xử lý, đợi một chút."
 
@@ -38,7 +58,7 @@ msgid "error.FORBIDDEN"
 msgstr "Bạn không có quyền làm việc này ở trang trại này."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:144
+#: src/errors.ts:160
 msgid "error.TOO_MANY_REQUESTS"
 msgstr "Bạn thao tác quá nhanh, đợi một phút rồi thử lại."
 
@@ -51,6 +71,16 @@ msgstr "Bạn thao tác quá nhanh, vui lòng đợi một phút."
 #: ../support-core/src/index.ts:79
 msgid "support.close.memberAccepted"
 msgstr "Bạn xác nhận đã ổn, yêu cầu đã đóng"
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:114
+msgid "task.phase.blocked"
+msgstr "Báo kẹt"
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:132
+msgid "task.late.start"
+msgstr "Bắt đầu muộn {span}"
 
 #. js-lingui-explicit-id
 #: ../support-core/src/index.ts:122
@@ -78,6 +108,11 @@ msgid "support.member.resolved"
 msgstr "Chờ bạn xác nhận"
 
 #. js-lingui-explicit-id
+#: ../task-core/src/index.ts:115
+msgid "task.phase.submitted"
+msgstr "Chờ duyệt"
+
+#. js-lingui-explicit-id
 #: ../support-core/src/index.ts:65
 msgid "support.desk.resolved"
 msgstr "Chờ xác nhận"
@@ -88,7 +123,12 @@ msgid "support.role.owner"
 msgstr "Chủ trại"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:95
+#: ../task-core/src/index.ts:112
+msgid "task.phase.due"
+msgstr "Chưa bắt đầu"
+
+#. js-lingui-explicit-id
+#: src/errors.ts:111
 msgid "error.SUBSCRIPTION_POLICY_UNAVAILABLE"
 msgstr "Chưa kiểm tra được gói dịch vụ, thử lại sau ít phút."
 
@@ -98,7 +138,7 @@ msgid "error.IMAGE_SCOPE_UNCERTAIN"
 msgstr "Chưa nhận ra được ảnh. Chụp lại rõ hơn, đủ sáng."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:91
+#: src/errors.ts:107
 msgid "error.SUBSCRIPTION_LIMIT_EXCEEDED"
 msgstr "Đã chạm giới hạn của gói hiện tại. Nâng gói để thêm."
 
@@ -128,9 +168,24 @@ msgid "support.member.open"
 msgstr "Đã gửi · chờ tiếp nhận"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:99
+#: src/errors.ts:115
 msgid "error.AI_USAGE_LIMIT_EXCEEDED"
 msgstr "Đã hết lượt AI của tháng này. Nâng gói hoặc chờ sang tháng."
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:118
+msgid "task.phase.cancelled"
+msgstr "Đã huỷ"
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:128
+msgid "task.late.excused"
+msgstr "Đã miễn trễ"
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:113
+msgid "task.phase.inProgress"
+msgstr "Đang làm"
 
 #. js-lingui-explicit-id
 #: ../support-core/src/index.ts:104
@@ -153,7 +208,7 @@ msgid "support.member.inProgress"
 msgstr "Đang xử lý"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:111
+#: src/errors.ts:127
 msgid "error.SERVICE_UNAVAILABLE"
 msgstr "Dịch vụ đang tạm gián đoạn, thử lại sau ít phút."
 
@@ -163,17 +218,17 @@ msgid "support.stage.closed"
 msgstr "Đóng"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:59
+#: src/errors.ts:75
 msgid "error.SYNC_CURSOR_INVALID"
 msgstr "Đồng bộ bị lệch, đang tải lại dữ liệu."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:67
+#: src/errors.ts:83
 msgid "error.SYNC_BOOTSTRAP_REQUIRED"
 msgstr "Dữ liệu ngoại tuyến đã cũ, đang tải lại từ đầu."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:71
+#: src/errors.ts:87
 msgid "error.SYNC_SNAPSHOT_TOO_LARGE"
 msgstr "Dữ liệu quá lớn để lưu ngoại tuyến."
 
@@ -183,7 +238,7 @@ msgid "error.CONFLICT"
 msgstr "Dữ liệu vừa được người khác thay đổi. Tải lại rồi thử lại."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:120
+#: src/errors.ts:136
 msgid "error.EMAIL_ALREADY_EXISTS"
 msgstr "Email này đã được đăng ký."
 
@@ -193,7 +248,7 @@ msgid "support.stage.resolved"
 msgstr "Giải quyết"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:51
+#: src/errors.ts:67
 msgid "error.WORK_TASK_TIME_UNVERIFIED"
 msgstr "Giờ làm việc cần được kiểm tra hoặc xếp lại."
 
@@ -203,7 +258,7 @@ msgid "support.categoryHint.billing"
 msgstr "Gói dịch vụ, hoá đơn, thanh toán"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:87
+#: src/errors.ts:103
 msgid "error.FEATURE_NOT_INCLUDED"
 msgstr "Gói hiện tại chưa có tính năng này. Nâng gói để dùng."
 
@@ -228,12 +283,12 @@ msgid "support.close.auto"
 msgstr "Không có xác nhận sau 72 giờ, yêu cầu tự đóng"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:160
+#: src/errors.ts:176
 msgid "error.PASSKEY_REGISTRATION_FAILED"
 msgstr "Không đăng ký được khoá truy cập."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:164
+#: src/errors.ts:180
 msgid "error.PASSKEY_LOGIN_FAILED"
 msgstr "Không đăng nhập được bằng khoá truy cập."
 
@@ -248,7 +303,7 @@ msgid "support.error.network"
 msgstr "Không kết nối được máy chủ, vui lòng thử lại."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:179
+#: src/errors.ts:195
 msgid "error.NETWORK"
 msgstr "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại."
 
@@ -258,12 +313,12 @@ msgid "error.AGENT_CONVERSATION_NOT_FOUND"
 msgstr "Không tìm thấy cuộc trò chuyện với trợ lý."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:156
+#: src/errors.ts:172
 msgid "error.FARM_CHAT_CONVERSATION_NOT_FOUND"
 msgstr "Không tìm thấy cuộc trò chuyện."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:83
+#: src/errors.ts:99
 msgid "error.SUBSCRIPTION_ORDER_NOT_FOUND"
 msgstr "Không tìm thấy đơn mua gói."
 
@@ -273,22 +328,22 @@ msgid "error.RESOURCE_NOT_FOUND"
 msgstr "Không tìm thấy dữ liệu, có thể đã bị xoá."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:79
+#: src/errors.ts:95
 msgid "error.SERVICE_PLAN_NOT_FOUND"
 msgstr "Không tìm thấy gói dịch vụ."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:168
+#: src/errors.ts:184
 msgid "error.PASSKEY_NOT_FOUND"
 msgstr "Không tìm thấy khoá truy cập."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:115
+#: src/errors.ts:131
 msgid "error.USER_NOT_FOUND"
 msgstr "Không tìm thấy tài khoản."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:75
+#: src/errors.ts:91
 msgid "error.NOTIFICATION_NOT_FOUND"
 msgstr "Không tìm thấy thông báo."
 
@@ -298,12 +353,12 @@ msgid "support.category.technical"
 msgstr "Kỹ thuật"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:140
+#: src/errors.ts:156
 msgid "error.INVALID_RESET_TOKEN"
 msgstr "Liên kết đặt lại mật khẩu không đúng hoặc đã hết hạn."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:152
+#: src/errors.ts:168
 msgid "error.UNSUPPORTED_MEDIA_TYPE"
 msgstr "Loại tệp này chưa được hỗ trợ."
 
@@ -313,12 +368,12 @@ msgid "support.categoryHint.technical"
 msgstr "Lỗi ứng dụng, đồng bộ, ảnh chẩn đoán AI"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:136
+#: src/errors.ts:152
 msgid "error.INVALID_OLD_PASSWORD"
 msgstr "Mật khẩu hiện tại không đúng."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:172
+#: src/errors.ts:188
 msgid "error.INTERNAL_SERVER_ERROR"
 msgstr "Máy chủ gặp lỗi, thử lại sau ít phút."
 
@@ -338,9 +393,24 @@ msgid "support.impact.normalHint"
 msgstr "Một số việc bị chặn"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:47
+#: src/errors.ts:63
 msgid "error.WORK_TASK_TIME_CONFLICT"
 msgstr "Người này đã có việc khác trùng giờ."
+
+#. js-lingui-explicit-id
+#: src/errors.ts:55
+msgid "error.KEEPER_HAS_LOT"
+msgstr "Người này đang phụ trách lô. Chọn người nhận việc để bàn giao lô."
+
+#. js-lingui-explicit-id
+#: src/errors.ts:47
+msgid "error.KEEPER_TAKEN"
+msgstr "Người này đang phụ trách một lô khác."
+
+#. js-lingui-explicit-id
+#: src/errors.ts:51
+msgid "error.KEEPERS_CHANGED"
+msgstr "Người phụ trách lô vừa được đổi ở nơi khác. Xem lại rồi lưu."
 
 #. js-lingui-explicit-id
 #: ../support-core/src/index.ts:141
@@ -353,12 +423,12 @@ msgid "support.error.invalid"
 msgstr "Nội dung chưa hợp lệ, bạn kiểm tra lại nhé."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:148
+#: src/errors.ts:164
 msgid "error.REQUEST_TOO_LARGE"
 msgstr "Nội dung hoặc tệp quá lớn."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:63
+#: src/errors.ts:79
 msgid "error.SYNC_SCOPE_CHANGED"
 msgstr "Phạm vi dữ liệu đã đổi, đang tải lại từ đầu."
 
@@ -373,14 +443,19 @@ msgid "error.UNAUTHORIZED"
 msgstr "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:128
+#: src/errors.ts:144
 msgid "error.REFRESH_TOKEN_EXPIRED"
 msgstr "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:124
+#: src/errors.ts:140
 msgid "error.INVALID_CREDENTIALS"
 msgstr "Sai tên đăng nhập hoặc mật khẩu."
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:111
+msgid "task.phase.upcoming"
+msgstr "Sắp tới"
 
 #. js-lingui-explicit-id
 #: ../support-core/src/index.ts:93
@@ -388,7 +463,7 @@ msgid "support.category.account"
 msgstr "Tài khoản"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:116
+#: src/errors.ts:132
 msgid "error.USERNAME_ALREADY_EXISTS"
 msgstr "Tên đăng nhập đã được dùng."
 
@@ -398,7 +473,7 @@ msgid "support.category.billing"
 msgstr "Thanh toán"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:55
+#: src/errors.ts:71
 msgid "error.IDEMPOTENCY_REPLAY_EXPIRED"
 msgstr "Thao tác đã quá hạn và không được thực hiện lại. Thử lại từ đầu."
 
@@ -408,7 +483,7 @@ msgid "support.priority.low"
 msgstr "Thấp"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:132
+#: src/errors.ts:148
 msgid "error.REFRESH_TOKEN_INVALID"
 msgstr "Thiết bị này đã bị đăng xuất. Đăng nhập lại để tiếp tục."
 
@@ -423,9 +498,19 @@ msgid "support.priority.normal"
 msgstr "Thường"
 
 #. js-lingui-explicit-id
+#: ../task-core/src/index.ts:116
+msgid "task.phase.returned"
+msgstr "Trả lại"
+
+#. js-lingui-explicit-id
 #: ../support-core/src/index.ts:127
 msgid "support.impact.highHint"
 msgstr "Trại phải dừng việc"
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:129
+msgid "task.late.overdue"
+msgstr "Trễ {span}"
 
 #. js-lingui-explicit-id
 #: ../support-core/src/index.ts:118
@@ -433,9 +518,19 @@ msgid "support.impact.low"
 msgstr "Vẫn dùng được"
 
 #. js-lingui-explicit-id
+#: src/errors.ts:59
+msgid "error.TASK_REASSIGNED"
+msgstr "Việc này đã được bàn giao cho người khác."
+
+#. js-lingui-explicit-id
 #: ../support-core/src/index.ts:169
 msgid "support.stage.confirm"
 msgstr "Xác nhận"
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:117
+msgid "task.phase.done"
+msgstr "Xong"
 
 #. js-lingui-explicit-id
 #: ../support-core/src/index.ts:167
@@ -443,7 +538,7 @@ msgid "support.stage.handling"
 msgstr "Xử lý"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:107
+#: src/errors.ts:123
 msgid "error.AI_REQUEST_EXPIRED"
 msgstr "Yêu cầu AI đã hết hạn, gửi lại nhé."
 

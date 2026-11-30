@@ -59,6 +59,7 @@ import { LotTabs } from '../components/LotTabs';
 import { MethodPicker } from '../components/MethodPicker';
 import { PhaseDialog } from '../components/PhaseBar';
 import { ProtocolButton, ProtocolDialog } from '../components/ProtocolDialog';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 // Design: "SmartCattle Cổng trang trại" · TemplateStock board (tab "Mẫu chăm sóc", here "Phương pháp chăm sóc").
 // One way of raising at a time, iOS style like the barns and lots: a glass toolbar (saved methods, name and the
@@ -373,16 +374,17 @@ const CareMethodsPage: React.FC = () => {
     extra = '',
     disabled = false,
   ) => (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-      className={`${glassRoundClass} disabled:cursor-not-allowed disabled:opacity-40 ${extra}`}
-    >
-      <Icon className="h-[18px] w-[18px]" aria-hidden />
-    </button>
+    <Tooltip label={label} align="end">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={label}
+        className={`${glassRoundClass} disabled:cursor-not-allowed disabled:opacity-40 ${extra}`}
+      >
+        <Icon className="h-[18px] w-[18px]" aria-hidden />
+      </button>
+    </Tooltip>
   );
 
   return (
@@ -434,19 +436,23 @@ const CareMethodsPage: React.FC = () => {
                     onClick={() => setEditingProtocol(true)}
                   />
                 )}
-                <label className="flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-full bg-[color-mix(in_srgb,var(--color-ink)_6%,transparent)] px-4 sm:max-w-[280px]">
-                  <span className="shrink-0 text-[13px] text-ink-muted">
-                    <Trans>Tên</Trans>
-                  </span>
-                  <input
-                    value={draft.name}
-                    maxLength={150}
-                    readOnly={!owner}
-                    onChange={(e) => update((d) => ({ ...d, name: e.target.value }))}
-                    aria-label={t`Tên ${noun}`}
-                    className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-bold text-ink outline-none"
-                  />
-                </label>
+                {/* A protocol is named by its disease, typed in its protocol dialog; only lot methods take a name here. */}
+                {!protocolMode && (
+                  <label className="flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-full bg-[color-mix(in_srgb,var(--color-ink)_6%,transparent)] px-4 sm:max-w-[280px]">
+                    <span className="shrink-0 text-[13px] text-ink-muted">
+                      <Trans>Tên</Trans>
+                    </span>
+                    <input
+                      value={draft.name}
+                      maxLength={150}
+                      readOnly={!owner}
+                      onChange={(e) => update((d) => ({ ...d, name: e.target.value }))}
+                      aria-label={t`Tên ${noun}`}
+                      placeholder={t`Nhập tên ${noun}`}
+                      className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-bold text-ink outline-none"
+                    />
+                  </label>
+                )}
                 {!protocolMode && (
                   // The breed the method is for: intake suggests the method of the breed coming in.
                   <label className="flex h-10 min-w-[170px] items-center gap-2 rounded-full bg-[color-mix(in_srgb,var(--color-ink)_6%,transparent)] px-4 sm:max-w-[220px]">
@@ -457,7 +463,7 @@ const CareMethodsPage: React.FC = () => {
                       value={draft.breed ?? ''}
                       maxLength={100}
                       readOnly={!owner}
-                      placeholder={t`mọi giống`}
+                      placeholder={t`Tất cả giống`}
                       onChange={(e) => update((d) => ({ ...d, breed: e.target.value }))}
                       aria-label={t`Giống bò của phương pháp`}
                       className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-bold text-ink outline-none placeholder:font-medium placeholder:text-ink-placeholder"
@@ -685,7 +691,12 @@ const CareMethodsPage: React.FC = () => {
           lengthDays={draft.lengthDays}
           editable={owner}
           onSave={(protocol) => {
-            update((d) => ({ ...d, protocol }));
+            // A protocol is named by its disease: renamed when the disease changes, so a copy keeps the name it got.
+            update((d) => ({
+              ...d,
+              protocol,
+              name: protocol.disease !== d.protocol?.disease ? protocol.disease : d.name,
+            }));
             setEditingProtocol(false);
           }}
           onClose={() => setEditingProtocol(false)}
@@ -701,7 +712,10 @@ const CareMethodsPage: React.FC = () => {
           editing={editing}
           onSave={(tasks) => {
             putTasks(
-              tasks.map((task, i) => ({ ...task, key: i === 0 && editing ? editing.key : newKey() })),
+              tasks.map((task, i) => ({
+                ...task,
+                key: i === 0 && editing ? editing.key : newKey(),
+              })),
               editing?.key,
             );
             closeForm();

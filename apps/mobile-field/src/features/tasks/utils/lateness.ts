@@ -1,5 +1,6 @@
-// How late a work is, the way both screens say it (design: Luồng làm việc được giao, mục 06): "Trễ 15 phút" when it
-// is not started past its time, "Quá hạn 40 phút" when it is not done past its end. Times are the farm's local time.
+// How late a work is before the server has answered for it, worded as the server would (spec 2026-11-29-trang-thai-viec):
+// "Bắt đầu muộn 15 phút" when it is not started past its time (told, never charged), "Trễ 40 phút" when it is not done
+// past its end (the lateness that costs points). Times are the farm's local time.
 
 export type Lateness = { kind: 'start' | 'due'; text: string } | null;
 
@@ -21,8 +22,8 @@ export function lateness(
   if (task.status !== 'PLANNED' && task.status !== 'IN_PROGRESS') return null;
   const past = (at: string) => Math.floor((nowAt - new Date(at).getTime()) / 60_000);
   if (task.dueAt && past(task.dueAt) > 0)
-    return { kind: 'due', text: `Quá hạn ${span(past(task.dueAt))}` };
+    return { kind: 'due', text: `Trễ ${span(past(task.dueAt))}` };
   if (task.status === 'PLANNED' && past(task.scheduledAt) > 0)
-    return { kind: 'start', text: `Trễ ${span(past(task.scheduledAt))}` };
+    return { kind: 'start', text: `Bắt đầu muộn ${span(past(task.scheduledAt))}` };
   return null;
 }

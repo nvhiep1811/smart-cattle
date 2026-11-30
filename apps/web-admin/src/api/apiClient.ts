@@ -1,16 +1,22 @@
 /**
  * Enterprise SmartCattle API Client with Silent Refresh Interceptor
  * Features:
- * - Automatic Authorization Header injection
+ * - Automatic Authorization Header (bearer mode) or same-origin HttpOnly Cookie transport (cookie mode)
  * - Silent Token Auto-Refresh on 401 Unauthorized
- * - Mutex Lock & Queueing to prevent concurrent duplicate refresh calls
+ * - In-tab Queueing + cross-tab Web Lock to prevent concurrent duplicate refresh rotations
  * - Automatic Session Expired redirect trigger
  */
 
-import { API_BASE_URL } from '../config/runtime';
+import { getApiBaseUrl } from '../config/apiBase';
+import { buildAuthTransportHeaders, wasRecentlyRefreshed } from '../config/cookieTransport';
+import { isCookieTransport } from '../config/runtime';
 
-const TOKEN_KEY = 'sc_token';
+export const TOKEN_KEY = 'sc_token';
 const REFRESH_TOKEN_KEY = 'sc_refresh_token';
+/** Non-secret user ID hint for cookie mode: avoids redundant /auth/me calls and syncs tabs. */
+export const SESSION_HINT_KEY = 'sc_session_hint';
+const REFRESH_STAMP_KEY = 'sc_refresh_at';
+const REFRESH_LOCK_NAME = 'sc_auth_refresh';
 
 // Concurrency Control Flags & Queue
 let isRefreshing = false;
@@ -32,12 +38,27 @@ const processQueue = (error: Error | null) => {
 
 // A remembered session lives in localStorage; otherwise in sessionStorage (cleared when the tab closes).
 const sessionStore = (): Storage =>
-  localStorage.getItem(TOKEN_KEY) !== null ? localStorage : sessionStorage;
+  localStorage.getItem(TOKEN_KEY) !== null || localStorage.getItem(SESSION_HINT_KEY) !== null
+    ? localStorage
+    : sessionStorage;
 
 export const getStoredToken = (): string | null =>
   localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY);
+
 export const getStoredRefreshToken = (): string | null =>
   localStorage.getItem(REFRESH_TOKEN_KEY) ?? sessionStorage.getItem(REFRESH_TOKEN_KEY);
+
+export const getSessionHint = (): string | null =>
+  localStorage.getItem(SESSION_HINT_KEY) ?? sessionStorage.getItem(SESSION_HINT_KEY);
+
+export const hasSessionMarker = (): boolean =>
+  isCookieTransport() ? Boolean(getSessionHint()) : Boolean(getStoredToken());
+
+export const setSessionHint = (userId: string, remember?: boolean) => {
+  const store = remember === undefined ? sessionStore() : remember ? localStorage : sessionStorage;
+  clearAuthSession();
+  store.setItem(SESSION_HINT_KEY, userId);
+};
 
 export const setAuthSession = (token: string, refreshToken?: string, remember?: boolean) => {
   const store = remember === undefined ? sessionStore() : remember ? localStorage : sessionStorage;
@@ -52,6 +73,7 @@ export const clearAuthSession = () => {
   [localStorage, sessionStorage].forEach((store) => {
     store.removeItem(TOKEN_KEY);
     store.removeItem(REFRESH_TOKEN_KEY);
+    store.removeItem(SESSION_HINT_KEY);
   });
 };
 
@@ -59,6 +81,33 @@ export const getClientHeaders = (): Record<string, string> => ({
   'X-Client-Host': window.location.hostname,
   'X-Client-Origin': window.location.origin,
 });
+
+const readRefreshStamp = (): number | null => {
+  try {
+    const raw = localStorage.getItem(REFRESH_STAMP_KEY);
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeRefreshStamp = (timestamp: number) => {
+  try {
+    localStorage.setItem(REFRESH_STAMP_KEY, String(timestamp));
+  } catch {
+    // Private mode: storage unavailable.
+  }
+};
+
+const withCrossTabRefreshLock = async <T>(work: () => Promise<T>): Promise<T> => {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  if (locks && typeof locks.request === 'function') {
+    return locks.request(REFRESH_LOCK_NAME, work);
+  }
+  return work();
+};
 
 /**
  * Universal JSON Response Parser
@@ -80,15 +129,48 @@ export const parseJsonResponse = async (res: Response) => {
 };
 
 /**
- * Silent Token Refresh Invoker
+ * Silent Token Refresh Invoker (supports both Bearer rotation and same-origin Cookie rotation).
  */
-const refreshAuthTokens = async (): Promise<string> => {
+const refreshAuthTokens = async (triggerTimeMs: number): Promise<string | null> => {
+  const baseUrl = getApiBaseUrl();
+
+  if (isCookieTransport()) {
+    return withCrossTabRefreshLock(async () => {
+      const lastStamp = readRefreshStamp();
+      // If a sibling tab rotated the refresh cookie while we waited for the lock, retry with the fresh cookie directly.
+      if (
+        lastStamp !== null &&
+        lastStamp >= triggerTimeMs - 500 &&
+        wasRecentlyRefreshed(lastStamp, Date.now(), 3_000)
+      ) {
+        return null;
+      }
+
+      const response = await fetch(`${baseUrl}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          ...getClientHeaders(),
+          ...buildAuthTransportHeaders(true),
+        },
+      });
+
+      const data = await parseJsonResponse(response);
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || 'Refresh token expired');
+      }
+
+      writeRefreshStamp(Date.now());
+      return null;
+    });
+  }
+
   const refreshToken = getStoredRefreshToken();
   if (!refreshToken) {
     throw new Error('No refresh token available');
   }
 
-  const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+  const response = await fetch(`${baseUrl}/auth/refresh`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -102,8 +184,8 @@ const refreshAuthTokens = async (): Promise<string> => {
     throw new Error(data.message || 'Refresh token expired');
   }
 
-  const newToken = data.data.token;
-  const newRefreshToken = data.data.refreshToken;
+  const newToken = data.data.token as string;
+  const newRefreshToken = data.data.refreshToken as string | undefined;
   setAuthSession(newToken, newRefreshToken);
   return newToken;
 };
@@ -115,42 +197,56 @@ export const fetchWithAuth = async (
   endpoint: string,
   options: RequestInit = {},
 ): Promise<Response> => {
-  const token = getStoredToken();
+  const cookieMode = isCookieTransport();
+  const baseUrl = getApiBaseUrl();
   const headers: Record<string, string> = {
     ...getClientHeaders(),
+    ...buildAuthTransportHeaders(cookieMode),
     ...(options.headers as Record<string, string>),
   };
 
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  if (!cookieMode) {
+    const token = getStoredToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
   }
 
-  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
-  const response = await fetch(url, { ...options, headers });
+  const requestInit: RequestInit = {
+    ...options,
+    headers,
+    ...(cookieMode ? { credentials: 'same-origin' as const } : {}),
+  };
 
-  // Handle 401 Unauthorized (AccessToken Expired)
-  if (response.status === 401 && getStoredRefreshToken()) {
+  const url = endpoint.startsWith('http') ? endpoint : `${baseUrl}${endpoint}`;
+  const response = await fetch(url, requestInit);
+
+  const canRefresh = cookieMode ? hasSessionMarker() : Boolean(getStoredRefreshToken());
+  if (response.status === 401 && canRefresh) {
+    const failedAt = Date.now();
     if (isRefreshing) {
-      // If a refresh request is already in-flight, queue this request until refresh finishes
       return new Promise((resolve, reject) => {
         failedQueue.push({ resolve, reject });
       }).then(() => {
-        const updatedToken = getStoredToken();
-        headers['Authorization'] = `Bearer ${updatedToken}`;
-        return fetch(url, { ...options, headers });
+        if (!cookieMode) {
+          const updatedToken = getStoredToken();
+          if (updatedToken) headers['Authorization'] = `Bearer ${updatedToken}`;
+        }
+        return fetch(url, { ...requestInit, headers });
       });
     }
 
     isRefreshing = true;
 
     try {
-      const newToken = await refreshAuthTokens();
+      const newToken = await refreshAuthTokens(failedAt);
       isRefreshing = false;
       processQueue(null);
 
-      // Retry the original request with new token
-      headers['Authorization'] = `Bearer ${newToken}`;
-      return await fetch(url, { ...options, headers });
+      if (!cookieMode && newToken) {
+        headers['Authorization'] = `Bearer ${newToken}`;
+      }
+      return await fetch(url, { ...requestInit, headers });
     } catch (refreshErr: unknown) {
       isRefreshing = false;
       const errorObj = refreshErr instanceof Error ? refreshErr : new Error(String(refreshErr));

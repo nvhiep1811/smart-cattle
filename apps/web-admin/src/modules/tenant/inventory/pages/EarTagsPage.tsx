@@ -497,6 +497,7 @@ const AddTagsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           </span>
           <input
             value={prefix}
+            placeholder={t`Nhập tiền tố`}
             maxLength={20}
             autoCapitalize="characters"
             spellCheck={false}
@@ -511,6 +512,7 @@ const AddTagsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           </span>
           <input
             value={from}
+            placeholder="0"
             inputMode="numeric"
             maxLength={8}
             aria-invalid={problem?.field === 'from'}
@@ -524,6 +526,7 @@ const AddTagsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           </span>
           <input
             value={to}
+            placeholder="0"
             inputMode="numeric"
             maxLength={8}
             aria-invalid={problem?.field === 'to'}

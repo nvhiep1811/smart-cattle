@@ -161,7 +161,7 @@ export const FarmSwitcher = ({
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={t`Tìm trang trại…`}
+                placeholder={t`Tìm trang trại`}
                 className={`min-w-0 flex-1 bg-transparent text-[13px] outline-none ${look.placeholder}`}
               />
             </label>

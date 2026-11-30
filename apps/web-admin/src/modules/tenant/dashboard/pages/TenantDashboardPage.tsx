@@ -2,7 +2,7 @@ import { useLingui } from '@lingui/react/macro';
 import React, { useEffect, useMemo, useState } from 'react';
 // Day photo: Orbitalscreams, Wikimedia Commons, CC BY-SA 4.0 (see assets/PHOTO-CREDITS.md).
 import dayPhoto from '@/assets/day-farm-pasture.jpg';
-import farmPhoto from '@/assets/hero-farmer-cattle.jpg';
+import farmPhoto from '@/assets/hero-farmer-cattle.webp';
 import { useBarnOverview } from '@/hooks/queries/tenant/useBarns';
 import {
   useExpenses,

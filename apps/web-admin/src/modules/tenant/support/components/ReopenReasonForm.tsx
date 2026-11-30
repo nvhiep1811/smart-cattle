@@ -79,7 +79,7 @@ export const ReopenReasonForm: React.FC<ReopenReasonFormProps> = ({ onSubmit, on
           maxLength={MAX}
           value={detail}
           onChange={(e) => setDetail(e.target.value)}
-          placeholder={t`Mô tả thêm (không bắt buộc): bạn đã thử gì, thấy thông báo gì…`}
+          placeholder={t`Nhập mô tả thêm`}
           className="block w-full resize-none rounded-xl border border-line-strong bg-field px-3 pb-6 pt-2 text-sm text-ink placeholder:text-ink-placeholder focus:outline-2 focus:outline-focus"
         />
         <span className="absolute bottom-2 right-3 text-[11px] tabular-nums text-ink-muted">

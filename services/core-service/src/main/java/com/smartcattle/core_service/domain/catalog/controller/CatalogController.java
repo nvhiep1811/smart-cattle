@@ -47,5 +47,12 @@ public class CatalogController {
     @PatchMapping("/production-batches/{id}")
     public ApiResponse<BatchResponse> updateBatch(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
             @Valid @RequestBody UpdateBatchRequest r) { return ok(service.updateBatch(farm,id,r)); }
+    /** One more barn for a running lot (a barn holds one lot, a lot may need several barns). */
+    @PutMapping("/production-batches/{id}/barns/{barnId}")
+    public ApiResponse<BatchResponse> addLotBarn(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
+            @PathVariable UUID barnId) { return ok(service.addLotBarn(farm,id,barnId)); }
+    @DeleteMapping("/production-batches/{id}/barns/{barnId}")
+    public ApiResponse<BatchResponse> removeLotBarn(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
+            @PathVariable UUID barnId) { return ok(service.removeLotBarn(farm,id,barnId)); }
     private static <T> ApiResponse<T> ok(T data) { return ApiResponse.success("SUCCESS","Operation completed successfully",data); }
 }

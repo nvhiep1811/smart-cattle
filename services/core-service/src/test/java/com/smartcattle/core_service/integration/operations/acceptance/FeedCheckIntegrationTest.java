@@ -245,15 +245,19 @@ class FeedCheckIntegrationTest {
         assertThat(cows).hasSize(2);
         String first = cows.get(0).path("cattleId").asText(), second = cows.get(1).path("cattleId").asText();
 
-        // A cow is done with its own photo, taken now; "Ổn" without one is refused, and a cow is photographed once.
+        // A cow is done with its own photo, taken now; "Ổn" without one is refused. Looked back over, it takes one more.
         call(write(post("/work-tasks/" + task + "/targets/" + first), mai), Map.of("ok", true), 400);
         UUID shot = photo(mai, task, 0x112233);
         JsonNode spec = call(write(post("/work-tasks/" + task + "/targets/" + first + "/photos"), mai), Map.of("attachmentIds", List.of(shot)), 200);
         assertThat(spec.path("submitted").get(0).path("value")).hasSize(1);
-        call(write(post("/work-tasks/" + task + "/targets/" + first + "/photos"), mai), Map.of("attachmentIds", List.of(photo(mai, task, 0x445566))), 409);
-        assertThat(jdbc.queryForObject("select cattle_id from work_task_evidence_files where work_task_id=?::uuid", UUID.class, task))
-                .isEqualTo(UUID.fromString(first));
-        // A cow's photo taken off puts the cow back to do; taken again, it is done.
+        UUID more = photo(mai, task, 0x445566);
+        spec = call(write(post("/work-tasks/" + task + "/targets/" + first + "/photos"), mai), Map.of("attachmentIds", List.of(more)), 200);
+        assertThat(spec.path("submitted").get(0).path("value")).hasSize(2);
+        assertThat(jdbc.queryForList("select distinct cattle_id from work_task_evidence_files where work_task_id=?::uuid", UUID.class, task))
+                .containsExactly(UUID.fromString(first));
+        // One of its photos taken off, it stays done; its last taken off, it is back to do; taken again, it is done.
+        call(write(delete("/work-tasks/" + task + "/evidence-files/" + more), mai), null, 200);
+        assertThat(call(as(get("/work-tasks/" + task + "/targets"), mai), null, 200).get(0).path("ok").asBoolean()).isTrue();
         call(write(delete("/work-tasks/" + task + "/evidence-files/" + shot), mai), null, 200);
         assertThat(call(as(get("/work-tasks/" + task + "/targets"), mai), null, 200).get(0).path("ok").asBoolean()).isFalse();
         shot = photo(mai, task, 0x778899);
@@ -269,6 +273,107 @@ class FeedCheckIntegrationTest {
         JsonNode photos = call(as(get("/work-tasks/" + task + "/evidence-files"), a), null, 200);
         assertThat(photos.get(0).path("files")).hasSize(1);
         assertThat(photos.get(0).path("cows").path(shot.toString()).asText()).isEqualTo(cows.get(0).path("code").asText());
+    }
+
+    @Test
+    void aVaccinationTakesTheVialsLabelOnceThenEachCowWithItsOwnPhotos() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        var lot = lotFedFromPlan(a, 3);
+        var shot = Map.<String, Object>of("kind", "CARE", "title", "Tiêm LMLM", "time", "09:00", "durationMinutes", 30,
+                "fromDay", 1, "toDay", 1, "type", "vacc");
+        call(write(post("/production-batches/" + lot.id() + "/care-plan/edits"), a),
+                Map.of("fromDay", 2, "toDay", 2, "task", shot, "newMethodName", "Vỗ béo · tiêm"), 200);
+        String task = assign(a, mai, lot.id(), "09:00");
+        // The vial's label (photos), its batch, then each cow's photos: no ear tags to type.
+        JsonNode spec = call(as(get("/work-task-specs?taskIds=" + task), mai), null, 200).get(0);
+        assertThat(spec.path("evidence").findValuesAsText("kind")).containsExactly("cam", "doc", "cam");
+        start(a, task);
+        JsonNode cows = call(as(get("/work-tasks/" + task + "/targets"), mai), null, 200);
+        assertThat(cows).hasSize(3);
+        String first = cows.get(0).path("cattleId").asText(), second = cows.get(1).path("cattleId").asText(),
+                third = cows.get(2).path("cattleId").asText();
+
+        // The label: two photos of the vials, two batches.
+        bind(mai, task, 0, photo(mai, task, 0x101010));
+        bind(mai, task, 0, photo(mai, task, 0x202020));
+        evidence(mai, task, 1, "LMLM-2611, LMLM-2614");
+        // Each cow: one or more photos at once go to the cow's step, never to the label's.
+        UUID one = photo(mai, task, 0x303030), two = photo(mai, task, 0x404040), three = photo(mai, task, 0x505050);
+        call(write(post("/work-tasks/" + task + "/targets/" + first + "/photos"), mai), Map.of("attachmentIds", List.of(one, two)), 200);
+        call(write(post("/work-tasks/" + task + "/targets/" + second + "/photos"), mai), Map.of("attachmentIds", List.of(three)), 200);
+        call(write(post("/work-tasks/" + task + "/targets/" + third), mai), Map.of("skipped", "SICK", "note", "Đang sốt"), 200);
+
+        // Looked back over: a photo taken off keeps its cow done while the cow has others, and one more joins them.
+        call(write(delete("/work-tasks/" + task + "/evidence-files/" + one), mai), null, 200);
+        assertThat(done(mai, task, first)).isTrue();
+        UUID four = photo(mai, task, 0x606060);
+        call(write(post("/work-tasks/" + task + "/targets/" + first + "/photos"), mai), Map.of("attachmentIds", List.of(four)), 200);
+        // Its only photo taken off, the cow is to do again, and is taken again.
+        call(write(delete("/work-tasks/" + task + "/evidence-files/" + three), mai), null, 200);
+        assertThat(done(mai, task, second)).isFalse();
+        UUID five = photo(mai, task, 0x707070);
+        call(write(post("/work-tasks/" + task + "/targets/" + second + "/photos"), mai), Map.of("attachmentIds", List.of(five)), 200);
+        // A cow skipped takes no photo.
+        call(write(post("/work-tasks/" + task + "/targets/" + third + "/photos"), mai),
+                Map.of("attachmentIds", List.of(photo(mai, task, 0x808080))), 409);
+
+        JsonNode in =call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
+        assertThat(in.at("/review/state").asText()).isEqualTo("SUBMITTED");
+        JsonNode photos = call(as(get("/work-tasks/" + task + "/evidence-files"), a), null, 200);
+        JsonNode label = null, byCow = null;
+        for (JsonNode s : photos) if (s.path("index").asInt() == 0) label = s; else if (s.path("index").asInt() == 2) byCow = s;
+        assertThat(label.path("files")).hasSize(2);
+        assertThat(label.path("cows").size()).isZero();
+        assertThat(byCow.path("files")).hasSize(3);
+        assertThat(byCow.path("cows").path(four.toString()).asText()).isEqualTo(cows.get(0).path("code").asText());
+        assertThat(byCow.path("cows").path(five.toString()).asText()).isEqualTo(cows.get(1).path("code").asText());
+
+        // Accepted: the two cows vaccinated are on record, the skipped one is not.
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 200);
+        assertThat(jdbc.queryForList("select cattle_id::text from vaccinations_given where work_task_id=?::uuid", String.class, task))
+                .containsExactlyInAnyOrder(first, second);
+    }
+
+    @Test
+    void aWaterCheckTakesTheTroughAsFoundAndOnceFilledAndSoDoesOneReportedOnOnesOwn() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        var lot = lotFedFromPlan(a, 2);
+        var water = Map.<String, Object>of("kind", "WATER", "title", "Máng nước", "time", "09:00", "durationMinutes", 15,
+                "fromDay", 1, "toDay", 1, "type", "water");
+        call(write(post("/production-batches/" + lot.id() + "/care-plan/edits"), a),
+                Map.of("fromDay", 2, "toDay", 2, "task", water, "newMethodName", "Vỗ béo · máng"), 200);
+        String task = assign(a, mai, lot.id(), "09:00");
+        // The trough as found (photo, water left or gone), then again once filled: no tick to press.
+        JsonNode spec = call(as(get("/work-task-specs?taskIds=" + task), mai), null, 200).get(0);
+        assertThat(spec.path("evidence").findValuesAsText("kind")).containsExactly("cam", "trough", "cam");
+        assertThat(spec.path("evidence").findValuesAsText("label"))
+                .containsExactly("Ảnh máng trước khi châm", "Máng còn nước hay hết", "Ảnh máng sau khi châm");
+        start(a, task);
+        bind(mai, task, 0, photo(mai, task, 0x2266aa));
+        evidence(mai, task, 1, "EMPTY");
+        call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 400);
+        bind(mai, task, 2, photo(mai, task, 0x2277bb));
+        JsonNode in = call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
+        assertThat(in.at("/review/state").asText()).isEqualTo("ACCEPTED");
+
+        // Reported on one's own: the same two, and the owner always looks at it.
+        JsonNode own = call(write(post("/work-tasks/self-reports"), mai), Map.of("taskType", "water",
+                "title", "Thay nước máng Chuồng A", "doneAt", clock.now().minusMinutes(10).withNano(0).toString(),
+                "durationMinutes", 10, "items", List.of(Map.of("index", 1, "value", "LEFT"))), 201);
+        assertThat(own.path("reviewLevel").asText()).isEqualTo("light");
+        String mine = own.path("workTaskId").asText();
+        bind(mai, mine, 0, photo(mai, mine, 0x3377bb));
+        bind(mai, mine, 2, photo(mai, mine, 0x4488cc));
+        assertThat(call(write(post("/work-tasks/" + mine + "/hand-in"), mai), Map.of(), 200).at("/review/state").asText())
+                .isEqualTo("SUBMITTED");
+    }
+
+    boolean done(Actor who, String task, String cattle) throws Exception {
+        for (JsonNode c : call(as(get("/work-tasks/" + task + "/targets"), who), null, 200))
+            if (c.path("cattleId").asText().equals(cattle)) return !c.path("doneAt").isNull() && !c.path("doneAt").isMissingNode();
+        throw new AssertionError("cow not on the task");
     }
 
     void feed(Actor who, String task, String trough, int bags, int troughColour, int bagsColour) throws Exception {
@@ -360,7 +465,7 @@ class FeedCheckIntegrationTest {
                 jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?", a.farm());
                 for (String t : List.of("work_task_review_events", "work_task_specs", "work_time_slots", "work_time_plan_history", "work_time_plans",
                         "work_execution_rounds", "sync_change_logs", "sync_farm_counters", "notifications", "notification_deliveries", "notification_events", "operations_audit_logs",
-                        "work_tasks", "production_batch_care_plans", "care_templates", "farm_worker_barns", "feed_completeness_confirmations",
+                        "worker_points", "medication_doses", "work_tasks", "production_batch_care_plans", "care_templates", "farm_worker_barns", "feed_completeness_confirmations",
                         "batch_feed_revisions", "cattle_batch_memberships", "expense_records", "daily_feed_logs", "feeding_schedules", "cattle_command_receipts",
                         "cattle_audit_logs", "growth_records", "cattle_movement_records", "cattle_intake_records", "health_records", "cattle",
                         "barns", "production_batches", "feed_types", "farm_subscriptions"))

@@ -11,6 +11,12 @@ export type NewFarm = MultiFarm['schemas']['FarmCreationEnvelope']['data'];
 
 export const getFarm = (id: string) => apiRequest<Farm>(`/farms/${id}`, { farmId: id });
 
+/**
+ * A farm still waiting for its first payment (PENDING_ACTIVATION) refuses the full read (403) but still shows its
+ * setup (name, address, place, status), which is all the billing board and the farm switcher need.
+ */
+export const getFarmSetup = (id: string) => apiRequest<Farm>(`/farms/${id}/setup`, { farmId: id });
+
 /** Public 34-province catalog, cached by the server for a day. */
 export const listProvinces = () => apiRequest<Province[]>('/provinces', { anonymous: true });
 

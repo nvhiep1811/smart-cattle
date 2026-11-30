@@ -43,9 +43,9 @@ export const controlClass =
 export const panelClass =
   'overflow-hidden rounded-2xl shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-line)_75%,transparent),0_12px_32px_-26px_rgba(15,23,42,.35)]';
 
-/** iOS grouped list inside a panel: a white rounded group, rows split by inset hairlines. */
+/** iOS grouped list inside a panel: a white rounded group, rows split by hairlines that run edge to edge. */
 export const groupedListClass =
-  "flex shrink-0 flex-col overflow-hidden rounded-xl bg-surface shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-line)_75%,transparent),0_1px_2px_rgba(0,0,0,.03)] [&>*+*]:relative [&>*+*]:before:absolute [&>*+*]:before:left-4 [&>*+*]:before:right-0 [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-line [&>*+*]:before:content-['']";
+  "flex shrink-0 flex-col overflow-hidden rounded-xl bg-surface shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-line)_75%,transparent),0_1px_2px_rgba(0,0,0,.03)] [&>*+*]:relative [&>*+*]:before:absolute [&>*+*]:before:left-0 [&>*+*]:before:right-0 [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-line [&>*+*]:before:content-['']";
 
 // iOS 26 glass on a brand band: translucent white, a hairline rim and a top highlight.
 const GLASS =

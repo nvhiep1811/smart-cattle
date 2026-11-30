@@ -87,7 +87,7 @@ export function BlockedSheet({
           onChangeText={setNote}
           multiline
           maxLength={500}
-          placeholder="Ghi thêm cho chủ trại (không bắt buộc)"
+          placeholder="Nhập ghi chú"
           placeholderTextColor={colors.faint}
           maxFontSizeMultiplier={MAX_SCALE}
           style={{

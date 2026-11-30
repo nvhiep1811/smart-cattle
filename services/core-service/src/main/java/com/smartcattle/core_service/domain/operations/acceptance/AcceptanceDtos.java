@@ -85,6 +85,15 @@ public final class AcceptanceDtos {
     /** One hand-in or decision, oldest first; HAND_IN keeps the evidence as it was handed in. */
     public record ReviewEvent(String event, UUID actorId, String note, List<Submitted> submitted, Instant at) {}
 
+    /** A hand-in or decision as stored, with who made it by name (null for the system's own acceptance). */
+    public record HistoryRow(String event, String actorName, String note, List<Submitted> submitted, Instant at) {}
+
+    /**
+     * One line of a task's history as the people on it read it: the event, which hand-in it belongs to (the first, the
+     * second…), who and when, their words, and for a hand-in what was handed in then.
+     */
+    public record HistoryEntry(String event, int attempt, String actorName, String note, List<Submitted> submitted, Instant at) {}
+
     /** A task in the owner's review queue: the work, who did it, its spec and its review history. */
     public record ReviewItem(UUID workTaskId, String title, UUID assignedMembershipId, String assigneeName,
             LocalDateTime scheduledAt, LocalDateTime dueAt, LocalDateTime startedAt, String status, Spec spec,

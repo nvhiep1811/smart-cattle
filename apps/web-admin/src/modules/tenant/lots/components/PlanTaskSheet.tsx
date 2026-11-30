@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import React, { useState } from 'react';
-import { CalendarDays, Check, ChevronDown, Layers, Minus, Plus, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Clock, Layers, Minus, Plus, X } from 'lucide-react';
 import type { Evidence, EvidenceKind } from '@/api/tenant/taskAcceptance';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -100,36 +100,131 @@ export const Stepper: React.FC<{
   );
 };
 
-/** A time of day, 15 minutes a notch, with how long it takes. */
+/** Parse "23:35", "2335", "23h35", "23.35", "9:5", "9" → minutes since midnight (0..1439). */
+const parseClockMinutes = (text: string): number | null => {
+  const s = text.trim().toLowerCase().replace(/\s+/g, '');
+  const m =
+    s.match(/^(\d{1,2})[:h.](\d{1,2})$/) ?? s.match(/^(\d{1,2})(\d{2})$/) ?? s.match(/^(\d{1,2})$/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2] ?? 0);
+  return h < 24 && min < 60 ? h * 60 + min : null;
+};
+
+const formatClockMinutes = (m: number) => {
+  const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(m)));
+  return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`;
+};
+
+/**
+ * 24-hour clock input that lets the user freely type HH:MM / HHMM (e.g. "23:35" or "2335") without mid-keystroke
+ * clamping or browser AM/PM quirks; Up/Down nudges by 5 minutes (Shift: 15 minutes).
+ */
+export const ClockInput: React.FC<{
+  value: string;
+  label: string;
+  min?: string;
+  max?: string;
+  className?: string;
+  onChange: (hhmmValue: string) => void;
+}> = ({ value, label, min, max, className, onChange }) => {
+  const [draft, setDraft] = useState<string | null>(null);
+  const minMin = min ? (parseClockMinutes(min) ?? 0) : 0;
+  const maxMin = max ? (parseClockMinutes(max) ?? 23 * 60 + 59) : 23 * 60 + 59;
+
+  const clamp = (m: number) => Math.max(minMin, Math.min(maxMin, m));
+
+  const commit = (raw: string) => {
+    const parsed = parseClockMinutes(raw);
+    if (parsed != null) {
+      onChange(formatClockMinutes(clamp(parsed)));
+    }
+    setDraft(null);
+  };
+
+  return (
+    <label
+      className={`inline-flex w-[120px] shrink-0 items-center gap-1.5 px-3 focus-within:shadow-[inset_0_0_0_2px_var(--color-brand)] ${field} ${className ?? ''}`}
+    >
+      <input
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={5}
+        placeholder="00:00"
+        value={draft ?? value}
+        onFocus={(e) => {
+          setDraft(value);
+          e.currentTarget.select();
+        }}
+        onChange={(e) => {
+          const next = e.target.value.replace(/[^\d:hH.]/g, '').slice(0, 5);
+          setDraft(next);
+          // Sync live only when a complete 2-digit minute is entered and valid, never overwriting draft mid-typing.
+          if (/^\d{1,2}[:hH.]\d{2}$/.test(next) || /^\d{4}$/.test(next)) {
+            const parsed = parseClockMinutes(next);
+            if (parsed != null && parsed >= minMin && parsed <= maxMin) {
+              onChange(formatClockMinutes(parsed));
+            }
+          }
+        }}
+        onBlur={(e) => commit(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            commit(e.currentTarget.value);
+            return;
+          }
+          if (e.key === 'Escape') {
+            setDraft(null);
+            return;
+          }
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            const base = parseClockMinutes(draft ?? value) ?? minMin;
+            const delta = (e.shiftKey ? 15 : 5) * (e.key === 'ArrowUp' ? 1 : -1);
+            const next = formatClockMinutes(clamp(base + delta));
+            setDraft(next);
+            onChange(next);
+          }
+        }}
+        aria-label={label}
+        className="w-full min-w-0 border-0 bg-transparent text-[15px] font-bold text-ink outline-none tabular-nums"
+      />
+      <Clock aria-hidden className="h-4 w-4 shrink-0 text-ink-muted" />
+    </label>
+  );
+};
+
+/** A time of day with how long it takes. */
 export const TimeAndMinutes: React.FC<{
   time: string;
   minutes: number;
   label: string;
+  min?: string;
+  max?: string;
+  /** The length is set by the work itself (a case's culling): shown, not picked. */
+  fixed?: boolean;
   onTime: (time: string) => void;
   onMinutes: (minutes: number) => void;
-}> = ({ time, minutes, label, onTime, onMinutes }) => {
+}> = ({ time, minutes, label, min, max, fixed, onTime, onMinutes }) => {
   const { t } = useLingui();
   return (
     <>
-      <label className={`inline-flex w-[120px] shrink-0 items-center px-3 ${field}`}>
-        <input
-          type="time"
-          step={900}
-          value={time}
-          onChange={(e) => e.target.value && onTime(e.target.value)}
-          aria-label={label}
-          className="w-full border-0 bg-transparent text-[15px] font-bold text-ink outline-none tabular-nums"
+      <ClockInput value={time} label={label} min={min} max={max} onChange={onTime} />
+      {fixed ? (
+        <span className="shrink-0 text-[15px] text-ink-muted tabular-nums">{t`${minutes} phút`}</span>
+      ) : (
+        <Select
+          value={String(minutes)}
+          onChange={(v) => onMinutes(Number(v))}
+          aria-label={t`Thời lượng ${label.toLowerCase()}`}
+          className="w-[120px] shrink-0"
+          options={[...new Set([...MINUTES, minutes])]
+            .sort((a, b) => a - b)
+            .map((m) => ({ value: String(m), label: t`${m} phút` }))}
         />
-      </label>
-      <Select
-        value={String(minutes)}
-        onChange={(v) => onMinutes(Number(v))}
-        aria-label={t`Thời lượng ${label.toLowerCase()}`}
-        className="w-[120px] shrink-0"
-        options={[...new Set([...MINUTES, minutes])]
-          .sort((a, b) => a - b)
-          .map((m) => ({ value: String(m), label: t`${m} phút` }))}
-      />
+      )}
     </>
   );
 };
@@ -199,6 +294,7 @@ export const StepsEditor: React.FC<{
             }
             maxLength={80}
             aria-label={t`Bước ${i + 1}`}
+            placeholder={t`Nhập tên bước`}
             className={`${field} min-w-0 px-3`}
           />
           <button
@@ -596,6 +692,7 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
               onChange={(e) => setTitle(e.target.value)}
               maxLength={120}
               aria-label={t`Tên việc`}
+              placeholder={t`Nhập tên việc`}
               className={`${field} w-full px-3`}
             />
           </Row>
@@ -618,7 +715,7 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
                 onChange={setFeedId}
                 aria-label={t`Cám`}
                 className="w-full"
-                placeholder={t`Chọn cám tính theo bao`}
+                placeholder={t`Chọn cám`}
                 options={feeds.map((f) => ({ value: f.itemId, label: f.name }))}
               />
             </Row>

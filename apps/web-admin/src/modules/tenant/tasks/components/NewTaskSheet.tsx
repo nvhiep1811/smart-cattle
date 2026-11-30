@@ -1,6 +1,8 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { CaseSummary } from '@/api/tenant/healthCases';
+import { useDecideHealthCase, useGiveCaseCull } from '@/hooks/queries/tenant/useHealthCases';
 import {
   CalendarDays,
   Check,
@@ -25,13 +27,19 @@ import { useBarnHerd, useBarnOverview } from '@/hooks/queries/tenant/useBarns';
 import { useCareTemplates } from '@/hooks/queries/tenant/useCareTemplates';
 import { useEarTags } from '@/hooks/queries/tenant/useEarTags';
 import { useRunningLots } from '@/hooks/queries/tenant/useIntake';
-import { useCreateDayTask, useGiveIntake, useTaskTypes } from '@/hooks/queries/tenant/useTaskPlan';
+import {
+  useCreateDayTask,
+  useGiveIntake,
+  useRunningLotKeepers,
+  useTaskTypes,
+} from '@/hooks/queries/tenant/useTaskPlan';
 import { useInventory } from '@/hooks/queries/tenant/useInventory';
 import { useMedicationDays } from '@/hooks/queries/tenant/useMedications';
 import { Select } from '@/components/ui/Select';
 import { DAY_END, clashOf, clock, freeOf, linePct, windowOf, type Person } from '../dayModel';
 import { DAY_PLAN_TYPES, PLAN_TYPES } from '@/modules/tenant/lots/careCalendar';
 import {
+  ClockInput,
   EvidenceList,
   IntakeMenuItem,
   Row,
@@ -95,7 +103,7 @@ const parseClock = (text: string): number | null => {
   return h < 24 && min < 60 ? h * 60 + min : null;
 };
 
-const LAST = 23 * 60 + 45;
+const LAST = 23 * 60 + 59;
 
 const errorText = (e: unknown) => {
   if (!(e instanceof ApiError)) return t`Không giao được. Kiểm tra kết nối rồi thử lại.`;
@@ -197,6 +205,12 @@ export const NewTaskSheet: React.FC<{
   type?: string;
   /** A lot's care picked as the type: written into the lot's plan instead (DayPlanSheet). */
   onLotWork?: (type: string) => void;
+  /**
+   * Tiêu huỷ from a case of Sổ bệnh (opened with type "cull" and the case's cow): the same sheet, with what the server
+   * sets for a culling locked (type, cow, name, 60 minutes, deadline). Saving closes the case as culled for the
+   * reason picked (none: closed already) and hands the culling out.
+   */
+  cull?: { item: CaseSummary; reason: string | null; onDone?: (now: CaseSummary) => void };
   onClose: () => void;
   onDone?: (text: string) => void;
 }> = ({
@@ -208,6 +222,7 @@ export const NewTaskSheet: React.FC<{
   cattleIds,
   type: type0,
   onLotWork,
+  cull,
   onClose,
   onDone,
 }) => {
@@ -216,8 +231,14 @@ export const NewTaskSheet: React.FC<{
   const overview = useBarnOverview().data;
   const barns = overview?.barns ?? [];
   const herd = useBarnHerd().data?.cattle;
+  // Who keeps each running lot (one worker, one lot): a cow's keepers are its lot's, wherever it stands.
+  const keeping = useRunningLotKeepers().data;
   const create = useCreateDayTask();
   const give = useGiveIntake();
+  const decide = useDecideHealthCase();
+  const giveCull = useGiveCaseCull();
+  // A retry after the case closed but the hand-out failed only hands out.
+  const [decided, setDecided] = useState(cull?.reason == null);
   const freeTags = useEarTags('FREE').data?.items;
   const allTags = useEarTags().data?.items;
   const methods = useCareTemplates('LOT').data;
@@ -231,15 +252,19 @@ export const NewTaskSheet: React.FC<{
   const { ref: refBreed, close: closeBreed, onToggle: toggleBreed } = useDetailsDismiss();
   const { ref: refMethod, close: closeMethod, onToggle: toggleMethod } = useDetailsDismiss();
   const { ref: refPen, close: closePen, onToggle: togglePen } = useDetailsDismiss();
+  const { ref: refMorePen, close: closeMorePen, onToggle: toggleMorePen } = useDetailsDismiss();
   const { ref: refTags, onToggle: toggleTags } = useDetailsDismiss();
 
-  // Today's work starts from now on (the next quarter hour), never at an hour already gone.
-  const earliest = nowMin != null ? Math.min(Math.ceil(nowMin / STEP) * STEP, LAST - STEP) : 0;
-  const first = Math.max(
-    earliest,
-    startAt != null
-      ? Math.ceil(startAt / STEP) * STEP
-      : Math.ceil(Math.max(nowMin ?? 7 * 60, 6 * 60) / STEP) * STEP,
+  // Today's work starts from now on, never at a minute already gone; initial suggestion rounds to the next 15-min notch.
+  const earliest = nowMin != null ? Math.min(nowMin, LAST - 1) : 0;
+  const first = Math.min(
+    LAST - 1,
+    Math.max(
+      earliest,
+      startAt != null
+        ? Math.ceil(startAt / STEP) * STEP
+        : Math.ceil(Math.max(nowMin ?? 7 * 60, 6 * 60) / STEP) * STEP,
+    ),
   );
 
   // Opened from "Giao việc mới" the sheet goes on from its draft; opened for a cow, a person or a free time it starts
@@ -263,7 +288,7 @@ export const NewTaskSheet: React.FC<{
   // A start already gone falls back to the next free quarter hour, like a fresh sheet.
   const timeGone = !!s0 && s0.start < earliest;
   const [type, setType] = useState(
-    type0 ?? s0?.type ?? (cattleIds?.length ? 'readings' : 'repair'),
+    type0 ?? s0?.type ?? (cattleIds?.length ? 'readings' : 'other'),
   );
   const [cows, setCows] = useState<string[]>(s0?.cows ?? cattleIds ?? []);
   const [cowQuery, setCowQuery] = useState('');
@@ -279,6 +304,8 @@ export const NewTaskSheet: React.FC<{
   const [ownText, setOwnText] = useState(s0?.ownText ?? '');
   const [restFromStock, setRestFromStock] = useState(s0?.restFromStock ?? false);
   const [intakeBarn, setIntakeBarn] = useState(s0?.intakeBarn ?? '');
+  // A small barn: more empty barns for the same intake (one lot), filled after the first in this order.
+  const [moreBarns, setMoreBarns] = useState<string[]>([]);
   const [age, setAge] = useState(s0?.age ?? '');
   const [source, setSource] = useState(s0?.source ?? '');
   const [price, setPrice] = useState(s0?.price ?? '');
@@ -289,7 +316,11 @@ export const NewTaskSheet: React.FC<{
   const [barnId, setBarnId] = useState(s0?.barnId ?? '');
   const [who, setWho] = useState(s0?.who ?? workerId ?? '');
   const [start, setStart] = useState(s0 && !timeGone ? s0.start : Math.min(first, 23 * 60));
-  const [end, setEnd] = useState(s0 && !timeGone ? s0.end : Math.min(first + 60, 23 * 60 + 45));
+  const [endPicked, setEnd] = useState(
+    s0 && !timeGone ? s0.end : Math.min(first + 60, 23 * 60 + 45),
+  );
+  // A case's culling takes 60 minutes from its start and is due at its end, as the server plans it.
+  const end = cull ? start + 60 : endPicked;
   const [due, setDue] = useState<number | null>(s0 && !timeGone ? s0.due : null);
   const [medicineId, setMedicineId] = useState(s0?.medicineId ?? '');
   const [dose, setDose] = useState(s0?.dose ?? 1);
@@ -336,7 +367,7 @@ export const NewTaskSheet: React.FC<{
   };
   const [blank] = useState<TaskDraft>(() => ({
     date,
-    type: cattleIds?.length ? 'readings' : 'repair',
+    type: cattleIds?.length ? 'readings' : 'other',
     cows: cattleIds ?? [],
     toBarnId: '',
     breed: '',
@@ -425,6 +456,7 @@ export const NewTaskSheet: React.FC<{
       const gone = (id: string) => id !== '' && !ids.has(id);
       if (!gone(s0.intakeBarn) && !gone(s0.barnId) && !gone(s0.toBarnId)) return null;
       if (gone(s0.intakeBarn)) setIntakeBarn('');
+      setMoreBarns([]);
       if (gone(s0.barnId)) setBarnId('');
       if (gone(s0.toBarnId)) setToBarnId('');
       return t`Có chuồng trong nháp không còn, chọn lại chuồng.`;
@@ -457,6 +489,7 @@ export const NewTaskSheet: React.FC<{
     setOwnText('');
     setRestFromStock(false);
     setIntakeBarn('');
+    setMoreBarns([]);
     setAge('');
     setSource('');
     setPrice('');
@@ -486,12 +519,12 @@ export const NewTaskSheet: React.FC<{
   const choices = isIntake ? (['verify'] as ReviewLevel[]) : reviewChoices(type, def?.reviewLevel);
   const items = evidence ?? def?.evidence ?? [];
   const person = people.find((p) => p.id === who);
-  const deadline = Math.max(due ?? DAY_END, end);
+  const deadline = cull ? end : Math.max(due ?? DAY_END, end);
   const clash = person ? clashOf(person, start, end) : undefined;
   const win = windowOf(nowMin);
   const barn = barns.find((b) => b.id === barnId);
 
-  const forCows = COW_TYPES.has(type);
+  const forCows = COW_TYPES.has(type) || !!cull;
   const isMove = type === 'move';
   const cattleById = useMemo(() => new Map((herd ?? []).map((c) => [c.id, c])), [herd]);
   const picked = forCows
@@ -504,9 +537,13 @@ export const NewTaskSheet: React.FC<{
   const fromIds = [...new Set(picked.map((c) => c.barnId).filter((id): id is string => !!id))];
   const fromNames = fromIds.map((id) => barnName(id) ?? '—');
   const toBarn = barns.find((b) => b.id === toBarnId);
-  const keepersOf = (id: string | null | undefined) =>
-    id ? people.filter((p) => p.barnIds?.includes(id)) : [];
-  const isKeeper = (p: Person) => fromIds.some((id) => p.barnIds?.includes(id));
+  const keepersOf = (lot: string | null | undefined) =>
+    lot
+      ? people.filter((p) => keeping?.some((k) => k.productionBatchId === lot && k.membershipId === p.id))
+      : [];
+  const pickedLots = new Set(picked.map((c) => c.productionBatchId).filter(Boolean));
+  const isKeeper = (p: Person) =>
+    !!keeping?.some((k) => k.membershipId === p.id && pickedLots.has(k.productionBatchId));
   const ordered = [...people].sort((a, b) => Number(isKeeper(b)) - Number(isKeeper(a)));
   const findable = useMemo(() => {
     const q = cowQuery.trim().toLocaleLowerCase('vi');
@@ -645,20 +682,32 @@ export const NewTaskSheet: React.FC<{
     Math.max(0, b.capacity - b.occupancy);
   const lotBarns = lotBarnsOf(barns);
   const taken = (b: (typeof barns)[number]) => barnTaken(b, lots);
+  // Every empty barn can start the intake: a small one takes more empty barns after it (a barn holds one lot).
   const penGroups = [
     {
       key: 'empty',
       title: t`Chuồng trống`,
-      rows: lotBarns.filter((b) => !taken(b) && roomOf(b) >= need),
+      rows: lotBarns.filter((b) => !taken(b) && roomOf(b) > 0),
     },
     { key: 'lot', title: t`Đang có lô`, rows: lotBarns.filter(taken) },
-    {
-      key: 'full',
-      title: t`Không đủ chỗ`,
-      rows: lotBarns.filter((b) => !taken(b) && roomOf(b) < need),
-    },
   ].filter((g) => g.rows.length > 0);
   const pen = lotBarns.find((b) => b.id === intakeBarn);
+  // The barns the cows fill in turn, and how many go into each; barns not needed any more drop off.
+  const penPlan = (() => {
+    const out: { barn: (typeof lotBarns)[number]; cows: number }[] = [];
+    let left = need;
+    for (const id of pen ? [pen.id, ...moreBarns] : []) {
+      const b = lotBarns.find((x) => x.id === id);
+      if (!b || taken(b) || left <= 0) continue;
+      const cows = Math.min(left, roomOf(b));
+      if (cows > 0) out.push({ barn: b, cows });
+      left -= cows;
+    }
+    return { rows: out, short: Math.max(0, left) };
+  })();
+  const spareBarns = lotBarns.filter(
+    (b) => !taken(b) && roomOf(b) > 0 && b.id !== intakeBarn && !moreBarns.includes(b.id),
+  );
   const newLotName = `${breed.trim() || t`Lô`} · ${date.slice(8, 10)}/${date.slice(5, 7)}`;
   const ageMonths = age === '' ? null : Number(age);
   const ageOk = ageMonths != null && ageMonths >= 0 && ageMonths <= 240;
@@ -686,8 +735,8 @@ export const NewTaskSheet: React.FC<{
       ageOk &&
       !!pen &&
       !taken(pen) &&
-      roomOf(pen) >= need);
-  const busy = create.isPending || give.isPending;
+      penPlan.short === 0);
+  const busy = create.isPending || give.isPending || decide.isPending || giveCull.isPending;
   const canSave =
     !!who &&
     end > start &&
@@ -700,6 +749,34 @@ export const NewTaskSheet: React.FC<{
     !busy;
   const submit = async () => {
     if (!canSave) return;
+    if (cull) {
+      try {
+        if (!decided) {
+          await decide.mutateAsync({
+            id: cull.item.id,
+            body: {
+              action: 'CULL',
+              note: cull.reason,
+              diagnosis: null,
+              expectedVersion: cull.item.version,
+            },
+          });
+          setDecided(true);
+        }
+        const detail = await giveCull.mutateAsync({
+          id: cull.item.id,
+          body: { at: local(date, start), membershipId: who },
+        });
+        cull.onDone?.(detail.summary);
+        onDone?.(
+          t`Đã giao tiêu huỷ ${cull.item.cattleCode} cho ${person?.short ?? ''} lúc ${clock(start)}.`,
+        );
+        document.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+      } catch {
+        // Shown above the button from decide.error / giveCull.error.
+      }
+      return;
+    }
     if (isIntake) {
       try {
         await give.mutateAsync({
@@ -710,6 +787,7 @@ export const NewTaskSheet: React.FC<{
           ownTagCodes: tagMode === 'OWN' ? ownList : [],
           ownTagsUnknown: tagMode === 'OWN' && !restFromStock ? ownRest : 0,
           barnId: intakeBarn,
+          moreBarnIds: penPlan.rows.slice(1).map((r) => r.barn.id),
           source: source.trim() || null,
           pricePerHead: Number(price),
           scheduledAt: local(date, start),
@@ -794,7 +872,7 @@ export const NewTaskSheet: React.FC<{
       }
       footer={
         <div className="flex w-full flex-col gap-2">
-          {(create.error ?? give.error) != null && (
+          {(create.error ?? give.error ?? decide.error ?? giveCull.error) != null && (
             <p role="alert" className="m-0 text-[13px] font-semibold text-danger">
               {give.error instanceof ApiError &&
               give.error.status === 409 &&
@@ -802,7 +880,7 @@ export const NewTaskSheet: React.FC<{
                 ? tagMode === 'OWN'
                   ? t`Có số thẻ trại đã có, hoặc phiếu nhập khác đang mang số đó. Kiểm tra lại số thẻ.`
                   : t`Có thẻ tai vừa được dùng hoặc giữ cho phiếu khác. Chọn lại thẻ.`
-                : errorText(create.error ?? give.error)}
+                : errorText(create.error ?? give.error ?? decide.error ?? giveCull.error)}
             </p>
           )}
           <div className="flex w-full items-center gap-2.5">
@@ -880,78 +958,99 @@ export const NewTaskSheet: React.FC<{
         )}
 
         <div className={group}>
-          <details ref={refType} onToggle={toggleType} className="relative">
-            <summary className={`${summaryReset} ${rowGrid}`}>
+          {cull ? (
+            // A case's culling: the type is fixed.
+            <div className={rowGrid}>
               <span className={rowLabel}>
                 <Trans>Loại việc</Trans>
               </span>
-              <span className={`${box} gap-2.5`}>
+              <span className={`${box} gap-2.5 bg-surface-sunken`}>
                 <TypeIcon className="h-4 w-4 shrink-0" style={{ color: look.color }} aria-hidden />
                 <strong className="min-w-0 flex-1 truncate text-[15px] text-ink">
                   {look.name}
                 </strong>
-                <span className="shrink-0 text-[13px] text-ink-muted">
-                  {SUBJECT[def?.subject ?? 'site']}
-                </span>
-                <ChevronDown className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden />
+                <span className="shrink-0 text-[13px] text-ink-muted">{SUBJECT.cow}</span>
+                <Lock className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden />
               </span>
-            </summary>
-            <div
-              role="menu"
-              aria-label={t`Loại việc`}
-              className={`${menuPanelClass} left-[128px] right-0 max-h-[380px] overflow-y-auto`}
-            >
-              {sections.map((g) => (
-                <React.Fragment key={g.key}>
-                  <span className="px-3 pb-1 pt-2 text-[11.5px] font-bold uppercase tracking-[.07em] text-ink-muted">
-                    {g.name}
-                  </span>
-                  {intakeHere && g.key === 'cow' && (
-                    <IntakeMenuItem
-                      freeBarns={freeBarns}
-                      checked={isIntake}
-                      onPick={() => {
-                        closeType();
-                        pickType('intake');
-                      }}
-                    />
-                  )}
-                  {intakeHere && g.key === 'cow' && (
-                    <SaleMenuItem
-                      onPick={() => {
-                        closeType();
-                        onLotWork?.('sell');
-                      }}
-                    />
-                  )}
-                  {g.types.map((k) => {
-                    const Icon = TYPE_ICON[k] ?? TYPE_ICON.other;
-                    return (
-                      <button
-                        key={k}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={k === type}
-                        onClick={() => {
-                          closeType();
-                          pickType(k);
-                        }}
-                        className={`${menuItemClass} ${k === type ? 'bg-[color-mix(in_srgb,var(--color-brand)_8%,transparent)] text-brand-ink' : 'bg-transparent text-ink'}`}
-                      >
-                        <Icon
-                          className="h-4 w-4 shrink-0"
-                          style={{ color: typeLook(catalog, k).color }}
-                          aria-hidden
-                        />
-                        <span className="flex-1 truncate">{typeLook(catalog, k).name}</span>
-                        {k === type && <Check className="h-4 w-4" aria-hidden />}
-                      </button>
-                    );
-                  })}
-                </React.Fragment>
-              ))}
             </div>
-          </details>
+          ) : (
+            <details ref={refType} onToggle={toggleType} className="relative">
+              <summary className={`${summaryReset} ${rowGrid}`}>
+                <span className={rowLabel}>
+                  <Trans>Loại việc</Trans>
+                </span>
+                <span className={`${box} gap-2.5`}>
+                  <TypeIcon
+                    className="h-4 w-4 shrink-0"
+                    style={{ color: look.color }}
+                    aria-hidden
+                  />
+                  <strong className="min-w-0 flex-1 truncate text-[15px] text-ink">
+                    {look.name}
+                  </strong>
+                  <span className="shrink-0 text-[13px] text-ink-muted">
+                    {SUBJECT[def?.subject ?? 'site']}
+                  </span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden />
+                </span>
+              </summary>
+              <div
+                role="menu"
+                aria-label={t`Loại việc`}
+                className={`${menuPanelClass} left-[128px] right-0 max-h-[380px] overflow-y-auto`}
+              >
+                {sections.map((g) => (
+                  <React.Fragment key={g.key}>
+                    <span className="px-3 pb-1 pt-2 text-[11.5px] font-bold uppercase tracking-[.07em] text-ink-muted">
+                      {g.name}
+                    </span>
+                    {intakeHere && g.key === 'cow' && (
+                      <IntakeMenuItem
+                        freeBarns={freeBarns}
+                        checked={isIntake}
+                        onPick={() => {
+                          closeType();
+                          pickType('intake');
+                        }}
+                      />
+                    )}
+                    {intakeHere && g.key === 'cow' && (
+                      <SaleMenuItem
+                        onPick={() => {
+                          closeType();
+                          onLotWork?.('sell');
+                        }}
+                      />
+                    )}
+                    {g.types.map((k) => {
+                      const Icon = TYPE_ICON[k] ?? TYPE_ICON.other;
+                      return (
+                        <button
+                          key={k}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={k === type}
+                          onClick={() => {
+                            closeType();
+                            pickType(k);
+                          }}
+                          className={`${menuItemClass} ${k === type ? 'bg-[color-mix(in_srgb,var(--color-brand)_8%,transparent)] text-brand-ink' : 'bg-transparent text-ink'}`}
+                        >
+                          <Icon
+                            className="h-4 w-4 shrink-0"
+                            style={{ color: typeLook(catalog, k).color }}
+                            aria-hidden
+                          />
+                          <span className="flex-1 truncate">{typeLook(catalog, k).name}</span>
+                          {k === type && <Check className="h-4 w-4" aria-hidden />}
+                        </button>
+                      );
+                    })}
+                  </React.Fragment>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
 
         <div className={group}>
@@ -964,26 +1063,40 @@ export const NewTaskSheet: React.FC<{
               maxLength={200}
               onChange={(e) => setTitle(e.target.value)}
               // An intake is named by the server from what comes in ("Nhập 10 bò Brahman lai").
-              placeholder={isIntake ? `${t`Nhập`} ${head} ${t`bò`} ${breed.trim()}`.trim() : name}
-              readOnly={isIntake}
+              placeholder={
+                cull
+                  ? t`Tiêu huỷ ${cull.item.cattleCode}`
+                  : isIntake
+                    ? `${t`Nhập`} ${head} ${t`bò`} ${breed.trim()}`.trim()
+                    : name
+              }
+              readOnly={isIntake || !!cull}
               aria-label={t`Tên việc`}
               className={`${box} font-semibold outline-none placeholder:font-normal placeholder:text-ink-placeholder read-only:bg-surface-sunken`}
             />
           </label>
-          <label className="grid grid-cols-[112px_1fr] items-start gap-4">
-            <span className={`${rowLabel} leading-10`}>
-              <Trans>Ghi chú</Trans>
-            </span>
-            <textarea
-              value={note}
-              maxLength={1500}
-              rows={3}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={t`Ghi chú cho người làm: làm gì, ở đâu, cần mang gì…`}
-              aria-label={t`Ghi chú`}
-              className="resize-none rounded-lg border-0 bg-surface px-3 py-2.5 text-[15px] text-ink shadow-[inset_0_0_0_1px_var(--color-line-strong)] outline-none placeholder:text-ink-placeholder focus-visible:shadow-[inset_0_0_0_2px_var(--color-brand)]"
-            />
-          </label>
+          {cull ? (
+            cull.reason && (
+              <Row label={t`Lý do`}>
+                <span className="truncate text-[15px] text-ink">{cull.reason}</span>
+              </Row>
+            )
+          ) : (
+            <label className="grid grid-cols-[112px_1fr] items-start gap-4">
+              <span className={`${rowLabel} leading-10`}>
+                <Trans>Ghi chú</Trans>
+              </span>
+              <textarea
+                value={note}
+                maxLength={1500}
+                rows={3}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t`Nhập ghi chú`}
+                aria-label={t`Ghi chú`}
+                className="resize-none rounded-lg border-0 bg-surface px-3 py-2.5 text-[15px] text-ink shadow-[inset_0_0_0_1px_var(--color-line-strong)] outline-none placeholder:text-ink-placeholder focus-visible:shadow-[inset_0_0_0_2px_var(--color-brand)]"
+              />
+            </label>
+          )}
           {forCows && (
             <section className="grid grid-cols-[112px_1fr] items-start gap-4">
               <span className="flex flex-col pt-2.5 text-[14px] text-ink-muted">
@@ -992,7 +1105,7 @@ export const NewTaskSheet: React.FC<{
               </span>
               <div className={listBox}>
                 {picked.map((c) => {
-                  const keepers = keepersOf(c.barnId);
+                  const keepers = keepersOf(c.productionBatchId);
                   const names = keepers.map((k) => k.short).join(', ');
                   return (
                     <div key={c.id} className="flex items-center gap-3 px-3 py-2">
@@ -1011,71 +1124,77 @@ export const NewTaskSheet: React.FC<{
                           {names ? t`Phụ trách: ${names}` : t`Chưa có người phụ trách`}
                         </span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setCows((list) => list.filter((id) => id !== c.id))}
-                        aria-label={t`Bỏ ${c.code}`}
-                        className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-ink-muted hover:text-[#d70015]"
-                      >
-                        <X className="h-4 w-4" aria-hidden />
-                      </button>
+                      {!cull && (
+                        <button
+                          type="button"
+                          onClick={() => setCows((list) => list.filter((id) => id !== c.id))}
+                          aria-label={t`Bỏ ${c.code}`}
+                          className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-ink-muted hover:text-[#d70015]"
+                        >
+                          <X className="h-4 w-4" aria-hidden />
+                        </button>
+                      )}
                     </div>
                   );
                 })}
-                <details ref={refCow} onToggle={toggleCow} className="relative">
-                  <summary
-                    className={`${summaryReset} flex items-center gap-3 rounded-b-lg px-3 py-2.5 text-[15px] font-semibold text-brand-ink hover:bg-surface-sunken`}
-                  >
-                    <Plus className="h-4 w-4" aria-hidden />
-                    {picked.length ? t`Thêm con` : t`Chọn con`}
-                  </summary>
-                  <div
-                    role="menu"
-                    aria-label={t`Chọn con`}
-                    className={`${menuPanelClass} left-0 right-0 max-h-[340px] overflow-y-auto`}
-                  >
-                    {wholeBarns.map((b) => {
-                      const n = b.ids.length;
-                      const barnLabel = b.name;
-                      return (
+                {!cull && (
+                  <details ref={refCow} onToggle={toggleCow} className="relative">
+                    <summary
+                      className={`${summaryReset} flex items-center gap-3 rounded-b-lg px-3 py-2.5 text-[15px] font-semibold text-brand-ink hover:bg-surface-sunken`}
+                    >
+                      <Plus className="h-4 w-4" aria-hidden />
+                      {picked.length ? t`Thêm con` : t`Chọn con`}
+                    </summary>
+                    <div
+                      role="menu"
+                      aria-label={t`Chọn con`}
+                      className={`${menuPanelClass} left-0 right-0 max-h-[340px] overflow-y-auto`}
+                    >
+                      {wholeBarns.map((b) => {
+                        const n = b.ids.length;
+                        const barnLabel = b.name;
+                        return (
+                          <button
+                            key={b.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => setCows((list) => [...list, ...b.ids])}
+                            className={`${menuItemClass} bg-transparent text-brand-ink`}
+                          >
+                            <span className="flex-1 truncate font-semibold">{t`Cả ${barnLabel}`}</span>
+                            <span className="text-xs text-ink-muted tabular-nums">{t`${n} con`}</span>
+                          </button>
+                        );
+                      })}
+                      <input
+                        value={cowQuery}
+                        onChange={(e) => setCowQuery(e.target.value)}
+                        placeholder={t`Tìm mã tai`}
+                        aria-label={t`Tìm mã tai`}
+                        className="mx-1 mb-1 h-9 rounded-lg border-0 bg-surface-sunken px-3 text-[14px] text-ink outline-none placeholder:text-ink-placeholder"
+                      />
+                      {findable.map((c) => (
                         <button
-                          key={b.id}
+                          key={c.id}
                           type="button"
                           role="menuitem"
-                          onClick={() => setCows((list) => [...list, ...b.ids])}
-                          className={`${menuItemClass} bg-transparent text-brand-ink`}
+                          onClick={() => setCows((list) => [...list, c.id])}
+                          className={`${menuItemClass} bg-transparent text-ink`}
                         >
-                          <span className="flex-1 truncate font-semibold">{t`Cả ${barnLabel}`}</span>
-                          <span className="text-xs text-ink-muted tabular-nums">{t`${n} con`}</span>
+                          <span className="flex-1 truncate font-semibold tabular-nums">
+                            {c.code}
+                          </span>
+                          <span className="truncate text-xs text-ink-muted">
+                            {barnName(c.barnId) ?? '—'}
+                          </span>
                         </button>
-                      );
-                    })}
-                    <input
-                      value={cowQuery}
-                      onChange={(e) => setCowQuery(e.target.value)}
-                      placeholder={t`Tìm mã tai`}
-                      aria-label={t`Tìm mã tai`}
-                      className="mx-1 mb-1 h-9 rounded-lg border-0 bg-surface-sunken px-3 text-[14px] text-ink outline-none placeholder:text-ink-placeholder"
-                    />
-                    {findable.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => setCows((list) => [...list, c.id])}
-                        className={`${menuItemClass} bg-transparent text-ink`}
-                      >
-                        <span className="flex-1 truncate font-semibold tabular-nums">{c.code}</span>
-                        <span className="truncate text-xs text-ink-muted">
-                          {barnName(c.barnId) ?? '—'}
-                        </span>
-                      </button>
-                    ))}
-                    {findable.length === 0 && (
-                      <span className="px-3 py-2 text-[13px] text-ink-muted">{t`Không thấy con nào`}</span>
-                    )}
-                  </div>
-                </details>
+                      ))}
+                      {findable.length === 0 && (
+                        <span className="px-3 py-2 text-[13px] text-ink-muted">{t`Không thấy con nào`}</span>
+                      )}
+                    </div>
+                  </details>
+                )}
               </div>
             </section>
           )}
@@ -1176,7 +1295,7 @@ export const NewTaskSheet: React.FC<{
                           closeBreed();
                         }
                       }}
-                      placeholder={t`Gõ giống mới`}
+                      placeholder={t`Nhập tên giống`}
                       aria-label={t`Giống bò`}
                       className="mx-1 mb-1 h-9 rounded-lg border-0 bg-surface-sunken px-3 text-[14px] text-ink outline-none placeholder:text-ink-placeholder"
                     />
@@ -1322,7 +1441,7 @@ export const NewTaskSheet: React.FC<{
                       inputMode="numeric"
                       maxLength={3}
                       onChange={(e) => setAge(e.target.value.replace(/\D/g, ''))}
-                      placeholder="12"
+                      placeholder="0"
                       aria-label={t`Tuổi, tháng`}
                       className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-semibold text-ink outline-none tabular-nums placeholder:font-normal placeholder:text-ink-muted"
                     />
@@ -1467,7 +1586,7 @@ export const NewTaskSheet: React.FC<{
                         rows={3}
                         spellCheck={false}
                         autoCapitalize="characters"
-                        placeholder={t`Dán số thẻ, mỗi số một dòng hoặc cách nhau bởi dấu phẩy`}
+                        placeholder={t`Nhập số thẻ, mỗi số một dòng`}
                         aria-invalid={ownProblem != null}
                         className={`resize-none rounded-[10px] border-0 bg-surface-sunken px-3 py-2 text-[14px] text-ink outline-none tabular-nums placeholder:text-ink-placeholder focus-visible:ring-2 focus-visible:ring-focus ${ownProblem != null ? 'ring-2 ring-danger' : ''}`}
                       />
@@ -1532,7 +1651,7 @@ export const NewTaskSheet: React.FC<{
                           const room = roomOf(b);
                           const fits = room >= need;
                           const lot = lots?.get(b.id);
-                          const open = fits && !taken(b);
+                          const open = !taken(b) && room > 0;
                           return (
                             <button
                               key={b.id}
@@ -1543,6 +1662,7 @@ export const NewTaskSheet: React.FC<{
                               onClick={() => {
                                 closePen();
                                 setIntakeBarn(b.id);
+                                setMoreBarns((list) => list.filter((id) => id !== b.id));
                               }}
                               className={`${menuItemClass} h-auto gap-2.5 py-2 text-left ${b.id === intakeBarn ? 'bg-[color-mix(in_srgb,var(--color-brand)_10%,var(--color-surface))]' : 'bg-transparent'} text-ink disabled:cursor-not-allowed disabled:opacity-50`}
                             >
@@ -1565,7 +1685,7 @@ export const NewTaskSheet: React.FC<{
                                   />
                                   {!taken(b) && (
                                     <span
-                                      className={fits ? 'bg-brand' : 'bg-danger'}
+                                      className={fits ? 'bg-brand' : 'bg-[#d97706]'}
                                       style={{
                                         width: `${(Math.min(need, room) / Math.max(1, b.capacity)) * 100}%`,
                                       }}
@@ -1574,12 +1694,12 @@ export const NewTaskSheet: React.FC<{
                                 </span>
                               </span>
                               <span
-                                className={`w-[96px] text-right text-[12.5px] font-bold ${!fits ? 'text-danger' : b.occupancy === 0 ? 'text-brand-ink' : 'text-ink-muted'}`}
+                                className={`w-[96px] text-right text-[12.5px] font-bold ${taken(b) ? 'text-ink-muted' : !fits ? 'text-[#b45309] dark:text-[#fbbf24]' : 'text-brand-ink'}`}
                               >
                                 {taken(b)
                                   ? t`đang nuôi`
                                   : !fits
-                                    ? t`thiếu ${need - room} chỗ`
+                                    ? t`${room} chỗ · thêm chuồng`
                                     : t`trống · ${b.capacity} chỗ`}
                               </span>
                             </button>
@@ -1590,23 +1710,79 @@ export const NewTaskSheet: React.FC<{
                   </div>
                 </details>
                 {pen && (
-                  <div className="flex items-center gap-2.5 pl-[128px]">
-                    <span className="flex h-2 flex-1 overflow-hidden rounded bg-line">
-                      <span
-                        className="bg-ink-placeholder"
-                        style={{ width: `${(pen.occupancy / Math.max(1, pen.capacity)) * 100}%` }}
-                      />
-                      <span
-                        className="bg-brand"
-                        style={{
-                          width: `${(Math.min(need, roomOf(pen)) / Math.max(1, pen.capacity)) * 100}%`,
-                        }}
-                      />
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[13px] font-bold text-brand-ink">
-                      <Check className="h-3.5 w-3.5" aria-hidden />
-                      {t`Chuồng trống · lô mới “${newLotName}” · còn ${roomOf(pen) - need} chỗ`}
-                    </span>
+                  <div className="flex flex-col gap-1.5 pl-[128px]">
+                    {penPlan.rows.map(({ barn: b, cows }, i) => (
+                      <div key={b.id} className="flex items-center gap-2.5">
+                        <span className="w-[92px] truncate text-[13px] font-semibold text-ink">
+                          {b.name}
+                        </span>
+                        <span className="flex h-2 flex-1 overflow-hidden rounded bg-line">
+                          <span
+                            className="bg-brand"
+                            style={{ width: `${(cows / Math.max(1, b.capacity)) * 100}%` }}
+                          />
+                        </span>
+                        <span className="w-[58px] text-right text-[13px] font-bold tabular-nums text-brand-ink">
+                          {t`${cows} con`}
+                        </span>
+                        {i > 0 ? (
+                          <button
+                            type="button"
+                            aria-label={t`Bỏ ${b.name}`}
+                            onClick={() => setMoreBarns((list) => list.filter((id) => id !== b.id))}
+                            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-ink-muted hover:bg-surface-sunken hover:text-ink"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden />
+                          </button>
+                        ) : (
+                          <span className="w-6" aria-hidden />
+                        )}
+                      </div>
+                    ))}
+                    {penPlan.short > 0 ? (
+                      <details ref={refMorePen} onToggle={toggleMorePen} className="relative">
+                        <summary
+                          className={`${summaryReset} inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-bold text-[#b45309] dark:text-[#fbbf24]`}
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden />
+                          {spareBarns.length
+                            ? t`Thêm chuồng cho ${penPlan.short} con còn lại`
+                            : t`Thiếu ${penPlan.short} chỗ · không còn chuồng trống`}
+                        </summary>
+                        {spareBarns.length > 0 && (
+                          <div
+                            role="menu"
+                            aria-label={t`Chuồng thêm`}
+                            className={`${menuPanelClass} left-0 max-h-[300px] w-[340px] overflow-y-auto`}
+                          >
+                            {spareBarns.map((b) => (
+                              <button
+                                key={b.id}
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  closeMorePen();
+                                  setMoreBarns((list) => [...list, b.id]);
+                                }}
+                                className={`${menuItemClass} justify-between bg-transparent text-ink`}
+                              >
+                                <span className="truncate text-[14px] font-semibold">{b.name}</span>
+                                <span className="text-[12.5px] font-bold text-brand-ink">
+                                  {t`trống · ${roomOf(b)} chỗ`}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </details>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[13px] font-bold text-brand-ink">
+                        <Check className="h-3.5 w-3.5" aria-hidden />
+                        {penPlan.rows.length > 1
+                          ? t`Một lô mới “${newLotName}” ở ${penPlan.rows.length} chuồng`
+                          : t`Chuồng trống · lô mới “${newLotName}” · còn ${roomOf(pen) - need} chỗ`}
+                      </span>
+                    )}
                   </div>
                 )}
 
@@ -1618,7 +1794,7 @@ export const NewTaskSheet: React.FC<{
                     value={source}
                     maxLength={200}
                     onChange={(e) => setSource(e.target.value)}
-                    placeholder={t`Người bán`}
+                    placeholder={t`Nhập người bán`}
                     className={`${box} font-semibold outline-none placeholder:font-normal placeholder:text-ink-muted`}
                   />
                 </label>
@@ -1633,7 +1809,7 @@ export const NewTaskSheet: React.FC<{
                       maxLength={16}
                       // Each cow's purchase in the lot's profit: required, 0 for cows given free; at most 12 digits.
                       onChange={(e) => setPrice(e.target.value.replace(/\D/g, '').slice(0, 12))}
-                      placeholder={t`Bắt buộc`}
+                      placeholder="0"
                       aria-required
                       className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-semibold text-ink outline-none tabular-nums placeholder:font-normal placeholder:text-ink-muted"
                     />
@@ -1786,33 +1962,33 @@ export const NewTaskSheet: React.FC<{
             <TimeAndMinutes
               time={clock(start)}
               minutes={end - start}
+              max={clock(LAST - 1)}
+              fixed={!!cull}
               label={t`Giờ bắt đầu`}
               onTime={(text) => {
                 const v = parseClock(text);
                 if (v == null) return;
-                const at = Math.min(v, LAST - STEP);
-                setEnd(Math.min(LAST, at + (end - start)));
+                const at = Math.min(v, LAST - 1);
+                setEnd(Math.min(LAST, Math.max(at + 1, at + (end - start))));
                 setStart(at);
               }}
               onMinutes={(m) => setEnd(Math.min(LAST, start + m))}
             />
           </Row>
-          <Row label={t`Hạn nộp`}>
-            <label className={`inline-flex w-[120px] shrink-0 items-center px-3 ${sheetField}`}>
-              <input
-                type="time"
-                step={900}
+          {!cull && (
+            <Row label={t`Hạn nộp`}>
+              <ClockInput
                 value={clock(deadline)}
                 min={clock(end)}
-                onChange={(e) => {
-                  const v = parseClock(e.target.value);
+                max={clock(LAST)}
+                label={t`Hạn nộp`}
+                onChange={(text) => {
+                  const v = parseClock(text);
                   if (v != null) setDue(Math.max(v, end));
                 }}
-                aria-label={t`Hạn nộp`}
-                className="w-full border-0 bg-transparent text-[15px] font-bold text-ink outline-none tabular-nums"
               />
-            </label>
-          </Row>
+            </Row>
+          )}
           {isIntake ? (
             // What the people doing it record for each cow, in the same rows as any task's "Cần nộp khi xong".
             <Row label={t`Mỗi con cần ghi`} top>

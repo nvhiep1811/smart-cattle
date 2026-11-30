@@ -83,10 +83,12 @@ export function SetPasswordScreen() {
   const label = [type(u, 12, 14, 0.01), { fontWeight: '400' as const, color: colors.brandInk }];
   const field = {
     width: '100%' as const,
+    fontFamily: Platform.select({ ios: 'System', android: 'sans-serif', default: undefined }),
+    fontWeight: '400' as const,
     fontSize: u(20),
+    letterSpacing: 0,
     color: colors.ink,
     paddingVertical: 0,
-    letterSpacing: shown ? 0 : u(18) * 0.14,
   };
   const row = {
     flexDirection: 'row' as const,
@@ -209,6 +211,8 @@ export function SetPasswordScreen() {
                 <TextInput
                   accessibilityLabel="Mật khẩu mới"
                   value={password}
+                  placeholder="Nhập mật khẩu mới"
+                  placeholderTextColor="#a1a1aa"
                   onChangeText={setPassword}
                   secureTextEntry={!shown}
                   autoComplete="new-password"
@@ -218,7 +222,10 @@ export function SetPasswordScreen() {
                   onSubmitEditing={() => confirmRef.current?.focus()}
                   selectionColor={colors.amber}
                   maxFontSizeMultiplier={MAX_SCALE}
-                  style={field}
+                  style={[
+                    field,
+                    !shown && password.length > 0 ? { letterSpacing: u(18) * 0.14 } : null,
+                  ]}
                 />
               </View>
               <Pressable
@@ -243,6 +250,8 @@ export function SetPasswordScreen() {
                   ref={confirmRef}
                   accessibilityLabel="Nhập lại mật khẩu"
                   value={confirm}
+                  placeholder="Nhập lại mật khẩu"
+                  placeholderTextColor="#a1a1aa"
                   onChangeText={setConfirm}
                   secureTextEntry={!shown}
                   autoComplete="new-password"
@@ -252,7 +261,10 @@ export function SetPasswordScreen() {
                   onSubmitEditing={submit}
                   selectionColor={colors.amber}
                   maxFontSizeMultiplier={MAX_SCALE}
-                  style={field}
+                  style={[
+                    field,
+                    !shown && confirm.length > 0 ? { letterSpacing: u(18) * 0.14 } : null,
+                  ]}
                 />
               </View>
             </View>

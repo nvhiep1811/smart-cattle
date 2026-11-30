@@ -55,6 +55,8 @@ function Tile({ shot, name, onPress }: { shot: Shot; name: string; onPress: () =
       accessibilityRole="imagebutton"
       accessibilityLabel={t`Xem ảnh ${name}`}
       onPress={onPress}
+      // NativeWind wraps every Pressable on native and drops a function style; opt out.
+      cssInterop={false}
       style={({ pressed }) => ({
         flex: 1,
         aspectRatio: 1,

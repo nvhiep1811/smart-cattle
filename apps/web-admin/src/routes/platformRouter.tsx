@@ -2,8 +2,10 @@ import React, { Suspense, lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { PlatformLayout } from '@/layouts/PlatformLayout';
 import { PageSkeleton } from '@/components/ui/PageSkeleton';
+import { NotFound } from '@/components/ui/NotFound';
 import { AdminLoginPage } from '@/modules/platform/auth/pages/AdminLoginPage';
 import { PlatformGuard } from './PlatformGuard';
+import { PlatformGuestRoute } from './GuestRoute';
 
 // Each tab is its own chunk, loaded when first opened.
 const tabs: Record<string, React.LazyExoticComponent<React.FC>> = {
@@ -25,7 +27,11 @@ export const createPlatformRouter = () =>
   createBrowserRouter([
     {
       path: '/login',
-      element: <AdminLoginPage />,
+      element: (
+        <PlatformGuestRoute>
+          <AdminLoginPage />
+        </PlatformGuestRoute>
+      ),
     },
     {
       path: '/',
@@ -44,10 +50,8 @@ export const createPlatformRouter = () =>
             </Suspense>
           ),
         })),
+        // Inside the console: an unknown tab says so, the sidebar stays.
+        { path: '*', element: <NotFound to="console" /> },
       ],
-    },
-    {
-      path: '*',
-      element: <Navigate to="/" replace />,
     },
   ]);

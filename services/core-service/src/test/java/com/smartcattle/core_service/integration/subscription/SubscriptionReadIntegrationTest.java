@@ -151,7 +151,7 @@ class SubscriptionReadIntegrationTest {
         mvc.perform(get(a.route()).header("Authorization", a.token()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(id))
                 .andExpect(jsonPath("$.data.planId").value("00000000-0000-0000-0000-000000000001"))
-                .andExpect(jsonPath("$.data.planName").value("Default plan"))
+                .andExpect(jsonPath("$.data.planName").value("Thường"))
                 .andExpect(jsonPath("$.data.startedAt").value("2020-01-01T00:00:00Z"))
                 .andExpect(jsonPath("$.data.expiresAt").value("2090-01-01T00:00:00Z"))
                 .andExpect(jsonPath("$.data.autoRenew").value(true));

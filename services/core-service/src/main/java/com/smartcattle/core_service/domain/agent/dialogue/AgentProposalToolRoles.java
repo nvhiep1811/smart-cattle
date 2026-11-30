@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 
 /** Closed SELF-proposal role metadata only; not read, delegation or human approval authority. */
 final class AgentProposalToolRoles {
+    /** Workers report through owner-reviewed field workflows (readings, self-report, field requests), never direct AI writes. */
     private static final Map<String, Boolean> OWNER_ONLY = Map.of(
             "care_schedule.create", true,
             "feeding_schedule.create", true,
@@ -15,10 +16,10 @@ final class AgentProposalToolRoles {
             "work_task.create", true,
             "sale_plan.create", true,
             "cattle_movement.create", true,
-            "feeding_log.create", false,
-            "care_record.create", false,
-            "vaccination_record.create", false,
-            "growth_record.create", false);
+            "feeding_log.create", true,
+            "care_record.create", true,
+            "vaccination_record.create", true,
+            "growth_record.create", true);
     private static final Set<String> MEMBER_TOOLS = OWNER_ONLY.entrySet().stream()
             .filter(entry -> !entry.getValue()).map(Map.Entry::getKey).collect(Collectors.toUnmodifiableSet());
 

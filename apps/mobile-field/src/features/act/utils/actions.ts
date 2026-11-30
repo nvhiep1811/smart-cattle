@@ -6,16 +6,7 @@ export type Target = 'cow' | 'barn';
 export type Tier = 'now' | 'review' | 'ask';
 
 export type ActionKey =
-  | 'readings'
-  | 'bath'
-  | 'hoof'
-  | 'clean'
-  | 'water'
-  | 'sanit'
-  | 'repair'
-  | 'other'
-  | 'supply'
-  | 'broken';
+  'readings' | 'bath' | 'hoof' | 'clean' | 'water' | 'sanit' | 'other' | 'supply' | 'broken';
 
 export interface Action {
   key: ActionKey;
@@ -72,7 +63,7 @@ const ALL: (Action & { for: Target })[] = [
     for: 'barn',
     tier: 'review',
     title: 'Đã dọn chuồng',
-    sub: 'Ảnh nền chuồng',
+    sub: 'Ảnh nền chuồng trước, sau',
     words: 'don phan ve sinh',
     taskType: 'clean',
   },
@@ -81,7 +72,7 @@ const ALL: (Action & { for: Target })[] = [
     for: 'barn',
     tier: 'review',
     title: 'Đã thay nước máng',
-    sub: 'Máng sạch, đủ nước',
+    sub: 'Ảnh máng trước, sau khi châm',
     words: 'nuoc mang uong',
     taskType: 'water',
   },
@@ -90,18 +81,9 @@ const ALL: (Action & { for: Target })[] = [
     for: 'barn',
     tier: 'review',
     title: 'Đã khử trùng',
-    sub: 'Ảnh sau khi phun',
+    sub: 'Ảnh trước, sau khi phun',
     words: 'khu trung sat trung phun',
     taskType: 'sanit',
-  },
-  {
-    key: 'repair',
-    for: 'barn',
-    tier: 'review',
-    title: 'Đã sửa chữa',
-    sub: 'Ảnh trước, sau',
-    words: 'sua hong',
-    taskType: 'repair',
   },
   {
     key: 'other',

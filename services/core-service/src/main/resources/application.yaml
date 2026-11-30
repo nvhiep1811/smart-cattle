@@ -63,6 +63,11 @@ spring:
     out-of-order: true
 
 app:
+  auth:
+    cookie:
+      secure: ${AUTH_COOKIE_SECURE:true}
+      access-name: ${AUTH_COOKIE_ACCESS_NAME:__Secure-sc_at}
+      refresh-name: ${AUTH_COOKIE_REFRESH_NAME:__Secure-sc_rt}
   images:
     # Photo reads per person per minute. One cow's skin set is read at three sizes (160, 480, whole), so a herd's
     # photos are a few hundred reads; the download slots (2 per person, 8 per server) still bound the load.
@@ -217,6 +222,8 @@ app:
     private-bucket: ${ATTACHMENTS_PRIVATE_BUCKET:}
     scanner-host: ${ATTACHMENTS_SCANNER_HOST:}
     scanner-port: ${ATTACHMENTS_SCANNER_PORT:3310}
+    # Verdicts of clamd signatures older than this are not trusted (scan retried). Production keeps 48 h.
+    scanner-max-signature-age: ${ATTACHMENTS_SCANNER_MAX_SIGNATURE_AGE:PT48H}
     validator-classpath: ${ATTACHMENTS_VALIDATOR_CLASSPATH:${APP_ATTACHMENTS_VALIDATOR_CLASSPATH:}}
     spool-dir: ${ATTACHMENTS_SPOOL_DIR:}
     upload-deadline: ${ATTACHMENTS_UPLOAD_DEADLINE:PT120S}

@@ -80,7 +80,7 @@ export function UrgentSheet({
             onChangeText={setReason}
             maxLength={500}
             multiline
-            placeholder="Ví dụ: vừa đuổi bò chạy, nhiệt kế lệch"
+            placeholder="Nhập lý do"
           />
           {button(
             'Gửi lý do cho chủ trại',

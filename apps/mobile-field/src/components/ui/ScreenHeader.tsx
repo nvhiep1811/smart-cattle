@@ -14,13 +14,15 @@ type Props = {
   back?: boolean | (() => void);
   /** Round actions on the right (IconCircleButton). */
   actions?: ReactNode;
+  /** Lines the title may take (2 by default); 1 shrinks a long title to fit rather than wrap. */
+  titleLines?: number;
 };
 
 /**
  * The screen's large title, iOS style: it sits on the page right under the app's one top bar, with no band, line or
  * shadow of its own, so the two never read as stacked bars. A pushed screen puts its back chevron before the title.
  */
-export function ScreenHeader({ title, subtitle, back, actions }: Props) {
+export function ScreenHeader({ title, subtitle, back, actions, titleLines = 2 }: Props) {
   const { t } = useLingui();
   const { u } = useDesign();
   // A deep link or a web refresh opens the screen with nothing behind it; GO_BACK would be unhandled.
@@ -61,7 +63,9 @@ export function ScreenHeader({ title, subtitle, back, actions }: Props) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           accessibilityRole="header"
-          numberOfLines={2}
+          numberOfLines={titleLines}
+          adjustsFontSizeToFit={titleLines === 1}
+          minimumFontScale={0.75}
           maxFontSizeMultiplier={MAX_SCALE}
           style={[iosText(u, 'title1', '700'), { letterSpacing: 0.2, color: colors.ink }]}
         >

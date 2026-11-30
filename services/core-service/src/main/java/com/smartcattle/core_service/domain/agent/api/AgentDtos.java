@@ -53,15 +53,27 @@ public final class AgentDtos {
         }
     }
 
+    /** Structured active-screen identifiers supplied by mobile/web; always server-verified for BOLA before use. */
+    public record ScreenContext(UUID cattleId, UUID barnId, UUID taskId) {
+        public boolean isEmpty() {
+            return cattleId == null && barnId == null && taskId == null;
+        }
+    }
+
     public record MessageRequest(@NotBlank @Size(max = 2000) String content,
                                  @Size(max = 64) String locale,
-                                 Boolean includeActionSuggestion) {
+                                 Boolean includeActionSuggestion,
+                                 ScreenContext screenContext) {
         public MessageRequest(String content) {
-            this(content, null, null);
+            this(content, null, null, null);
         }
 
         public MessageRequest(String content, String locale) {
-            this(content, locale, null);
+            this(content, locale, null, null);
+        }
+
+        public MessageRequest(String content, String locale, Boolean includeActionSuggestion) {
+            this(content, locale, includeActionSuggestion, null);
         }
 
         public boolean wantsActionSuggestion() {

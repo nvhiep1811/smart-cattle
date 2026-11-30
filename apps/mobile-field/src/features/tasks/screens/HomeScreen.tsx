@@ -1,19 +1,21 @@
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { AssistantSheet } from '@/features/assistant';
+import { useProfile } from '@/features/auth';
 import { useI18n } from '@/i18n';
+import { setTodayTasksContext } from '@/lib/assistantContext';
 import { colors, useDesign } from '@/theme';
 import { SolarShiftArc } from '../components/SolarShiftArc';
 import { WeekCalendarStrip } from '../components/WeekCalendarStrip';
 import { UpcomingTaskList } from '../components/UpcomingTaskList';
 import type { WorkStatusView } from '../components/WorkStatusPill';
 import { workClock } from '../utils/workClock';
-import { SmartMascotBubble } from '../components/SmartMascotBubble';
+import { collapseMascotBubble, setMascotReminder } from '../utils/mascotBridge';
 import { addDays, buildCurrentWeekDays, startOfWeek, weeksBetween } from '../utils/calendar';
 import { useSunTimes, useWorkSchedule, useWorkTasks } from '../hooks';
 import type { DailyTaskItem, DayWeather } from '../types';
@@ -37,6 +39,25 @@ export function HomeScreen() {
   const { u, width } = useDesign();
   const { format } = useI18n();
   const { t } = useLingui();
+  const { farmId } = useProfile();
+  const queryClient = useQueryClient();
+
+  // Tabs keeps HomeScreen mounted: revalidate today's tasks when returning from another tab/screen
+  // (skip initial mount focus since login prefetch or useWorkTasks already owns the first load).
+  const firstFocusRef = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocusRef.current) {
+        firstFocusRef.current = false;
+        return;
+      }
+      if (!farmId) return;
+      void queryClient.refetchQueries(
+        { queryKey: ['work-tasks', farmId, 'today'], type: 'active' },
+        { cancelRefetch: false },
+      );
+    }, [farmId, queryClient]),
+  );
 
   const [today, setToday] = useState<Date>(() => new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
@@ -91,9 +112,11 @@ export function HomeScreen() {
     upcomingDailyTasks,
     pendingDailyTasks,
     lateDays,
-    isRefetching,
+    isInitialLoading,
+    isError,
     refetch,
   } = useWorkTasks(selectedDate);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   // The strip shows the selected day's week; swiping pages whole weeks from this one.
   const weekOffset = weeksBetween(today, selectedDate);
   const weekDays = useCallback(
@@ -123,10 +146,15 @@ export function HomeScreen() {
   }, []);
 
   const handleRefresh = useCallback(async () => {
-    const now = new Date();
-    setToday(now);
-    setSelectedDate(now);
-    await refetch();
+    setManualRefreshing(true);
+    try {
+      const now = new Date();
+      setToday(now);
+      setSelectedDate(now);
+      await refetch();
+    } finally {
+      setManualRefreshing(false);
+    }
   }, [refetch]);
 
   const workSchedule = useWorkSchedule();
@@ -164,6 +192,12 @@ export function HomeScreen() {
   const isToday = selectedDate.toDateString() === today.toDateString();
   const dayName = isToday ? 'hôm nay' : `ngày ${format.date(selectedDate, 'dateShort')}`;
   const mascotMessage = useMemo(() => {
+    if (isInitialLoading) {
+      return t`Đang tải…`;
+    }
+    if (isError && tasks.length === 0) {
+      return t`Chưa tải được lịch hôm nay. Kéo xuống để thử lại.`;
+    }
     if (tasks.length === 0) {
       return `${isToday ? 'Hôm nay' : `Ngày ${format.date(selectedDate, 'dateShort')}`} chưa có lịch công việc được giao.`;
     }
@@ -171,12 +205,40 @@ export function HomeScreen() {
       return `Xuất sắc! Bạn đã hoàn thành toàn bộ công việc ${dayName}.`;
     }
     return `Còn ${remainingTasksCount} công việc cần hoàn thành ${isToday ? 'trong ca hôm nay' : dayName}.`;
-  }, [tasks.length, remainingTasksCount, isToday, dayName, format, selectedDate]);
+  }, [
+    isInitialLoading,
+    isError,
+    tasks.length,
+    remainingTasksCount,
+    isToday,
+    dayName,
+    format,
+    selectedDate,
+    t,
+  ]);
 
-  // The cow opens the worker's assistant, greeting with the day's reminder.
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  const handlePressMascot = useCallback(() => setAssistantOpen(true), []);
-  const closeAssistant = useCallback(() => setAssistantOpen(false), []);
+  // Publish the day's reminder to the persistent TabsLayout mascot (single launcher across lookup tabs).
+  const scrolledDownRef = useRef(false);
+  useEffect(() => {
+    setMascotReminder({
+      message: mascotMessage,
+      suppress: isInitialLoading,
+    });
+  }, [mascotMessage, isInitialLoading]);
+  useEffect(() => {
+    if (!isToday) return;
+    setTodayTasksContext(
+      tasks.map((task) => ({
+        id: task.id,
+        title: task.title ?? '',
+        sourceType: task.sourceType,
+        status: task.status,
+      })),
+    );
+  }, [isToday, tasks]);
+  const handleScrollCollapse = useCallback(() => {
+    collapseMascotBubble();
+  }, []);
 
   // "Tháng 11" / "November", straight from Intl, so no translation is needed.
   const monthLabel = format.date(selectedDate, 'month');
@@ -205,8 +267,19 @@ export function HomeScreen() {
         }}
         showsVerticalScrollIndicator={false}
         bounces={true}
+        onScrollBeginDrag={handleScrollCollapse}
+        scrollEventThrottle={120}
+        onScroll={(e) => {
+          const past = e.nativeEvent.contentOffset.y > 4;
+          if (past && !scrolledDownRef.current) {
+            scrolledDownRef.current = true;
+            handleScrollCollapse();
+          } else if (!past) {
+            scrolledDownRef.current = false;
+          }
+        }}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => void handleRefresh()} />
+          <RefreshControl refreshing={manualRefreshing} onRefresh={() => void handleRefresh()} />
         }
       >
         {/* 2. Week Calendar Strip (Dynamic based on current week) */}
@@ -230,6 +303,7 @@ export function HomeScreen() {
           allDoneLabel={t`xong hết`}
           activeTask={activeTask}
           items={timelineItems}
+          isLoading={isInitialLoading}
           currentTimeStr="realtime"
           shiftStartStr="6:00"
           shiftEndStr="18:00"
@@ -243,6 +317,13 @@ export function HomeScreen() {
           tasks={upcomingDailyTasks}
           title={t`Tiếp theo`}
           historyLabel={t`Lịch sử`}
+          emptyText={
+            isInitialLoading
+              ? t`Đang tải…`
+              : isError && tasks.length === 0
+                ? t`Chưa tải được lịch hôm nay. Kéo xuống để thử lại.`
+                : undefined
+          }
           onSelectTask={handleSelectUpcomingTask}
           onViewHistory={() => router.push('/history')}
         />
@@ -255,15 +336,6 @@ export function HomeScreen() {
           onSelectTask={handleSelectUpcomingTask}
         />
       </ScrollView>
-
-      {/* 5. Floating Smart Cattle AI Mascot & Contextual Tooltip */}
-      <SmartMascotBubble
-        message={mascotMessage}
-        badgeCount={remainingTasksCount > 0 ? 1 : 0}
-        onPressMascot={handlePressMascot}
-        onPressBubble={handlePressMascot}
-      />
-      <AssistantSheet open={assistantOpen} onClose={closeAssistant} greeting={mascotMessage} />
     </View>
   );
 }

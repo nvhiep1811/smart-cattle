@@ -113,7 +113,8 @@ export const lotRows = ({ lots, cattle, weighed, attention }: LotInputs, today: 
       return {
         lot,
         code: lotCode(lot.name ?? t`Lô`),
-        done: lot.status === 'COMPLETED',
+        // Finished: closed, or none of its cows is still raised (each sold or gone).
+        done: lot.status === 'COMPLETED' || (all.length > 0 && active.length === 0),
         heads: active.length,
         intake: all.length,
         day: Math.max(1, daysBetween(start, today) + 1),

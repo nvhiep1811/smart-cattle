@@ -14,4 +14,9 @@ public interface AgentIntentPlanner {
     default AgentIntent plan(AiInvocationContext context, String message, List<String> history) {
         context.requireLegacyAllowed(); return plan(message, history);
     }
+
+    default AgentIntent plan(AiInvocationContext context, String message, List<String> history,
+                             List<String> screenContextHints) {
+        return plan(context, message, history);
+    }
 }

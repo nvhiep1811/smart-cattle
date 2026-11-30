@@ -4,6 +4,7 @@ import com.smartcattle.core_service.common.annotation.RateLimit;
 import com.smartcattle.core_service.common.ApiResponse;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.auth.api.AuthCookieTransport;
 import com.smartcattle.core_service.domain.auth.dto.*;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.service.AuthService;
@@ -12,6 +13,7 @@ import com.smartcattle.core_service.domain.auth.service.PasskeyService;
 import com.yubico.webauthn.exception.AssertionFailedException;
 import com.yubico.webauthn.exception.RegistrationFailedException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,32 +35,76 @@ public class AuthController {
     private final AuthService authService;
     private final PasskeyService passkeyService;
     private final PasskeyReauthenticationService passkeyReauthenticationService;
+    private final AuthCookieTransport cookieTransport;
 
     @RateLimit(limit = 5, durationSeconds = 60)
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody PasswordLoginRequest request, HttpServletRequest httpRequest) {
-        AuthResponse response = authService.passwordLogin(request, httpRequest);
+    public ResponseEntity<ApiResponse<AuthResponse>> login(
+            @Valid @RequestBody PasswordLoginRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
+        boolean remember = cookieTransport.isRememberRequested(httpRequest);
+        AuthResponse response = authService.passwordLogin(request, httpRequest, remember);
+        AuthResponse payload = cookieTransport.writeNewSession(httpRequest, httpResponse, response, remember);
         return ResponseEntity.ok(ApiResponse.success(
                 ErrorCode.AUTH_LOGIN_SUCCESS.getCode(),
                 ErrorCode.AUTH_LOGIN_SUCCESS.getDefaultMessage(),
-                response
+                payload
         ));
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<ApiResponse<AuthResponse>> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
-        AuthResponse response = authService.refreshToken(request);
-        return ResponseEntity.ok(ApiResponse.success(
-                ErrorCode.REFRESH_TOKEN_SUCCESS.getCode(),
-                ErrorCode.REFRESH_TOKEN_SUCCESS.getDefaultMessage(),
-                response
-        ));
+    public ResponseEntity<ApiResponse<AuthResponse>> refreshToken(
+            @RequestBody(required = false) RefreshTokenRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
+        boolean cookieMode = cookieTransport.isCookieTransport(httpRequest);
+        String bodyToken = request != null ? request.getRefreshToken() : null;
+        String rawToken;
+        if (bodyToken != null && !bodyToken.isBlank()) {
+            rawToken = bodyToken;
+        } else if (cookieMode) {
+            rawToken = cookieTransport.readRefreshCookie(httpRequest).orElse(null);
+            if (rawToken == null) {
+                cookieTransport.clearSessionCookies(httpRequest, httpResponse);
+                throw new AppException(ErrorCode.REFRESH_TOKEN_INVALID);
+            }
+        } else {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Refresh token is required");
+        }
+
+        try {
+            AuthService.RefreshedSession refreshed = authService.refreshSession(rawToken);
+            AuthResponse payload = cookieTransport.writeRefreshedSession(
+                    httpRequest, httpResponse, refreshed.response(), refreshed.persistent());
+            return ResponseEntity.ok(ApiResponse.success(
+                    ErrorCode.REFRESH_TOKEN_SUCCESS.getCode(),
+                    ErrorCode.REFRESH_TOKEN_SUCCESS.getDefaultMessage(),
+                    payload
+            ));
+        } catch (AppException ex) {
+            if (cookieMode && (ex.getErrorCode() == ErrorCode.REFRESH_TOKEN_INVALID
+                    || ex.getErrorCode() == ErrorCode.REFRESH_TOKEN_EXPIRED
+                    || ex.getErrorCode() == ErrorCode.UNAUTHORIZED)) {
+                cookieTransport.clearSessionCookies(httpRequest, httpResponse);
+            }
+            throw ex;
+        }
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logout(@RequestBody(required = false) RefreshTokenRequest request) {
-        if (request != null && request.getRefreshToken() != null) {
-            authService.logout(request.getRefreshToken());
+    public ResponseEntity<ApiResponse<Void>> logout(
+            @RequestBody(required = false) RefreshTokenRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
+        String token = (request != null && request.getRefreshToken() != null && !request.getRefreshToken().isBlank())
+                ? request.getRefreshToken()
+                : cookieTransport.readRefreshCookie(httpRequest).orElse(null);
+        if (token != null) {
+            authService.logout(token);
+        }
+        if (cookieTransport.isCookieTransport(httpRequest) || cookieTransport.hasAnyAuthCookie(httpRequest)) {
+            cookieTransport.clearSessionCookies(httpRequest, httpResponse);
         }
         return ResponseEntity.ok(ApiResponse.success(
                 ErrorCode.AUTH_LOGOUT_SUCCESS.getCode(),
@@ -69,9 +115,15 @@ public class AuthController {
 
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/logout-all")
-    public ResponseEntity<ApiResponse<Void>> logoutAll(@AuthenticationPrincipal User currentUser) {
+    public ResponseEntity<ApiResponse<Void>> logoutAll(
+            @AuthenticationPrincipal User currentUser,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
         User user = getAuthenticatedUser(currentUser);
         authService.logoutAll(user);
+        if (cookieTransport.isCookieTransport(httpRequest) || cookieTransport.hasAnyAuthCookie(httpRequest)) {
+            cookieTransport.clearSessionCookies(httpRequest, httpResponse);
+        }
         return ResponseEntity.ok(ApiResponse.success(
                 ErrorCode.AUTH_LOGOUT_ALL_SUCCESS.getCode(),
                 ErrorCode.AUTH_LOGOUT_ALL_SUCCESS.getDefaultMessage(),
@@ -84,9 +136,14 @@ public class AuthController {
     @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(
             @AuthenticationPrincipal User currentUser,
-            @Valid @RequestBody ChangePasswordRequest request) {
+            @Valid @RequestBody ChangePasswordRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
         User user = getAuthenticatedUser(currentUser);
         authService.changePassword(user, request);
+        if (cookieTransport.isCookieTransport(httpRequest) || cookieTransport.hasAnyAuthCookie(httpRequest)) {
+            cookieTransport.clearSessionCookies(httpRequest, httpResponse);
+        }
         return ResponseEntity.ok(ApiResponse.success(
                 ErrorCode.PASSWORD_CHANGE_SUCCESS.getCode(),
                 ErrorCode.PASSWORD_CHANGE_SUCCESS.getDefaultMessage(),
@@ -182,13 +239,16 @@ public class AuthController {
     @PostMapping("/passkey/login-verify")
     public ResponseEntity<ApiResponse<AuthResponse>> verifyLogin(
             @Valid @RequestBody PasskeyLoginVerifyRequest request,
-            HttpServletRequest httpRequest) throws AssertionFailedException, IOException {
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) throws AssertionFailedException, IOException {
         User user = passkeyService.verifyLogin(request, httpRequest);
-        AuthResponse response = authService.createAuthResponse(user);
+        boolean remember = cookieTransport.isRememberRequested(httpRequest);
+        AuthResponse response = authService.createAuthResponse(user, remember);
+        AuthResponse payload = cookieTransport.writeNewSession(httpRequest, httpResponse, response, remember);
         return ResponseEntity.ok(ApiResponse.success(
                 ErrorCode.PASSKEY_LOGIN_SUCCESS.getCode(),
                 ErrorCode.PASSKEY_LOGIN_SUCCESS.getDefaultMessage(),
-                response
+                payload
         ));
     }
 

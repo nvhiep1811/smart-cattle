@@ -61,7 +61,7 @@ export function RateSheet({ ticket, onClose }: { ticket: Target | null; onClose:
         value={comment}
         onChangeText={setComment}
         editable={stars > 0}
-        placeholder={stars ? 'Điều bạn hài lòng hoặc mong hỗ trợ làm tốt hơn' : 'Chọn số sao trước'}
+        placeholder={stars ? 'Nhập nhận xét' : 'Chọn số sao trước'}
       />
       {accept.error ? (
         <Text accessibilityRole="alert" style={[type(u, 13, 18), { color: colors.danger }]}>
@@ -107,7 +107,7 @@ export function ReopenSheet({ ticket, onClose }: { ticket: Target | null; onClos
         maxLength={1000}
         value={reason}
         onChangeText={setReason}
-        placeholder="Ví dụ: vẫn không mở được bằng Face ID sau khi cập nhật"
+        placeholder="Nhập mô tả thêm"
         autoFocus
       />
       {reopen.error ? (

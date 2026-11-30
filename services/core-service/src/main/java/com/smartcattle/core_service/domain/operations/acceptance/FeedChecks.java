@@ -180,11 +180,12 @@ class FeedChecks {
         return Optional.of(new Meal(batch, barn, feed, appetite, heads, suggested));
     }
 
-    /** The lot's cows in its barn now: the plan's bags a head are poured for each of them. */
+    /** The lot's cows in its barns now (isolation aside): the plan's bags a head are poured for each of them. */
     private int heads(UUID farm, UUID barn, UUID batch) {
         Integer heads = jdbc.queryForObject("""
-                SELECT count(*) FROM cattle WHERE farm_id=? AND production_batch_id=? AND barn_id=?
-                  AND status='ACTIVE' AND deleted_at IS NULL
+                SELECT count(*) FROM cattle c WHERE c.farm_id=? AND c.production_batch_id=? AND c.status='ACTIVE' AND c.deleted_at IS NULL
+                  AND (c.barn_id=? OR EXISTS(SELECT 1 FROM lot_barns lb WHERE lb.farm_id=c.farm_id
+                       AND lb.production_batch_id=c.production_batch_id AND lb.barn_id=c.barn_id))
                 """, Integer.class, farm, batch, barn);
         return heads == null ? 0 : heads;
     }

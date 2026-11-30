@@ -76,8 +76,8 @@ public final class ReadToolAccessPolicy {
         // Agent-only notifications, clinical & financial reads (11)
         register(map, "notifications.list", false, true, false, PayloadShape.PAGED_ITEMS, "NOTIFICATION_PAGE");
         register(map, "finance.summary", true, true, false, PayloadShape.SINGLE_OBJECT, "FINANCE_SUMMARY");
-        register(map, "expense.list", false, true, false, PayloadShape.PAGED_ITEMS, "EXPENSE_PAGE");
-        register(map, "expense.get", false, true, false, PayloadShape.SINGLE_OBJECT, "EXPENSE_RECORD");
+        register(map, "expense.list", true, true, false, PayloadShape.PAGED_ITEMS, "EXPENSE_PAGE");
+        register(map, "expense.get", true, true, false, PayloadShape.SINGLE_OBJECT, "EXPENSE_RECORD");
         register(map, "sale.plan.list", true, true, false, PayloadShape.PAGED_ITEMS, "SALE_PLAN_PAGE");
         register(map, "sale.plan.get", true, true, false, PayloadShape.COMPOSITE_REPORT, "SALE_PLAN_DETAIL");
         register(map, "health.record.list", false, true, false, PayloadShape.PAGED_ITEMS, "HEALTH_RECORD_PAGE");

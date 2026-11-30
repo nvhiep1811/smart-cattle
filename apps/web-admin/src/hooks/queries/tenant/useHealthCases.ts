@@ -35,13 +35,13 @@ export const healthCaseKeys = {
 const useFarmId = () => useFarmSession().currentFarmId ?? '';
 
 /** The book; open cases are checked every minute so a new report shows up. */
-export const useHealthCases = (view: CaseView, enabled = true) => {
+export const useHealthCases = (view: CaseView, enabled = true, live = view === 'OPEN') => {
   const farmId = useFarmId();
   return useQuery({
     queryKey: healthCaseKeys.list(farmId, view),
     queryFn: () => listHealthCases(farmId, view),
     enabled: !!farmId && enabled,
-    refetchInterval: view === 'OPEN' ? 15_000 : false,
+    refetchInterval: live ? 15_000 : false,
   });
 };
 

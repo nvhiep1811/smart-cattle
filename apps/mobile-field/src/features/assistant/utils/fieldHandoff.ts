@@ -1,0 +1,364 @@
+import type { ScreenContext } from '../../../api/agent.api.ts';
+
+/**
+ * Pure field-worker assistant routing & context helpers.
+ * Workers never write directly to farm logs through AI (bypassing owner review); instead, write/report/request
+ * intents route straight into the existing audited workflows with pre-filled parameters.
+ */
+
+export interface AssistantScreenContext {
+  cattleId?: string | null;
+  cattleCode?: string | null;
+  barnId?: string | null;
+  barnName?: string | null;
+  taskId?: string | null;
+  taskTitle?: string | null;
+}
+
+export interface TodayTaskHint {
+  id: string;
+  title: string;
+  sourceType?: string | null;
+  barnName?: string | null;
+  status?: string | null;
+}
+
+export type HandoffKind = 'TASK' | 'READINGS' | 'SELF_REPORT' | 'FIELD_REQUEST' | 'SCAN';
+
+export interface FieldHandoff {
+  kind: HandoffKind;
+  pathname: '/task/[id]' | '/readings/[id]' | '/act' | '/ask' | '/scan' | '/herd';
+  params?: Record<string, string>;
+  badge: string;
+  title: string;
+  description: string;
+  ctaLabel: string;
+  facts: { label: string; value: string }[];
+}
+
+export interface ReadDestination {
+  pathname: '/cow/[id]' | '/task/[id]' | '/herd' | '/home' | '/ask';
+  params?: Record<string, string>;
+}
+
+/** Strips display labels and sends only server-verifiable UUIDs for BOLA checks. */
+export function toApiScreenContext(
+  ctx: AssistantScreenContext | null | undefined,
+): ScreenContext | undefined {
+  if (!ctx) return undefined;
+  const out: ScreenContext = {};
+  if (ctx.cattleId) out.cattleId = ctx.cattleId;
+  if (ctx.barnId) out.barnId = ctx.barnId;
+  if (ctx.taskId) out.taskId = ctx.taskId;
+  return out.cattleId || out.barnId || out.taskId ? out : undefined;
+}
+
+const QUESTION_CUE =
+  /^\s*(lịch sử|danh sách|bao nhiêu|mấy con|bò nào|con nào|xem |tra |kiểm tra lịch|tồn kho|lịch |có những|khi nào|ở đâu)\b|\?\s*$/iu;
+
+const SKIN_SCAN_INTENT =
+  /(mở\s+)?(chụp|quét|nhận diện|sàng lọc|kiểm tra)\s+(da|bệnh da|nổi cục|viêm da|lsd)|bị nổi cục|nghi\s+(viêm da|lsd|nổi cục)/iu;
+
+const ISOLATION_INTENT =
+  /(xin|đề xuất|yêu cầu|báo|cần|muốn)?\s*(cách ly|tách chuồng|tách riêng)/iu;
+
+const MOVE_INTENT =
+  /(xin|đề xuất|yêu cầu|báo|cần|muốn)?\s*(chuyển chuồng|điều chuyển|sang chuồng)/iu;
+
+const SUPPLY_INTENT =
+  /(hết|thiếu|sắp hết|cạn|xin thêm|cần thêm|nhập thêm|báo hết|yêu cầu)\s+(cám|thức ăn|thuốc|vắc[- ]?xin|vật tư|rơm|cỏ)/iu;
+
+const READINGS_INTENT =
+  /(ghi\s*(nhận\s*)?cân|cập nhật\s*(cân|thông số|nhiệt)|đã cân|cân bò|đo nhiệt|ghi nhiệt|báo\s*(cân|sốt|nhiệt))/iu;
+
+const WORK_RECORD_INTENT =
+  /(ghi\s*(nhận\s*)?(cho ăn|tiêm|chăm sóc|tắm|dọn|vệ sinh)|đã\s+(cho ăn|tiêm|tắm|dọn|vệ sinh|chăm sóc)|tự báo|báo việc)/iu;
+
+function extractMeasurement(text: string): { weight?: string; temp?: string } {
+  const weightMatch = text.match(/(\d{2,4}(?:[.,]\d+)?)\s*(?:kg|ký|ki)/iu);
+  const tempMatch = text.match(/(\d{2}(?:[.,]\d)?)\s*(?:°\s*c|độ)/iu);
+  return {
+    weight: weightMatch ? `${weightMatch[1].replace(',', '.')} kg` : undefined,
+    temp: tempMatch ? `${tempMatch[1].replace(',', '.')} °C` : undefined,
+  };
+}
+
+function isOpenTask(t: TodayTaskHint): boolean {
+  return t.status !== 'COMPLETED' && t.status !== 'CANCELLED';
+}
+
+function matchTodayTask(text: string, openTasks: readonly TodayTaskHint[]): TodayTaskHint | null {
+  const active = openTasks.filter(isOpenTask);
+  if (active.length === 0) return null;
+  const lower = text.toLowerCase();
+  const wantsFeed = /cho ăn|cám|thức ăn/.test(lower);
+  const wantsVacc = /tiêm|vắc[- ]?xin/.test(lower);
+  const wantsCare = /chăm sóc|tắm|dọn|vệ sinh/.test(lower);
+
+  return (
+    active.find((t) => {
+      const src = (t.sourceType ?? '').toUpperCase();
+      const title = t.title.toLowerCase();
+      if (wantsFeed) return src.includes('FEED') || title.includes('cho ăn');
+      if (wantsVacc) return src.includes('VACC') || title.includes('tiêm');
+      if (wantsCare) return src.includes('CARE') || /tắm|dọn|vệ sinh|chăm/.test(title);
+      return false;
+    }) ?? null
+  );
+}
+
+/**
+ * Classifies worker action/write/request/scan prompts into an audited mobile screen handoff.
+ * Returns null for normal read/lookup/advice questions so they flow to the server AI agent.
+ */
+export function planFieldHandoff(
+  rawText: string,
+  context?: AssistantScreenContext | null,
+  openTasks: readonly TodayTaskHint[] = [],
+): FieldHandoff | null {
+  const text = rawText.trim();
+  if (!text) return null;
+
+  // Read/lookup questions always go to the backend AI agent.
+  if (QUESTION_CUE.test(text) && !/^(ghi|đã|xin|đề xuất|cập nhật|tự báo|mở)\b/iu.test(text)) {
+    return null;
+  }
+
+  const baseFacts: { label: string; value: string }[] = [];
+  if (context?.cattleCode) baseFacts.push({ label: 'Bò', value: context.cattleCode });
+  if (context?.barnName) baseFacts.push({ label: 'Chuồng', value: context.barnName });
+
+  // 1. Skin disease screening -> existing Nhận diện AI tab
+  if (SKIN_SCAN_INTENT.test(text)) {
+    return {
+      kind: 'SCAN',
+      pathname: '/scan',
+      badge: 'Nhận diện AI',
+      title: 'Mở tab Nhận diện bệnh da',
+      description: 'Chụp ảnh vùng da bò để sàng lọc sơ bộ LSD và chuyển sang báo cáo sức khoẻ nếu cần.',
+      ctaLabel: 'Mở Nhận diện AI',
+      facts: baseFacts,
+    };
+  }
+
+  // 2. Field requests (Isolation / Move / Supply) -> AskScreen (owner approval queue)
+  if (ISOLATION_INTENT.test(text)) {
+    const params: Record<string, string> = { type: 'ISOLATION' };
+    if (context?.cattleId) params.cattleId = context.cattleId;
+    if (context?.cattleCode) params.code = context.cattleCode;
+    if (context?.barnId) params.fromBarnId = context.barnId;
+    if (context?.barnName) params.fromBarnName = context.barnName;
+    return {
+      kind: 'FIELD_REQUEST',
+      pathname: '/ask',
+      params,
+      badge: 'Chờ chủ trại duyệt',
+      title: 'Gửi yêu cầu cách ly',
+      description: 'Tạo phiếu yêu cầu cách ly gửi thẳng lên hàng đợi duyệt của chủ trang trại.',
+      ctaLabel: 'Mở phiếu cách ly',
+      facts: [...baseFacts, { label: 'Loại yêu cầu', value: 'Cách ly' }],
+    };
+  }
+
+  if (MOVE_INTENT.test(text)) {
+    const params: Record<string, string> = { type: 'CATTLE_MOVE' };
+    if (context?.cattleId) params.cattleId = context.cattleId;
+    if (context?.cattleCode) params.code = context.cattleCode;
+    if (context?.barnId) params.fromBarnId = context.barnId;
+    if (context?.barnName) params.fromBarnName = context.barnName;
+    return {
+      kind: 'FIELD_REQUEST',
+      pathname: '/ask',
+      params,
+      badge: 'Chờ chủ trại duyệt',
+      title: 'Gửi yêu cầu chuyển chuồng',
+      description: 'Gửi đề xuất điều chuyển bò để chủ trang trại xác nhận và cập nhật sổ chuồng.',
+      ctaLabel: 'Mở phiếu chuyển chuồng',
+      facts: [...baseFacts, { label: 'Loại yêu cầu', value: 'Chuyển chuồng' }],
+    };
+  }
+
+  if (SUPPLY_INTENT.test(text)) {
+    const params: Record<string, string> = { type: 'SUPPLY' };
+    if (context?.barnId) params.fromBarnId = context.barnId;
+    if (context?.barnName) params.fromBarnName = context.barnName;
+    return {
+      kind: 'FIELD_REQUEST',
+      pathname: '/ask',
+      params,
+      badge: 'Chờ chủ trại duyệt',
+      title: 'Gửi yêu cầu vật tư / thức ăn',
+      description: 'Báo thiếu cám, thuốc hoặc vật tư lên cổng chủ trang trại để duyệt cấp bổ sung.',
+      ctaLabel: 'Mở phiếu vật tư',
+      facts: [...baseFacts, { label: 'Loại yêu cầu', value: 'Cấp vật tư' }],
+    };
+  }
+
+  // 3. Weight & Temperature readings -> ReadingsScreen (owner-reviewed measurements)
+  if (READINGS_INTENT.test(text)) {
+    const m = extractMeasurement(text);
+    const facts = [...baseFacts];
+    if (m.weight) facts.push({ label: 'Cân nặng ghi chú', value: m.weight });
+    if (m.temp) facts.push({ label: 'Nhiệt độ ghi chú', value: m.temp });
+    if (context?.cattleId) {
+      const params: Record<string, string> = {
+        id: context.cattleId,
+        code: context.cattleCode ?? '',
+      };
+      if (context.barnName) params.barn = context.barnName;
+      return {
+        kind: 'READINGS',
+        pathname: '/readings/[id]',
+        params,
+        badge: 'Chờ chủ trại duyệt',
+        title: `Cập nhật thông số${context.cattleCode ? ` · ${context.cattleCode}` : ''}`,
+        description:
+          'Cân nặng và nhiệt độ từ nhân viên cần gửi qua màn Cập nhật thông số để chủ trại duyệt.',
+        ctaLabel: 'Mở Cập nhật thông số',
+        facts,
+      };
+    }
+    return {
+      kind: 'READINGS',
+      pathname: '/herd',
+      badge: 'Chờ chủ trại duyệt',
+      title: 'Cập nhật cân nặng / nhiệt độ',
+      description:
+        'Quét thẻ tai ngay trong khung chat hoặc chọn con bò trong tab Bò để gửi thông số chờ chủ trại duyệt.',
+      ctaLabel: 'Mở tab Bò để chọn con',
+      facts,
+    };
+  }
+
+  // 4. Operational work logs -> match today's assigned WorkTask first, else audited SelfReport (/act)
+  if (WORK_RECORD_INTENT.test(text)) {
+    const matched = matchTodayTask(text, openTasks);
+    if (matched) {
+      const facts = [{ label: 'Việc hôm nay', value: matched.title }, ...baseFacts];
+      return {
+        kind: 'TASK',
+        pathname: '/task/[id]',
+        params: { id: matched.id },
+        badge: 'Việc được giao',
+        title: matched.title,
+        description:
+          'Hôm nay bạn đang có việc này trong ca. Mở đúng việc để nhập số liệu và nộp minh chứng cho chủ trại duyệt.',
+        ctaLabel: 'Mở việc được giao',
+        facts,
+      };
+    }
+    const params: Record<string, string> = {};
+    if (context?.cattleId) params.cattleId = context.cattleId;
+    if (context?.cattleCode) params.code = context.cattleCode;
+    if (context?.barnName) params.barnName = context.barnName;
+    return {
+      kind: 'SELF_REPORT',
+      pathname: '/act',
+      params: Object.keys(params).length > 0 ? params : undefined,
+      badge: 'Chờ chủ trại duyệt',
+      title: 'Tự báo việc ngoài lịch',
+      description:
+        'Nhân viên không ghi tắt trực tiếp vào sổ. Mở luồng Tự báo việc để nộp minh chứng chờ chủ trại duyệt.',
+      ctaLabel: 'Mở Tự báo việc',
+      facts: baseFacts,
+    };
+  }
+
+  return null;
+}
+
+const nonEmptyId = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+/** Maps a READ result row to its interactive mobile screen destination, or null if non-navigable. */
+export function readItemLink(
+  toolName: string | null | undefined,
+  row: Record<string, unknown> | null | undefined,
+): ReadDestination | null {
+  if (!toolName || !row) return null;
+  const id = nonEmptyId(row.id);
+  const cattleId = nonEmptyId(row.cattleId);
+  switch (toolName) {
+    case 'cattle.list':
+    case 'cattle.get':
+      return id ? { pathname: '/cow/[id]', params: { id } } : null;
+    case 'work.list':
+    case 'work.get':
+      return id ? { pathname: '/task/[id]', params: { id } } : null;
+    case 'diagnosis.history':
+    case 'health.record.list':
+    case 'health.record.get':
+    case 'cattle.growth':
+      return cattleId ? { pathname: '/cow/[id]', params: { id: cattleId } } : null;
+    case 'barn.list':
+    case 'barn.get':
+      return { pathname: '/herd' };
+    case 'field.request.list':
+      return { pathname: '/ask', params: { type: 'SUPPLY' } };
+    default:
+      return null;
+  }
+}
+
+/** Overview destination when a READ list card is capped at 8 rows and more records exist. */
+export function readListDestination(toolName: string | null | undefined): ReadDestination | null {
+  switch (toolName) {
+    case 'cattle.list':
+    case 'barn.list':
+      return { pathname: '/herd' };
+    case 'work.list':
+      return { pathname: '/home' };
+    case 'field.request.list':
+      return { pathname: '/ask', params: { type: 'SUPPLY' } };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Humanizes raw ISO timestamps returned by server-grounded answers into Vietnamese field display:
+ * - Local business date-time "2026-11-30T16:00:00" -> "16:00 · 30/11"
+ * - UTC instant "2026-11-30T01:33:53.747Z" -> "30/11/2026"
+ * - Standalone ISO date "2026-11-20" -> "20/11/2026"
+ */
+export function formatAnswerTimestamps(text: string): string {
+  if (!text) return text;
+  return text
+    .replace(
+      /\b(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?\b/g,
+      (_match, year: string, month: string, day: string, hour: string, minute: string, tz?: string) =>
+        tz ? `${day}/${month}/${year}` : `${hour}:${minute} · ${day}/${month}`,
+    )
+    .replace(
+      /(?<![A-Za-z0-9-])(\d{4})-(\d{2})-(\d{2})(?![A-Za-z0-9-])/g,
+      (_match, year: string, month: string, day: string) => `${day}/${month}/${year}`,
+    );
+}
+
+export type TimelineEntry<M extends { id: string; createdAt: string }, H extends { id: string; createdAt: string }> =
+  | { kind: 'message'; id: string; createdAt: string; item: M }
+  | { kind: 'handoff'; id: string; createdAt: string; item: H };
+
+/** Merges server messages and local handoff turns chronologically so interleaved turns never jump out of order. */
+export function mergeConversationTimeline<
+  M extends { id: string; createdAt: string },
+  H extends { id: string; createdAt: string },
+>(messages: readonly M[], handoffs: readonly H[]): TimelineEntry<M, H>[] {
+  const combined: { entry: TimelineEntry<M, H>; time: number; order: number }[] = [];
+  let order = 0;
+  for (const m of messages) {
+    combined.push({
+      entry: { kind: 'message', id: m.id, createdAt: m.createdAt, item: m },
+      time: Date.parse(m.createdAt) || 0,
+      order: order++,
+    });
+  }
+  for (const h of handoffs) {
+    combined.push({
+      entry: { kind: 'handoff', id: h.id, createdAt: h.createdAt, item: h },
+      time: Date.parse(h.createdAt) || 0,
+      order: order++,
+    });
+  }
+  combined.sort((a, b) => (a.time !== b.time ? a.time - b.time : a.order - b.order));
+  return combined.map((c) => c.entry);
+}

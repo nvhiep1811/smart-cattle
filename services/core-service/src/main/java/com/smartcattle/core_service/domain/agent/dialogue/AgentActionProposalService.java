@@ -107,9 +107,10 @@ public class AgentActionProposalService {
 
     private ProposalResponse createTypedProposal(UUID farmId, UUID conversationId, String toolName,
             ValidatedAction action, Admission admission) {
-        UUID actorId = actor(farmId);
+        boolean ownerOnly = AgentProposalToolRoles.ownerOnly(toolName);
+        UUID actorId = ownerOnly ? owner(farmId) : actor(farmId);
         if (admission == null) {
-            actorId = commandGuard.lock(farmId, false);
+            actorId = commandGuard.lock(farmId, ownerOnly);
             farmLifecycle.requireWriteAdmission(farmId);
         }
         conversations.get(farmId, actorId, conversationId);

@@ -107,7 +107,10 @@ public class AcceptanceRepository {
                           WHERE x.farm_id=t.farm_id AND x.work_task_id=t.id
                          HAVING count(DISTINCT c.production_batch_id)=1 AND count(c.production_batch_id)=count(*)),
                         (SELECT c.production_batch_id FROM work_task_readings r JOIN cattle c ON c.farm_id=r.farm_id AND c.id=r.cattle_id
-                          WHERE r.farm_id=t.farm_id AND r.work_task_id=t.id LIMIT 1)),
+                          WHERE r.farm_id=t.farm_id AND r.work_task_id=t.id LIMIT 1),
+                        -- A case's work (Tiêu huỷ) belongs to the lot of the case's cow, so it is listed in that lot's day.
+                        (SELECT c.production_batch_id FROM health_cases hc JOIN cattle c ON c.farm_id=hc.farm_id AND c.id=hc.cattle_id
+                          WHERE hc.farm_id=t.farm_id AND hc.id=s.case_id)),
                     s.task_type
                 FROM work_tasks t LEFT JOIN work_task_specs s ON s.farm_id=t.farm_id AND s.work_task_id=t.id
                 WHERE t.farm_id=? AND t.id = ANY(?)""" + mine,
@@ -323,6 +326,20 @@ public class AcceptanceRepository {
                 r.getString(4) == null ? null : read(r, "submitted", SUBMITTED), r.getTimestamp(5).toInstant()), farm, task);
     }
 
+    /** A task's hand-ins and decisions, oldest first, each with who made it as the farm calls them. */
+    public List<AcceptanceDtos.HistoryRow> history(UUID farm, UUID task) {
+        return jdbc.query("""
+                SELECT e.event, e.note, e.submitted, e.created_at,
+                       COALESCE(NULLIF(m.farm_display_name,''), NULLIF(u.display_name,''), u.username) AS actor_name
+                FROM work_task_review_events e
+                LEFT JOIN users u ON u.id = e.actor_id
+                LEFT JOIN farm_memberships m ON m.farm_id = e.farm_id AND m.user_id = e.actor_id
+                WHERE e.farm_id=? AND e.work_task_id=? ORDER BY e.created_at, e.id
+                """, (r, n) -> new AcceptanceDtos.HistoryRow(r.getString("event"), r.getString("actor_name"), r.getString("note"),
+                r.getString("submitted") == null ? null : read(r, "submitted", SUBMITTED), r.getTimestamp("created_at").toInstant()),
+                farm, task);
+    }
+
     /** The review queue: tasks in these review states (at most 50). */
     public List<ReviewItem> queue(UUID farm, List<String> states) {
         // Waiting work: the longest waiting first; decided work: the latest decision first.
@@ -354,16 +371,18 @@ public class AcceptanceRepository {
 
     /** The live (not cancelled) tasks handed out from the plan items of these lots on a date, by lot and slot. */
     public record PlanLink(UUID batch, String slot, UUID task, UUID assignee, String status, List<UUID> helpers,
-            String review, long version) {}
+            String review, long version, String title, LocalDateTime scheduledAt, LocalDateTime startsAt, LocalDateTime endsAt) {}
 
     public List<PlanLink> planLinks(UUID farm, LocalDate date) {
         return jdbc.query("""
                 SELECT s.production_batch_id, s.plan_slot, t.id, t.assigned_membership_id, t.status, s.helper_membership_ids,
-                    s.review_state, t.version
+                    s.review_state, t.version, t.title, t.scheduled_at, COALESCE(t.planned_starts_at, t.scheduled_at),
+                    COALESCE(t.planned_ends_at, t.due_at)
                 FROM work_task_specs s JOIN work_tasks t ON t.farm_id=s.farm_id AND t.id=s.work_task_id
                 WHERE s.farm_id=? AND s.plan_date=?
                 """, (r, n) -> new PlanLink(r.getObject(1, UUID.class), r.getString(2), r.getObject(3, UUID.class),
-                r.getObject(4, UUID.class), r.getString(5), helpers(r.getArray(6)), r.getString(7), r.getLong(8)), farm, date);
+                r.getObject(4, UUID.class), r.getString(5), helpers(r.getArray(6)), r.getString(7), r.getLong(8), r.getString(9),
+                r.getObject(10, LocalDateTime.class), r.getObject(11, LocalDateTime.class), r.getObject(12, LocalDateTime.class)), farm, date);
     }
 
     /** A new set of photos for one step of a task, by its uploader. */
@@ -407,6 +426,15 @@ public class AcceptanceRepository {
                 DELETE FROM work_task_evidence_files f WHERE f.farm_id=? AND f.id=?
                   AND NOT EXISTS (SELECT 1 FROM work_task_evidence_file_links l WHERE l.evidence_file_id=f.id)
                 """, farm, set);
+    }
+
+    /** How many photos a cow still has on a step. */
+    public int cowPhotoCount(UUID farm, UUID task, int index, UUID cattle) {
+        Integer n = jdbc.queryForObject("""
+                SELECT count(*) FROM work_task_evidence_file_links l JOIN work_task_evidence_files f ON f.id=l.evidence_file_id
+                WHERE f.farm_id=? AND f.work_task_id=? AND f.evidence_index=? AND f.cattle_id=?
+                """, Integer.class, farm, task, index, cattle);
+        return n == null ? 0 : n;
     }
 
     public List<String> stepPhotoIds(UUID farm, UUID task, int index) {

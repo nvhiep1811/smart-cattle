@@ -1,3 +1,4 @@
+import type { Phases } from '@smartcattle/task-core';
 import { api } from './client';
 
 export type WorkTaskStatus = 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
@@ -55,6 +56,10 @@ export const listWorkTasks = (
       size: params.size ?? 50,
     },
   });
+
+/** Each task's phase and lateness at the server's time (spec 2026-11-29-trang-thai-viec); at most 200 ids a read. */
+export const getTaskPhases = (farmId: string, ids: string[]) =>
+  api<Phases>('/work-tasks/phases', { farmId, query: { ids: ids.join(',') } });
 
 /** One task by id, whatever its day (a late one opened from its own day). */
 export const getWorkTask = (farmId: string, id: string) =>

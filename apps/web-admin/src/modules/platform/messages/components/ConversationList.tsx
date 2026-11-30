@@ -85,7 +85,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t`Tìm theo tên trang trại…`}
+            placeholder={t`Tìm trang trại`}
             className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl bg-surface-sunken border border-transparent text-sm leading-5 text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-focus focus-visible:bg-surface focus-visible:border-line-strong"
           />
         </label>

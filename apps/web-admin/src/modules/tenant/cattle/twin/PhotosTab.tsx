@@ -22,7 +22,7 @@ const SEVERITY = {
     return t`Vừa`;
   },
   get SEVERE() {
-    return t`Nặng`;
+    return t`Khẩn`;
   },
 } as const;
 
@@ -103,10 +103,11 @@ export const PhotosTab: React.FC<{ twin: CattleTwin; initial?: string | null }> 
   const episode = twin.cases[0];
 
   return (
-    <div className="grid min-h-0 flex-1 gap-3.5 xl:grid-cols-[292px_minmax(0,1fr)_292px]">
+    <div className="grid flex-[1_0_auto] gap-3.5 @[620px]:grid-cols-2 @[960px]:grid-cols-[260px_minmax(0,1fr)_260px] @[1160px]:grid-cols-[292px_minmax(0,1fr)_292px]">
       <TwinPanel
         icon={Activity}
         title={episode ? t`Đợt bệnh ${fullDay(episode.observedAt)}` : t`Đợt bệnh`}
+        className="order-2 @[960px]:order-1"
       >
         {episode ? (
           <dl className="m-0">
@@ -146,7 +147,7 @@ export const PhotosTab: React.FC<{ twin: CattleTwin; initial?: string | null }> 
 
       <section
         aria-label={t`Ảnh đang xem`}
-        className="flex min-h-[420px] min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface"
+        className="order-1 flex min-h-[300px] min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface @[620px]:col-span-2 @[620px]:min-h-[380px] @[960px]:order-2 @[960px]:col-span-1 @[960px]:min-h-[420px]"
       >
         {current ? (
           <>
@@ -165,7 +166,7 @@ export const PhotosTab: React.FC<{ twin: CattleTwin; initial?: string | null }> 
                 {index + 1}/{scans.length}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-4 border-t border-line px-3.5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-3.5 py-3">
               <div className="flex min-w-0 flex-col gap-0.5">
                 <strong className="truncate text-[13px] text-ink">
                   {current.note ?? (current.location ? placeOf(current.location) : t`Ảnh quét da`)}
@@ -210,7 +211,7 @@ export const PhotosTab: React.FC<{ twin: CattleTwin; initial?: string | null }> 
         )}
       </section>
 
-      <TwinPanel icon={Camera} title={t`Ảnh hiện trường · ${scans.length}`}>
+      <TwinPanel icon={Camera} title={t`Ảnh hiện trường · ${scans.length}`} className="order-3">
         <ul className="m-0 flex min-h-0 list-none flex-col gap-2 overflow-y-auto p-0">
           {scans.slice(0, 12).map((s, i) => (
             <li key={s.id}>

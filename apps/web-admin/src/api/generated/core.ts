@@ -5846,7 +5846,7 @@ export interface paths {
     put?: never;
     /**
      * Login with username/email and password
-     * @description Invited FIELD_WORKER accounts cannot log in until the invitation is accepted and a password is chosen.
+     * @description Invited FIELD_WORKER accounts cannot log in until the invitation is accepted and a password is chosen. Send X-Auth-Transport: cookie (with optional X-Auth-Remember: false) to receive host-only HttpOnly cookies instead of body tokens.
      */
     post: operations['login'];
     delete?: never;
@@ -5864,7 +5864,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Refresh an access token */
+    /**
+     * Refresh an access token
+     * @description Bearer clients send refreshToken in the JSON body; cookie clients send X-Auth-Transport: cookie with the HttpOnly refresh cookie and may omit the body.
+     */
     post: operations['refreshToken'];
     delete?: never;
     options?: never;
@@ -6346,6 +6349,36 @@ export interface paths {
     head?: never;
     /** Update a batch; active cattle prevent completion (owner only) */
     patch: operations['updateProductionBatch'];
+    trace?: never;
+  };
+  '/production-batches/{productionBatchId}/barns/{barnId}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        productionBatchId: string;
+        barnId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * One more barn for a running lot (owner only)
+     * @description The barn is in use, not for isolation and holds no running lot (409 otherwise); animals standing there join the lot. Adding a barn the lot already has changes nothing.
+     */
+    put: operations['addProductionBatchBarn'];
+    post?: never;
+    /**
+     * A barn the running lot no longer uses (owner only)
+     * @description 409 while any of the lot's animals stand there, or when it is the lot's only barn.
+     */
+    delete: operations['removeProductionBatchBarn'];
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/cattle/{id}/log': {
@@ -6954,8 +6987,8 @@ export interface components {
       deviceId?: string;
     };
     AuthResponse: {
-      token: string;
-      refreshToken: string;
+      token: string | null;
+      refreshToken: string | null;
       /** @default Bearer */
       tokenType: string;
       user: components['schemas']['User'];
@@ -7119,6 +7152,8 @@ export interface components {
       createdAt?: string;
       /** Format: date-time */
       updatedAt?: string;
+      /** @description Every barn the running lot stands in, its first barn (barnId) first. A lot may need several barns; a barn holds one running lot. Empty for a finished lot or one without a barn. */
+      barnIds?: string[];
     };
     Cattle: {
       /** Format: uuid */
@@ -7345,7 +7380,7 @@ export interface components {
         workTaskId: string | null;
       };
     };
-    /** @description 0–100 from five groups (TEMPERATURE 25, DAILY_GAIN 25, HEALTH_CASES 20, VACCINATION 15, SKIN_SCAN 15), scaled over the groups with data. Temperature: latest in 14 days, 38.0–39.3 °C 25, up to 39.8 or below 38.0 15, above 39.8 5. Daily gain: first to last weigh-in on different days in 30 days, from 0.80 kg/day 25, 0.60 18, 0.40 10, any gain 5, loss 0. Cases: worst record in 14 days, none 20, MILD 15, MODERATE 8, SEVERE 0. Vaccination: a pending dose past its date 0, else 15 (only for cattle in a vaccination plan or with a dose). Skin scan: latest AI scan in 30 days, HEALTHY 15, LSD 3. Thresholds are placeholders pending a veterinarian. */
+    /** @description 0–100 from five groups (TEMPERATURE 25, DAILY_GAIN 25, HEALTH_CASES 20, VACCINATION 15, SKIN_SCAN 15), scaled over the groups with data. Temperature: latest in 14 days, 38.0–39.4 °C 25 (normal), 39.5–39.9 °C (fever) or below 38.0 °C 15, from 40.0 °C (high fever) 5. Daily gain: first to last weigh-in on different days in 30 days, from 0.80 kg/day 25, 0.60 18, 0.40 10, any gain 5, loss 0. Cases: worst record in 14 days, none 20, MILD 15, MODERATE 8, SEVERE 0. Vaccination: a pending dose past its date 0, else 15 (only for cattle in a vaccination plan or with a dose). Skin scan: latest AI scan in 30 days, HEALTHY 15, LSD 3. Thresholds are placeholders pending a veterinarian. */
     HealthIndex: {
       /** @description Experimental heuristic only, not a clinical probability or veterinary assessment. A score of 100 can coexist with no recorded observations. Group counts describe available evidence, not its quality or completeness of care. Clients should show the experimental notice and missing-data state. */
       assessment: {
@@ -8906,6 +8941,8 @@ export interface components {
       sources?: components['schemas']['AgentSourceRef'][] | null;
       /** @description Present only on eligible READ assistant replies when includeActionSuggestion=true was requested and the caller currently holds permission for the suggested tool; omitted otherwise. */
       suggestedAction?: components['schemas']['SuggestedAction'];
+      /** @description True on a READ reply whose content answers the user's question in their words, written by the model from the returned data's values only (each value placed by the server from the data, no digit of the model's own); show it above the data. Omitted when content is the server's generic summary. */
+      answered?: boolean;
       /** Format: date-time */
       createdAt: string;
     } & unknown;
@@ -12279,6 +12316,27 @@ export interface components {
       /** @enum {string} */
       allocationPolicy: 'NO_AUTOMATIC_ALLOCATION';
     };
+    /** @description What the FCR was computed over. A weighing counts for its business day (the round's day, not 00:00). Animals may join (intake weight or a weighing on the day they joined) or leave inside the period (sale weight; last weighing before death or cull, else no gain; a weighing on the day moved out); their feed stays in the ratio. */
+    FatteningFcrBasis: {
+      /** Format: int64 */
+      animals: number;
+      /** Format: int64 */
+      joined: number;
+      /** Format: int64 */
+      sold: number;
+      /** Format: int64 */
+      exited: number;
+      /** Format: int64 */
+      movedOut: number;
+      /** Format: int64 */
+      exitedWithoutWeighing: number;
+      missingWeights: {
+        /** Format: uuid */
+        cattleId: string;
+        /** @enum {string} */
+        side: 'FROM' | 'TO';
+      }[];
+    };
     FatteningSummary: {
       /** Format: uuid */
       farmId: string;
@@ -12295,6 +12353,7 @@ export interface components {
       feeding: components['schemas']['FatteningFeedingSection'];
       health: components['schemas']['FatteningHealthSection'];
       financial: components['schemas']['FatteningFinancialSection'];
+      fcrBasis: components['schemas']['FatteningFcrBasis'];
     };
     /** @enum {string} */
     StockItemKind: 'FEED' | 'MEDICATION';
@@ -26390,7 +26449,10 @@ export interface operations {
   login: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        'X-Auth-Transport'?: 'cookie';
+        'X-Auth-Remember'?: 'true' | 'false';
+      };
       path?: never;
       cookie?: never;
     };
@@ -26415,11 +26477,13 @@ export interface operations {
   refreshToken: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        'X-Auth-Transport'?: 'cookie';
+      };
       path?: never;
       cookie?: never;
     };
-    requestBody: {
+    requestBody?: {
       content: {
         'application/json': components['schemas']['RefreshTokenRequest'];
       };
@@ -27309,6 +27373,64 @@ export interface operations {
       };
       400: components['responses']['InvalidInput'];
       403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  addProductionBatchBarn: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        productionBatchId: string;
+        barnId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The lot with its barns */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProductionBatchEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  removeProductionBatchBarn: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        productionBatchId: string;
+        barnId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The lot with its barns */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProductionBatchEnvelope'];
+        };
+      };
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
     };
   };

@@ -8,3 +8,5 @@ services:
       ATTACHMENTS_WORKER_POLL_DELAY: "PT2S"
       ATTACHMENTS_STORAGE_MAX_BYTES: "2147483648"
       ATTACHMENTS_FARM_STORAGE_MAX_BYTES: "524288000"
+      # Dev only: ClamAV's public signatures sometimes go >48 h without a release; uploads would then wait for ever.
+      ATTACHMENTS_SCANNER_MAX_SIGNATURE_AGE: "P7D"

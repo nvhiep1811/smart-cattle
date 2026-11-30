@@ -18,6 +18,7 @@ import org.apache.pdfbox.pdfparser.PDFParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ClamAvAttachmentScannerTest {
     private static final Instant NOW=Instant.parse("2026-10-02T12:00:00Z");
@@ -49,6 +50,23 @@ class ClamAvAttachmentScannerTest {
                 assertThat(daemon.targetBytes).containsExactly(1,2,3);
             }
         }
+    }
+
+    @Test void aLongerConfiguredSignatureAgeAcceptsOlderSignaturesButStillRejectsBeyondIt() throws Exception {
+        Duration week=Duration.ofDays(7);
+        try(var daemon=new Daemon()) {
+            daemon.version=version(NOW.minus(Duration.ofDays(3)));
+            assertThat(new ClamAvAttachmentScanner("127.0.0.1",daemon.server.getLocalPort(),Duration.ofSeconds(3),
+                    Clock.fixed(NOW,ZoneOffset.UTC),week).scan(file(),3)).isEqualTo(AttachmentScanner.Result.CLEAN);
+        }
+        try(var daemon=new Daemon()) {
+            daemon.version=version(NOW.minus(week).minusSeconds(1));
+            assertThat(new ClamAvAttachmentScanner("127.0.0.1",daemon.server.getLocalPort(),Duration.ofSeconds(3),
+                    Clock.fixed(NOW,ZoneOffset.UTC),week).scan(file(),3)).isEqualTo(AttachmentScanner.Result.UNAVAILABLE);
+            assertThat(daemon.streams.get()).isZero();
+        }
+        assertThatThrownBy(() -> new ClamAvAttachmentScanner("h",3310,Duration.ofSeconds(3),Clock.systemUTC(),Duration.ofDays(15)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test void staleOrMissingCapabilityDoesNotSendCustomerBytes() throws Exception {

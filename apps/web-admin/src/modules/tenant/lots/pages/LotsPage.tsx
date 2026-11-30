@@ -16,6 +16,7 @@ import { LotCard } from '../components/LotCard';
 import { LotKpis } from '../components/LotKpis';
 import { LotTabs } from '../components/LotTabs';
 import { lotRows, lotTotals, reportWindow } from '../lotLabels';
+import { lotBarnIds } from '@/api/tenant/herd';
 
 // Design: "SmartCattle Cổng trang trại" · Lô nuôi / Danh sách lô — https://claude.ai/artifact/JChZ4szwARiAswdmpKQmQN
 // Same build as the barns overview: the tab bar, then one scroller with the glass numbers on a colour field, the
@@ -156,7 +157,12 @@ const LotsPage: React.FC = () => {
                 key={row.lot.id}
                 row={row}
                 info={palette.get(row.lot.id)}
-                barnName={row.lot.barnId ? board.data?.barnNames.get(row.lot.barnId) : undefined}
+                barnName={
+                  lotBarnIds(row.lot)
+                    .map((id) => board.data?.barnNames.get(id))
+                    .filter(Boolean)
+                    .join(', ') || undefined
+                }
                 report={row.lot.id ? money.get(row.lot.id) : undefined}
                 owner={owner}
               />
@@ -179,7 +185,7 @@ const LotsPage: React.FC = () => {
                   needle
                     ? t`Thử tên khác, hoặc bỏ bộ lọc.`
                     : tab !== 'done' && owner
-                      ? t`Mở một lô để theo dõi ngày nuôi, tăng trọng và chi phí theo lứa.`
+                      ? t`Mở một lô để theo dõi ngày nuôi, tăng trọng và chi phí theo từng lô.`
                       : undefined
                 }
               />

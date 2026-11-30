@@ -64,7 +64,7 @@ export function SkipSheet({
         onChangeText={setText}
         maxLength={200}
         multiline
-        placeholder={hint ?? t`Ví dụ: đếm 2 lần vẫn thiếu, cửa sau mở`}
+        placeholder={hint ?? t`Nhập lý do`}
       />
       {error ? (
         <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(13), color: colors.danger }}>

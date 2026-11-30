@@ -37,6 +37,10 @@ export interface RequestOptions {
   idempotencyKey?: string;
   /** Skip the bearer token (public endpoints such as /auth/login). */
   anonymous?: boolean;
+  /** Session-issuing or session-ending endpoint: attaches same-origin credentials and X-Auth-Transport in cookie mode. */
+  cookieSession?: boolean;
+  /** Remember-me preference sent via X-Auth-Remember in cookie mode (defaults to true). */
+  remember?: boolean;
   signal?: AbortSignal;
 }
 
@@ -69,7 +73,12 @@ export const unwrapResponse = async <T>(response: Response): Promise<T> => {
   return body.data;
 };
 
-import { API_BASE_URL } from '../config/runtime';
+import { getApiBaseUrl } from '../config/apiBase';
+import {
+  buildAuthTransportHeaders,
+  resolveAnonymousCredentials,
+} from '../config/cookieTransport';
+import { isCookieTransport } from '../config/runtime';
 
 /** The single entry point every feature uses to call Core API (`/api/v1`, relative, so it works on any host). */
 export const apiRequest = async <T>(path: string, options: RequestOptions = {}): Promise<T> => {
@@ -86,10 +95,17 @@ export const apiRequest = async <T>(path: string, options: RequestOptions = {}):
     signal: options.signal,
   };
   const url = buildPath(path, options.query);
+  const cookieMode = isCookieTransport();
+  const useCookieSession = Boolean(options.cookieSession && cookieMode);
   const response = options.anonymous
-    ? await fetch(`${API_BASE_URL}${url}`, {
+    ? await fetch(`${getApiBaseUrl()}${url}`, {
         ...init,
-        headers: { ...headers, ...getClientHeaders() },
+        credentials: resolveAnonymousCredentials(Boolean(options.cookieSession), cookieMode),
+        headers: {
+          ...headers,
+          ...getClientHeaders(),
+          ...(useCookieSession ? buildAuthTransportHeaders(true, options.remember) : {}),
+        },
       })
     : await fetchWithAuth(url, init);
   return unwrapResponse<T>(response);

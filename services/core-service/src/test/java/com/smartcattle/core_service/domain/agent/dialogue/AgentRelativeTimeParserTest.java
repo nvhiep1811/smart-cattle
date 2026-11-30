@@ -105,4 +105,28 @@ class AgentRelativeTimeParserTest {
         assertTrue(utcStamped.dateTimes().isEmpty());
         assertTrue(utcStamped.dates().isEmpty());
     }
+
+    @Test
+    void recognizesExplicitFinishCuesEvenAfterDeadlineLabelWithoutConfusingDeadlines() {
+        var suggestionCard = AgentRelativeTimeParser.parse(
+                "Giao việc Dọn máng ăn cho thành viên 21000000-0000-0000-0000-000000000002 bắt đầu 2026-11-27 07:00, hạn 2026-11-27 07:45, bận đến 2026-11-27 07:45",
+                ANCHOR);
+        assertEquals(3, suggestionCard.dateTimes().size());
+        assertFalse(suggestionCard.dateTimes().get(1).finishCue());
+        assertFalse(suggestionCard.dateTimes().get(1).rangeCue());
+        assertTrue(suggestionCard.dateTimes().get(2).finishCue());
+
+        var plannedEndIso = AgentRelativeTimeParser.parse("kết thúc dự kiến 2026-11-24 12:30", ANCHOR);
+        assertEquals(1, plannedEndIso.dateTimes().size());
+        assertTrue(plannedEndIso.dateTimes().getFirst().finishCue());
+
+        var busyUntilVn = AgentRelativeTimeParser.parse("bận đến ngày 24/11/2026 lúc 12:30", ANCHOR);
+        assertEquals(1, busyUntilVn.dateTimes().size());
+        assertTrue(busyUntilVn.dateTimes().getFirst().finishCue());
+
+        var deadlineOnly = AgentRelativeTimeParser.parse("hạn hoàn thành 2026-11-24 12:30", ANCHOR);
+        assertEquals(1, deadlineOnly.dateTimes().size());
+        assertFalse(deadlineOnly.dateTimes().getFirst().finishCue());
+        assertFalse(deadlineOnly.dateTimes().getFirst().rangeCue());
+    }
 }

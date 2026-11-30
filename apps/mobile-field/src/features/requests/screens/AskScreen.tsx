@@ -180,7 +180,7 @@ export function AskScreen({
                 }}
               >
                 <IconTile icon={Package} />
-                {field(supplyName, setSupplyName, 'Tên, ví dụ Cám hỗn hợp', { maxLength: 120 })}
+                {field(supplyName, setSupplyName, 'Nhập tên vật tư', { maxLength: 120 })}
               </View>
               <View
                 style={{
@@ -198,7 +198,7 @@ export function AskScreen({
                 </Text>
                 {field(quantity, setQuantity, '0', { keyboardType: 'decimal-pad', maxLength: 9 })}
                 <View style={{ width: u(90) }}>
-                  {field(unit, setUnit, 'đơn vị', { maxLength: 20, textAlign: 'right' })}
+                  {field(unit, setUnit, 'Nhập đơn vị', { maxLength: 20, textAlign: 'right' })}
                 </View>
               </View>
             </Group>
@@ -254,9 +254,7 @@ export function AskScreen({
           onChangeText={setReason}
           maxLength={500}
           multiline
-          placeholder={
-            supply ? 'Ví dụ: kho còn 1 bao, đủ đến trưa' : 'Ví dụ: chuồng chật, con này hay húc'
-          }
+          placeholder="Nhập ghi chú"
         />
       </ScrollView>
 

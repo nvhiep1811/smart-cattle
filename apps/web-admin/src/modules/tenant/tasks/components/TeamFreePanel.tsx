@@ -1,3 +1,4 @@
+import type { PhaseItem } from '@smartcattle/task-core';
 import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useMemo, useState } from 'react';
 import { ArrowDownUp, Plus } from 'lucide-react';
@@ -56,12 +57,14 @@ export const TeamFreePanel: React.FC<{
   colorOf: (t: WorkTask) => string;
   owner: boolean;
   onAdd: (person: Person) => void;
-}> = ({ people, nowMin, colorOf, owner, onAdd }) => {
+  /** The server's phases by task id (who is really working, what is due). */
+  phases?: ReadonlyMap<string, PhaseItem>;
+}> = ({ people, nowMin, colorOf, owner, onAdd, phases }) => {
   const { t } = useLingui();
   const [byFree, setByFree] = useState(true);
   const win = windowOf(nowMin);
   const rows = useMemo(() => {
-    const list = people.map((p) => ({ p, free: freeOf(p, win), status: statusOf(p, nowMin) }));
+    const list = people.map((p) => ({ p, free: freeOf(p, win), status: statusOf(p, nowMin, phases) }));
     return byFree
       ? list.sort((a, b) => b.free - a.free || a.p.name.localeCompare(b.p.name, 'vi'))
       : list.sort((a, b) => a.p.name.localeCompare(b.p.name, 'vi'));
@@ -119,7 +122,7 @@ export const TeamFreePanel: React.FC<{
                 <span className="flex min-w-0 flex-1 flex-col">
                   <strong className="truncate text-[15px] text-ink">{p.short}</strong>
                   <span
-                    className={`truncate text-[12.5px] ${status.busy ? 'font-semibold text-brand-ink' : 'text-ink-muted'}`}
+                    className={`truncate text-[12.5px] ${status.busy ? 'font-semibold text-brand-ink' : status.waiting ? 'font-semibold text-[#b45309] dark:text-[#fbbf24]' : 'text-ink-muted'}`}
                   >
                     {status.text}
                   </span>

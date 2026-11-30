@@ -193,7 +193,7 @@ class BarnSlotIntegrationTest {
         growth(a, sick, "2026-09-05T07:30:00", 300);
         growth(a, sick, "2026-09-25T07:30:00", 320);
         call(as(post("/health-records"), a), Map.of("cattleId", sick, "observedAt", "2026-09-29T07:30:00",
-                "symptoms", "Sốt, bỏ ăn", "severity", "MODERATE", "temperature", 39.9), 201);
+                "symptoms", "Sốt cao, bỏ ăn", "severity", "MODERATE", "temperature", 40.0), 201);
         UUID schedule = UUID.randomUUID();
         jdbc.update("""
                 insert into vaccination_schedules(id,farm_id,target_scope,vaccine_name,prevented_disease,planned_dosage,scheduled_date,status,created_by)
@@ -218,7 +218,7 @@ class BarnSlotIntegrationTest {
         JsonNode index = cattle.get(0).path("healthIndex");
         assertThat(texts(index.path("factors"), "points")).containsExactly("5", "25", "8", "0", "3");
         assertThat(index.path("score").asInt()).isEqualTo(41);
-        assertThat(index.path("temperature").path("celsius").decimalValue()).isEqualByComparingTo("39.9");
+        assertThat(index.path("temperature").path("celsius").decimalValue()).isEqualByComparingTo("40.0");
         assertThat(index.path("dailyGain").path("kgPerDay").decimalValue()).isEqualByComparingTo("1.00");
         assertThat(index.path("dailyGain").path("gainKg").decimalValue()).isEqualByComparingTo("20");
         assertThat(index.path("cases").path("worst").asText()).isEqualTo("MODERATE");

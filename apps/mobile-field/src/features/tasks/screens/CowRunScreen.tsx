@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowRight, Check, Play, SkipForward } from 'lucide-react-native';
+import { ArrowRight, Check, SkipForward } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,12 +14,14 @@ import {
 } from 'react-native';
 import { ApiError } from '@/api/errors';
 import type { TaskTarget } from '@/api/acceptance.api';
-import { FooterBar, PickerSheet, ScreenHeader, Segmented } from '@/components/ui';
+import { FooterBar, PickerSheet, Rows, RunHeader, Segmented, ValueRow } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
+import { CowCardHead } from '../components/CowCardHead';
 import { useTaskRun } from '../hooks';
 import { useRecordTarget, useTargets } from '../hooks/useTargets';
 import { readValue, runState, runStep, valueOf, type RunTab } from '../utils/cowRun';
+import { taskFacts } from '../utils/taskFacts';
 
 const SKIP = [
   { key: 'NOT_FOUND', title: 'Không thấy con này' },
@@ -113,8 +115,7 @@ export function CowRunScreen({ id }: { id: string }) {
     }
   };
 
-  const last = (t: TaskTarget) =>
-    t.lastWeightKg != null ? `cân lần trước ${num(t.lastWeightKg)} kg` : '';
+  const last = (t: TaskTarget) => (t.lastWeightKg != null ? `${num(t.lastWeightKg)} kg` : '');
   // The cow on the card is not repeated below it: the list starts with the next one.
   const shownList =
     tab === 'left' ? s.left.slice(s.current ? 1 : 0) : tab === 'done' ? s.done : s.flag;
@@ -126,29 +127,19 @@ export function CowRunScreen({ id }: { id: string }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <StatusBar style="dark" />
-      <ScreenHeader
-        title={task?.title ?? 'Làm từng con'}
-        subtitle={`${s.done.length}/${s.total} con`}
-        back
+      <RunHeader
+        caption={[
+          (task?.title ?? 'Làm từng con').split(' · ')[0],
+          task?.scheduledAt.slice(11, 16),
+          taskFacts(task?.description, task?.title, spec?.taskType).place,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        title={(task?.title ?? 'Làm từng con').split(' · ')[0]}
+        at={1}
+        total={1}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
       />
-      <View style={{ paddingHorizontal: u(20), paddingTop: u(12) }}>
-        <View
-          style={{
-            height: u(8),
-            borderRadius: u(4),
-            backgroundColor: colors.line,
-            overflow: 'hidden',
-          }}
-        >
-          <View
-            style={{
-              width: `${s.total ? (s.done.length / s.total) * 100 : 0}%`,
-              height: '100%',
-              backgroundColor: colors.brand,
-            }}
-          />
-        </View>
-      </View>
 
       {s.current && step ? (
         <View
@@ -160,38 +151,14 @@ export function CowRunScreen({ id }: { id: string }) {
             gap: u(12),
           }}
         >
-          <View>
-            <Text
-              maxFontSizeMultiplier={MAX_SCALE}
-              style={{
-                fontSize: u(12),
-                fontWeight: '600',
-                letterSpacing: 0.4,
-                color: colors.brand,
-              }}
-            >
-              {`ĐANG ${step.kind === 'kg' ? 'CÂN' : 'ĐẾM'} · CON THỨ ${s.done.length + 1}`}
-            </Text>
-            <Text
-              numberOfLines={1}
-              maxFontSizeMultiplier={MAX_SCALE}
-              style={{
-                fontSize: u(28),
-                fontWeight: '700',
-                letterSpacing: -0.4,
-                color: colors.ink,
-                fontVariant: ['tabular-nums'],
-              }}
-            >
-              {s.current.code}
-            </Text>
-            <Text
-              maxFontSizeMultiplier={MAX_SCALE}
-              style={{ fontSize: u(13), color: colors.inkMuted }}
-            >
-              {last(s.current)}
-            </Text>
-          </View>
+          <CowCardHead
+            code={s.current.code}
+            nth={(targets.data ?? []).findIndex((c) => c.cattleId === s.current!.cattleId) + 1}
+            total={s.total}
+          />
+          <Rows tone="white">
+            <ValueRow label="Lần trước" value={last(s.current) || '—'} tone="muted" />
+          </Rows>
           <View
             style={{
               height: u(76),
@@ -235,106 +202,63 @@ export function CowRunScreen({ id }: { id: string }) {
             </Text>
           </View>
         </View>
-      ) : (
-        <View
-          style={{
-            margin: u(12),
-            padding: u(20),
-            borderRadius: u(20),
-            backgroundColor: colors.brandSoft,
-            alignItems: 'center',
-            gap: u(6),
-          }}
+      ) : s.total === 0 ? (
+        <Text
+          maxFontSizeMultiplier={MAX_SCALE}
+          style={{ margin: u(16), fontSize: u(15), color: colors.inkMuted, textAlign: 'center' }}
         >
-          <Check size={u(28)} strokeWidth={2.6} color={colors.brandInk} />
-          <Text
-            maxFontSizeMultiplier={MAX_SCALE}
-            style={{ fontSize: u(17), fontWeight: '600', color: colors.brandInk }}
-          >
-            {s.total ? `Xong ${s.done.length}/${s.total} con` : 'Việc này chưa có danh sách bò'}
-          </Text>
-        </View>
-      )}
+          Việc này chưa có danh sách bò
+        </Text>
+      ) : null}
 
-      <View style={{ flex: 1, paddingHorizontal: u(20) }}>
-        <Segmented
-          label="Danh sách bò"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { key: 'left', label: 'Còn', count: s.left.length },
-            { key: 'done', label: 'Xong', count: s.done.length },
-            {
-              key: 'flag',
-              label: 'Bỏ qua',
-              count: s.flag.length,
-            },
-          ]}
-        />
+      <View style={{ flex: 1, paddingHorizontal: u(16), paddingTop: u(10), gap: u(10) }}>
+        {s.current ? (
+          <Segmented
+            label="Danh sách bò"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { key: 'left', label: 'Còn', count: s.left.length },
+              { key: 'done', label: 'Xong', count: s.done.length },
+              {
+                key: 'flag',
+                label: 'Bỏ qua',
+                count: s.flag.length,
+              },
+            ]}
+          />
+        ) : null}
         <FlatList
-          data={shownList}
+          // Every cow in: each with its value or why it was skipped, over Nộp.
+          data={s.current ? shownList : [...s.done, ...s.flag]}
           keyExtractor={(t) => t.cattleId}
-          contentContainerStyle={{ paddingBottom: u(16) }}
+          style={{ borderRadius: u(16), backgroundColor: colors.fill, flexGrow: 0 }}
+          ItemSeparatorComponent={() => (
+            <View style={{ height: 1, backgroundColor: colors.line }} />
+          )}
           renderItem={({ item }) => {
             const v = step ? valueOf(item, step.index) : null;
             return (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: u(12),
-                  minHeight: u(50),
-                  borderBottomWidth: 1,
-                  borderBottomColor: colors.line,
-                }}
-              >
-                <Text
-                  maxFontSizeMultiplier={MAX_SCALE}
-                  style={{
-                    width: u(96),
-                    fontSize: u(17),
-                    fontWeight: '600',
-                    color: colors.ink,
-                    fontVariant: ['tabular-nums'],
-                  }}
-                >
-                  {item.code}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={MAX_SCALE}
-                  style={{
-                    flex: 1,
-                    fontSize: u(15),
-                    fontWeight: v != null ? '700' : '500',
-                    color: item.skipped ? colors.warning : v != null ? colors.ink : colors.inkMuted,
-                  }}
-                >
-                  {item.skipped
+              <ValueRow
+                label={item.code}
+                strong
+                value={
+                  item.skipped
                     ? SKIP.find((k) => k.key === item.skipped)?.title
                     : v != null
                       ? `${num(v)} ${step?.unit ?? ''}`
-                      : last(item)}
-                </Text>
-                {item.cattleId === s.next?.cattleId && (
-                  <View
-                    style={{
-                      height: u(26),
-                      paddingHorizontal: u(10),
-                      borderRadius: u(13),
-                      backgroundColor: colors.ink,
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Text
-                      maxFontSizeMultiplier={MAX_SCALE}
-                      style={{ fontSize: u(12), fontWeight: '600', color: '#fff' }}
-                    >
-                      Tiếp
-                    </Text>
-                  </View>
-                )}
-              </View>
+                      : item.cattleId === s.next?.cattleId
+                        ? 'Tiếp'
+                        : last(item)
+                }
+                tone={
+                  item.skipped
+                    ? 'warning'
+                    : v != null || item.cattleId === s.next?.cattleId
+                      ? 'ink'
+                      : 'muted'
+                }
+              />
             );
           }}
         />
@@ -343,8 +267,7 @@ export function CowRunScreen({ id }: { id: string }) {
       {!started && open ? (
         <FooterBar
           safeBottom={false}
-          label="Bắt đầu"
-          icon={Play}
+          label="Bắt đầu làm"
           onPress={() => task && void start(task)}
           disabled={!task}
           note={error}

@@ -269,7 +269,7 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
                   {gain ? decimal(gain.kgPerDay) : '—'}
                 </span>
                 <span
-                  className={`text-center tabular-nums ${waitTemp != null ? tempGlow!.value : temp && temp.celsius > TEMP_HIGH ? 'text-danger' : ''}`}
+                  className={`text-center tabular-nums ${waitTemp != null ? tempGlow!.value : temp && temp.celsius >= TEMP_HIGH ? 'text-danger' : ''}`}
                 >
                   {waitTemp != null ? celsius(waitTemp) : temp ? celsius(temp.celsius) : '—'}
                 </span>

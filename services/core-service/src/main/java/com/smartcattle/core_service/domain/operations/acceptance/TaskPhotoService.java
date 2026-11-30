@@ -71,8 +71,9 @@ public class TaskPhotoService {
     }
 
     /**
-     * The assignee photographs one cow of work each cow is photographed for (Tắm, Cắt móng): the photos go to the
-     * task's photo step as that cow's, and the cow is done. A cow is photographed once.
+     * The assignee photographs one cow of work each cow is photographed for (Tắm, Cắt móng, Tiêm phòng): its photos (one
+     * or more, sent together) go to the
+     * task's photo step as that cow's, and the cow is done; more may follow while the work is open (never on a cow skipped).
      */
     @Transactional
     public Spec cow(UUID farm, String key, UUID task, UUID cattle, CowPhotoRequest r) {
@@ -81,18 +82,20 @@ public class TaskPhotoService {
             var ref = repo.task(farm, task).orElseThrow(this::notFound);
             if (!ref.doneBy(tenant.getMembershipId())) throw notFound();
             Spec spec = repo.spec(farm, task).orElseThrow(this::notFound);
-            if (!TaskTargetService.PHOTO_BY_COW.contains(spec.taskType()))
+            if (!TaskTargetService.photoByCow(spec))
                 throw new AppException(ErrorCode.INVALID_INPUT, "This work is not photographed cow by cow");
             boolean done = targets.lockDone(farm, task, cattle).orElseThrow(this::notFound);
             if (!ref.status().equals("IN_PROGRESS") || !Set.of("OPEN", "RETURNED").contains(spec.review().state()))
                 throw new AppException(ErrorCode.CONFLICT, "Cows are recorded while the work is under way");
-            if (done) throw new AppException(ErrorCode.CONFLICT, "This cow is recorded already");
+            // A cow photographed already takes more (looked back over, one taken again); a cow skipped takes none.
+            if (done && targets.skipped(farm, task, cattle)) throw new AppException(ErrorCode.CONFLICT, "This cow is recorded already");
+            // The cows' photo step is the work's last photo step (a vaccination's first one is the vial's label).
             int index = -1;
-            for (int i = 0; i < spec.evidence().size() && index < 0; i++) if ("cam".equals(spec.evidence().get(i).kind())) index = i;
+            for (int i = 0; i < spec.evidence().size(); i++) if ("cam".equals(spec.evidence().get(i).kind())) index = i;
             if (index < 0) throw new AppException(ErrorCode.INVALID_INPUT, "This work has no photo step");
             UUID set = repo.cowEvidenceSet(farm, task, index, actor, cattle);
             bindings.bind(new Caller(actor, farm, AccessChannel.TENANT), new BindingTarget(farm, Purpose.WORK_TASK_EVIDENCE, task, set), r.attachmentIds());
-            targets.mark(farm, task, cattle, true, null, null, actor, clock.now().withNano(0));
+            if (!done) targets.mark(farm, task, cattle, true, null, null, actor, clock.now().withNano(0));
             List<Object> ids = new ArrayList<>(repo.stepPhotoIds(farm, task, index));
             var next = new ArrayList<>(spec.submitted());
             int step = index;
@@ -121,7 +124,8 @@ public class TaskPhotoService {
         bindings.release(new Caller(actor, farm, AccessChannel.TENANT),
                 new BindingTarget(farm, Purpose.WORK_TASK_EVIDENCE, task, photo.set()), List.of(attachment));
         repo.dropEmptySet(farm, photo.set());
-        if (photo.cattle() != null) targets.mark(farm, task, photo.cattle(), false, null, null, null, null);
+        // A cow is back to do once its last photo is off; with others left it stays done.
+        if (photo.cattle() != null && repo.cowPhotoCount(farm, task, photo.index(), photo.cattle()) == 0) targets.mark(farm, task, photo.cattle(), false, null, null, null, null);
         List<Object> ids = new ArrayList<>(repo.stepPhotoIds(farm, task, photo.index()));
         var next = new ArrayList<>(spec.submitted());
         next.removeIf(x -> x.index() == photo.index());

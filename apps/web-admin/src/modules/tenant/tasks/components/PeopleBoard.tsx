@@ -1,3 +1,4 @@
+import type { PhaseItem } from '@smartcattle/task-core';
 import { useLingui, Trans } from '@lingui/react/macro';
 import React from 'react';
 import { Check, Plus, Users } from 'lucide-react';
@@ -56,7 +57,10 @@ export const PeopleBoard: React.FC<{
   reviews: Map<string, 'SUBMITTED' | 'RETURNED'>;
   onAssign: (item: PlanDayItem, membershipId: string) => void;
   onGive: (workerId: string, start: number) => void;
+  /** The server's phases by task id (who is really working, what is due). */
+  phases?: ReadonlyMap<string, PhaseItem>;
 }> = ({
+  phases,
   items,
   people,
   catalog,
@@ -173,7 +177,7 @@ export const PeopleBoard: React.FC<{
             <span className="block h-1 rounded-full bg-surface-sunken" />
           </div>
           {cols.map((p) => {
-            const status = statusOf(p, nowMin);
+            const status = statusOf(p, nowMin, phases);
             const held = p.spans.reduce((n, s) => n + (s.to - s.from), 0);
             const done = p.spans
               .filter((s) => s.task.status === 'COMPLETED')
@@ -185,7 +189,7 @@ export const PeopleBoard: React.FC<{
                   <span className="flex min-w-0 flex-1 flex-col">
                     <strong className="truncate text-[15px] text-ink">{p.short}</strong>
                     <span
-                      className={`truncate text-[12.5px] ${status.busy ? 'font-semibold text-brand-ink' : 'text-ink-muted'}`}
+                      className={`truncate text-[12.5px] ${status.busy ? 'font-semibold text-brand-ink' : status.waiting ? 'font-semibold text-[#b45309] dark:text-[#fbbf24]' : 'text-ink-muted'}`}
                     >
                       {status.text}
                     </span>

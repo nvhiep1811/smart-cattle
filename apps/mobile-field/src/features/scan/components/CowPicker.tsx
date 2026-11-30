@@ -109,7 +109,7 @@ export function CowPicker({
               accessibilityLabel="Tìm số tai"
               value={search}
               onChangeText={setSearch}
-              placeholder="Tìm số tai, ví dụ SC-26001"
+              placeholder="Tìm mã tai"
               placeholderTextColor="#a1a1aa"
               autoCapitalize="characters"
               autoCorrect={false}

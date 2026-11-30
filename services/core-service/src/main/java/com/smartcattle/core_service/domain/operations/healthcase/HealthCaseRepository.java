@@ -43,7 +43,10 @@ class HealthCaseRepository {
             LEFT JOIN barns b ON b.farm_id = c.farm_id AND b.id = c.barn_id
             LEFT JOIN production_batches pb ON pb.farm_id = c.farm_id AND pb.id = c.production_batch_id
             LEFT JOIN cattle_treatment_plans pl ON pl.case_id = hc.id AND pl.ended_at IS NULL
-            LEFT JOIN barns hb ON hb.farm_id = pb.farm_id AND hb.id = pb.barn_id
+            -- Home: the lot's barn the cow was last taken from, else the lot's first barn.
+            LEFT JOIN barns hb ON hb.farm_id = pb.farm_id AND hb.id = COALESCE((SELECT m.from_barn_id FROM cattle_movement_records m
+                JOIN lot_barns lb ON lb.farm_id = m.farm_id AND lb.barn_id = m.from_barn_id AND lb.production_batch_id = pb.id
+                WHERE m.farm_id = c.farm_id AND m.cattle_id = c.id ORDER BY m.moved_at DESC, m.created_at DESC LIMIT 1), pb.barn_id)
             LEFT JOIN LATERAL (SELECT t.id, t.status, t.scheduled_at, s.review_state,
                     COALESCE(NULLIF(m.farm_display_name, ''), NULLIF(u.display_name, ''), u.username) AS assignee
                 FROM work_task_specs s JOIN work_tasks t ON t.farm_id = s.farm_id AND t.id = s.work_task_id
@@ -101,7 +104,10 @@ class HealthCaseRepository {
                 JOIN cattle c ON c.farm_id = hc.farm_id AND c.id = hc.cattle_id AND c.status = 'ACTIVE' AND c.deleted_at IS NULL
                 LEFT JOIN barns b ON b.farm_id = c.farm_id AND b.id = c.barn_id
                 LEFT JOIN production_batches pb ON pb.farm_id = c.farm_id AND pb.id = c.production_batch_id
-                LEFT JOIN barns hb ON hb.farm_id = pb.farm_id AND hb.id = pb.barn_id
+                -- Home: the lot's barn the cow was last taken from, else the lot's first barn.
+            LEFT JOIN barns hb ON hb.farm_id = pb.farm_id AND hb.id = COALESCE((SELECT m.from_barn_id FROM cattle_movement_records m
+                JOIN lot_barns lb ON lb.farm_id = m.farm_id AND lb.barn_id = m.from_barn_id AND lb.production_batch_id = pb.id
+                WHERE m.farm_id = c.farm_id AND m.cattle_id = c.id ORDER BY m.moved_at DESC, m.created_at DESC LIMIT 1), pb.barn_id)
                 WHERE hc.farm_id = ? AND (hc.status <> 'CLOSED' OR hc.withdrawal_until >= ?
                     -- Recovered, not sick, or closed before the book, but still in isolation until walked back:
                     -- its latest case only.
@@ -115,6 +121,14 @@ class HealthCaseRepository {
                 r.getBoolean("separated_in_place"), r.getObject("withdrawal_until", LocalDate.class), r.getString("home_barn_name"),
                 r.getString("outcome")),
                 farm, today);
+    }
+
+    /** Whether the barn is one of the barns of the cow's running lot. */
+    boolean lotBarn(UUID farm, UUID cattle, UUID barn) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM cattle c JOIN lot_barns lb ON lb.farm_id = c.farm_id AND lb.production_batch_id = c.production_batch_id
+                              WHERE c.farm_id = ? AND c.id = ? AND lb.barn_id = ?)
+                """, Boolean.class, farm, cattle, barn));
     }
 
     /** A barn a cow may be walked back to: its name, whether it is for isolation, whether it takes animals. */
@@ -141,13 +155,15 @@ class HealthCaseRepository {
                 farm, cattle).stream().findFirst();
     }
 
-    /** An active worker of the barn, the earliest one it was given to. */
-    Optional<UUID> barnWorker(UUID farm, UUID barn) {
+    /** The primary keeper that day of the lot the cow belongs to (the other keeper when there is no primary). */
+    Optional<UUID> cowKeeper(UUID farm, UUID cattle, java.time.LocalDate date) {
         return jdbc.query("""
-                SELECT w.membership_id FROM farm_worker_barns w
-                JOIN farm_memberships fm ON fm.id = w.membership_id AND fm.status = 'ACTIVE'
-                WHERE w.farm_id = ? AND w.barn_id = ? ORDER BY w.created_at LIMIT 1
-                """, (r, n) -> r.getObject(1, UUID.class), farm, barn).stream().findFirst();
+                SELECT k.membership_id FROM cattle c
+                JOIN lot_keepers k ON k.farm_id = c.farm_id AND k.production_batch_id = c.production_batch_id
+                JOIN farm_memberships fm ON fm.farm_id = k.farm_id AND fm.id = k.membership_id AND fm.status = 'ACTIVE'
+                WHERE c.farm_id = ? AND c.id = ? AND k.from_date <= ? AND (k.to_date IS NULL OR k.to_date >= ?)
+                ORDER BY CASE k.role WHEN 'PRIMARY' THEN 0 ELSE 1 END, k.created_at LIMIT 1
+                """, (r, n) -> r.getObject(1, UUID.class), farm, cattle, date, date).stream().findFirst();
     }
 
     /** The return task's case, cow and barn, when the task walks a recovered cow back. */

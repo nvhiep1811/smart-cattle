@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, LogOut, QrCode, ScanFace } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -19,6 +20,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { ApiError } from '@/api/errors';
 import { PrimaryButton } from '@/components/ui';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
+import { prefetchHomeData } from '@/lib/homePrefetch';
 import { errorFeedback, fade, pop, rise } from '@/utils/motion';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import {
@@ -37,6 +39,7 @@ const IDLE_MS = 3 * 60 * 1000;
 /** Returning workers sign in with account + password (or Face ID); first-timers go to activation. */
 export function LoginScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const d = useDesign();
   const scrollRef = useKeyboardScroll();
   const { u } = d;
@@ -60,7 +63,7 @@ export function LoginScreen() {
   const username = account.trim();
   const ready = username.length > 0 && password.length > 0;
 
-  const finish = () => router.replace('/');
+  const finish = () => router.replace('/home');
 
   const showIntro = useCallback(
     () => router.push({ pathname: '/intro', params: { replay: '1' } }),
@@ -102,8 +105,11 @@ export function LoginScreen() {
     setBusy(true);
     setError(null);
     try {
-      await signIn(username, password);
+      const profile = await signIn(username, password);
+      // Warm today's tasks in parallel with any biometric prompt so Home renders live data on frame 0.
+      const warm = prefetchHomeData(queryClient, profile);
       await offerBiometric({ username, password });
+      await warm;
       finish();
     } catch (err) {
       errorFeedback();
@@ -120,7 +126,8 @@ export function LoginScreen() {
     setBusy(true);
     setError(null);
     try {
-      await signIn(creds.username, creds.password);
+      const profile = await signIn(creds.username, creds.password);
+      await prefetchHomeData(queryClient, profile);
       finish();
     } catch (err) {
       if (
@@ -143,8 +150,10 @@ export function LoginScreen() {
   const input = {
     flex: 1,
     minWidth: 0,
-    fontSize: u(17),
-    letterSpacing: -u(17) * 0.02,
+    fontFamily: Platform.select({ ios: 'System', android: 'sans-serif', default: undefined }),
+    fontWeight: '400' as const,
+    fontSize: u(16),
+    letterSpacing: 0,
     color: colors.ink,
     paddingVertical: 0,
   };
@@ -320,7 +329,7 @@ export function LoginScreen() {
                 textContentType="username"
                 returnKeyType="next"
                 onSubmitEditing={() => passwordRef.current?.focus()}
-                placeholder="Tên đăng nhập hoặc SĐT"
+                placeholder="Tên đăng nhập / SĐT"
                 placeholderTextColor="#a1a1aa"
                 selectionColor={colors.brand}
                 maxFontSizeMultiplier={MAX_SCALE}
@@ -345,6 +354,8 @@ export function LoginScreen() {
                 ref={passwordRef}
                 accessibilityLabel="Mật khẩu"
                 value={password}
+                placeholder="Nhập mật khẩu"
+                placeholderTextColor="#a1a1aa"
                 onChangeText={(v) => {
                   setPassword(v);
                   armIdle();
@@ -356,7 +367,10 @@ export function LoginScreen() {
                 onSubmitEditing={submit}
                 selectionColor={colors.brand}
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={[input, { letterSpacing: shown ? input.letterSpacing : u(17) * 0.1 }]}
+                style={[
+                  input,
+                  !shown && password.length > 0 ? { letterSpacing: u(16) * 0.12 } : null,
+                ]}
               />
               <Pressable
                 accessibilityRole="button"

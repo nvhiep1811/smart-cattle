@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.farm;
 
+import com.smartcattle.core_service.domain.auth.api.AuthCookieTransport;
 import com.smartcattle.core_service.domain.farm.controller.FarmEmailVerificationController;
 import com.smartcattle.core_service.domain.farm.service.FarmEmailVerificationService;
 import org.junit.jupiter.api.Test;
@@ -12,7 +13,7 @@ class FarmEmailVerificationControllerTest {
     @Test void resendFailureDoesNotRevealWhetherAnAddressHasPendingRegistration() {
         FarmEmailVerificationService service = mock(FarmEmailVerificationService.class);
         doThrow(new IllegalStateException("backend unavailable")).when(service).resend("pending@example.test");
-        FarmEmailVerificationController controller = new FarmEmailVerificationController(service);
+        FarmEmailVerificationController controller = new FarmEmailVerificationController(service, mock(AuthCookieTransport.class));
 
         var pending = controller.resend(new FarmEmailVerificationController.ResendRequest("pending@example.test"));
         var unknown = controller.resend(new FarmEmailVerificationController.ResendRequest("unknown@example.test"));

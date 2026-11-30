@@ -1222,7 +1222,7 @@
             "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
           },
           "409": {
-            "description": "WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason."
+            "description": "WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), PLAN_TASK_DAY_FIXED (work of a lot or treatment plan moved off its plan day: only its time within that day moves), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason."
           }
         }
       }
