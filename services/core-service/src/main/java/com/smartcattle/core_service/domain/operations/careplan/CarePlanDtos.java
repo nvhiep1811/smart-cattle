@@ -161,9 +161,30 @@ public final class CarePlanDtos {
      * A lot's keepers (người phụ trách) from a date: one or two of the farm's field workers, the first the primary. The lot's
      * plan is handed out to them, each item one task for both; earlier keepers keep the days before.
      */
-    public record KeepersRequest(@NotEmpty @Size(max = 2) List<@NotNull UUID> membershipIds, @NotNull LocalDate fromDate) {}
+    public record KeepersRequest(@NotEmpty @Size(max = 2) List<@NotNull UUID> membershipIds, @NotNull LocalDate fromDate,
+            /** Bàn giao lô #17: work already late and not started stays with its keeper (KEEP, default) or moves (MOVE). */
+            @Pattern(regexp = "KEEP|MOVE") String overdue,
+            /** The keepers the owner saw when choosing (#27): when the lot's keepers changed meanwhile, 409 KEEPERS_CHANGED. */
+            @Size(max = 2) List<@NotNull UUID> basedOn) {
+        public KeepersRequest(List<UUID> membershipIds, LocalDate fromDate) { this(membershipIds, fromDate, null, null); }
+        public boolean moveOverdue() { return "MOVE".equals(overdue); }
+    }
 
     public record Keeper(UUID membershipId, String role, LocalDate fromDate, LocalDate toDate) {}
+
+    /**
+     * One lot handover (bàn giao lô): what became of each of the lot's tasks. moved went to the new keepers, kept stayed
+     * (started, late, or given by the owner to someone else), shared only changed who works along, left needs the owner
+     * (nobody of the new keepers is free then). A preview has no id and wrote nothing.
+     */
+    public record Handover(UUID id, int moved, int kept, int shared, int left, List<HandoverItem> items, List<Keeper> keepers) {}
+
+    /** MOVED, SHARED, KEPT_STARTED, KEPT_OVERDUE, KEPT_ASSIGNED or LEFT_BUSY. */
+    public record HandoverItem(UUID taskId, String title, LocalDateTime scheduledAt, UUID fromMembershipId, UUID toMembershipId,
+            String outcome) {}
+
+    /** Who keeps a running lot now (one worker, one lot): for the owner's keeper picker. */
+    public record LotKeeping(UUID membershipId, UUID productionBatchId, String lotName, String role) {}
 
     /** Hand the lots' plans out to their keepers for these days (already handed or called-off items are left alone). */
     public record HandOutRequest(@NotNull LocalDate from, @Min(1) @Max(14) int days) {}

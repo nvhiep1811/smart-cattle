@@ -36,7 +36,9 @@ public final class IntakeOrderDtos {
             @Size(max = 200) String source,
             @NotNull @PositiveOrZero @Digits(integer = 12, fraction = 2) BigDecimal pricePerHead, @Pattern(regexp = "MALE|FEMALE") String sex,
             @NotNull LocalDateTime scheduledAt, @NotNull LocalDateTime busyUntil, LocalDateTime dueAt,
-            @NotNull UUID assignedMembershipId, @Size(max = 1) List<@NotNull UUID> helperMembershipIds, @Size(max = 500) String note) { }
+            @NotNull UUID assignedMembershipId, @Size(max = 1) List<@NotNull UUID> helperMembershipIds, @Size(max = 500) String note,
+            /** More empty barns when barnId cannot hold them all: the cows fill barnId first, then these in order; one lot. */
+            @Size(max = 4) List<@NotNull UUID> moreBarnIds) { }
 
     /**
      * What the people doing the intake record for one cow: its weight and temperature, healthy or the signs it shows

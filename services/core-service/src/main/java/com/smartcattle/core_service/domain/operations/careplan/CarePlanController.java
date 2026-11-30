@@ -8,7 +8,9 @@ import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.Day;
 import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.DayItem;
 import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.HandOut;
 import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.HandOutRequest;
+import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.Handover;
 import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.Keeper;
+import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.LotKeeping;
 import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.KeepersRequest;
 import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.Plan;
 import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.PlanEdit;
@@ -29,10 +31,10 @@ import org.springframework.web.bind.annotation.*;
 public class CarePlanController {
     private final CarePlanService service;
     private final CarePlanDayService days;
+    private final LotHandoverService handovers;
     private final VaccineCatchUpService catchUps;
     private final LotKeeperService keepers;
     private final PlanHandOutService handOut;
-    private final com.smartcattle.core_service.domain.operations.shared.OperationsClock clock;
     @GetMapping("/care-plans/catch-up")
     public ApiResponse<List<CatchUp>> catchUp(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestParam LocalDate date) {return ok(catchUps.due(farm,date));}
     @PostMapping("/care-plans/catch-up/assign")
@@ -46,13 +48,25 @@ public class CarePlanController {
     public ApiResponse<HandOut> handOut(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@Valid @RequestBody HandOutRequest r) {return ok(handOut.run(farm,null,r.from(),r.days()));}
     @GetMapping("/production-batches/{id}/keepers")
     public ApiResponse<List<Keeper>> keepers(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id) {return ok(keepers.list(farm,id));}
-    /** New keepers from a date: the rest of the handed-out plan goes to them, and the next week is handed out. */
+    /**
+     * Bàn giao lô: new keepers from a date, one handover done whole (the lot's work not started yet goes to them, the
+     * rest stays and is told), once per Idempotency-Key; the next week is handed out after.
+     */
     @PutMapping("/production-batches/{id}/keepers")
-    public ApiResponse<List<Keeper>> setKeepers(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@Valid @RequestBody KeepersRequest r) {
-        keepers.set(farm,id,r);
-        handOut.move(farm,id,r.fromDate());
-        handOut.run(farm,id,clock.now().toLocalDate(),PlanHandOutService.AHEAD_DAYS);
-        return ok(keepers.list(farm,id));
+    public ApiResponse<Handover> setKeepers(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,
+            @RequestHeader(value="Idempotency-Key",required=false) String key,@PathVariable UUID id,@Valid @RequestBody KeepersRequest r) {
+        return ok(handovers.apply(farm,id,key,r));
+    }
+    /** What a handover would do, nothing written. */
+    @PostMapping("/production-batches/{id}/keepers/preview")
+    public ApiResponse<Handover> previewKeepers(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
+            @Valid @RequestBody KeepersRequest r) {
+        return ok(handovers.preview(farm,id,r));
+    }
+    /** Who keeps each running lot (one worker, one lot): the owner's keeper picker locks the others' people. */
+    @GetMapping("/lot-keepers")
+    public ApiResponse<List<LotKeeping>> lotKeepers(@RequestHeader(value="X-Farm-Id",required=false) UUID farm) {
+        return ok(keepers.keeping(farm));
     }
     @GetMapping("/care-templates")
     public ApiResponse<List<Template>> templates(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestParam(defaultValue="LOT") String scope) {return ok(service.templates(farm,scope));}

@@ -460,20 +460,54 @@ public class WorkTimeService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void assertAssignmentAvailable(Plan candidate) {
+        var conflict = conflictOf(candidate);
+        if (conflict.isPresent()) throw conflict.get();
+    }
+
+    /**
+     * Whether the person is free for standalone work in this window (bàn giao lô asks before it moves work): the same
+     * checks as an assignment, answered instead of thrown, so a busy person never fails the caller's transaction.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean standaloneFree(UUID farm, UUID task, UUID member, Window window) {
+        SourceRef source = new SourceRef(SourceType.STANDALONE, task);
+        var previous = times.planForSource(farm, source);
+        Plan candidate = new Plan(previous.map(Plan::id).orElseGet(UUID::randomUUID), farm, source, member,
+                null, window.startsAt().toLocalDate(), previous.map(Plan::version).orElse(0L), null, window);
+        return conflictOf(candidate).isEmpty();
+    }
+
+    /**
+     * The worker who was handed work away takes it back (bàn giao lô #31): the task's standalone plan and its reserved
+     * slot pass to them, without the owner's lock, when they are free then. Caller holds the farm lock.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Plan> takeBackStandalone(UUID farm, UUID task, UUID member, Window window) {
+        SourceRef source = new SourceRef(SourceType.STANDALONE, task);
+        var previous = times.planForSource(farm, source);
+        long version = previous.map(Plan::version).orElse(0L);
+        Plan candidate = new Plan(previous.map(Plan::id).orElseGet(UUID::randomUUID), farm, source, member,
+                null, window.startsAt().toLocalDate(), version, null, window);
+        if (conflictOf(candidate).isPresent()) return Optional.empty();
+        previous.ifPresent(p -> times.releasePlanSlots(farm, p.id()));
+        return Optional.of(times.savePlan(candidate, version));
+    }
+
+    private Optional<WorkTimeConflictException> conflictOf(Plan candidate) {
         UUID member = candidate.assignedMembershipId();
-        if (member == null) return;
+        if (member == null) return Optional.empty();
         LocalDate first = candidate.standaloneWindow() != null ? candidate.standaloneWindow().startsAt().toLocalDate()
                 : candidate.effectiveFrom();
         LocalDate last = candidate.standaloneWindow() != null ? candidate.standaloneWindow().endsAt().toLocalDate()
                 : candidate.rule().lastDate();
         var unknown = unknownSources(candidate.farmId(), member, first, last).stream()
                 .filter(source -> !source.equals(candidate.source())).toList();
-        if (!unknown.isEmpty()) throw new WorkTimeConflictException(Reason.UNVERIFIED, member, candidate.standaloneWindow(), unknown);
+        if (!unknown.isEmpty()) return Optional.of(new WorkTimeConflictException(Reason.UNVERIFIED, member, candidate.standaloneWindow(), unknown));
         for (Plan other : times.activePlansForMember(candidate.farmId(), member)) {
             if (other.source().equals(candidate.source()) && (other.rule()==null || other.rule().lastDate()==null || !other.rule().lastDate().isBefore(candidate.effectiveFrom()))) continue;
             if (candidate.executionRoundId() != null && candidate.executionRoundId().equals(other.executionRoundId())) continue;
             if (intersects(candidate, other)) {
-                throw new WorkTimeConflictException(Reason.OVERLAP, member, candidate.standaloneWindow(), List.of(other.source()));
+                return Optional.of(new WorkTimeConflictException(Reason.OVERLAP, member, candidate.standaloneWindow(), List.of(other.source())));
             }
         }
         {
@@ -482,10 +516,11 @@ public class WorkTimeService {
                 boolean own=candidate.id().equals(slot.planId()) || (candidate.executionRoundId()!=null && candidate.executionRoundId().equals(slot.roundId()));
                 boolean overlap=candidate.standaloneWindow()!=null || ruleHitsWindow(candidate,slot.window(),false);
                 if (!own && overlap) {
-                    throw new WorkTimeConflictException(Reason.OVERLAP, member, candidate.standaloneWindow(), List.of());
+                    return Optional.of(new WorkTimeConflictException(Reason.OVERLAP, member, candidate.standaloneWindow(), List.of()));
                 }
             }
         }
+        return Optional.empty();
     }
 
     private boolean intersects(Plan proposed, Plan existing) {

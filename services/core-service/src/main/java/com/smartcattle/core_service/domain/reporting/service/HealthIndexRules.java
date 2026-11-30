@@ -27,8 +27,8 @@ public final class HealthIndexRules {
     /** Target daily gain in kg; the UI marks it on the gain bar. */
     public static final BigDecimal TARGET_DAILY_GAIN = new BigDecimal("0.80");
 
-    private static final BigDecimal FEVER = new BigDecimal("39.8");
-    private static final BigDecimal WARM = new BigDecimal("39.3");
+    private static final BigDecimal HIGH_FEVER = new BigDecimal("40.0");
+    private static final BigDecimal FEVER = new BigDecimal("39.5");
     private static final BigDecimal COLD = new BigDecimal("38.0");
 
     public static HealthIndex index(Temperature temperature, DailyGain gain, Cases cases, Vaccination vaccination, SkinScan skin) {
@@ -56,10 +56,10 @@ public final class HealthIndexRules {
                         "EXPERIMENTAL_HEALTH_INDEX_NOT_CLINICAL"));
     }
 
-    /** Normal 38.0–39.3 °C; slightly warm or cold loses 10 points; fever above 39.8 keeps 5. */
+    /** Normal 38.0–39.4 °C (25); fever 39.5–39.9 °C or low below 38.0 °C (15); high fever from 40.0 °C (5). */
     private static int temperature(BigDecimal c) {
-        if (c.compareTo(FEVER) > 0) return 5;
-        if (c.compareTo(WARM) > 0 || c.compareTo(COLD) < 0) return 15;
+        if (c.compareTo(HIGH_FEVER) >= 0) return 5;
+        if (c.compareTo(FEVER) >= 0 || c.compareTo(COLD) < 0) return 15;
         return 25;
     }
 

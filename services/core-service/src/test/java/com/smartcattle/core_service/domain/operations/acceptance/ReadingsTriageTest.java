@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 /** T-A1 … T-A9 of the urgent readings design: one strong signal, or two weak ones, make readings urgent. */
 class ReadingsTriageTest {
-    private final ReadingsTriage triage = new ReadingsTriage(new BigDecimal("39.5"), new BigDecimal("39.2"),
+    private final ReadingsTriage triage = new ReadingsTriage(new BigDecimal("39.5"),
             new BigDecimal("80"), new BigDecimal("10"));
 
     private ReadingsTriage.Result of(String temp, String kg, String before, List<String> signs, int typed, List<Scan> scans) {
@@ -35,16 +35,16 @@ class ReadingsTriageTest {
         assertThat(keys(r)).containsExactly("FEVER:STRONG");
     }
 
-    @Test void aWarmTemperatureAloneIsWatchedNotUrgent() {
+    @Test void normalUpperBoundRaisesNoTemperatureSignal() {
         var r = of("39.3", null, null, List.of(), 0, List.of());
         assertThat(r.urgent()).isFalse();
-        assertThat(keys(r)).containsExactly("WARM:WEAK");
+        assertThat(r.signals()).isEmpty();
     }
 
     @Test void twoWeakSignalsAreUrgent() {
-        var r = of("39.3", null, null, List.of("EAT_LESS"), 0, List.of());
+        var r = of("39.3", null, null, List.of("DULL", "EAT_LESS"), 0, List.of());
         assertThat(r.urgent()).isTrue();
-        assertThat(keys(r)).containsExactly("WARM:WEAK", "SIGN:WEAK");
+        assertThat(keys(r)).containsExactly("SIGN:WEAK", "SIGN:WEAK");
     }
 
     @Test void aWeightDropAloneIsNotUrgentButWithASignItIs() {
@@ -79,8 +79,9 @@ class ReadingsTriageTest {
     }
 
     @Test void theEdgesFallAsAgreed() {
-        assertThat(keys(of("39.4", null, null, List.of(), 0, List.of()))).containsExactly("WARM:WEAK");
-        assertThat(keys(of("39.1", null, null, List.of(), 0, List.of()))).isEmpty();
+        assertThat(keys(of("39.4", null, null, List.of(), 0, List.of()))).isEmpty();
+        assertThat(keys(of("39.5", null, null, List.of(), 0, List.of()))).containsExactly("FEVER:STRONG");
+        assertThat(keys(of("40.0", null, null, List.of(), 0, List.of()))).containsExactly("FEVER:STRONG");
         // A drop of exactly the threshold is not past it.
         assertThat(keys(of(null, "252", "262", List.of(), 0, List.of()))).isEmpty();
         assertThat(keys(of(null, "251.9", "262", List.of(), 0, List.of()))).containsExactly("WEIGHT_DROP:WEAK");

@@ -22,7 +22,7 @@ final class TaskTaxonomyEnglish {
             Map.entry("move", List.of("Move barn", "Head", "Ear tag")),
             Map.entry("sell", List.of("Sale", "Head / lot", "Weigh ticket", "Price, buyer")),
             Map.entry("cull", List.of("Culling", "Head", "Vet report", "Photo, location")),
-            Map.entry("vacc", List.of("Vaccination", "Lot / head", "Ear tag", "Drug batch no.", "Vaccination photo")),
+            Map.entry("vacc", List.of("Vaccination", "Lot / head", "Vial label", "Drug batch no.", "Each cow's vaccination photo")),
             Map.entry("deworm", List.of("Deworming, routine drugs", "Lot / head", "Ear tag", "Dose")),
             Map.entry("exam", List.of("Health check", "Head", "Symptoms", "Photo")),
             Map.entry("treat", List.of("Treatment", "Head", "Drug, dose")),
@@ -30,14 +30,14 @@ final class TaskTaxonomyEnglish {
             Map.entry("stockcount", List.of("Stock count", "Store", "Count")),
             Map.entry("feed", List.of("Feeding", "Barn", "Trough photo before", "Trough left or empty", "Bags poured",
                     "Photo of the bags poured")),
-            Map.entry("water", List.of("Water, troughs", "Barn", "Trough clean and full")),
-            Map.entry("clean", List.of("Barn cleaning", "Barn", "Barn floor photo")),
+            Map.entry("water", List.of("Water, troughs", "Barn", "Trough photo before filling", "Water left or gone",
+                    "Trough photo after filling")),
+            Map.entry("clean", List.of("Barn cleaning", "Barn", "Barn floor photo before cleaning", "Barn floor photo after cleaning")),
             Map.entry("bath", List.of("Bathing", "Head / lot", "Photo of each after bathing")),
             Map.entry("hoof", List.of("Hoof trimming", "Head / lot", "Hoof photo of each")),
             Map.entry("readings", List.of("Readings update", "Head / lot", "Attached photos", "Separation photo")),
             Map.entry("herdcheck", List.of("Herd check", "Lot")),
-            Map.entry("repair", List.of("Repair", "Area", "Photo before, after", "Tested, works normally")),
-            Map.entry("sanit", List.of("Sanitise, disinfect", "Area", "Photo")),
+            Map.entry("sanit", List.of("Sanitise, disinfect", "Area", "Photo before spraying", "Photo after spraying")),
             Map.entry("other", List.of("Other work", "Area", "Photo")));
 
     static final Catalog CATALOG = translate(TaskTaxonomy.CATALOG);

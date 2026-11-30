@@ -47,7 +47,7 @@ class HealthIndexRulesTest {
 
     @Test
     void theDesignsRiskAnimalScoresFortyOne() {
-        var index = HealthIndexRules.index(temp("39.9"), gain("0.46"), cases(Severity.MODERATE), onTime(), skin("LSD"));
+        var index = HealthIndexRules.index(temp("40.0"), gain("0.46"), cases(Severity.MODERATE), onTime(), skin("LSD"));
         assertThat(points(index, FactorKind.TEMPERATURE)).isEqualTo(5);
         assertThat(points(index, FactorKind.DAILY_GAIN)).isEqualTo(10);
         assertThat(points(index, FactorKind.HEALTH_CASES)).isEqualTo(8);
@@ -59,8 +59,11 @@ class HealthIndexRulesTest {
     @Test
     void bandsFollowTheThresholds() {
         assertThat(points(HealthIndexRules.index(temp("37.5"), null, noCases(), null, null), FactorKind.TEMPERATURE)).isEqualTo(15);
-        assertThat(points(HealthIndexRules.index(temp("39.5"), null, noCases(), null, null), FactorKind.TEMPERATURE)).isEqualTo(15);
         assertThat(points(HealthIndexRules.index(temp("39.3"), null, noCases(), null, null), FactorKind.TEMPERATURE)).isEqualTo(25);
+        assertThat(points(HealthIndexRules.index(temp("39.4"), null, noCases(), null, null), FactorKind.TEMPERATURE)).isEqualTo(25);
+        assertThat(points(HealthIndexRules.index(temp("39.5"), null, noCases(), null, null), FactorKind.TEMPERATURE)).isEqualTo(15);
+        assertThat(points(HealthIndexRules.index(temp("39.9"), null, noCases(), null, null), FactorKind.TEMPERATURE)).isEqualTo(15);
+        assertThat(points(HealthIndexRules.index(temp("40.0"), null, noCases(), null, null), FactorKind.TEMPERATURE)).isEqualTo(5);
         assertThat(points(HealthIndexRules.index(null, gain("0.78"), noCases(), null, null), FactorKind.DAILY_GAIN)).isEqualTo(18);
         assertThat(points(HealthIndexRules.index(null, gain("0.10"), noCases(), null, null), FactorKind.DAILY_GAIN)).isEqualTo(5);
         assertThat(points(HealthIndexRules.index(null, gain("-0.20"), noCases(), null, null), FactorKind.DAILY_GAIN)).isEqualTo(0);

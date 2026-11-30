@@ -64,12 +64,14 @@ public class IntakeOrderRepository {
     public boolean empty(UUID farm, UUID barn) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT NOT EXISTS(SELECT 1 FROM cattle WHERE farm_id=? AND barn_id=? AND status='ACTIVE' AND deleted_at IS NULL)
-                   AND NOT EXISTS(SELECT 1 FROM production_batches WHERE farm_id=? AND barn_id=? AND status='ACTIVE')
+                   AND NOT EXISTS(SELECT 1 FROM lot_barns WHERE farm_id=? AND barn_id=?)
                    AND NOT EXISTS(SELECT 1 FROM intake_orders o
                                   JOIN work_tasks w ON w.farm_id=o.farm_id AND w.id=o.work_task_id
                                   JOIN work_task_specs s ON s.farm_id=o.farm_id AND s.work_task_id=o.work_task_id
-                                  WHERE o.farm_id=? AND o.barn_id=? AND w.status<>'CANCELLED' AND s.review_state<>'ACCEPTED')
-                """, Boolean.class, farm, barn, farm, barn, farm, barn));
+                                  WHERE o.farm_id=? AND w.status<>'CANCELLED' AND s.review_state<>'ACCEPTED'
+                                    AND (o.barn_id=? OR EXISTS(SELECT 1 FROM intake_order_lines l WHERE l.farm_id=o.farm_id
+                                         AND l.order_id=o.id AND l.barn_id=?)))
+                """, Boolean.class, farm, barn, farm, barn, farm, barn, barn));
     }
 
     public int free(UUID farm, UUID barn) {
@@ -79,7 +81,10 @@ public class IntakeOrderRepository {
 
     /** The running lot of a barn: its id and name. */
     public Optional<Map<String, Object>> runningLot(UUID farm, UUID barn) {
-        return jdbc.queryForList("SELECT id, name FROM production_batches WHERE farm_id=? AND barn_id=? AND status='ACTIVE'", farm, barn)
+        return jdbc.queryForList("""
+                SELECT p.id, p.name FROM lot_barns lb JOIN production_batches p ON p.farm_id=lb.farm_id AND p.id=lb.production_batch_id
+                WHERE lb.farm_id=? AND lb.barn_id=? AND p.status='ACTIVE'
+                """, farm, barn)
                 .stream().findFirst();
     }
 
@@ -93,7 +98,8 @@ public class IntakeOrderRepository {
     }
 
     /** Lines (stock tags first, then tags known on the cows, then cows whose tag is read on arrival). */
-    public UUID insert(UUID farm, UUID task, CreateRequest r, List<String> stock, List<String> own, int unknown, UUID actor) {
+    public UUID insert(UUID farm, UUID task, CreateRequest r, List<String> stock, List<String> own, int unknown, List<UUID> places,
+            UUID actor) {
         UUID id = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO intake_orders(id,farm_id,work_task_id,breed,care_template_id,barn_id,age_months,source,price_per_head,sex,note,created_by)
@@ -101,9 +107,10 @@ public class IntakeOrderRepository {
                 """, id, farm, task, r.breed().strip(), r.careTemplateId(), r.barnId(), r.ageMonths(), blank(r.source()), r.pricePerHead(), r.sex(),
                 blank(r.note()), actor);
         int position = 0;
-        for (String code : stock) line(farm, id, position++, code, "STOCK", r.barnId());
-        for (String code : own) line(farm, id, position++, code, "ON_COW", r.barnId());
-        for (int i = 0; i < unknown; i++) line(farm, id, position++, null, "ON_COW", r.barnId());
+        // Each cow's barn: the order's barns filled in turn (places has one barn a cow).
+        for (String code : stock) line(farm, id, position, code, "STOCK", places.get(position++));
+        for (String code : own) line(farm, id, position, code, "ON_COW", places.get(position++));
+        for (int i = 0; i < unknown; i++) line(farm, id, position, null, "ON_COW", places.get(position++));
         return id;
     }
 
@@ -152,11 +159,17 @@ public class IntakeOrderRepository {
 
     public Optional<Order> byTask(UUID farm, UUID task) {
         return jdbc.query("""
-                SELECT o.*, t.name AS template_name, b.name AS barn_name, p.id AS lot_id, p.name AS lot_name
+                SELECT o.*, t.name AS template_name, p.id AS lot_id, p.name AS lot_name,
+                       -- The order's barns: its own first, then the others its cows fill (isolation aside).
+                       (SELECT string_agg(x.name, ', ' ORDER BY x.id=o.barn_id DESC, x.first_line) FROM (
+                            SELECT b.id, b.name, min(l.position) AS first_line FROM barns b
+                            LEFT JOIN intake_order_lines l ON l.farm_id=b.farm_id AND l.order_id=o.id AND l.barn_id=b.id
+                            WHERE b.farm_id=o.farm_id AND b.purpose IS DISTINCT FROM 'ISOLATION' AND (b.id=o.barn_id OR l.id IS NOT NULL)
+                            GROUP BY b.id, b.name) x) AS barn_name
                 FROM intake_orders o
                 LEFT JOIN care_templates t ON t.farm_id=o.farm_id AND t.id=o.care_template_id
-                LEFT JOIN barns b ON b.farm_id=o.farm_id AND b.id=o.barn_id
-                LEFT JOIN production_batches p ON p.farm_id=o.farm_id AND p.barn_id=o.barn_id AND p.status='ACTIVE'
+                LEFT JOIN lot_barns lb ON lb.farm_id=o.farm_id AND lb.barn_id=o.barn_id
+                LEFT JOIN production_batches p ON p.farm_id=lb.farm_id AND p.id=lb.production_batch_id AND p.status='ACTIVE'
                 WHERE o.farm_id=? AND o.work_task_id=?
                 """, (r, n) -> {
             UUID id = r.getObject("id", UUID.class), barn = r.getObject("barn_id", UUID.class), lot = r.getObject("lot_id", UUID.class);
@@ -165,7 +178,7 @@ public class IntakeOrderRepository {
                     r.getString("template_name"), barn, r.getString("barn_name"), lot, r.getString("lot_name"),
                     lot == null && barn != null ? newLotName(breed, r.getTimestamp("created_at").toLocalDateTime().toLocalDate()) : null,
                     (Integer) r.getObject("age_months"), r.getString("source"), r.getBigDecimal("price_per_head"), r.getString("sex"), r.getString("note"),
-                    r.getTimestamp("created_at").toInstant(), barn == null ? List.of() : barns(farm, barn), lines(farm, id));
+                    r.getTimestamp("created_at").toInstant(), barn == null ? List.of() : barns(farm, id, barn), lines(farm, id));
         }, farm, task).stream().findFirst();
     }
 
@@ -181,12 +194,29 @@ public class IntakeOrderRepository {
                 farm, task).stream().findFirst();
     }
 
-    /** The order's barn, then the farm's isolation barns in use. */
-    public List<BarnOption> barns(UUID farm, UUID orderBarn) {
+    /** The order's barns (its own first, then those its cows were placed in), then the farm's isolation barns in use. */
+    public List<BarnOption> barns(UUID farm, UUID order, UUID orderBarn) {
         return jdbc.query("SELECT b.id, b.name, b.purpose='ISOLATION' AS isolation, " + FREE + " AS free FROM barns b"
-                + " WHERE b.farm_id=? AND b.status='ACTIVE' AND (b.id=? OR b.purpose='ISOLATION') ORDER BY (b.id=?) DESC, b.name",
+                + " WHERE b.farm_id=? AND b.status='ACTIVE' AND (b.id=? OR b.purpose='ISOLATION'"
+                + " OR EXISTS(SELECT 1 FROM intake_order_lines l WHERE l.farm_id=b.farm_id AND l.order_id=? AND l.barn_id=b.id))"
+                + " ORDER BY (b.id=?) DESC, b.purpose='ISOLATION', b.name",
                 (r, n) -> new BarnOption(r.getObject("id", UUID.class), r.getString("name"), r.getBoolean("isolation"),
-                        Math.max(0, r.getInt("free"))), farm, orderBarn, orderBarn);
+                        Math.max(0, r.getInt("free"))), farm, orderBarn, order, orderBarn);
+    }
+
+    /** The barn a line's cow goes into as it stands. */
+    public Optional<UUID> lineBarn(UUID farm, UUID line) {
+        return jdbc.queryForList("SELECT barn_id FROM intake_order_lines WHERE farm_id=? AND id=?", UUID.class, farm, line)
+                .stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    /** The barns, not for isolation, the order's cows were recorded into, in line order. */
+    public List<UUID> lineBarns(UUID farm, UUID order) {
+        return jdbc.queryForList("""
+                SELECT l.barn_id FROM intake_order_lines l JOIN barns b ON b.farm_id=l.farm_id AND b.id=l.barn_id
+                WHERE l.farm_id=? AND l.order_id=? AND b.purpose IS DISTINCT FROM 'ISOLATION'
+                GROUP BY l.barn_id ORDER BY min(l.position)
+                """, UUID.class, farm, order);
     }
 
     private List<Line> lines(UUID farm, UUID order) {

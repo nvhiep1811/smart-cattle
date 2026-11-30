@@ -17,12 +17,12 @@ import org.springframework.stereotype.Repository;
 public class VaccineCatchUpRepository {
     private final JdbcTemplate jdbc;
 
-    /** A cow of the lot whose case is open; atBarn when it stands at the lot's barn (not pulled out to isolation). */
+    /** A cow of the lot whose case is open; atBarn when it stands in one of the lot's barns (not pulled out to isolation). */
     public record Held(UUID cattleId, String code, UUID caseId, boolean atBarn) {}
 
     public List<Held> held(UUID farm, UUID batch) {
         return jdbc.query("""
-                SELECT c.id, c.code, hc.id AS case_id, (pb.barn_id IS NULL OR c.barn_id = pb.barn_id) AS at_barn
+                SELECT c.id, c.code, hc.id AS case_id, (pb.barn_id IS NULL OR EXISTS(SELECT 1 FROM lot_barns lb WHERE lb.farm_id=c.farm_id AND lb.production_batch_id=pb.id AND lb.barn_id=c.barn_id)) AS at_barn
                 FROM cattle c
                 JOIN production_batches pb ON pb.farm_id = c.farm_id AND pb.id = c.production_batch_id
                 JOIN health_cases hc ON hc.farm_id = c.farm_id AND hc.cattle_id = c.id AND hc.status <> 'CLOSED'

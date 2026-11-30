@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * A cow that recovered, or was not sick (or whose case was closed before the book), while in an isolation barn goes back by a work task (design: luồng làm việc,
- * mục 10). The owner hands out "Đưa … về …": into its lot's barn when it has one (one lot, one barn), else into any
+ * mục 10). The owner hands out "Đưa … về …": into its lot's barn when it has one (a barn holds one lot), else into any
  * barn not for isolation. The cow moves only when the worker who walks it back hands the task in, so the record says
  * where it really stands; a cow sick again before that stays where it is.
  */
@@ -57,8 +57,8 @@ public class CaseReturnService {
                 throw new AppException(ErrorCode.CONFLICT, "Walking it back is already handed out");
             var barn = cases.barn(farm, r.toBarnId()).orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT, "Unknown barn"));
             if (barn.isolation()) throw new AppException(ErrorCode.INVALID_INPUT, "Return to a barn that is not for isolation");
-            if (c.homeBarnId() != null && !c.homeBarnId().equals(r.toBarnId()))
-                throw new AppException(ErrorCode.INVALID_INPUT, "A cow of a lot goes back to its lot's barn");
+            if (c.homeBarnId() != null && !c.homeBarnId().equals(r.toBarnId()) && !cases.lotBarn(farm, c.cattleId(), r.toBarnId()))
+                throw new AppException(ErrorCode.INVALID_INPUT, "A cow of a lot goes back to one of its lot's barns");
             if (!barn.active()) throw new AppException(ErrorCode.CONFLICT, "The barn is not in use");
 
             LocalDateTime end = r.at().plusMinutes(MINUTES);
@@ -86,7 +86,9 @@ public class CaseReturnService {
         var pulled = cases.pulled(farm, c.cattleId());
         UUID barn = c.homeBarnId() != null ? c.homeBarnId() : pulled.map(HealthCaseRepository.Pulled::fromBarnId).orElse(null);
         if (barn == null || cases.barn(farm, barn).filter(b -> !b.isolation() && b.active()).isEmpty()) return;
-        UUID who = pulled.map(HealthCaseRepository.Pulled::membershipId).or(() -> cases.barnWorker(farm, barn)).orElse(null);
+        // Who pulled it out walks it back; nobody recorded pulling it: its lot's keeper today.
+        UUID who = pulled.map(HealthCaseRepository.Pulled::membershipId)
+                .or(() -> cases.cowKeeper(farm, c.cattleId(), clock.now().toLocalDate())).orElse(null);
         if (who == null) return;
         LocalDateTime now = clock.now();
         LocalDateTime at = now.truncatedTo(ChronoUnit.MINUTES).plusMinutes(5 - now.getMinute() % 5);

@@ -316,10 +316,15 @@ class HealthCaseIntegrationTest {
     void theDaysTreatmentWorkWaitsInTheDaysWorkWithTheCowsCaretakerSuggested() throws Exception {
         Actor a = owner();
         Actor mai = worker(a);
+        Actor lan = worker(a);
         UUID isolation = barn(a, "Chuồng cách ly", "ISOLATION");
-        jdbc.update("insert into farm_worker_barns(farm_id,membership_id,barn_id) values (?,?,?)", a.farm(), mai.member(), isolation);
+        // The isolation barn has no lot of its own: the cow keeps its lot, and the lot's keeper looks after it there.
+        jdbc.update("insert into farm_worker_barns(farm_id,membership_id,barn_id) values (?,?,?)", a.farm(), lan.member(), isolation);
         String cow = cow(a);
-        jdbc.update("update cattle set barn_id=? where id=?::uuid", isolation, cow);
+        UUID lot = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô điều trị",
+                "startDate", clock.now().toLocalDate().minusDays(10).toString()), 201).path("id").asText());
+        keeps(a, lot, mai);
+        jdbc.update("update cattle set barn_id=?, production_batch_id=? where id=?::uuid", isolation, lot, cow);
         String drug = call(write(post("/medications"), a), Map.of("name", "Oxytetracycline", "dosageForm", "Tiêm", "unit", "ml",
                 "basicInstructions", "Tiêm bắp", "withdrawalPeriodDays", 21, "referencePrice", 1500), 201).path("id").asText();
         var shot = Map.<String, Object>of("kind", "CARE", "type", "treat", "title", "Tiêm kháng sinh", "time", "07:00",
@@ -335,7 +340,7 @@ class HealthCaseIntegrationTest {
         call(write(post("/health-cases/" + id + "/plan"), a), Map.of("templateId", protocol, "startDate", today,
                 "expectedVersion", call(as(get("/health-cases/" + id), a), null, 200).at("/summary/version").asLong()), 200);
 
-        // Today's shot of every treated cow, with the cow, its dose and what to hand in; suggested to its barn's person.
+        // Today's shot of every treated cow, with the cow, its dose and what to hand in; suggested to its lot's keeper.
         JsonNode work = call(as(get("/health-cases/work?date=" + today), a), null, 200);
         assertThat(work).hasSize(1);
         JsonNode item = work.get(0);
@@ -424,6 +429,31 @@ class HealthCaseIntegrationTest {
         assertThat(after.at("/summary/isolated").asBoolean()).isFalse();
         assertThat(after.path("log").findValuesAsText("kind")).contains("RETURNED");
         assertThat(call(as(get("/health-cases/states"), mai), null, 200)).isEmpty();
+    }
+
+    @Test
+    void aRecoveredCowNobodyPulledIsWalkedBackByItsLotsKeeper() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a), lan = worker(a);
+        UUID barnA = barn(a, "Chuồng A", "FATTENING"), isolation = barn(a, "Chuồng cách ly", "ISOLATION");
+        UUID lot = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô T11",
+                "startDate", clock.now().toLocalDate().minusDays(20).toString()), 201).path("id").asText());
+        jdbc.update("update production_batches set barn_id=? where id=?", barnA, lot);
+        keeps(a, lot, lan);
+        // Mai was once given Chuồng A, but Lan keeps its lot now.
+        jdbc.update("insert into farm_worker_barns(farm_id,membership_id,barn_id) values (?,?,?)", a.farm(), mai.member(), barnA);
+        String cow = cow(a);
+        // In isolation with nobody recorded pulling it there.
+        jdbc.update("update cattle set barn_id=?, production_batch_id=? where id=?::uuid", isolation, lot, cow);
+        report(mai, cow, clock.now().minusHours(2).format(LOCAL), "MODERATE", "Bỏ ăn");
+        JsonNode c = call(as(get("/health-cases"), a), null, 200).get(0);
+        String id = c.path("id").asText();
+        long v = decide(a, id, Map.of("action", "WATCH", "expectedVersion", c.path("version").asLong()), 200).at("/summary/version").asLong();
+        JsonNode closed = decide(a, id, Map.of("action", "RECOVERED", "expectedVersion", v), 200);
+
+        String task = closed.at("/summary/returnTaskId").asText();
+        assertThat(task).isNotBlank();
+        assertThat(call(as(get("/work-tasks/" + task), a), null, 200).path("assignedMembershipId").asText()).isEqualTo(lan.member().toString());
     }
 
     @Test
@@ -556,7 +586,7 @@ class HealthCaseIntegrationTest {
         jdbc.update("update cattle set barn_id=? where id=?::uuid", barnA, cow);
         String task = taskFor(a, mai, "Chuyển sang Chuồng B");
         // Only a move names a target barn; the owner names the cows.
-        call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "repair", "toBarnId", barnB), 400);
+        call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "other", "toBarnId", barnB), 400);
         JsonNode spec = call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "move", "toBarnId", barnB), 200);
         assertThat(spec.path("reviewLevel").asText()).isEqualTo("light");
         assertThat(spec.path("toBarnId").asText()).isEqualTo(barnB.toString());
@@ -590,8 +620,10 @@ class HealthCaseIntegrationTest {
         Actor a = owner();
         Actor mai = worker(a);
         UUID barnA = barn(a, "Chuồng A", "FATTENING");
+        UUID lot = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô T11",
+                "startDate", clock.now().toLocalDate().minusDays(20).toString()), 201).path("id").asText());
         String cow = cow(a);
-        jdbc.update("update cattle set barn_id=? where id=?::uuid", barnA, cow);
+        jdbc.update("update cattle set barn_id=?, production_batch_id=? where id=?::uuid", barnA, lot, cow);
         report(mai, cow, clock.now().minusHours(3).format(LOCAL), "SEVERE", "Bỏ ăn, nằm liệt");
         JsonNode c = call(as(get("/health-cases"), a), null, 200).get(0);
         String id = c.path("id").asText();
@@ -609,6 +641,10 @@ class HealthCaseIntegrationTest {
         JsonNode spec = call(as(get("/work-task-specs?taskIds=" + task), a), null, 200).get(0);
         assertThat(spec.path("taskType").asText()).isEqualTo("cull");
         assertThat(spec.path("reviewLevel").asText()).isEqualTo("strict");
+        // The culling belongs to the lot of the case's cow, so Việc hôm nay lists it in that lot's day.
+        JsonNode link = call(as(get("/work-task-links?taskIds=" + task), a), null, 200).get(0);
+        assertThat(link.path("lotId").asText()).isEqualTo(lot.toString());
+        assertThat(link.path("taskType").asText()).isEqualTo("cull");
 
         start(mai, a, task);
         call(write(post("/work-tasks/" + task + "/evidence"), mai), Map.of("items", List.of(Map.of("index", 0, "value", "Biên bản số 12/TY"))), 200);
@@ -659,6 +695,13 @@ class HealthCaseIntegrationTest {
 
     // ---------------------------------------------------------------- helpers
 
+    /** The lot's primary keeper from yesterday on, written as it stands. */
+    void keeps(Actor a, UUID lot, Actor who) {
+        jdbc.update("insert into lot_keepers(id,farm_id,production_batch_id,membership_id,role,from_date) values (?,?,?,?,'PRIMARY',?)",
+                UUID.randomUUID(), a.farm(), lot, who.member(), clock.now().toLocalDate().minusDays(1));
+    }
+
+
     String cow(Actor a) throws Exception {
         return call(write(post("/cattle"), a), Map.of("code", "HC" + UUID.randomUUID().toString().substring(0, 6), "breed", "Lai Sind",
                 "sex", "MALE", "birthDate", "2024-01-01", "source", "Purchased", "entryDate", "2026-01-01", "purchasePrice", 1000,
@@ -684,7 +727,7 @@ class HealthCaseIntegrationTest {
                 jdbc.update("update production_batches set barn_id=null where farm_id=?", a.farm());
                 jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?", a.farm());
                 for (String t : List.of("work_task_review_events", "work_task_specs", "work_time_slots", "work_time_plan_history", "work_time_plans",
-                        "work_execution_rounds", "work_task_targets", "work_tasks", "cattle_treatment_plans", "care_templates", "growth_records", "health_case_events", "health_cases", "expense_records", "treatment_records", "health_records",
+                        "work_execution_rounds", "work_task_targets", "worker_points", "work_tasks", "cattle_treatment_plans", "care_templates", "growth_records", "health_case_events", "health_cases", "expense_records", "treatment_records", "health_records",
                         "medications", "operations_audit_logs", "notifications", "notification_deliveries", "notification_events", "sync_change_logs", "sync_farm_counters",
                         "cattle_command_receipts", "cattle_exit_records", "cattle_audit_logs", "growth_records", "cattle_intake_records", "cattle_batch_memberships",
                         "cattle_movement_records", "cattle", "farm_worker_barns", "barns", "production_batches",

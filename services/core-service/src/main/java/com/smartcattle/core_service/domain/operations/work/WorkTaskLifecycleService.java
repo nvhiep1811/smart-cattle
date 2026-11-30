@@ -2,6 +2,8 @@ package com.smartcattle.core_service.domain.operations.work;
 
 import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.notifications.api.WorkNotifications;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
@@ -50,6 +52,8 @@ public class WorkTaskLifecycleService {
     private final ScopeVersionUpdater scopes;
     private final WorkTimeService timeService;
     private final WorkTimeRepository times;
+    private final HandedOverWork handovers;
+    private final PlanDayOf planDays;
     private final JsonMapper auditJson=JsonMapper.builder().build();
 
     public WorkTask create(UUID farm,String key,CreateRequest request) {
@@ -94,6 +98,54 @@ public class WorkTaskLifecycleService {
         valid(toMembership!=null&&!toMembership.equals(fromMembership),"A different handover worker is required");
         return patchLocked(before,actor,new PatchRequest(expectedVersion,null,null,false,null,null,null,toMembership));
     }
+    /**
+     * Bàn giao lô: a lot's work not started yet passes from its keeper to the new one, inside the handover's one
+     * transaction (the handover holds the receipt; the caller checked the new keeper is free then).
+     */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public WorkTask handoverForLot(UUID farm,UUID id,long expectedVersion,UUID fromMembership,UUID toMembership) {
+        UUID actor=guard.lock(farm,true);
+        var before=tasks.get(farm,id);
+        available(before.version()==expectedVersion,"Work task version conflict");
+        available(before.status().equals("PLANNED"),"Only work not started is handed over");
+        available(before.assignedMembershipId().equals(fromMembership),"Task is not assigned to the lot's keeper");
+        valid(toMembership!=null&&!toMembership.equals(fromMembership),"A different keeper is required");
+        return patchLocked(before,actor,new PatchRequest(expectedVersion,null,null,false,null,null,null,toMembership));
+    }
+    /**
+     * Bàn giao lô #31: the worker a lot's work was handed away from opens it (offline, they did not know). While the new
+     * keeper has not started it and they are free then, it comes back to them; once the new keeper started it, they
+     * are told so (TASK_REASSIGNED) instead of "not found". Anything else is left to the usual access check.
+     */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public boolean takeBackIfHandedOver(UUID farm,UUID id) {
+        UUID actor=guard.lock(farm,false);
+        UUID me=tenant.getMembershipId();
+        var task=tasks.get(farm,id);
+        if(me==null||me.equals(task.assignedMembershipId())||tasks.sharedWith(farm,id,me))return false;
+        var move=handovers.lastMove(farm,id).filter(m->me.equals(m.from())&&m.to().equals(task.assignedMembershipId()));
+        if(move.isEmpty())return false;
+        if(!task.status().equals("PLANNED")||tasks.awaitingReview(farm,id)||task.plannedStartsAt()==null)
+            throw new AppException(ErrorCode.TASK_REASSIGNED,"The work was handed to another keeper, who has started it");
+        Window window=new Window(task.plannedStartsAt(),task.plannedEndsAt());
+        var plan=timeService.takeBackStandalone(farm,id,me,window);
+        if(plan.isEmpty())throw new AppException(ErrorCode.TASK_REASSIGNED,"The work was handed to another keeper; you have other work then");
+        var slot=times.reserveStandaloneSlot(plan.get(),window);
+        var result=save(task,new WorkTaskPatch().assignedMembershipId(me).timeSlotId(slot.id()).timingState(TimingState.RESERVED)
+                .plannedStartsAt(window.startsAt()).plannedEndsAt(window.endsAt()).timePlanVersion(plan.get().version()),actor,"UPDATE");
+        scopes.touch(farm,task.assignedMembershipId());scopes.touch(farm,me);
+        handovers.tookBack(farm,id,task.assignedMembershipId(),me,result.version());
+        return true;
+    }
+    /**
+     * The work's review changed without its own row changing (handed in, sent back, reported impossible): the sync
+     * journal and the people's scopes hear of it, so every device reads the work again. Caller holds the farm lock.
+     */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void announce(UUID farm,UUID id,UUID actor) {
+        var task=tasks.get(farm,id);
+        scopes.touch(farm,task.assignedMembershipId());sync.workTask(actor,task);
+    }
     private WorkTask patchLocked(WorkTask before,UUID actor,PatchRequest request) {
         UUID farm=before.farmId(),id=before.id();
         standalone(before);unfinished(before);
@@ -104,6 +156,10 @@ public class WorkTaskLifecycleService {
         if(request.dueAt()!=null)changes.dueAt(request.dueAt());
         if(request.priority()!=null)changes.priority(request.priority());
         var scheduled=request.scheduledAt()==null?before.scheduledAt():request.scheduledAt();
+        // Work of a plan keeps its day (the plan and the day's work agree); only its time within the day moves.
+        if(request.scheduledAt()!=null)
+            planDays.planDay(farm,id).filter(day->!day.equals(request.scheduledAt().toLocalDate()))
+                    .ifPresent(day->{throw new AppException(ErrorCode.PLAN_TASK_DAY_FIXED,"Work of a plan keeps its day");});
         var due=request.dueAt()==null?before.dueAt():request.dueAt();valid(!due.isBefore(scheduled),"dueAt must not precede scheduledAt");
         if(request.assignedMembershipId()!=null&&!request.assignedMembershipId().equals(before.assignedMembershipId())) {
             policy.assignee(farm,request.assignedMembershipId());
@@ -130,7 +186,11 @@ public class WorkTaskLifecycleService {
         return result;
     }
     public WorkTask start(UUID farm,UUID id,String key,VersionRequest request) {
-        return command(farm,id,key,false,"POST","/start",request,request.expectedVersion(),(before,actor)->{
+        takeBackIfHandedOver(farm,id);
+        // Taken back from a lot handover: the version the old keeper last saw is the work as it was before the move.
+        var current=tasks.get(farm,id);
+        long expected=handovers.tookBackAt(farm,id,tenant.getMembershipId(),current.version())?current.version():request.expectedVersion();
+        return command(farm,id,key,false,"POST","/start",request,expected,(before,actor)->{
             available(before.status().equals("PLANNED"),"Only planned work can start");
             // A worker opens work under review from half an hour before its time (the field app shows "Mở lúc").
             available(tenant.getRole()==FarmRole.FARM_OWNER||before.scheduledAt()==null||!tasks.reviewed(farm,id)

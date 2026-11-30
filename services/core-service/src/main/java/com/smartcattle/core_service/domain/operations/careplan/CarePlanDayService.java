@@ -46,6 +46,7 @@ public class CarePlanDayService {
     private final AcceptanceService acceptance;
     private final WorkTaskLifecycleService work;
     private final VaccineCatchUpRepository catchUps;
+    private final LotKeeperRepository keepers;
 
     @Transactional(readOnly = true)
     public Day day(UUID farm, LocalDate date) {
@@ -117,26 +118,23 @@ public class CarePlanDayService {
         }
         drafts.sort(Comparator.comparing((Draft d) -> d.task().time()).thenComparing(d -> d.lot().name()));
 
-        // Suggestions: each open item to the least loaded person of its lot's barns who is free for its whole window;
-        // nobody free means no suggestion, so the owner picks rather than meets a time conflict.
-        Map<UUID, Integer> load = new HashMap<>(repo.minutes(farm, date));
+        // Suggestions, as the plan's hand-out gives it: each open item to the lot's primary keeper that day when free for its
+        // whole window, else the other keeper; nobody free means no suggestion, so the owner picks rather than meets a
+        // time conflict.
         Map<UUID, List<CarePlanDayRepository.Window>> busy = new HashMap<>(repo.busy(farm, date));
-        Map<List<UUID>, List<UUID>> people = new HashMap<>();
+        Map<UUID, List<UUID>> people = new HashMap<>();
         var items = new ArrayList<DayItem>();
         for (Draft d : drafts) {
             var link = live.get(d.plan().productionBatchId() + "|" + d.slot());
             UUID suggested = link == null ? null : link.assignee();
             if (link == null) {
-                var candidates = people.computeIfAbsent(d.lot().barns(), b -> repo.barnPeople(farm, b));
+                var candidates = people.computeIfAbsent(d.plan().productionBatchId(), lot -> keepers.on(farm, lot, date));
                 var at = date.atTime(d.task().time());
                 var window = new CarePlanDayRepository.Window(at, at.plusMinutes(d.task().durationMinutes()));
                 suggested = candidates.stream()
                         .filter(m -> busy.getOrDefault(m, List.of()).stream().noneMatch(window::overlaps))
-                        .min(Comparator.comparingInt((UUID m) -> load.getOrDefault(m, 0))).orElse(null);
-                if (suggested != null) {
-                    load.merge(suggested, d.task().durationMinutes(), Integer::sum);
-                    busy.computeIfAbsent(suggested, k -> new ArrayList<>()).add(window);
-                }
+                        .findFirst().orElse(null);
+                if (suggested != null) busy.computeIfAbsent(suggested, k -> new ArrayList<>()).add(window);
             }
             String typeKey = TaskTaxonomy.ofPlanTask(d.task().kind().name(), d.task().title(), d.task().type());
             var type = TaskTaxonomy.type(typeKey).orElseThrow();

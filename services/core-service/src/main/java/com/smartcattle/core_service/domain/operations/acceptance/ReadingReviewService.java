@@ -430,15 +430,14 @@ public class ReadingReviewService {
                 : trimmed(r.otherSigns()).size(), seen, signBook.lookup(farm));
     }
 
-    /** The signals in the owner's words: "Sốt 40,1 °C · Ủ rũ, đứng một chỗ · AI nghi viêm da nổi cục 87%". */
+    /** The signals in the owner's words: "Sốt cao 40,1 °C · Ủ rũ, đứng một chỗ · AI nghi viêm da nổi cục 87%". */
     private String words(UUID farm, List<Signal> signals, List<String> otherSigns) {
         var lookup = signBook.lookup(farm);
         var out = new ArrayList<String>();
         var signs = new ArrayList<String>();
         for (Signal s : signals) {
             switch (s.key()) {
-                case "FEVER" -> out.add("Sốt " + comma(s.value()) + " °C");
-                case "WARM" -> out.add("Hơi sốt " + comma(s.value()) + " °C");
+                case "FEVER" -> out.add((isHighFever(s.value()) ? "Sốt cao " : "Sốt ") + comma(s.value()) + " °C");
                 case "AI" -> out.add((s.strength().equals("STRONG") ? "AI nghi viêm da nổi cục " : "AI hơi nghi viêm da ") + s.value() + "%");
                 case "SIGN" -> { var sign = lookup.apply(s.value()); signs.add(sign == null ? s.value() : sign.label()); }
                 case "OTHER_SIGN" -> signs.addAll(otherSigns);
@@ -447,9 +446,17 @@ public class ReadingReviewService {
             }
         }
         // What was seen comes right after the temperature, before the AI and the weight.
-        boolean temperature = signals.stream().anyMatch(s -> s.key().equals("FEVER") || s.key().equals("WARM"));
+        boolean temperature = signals.stream().anyMatch(s -> s.key().equals("FEVER"));
         if (!signs.isEmpty()) out.add(temperature ? 1 : 0, String.join(", ", signs));
         return String.join(" · ", out);
+    }
+
+    private static boolean isHighFever(String value) {
+        try {
+            return value != null && new BigDecimal(value).compareTo(ReadingsTriage.HIGH_FEVER_AT) >= 0;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
     }
 
     /**

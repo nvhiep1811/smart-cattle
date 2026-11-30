@@ -105,12 +105,12 @@ public class CarePlanRepository {
                 "SELECT EXISTS(SELECT 1 FROM medications WHERE farm_id=? AND id=?)", Boolean.class, farm, id));
     }
 
-    /** Active animals of a lot now, at its barn: one watched in isolation is fed there, not from the lot's trough. */
+    /** Active animals of a lot now, in its barns: one watched in isolation is fed there, not from the lot's trough. */
     public int heads(UUID farm, UUID batch) {
         Integer n = jdbc.queryForObject("""
                 SELECT count(*) FROM cattle c JOIN production_batches pb ON pb.farm_id=c.farm_id AND pb.id=c.production_batch_id
                 WHERE c.farm_id=? AND c.production_batch_id=? AND c.status='ACTIVE' AND c.deleted_at IS NULL
-                  AND (pb.barn_id IS NULL OR c.barn_id=pb.barn_id)
+                  AND (pb.barn_id IS NULL OR EXISTS(SELECT 1 FROM lot_barns lb WHERE lb.farm_id=c.farm_id AND lb.production_batch_id=pb.id AND lb.barn_id=c.barn_id))
                 """, Integer.class, farm, batch);
         return n == null ? 0 : n;
     }

@@ -16,7 +16,8 @@ public class AttachmentProcessingConfiguration {
         return new BoundedProcessAttachmentValidation(classpath,AttachmentValidationMain.class.getName(),base,Duration.ofSeconds(5));
     }
     @Bean public AttachmentScanner attachmentScanner(@Value("${app.attachments.scanner-host:}") String host,
-            @Value("${app.attachments.scanner-port:3310}") int port) {
-        return new ClamAvAttachmentScanner(host,port,Duration.ofSeconds(30),Clock.systemUTC());
+            @Value("${app.attachments.scanner-port:3310}") int port,
+            @Value("${app.attachments.scanner-max-signature-age:PT48H}") Duration maxSignatureAge) {
+        return new ClamAvAttachmentScanner(host,port,Duration.ofSeconds(30),Clock.systemUTC(),maxSignatureAge);
     }
 }

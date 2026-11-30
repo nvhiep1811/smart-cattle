@@ -33,16 +33,25 @@ public class CatalogRepository {
                 r.getBigDecimal("length_m"),r.getBigDecimal("width_m"),
                 r.getObject("row_count",Integer.class),r.getObject("slots_per_row",Integer.class));
     }
+    /** The barns a running lot stands in, its first barn first. */
+    private static final String BARN_IDS="ARRAY(SELECT lb.barn_id FROM lot_barns lb WHERE lb.farm_id=pb.farm_id AND lb.production_batch_id=pb.id"
+            +" ORDER BY lb.barn_id IS DISTINCT FROM pb.barn_id,lb.added_at,lb.barn_id) AS barn_ids";
+    private static final String LOT_SELECT="SELECT pb.*,"+BARN_IDS+" FROM production_batches pb";
+    private static java.util.List<UUID> barnIds(ResultSet r) throws SQLException {
+        var array=r.getArray("barn_ids");
+        if(array==null) return java.util.List.of();
+        return java.util.List.of((UUID[])array.getArray());
+    }
     private final RowMapper<BatchResponse> batchMapper=(r,n)->new BatchResponse(r.getObject("id",UUID.class),r.getObject("farm_id",UUID.class),
             r.getString("name"),r.getObject("start_date",LocalDate.class),r.getObject("expected_end_date",LocalDate.class),
             BatchStatus.valueOf(r.getString("status")),r.getString("note"),instant(r,"created_at"),instant(r,"updated_at"),
-            r.getObject("barn_id",UUID.class));
+            r.getObject("barn_id",UUID.class),barnIds(r));
     public BarnResponse barn(UUID farm,UUID id) {
         return jdbc.query(BARNS+" WHERE b.farm_id=? AND b.id=?",barnMapper,farm,id).stream().findFirst()
                 .orElseThrow(()->new AppException(ErrorCode.RESOURCE_NOT_FOUND,"Resource not found in selected farm"));
     }
     public BatchResponse batch(UUID farm,UUID id) {
-        return jdbc.query("SELECT * FROM production_batches WHERE farm_id=? AND id=?",batchMapper,farm,id).stream().findFirst()
+        return jdbc.query(LOT_SELECT+" WHERE pb.farm_id=? AND pb.id=?",batchMapper,farm,id).stream().findFirst()
                 .orElseThrow(()->new AppException(ErrorCode.RESOURCE_NOT_FOUND,"Resource not found in selected farm"));
     }
     public PageResponse<BarnResponse> barns(UUID farm,int page,int size) {
@@ -50,7 +59,7 @@ public class CatalogRepository {
                 page,size,jdbc.queryForObject("SELECT count(*) FROM barns WHERE farm_id=?",Long.class,farm));
     }
     public PageResponse<BatchResponse> batches(UUID farm,int page,int size) {
-        return PageResponse.of(jdbc.query("SELECT * FROM production_batches WHERE farm_id=? ORDER BY created_at,id LIMIT ? OFFSET ?",batchMapper,farm,size,(long)page*size),
+        return PageResponse.of(jdbc.query(LOT_SELECT+" WHERE pb.farm_id=? ORDER BY pb.created_at,pb.id LIMIT ? OFFSET ?",batchMapper,farm,size,(long)page*size),
                 page,size,jdbc.queryForObject("SELECT count(*) FROM production_batches WHERE farm_id=?",Long.class,farm));
     }
     public BarnResponse createBarn(UUID farm,String name,int capacity,BarnStatus status,String description,BarnLayout l) {
@@ -89,7 +98,8 @@ public class CatalogRepository {
                     OR EXISTS(SELECT 1 FROM field_request_cattle WHERE farm_id=? AND from_barn_id=?)
                     OR EXISTS(SELECT 1 FROM farm_worker_barns WHERE farm_id=? AND barn_id=?)
                     OR EXISTS(SELECT 1 FROM production_batches WHERE farm_id=? AND barn_id=?)
-                """,Boolean.class,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id));
+                    OR EXISTS(SELECT 1 FROM lot_barns WHERE farm_id=? AND barn_id=?)
+                """,Boolean.class,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id));
     }
     public void deleteBarn(UUID farm,UUID id) {
         jdbc.update("DELETE FROM barns WHERE farm_id=? AND id=?",farm,id);
@@ -111,7 +121,27 @@ public class CatalogRepository {
     }
     /** The running lot placed in a barn, if any. */
     public java.util.Optional<BatchResponse> runningLot(UUID farm,UUID barn) {
-        return jdbc.query("SELECT * FROM production_batches WHERE farm_id=? AND barn_id=? AND status='ACTIVE'",batchMapper,farm,barn).stream().findFirst();
+        return jdbc.query(LOT_SELECT+" JOIN lot_barns lb ON lb.farm_id=pb.farm_id AND lb.production_batch_id=pb.id"
+                +" WHERE lb.farm_id=? AND lb.barn_id=? AND pb.status='ACTIVE'",batchMapper,farm,barn).stream().findFirst();
+    }
+    /** A running lot takes one more barn; the key on lot_barns refuses a barn another lot holds. */
+    public void addLotBarn(UUID farm,UUID lot,UUID barn) {
+        jdbc.update("INSERT INTO lot_barns(farm_id,barn_id,production_batch_id) VALUES (?,?,?)",farm,barn,lot);
+    }
+    /** A barn the lot no longer uses; when it was the lot's first barn, the oldest other one becomes the first. */
+    public void removeLotBarn(UUID farm,UUID lot,UUID barn) {
+        jdbc.update("DELETE FROM lot_barns WHERE farm_id=? AND production_batch_id=? AND barn_id=?",farm,lot,barn);
+        jdbc.update("""
+                UPDATE production_batches pb SET barn_id=(SELECT lb.barn_id FROM lot_barns lb WHERE lb.farm_id=pb.farm_id
+                    AND lb.production_batch_id=pb.id ORDER BY lb.added_at,lb.barn_id LIMIT 1),updated_at=now()
+                WHERE pb.farm_id=? AND pb.id=? AND pb.barn_id=?
+                """,farm,lot,barn);
+    }
+    /** Active animals of the lot standing in this barn. */
+    public long lotAnimalsIn(UUID farm,UUID lot,UUID barn) {
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM cattle WHERE farm_id=? AND production_batch_id=? AND barn_id=? AND status='ACTIVE' AND deleted_at IS NULL
+                """,Long.class,farm,lot,barn);
     }
     /** Active animals of a lot standing in another barn than this one, isolation aside. */
     public long animalsElsewhere(UUID farm,UUID lot,UUID barn) {
@@ -119,6 +149,8 @@ public class CatalogRepository {
                 SELECT count(*) FROM cattle c LEFT JOIN barns b ON b.farm_id=c.farm_id AND b.id=c.barn_id
                 WHERE c.farm_id=? AND c.production_batch_id=? AND c.status='ACTIVE' AND c.deleted_at IS NULL
                   AND c.barn_id IS DISTINCT FROM ? AND b.purpose IS DISTINCT FROM 'ISOLATION'
+                  AND NOT EXISTS(SELECT 1 FROM lot_barns lb WHERE lb.farm_id=c.farm_id AND lb.production_batch_id=c.production_batch_id
+                                 AND lb.barn_id=c.barn_id)
                 """,Long.class,farm,lot,barn);
     }
     public long activeBatchOccupancy(UUID farm,UUID id) {

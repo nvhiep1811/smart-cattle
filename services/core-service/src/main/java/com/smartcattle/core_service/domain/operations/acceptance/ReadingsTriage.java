@@ -12,21 +12,22 @@ import org.springframework.stereotype.Component;
 
 /**
  * Whether a worker's readings of a cow are urgent (design: khẩn cấp và điểm nhân viên, mục 4.2). One strong signal, or
- * two weak ones, make them urgent. Strong: a fever, the AI sure of LSD on a photo, a serious sign (one that pulls a cow
- * out, or worth two points). Weak: a warm temperature, the AI unsure of LSD, a light sign, signs typed by hand (once),
- * a weight drop past the threshold since the last weigh-in. The AI's confidence only sorts photos; it is not a
- * probability of disease. Of a pile of photos the worst one speaks: the surest LSD.
+ * two weak ones, make them urgent. Strong: a fever (from 39.5 °C; high fever from 40.0 °C), the AI sure of LSD on a
+ * photo, a serious sign (one that pulls a cow out, or worth two points). Weak: the AI unsure of LSD, a light sign,
+ * signs typed by hand (once), a weight drop past the threshold since the last weigh-in. Normal temperature (38.0–39.4
+ * °C) raises no temperature signal. The AI's confidence only sorts photos; it is not a probability of disease. Of a pile
+ * of photos the worst one speaks: the surest LSD.
  */
 @Component
 public class ReadingsTriage {
-    private final BigDecimal fever, warm, aiSure, weightDropKg;
+    public static final BigDecimal HIGH_FEVER_AT = new BigDecimal("40.0");
+
+    private final BigDecimal fever, aiSure, weightDropKg;
 
     public ReadingsTriage(@Value("${app.readings.fever:39.5}") BigDecimal fever,
-                          @Value("${app.readings.warm:39.2}") BigDecimal warm,
                           @Value("${app.readings.ai-sure-percent:80}") BigDecimal aiSure,
                           @Value("${app.readings.weight-drop-kg:10}") BigDecimal weightDropKg) {
         this.fever = fever;
-        this.warm = warm;
         this.aiSure = aiSure;
         this.weightDropKg = weightDropKg;
     }
@@ -34,7 +35,7 @@ public class ReadingsTriage {
     /** One photo the AI read: its label and confidence (0–100). */
     public record Scan(String label, BigDecimal confidence) {}
 
-    /** key: FEVER, WARM, AI, SIGN, OTHER_SIGN, WEIGHT_DROP; strength: STRONG or WEAK; value: what was seen. */
+    /** key: FEVER, AI, SIGN, OTHER_SIGN, WEIGHT_DROP (WARM kept in schema for legacy rows); strength: STRONG or WEAK. */
     public record Signal(String key, String strength, String value) {}
 
     public record Result(boolean urgent, List<Signal> signals) {}
@@ -42,9 +43,8 @@ public class ReadingsTriage {
     public Result triage(BigDecimal temperature, BigDecimal weightKg, BigDecimal weightBefore, List<String> signs,
                          int typedSigns, List<Scan> scans, Function<String, Sign> lookup) {
         var out = new ArrayList<Signal>();
-        if (temperature != null) {
-            if (temperature.compareTo(fever) >= 0) out.add(strong("FEVER", plain(temperature)));
-            else if (temperature.compareTo(warm) >= 0) out.add(weak("WARM", plain(temperature)));
+        if (temperature != null && temperature.compareTo(fever) >= 0) {
+            out.add(strong("FEVER", plain(temperature)));
         }
         scans.stream().filter(s -> "LSD".equals(s.label()))
                 .max(Comparator.comparing(Scan::confidence))

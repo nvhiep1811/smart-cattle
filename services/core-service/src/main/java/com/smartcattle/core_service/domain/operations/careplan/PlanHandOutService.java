@@ -10,7 +10,6 @@ import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.DayI
 import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.HandOut;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CancelRequest;
-import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.PatchRequest;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskLifecycleService;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeConflictException;
 import java.nio.charset.StandardCharsets;
@@ -73,33 +72,6 @@ public class PlanHandOutService {
             }
         }
         return new HandOut(handed, 0, left);
-    }
-
-    /**
-     * New keepers from a date: the lot's handed-out work from then on, not started yet, goes to the keepers of its day
-     * (the primary, shared with the other). Work nobody of them is free for stays where it was, for the owner.
-     */
-    public HandOut move(UUID farm, UUID batch, LocalDate from) {
-        guard.authorize(farm, true);
-        int moved = 0, left = 0;
-        for (LocalDate date : keepers.handedDays(farm, batch, from)) {
-            var team = keepers.on(farm, batch, date);
-            if (team.isEmpty()) continue;
-            for (PlanLink l : links(farm, date)) {
-                if (!batch.equals(l.batch()) || !"PLANNED".equals(l.status()) || !"OPEN".equals(l.review())) continue;
-                if (team.contains(l.assignee())) {
-                    var helpers = others(team, l.assignee());
-                    if (!helpers.equals(l.helpers())) {
-                        own(() -> { share(farm, l.task(), helpers); return null; });
-                        moved++;
-                    }
-                    continue;
-                }
-                if (reassign(farm, l, team)) moved++;
-                else left++;
-            }
-        }
-        return new HandOut(0, moved, left);
     }
 
     /**
@@ -170,23 +142,6 @@ public class PlanHandOutService {
         return false;
     }
 
-    private boolean reassign(UUID farm, PlanLink l, List<UUID> team) {
-        for (UUID lead : team) {
-            try {
-                own(() -> {
-                    work.patch(farm, l.task(), key("move", l.batch(), null, l.slot() + l.task(), lead),
-                            new PatchRequest(l.version(), null, null, false, null, null, null, lead));
-                    share(farm, l.task(), others(team, lead));
-                    return null;
-                });
-                return true;
-            } catch (RuntimeException e) {
-                if (!busy(e)) throw e;
-            }
-        }
-        return false;
-    }
-
     /**
      * One item's work in its own transaction: a keeper busy at its time undoes that item whole (no task left without its
      * spec) and leaves the others. Callers run after a commit too (a new lot's plan once its intake is accepted), where
@@ -200,10 +155,6 @@ public class PlanHandOutService {
 
     private List<PlanLink> links(UUID farm, LocalDate date) {
         return new TransactionTemplate(transactions).execute(s -> acceptance.planLinks(farm, date));
-    }
-
-    private void share(UUID farm, UUID task, List<UUID> helpers) {
-        new TransactionTemplate(transactions).executeWithoutResult(s -> acceptance.shareWith(farm, task, helpers));
     }
 
     /** The person already has work then (or their time cannot be checked): the other keeper is tried. */

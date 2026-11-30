@@ -18,13 +18,13 @@ class TaskTaxonomyTest {
 
     @Test
     void aVaccinationAsksForAPhotoNeverAVideo() {
-        // The app takes photos only: a vaccination is shown by its tags, the drug's batch number and a photo.
+        // The app takes photos only: a vaccination is shown by the vial's label, the drug's batch number and each cow's photos.
         var vacc = TaskTaxonomy.type("vacc").orElseThrow();
-        assertThat(vacc.evidence()).extracting(TaskTaxonomy.Evidence::kind).containsExactly("tag", "doc", "cam");
+        assertThat(vacc.evidence()).extracting(TaskTaxonomy.Evidence::kind).containsExactly("cam", "doc", "cam");
         assertThat(TaskTaxonomy.CATALOG.types().stream().flatMap(t -> t.evidence().stream()))
                 .noneMatch(e -> e.kind().equals("vid"));
         assertThat(TaskTaxonomy.catalog("en").types().stream().filter(t -> t.key().equals("vacc")).findFirst().orElseThrow()
-                .evidence()).extracting(TaskTaxonomy.Evidence::label).containsExactly("Ear tag", "Drug batch no.", "Vaccination photo");
+                .evidence()).extracting(TaskTaxonomy.Evidence::label).containsExactly("Vial label", "Drug batch no.", "Each cow's vaccination photo");
     }
 
     @Test

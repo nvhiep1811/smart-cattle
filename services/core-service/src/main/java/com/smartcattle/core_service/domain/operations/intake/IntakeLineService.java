@@ -96,9 +96,10 @@ public class IntakeLineService {
         if (r.healthy() && !signals.isEmpty()) throw invalid("A cow showing signs of illness is not healthy");
         if (!r.healthy() && signals.isEmpty()) throw invalid("Say the cow is healthy or name the signs it shows");
         var head = repo.head(farm, task).orElseThrow(IntakeLineService::notFound);
-        UUID barn = r.barnId() == null ? head.barnId() : r.barnId();
-        if (repo.barns(farm, head.barnId()).stream().noneMatch(b -> b.id().equals(barn)))
-            throw invalid("A cow goes into the intake's barn or an isolation barn");
+        // Not named: the barn the order placed this cow in (a big intake fills several barns).
+        UUID barn = r.barnId() == null ? repo.lineBarn(farm, line).orElse(head.barnId()) : r.barnId();
+        if (repo.barns(farm, head.id(), head.barnId()).stream().noneMatch(b -> b.id().equals(barn)))
+            throw invalid("A cow goes into one of the intake's barns or an isolation barn");
         repo.record(farm, line, new LineRecord(r.weightKg(), r.temperature(), r.healthy(), signs, others, barn), signals, barn, actor,
                 clock.now());
         return line(farm, task, position);

@@ -326,10 +326,11 @@ paths:
       tags: [TaskAcceptance]
       summary: What the server makes of readings before they are sent (nothing is saved)
       description: >-
-        Same body as POST /work-tasks/readings. Strong signals: FEVER (from 39.5 °C), AI (LSD at 80% or more on the
-        surest photo), SIGN (a sign that pulls a cow out or is worth two points). Weak: WARM (39.2–39.4 °C), AI under
+        Same body as POST /work-tasks/readings. Strong signals: FEVER (from 39.5 °C; high fever from 40.0 °C), AI (LSD
+        at 80% or more on the surest photo), SIGN (a sign that pulls a cow out or is worth two points). Weak: AI under
         80%, SIGN (a light sign), OTHER_SIGN (typed signs, once), WEIGHT_DROP (more than 10 kg below the last weigh-in).
-        One strong or two weak make URGENT. Rate limited (60 a minute per member).
+        Normal temperature (38.0–39.4 °C) emits no temperature signal. One strong or two weak make URGENT. Rate limited
+        (60 a minute per member).
       requestBody:
         required: true
         content:
@@ -793,33 +794,148 @@ paths:
     put:
       operationId: setLotKeepers
       tags: [TaskAcceptance]
-      summary: Owner names the lot's one or two keepers from a date (today or later)
+      summary: Owner hands the lot over to one or two keepers from a date (bàn giao lô), done whole or not at all
       description: >-
-        The first is the primary. Rows from that date on are replaced and the earlier ones end the day before. The lot's
-        handed-out work from that date, not started yet, moves to the new keepers, and the next week is handed out.
+        One handover (spec docs/superpowers/specs/2026-11-29-ban-giao-lo-design.md), once per Idempotency-Key: the same
+        key and body answer the same handover again. Rows from the date on are replaced, earlier ones end the day before.
+        The lot's work from the date on is sorted task by task: not started and not late goes to the new keepers (the
+        primary, or the other when the primary is busy then) = MOVED; started, handed in or returned stays = KEPT_STARTED;
+        late and not started stays unless overdue=MOVE = KEPT_OVERDUE (moved late work is excused for its new keeper);
+        work the owner gave someone else stays = KEPT_ASSIGNED; nobody of the new keepers free then = LEFT_BUSY (stays,
+        for the owner); only who works along changed = SHARED. The next week is handed out after.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string, maxLength: 128}, description: One per handover; a retry sends the same}
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [membershipIds, fromDate]
-              properties:
-                membershipIds: {type: array, minItems: 1, maxItems: 2, items: {type: string, format: uuid}, description: The farm's active field workers; the primary first}
-                fromDate: {type: string, format: date}
+            schema: {$ref: '#/components/schemas/KeepersRequest'}
       responses:
         '200':
-          description: The lot's keepers after the change
+          description: The handover
           content:
             application/json:
               schema:
                 allOf:
                   - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
                   - type: object
-                    properties: {data: {type: array, items: {$ref: '#/components/schemas/Keeper'}}}
+                    properties: {data: {$ref: '#/components/schemas/Handover'}}
         '400': {description: More than two, not the farm's active field workers, a name twice, or a day gone by}
         '403': {description: Not the farm owner}
         '404': {description: No such lot in the farm}
+        '409': {description: 'KEEPER_TAKEN (one of them keeps another running lot), KEEPERS_CHANGED (basedOn is not the lot''s keepers any more), CONFLICT (a finished lot)'}
+  /work-tasks/phases:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: ids, in: query, required: true, schema: {type: string}, description: 'Task ids, comma-separated, at most 200'}
+    get:
+      operationId: getTaskPhases
+      tags: [TaskAcceptance]
+      summary: Each task's one phase and lateness at the server's time (spec 2026-11-29-trang-thai-viec-design)
+      description: >-
+        The owner reads any task of the farm, a worker only the tasks given to them or shared with them (others are left
+        out). phase: UPCOMING, DUE (not started, its time come), IN_PROGRESS, BLOCKED, SUBMITTED, RETURNED, DONE, CANCELLED.
+        lateness.kind: OVERDUE (charged, or still open past its end: the only lateness that costs points), START_LATE
+        (started late, or not started past its start; never charged), NONE. startsAt/dueAt and serverTime let a client
+        move work on by the clock while offline.
+      responses:
+        '200':
+          description: The phases
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [serverTime, items]
+                        properties:
+                          serverTime: {type: string, description: Local business date-time}
+                          items:
+                            type: array
+                            items:
+                              type: object
+                              required: [taskId, phase, lateness]
+                              properties:
+                                taskId: {type: string, format: uuid}
+                                phase: {type: string, enum: [UPCOMING, DUE, IN_PROGRESS, BLOCKED, SUBMITTED, RETURNED, DONE, CANCELLED]}
+                                startsAt: {type: [string, 'null']}
+                                dueAt: {type: [string, 'null'], description: The end it is judged by (the redo deadline of work sent back)}
+                                lateness:
+                                  type: object
+                                  required: [kind, minutes, charged, excused]
+                                  properties:
+                                    kind: {type: string, enum: [NONE, START_LATE, OVERDUE]}
+                                    minutes: {type: integer}
+                                    charged: {type: boolean}
+                                    excused: {type: boolean}
+        '400': {description: No ids, or more than 200}
+  /work-tasks/{id}/history:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getTaskHistory
+      tags: [TaskAcceptance]
+      summary: The task's hand-ins and decisions, newest first
+      description: >-
+        The owner reads any task of the farm, a worker only work given to them or shared with them (another's is 404).
+        attempt numbers the hand-ins (1, 2…); a decision carries the attempt it decided. A HAND_IN keeps what was handed in.
+      responses:
+        '200':
+          description: The history
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {type: array, items: {$ref: '#/components/schemas/HistoryEntry'}}
+        '404': {description: No such task, or not the worker's}
+  /production-batches/{id}/keepers/preview:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: previewLotKeepers
+      tags: [TaskAcceptance]
+      summary: Owner sees what a handover would do; nothing is written (id is null)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KeepersRequest'}
+      responses:
+        '200':
+          description: The handover it would be
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/Handover'}}
+        '409': {description: KEEPER_TAKEN, KEEPERS_CHANGED or a finished lot, as for PUT}
+  /lot-keepers:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    get:
+      operationId: listRunningLotKeepers
+      tags: [TaskAcceptance]
+      summary: Owner reads who keeps each running lot from today on (one worker, one lot)
+      responses:
+        '200':
+          description: One row a keeper of a running lot
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/LotKeeping'}}}
   /intake-orders:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -834,8 +950,8 @@ paths:
         its cows join the herd or it is called off; ownTagCodes are tags cows arrive with whose numbers are known (stored in
         capitals; 409 when the farm already has the number as a tag or a cow, or another open intake brings it);
         ownTagsUnknown counts cows whose tags are read off them on arrival (earTagCode null until then; the work cannot be
-        handed in while one is missing). A cow's own tag joins the stock when the intake is accepted. The cows go into the barn named (not an isolation barn; it needs a free place for each): into its
-        running lot, or a new lot "<breed> · dd/MM" when it stands empty. The people doing it record each cow (PUT
+        handed in while one is missing). A cow's own tag joins the stock when the intake is accepted. The cows go into the barn named, and moreBarnIds when it is too small (empty barns, not for isolation; a free place
+        for each): into its running lot, or a new lot "<breed> · dd/MM" when it stands empty. The people doing it record each cow (PUT
         lines/{position}) and scan its skin; accepting the handed-in work brings the cows into the herd.
       requestBody:
         required: true
@@ -852,6 +968,7 @@ paths:
                 ownTagCodes: {type: array, maxItems: 50, items: {type: string, maxLength: 80, pattern: '^\s*[A-Za-z0-9][A-Za-z0-9-]*\s*$'}, description: Tags cows arrive with, numbers known}
                 ownTagsUnknown: {type: integer, minimum: 0, maximum: 50, description: Cows arriving with tags read on arrival}
                 barnId: {type: string, format: uuid, description: The barn the cows go into (a lot's barn, not isolation)}
+                moreBarnIds: {type: array, maxItems: 4, items: {type: string, format: uuid}, description: "More empty barns when barnId cannot hold them all: the cows fill barnId first, then these in order (409 when they still do not fit, 400 when a barn named takes none); one lot"}
                 source: {type: [string, 'null'], maxLength: 200}
                 pricePerHead: {type: number, minimum: 0, maximum: 999999999999.99, description: "What one cow costs, 0 for cows given free: each cow's purchase price, counted in the lot's profit"}
                 sex: {type: [string, 'null'], enum: [MALE, FEMALE, null]}
@@ -1782,6 +1899,16 @@ components:
         note: {type: [string, 'null']}
         submitted: {type: [array, 'null'], items: {$ref: '#/components/schemas/Submitted'}, description: HAND_IN keeps the evidence as handed in}
         at: {type: string, format: date-time}
+    HistoryEntry:
+      type: object
+      required: [event, attempt, at]
+      properties:
+        event: {type: string, enum: [HAND_IN, AUTO_ACCEPT, ACCEPT, ACCEPT_ANYWAY, RETURN]}
+        attempt: {type: integer, minimum: 1}
+        actorName: {type: [string, 'null'], description: Who, as the farm calls them; null for the system's own acceptance}
+        note: {type: [string, 'null']}
+        submitted: {type: [array, 'null'], items: {$ref: '#/components/schemas/Submitted'}}
+        at: {type: string, format: date-time}
     ReviewItem:
       type: object
       required: [workTaskId, assignedMembershipId, status, spec, events, checks, suspect]
@@ -1961,6 +2088,44 @@ components:
         role: {type: string, enum: [PRIMARY, HELPER]}
         fromDate: {type: string, format: date}
         toDate: {type: [string, 'null'], format: date, description: Last day; null while they keep the lot}
+    KeepersRequest:
+      type: object
+      required: [membershipIds, fromDate]
+      properties:
+        membershipIds: {type: array, minItems: 1, maxItems: 2, items: {type: string, format: uuid}, description: The farm's active field workers keeping no other running lot; the primary first}
+        fromDate: {type: string, format: date}
+        overdue: {type: [string, 'null'], enum: [KEEP, MOVE, null], description: 'Late work not started: stays with its keeper (KEEP, default) or moves'}
+        basedOn: {type: [array, 'null'], maxItems: 2, items: {type: string, format: uuid}, description: The lot's keepers the owner saw; changed meanwhile = 409 KEEPERS_CHANGED}
+    Handover:
+      type: object
+      required: [moved, kept, shared, left, items, keepers]
+      properties:
+        id: {type: [string, 'null'], format: uuid, description: Null on a preview}
+        moved: {type: integer}
+        kept: {type: integer}
+        shared: {type: integer}
+        left: {type: integer, description: Work no new keeper is free for; the owner gives it}
+        items:
+          type: array
+          items:
+            type: object
+            required: [taskId, outcome]
+            properties:
+              taskId: {type: string, format: uuid}
+              title: {type: string}
+              scheduledAt: {type: [string, 'null'], description: Local business date-time}
+              fromMembershipId: {type: [string, 'null'], format: uuid}
+              toMembershipId: {type: [string, 'null'], format: uuid}
+              outcome: {type: string, enum: [MOVED, SHARED, KEPT_STARTED, KEPT_OVERDUE, KEPT_ASSIGNED, LEFT_BUSY]}
+        keepers: {type: array, items: {$ref: '#/components/schemas/Keeper'}}
+    LotKeeping:
+      type: object
+      required: [membershipId, productionBatchId, lotName, role]
+      properties:
+        membershipId: {type: string, format: uuid}
+        productionBatchId: {type: string, format: uuid}
+        lotName: {type: string}
+        role: {type: string, enum: [PRIMARY, HELPER]}
     HandOut:
       type: object
       required: [handedOut, moved, leftForOwner]

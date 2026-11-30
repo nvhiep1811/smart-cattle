@@ -104,6 +104,11 @@ public class FarmEmailVerificationService {
 
     @Transactional
     public AuthResponse confirm(String token) {
+        return confirm(token, true);
+    }
+
+    @Transactional
+    public AuthResponse confirm(String token, boolean persistent) {
         if (token == null || token.isBlank() || token.length() > 256)
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid verification token");
         FarmRegistrationDraftRepository.Draft draft = drafts.lockByTokenHash(hash(token.trim()));
@@ -131,7 +136,7 @@ public class FarmEmailVerificationService {
         subscriptions.enroll(farm.getId());
         outbox.cancel(draft.emailKey());
         drafts.delete(draft.id());
-        return sessions.issue(user.getId());
+        return sessions.issue(user.getId(), persistent);
     }
 
     @Transactional
