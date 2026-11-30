@@ -170,6 +170,7 @@ const BarnsPage: React.FC = () => {
         onRetry={() => void overview.refetch()}
         isEmpty={!!overview.data && overview.data.barns.length === 0}
         empty={{
+          icon: <Warehouse />,
           title: t`Chưa có chuồng nào`,
           description: t`Chủ trại thêm chuồng để bắt đầu xếp bò.`,
           // A new farm has no barns yet, so no toolbar either: its owner adds the first one here.

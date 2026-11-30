@@ -1,15 +1,17 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React from 'react';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, Layers } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CardStat } from '@/components/ui/CardStat';
 import { brandHeaderClass, glassIconButtonClass, panelClass } from '@/components/ui/classes';
 import { StatusGlyph } from '@/components/ui/StatusGlyph';
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { LotMoney } from '@/hooks/queries/tenant/useLots';
 import { GAIN_TARGET, decimal, type LotInfo } from '@/modules/tenant/barns/barnLabels';
 import { PlanShortageMenu } from '@/modules/tenant/inventory/components/PlanShortageCard';
 import { addDays, dayMonth, money, type LotRow } from '../lotLabels';
+import { LotBarns } from './LotBarns';
 import { LotKeepers } from './LotKeepers';
 import { LotPapers } from './LotPapers';
 import { SaleMark } from './SaleMark';
@@ -96,20 +98,33 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, barnName, report, o
             </span>
           )}
           {/* What the lot's plan is short of in the stock, with filled-in receipts (owner only). */}
-          {owner && lot.id && <PlanShortageMenu lotId={lot.id} />}
+          {owner && lot.id && !done && <PlanShortageMenu lotId={lot.id} />}
           {/* The lot's papers (tủ hồ sơ): the purchase papers of the intakes accepted into it. */}
           {owner && lot.id && <LotPapers lotId={lot.id} lotName={lot.name} />}
           {/* An open sale ticket: the truck and the buyer's day. */}
-          {owner && lot.id && <SaleMark lotId={lot.id} />}
-          {/* The lot's care calendar (the template it runs on, and which day it is at). */}
-          <Link
-            to={`/app/lots/plan/${lot.id}`}
-            aria-label={t`Lịch chăm sóc của ${lot.name}`}
-            title={t`Lịch chăm sóc`}
-            className={glassIconButtonClass}
-          >
-            <CalendarDays className="h-[18px] w-[18px]" aria-hidden />
-          </Link>
+          {owner && lot.id && !done && <SaleMark lotId={lot.id} />}
+          {done ? (
+            // A finished lot has no plan left to run: its cows' records instead (each sold or gone).
+            <Tooltip label={t`Hồ sơ đàn bò của lô`} align="end">
+              <Link
+                to={`/app/cattle?tab=sold&lot=${lot.id}`}
+                aria-label={t`Hồ sơ đàn bò của ${lot.name}`}
+                className={glassIconButtonClass}
+              >
+                <Layers className="h-[18px] w-[18px]" aria-hidden />
+              </Link>
+            </Tooltip>
+          ) : (
+            // The lot's care calendar (the template it runs on, and which day it is at).
+            <Link
+              to={`/app/lots/plan/${lot.id}`}
+              aria-label={t`Lịch chăm sóc của ${lot.name}`}
+              title={t`Lịch chăm sóc`}
+              className={glassIconButtonClass}
+            >
+              <CalendarDays className="h-[18px] w-[18px]" aria-hidden />
+            </Link>
+          )}
         </span>
       </header>
 
@@ -138,6 +153,7 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, barnName, report, o
       </div>
 
       {!done && lot.id && <LotKeepers lotId={lot.id} lotName={lot.name} owner={owner} />}
+      {!done && lot.id && <LotBarns lot={lot} owner={owner} />}
 
       <dl className="m-0 grid grid-cols-4">
         <CardStat

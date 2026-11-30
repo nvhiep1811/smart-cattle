@@ -246,7 +246,13 @@ export const SubscriptionPage: React.FC = () => {
                   <button
                     type="button"
                     disabled={!canAdd}
-                    title={canAdd ? undefined : t`Đã đủ số trại tối đa`}
+                    title={
+                      canAdd
+                        ? undefined
+                        : account.data && account.data.ownedFarmCount >= account.data.maxOwnedFarms
+                          ? t`Đã đủ số trại tối đa`
+                          : t`Hệ thống chưa cho tài khoản này tạo thêm trại`
+                    }
                     onClick={() => setOpen({ kind: 'add' })}
                     className={`${glassIconButtonClass} w-auto! gap-1.5 px-3.5 text-[13px] font-bold disabled:cursor-not-allowed disabled:opacity-50`}
                   >

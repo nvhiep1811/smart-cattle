@@ -65,6 +65,7 @@ export const RenamePlanDialog: React.FC<{
       <TextField
         id="plan-rename"
         label={t`Tên gói`}
+        placeholder={t`Nhập tên gói`}
         value={name}
         maxLength={150}
         hint={t`Giá, mã và hạn mức giữ nguyên. Chủ trại thấy tên mới ngay.`}

@@ -104,7 +104,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            placeholder={t`demo.owner`}
+            placeholder={t`Nhập email hoặc tên đăng nhập`}
             className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-mkt-green transition-all ${
               isDark
                 ? 'bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500'
@@ -127,7 +127,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              placeholder="••••••••"
+              placeholder={t`Nhập mật khẩu`}
               className={`w-full pl-4 pr-11 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-mkt-green transition-all ${
                 isDark
                   ? 'bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500'

@@ -3,7 +3,7 @@ import { t } from '@lingui/core/macro';
 import React from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Building2, Layers, LifeBuoy, ScrollText } from 'lucide-react';
-import heroImg from '../../../../assets/auth-smart-cattle-hero.jpg';
+import heroImg from '../../../../assets/auth-smart-cattle-hero.webp';
 import logoImg from '../../../../assets/cow-logo-square.png';
 import { usePlatformSession } from '../../../../hooks/usePlatformSession';
 import { AdminLoginForm } from '../components/AdminLoginForm';

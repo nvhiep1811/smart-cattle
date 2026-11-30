@@ -4,11 +4,12 @@ import type { PlatformFarmStatus } from '@/api/admin/farms';
 // Words and dot colours shared by the account and farm panes. Status reads as a coloured dot plus coloured text,
 // never a tinted chip.
 
-export const FARM_STATUS: Record<
-  PlatformFarmStatus,
-  { label: () => string; dot: string; text: string }
-> = {
+type FarmStatusLook = { label: () => string; dot: string; text: string };
+
+/** Also PENDING_ACTIVATION: a farm created after the first one, waiting for its first payment. */
+export const FARM_STATUS: Record<PlatformFarmStatus | 'PENDING_ACTIVATION', FarmStatusLook> = {
   ACTIVE: { label: () => t`Đang hoạt động`, dot: 'bg-success', text: 'text-success' },
+  PENDING_ACTIVATION: { label: () => t`Chờ kích hoạt`, dot: 'bg-warning', text: 'text-warning' },
   SUSPENDED: { label: () => t`Tạm ngưng`, dot: 'bg-warning', text: 'text-warning' },
   CLOSED: { label: () => t`Đã đóng`, dot: 'bg-ink-muted', text: 'text-ink-muted' },
 };
@@ -34,3 +35,11 @@ export const farmsSummary = (owned: number, worker: number) => {
   );
   return parts.length ? parts.join(' · ') : t`Chưa thuộc trại nào`;
 };
+
+/** The look of a farm status; a status this build does not know yet shows by its name instead of breaking the page. */
+export const farmStatusLook = (status: string): FarmStatusLook =>
+  FARM_STATUS[status as keyof typeof FARM_STATUS] ?? {
+    label: () => status,
+    dot: 'bg-ink-muted',
+    text: 'text-ink-muted',
+  };

@@ -12,7 +12,7 @@ const SEGMENTS = 25;
 /** Gain bar runs 0 – 1.2 kg/day; the 0.80 target sits at two thirds. */
 const GAIN_SCALE = 1.2;
 const GAIN_TARGET = 0.8;
-/** Temperature bar runs 37 – 41 °C: cold, normal (38–39.3), warm (to 39.8), fever. */
+/** Temperature bar runs 37 – 41 °C: low (<38), normal (38–39.4), fever (39.5–39.9), high fever (>=40). */
 const TEMP_MIN = 37;
 const TEMP_SPAN = 4;
 
@@ -210,7 +210,7 @@ export const HealthIndexPanel: React.FC<{ cow: SlotCattle; tone: Tone }> = ({ co
           value={temp ? celsius(temp.celsius) : '—'}
           note={temp ? t`Đo ${formatShortDateTime(temp.observedAt)}` : t`Chưa đo trong 14 ngày`}
           bar={
-            <span className="relative block h-1.5 rounded-full bg-[linear-gradient(90deg,rgba(96,165,250,0.45)_0_25%,rgba(20,184,166,0.5)_25%_57.5%,rgba(245,158,11,0.5)_57.5%_70%,rgba(244,63,94,0.55)_70%_100%)]">
+            <span className="relative block h-1.5 rounded-full bg-[linear-gradient(90deg,rgba(96,165,250,0.45)_0_25%,rgba(20,184,166,0.5)_25%_62.5%,rgba(245,158,11,0.5)_62.5%_75%,rgba(244,63,94,0.55)_75%_100%)]">
               {temp && (
                 <span
                   className="absolute -top-[3px] h-3 w-0.5 -translate-x-1/2 rounded-sm bg-ink"

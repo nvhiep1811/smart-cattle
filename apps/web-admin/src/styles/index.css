@@ -223,3 +223,14 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Sổ bệnh's siren while a case waits: bright and deep red in turn, like an ambulance light. */
+@keyframes sc-siren {
+  0%,
+  100% {
+    background-color: #ff3b30;
+  }
+  50% {
+    background-color: #9f1239;
+  }
+}

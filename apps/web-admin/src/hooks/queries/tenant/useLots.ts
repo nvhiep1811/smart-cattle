@@ -1,6 +1,11 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getBarnOverview, getBarnSlots } from '@/api/tenant/barns';
-import { listAllCattle, listProductionBatches } from '@/api/tenant/herd';
+import {
+  addLotBarn,
+  listAllCattle,
+  listProductionBatches,
+  removeLotBarn,
+} from '@/api/tenant/herd';
 import { getCowLog, getLotLog } from '@/api/tenant/history';
 import { getLotEconomics } from '@/api/tenant/lotEconomics';
 import {
@@ -12,7 +17,7 @@ import {
   type NewProductionBatch,
 } from '@/api/tenant/lots';
 import { useFarmSession } from '@/hooks/useFarmSession';
-import { useCommandKey } from './useBarns';
+import { barnKeys, useCommandKey } from './useBarns';
 
 // Keys start with 'tenant' so switching farm drops them (FarmSessionContext.selectFarm).
 export const lotKeys = {
@@ -133,5 +138,26 @@ export const useCowLog = (cattleId: string | null) => {
     queryKey: lotKeys.cowLog(farmId, cattleId ?? ''),
     queryFn: () => getCowLog(farmId, cattleId!),
     enabled: !!farmId && !!cattleId,
+  });
+};
+
+/**
+ * Owner only: set a running lot's barns. Adds go first (a barn holds one lot, so a lot always keeps one), then the
+ * barns it no longer uses; the lots, barns and intake choices refresh.
+ */
+export const useSetLotBarns = (lotId: string) => {
+  const farmId = useFarmId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ add, remove }: { add: string[]; remove: string[] }) => {
+      for (const barn of add) await addLotBarn(farmId, lotId, barn);
+      for (const barn of remove) await removeLotBarn(farmId, lotId, barn);
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: lotKeys.all(farmId) }),
+        queryClient.invalidateQueries({ queryKey: barnKeys.all(farmId) }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'running-lots', farmId] }),
+      ]),
   });
 };

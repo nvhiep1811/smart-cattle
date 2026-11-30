@@ -48,7 +48,7 @@ const SEVERITY = {
     return tr`vừa`;
   },
   get SEVERE() {
-    return tr`nặng`;
+    return tr`khẩn`;
   },
 } as const;
 
@@ -85,14 +85,14 @@ const Overview: React.FC<{ twin: CattleTwin; tone: Tone; onPhotos: () => void }>
   const scan = twin.scans[0];
   const latestCase = twin.cases[0];
   return (
-    <div className="grid min-h-0 flex-1 gap-3.5 xl:grid-cols-[292px_minmax(0,1fr)_292px]">
-      <div className="flex min-w-0 flex-col gap-3">
+    <div className="grid flex-[1_0_auto] gap-3.5 @[620px]:grid-cols-2 @[960px]:grid-cols-[260px_minmax(0,1fr)_260px] @[1160px]:grid-cols-[292px_minmax(0,1fr)_292px]">
+      <div className="order-2 flex min-w-0 flex-col gap-3 @[960px]:order-1">
         <TemperaturePanel twin={twin} />
         <WeightPanel twin={twin} />
         <GainPanel twin={twin} />
         <FeedPanel twin={twin} />
       </div>
-      <div className="relative flex min-h-[420px] min-w-0 flex-col">
+      <div className="relative order-1 flex min-h-[280px] min-w-0 flex-col @[620px]:col-span-2 @[620px]:min-h-[360px] @[960px]:order-2 @[960px]:col-span-1 @[960px]:min-h-[420px]">
         {twin.following && tone !== 'ok' && latestCase && (
           <div
             role="status"
@@ -159,7 +159,7 @@ const Overview: React.FC<{ twin: CattleTwin; tone: Tone; onPhotos: () => void }>
           <Trans>Dữ liệu từ hồ sơ trang trại · tự cập nhật mỗi 15 giây</Trans>
         </span>
       </div>
-      <div className="flex min-w-0 flex-col gap-3">
+      <div className="order-3 flex min-w-0 flex-col gap-3">
         <SkinScanPanel twin={twin} />
         <HealthPanel twin={twin} onPhotos={onPhotos} />
         <VaccinePanel twin={twin} />
@@ -206,13 +206,13 @@ export const CowTwinPage: React.FC = () => {
   return (
     <section
       aria-label={tr`Bản sao số`}
-      className={`${HOLO_COLOR[tone]} flex h-full min-h-0 flex-col gap-3 overflow-y-auto bg-ground bg-[linear-gradient(color-mix(in_srgb,var(--color-line)_55%,transparent)_1px,transparent_1px),linear-gradient(90deg,color-mix(in_srgb,var(--color-line)_55%,transparent)_1px,transparent_1px)] bg-[size:32px_32px] px-4 pb-5 pt-4 sm:px-6`}
+      className={`${HOLO_COLOR[tone]} @container flex h-full min-h-0 w-full min-w-0 flex-col gap-3 overflow-x-clip overflow-y-auto bg-ground bg-[linear-gradient(color-mix(in_srgb,var(--color-line)_55%,transparent)_1px,transparent_1px),linear-gradient(90deg,color-mix(in_srgb,var(--color-line)_55%,transparent)_1px,transparent_1px)] bg-[size:32px_32px] px-4 pb-5 pt-4 sm:px-6`}
     >
       <QueryState isLoading={twin.isLoading} error={twin.error} onRetry={() => void twin.refetch()}>
         {t && (
           <>
-            <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 2xl:flex-nowrap">
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-2.5 @[1160px]:flex-nowrap">
+              <div className="flex min-w-0 flex-1 flex-col gap-1 @[480px]:min-w-[280px]">
                 {t.barn ? (
                   <Link
                     to={`/app/barns/${t.barn.id}`}
@@ -231,14 +231,14 @@ export const CowTwinPage: React.FC = () => {
                     <Trans>Hồ sơ đàn bò</Trans>
                   </Link>
                 )}
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-ink-muted">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="whitespace-nowrap font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-ink-muted">
                     <Trans>Bản sao số</Trans>
                   </span>
-                  <h1 className="m-0 font-mono text-[26px] font-extrabold leading-8 tracking-[0.04em] text-ink">
+                  <h1 className="m-0 whitespace-nowrap font-mono text-[24px] font-extrabold leading-8 tracking-[0.04em] text-ink @[640px]:text-[26px]">
                     {t.code}
                   </h1>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--c)_45%,transparent)] bg-[color-mix(in_srgb,var(--c)_14%,transparent)] py-0.5 pl-2 pr-2.5 text-xs font-bold text-[var(--c)]">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[color-mix(in_srgb,var(--c)_45%,transparent)] bg-[color-mix(in_srgb,var(--c)_14%,transparent)] py-0.5 pl-2 pr-2.5 text-xs font-bold text-[var(--c)]">
                     <span
                       aria-hidden
                       className="h-[7px] w-[7px] rounded-full bg-[var(--c)] shadow-[0_0_8px_var(--c)]"
@@ -247,7 +247,7 @@ export const CowTwinPage: React.FC = () => {
                   </span>
                   {/* Kept apart, whatever the barn is for; the readings waiting for the owner blink below. */}
                   {t.isolation && (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-danger">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold text-danger">
                       <ShieldPlus className="h-3.5 w-3.5" aria-hidden />
                       {t.isolation === 'IN_PLACE' ? tr`Cách ly tại chỗ` : tr`Đang cách ly`}
                     </span>
@@ -260,15 +260,18 @@ export const CowTwinPage: React.FC = () => {
                     </span>
                   )}
                 </div>
-                <span title={subtitle(t)} className="max-w-[760px] truncate text-xs text-ink-muted">
+                <span
+                  title={subtitle(t)}
+                  className="line-clamp-2 max-w-[760px] text-xs text-ink-muted @[640px]:line-clamp-none @[640px]:truncate"
+                >
                   {subtitle(t)}
                 </span>
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 @[1160px]:shrink-0">
                 <div
                   role="tablist"
                   aria-label={tr`Chế độ xem`}
-                  className="mr-2 flex gap-0.5 rounded-[9px] bg-surface-sunken p-[3px]"
+                  className="flex max-w-full gap-0.5 overflow-x-auto rounded-[9px] bg-surface-sunken p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 >
                   {tabs.map((x) => {
                     const Icon = x.icon;
@@ -280,57 +283,59 @@ export const CowTwinPage: React.FC = () => {
                         role="tab"
                         aria-selected={on}
                         onClick={() => go(x.key)}
-                        className={`inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[7px] px-3 text-xs font-bold focus-visible:outline-2 focus-visible:outline-focus ${
+                        className={`inline-flex h-[30px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 text-xs font-bold focus-visible:outline-2 focus-visible:outline-focus @[480px]:px-3 ${
                           on ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
                         }`}
                       >
-                        {Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
+                        {Icon && <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />}
                         {x.label}
                         {x.count != null && ` · ${x.count}`}
                       </button>
                     );
                   })}
                 </div>
-                <button
-                  type="button"
-                  aria-label={tr`Con trước`}
-                  disabled={!t.previousId}
-                  onClick={() =>
-                    t.previousId &&
-                    navigate(
-                      `/app/cattle/${t.previousId}${tab !== 'overview' ? `?tab=${tab}` : ''}`,
-                    )
-                  }
-                  className={`${ghost} w-8 justify-center px-0 disabled:cursor-not-allowed disabled:opacity-40`}
-                >
-                  <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  aria-label={tr`Con tiếp theo`}
-                  disabled={!t.nextId}
-                  onClick={() =>
-                    t.nextId &&
-                    navigate(`/app/cattle/${t.nextId}${tab !== 'overview' ? `?tab=${tab}` : ''}`)
-                  }
-                  className={`${ghost} w-8 justify-center px-0 disabled:cursor-not-allowed disabled:opacity-40`}
-                >
-                  <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
-                </button>
-                {t.status === 'ACTIVE' && (
-                  <>
-                    <button type="button" onClick={() => setDialog('weight')} className={ghost}>
-                      <Scale className="h-3.5 w-3.5" aria-hidden />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label={tr`Con trước`}
+                    disabled={!t.previousId}
+                    onClick={() =>
+                      t.previousId &&
+                      navigate(
+                        `/app/cattle/${t.previousId}${tab !== 'overview' ? `?tab=${tab}` : ''}`,
+                      )
+                    }
+                    className={`${ghost} w-8 justify-center px-0 disabled:cursor-not-allowed disabled:opacity-40`}
+                  >
+                    <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={tr`Con tiếp theo`}
+                    disabled={!t.nextId}
+                    onClick={() =>
+                      t.nextId &&
+                      navigate(`/app/cattle/${t.nextId}${tab !== 'overview' ? `?tab=${tab}` : ''}`)
+                    }
+                    className={`${ghost} w-8 justify-center px-0 disabled:cursor-not-allowed disabled:opacity-40`}
+                  >
+                    <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
+                  </button>
+                  {t.status === 'ACTIVE' && (
+                    <>
+                      <button type="button" onClick={() => setDialog('weight')} className={ghost}>
+                        <Scale className="h-3.5 w-3.5" aria-hidden />
 
-                      <Trans>Ghi cân nặng</Trans>
-                    </button>
-                    <button type="button" onClick={() => setDialog('health')} className={ghost}>
-                      <Activity className="h-3.5 w-3.5" aria-hidden />
+                        <Trans>Ghi cân nặng</Trans>
+                      </button>
+                      <button type="button" onClick={() => setDialog('health')} className={ghost}>
+                        <Activity className="h-3.5 w-3.5" aria-hidden />
 
-                      <Trans>Ghi sức khoẻ</Trans>
-                    </button>
-                  </>
-                )}
+                        <Trans>Ghi sức khoẻ</Trans>
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             </header>
 

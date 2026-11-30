@@ -5,20 +5,23 @@ import {
   CalendarClock,
   ClipboardList,
   HeartPulse,
+  Layers,
   Loader2,
+  Package,
   PanelLeft,
   RotateCcw,
   Scale,
   Search,
   SquarePen,
+  Syringe,
   Tag,
   TriangleAlert,
   Warehouse,
   type LucideIcon,
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import { ApiError } from '@/api/http';
 import { newAiKey, type AgentMessage, type Proposal } from '@/api/tenant/agent';
+import { searchCattleByCode } from '@/api/tenant/herd';
 import { useAuth } from '@/hooks/useAuth';
 import { useFarmSession } from '@/hooks/useFarmSession';
 import {
@@ -34,31 +37,127 @@ import { useInventory } from '@/hooks/queries/tenant/useInventory';
 import { useWorkers } from '@/hooks/queries/tenant/useWorkers';
 import { nameOf } from '@/modules/tenant/staff/staffLabels';
 import { dayGroups, dayGroup, withAnswer, type Names } from '../agentLabels';
+import {
+  buildSuggestionSpecs,
+  classifyAgentFailure,
+  extractExplicitCattleCodes,
+  matchCattleCodeInList,
+  type AgentFailure,
+  type SuggestionSpec,
+} from '../assistantFeedback';
 import { AssistantPanel, type PanelTab } from '../components/AssistantPanel';
 import { glassBackdropClass, glassCardClass } from '@/components/ui/classes';
 import { Composer, type Person, type Suggestion } from '../components/Composer';
 import { AssistantMessage, AssistantTurn, Mascot, UserBubble } from '../components/MessageItem';
 
 interface Pending {
+  farmId: string;
   conversationId: string;
   content: string;
   mode: SendMode;
-  /** Kept for "Thử lại", so a retry replays instead of asking the model twice. */
+  /** Kept for idempotent retries; replaced with a fresh key when retrying terminal server errors. */
   key: string;
-  error: string | null;
+  failure: AgentFailure | null;
 }
 
-const failText = (e: unknown) => {
-  if (e instanceof ApiError) {
-    if (e.code === 'AI_REQUEST_IN_PROGRESS')
-      return tr`Trợ lý còn đang trả lời câu trước. Đợi vài giây rồi thử lại.`;
-    if (e.code === 'FEATURE_NOT_INCLUDED') return tr`Gói hiện tại của trại chưa có Trợ lý AI.`;
-    if (e.status === 429) return tr`Hỏi hơi nhanh, đợi một chút rồi thử lại.`;
-    if (e.status === 503) return tr`Trợ lý tạm thời không phản hồi. Thử lại sau ít phút.`;
-    if (e.status === 400) return tr`Câu này chưa gửi được. Bỏ mật khẩu, số thẻ hoặc rút gọn lại.`;
-    if (e.status === 409) return tr`Hội thoại đã đầy hoặc câu này vừa được gửi. Mở hội thoại mới.`;
+const failureCopy = (failure: AgentFailure): { label: string; text: string } => {
+  const missingList = failure.missingCodes?.join(', ');
+  const sampleList = failure.knownCodes?.length ? failure.knownCodes.join(', ') : null;
+  switch (failure.kind) {
+    case 'not_found_empty_herd':
+      return {
+        label: tr`Chưa có hồ sơ bò`,
+        text: missingList
+          ? tr`Trang trại hiện chưa có bò đang nuôi và không tìm thấy mã bò ${missingList}. Hãy thêm hồ sơ bò hoặc hỏi về tổng quan trang trại.`
+          : tr`Trang trại hiện chưa có bò đang nuôi và không tìm thấy dữ liệu khớp yêu cầu. Hãy thêm hồ sơ bò hoặc sửa câu hỏi.`,
+      };
+    case 'not_found_resource':
+      return {
+        label: tr`Không tìm thấy dữ liệu`,
+        text: missingList
+          ? sampleList
+            ? tr`Không tìm thấy mã bò ${missingList} trong trang trại hiện tại (đang nuôi: ${sampleList}). Kiểm tra lại mã bò rồi sửa câu hỏi.`
+            : tr`Không tìm thấy mã bò ${missingList} trong trang trại hiện tại. Kiểm tra lại mã bò rồi sửa câu hỏi.`
+          : tr`Không tìm thấy mã bò hoặc dữ liệu bạn hỏi trong trang trại hiện tại. Kiểm tra lại mã bò rồi sửa câu hỏi.`,
+      };
+    case 'not_found_conversation':
+      return {
+        label: tr`Không tìm thấy hội thoại`,
+        text: tr`Hội thoại này không còn tồn tại ở trang trại hiện tại. Mở hội thoại mới để tiếp tục.`,
+      };
+    case 'ambiguous_cattle':
+      return {
+        label: tr`Mã bò bị trùng`,
+        text: missingList
+          ? tr`Mã bò ${missingList} khớp nhiều bản ghi khác nhau. Nhập chính xác hoa thường mã bò rồi sửa câu hỏi.`
+          : tr`Mã bò khớp nhiều bản ghi khác nhau. Nhập chính xác hoa thường mã bò rồi sửa câu hỏi.`,
+      };
+    case 'forbidden':
+      return {
+        label: tr`Không có quyền`,
+        text: tr`Bạn không có quyền xem dữ liệu hoặc thực hiện yêu cầu này ở trang trại hiện tại.`,
+      };
+    case 'unauthorized':
+      return {
+        label: tr`Hết phiên đăng nhập`,
+        text: tr`Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục.`,
+      };
+    case 'feature_not_included':
+      return {
+        label: tr`Chưa mở tính năng`,
+        text: tr`Gói hiện tại của trại chưa có Trợ lý AI.`,
+      };
+    case 'usage_limit_exceeded':
+      return {
+        label: tr`Hết lượt tháng này`,
+        text: tr`Trại đã dùng hết lượt Trợ lý AI trong tháng này. Nâng gói hoặc chờ sang tháng sau.`,
+      };
+    case 'request_too_large':
+      return {
+        label: tr`Câu hỏi quá dài`,
+        text: tr`Nội dung quá dài (tối đa 2.000 ký tự). Rút gọn lại rồi gửi lại.`,
+      };
+    case 'invalid_input':
+      return {
+        label: tr`Câu hỏi chưa hợp lệ`,
+        text: tr`Câu này chưa hợp lệ. Bỏ mật khẩu, số thẻ hoặc rút gọn lại trước khi gửi.`,
+      };
+    case 'conflict':
+      return {
+        label: tr`Hội thoại đã đầy`,
+        text: tr`Hội thoại đã đầy hoặc xung đột trạng thái. Mở hội thoại mới để tiếp tục.`,
+      };
+    case 'request_in_progress':
+      return {
+        label: tr`Đang xử lý câu trước`,
+        text: tr`Trợ lý còn đang trả lời câu trước. Đợi vài giây rồi thử lại.`,
+      };
+    case 'request_expired':
+      return {
+        label: tr`Yêu cầu đã hết hạn`,
+        text: tr`Yêu cầu trước đã hết thời gian chờ. Bấm Thử lại để gửi lượt mới.`,
+      };
+    case 'rate_limited':
+      return {
+        label: tr`Gửi hơi nhanh`,
+        text: tr`Hỏi hơi nhanh, đợi một chút rồi thử lại.`,
+      };
+    case 'provider_unavailable':
+      return {
+        label: tr`Trợ lý tạm gián đoạn`,
+        text: tr`Trợ lý tạm thời không phản hồi. Thử lại sau ít phút.`,
+      };
+    case 'server_error':
+      return {
+        label: tr`Máy chủ gặp lỗi`,
+        text: tr`Máy chủ đang gặp sự cố khi xử lý yêu cầu. Thử lại sau ít phút.`,
+      };
+    case 'network':
+      return {
+        label: tr`Mất kết nối`,
+        text: tr`Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.`,
+      };
   }
-  return tr`Chưa gửi được. Kiểm tra mạng rồi thử lại.`;
 };
 
 const greeting = () => {
@@ -147,7 +246,7 @@ const pairProposals = (
 const AssistantPage: React.FC = () => {
   const { t: tr } = useLingui();
   const { user } = useAuth();
-  const { currentFarm, role } = useFarmSession();
+  const { currentFarm, currentFarmId, role } = useFarmSession();
   const owner = role === 'FARM_OWNER';
   const [params, setParams] = useSearchParams();
   const current = params.get('c');
@@ -157,6 +256,7 @@ const AssistantPage: React.FC = () => {
   const [mode, setMode] = useState<SendMode>('ask');
   const [focusKey, setFocusKey] = useState(0);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [validating, setValidating] = useState(false);
   const [mentions, setMentions] = useState<Person[]>([]);
   const [panelTab, setPanelTab] = useState<PanelTab>('activity');
   const mention = (p: Person) =>
@@ -230,27 +330,103 @@ const AssistantPage: React.FC = () => {
     const t = list.find((c) => c.id === current)?.title;
     return t ? forReader(t, names.people) : current ? tr`Hội thoại` : tr`Hội thoại mới`;
   })();
-  const pendingHere = pending && pending.conversationId === current ? pending : null;
+  const pendingInFarm = pending && pending.farmId === (currentFarmId ?? '') ? pending : null;
+  const pendingHere = pendingInFarm && pendingInFarm.conversationId === current ? pendingInFarm : null;
 
   // Keeps the newest turn in view.
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length, pendingHere?.content, pendingHere?.error, current]);
+  }, [messages.length, pendingHere?.content, pendingHere?.failure, current]);
 
   const open = (id: string | null) => {
+    setPending(null);
     setParams(id ? { c: id } : {});
     setFocusKey((k) => k + 1);
   };
 
+  const activeCattleCount = herd.isSuccess ? herd.data.cattle.length : null;
+
+  const validateCattleCodes = async (body: string, how: SendMode): Promise<AgentFailure | null> => {
+    const mentioned = extractExplicitCattleCodes(body);
+    if (mentioned.length === 0 || !currentFarmId) return null;
+    const activeCodes = (herd.data?.cattle ?? []).map((c) => c.code);
+    const knownCodes = activeCodes.slice(0, 4);
+    const missing: string[] = [];
+    const ambiguous: string[] = [];
+    for (const code of mentioned) {
+      if (herd.isSuccess) {
+        const cached = matchCattleCodeInList(code, activeCodes);
+        if (cached === 'found') continue;
+        if (cached === 'ambiguous') {
+          ambiguous.push(code);
+          continue;
+        }
+      }
+      try {
+        const { items, truncated } = await searchCattleByCode(
+          currentFarmId,
+          code,
+          how === 'act' ? 'ACTIVE' : undefined,
+        );
+        const result = matchCattleCodeInList(
+          code,
+          items.map((r) => r.code),
+        );
+        if (result === 'ambiguous') ambiguous.push(code);
+        else if (result === 'missing' && !truncated) missing.push(code);
+      } catch {
+        // Probe failed (offline/auth): let normal send handle and classify the error cleanly.
+        return null;
+      }
+    }
+    if (ambiguous.length > 0) {
+      return {
+        kind: 'ambiguous_cattle',
+        retryable: false,
+        freshKeyOnRetry: false,
+        suggestNewConversation: false,
+        missingCodes: ambiguous,
+      };
+    }
+    if (missing.length > 0) {
+      return {
+        kind: activeCattleCount === 0 ? 'not_found_empty_herd' : 'not_found_resource',
+        retryable: false,
+        freshKeyOnRetry: false,
+        suggestNewConversation: false,
+        missingCodes: missing,
+        knownCodes,
+      };
+    }
+    return null;
+  };
+
   const run = async (p: Pending) => {
-    setPending({ ...p, error: null });
+    setPending({ ...p, failure: null });
     try {
       await send.mutateAsync(p);
       setPending(null);
     } catch (e) {
-      setPending({ ...p, error: failText(e) });
+      setPending({ ...p, failure: classifyAgentFailure(e, { activeCattleCount }) });
     }
+  };
+
+  const retry = (p: Pending) => {
+    if (!p.failure?.retryable) return;
+    if (!p.conversationId) {
+      void submit(forReader(p.content, names.people), p.mode);
+      return;
+    }
+    const nextKey = p.failure.freshKeyOnRetry ? newAiKey() : p.key;
+    void run({ ...p, key: nextKey, failure: null });
+  };
+
+  const editFailed = (p: Pending) => {
+    setText(forReader(p.content, names.people));
+    setMode(p.mode);
+    setPending(null);
+    setFocusKey((k) => k + 1);
   };
 
   const submit = async (content: string, asked: SendMode) => {
@@ -261,85 +437,185 @@ const AssistantPage: React.FC = () => {
       how === 'act'
         ? toServer(content.trim(), [...mentions, ...people])
         : mentions.reduce((t, p) => t.split(`@${p.name}`).join(p.name), content.trim());
-    if (!body || send.isPending || create.isPending) return;
-    let id = current;
+    if (!body || send.isPending || create.isPending || validating) return;
+
+    // Start fresh if the URL points at a missing/errored conversation instead of posting 404 to it.
+    let id = conversation.isError ? null : current;
+    const farmKey = currentFarmId ?? '';
+
+    setValidating(true);
+    try {
+      const precheckFailure = await validateCattleCodes(body, how);
+      if (precheckFailure) {
+        setPending({
+          farmId: farmKey,
+          conversationId: id ?? '',
+          content: body,
+          mode: how,
+          key: '',
+          failure: precheckFailure,
+        });
+        if (id) setText('');
+        return;
+      }
+    } finally {
+      setValidating(false);
+    }
+
     if (!id) {
       try {
         id = (await create.mutateAsync()).id;
       } catch (e) {
-        setPending({ conversationId: '', content: body, mode: how, key: '', error: failText(e) });
+        setPending({
+          farmId: farmKey,
+          conversationId: '',
+          content: body,
+          mode: how,
+          key: '',
+          failure: classifyAgentFailure(e, { activeCattleCount }),
+        });
         return;
       }
       setParams({ c: id });
     }
     setText('');
-    await run({ conversationId: id, content: body, mode: how, key: newAiKey(), error: null });
+    await run({
+      farmId: farmKey,
+      conversationId: id,
+      content: body,
+      mode: how,
+      key: newAiKey(),
+      failure: null,
+    });
   };
 
-  // A quick answer completes the last request: "<request> ngày 12/10/2026".
+  // For draft clarifications (last.kind is null), the server already keeps multi-turn draft context open,
+  // so sending the concise answer directly avoids stacking repeated dates/times across turns.
   const lastUser = [...messages].reverse().find((m) => m.role === 'USER');
   const last = messages.at(-1);
   const answer =
     last && last.role === 'ASSISTANT' && lastUser && !pendingHere
       ? (addition: string) =>
-          submit(withAnswer(lastUser.content, addition), last.kind ? 'ask' : 'act')
+          submit(
+            last.kind ? withAnswer(lastUser.content, addition) : addition,
+            last.kind ? 'ask' : 'act',
+          )
       : undefined;
 
-  const cow = herd.data?.cattle[0]?.code ?? 'SC-26001';
-  const barn = overview.data?.barns[0]?.name ?? tr`chuồng A`;
-  const person = people[0];
+  const cattleCode = herd.data?.cattle[0]?.code ?? null;
+  const barnName = overview.data?.barns[0]?.name ?? null;
+  const person = people[0] ?? null;
   const next = dayFrom(1);
   const today = dayFrom(0);
   type Card = Suggestion & { icon: LucideIcon; tone: string };
-  const ask: Card[] = [
-    { mode: 'ask', text: tr`Bò ${cow} đang thế nào?`, icon: Tag, tone: '#0f766e' },
-    { mode: 'ask', text: tr`${barn} đang nuôi bao nhiêu con?`, icon: Warehouse, tone: '#c2410c' },
-    { mode: 'ask', text: tr`Tình hình sức khoẻ đàn tháng này`, icon: HeartPulse, tone: '#7c3aed' },
-  ];
-  // Phrased the way the assistant can ground every field: who, what, exact start, end and duration.
-  const weigh: Card = {
-    mode: 'act',
-    text: tr`Ghi nhận cân bò ${cow} lúc ${today.iso} 07:00 khối lượng 320 kg`,
-    icon: Scale,
-    tone: '#c2410c',
-  };
-  const plan: Card[] = [
-    {
-      mode: 'act',
-      text: tr`Lên lịch vệ sinh chuồng cho ${cow} ngày ${next.vi} lúc 08:30 trong 30 phút`,
-      icon: CalendarClock,
-      tone: '#7c3aed',
-    },
-    person
-      ? {
-          mode: 'act',
-          text: tr`Giao việc Dọn máng ăn cho @${person.name} bắt đầu ${next.iso} 07:00, hạn ${next.iso} 07:45, bận đến ${next.iso} 07:45`,
-          mentions: [person],
+  const cardFromSpec = (spec: SuggestionSpec): Card => {
+    switch (spec.kind) {
+      case 'ask_cow': {
+        const { cow } = spec;
+        return { mode: 'ask', text: tr`Bò ${cow} đang thế nào?`, icon: Tag, tone: '#0f766e' };
+      }
+      case 'ask_herd_count':
+        return {
+          mode: 'ask',
+          text: tr`Đàn bò hiện có bao nhiêu con?`,
+          icon: Layers,
+          tone: '#0f766e',
+        };
+      case 'ask_barn': {
+        const { barn } = spec;
+        return {
+          mode: 'ask',
+          text: tr`${barn} đang nuôi bao nhiêu con?`,
+          icon: Warehouse,
+          tone: '#c2410c',
+        };
+      }
+      case 'ask_barns_overview':
+        return {
+          mode: 'ask',
+          text: tr`Các chuồng hiện đang nuôi bao nhiêu con?`,
+          icon: Warehouse,
+          tone: '#c2410c',
+        };
+      case 'ask_health_month':
+        return {
+          mode: 'ask',
+          text: tr`Tình hình sức khoẻ đàn tháng này`,
+          icon: HeartPulse,
+          tone: '#7c3aed',
+        };
+      case 'ask_today_work':
+        return {
+          mode: 'ask',
+          text: tr`Hôm nay có việc gì cần làm?`,
           icon: ClipboardList,
           tone: '#0369a1',
-        }
-      : weigh,
-    weigh,
-  ];
-  const record: Card[] = [
-    weigh,
-    {
-      mode: 'act',
-      text: tr`Ghi nhận chăm sóc bò ${cow} lúc ${today.iso} 07:00 nội dung kiểm tra móng, kết quả bình thường`,
-      icon: CalendarClock,
-      tone: '#7c3aed',
-    },
-  ];
-  const act = owner ? plan.filter((c, i, all) => all.indexOf(c) === i) : record;
-  const suggestions = [...ask, ...act];
+        };
+      case 'ask_stock':
+        return {
+          mode: 'ask',
+          text: tr`Kho còn bao nhiêu thức ăn?`,
+          icon: Package,
+          tone: '#c2410c',
+        };
+      case 'ask_vaccination':
+        return {
+          mode: 'ask',
+          text: tr`Lịch tiêm tuần này`,
+          icon: Syringe,
+          tone: '#7c3aed',
+        };
+      case 'plan_clean': {
+        const { cow } = spec;
+        return {
+          mode: 'act',
+          text: tr`Lên lịch vệ sinh chuồng cho ${cow} ngày ${next.vi} lúc 08:30 trong 30 phút`,
+          icon: CalendarClock,
+          tone: '#7c3aed',
+        };
+      }
+      case 'plan_assign': {
+        const { person: assignee } = spec;
+        return {
+          mode: 'act',
+          text: tr`Giao việc Dọn máng ăn cho @${assignee.name} bắt đầu ${next.iso} 07:00, hạn ${next.iso} 07:45, bận đến ${next.iso} 07:45`,
+          mentions: [assignee],
+          icon: ClipboardList,
+          tone: '#0369a1',
+        };
+      }
+      case 'act_weigh': {
+        const { cow } = spec;
+        return {
+          mode: 'act',
+          text: tr`Ghi nhận cân bò ${cow} lúc ${today.iso} 07:00 khối lượng 320 kg`,
+          icon: Scale,
+          tone: '#c2410c',
+        };
+      }
+      case 'act_care': {
+        const { cow } = spec;
+        return {
+          mode: 'act',
+          text: tr`Ghi nhận chăm sóc bò ${cow} lúc ${today.iso} 07:00 nội dung kiểm tra móng, kết quả bình thường`,
+          icon: CalendarClock,
+          tone: '#7c3aed',
+        };
+      }
+    }
+  };
+  const suggestions = buildSuggestionSpecs({ cattleCode, barnName, person, owner }).map(
+    cardFromSpec,
+  );
   const pick = (s: Suggestion) => {
     s.mentions?.forEach(mention);
     setMode(s.mode);
     setText(s.text);
+    setPending(null);
     setFocusKey((k) => k + 1);
   };
 
-  const busy = send.isPending || create.isPending;
+  const busy = send.isPending || create.isPending || validating;
   const composer = (
     <Composer
       value={text}
@@ -494,14 +770,43 @@ const AssistantPage: React.FC = () => {
                 <Trans>Hôm nay muốn xem gì ở</Trans> {currentFarm?.name ?? tr`trại`}?
               </p>
               <div className="mt-7 w-full">{composer}</div>
-              {pending && !pending.conversationId && pending.error && (
-                <p
-                  role="alert"
-                  className="m-0 mt-3 text-[13.5px] font-semibold text-[#d70015] dark:text-[#ff6961]"
-                >
-                  {pending.error}
-                </p>
-              )}
+              {pendingInFarm &&
+                !pendingInFarm.conversationId &&
+                pendingInFarm.failure &&
+                (() => {
+                  const copy = failureCopy(pendingInFarm.failure);
+                  return (
+                    <div
+                      role="alert"
+                      className="mt-3 flex w-full flex-col gap-2 rounded-2xl border border-[#d70015]/25 bg-surface px-4 py-3 text-left shadow-sm dark:border-[#ff6961]/30"
+                    >
+                      <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#d70015] dark:text-[#ff6961]">
+                        <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+                        {copy.label}
+                      </span>
+                      <p className="m-0 text-[14px] leading-5 text-ink">{copy.text}</p>
+                      <span className="flex flex-wrap gap-2">
+                        {pendingInFarm.failure.retryable && (
+                          <button
+                            type="button"
+                            onClick={() => retry(pendingInFarm)}
+                            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[9px] border-0 bg-brand px-3 text-[13.5px] font-bold text-white hover:bg-brand-hover"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                            <Trans>Thử lại</Trans>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => editFailed(pendingInFarm)}
+                          className="inline-flex h-8 cursor-pointer items-center rounded-[9px] border-0 bg-surface-sunken px-3 text-[13.5px] font-semibold text-ink hover:bg-line"
+                        >
+                          <Trans>Sửa câu</Trans>
+                        </button>
+                      </span>
+                    </div>
+                  );
+                })()}
               <ul className="m-0 mt-5 grid w-full list-none grid-cols-1 gap-3 p-0 sm:grid-cols-3">
                 {suggestions.map((s) => {
                   const Icon = s.icon;
@@ -546,9 +851,22 @@ const AssistantPage: React.FC = () => {
                   </p>
                 )}
                 {conversation.isError && (
-                  <p role="alert" className="m-0 text-center text-[13.5px] text-ink-muted">
-                    <Trans>Không mở được hội thoại này.</Trans>
-                  </p>
+                  <div
+                    role="alert"
+                    className="mx-auto flex max-w-[460px] flex-col items-center gap-2 rounded-2xl bg-surface px-4 py-4 text-center shadow-[0_0_0_1px_var(--color-line)]"
+                  >
+                    <p className="m-0 text-[14px] font-semibold text-ink">
+                      {failureCopy(classifyAgentFailure(conversation.error)).text}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => open(null)}
+                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border-0 bg-brand px-3.5 text-[14px] font-bold text-white hover:bg-brand-hover"
+                    >
+                      <SquarePen className="h-4 w-4" aria-hidden />
+                      <Trans>Hội thoại mới</Trans>
+                    </button>
+                  </div>
                 )}
                 {messages.map((m, i) =>
                   m.role === 'USER' ? (
@@ -559,6 +877,7 @@ const AssistantPage: React.FC = () => {
                       message={m}
                       proposal={paired.get(m.id) ?? null}
                       names={names}
+                      lastUserText={lastUser?.content}
                       onAnswer={i === messages.length - 1 ? answer : undefined}
                       onAbilities={() => setPanelTab('abilities')}
                     />
@@ -568,37 +887,58 @@ const AssistantPage: React.FC = () => {
                   <>
                     <UserBubble
                       text={forReader(pendingHere.content, names.people)}
-                      faded={!pendingHere.error}
+                      faded={!pendingHere.failure}
                     />
-                    {pendingHere.error ? (
-                      <AssistantTurn label={tr`Chưa gửi được`} icon={TriangleAlert}>
-                        <p className="m-0 max-w-[620px] rounded-[18px] rounded-tl-[6px] bg-surface px-4 py-3 text-[15px] leading-6 text-ink shadow-[0_0_0_1px_var(--color-line)]">
-                          {pendingHere.error}
-                        </p>
-                        <span className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => void run(pendingHere)}
-                            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border-0 bg-brand px-3.5 text-[14px] font-bold text-white hover:bg-brand-hover"
-                          >
-                            <RotateCcw className="h-4 w-4" aria-hidden />
-
-                            <Trans>Thử lại</Trans>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setText(forReader(pendingHere.content, names.people));
-                              setMode(pendingHere.mode);
-                              setPending(null);
-                              setFocusKey((k) => k + 1);
-                            }}
-                            className="h-9 cursor-pointer rounded-[10px] border-0 bg-transparent px-3 text-[14px] font-semibold text-ink-muted hover:bg-surface-sunken hover:text-ink"
-                          >
-                            <Trans>Sửa câu</Trans>
-                          </button>
-                        </span>
-                      </AssistantTurn>
+                    {pendingHere.failure ? (
+                      (() => {
+                        const copy = failureCopy(pendingHere.failure);
+                        const primaryEdit =
+                          !pendingHere.failure.retryable &&
+                          !pendingHere.failure.suggestNewConversation;
+                        return (
+                          <AssistantTurn label={copy.label} icon={TriangleAlert}>
+                            <p
+                              role="alert"
+                              className="m-0 max-w-[620px] rounded-[18px] rounded-tl-[6px] bg-surface px-4 py-3 text-[15px] leading-6 text-ink shadow-[0_0_0_1px_var(--color-line)]"
+                            >
+                              {copy.text}
+                            </p>
+                            <span className="flex flex-wrap gap-2">
+                              {pendingHere.failure.retryable && (
+                                <button
+                                  type="button"
+                                  onClick={() => retry(pendingHere)}
+                                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border-0 bg-brand px-3.5 text-[14px] font-bold text-white hover:bg-brand-hover"
+                                >
+                                  <RotateCcw className="h-4 w-4" aria-hidden />
+                                  <Trans>Thử lại</Trans>
+                                </button>
+                              )}
+                              {pendingHere.failure.suggestNewConversation && (
+                                <button
+                                  type="button"
+                                  onClick={() => open(null)}
+                                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border-0 bg-brand px-3.5 text-[14px] font-bold text-white hover:bg-brand-hover"
+                                >
+                                  <SquarePen className="h-4 w-4" aria-hidden />
+                                  <Trans>Hội thoại mới</Trans>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => editFailed(pendingHere)}
+                                className={
+                                  primaryEdit
+                                    ? 'inline-flex h-9 cursor-pointer items-center rounded-[10px] border-0 bg-brand px-3.5 text-[14px] font-bold text-white hover:bg-brand-hover'
+                                    : 'h-9 cursor-pointer rounded-[10px] border-0 bg-transparent px-3 text-[14px] font-semibold text-ink-muted hover:bg-surface-sunken hover:text-ink'
+                                }
+                              >
+                                <Trans>Sửa câu</Trans>
+                              </button>
+                            </span>
+                          </AssistantTurn>
+                        );
+                      })()
                     ) : (
                       <AssistantTurn
                         label={

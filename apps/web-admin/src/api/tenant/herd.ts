@@ -32,6 +32,34 @@ export const listActiveCattle = (farmId: string) =>
 /** Every animal of the farm whatever its status, so a lot also counts those already sold or exited. */
 export const listAllCattle = (farmId: string) => allPages<Cattle>('/cattle', farmId);
 
+/** Live farm-scoped cattle code probe (returns 200 with empty list when absent, never 404). */
+export const searchCattleByCode = async (
+  farmId: string,
+  search: string,
+  status?: 'ACTIVE',
+): Promise<{ items: Cattle[]; truncated: boolean }> => {
+  const res = await apiRequest<PageResponse<Cattle>>('/cattle', {
+    farmId,
+    query: { search, status, page: 0, size: 10 },
+  });
+  return { items: res.items, truncated: res.page.totalElements > res.items.length };
+};
+
+/** The barns a lot stands in, its first barn first (a lot may need several barns; a barn holds one running lot). */
+export const lotBarnIds = (lot: Pick<ProductionBatch, 'barnId' | 'barnIds'>): string[] =>
+  lot.barnIds?.length ? lot.barnIds : lot.barnId ? [lot.barnId] : [];
+
+/** Owner only: one more barn for a running lot; animals standing there join it. */
+export const addLotBarn = (farmId: string, lotId: string, barnId: string) =>
+  apiRequest<ProductionBatch>(`/production-batches/${lotId}/barns/${barnId}`, { method: 'PUT', farmId });
+
+/** Owner only: a barn the running lot no longer uses (none of its animals there, and not its only barn). */
+export const removeLotBarn = (farmId: string, lotId: string, barnId: string) =>
+  apiRequest<ProductionBatch>(`/production-batches/${lotId}/barns/${barnId}`, {
+    method: 'DELETE',
+    farmId,
+  });
+
 /** Every production batch (lot) of the farm. */
 export const listProductionBatches = (farmId: string) =>
   allPages<ProductionBatch>('/production-batches', farmId);

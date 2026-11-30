@@ -1,9 +1,18 @@
+import type { PhaseItem } from '@smartcattle/task-core';
 import { t } from '@lingui/core/macro';
 import type { Worker } from '@/api/tenant/workers';
 import type { WorkTask } from '@/api/tenant/workTasks';
 import { nameOf } from '@/modules/tenant/staff/staffLabels';
 
 // The working day the team is planned in ("Đội còn trống"): from 06:00, or now on today, to 18:00.
+/**
+ * A day row's right side in fixed columns, the same on every kind of row (plan work, work outside the plan): who,
+ * then the state, then ⋯ — a short name or a short state never pulls its column in.
+ */
+export const PERSON_COL = 'flex w-[150px] shrink-0 items-center gap-2 overflow-hidden';
+export const STATUS_COL = 'inline-flex w-[112px] shrink-0 items-center gap-1 whitespace-nowrap';
+export const RIGHT_COLS = 'flex shrink-0 items-center gap-4';
+
 export const DAY_START = 6 * 60;
 export const DAY_END = 18 * 60;
 // The timeline under each person runs 05:00–19:00.
@@ -82,17 +91,46 @@ export const freeOf = (p: Person, w: { from: number; to: number }) =>
 export const clashOf = (p: Person, from: number, to: number) =>
   p.spans.find((s) => s.task.status !== 'COMPLETED' && overlap(s.from, s.to, from, to) > 0);
 
-/** "Đang: Tiêm …", "Rảnh tới 14:00", "Rảnh cả buổi" (today); "3 việc" on another day. */
-export const statusOf = (p: Person, nowMin: number | null) => {
+/**
+ * Today: "Đang làm: …" only for work the person really started (they pressed Bắt đầu); work whose time has come but
+ * is not started yet says "Chưa bắt đầu: …" (waiting); else "Rảnh tới 14:00" / "Rảnh cả buổi". "3 việc" on another day.
+ */
+export const statusOf = (
+  p: Person,
+  nowMin: number | null,
+  /** The server's phases by task id: when given, they decide (started and due work), not the clock here. */
+  phases?: ReadonlyMap<string, PhaseItem>,
+) => {
   if (nowMin == null)
-    return { text: p.tasks.length ? t`${p.tasks.length} việc` : t`Chưa có việc`, busy: false };
-  const now = p.spans.find(
-    (s) => s.from <= nowMin && nowMin < s.to && s.task.status !== 'COMPLETED',
+    return {
+      text: p.tasks.length ? t`${p.tasks.length} việc` : t`Chưa có việc`,
+      busy: false,
+      waiting: false,
+    };
+  const phaseOf = (task: WorkTask) => phases?.get(task.id)?.phase;
+  const started = p.tasks.find((task) =>
+    phases ? phaseOf(task) === 'IN_PROGRESS' : task.status === 'IN_PROGRESS',
   );
-  if (now) return { text: t`Đang: ${now.task.title ?? t`việc theo lịch`}`, busy: true };
+  if (started)
+    return { text: t`Đang làm: ${started.title ?? t`việc theo lịch`}`, busy: true, waiting: false };
+  const due = p.spans.find((s) =>
+    phases
+      ? phaseOf(s.task) === 'DUE' && nowMin < s.to
+      : s.from <= nowMin && nowMin < s.to && s.task.status === 'PLANNED',
+  );
+  if (due)
+    return {
+      text: t`Chưa bắt đầu: ${due.task.title ?? t`việc theo lịch`}`,
+      busy: false,
+      waiting: true,
+    };
   const next = p.spans.find((s) => s.from > nowMin);
-  if (next) return { text: t`Rảnh tới ${clock(next.from)}`, busy: false };
-  return { text: nowMin >= DAY_END ? t`Hết giờ làm` : t`Rảnh cả buổi`, busy: false };
+  if (next) return { text: t`Rảnh tới ${clock(next.from)}`, busy: false, waiting: false };
+  return {
+    text: nowMin >= DAY_END ? t`Hết giờ làm` : t`Rảnh cả buổi`,
+    busy: false,
+    waiting: false,
+  };
 };
 
 /** A minute of the day as a left offset on the 05:00–19:00 line. */

@@ -5,6 +5,7 @@ import { newIdempotencyKey } from '@/api/http';
 import {
   excuseLate,
   fetchStepPhoto,
+  getStockReceipt,
   getTaskReadings,
   getWorkerPoints,
   listReviews,
@@ -26,6 +27,8 @@ export const reviewKeys = {
     [...reviewKeys.all(farmId), 'readings', taskId] as const,
   targets: (farmId: string, taskId: string) =>
     [...reviewKeys.all(farmId), 'targets', taskId] as const,
+  receipt: (farmId: string, taskId: string) =>
+    [...reviewKeys.all(farmId), 'receipt', taskId] as const,
   points: (farmId: string, month: string) => ['tenant', 'worker-points', farmId, month] as const,
 };
 
@@ -87,6 +90,16 @@ export const useTaskReadings = (taskId: string) => {
 };
 
 /** The cows of work done cow by cow (Kiểm tra đàn), each with what became of it. */
+/** A Nhập kho task's ordered lines with their prices (owner only). */
+export const useStockReceipt = (taskId: string, enabled: boolean) => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: reviewKeys.receipt(farmId, taskId),
+    queryFn: () => getStockReceipt(farmId, taskId),
+    enabled: enabled && !!farmId && !!taskId,
+  });
+};
+
 export const useTaskTargets = (taskId: string) => {
   const farmId = useFarmId();
   return useQuery({
@@ -155,4 +168,23 @@ export const useReviewStates = (enabled: boolean) => {
     for (const i of returned.data ?? []) map.set(i.workTaskId, 'RETURNED');
     return map;
   }, [submitted.data, returned.data]);
+};
+
+/**
+ * One handed-in task as the review queues have it (waiting, sent back or accepted), for reading its work again
+ * elsewhere (a health case). Shares the queues' cache; null while loading or when it is past the accepted list's
+ * newest 50.
+ */
+export const useReviewItem = (taskId: string) => {
+  const on = !!taskId;
+  const submitted = useReviews('SUBMITTED', on);
+  const returned = useReviews('RETURNED', on);
+  const accepted = useReviews('ACCEPTED', on);
+  return useMemo(
+    () =>
+      [submitted.data, returned.data, accepted.data]
+        .flatMap((l) => l ?? [])
+        .find((i) => i.workTaskId === taskId) ?? null,
+    [submitted.data, returned.data, accepted.data, taskId],
+  );
 };

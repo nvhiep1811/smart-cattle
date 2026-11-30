@@ -6,6 +6,7 @@ import type { CarePlanEdit } from '@/api/tenant/careTemplates';
 import { useBarnOverview } from '@/hooks/queries/tenant/useBarns';
 import { useCarePlanMutations, useCarePlans } from '@/hooks/queries/tenant/useCareTemplates';
 import { useRunningLots } from '@/hooks/queries/tenant/useIntake';
+import { useLotKeepers, useRunningLotKeepers } from '@/hooks/queries/tenant/useTaskPlan';
 import { ForkNameDialog } from '@/modules/tenant/lots/components/ForkNameDialog';
 import { PlanTaskSheet, sheetField } from '@/modules/tenant/lots/components/PlanTaskSheet';
 import { toCareTask } from '@/modules/tenant/lots/careCalendar';
@@ -13,6 +14,7 @@ import { dayMonth } from '@/modules/tenant/lots/lotLabels';
 import { clock, type Person } from '../dayModel';
 import { PersonMark } from './TeamFreePanel';
 import { freeLotBarns } from '../intakeBarns';
+import { lotBarnIds } from '@/api/tenant/herd';
 
 const DAY = 86_400_000;
 
@@ -43,18 +45,26 @@ export const DayPlanSheet: React.FC<{
   // The running lots whose plan covers the date.
   const lots = [...(running?.values() ?? [])].flatMap((l) => {
     const plan = plans?.get(l.id);
-    if (!plan || !l.barnId) return [];
+    const homes = lotBarnIds(l);
+    if (!plan || homes.length === 0) return [];
     const day = Math.round((Date.parse(date) - Date.parse(plan.startDate)) / DAY) + 1;
     if (day < 1) return [];
-    const barn = barns.find((b) => b.id === l.barnId);
-    return [{ id: l.id, name: l.name, barnId: l.barnId, heads: barn?.occupancy ?? 0, plan, day }];
+    const heads = barns.filter((b) => homes.includes(b.id)).reduce((n, b) => n + b.occupancy, 0);
+    return [{ id: l.id, name: l.name, barnIds: homes, heads, plan, day }];
   });
+  // The lot the person keeps (one worker, one lot), from the lots' keepers rather than barns given to people.
+  const keeping = useRunningLotKeepers().data;
   const mine = workerId
-    ? lots.find((l) => people.find((p) => p.id === workerId)?.barnIds?.includes(l.barnId))
+    ? lots.find((l) => keeping?.some((k) => k.membershipId === workerId && k.productionBatchId === l.id))
     : undefined;
   const [lotId, setLotId] = useState<string | null>(null);
   const lot = lots.find((l) => l.id === lotId) ?? mine ?? lots[0];
-  const keepers = lot ? people.filter((p) => p.barnIds?.includes(lot.barnId)) : [];
+  // Who keeps the lot on that day, the primary first: the plan hands the work to them.
+  const lotKeepers = useLotKeepers(lot?.id).data;
+  const keepers = (lotKeepers ?? [])
+    .filter((k) => k.fromDate <= date && (!k.toDate || k.toDate >= date))
+    .sort((a, b) => (a.role === b.role ? 0 : a.role === 'PRIMARY' ? -1 : 1))
+    .flatMap((k) => people.filter((p) => p.id === k.membershipId));
   const [fork, setFork] = useState<CarePlanEdit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -98,7 +108,7 @@ export const DayPlanSheet: React.FC<{
       aria-label={t`Lô`}
       className="w-full"
       disabled={lots.length === 0}
-      placeholder={t`Chưa có lô nào theo lịch`}
+      placeholder={lots.length === 0 ? t`Chưa có lô nào theo lịch` : t`Chọn lô`}
       options={lots.map((l) => ({ value: l.id, label: l.name }))}
     />
   );
@@ -114,10 +124,11 @@ export const DayPlanSheet: React.FC<{
           <span className="min-w-0 flex-1 truncate text-[15px] text-ink">
             {keepers.map((p) => p.name).join(', ')}
           </span>
-          <span className="shrink-0 text-[13px] text-ink-muted">{t`người trông chuồng`}</span>
+          <span className="shrink-0 text-[13px] text-ink-muted">{t`người trông lô`}</span>
         </>
       ) : (
-        <span className="text-[15px] text-danger">{t`Chuồng chưa có người trông`}</span>
+        // Still reading the lot's keepers: nothing is said yet rather than a wrong "nobody".
+        lotKeepers && <span className="text-[15px] text-danger">{t`Lô chưa có người trông`}</span>
       )}
     </span>
   );

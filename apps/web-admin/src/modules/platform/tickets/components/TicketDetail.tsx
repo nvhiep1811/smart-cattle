@@ -325,7 +325,7 @@ export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
                     <ChatComposer
                       variant="card"
                       recipient={tr`khách`}
-                      placeholder={tr`Nhắn thêm cho khách…`}
+                      placeholder={tr`Nhập tin nhắn`}
                       hint={tr`Khách vẫn nhận thông báo khi bạn gửi thêm`}
                       onSend={(content) => actions.reply.mutateAsync(content)}
                     />

@@ -100,7 +100,6 @@ export const PLAN_TYPES = [
   'water',
   'clean',
   'sanit',
-  'repair',
   'other',
 ] as const;
 
@@ -181,12 +180,6 @@ export const PLAN_TYPE: Record<string, { kind: CareTaskKind; title: string }> = 
     kind: 'CLEAN',
     get title() {
       return t`Vệ sinh, khử trùng`;
-    },
-  },
-  repair: {
-    kind: 'CARE',
-    get title() {
-      return t`Sửa chữa`;
     },
   },
   other: {

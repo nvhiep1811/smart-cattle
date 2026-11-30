@@ -1,12 +1,15 @@
 import type { ApiUser, AuthResponse } from '@/types/api';
+import { isCookieTransport } from '@/config/runtime';
 import { getStoredRefreshToken } from './apiClient';
 import { apiRequest } from './http';
 
-export const loginWithPassword = (usernameOrEmail: string, password: string) =>
+export const loginWithPassword = (usernameOrEmail: string, password: string, remember = true) =>
   apiRequest<AuthResponse>('/auth/login', {
     method: 'POST',
     body: { usernameOrEmail, password },
     anonymous: true,
+    cookieSession: true,
+    remember,
   });
 
 export const fetchCurrentUser = () => apiRequest<ApiUser>('/auth/me');
@@ -15,8 +18,20 @@ export const fetchCurrentUser = () => apiRequest<ApiUser>('/auth/me');
 export const saveMyLocale = (locale: 'vi' | 'en') =>
   apiRequest<ApiUser>('/auth/me', { method: 'PATCH', body: { locale } });
 
-/** Revokes the stored refresh token. Failures are ignored: the local session is cleared regardless. */
+/** Revokes the current session (cookie or refresh token). Failures are ignored: local state is cleared regardless. */
 export const logoutSession = async (): Promise<void> => {
+  if (isCookieTransport()) {
+    try {
+      await apiRequest<null>('/auth/logout', {
+        method: 'POST',
+        anonymous: true,
+        cookieSession: true,
+      });
+    } catch {
+      // Network failure on logout must not keep the user signed in locally.
+    }
+    return;
+  }
   const refreshToken = getStoredRefreshToken();
   if (!refreshToken) return;
   try {
@@ -61,6 +76,8 @@ export const confirmFarmEmail = (token: string) =>
     method: 'POST',
     body: { token },
     anonymous: true,
+    cookieSession: true,
+    remember: true,
   });
 
 /** Sends a new verification link; the answer is the same whether or not a registration exists. */
@@ -98,13 +115,35 @@ export const acceptWorkerInvitation = (token: string, password: string) =>
 /** Reads `#token=...` from a link and drops it from the address bar so it stays out of history and logs. */
 export const takeHashToken = () => takeHashSecrets().token;
 
+let lastTakenHash: {
+  key: string | null;
+  href: string;
+  secrets: { token: string | null; code: string | null };
+} | null = null;
+
+const historyEntryKey = (): string | null => {
+  const state = window.history.state as { key?: unknown } | null;
+  return typeof state?.key === 'string' ? state.key : null;
+};
+
 /** Reads `#token=...` (email link) or `#code=...` (activation QR) once, then clears the fragment. */
 export const takeHashSecrets = () => {
-  const params = new URLSearchParams(window.location.hash.slice(1));
+  const href = window.location.pathname + window.location.search;
+  const key = historyEntryKey();
   if (window.location.hash) {
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const secrets = { token: params.get('token'), code: params.get('code') };
+    window.history.replaceState(window.history.state, '', href);
+    lastTakenHash = { key, href, secrets };
+    return secrets;
   }
-  return { token: params.get('token'), code: params.get('code') };
+  // React StrictMode double-invokes useState initializers and LanguageProvider remounts on locale change:
+  // reuse the just-taken secrets for the same history entry without leaving them in the address bar.
+  if (lastTakenHash && lastTakenHash.href === href && lastTakenHash.key === key) {
+    return lastTakenHash.secrets;
+  }
+  lastTakenHash = null;
+  return { token: null, code: null };
 };
 
 export interface WorkerActivationPreview {

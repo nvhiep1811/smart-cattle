@@ -35,7 +35,9 @@ export const HerdCheckReview: React.FC<{ taskId: string }> = ({ taskId }) => {
     <IosSection
       title={t`Từng con · ${seen}/${total}`}
       aside={
-        gone ? <span className="font-bold text-warning">{t`${gone} con không thấy`}</span> : undefined
+        gone ? (
+          <span className="font-bold text-warning">{t`${gone} con không thấy`}</span>
+        ) : undefined
       }
     >
       {ordered.map((c) => {
@@ -48,7 +50,9 @@ export const HerdCheckReview: React.FC<{ taskId: string }> = ({ taskId }) => {
             <strong className="w-24 shrink-0 whitespace-nowrap text-[15px] text-ink tabular-nums">
               {c.code}
             </strong>
-            <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink-muted">{c.note ?? ''}</span>
+            <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink-muted">
+              {c.note ?? ''}
+            </span>
             <span className={`shrink-0 text-[14px] font-semibold ${o.cls}`}>{o.text}</span>
           </div>
         );

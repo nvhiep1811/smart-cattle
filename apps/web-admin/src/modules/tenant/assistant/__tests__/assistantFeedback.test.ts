@@ -1,0 +1,202 @@
+/* eslint-disable lingui/no-unlocalized-strings -- unit test inputs and assertions */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildSuggestionSpecs,
+  classifyAgentFailure,
+  extractExplicitCattleCodes,
+  matchCattleCodeInList,
+} from '../assistantFeedback.ts';
+
+test('classifyAgentFailure never blames the network for 4xx/404/quota errors and disables retry on deterministic failures', () => {
+  const notFound = classifyAgentFailure(
+    { status: 404, code: 'RESOURCE_NOT_FOUND', serverMessage: 'Cattle not found' },
+    { activeCattleCount: 3 },
+  );
+  assert.equal(notFound.kind, 'not_found_resource');
+  assert.equal(notFound.retryable, false);
+  assert.equal(notFound.suggestNewConversation, false);
+
+  const notFoundEmpty = classifyAgentFailure(
+    { status: 404, code: 'RESOURCE_NOT_FOUND', serverMessage: 'Cattle not found' },
+    { activeCattleCount: 0 },
+  );
+  assert.equal(notFoundEmpty.kind, 'not_found_empty_herd');
+  assert.equal(notFoundEmpty.retryable, false);
+
+  const deadConversation = classifyAgentFailure({
+    status: 404,
+    code: 'AGENT_CONVERSATION_NOT_FOUND',
+    serverMessage: 'Conversation not found',
+  });
+  assert.equal(deadConversation.kind, 'not_found_conversation');
+  assert.equal(deadConversation.retryable, false);
+  assert.equal(deadConversation.suggestNewConversation, true);
+
+  const forbidden = classifyAgentFailure({ status: 403, code: 'FORBIDDEN' });
+  assert.equal(forbidden.kind, 'forbidden');
+  assert.equal(forbidden.retryable, false);
+
+  const unauthorized = classifyAgentFailure({ status: 401, code: 'UNAUTHORIZED' });
+  assert.equal(unauthorized.kind, 'unauthorized');
+  assert.equal(unauthorized.retryable, false);
+
+  const badInput = classifyAgentFailure({ status: 400, code: 'INVALID_INPUT' });
+  assert.equal(badInput.kind, 'invalid_input');
+  assert.equal(badInput.retryable, false);
+
+  const tooLarge = classifyAgentFailure({ status: 413, code: 'REQUEST_TOO_LARGE' });
+  assert.equal(tooLarge.kind, 'request_too_large');
+  assert.equal(tooLarge.retryable, false);
+
+  const ambiguous = classifyAgentFailure({
+    status: 409,
+    code: 'CONFLICT',
+    serverMessage: 'Ambiguous cattle code',
+  });
+  assert.equal(ambiguous.kind, 'ambiguous_cattle');
+  assert.equal(ambiguous.retryable, false);
+  assert.equal(ambiguous.suggestNewConversation, false);
+
+  const fullConflict = classifyAgentFailure({
+    status: 409,
+    code: 'CONFLICT',
+    serverMessage: 'Conversation full',
+  });
+  assert.equal(fullConflict.kind, 'conflict');
+  assert.equal(fullConflict.retryable, false);
+  assert.equal(fullConflict.suggestNewConversation, true);
+
+  const notIncluded = classifyAgentFailure({ status: 403, code: 'FEATURE_NOT_INCLUDED' });
+  assert.equal(notIncluded.kind, 'feature_not_included');
+  assert.equal(notIncluded.retryable, false);
+
+  const quotaOut = classifyAgentFailure({ status: 429, code: 'AI_USAGE_LIMIT_EXCEEDED' });
+  assert.equal(quotaOut.kind, 'usage_limit_exceeded');
+  assert.equal(quotaOut.retryable, false);
+});
+
+test('classifyAgentFailure distinguishes idempotent same-key retries from terminal fresh-key retries', () => {
+  const inProgress = classifyAgentFailure({ status: 409, code: 'AI_REQUEST_IN_PROGRESS' });
+  assert.equal(inProgress.kind, 'request_in_progress');
+  assert.equal(inProgress.retryable, true);
+  assert.equal(inProgress.freshKeyOnRetry, false);
+
+  const rateLimitedRedis = classifyAgentFailure({ status: 429, code: 'TOO_MANY_REQUESTS' });
+  assert.equal(rateLimitedRedis.kind, 'rate_limited');
+  assert.equal(rateLimitedRedis.retryable, true);
+  assert.equal(rateLimitedRedis.freshKeyOnRetry, false);
+
+  const rateLimitedProvider = classifyAgentFailure({
+    status: 429,
+    code: 'AI_PROVIDER_RATE_LIMITED',
+  });
+  assert.equal(rateLimitedProvider.kind, 'rate_limited');
+  assert.equal(rateLimitedProvider.retryable, true);
+  assert.equal(rateLimitedProvider.freshKeyOnRetry, true);
+
+  const expired = classifyAgentFailure({ status: 409, code: 'AI_REQUEST_EXPIRED' });
+  assert.equal(expired.kind, 'request_expired');
+  assert.equal(expired.retryable, true);
+  assert.equal(expired.freshKeyOnRetry, true);
+
+  const unavailable = classifyAgentFailure({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+  assert.equal(unavailable.kind, 'provider_unavailable');
+  assert.equal(unavailable.retryable, true);
+  assert.equal(unavailable.freshKeyOnRetry, true);
+
+  const serverError = classifyAgentFailure({ status: 500, code: 'INTERNAL_SERVER_ERROR' });
+  assert.equal(serverError.kind, 'server_error');
+  assert.equal(serverError.retryable, true);
+  assert.equal(serverError.freshKeyOnRetry, true);
+
+  const networkStatusZero = classifyAgentFailure({ status: 0, code: 'NETWORK' });
+  assert.equal(networkStatusZero.kind, 'network');
+  assert.equal(networkStatusZero.retryable, true);
+  assert.equal(networkStatusZero.freshKeyOnRetry, false);
+
+  const fetchThrow = classifyAgentFailure(new TypeError('Failed to fetch'));
+  assert.equal(fetchThrow.kind, 'network');
+  assert.equal(fetchThrow.retryable, true);
+  assert.equal(fetchThrow.freshKeyOnRetry, false);
+});
+
+test('extractExplicitCattleCodes extracts ear tags without false positives on dates, weights, breeds or UUIDs', () => {
+  assert.deepEqual(extractExplicitCattleCodes('Bò SC-26001 đang thế nào?'), ['SC-26001']);
+  assert.deepEqual(extractExplicitCattleCodes('So sánh bò SC-26001 và sc-27005'), [
+    'SC-26001',
+    'sc-27005',
+  ]);
+  assert.deepEqual(extractExplicitCattleCodes('Kiểm tra mã bò B001 giúp tôi'), ['B001']);
+  assert.deepEqual(
+    extractExplicitCattleCodes('Ghi nhận cân bò VN012 lúc 2026-11-26 07:00 khối lượng 320 kg'),
+    ['VN012'],
+  );
+  assert.deepEqual(extractExplicitCattleCodes('Bò đang thế nào?'), []);
+  assert.deepEqual(extractExplicitCattleCodes('Đàn bò hiện có bao nhiêu con?'), []);
+  assert.deepEqual(extractExplicitCattleCodes('Bò giống HF ở chuồng A'), []);
+  assert.deepEqual(
+    extractExplicitCattleCodes(
+      'Giao việc Dọn máng ăn cho thành viên 21000000-0000-0000-0000-000000000002 bắt đầu 2026-11-27 07:00',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    extractExplicitCattleCodes('Ghi nhận cân bò nặng 320 kg ngày 26/11/2026 lúc 07:00'),
+    [],
+  );
+});
+
+test('matchCattleCodeInList mirrors exact-then-case-insensitive cattle resolution without substring false matches', () => {
+  assert.equal(matchCattleCodeInList('SC-27001', ['SC-27001', 'SC-27005']), 'found');
+  assert.equal(matchCattleCodeInList('sc-27001', ['SC-27001', 'SC-27005']), 'found');
+  assert.equal(matchCattleCodeInList('SC-27001', ['SC-270010', 'SC-27005']), 'missing');
+  assert.equal(matchCattleCodeInList('SC-26001', []), 'missing');
+  assert.equal(matchCattleCodeInList('Amb-1', ['AMB-1', 'amb-1']), 'ambiguous');
+  assert.equal(matchCattleCodeInList('AMB-1', ['AMB-1', 'amb-1']), 'found');
+});
+
+test('buildSuggestionSpecs never fabricates SC-26001 or fake barns on an empty farm', () => {
+  const emptyOwner = buildSuggestionSpecs({
+    cattleCode: null,
+    barnName: null,
+    person: null,
+    owner: true,
+  });
+  assert.equal(
+    emptyOwner.some((s) => s.kind === 'ask_cow' || s.kind === 'act_weigh' || s.kind === 'plan_clean'),
+    false,
+  );
+  assert.equal(
+    emptyOwner.some((s) => s.kind === 'ask_barn'),
+    false,
+  );
+  assert.deepEqual(
+    emptyOwner.map((s) => s.kind),
+    ['ask_herd_count', 'ask_barns_overview', 'ask_health_month', 'ask_today_work', 'ask_stock'],
+  );
+
+  const emptyWorker = buildSuggestionSpecs({
+    cattleCode: null,
+    barnName: null,
+    person: null,
+    owner: false,
+  });
+  assert.deepEqual(
+    emptyWorker.map((s) => s.kind),
+    ['ask_herd_count', 'ask_barns_overview', 'ask_health_month', 'ask_today_work', 'ask_vaccination'],
+  );
+
+  const populatedOwner = buildSuggestionSpecs({
+    cattleCode: 'SC-27001',
+    barnName: 'Chuồng B',
+    person: { id: 'p1', name: 'An' },
+    owner: true,
+  });
+  assert.deepEqual(
+    populatedOwner.map((s) => s.kind),
+    ['ask_cow', 'ask_barn', 'ask_health_month', 'plan_clean', 'plan_assign', 'act_weigh'],
+  );
+  assert.equal(populatedOwner[0].kind === 'ask_cow' && populatedOwner[0].cow, 'SC-27001');
+  assert.equal(populatedOwner[1].kind === 'ask_barn' && populatedOwner[1].barn, 'Chuồng B');
+});

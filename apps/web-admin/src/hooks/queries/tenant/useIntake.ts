@@ -2,7 +2,7 @@ import { usePhoto } from '@/hooks/usePhoto';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError } from '@/api/http';
 import { fetchIntakeScanImage, getCattleIntake, getTaskIntake } from '@/api/tenant/intake';
-import { listProductionBatches } from '@/api/tenant/herd';
+import { lotBarnIds, listProductionBatches } from '@/api/tenant/herd';
 import { useFarmSession } from '@/hooks/useFarmSession';
 
 // Keys start with 'tenant' so switching farm drops them (FarmSessionContext.selectFarm). The task's intake sits under
@@ -53,8 +53,8 @@ export const useRunningLots = () => {
     queryFn: async () =>
       new Map(
         (await listProductionBatches(farmId))
-          .filter((l) => l.status === 'ACTIVE' && l.barnId)
-          .map((l) => [l.barnId as string, l] as const),
+          .filter((l) => l.status === 'ACTIVE')
+          .flatMap((l) => lotBarnIds(l).map((id) => [id, l] as const)),
       ),
     enabled: !!farmId,
   });

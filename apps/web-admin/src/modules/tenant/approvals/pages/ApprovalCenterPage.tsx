@@ -79,7 +79,14 @@ export const ApprovalCenterPage: React.FC = () => {
   const { role } = useFarmSession();
   const owner = role === 'FARM_OWNER';
   const [params, setParams] = useSearchParams();
-  const [tab, setTab] = useState<Tab>(params.get('tab') === 'requests' ? 'REQUESTS' : 'SUBMITTED');
+  // Opened from a link: Yêu cầu, or a task accepted already (the ⋯ of a done task on Việc hôm nay).
+  const [tab, setTab] = useState<Tab>(
+    params.get('tab') === 'requests'
+      ? 'REQUESTS'
+      : params.get('tab') === 'accepted'
+        ? 'ACCEPTED'
+        : 'SUBMITTED',
+  );
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('ALL');
   const catalog = useTaskTypes();

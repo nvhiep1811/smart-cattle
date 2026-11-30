@@ -1,11 +1,12 @@
 import { useLingui, Trans } from '@lingui/react/macro';
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Ban,
   CalendarDays,
   CircleHelp,
   Eye,
   Lightbulb,
+  SendHorizontal,
   ShieldCheck,
   TriangleAlert,
   WandSparkles,
@@ -15,10 +16,15 @@ import type { AgentMessage, Proposal } from '@/api/tenant/agent';
 import mascot from '@/assets/assistant-mascot.jpg';
 import {
   adviceFacts,
+  busyUntilAnswer,
+  busyUntilOptions,
   dateAnswer,
+  datetimeAnswer,
+  datetimeOptions,
   missingOf,
   nextDays,
   readView,
+  toDateTimeLocal,
   turnLabel,
   type Names,
 } from '../agentLabels';
@@ -81,11 +87,13 @@ export const AssistantMessage: React.FC<{
   message: AgentMessage;
   proposal: Proposal | null;
   names: Names;
+  /** The last user prompt, used to anchor planned-finish quick answers. */
+  lastUserText?: string;
   /** The last turn only: quick answers under a question back. */
   onAnswer?: (addition: string) => void;
   /** Opens "Làm được gì" in the side panel. */
   onAbilities?: () => void;
-}> = ({ message, proposal, names, onAnswer, onAbilities }) => {
+}> = ({ message, proposal, names, lastUserText, onAnswer, onAbilities }) => {
   const label = turnLabel(message, proposal);
   if (proposal)
     return (
@@ -111,7 +119,9 @@ export const AssistantMessage: React.FC<{
           ))}
         </dl>
       )}
-      {question && onAnswer && <QuickAnswers text={message.content} onAnswer={onAnswer} />}
+      {question && onAnswer && (
+        <QuickAnswers text={message.content} lastUserText={lastUserText} onAnswer={onAnswer} />
+      )}
       {message.kind === 'UNSUPPORTED' && onAbilities && (
         <button
           type="button"
@@ -190,15 +200,83 @@ const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string 
 const chip =
   'inline-flex h-14 min-w-[72px] cursor-pointer flex-col items-center justify-center rounded-xl border-0 bg-surface px-3 text-ink shadow-[0_0_0_1px_var(--color-line)] hover:bg-[color-mix(in_srgb,var(--color-brand)_8%,var(--color-surface))] hover:shadow-[0_0_0_1.5px_var(--color-brand)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
-/** Under a question back: the next days, a calendar, common clock times or durations. */
-const QuickAnswers: React.FC<{ text: string; onAnswer: (addition: string) => void }> = ({
-  text,
-  onAnswer,
-}) => {
+/** Under a question back: date+time pickers, next days, common clock times or durations. */
+const QuickAnswers: React.FC<{
+  text: string;
+  lastUserText?: string;
+  onAnswer: (addition: string) => void;
+}> = ({ text, lastUserText, onAnswer }) => {
   const { t } = useLingui();
   const picker = useRef<HTMLInputElement>(null);
   const missing = missingOf(text);
+  const finishPresets = missing === 'busyUntil' ? busyUntilOptions(lastUserText) : [];
+  const dtPresets = missing === 'datetime' ? datetimeOptions() : [];
+  const defaultDateTime =
+    finishPresets[0]?.isoLocal ??
+    dtPresets[0]?.isoLocal ??
+    (() => {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      d.setHours(8, 30, 0, 0);
+      return toDateTimeLocal(d);
+    })();
+  const [customDateTime, setCustomDateTime] = useState(defaultDateTime);
+
   if (!missing) return null;
+
+  if (missing === 'busyUntil' || missing === 'datetime') {
+    const presets = missing === 'busyUntil' ? finishPresets : dtPresets;
+    const formatValue = missing === 'busyUntil' ? busyUntilAnswer : datetimeAnswer;
+    const groupLabel =
+      missing === 'busyUntil' ? t`Chọn nhanh ngày giờ kết thúc dự kiến` : t`Chọn nhanh ngày và giờ`;
+    const inputLabel =
+      missing === 'busyUntil' ? t`Ngày giờ kết thúc dự kiến` : t`Chọn ngày và giờ cụ thể`;
+    return (
+      <div className="flex max-w-[620px] flex-col gap-2" role="group" aria-label={groupLabel}>
+        {presets.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {presets.map((o) => (
+              <button
+                key={o.text}
+                type="button"
+                className={chip}
+                onClick={() => onAnswer(o.text)}
+              >
+                <span className="text-[11.5px] font-bold text-ink-muted">{o.label}</span>
+                <strong className="text-[15.5px] tabular-nums">{o.value}</strong>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex h-11 items-center gap-2 rounded-xl bg-surface px-3 text-[13.5px] text-ink shadow-[0_0_0_1px_var(--color-line)] focus-within:shadow-[0_0_0_1.5px_var(--color-brand)]">
+            <CalendarDays className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden />
+            <span className="sr-only">{inputLabel}</span>
+            <input
+              type="datetime-local"
+              aria-label={inputLabel}
+              value={customDateTime}
+              onChange={(e) => setCustomDateTime(e.target.value)}
+              className="border-0 bg-transparent text-[14px] font-semibold text-ink tabular-nums outline-none"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={!customDateTime}
+            onClick={() => {
+              const formatted = formatValue(customDateTime);
+              if (formatted) onAnswer(formatted);
+            }}
+            className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-xl border-0 bg-brand px-3.5 text-[14px] font-bold text-white hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <SendHorizontal className="h-4 w-4" aria-hidden />
+            <Trans>Gửi</Trans>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (missing === 'date')
     return (
       <div className="flex flex-wrap gap-2" role="group" aria-label={t`Chọn nhanh ngày`}>

@@ -25,12 +25,12 @@ const signalChip = (g: Signal) => {
   const celsius = comma(g.value);
   const percent = g.value;
   return g.key === 'FEVER'
-    ? t`Sốt ${celsius} °C`
-    : g.key === 'WARM'
-      ? t`Hơi sốt ${celsius} °C`
-      : g.key === 'AI'
-        ? t`AI nghi LSD ${percent}%`
-        : null;
+    ? Number(g.value) >= 40
+      ? t`Sốt cao ${celsius} °C`
+      : t`Sốt ${celsius} °C`
+    : g.key === 'AI'
+      ? t`AI nghi LSD ${percent}%`
+      : null;
 };
 
 /** A cow the owner should look at: not healthy, put in isolation, or a skin to look at again. */

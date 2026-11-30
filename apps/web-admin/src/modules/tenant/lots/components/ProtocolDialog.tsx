@@ -97,7 +97,7 @@ export const ProtocolDialog: React.FC<{
               value={p.disease}
               maxLength={120}
               required
-              placeholder={t`Ví dụ: Viêm phổi`}
+              placeholder={t`Nhập tên bệnh`}
               onChange={(e) => set({ disease: e.target.value })}
               aria-label={t`Bệnh`}
               className={`${fieldClass} flex-1 font-bold`}
@@ -207,7 +207,7 @@ export const ProtocolDialog: React.FC<{
               value={p.escalation ?? ''}
               maxLength={500}
               rows={2}
-              placeholder={t`Ví dụ: ngày 7 chưa đỡ thì đợt 2; 2 đợt không đỡ đề nghị loại thải`}
+              placeholder={t`Nhập hướng xử lý`}
               onChange={(e) => set({ escalation: e.target.value })}
               aria-label={t`Khi không đỡ`}
               className={`${fieldClass} h-auto w-full resize-none py-2.5 leading-snug`}

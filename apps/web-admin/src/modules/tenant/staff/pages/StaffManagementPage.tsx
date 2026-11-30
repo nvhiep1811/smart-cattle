@@ -193,6 +193,7 @@ export const StaffManagementPage: React.FC = () => {
         onRetry={() => void workers.refetch()}
         isEmpty={!!workers.data && all.length === 0}
         empty={{
+          icon: <Users />,
           title: t`Chưa có nhân viên`,
           description: t`Thêm nhân viên, đưa mã QR để họ tự đặt mật khẩu trên app.`,
         }}

@@ -149,6 +149,10 @@ export const PlansPage: React.FC = () => {
               onEditing={setEditing}
               onReprice={() => setOpen({ kind: 'create', from: picked })}
               onChanged={refresh}
+              onMoved={(next) => {
+                setQuery('');
+                pick(picked, next);
+              }}
             />
           ) : (
             <div className="flex flex-1 items-center justify-center p-8">

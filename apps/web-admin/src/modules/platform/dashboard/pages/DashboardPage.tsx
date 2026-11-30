@@ -75,310 +75,318 @@ export const DashboardPage: React.FC = () => {
   const changeText = change === null ? null : `${change >= 0 ? '▲' : '▼'} ${Math.abs(change)}%`;
 
   return (
-    <section
-      aria-label={t`Tổng quan nền tảng`}
-      className="dark relative h-full min-h-[600px] overflow-hidden bg-[#02060a] font-sans text-ink tabular-nums"
-    >
-      <h1 className="sr-only">{t`Tổng quan`}</h1>
-      <PlatformGlobe
-        ref={globe}
-        countries={countries}
-        selected={current?.iso}
-        onPick={setPicked}
-        slot={slot}
-        label={t`Quả cầu các quốc gia SmartCattle đang phát hành và sắp mở rộng`}
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_60%_50%,transparent_55%,rgba(2,6,10,.55))]"
-      />
+    // The globe needs 600 px; on a shorter window this page scrolls inside itself, never the console frame.
+    <div className="h-full overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <section
+        aria-label={t`Tổng quan nền tảng`}
+        className="dark relative h-full min-h-[600px] overflow-hidden bg-[#02060a] font-sans text-ink tabular-nums"
+      >
+        <h1 className="sr-only">{t`Tổng quan`}</h1>
+        <PlatformGlobe
+          ref={globe}
+          countries={countries}
+          selected={current?.iso}
+          onPick={setPicked}
+          slot={slot}
+          label={t`Quả cầu các quốc gia SmartCattle đang phát hành và sắp mở rộng`}
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_60%_50%,transparent_55%,rgba(2,6,10,.55))]"
+        />
 
-      <div className="pointer-events-none absolute inset-0 grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-4 p-4 lg:grid-cols-[280px_minmax(0,1fr)_300px]">
-        {/* top: the month's revenue in the middle */}
-        <div className="hidden lg:block" />
-        <div className="flex justify-center">
-          <div className={`${GLASS} flex items-center gap-5 px-6 py-3`}>
-            <span className="flex flex-col">
-              <span className="flex items-center gap-2 text-[12px] text-ink-muted">
-                {t`Doanh thu tháng ${monthName}`}
-              </span>
-              <span className="flex items-baseline gap-2.5">
-                <b className="whitespace-nowrap text-[32px] font-extrabold leading-[38px] tracking-[-0.03em] text-white">
-                  {thisMonth ? formatVnd(thisMonth.amountVnd) : '—'}
-                </b>
-                {changeText && (
-                  <span
-                    className={`rounded-md px-2 text-[12px] font-bold leading-[22px] ${change! >= 0 ? `bg-[#4ade80]/14 ${GREEN}` : 'bg-danger/20 text-danger'}`}
-                  >
-                    {changeText}
-                  </span>
-                )}
-              </span>
-            </span>
-            <span aria-hidden className="h-10 w-px bg-white/10" />
-            <span className="hidden flex-col gap-0.5 sm:flex">
-              <span className="text-[12px] text-ink-muted">{t`Năm ${year ?? ''}`}</span>
-              <b className="whitespace-nowrap text-[16px] text-white">{formatVnd(yearTotal)}</b>
-            </span>
-            <span className="hidden flex-col gap-0.5 sm:flex">
-              <span className="text-[12px] text-ink-muted">{t`Định kỳ mỗi tháng`}</span>
-              <b className="whitespace-nowrap text-[16px] text-white">
-                {o ? formatVnd(o.mrrVnd) : '—'}
-              </b>
-            </span>
-          </div>
-        </div>
-        <div className="hidden lg:block" />
-
-        {/* left: farms */}
-        <div className="hidden min-h-0 flex-col gap-4 lg:flex">
-          <section className={`${GLASS} px-5 py-4`}>
-            <span className="text-[13px] text-ink-muted">{t`Trang trại`}</span>
-            <b className="block text-[34px] font-extrabold leading-10 text-white">
-              {o ? formatNumber(o.totalFarms) : '—'}
-            </b>
-            <span className={`text-[12.5px] font-semibold ${GREEN}`}>
-              {o ? t`+${o.newFarms} trại mới trong kỳ` : ''}
-            </span>
-          </section>
-          <section
-            className={`${GLASS} flex flex-col px-4 py-1.5 [&>*+*]:border-t [&>*+*]:border-white/8`}
-          >
-            {[
-              {
-                icon: CircleCheck,
-                tone: GREEN,
-                label: t`Đang trả phí`,
-                value: o?.payingFarms ?? 0,
-              },
-              {
-                icon: Sprout,
-                tone: 'text-[#cbd5e1]',
-                label: t`Miễn phí`,
-                value: o?.freeFarms ?? 0,
-              },
-              {
-                icon: Hourglass,
-                tone: AMBER,
-                label: t`Bị tạm ngưng`,
-                value: o?.suspendedFarms ?? 0,
-              },
-            ].map((row) => (
-              <div key={row.label} className="flex h-16 items-center gap-3.5">
-                <span
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/8 ${row.tone}`}
-                >
-                  <row.icon className="h-[19px] w-[19px]" aria-hidden />
+        <div className="pointer-events-none absolute inset-0 grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-4 p-4 lg:grid-cols-[280px_minmax(0,1fr)_300px]">
+          {/* top: the month's revenue in the middle */}
+          <div className="hidden lg:block" />
+          <div className="flex justify-center">
+            <div className={`${GLASS} flex items-center gap-5 px-6 py-3`}>
+              <span className="flex flex-col">
+                <span className="flex items-center gap-2 text-[12px] text-ink-muted">
+                  {t`Doanh thu tháng ${monthName}`}
                 </span>
-                <span className="flex flex-1 flex-col">
-                  <span className="text-[12.5px] text-ink-muted">{row.label}</span>
-                  <b className="text-[19px] text-white">{formatNumber(row.value)}</b>
-                </span>
-                <span className="text-[12.5px] font-semibold text-ink-muted">
-                  {o && o.totalFarms ? `${Math.round((row.value / o.totalFarms) * 100)}%` : ''}
-                </span>
-              </div>
-            ))}
-          </section>
-          <section
-            className={`${GLASS} flex min-h-0 flex-1 flex-col justify-center gap-4 px-5 py-4`}
-          >
-            <span className="text-[12px] font-bold tracking-[.14em] text-[#cfe3da]">{t`TÀI KHOẢN`}</span>
-            <span className="flex flex-col gap-0.5">
-              <span className="text-[12.5px] text-ink-muted">{t`Tổng số tài khoản`}</span>
-              <b className="text-[30px] text-white">{o ? formatNumber(o.totalAccounts) : '—'}</b>
-            </span>
-            <span className="h-px bg-white/8" />
-            <span className="flex flex-col gap-0.5">
-              <span className="text-[12.5px] text-ink-muted">{t`Chủ trại · nhân viên`}</span>
-              <b className="text-[22px] text-white">
-                {o ? `${formatNumber(o.ownerAccounts)} · ${formatNumber(o.workerAccounts)}` : '—'}
-              </b>
-            </span>
-          </section>
-        </div>
-
-        {/* centre: the open space for the globe; the country island and the controls float at its edges */}
-        <div className="flex min-h-0 flex-col gap-4">
-          <div className="relative flex min-h-0 flex-1 gap-4">
-            {current && (
-              <div className={`${GLASS} w-[248px] shrink-0 self-start p-3.5`}>
-                <div className="flex items-center gap-2">
-                  <span
-                    aria-hidden
-                    className="h-2 w-2 rounded-full bg-[#4ade80] shadow-[0_0_8px_#4ade80]"
-                  />
-                  <b className="truncate text-[15px] text-white">{current.name}</b>
-                  <span className={`ml-auto text-[11px] font-bold leading-5 ${GREEN}`}>
-                    {t`Đang phát hành`}
-                  </span>
-                </div>
-                <div className="my-3 grid grid-cols-2 gap-2.5">
-                  {liveRow && (
-                    <>
-                      <Stat value={formatNumber(liveRow.totalFarms)} label={t`trại`} />
-                      <Stat
-                        value={formatVnd(liveRow.subscriptionRevenueVnd)}
-                        label={t`doanh thu kỳ`}
-                        small
-                        wide
-                      />
-                    </>
+                <span className="flex items-baseline gap-2.5">
+                  <b className="whitespace-nowrap text-[32px] font-extrabold leading-[38px] tracking-[-0.03em] text-white">
+                    {thisMonth ? formatVnd(thisMonth.amountVnd) : '—'}
+                  </b>
+                  {changeText && (
+                    <span
+                      className={`rounded-md px-2 text-[12px] font-bold leading-[22px] ${change! >= 0 ? `bg-[#4ade80]/14 ${GREEN}` : 'bg-danger/20 text-danger'}`}
+                    >
+                      {changeText}
+                    </span>
                   )}
-                </div>
-                <div className="border-t border-white/8 pt-2 pb-1">
-                  <span className="flex items-center gap-1.5 px-2 pb-1 text-[11px] font-bold tracking-[.1em] text-ink-muted">
-                    <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#4ade80]" />
-                    {t`ĐANG PHÁT HÀNH`}
-                  </span>
-                  {countries.map((c) => {
-                    const on = c.iso === current.iso;
-                    return (
-                      <button
-                        key={c.iso}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => setPicked(c.iso)}
-                        className={`flex h-[30px] w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 px-2 text-left text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-[#4ade80] ${on ? 'bg-[#4ade80]/12 font-bold' : 'bg-transparent hover:bg-white/6'}`}
-                      >
-                        <span className="flex-1 truncate">{c.name}</span>
-                        <span className="text-[12px] text-ink-muted">{c.tag}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+                </span>
+              </span>
+              <span aria-hidden className="h-10 w-px bg-white/10" />
+              <span className="hidden flex-col gap-0.5 sm:flex">
+                <span className="text-[12px] text-ink-muted">{t`Năm ${year ?? ''}`}</span>
+                <b className="whitespace-nowrap text-[16px] text-white">{formatVnd(yearTotal)}</b>
+              </span>
+              <span className="hidden flex-col gap-0.5 sm:flex">
+                <span className="text-[12px] text-ink-muted">{t`Định kỳ mỗi tháng`}</span>
+                <b className="whitespace-nowrap text-[16px] text-white">
+                  {o ? formatVnd(o.mrrVnd) : '—'}
+                </b>
+              </span>
+            </div>
+          </div>
+          <div className="hidden lg:block" />
 
-            {/* where the globe sits: measured to centre it here */}
-            <div ref={slot} className="relative min-w-0 flex-1">
-              <div
-                className={`${GLASS} absolute right-0 top-1/2 flex -translate-y-1/2 flex-col rounded-2xl p-1`}
-              >
-                <ControlButton
-                  icon={Plus}
-                  label={t`Phóng to`}
-                  onClick={() => globe.current?.zoom(0.65)}
-                />
-                <span aria-hidden className="mx-2 my-0.5 h-px bg-white/12" />
-                <ControlButton
-                  icon={Minus}
-                  label={t`Thu nhỏ`}
-                  onClick={() => globe.current?.zoom(1.5)}
-                />
-                <span aria-hidden className="mx-2 my-0.5 h-px bg-white/12" />
-                <ControlButton
-                  icon={RotateCcw}
-                  label={t`Về trang trại chính`}
-                  onClick={() => globe.current?.home()}
-                />
+          {/* left: farms */}
+          <div className="hidden min-h-0 flex-col gap-4 lg:flex">
+            <section className={`${GLASS} px-5 py-4`}>
+              <span className="text-[13px] text-ink-muted">{t`Trang trại`}</span>
+              <b className="block text-[34px] font-extrabold leading-10 text-white">
+                {o ? formatNumber(o.totalFarms) : '—'}
+              </b>
+              <span className={`text-[12.5px] font-semibold ${GREEN}`}>
+                {o ? t`+${o.newFarms} trại mới trong kỳ` : ''}
+              </span>
+            </section>
+            <section
+              className={`${GLASS} flex flex-col px-4 py-1.5 [&>*+*]:border-t [&>*+*]:border-white/8`}
+            >
+              {[
+                {
+                  icon: CircleCheck,
+                  tone: GREEN,
+                  label: t`Đang trả phí`,
+                  value: o?.payingFarms ?? 0,
+                },
+                {
+                  icon: Sprout,
+                  tone: 'text-[#cbd5e1]',
+                  label: t`Miễn phí`,
+                  value: o?.freeFarms ?? 0,
+                },
+                {
+                  icon: Hourglass,
+                  tone: AMBER,
+                  label: t`Bị tạm ngưng`,
+                  value: o?.suspendedFarms ?? 0,
+                },
+              ].map((row) => (
+                <div key={row.label} className="flex h-16 items-center gap-3.5">
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/8 ${row.tone}`}
+                  >
+                    <row.icon className="h-[19px] w-[19px]" aria-hidden />
+                  </span>
+                  <span className="flex flex-1 flex-col">
+                    <span className="text-[12.5px] text-ink-muted">{row.label}</span>
+                    <b className="text-[19px] text-white">{formatNumber(row.value)}</b>
+                  </span>
+                  <span className="text-[12.5px] font-semibold text-ink-muted">
+                    {o && o.totalFarms ? `${Math.round((row.value / o.totalFarms) * 100)}%` : ''}
+                  </span>
+                </div>
+              ))}
+            </section>
+            <section
+              className={`${GLASS} flex min-h-0 flex-1 flex-col justify-center gap-4 px-5 py-4`}
+            >
+              <span className="text-[12px] font-bold tracking-[.14em] text-[#cfe3da]">{t`TÀI KHOẢN`}</span>
+              <span className="flex flex-col gap-0.5">
+                <span className="text-[12.5px] text-ink-muted">{t`Tổng số tài khoản`}</span>
+                <b className="text-[30px] text-white">{o ? formatNumber(o.totalAccounts) : '—'}</b>
+              </span>
+              <span className="h-px bg-white/8" />
+              <span className="flex flex-col gap-0.5">
+                <span className="text-[12.5px] text-ink-muted">{t`Chủ trại · nhân viên`}</span>
+                <b className="text-[22px] text-white">
+                  {o ? `${formatNumber(o.ownerAccounts)} · ${formatNumber(o.workerAccounts)}` : '—'}
+                </b>
+              </span>
+            </section>
+          </div>
+
+          {/* centre: the open space for the globe; the country island and the controls float at its edges */}
+          <div className="flex min-h-0 flex-col gap-4">
+            <div className="relative flex min-h-0 flex-1 gap-4">
+              {current && (
+                <div className={`${GLASS} w-[248px] shrink-0 self-start p-3.5`}>
+                  <div className="flex items-center gap-2">
+                    <span
+                      aria-hidden
+                      className="h-2 w-2 rounded-full bg-[#4ade80] shadow-[0_0_8px_#4ade80]"
+                    />
+                    <b className="truncate text-[15px] text-white">{current.name}</b>
+                    <span className={`ml-auto text-[11px] font-bold leading-5 ${GREEN}`}>
+                      {t`Đang phát hành`}
+                    </span>
+                  </div>
+                  <div className="my-3 grid grid-cols-2 gap-2.5">
+                    {liveRow && (
+                      <>
+                        <Stat value={formatNumber(liveRow.totalFarms)} label={t`trại`} />
+                        <Stat
+                          value={formatVnd(liveRow.subscriptionRevenueVnd)}
+                          label={t`doanh thu kỳ`}
+                          small
+                          wide
+                        />
+                      </>
+                    )}
+                  </div>
+                  <div className="border-t border-white/8 pt-2 pb-1">
+                    <span className="flex items-center gap-1.5 px-2 pb-1 text-[11px] font-bold tracking-[.1em] text-ink-muted">
+                      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#4ade80]" />
+                      {t`ĐANG PHÁT HÀNH`}
+                    </span>
+                    {countries.map((c) => {
+                      const on = c.iso === current.iso;
+                      return (
+                        <button
+                          key={c.iso}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => setPicked(c.iso)}
+                          className={`flex h-[30px] w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 px-2 text-left text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-[#4ade80] ${on ? 'bg-[#4ade80]/12 font-bold' : 'bg-transparent hover:bg-white/6'}`}
+                        >
+                          <span className="flex-1 truncate">{c.name}</span>
+                          <span className="text-[12px] text-ink-muted">{c.tag}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* where the globe sits: measured to centre it here */}
+              <div ref={slot} className="relative min-w-0 flex-1">
+                <div
+                  className={`${GLASS} absolute right-0 top-1/2 flex -translate-y-1/2 flex-col rounded-2xl p-1`}
+                >
+                  <ControlButton
+                    icon={Plus}
+                    label={t`Phóng to`}
+                    onClick={() => globe.current?.zoom(0.65)}
+                  />
+                  <span aria-hidden className="mx-2 my-0.5 h-px bg-white/12" />
+                  <ControlButton
+                    icon={Minus}
+                    label={t`Thu nhỏ`}
+                    onClick={() => globe.current?.zoom(1.5)}
+                  />
+                  <span aria-hidden className="mx-2 my-0.5 h-px bg-white/12" />
+                  <ControlButton
+                    icon={RotateCcw}
+                    label={t`Về trang trại chính`}
+                    onClick={() => globe.current?.home()}
+                  />
+                </div>
               </div>
+            </div>
+
+            {/* bottom: orders waiting and two rates, one island */}
+            <div className="flex justify-center">
+              <section className={`${GLASS} flex items-center gap-6 px-5 py-3`}>
+                <span className="flex min-w-[180px] flex-col">
+                  <span className="flex items-center gap-2 text-[12.5px] font-semibold text-[#cfe3da]">
+                    <span aria-hidden className="h-2 w-2 rounded-full bg-[#fbbf24]" />
+                    {t`Đơn chờ thanh toán`}
+                  </span>
+                  <b className="text-[28px] text-white">
+                    {o ? formatNumber(o.pendingOrders) : '—'}
+                  </b>
+                  <span className={`text-[12px] font-semibold ${AMBER}`}>
+                    {t`${o?.reconciliationOrders ?? 0} cần đối soát`}
+                  </span>
+                </span>
+                <span aria-hidden className="w-px self-stretch bg-white/10" />
+                <Ring value={payRate} label={t`Trả phí`} color="#4ade80" />
+                <Ring value={domesticRate} label={t`Trong nước`} color="#38bdf8" />
+              </section>
             </div>
           </div>
 
-          {/* bottom: orders waiting and two rates, one island */}
-          <div className="flex justify-center">
-            <section className={`${GLASS} flex items-center gap-6 px-5 py-3`}>
-              <span className="flex min-w-[180px] flex-col">
-                <span className="flex items-center gap-2 text-[12.5px] font-semibold text-[#cfe3da]">
-                  <span aria-hidden className="h-2 w-2 rounded-full bg-[#fbbf24]" />
-                  {t`Đơn chờ thanh toán`}
-                </span>
-                <b className="text-[28px] text-white">{o ? formatNumber(o.pendingOrders) : '—'}</b>
-                <span className={`text-[12px] font-semibold ${AMBER}`}>
-                  {t`${o?.reconciliationOrders ?? 0} cần đối soát`}
-                </span>
-              </span>
-              <span aria-hidden className="w-px self-stretch bg-white/10" />
-              <Ring value={payRate} label={t`Trả phí`} color="#4ade80" />
-              <Ring value={domesticRate} label={t`Trong nước`} color="#38bdf8" />
+          {/* right: revenue by month, farms by plan */}
+          <div className="hidden min-h-0 flex-col gap-4 lg:flex">
+            <section className={`${GLASS} px-5 pt-4 pb-3`}>
+              <span className="text-[13px] text-ink-muted">{t`Doanh thu theo tháng`}</span>
+              <b className="mt-1 block text-[26px] text-white">
+                {thisMonth ? formatVnd(thisMonth.amountVnd) : '—'}
+              </b>
+              <div className="relative mt-2 h-24">
+                <svg
+                  width="100%"
+                  height="96"
+                  viewBox="0 0 280 96"
+                  preserveAspectRatio="none"
+                  aria-hidden
+                >
+                  <defs>
+                    <linearGradient id="dash-rev" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stopColor="#4ade80" stopOpacity=".35" />
+                      <stop offset="1" stopColor="#4ade80" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  {line && <path d={`${line} L280 96 L0 96 Z`} fill="url(#dash-rev)" />}
+                  {line && (
+                    <path
+                      d={line}
+                      fill="none"
+                      stroke="#4ade80"
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  )}
+                </svg>
+              </div>
+              <div className="mt-1 flex justify-between text-[11px] text-ink-muted">
+                {months.map((m) => (
+                  <span key={m.month}>{`${m.month.slice(5, 7)}/${m.month.slice(2, 4)}`}</span>
+                ))}
+              </div>
+            </section>
+            <section className={`${GLASS} flex min-h-0 flex-1 flex-col px-5 py-4`}>
+              <div className="flex items-baseline justify-between">
+                <b className="text-[18px] text-white">{t`Phân bố gói`}</b>
+                <span className="text-[12px] text-ink-muted">{t`% số trại`}</span>
+              </div>
+              <div className="flex min-h-[100px] flex-1 items-end gap-2.5 px-0.5 pt-4">
+                {plans.map((p, i) => (
+                  <div
+                    key={p.planName}
+                    title={t`${p.planName}: ${p.farms} trại`}
+                    className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+                  >
+                    <span className="text-[12px] font-bold text-ink">
+                      {Math.round((p.farms / planTotal) * 100)}%
+                    </span>
+                    <span
+                      className="block min-h-1.5 w-full rounded-t-md rounded-b-sm"
+                      style={{
+                        height: `${(p.farms / planTop) * 100}%`,
+                        background: PLAN_COLORS[i % PLAN_COLORS.length],
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3.5 flex flex-col border-t border-white/8 pt-2.5">
+                {plans.map((p, i) => (
+                  <div
+                    key={p.planName}
+                    className="flex h-[26px] items-center gap-2.5 text-[12.5px]"
+                  >
+                    <span
+                      aria-hidden
+                      className="h-2.5 w-2.5 rounded-[3px]"
+                      style={{ background: PLAN_COLORS[i % PLAN_COLORS.length] }}
+                    />
+                    <span className="flex-1 truncate text-[#cfe3da]">{p.planName}</span>
+                    <b className="text-white">{formatNumber(p.farms)}</b>
+                  </div>
+                ))}
+              </div>
             </section>
           </div>
         </div>
-
-        {/* right: revenue by month, farms by plan */}
-        <div className="hidden min-h-0 flex-col gap-4 lg:flex">
-          <section className={`${GLASS} px-5 pt-4 pb-3`}>
-            <span className="text-[13px] text-ink-muted">{t`Doanh thu theo tháng`}</span>
-            <b className="mt-1 block text-[26px] text-white">
-              {thisMonth ? formatVnd(thisMonth.amountVnd) : '—'}
-            </b>
-            <div className="relative mt-2 h-24">
-              <svg
-                width="100%"
-                height="96"
-                viewBox="0 0 280 96"
-                preserveAspectRatio="none"
-                aria-hidden
-              >
-                <defs>
-                  <linearGradient id="dash-rev" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stopColor="#4ade80" stopOpacity=".35" />
-                    <stop offset="1" stopColor="#4ade80" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                {line && <path d={`${line} L280 96 L0 96 Z`} fill="url(#dash-rev)" />}
-                {line && (
-                  <path
-                    d={line}
-                    fill="none"
-                    stroke="#4ade80"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                )}
-              </svg>
-            </div>
-            <div className="mt-1 flex justify-between text-[11px] text-ink-muted">
-              {months.map((m) => (
-                <span key={m.month}>{`${m.month.slice(5, 7)}/${m.month.slice(2, 4)}`}</span>
-              ))}
-            </div>
-          </section>
-          <section className={`${GLASS} flex min-h-0 flex-1 flex-col px-5 py-4`}>
-            <div className="flex items-baseline justify-between">
-              <b className="text-[18px] text-white">{t`Phân bố gói`}</b>
-              <span className="text-[12px] text-ink-muted">{t`% số trại`}</span>
-            </div>
-            <div className="flex min-h-[100px] flex-1 items-end gap-2.5 px-0.5 pt-4">
-              {plans.map((p, i) => (
-                <div
-                  key={p.planName}
-                  title={t`${p.planName}: ${p.farms} trại`}
-                  className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
-                >
-                  <span className="text-[12px] font-bold text-ink">
-                    {Math.round((p.farms / planTotal) * 100)}%
-                  </span>
-                  <span
-                    className="block min-h-1.5 w-full rounded-t-md rounded-b-sm"
-                    style={{
-                      height: `${(p.farms / planTop) * 100}%`,
-                      background: PLAN_COLORS[i % PLAN_COLORS.length],
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="mt-3.5 flex flex-col border-t border-white/8 pt-2.5">
-              {plans.map((p, i) => (
-                <div key={p.planName} className="flex h-[26px] items-center gap-2.5 text-[12.5px]">
-                  <span
-                    aria-hidden
-                    className="h-2.5 w-2.5 rounded-[3px]"
-                    style={{ background: PLAN_COLORS[i % PLAN_COLORS.length] }}
-                  />
-                  <span className="flex-1 truncate text-[#cfe3da]">{p.planName}</span>
-                  <b className="text-white">{formatNumber(p.farms)}</b>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 };
 

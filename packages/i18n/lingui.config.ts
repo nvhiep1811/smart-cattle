@@ -1,6 +1,6 @@
 import { defineConfig } from '@lingui/conf';
 
-// Text shared by web-admin and mobile-field, including support-core's ticket labels. Vietnamese is the source; `pseudo` stretches and accents every
+// Text shared by web-admin and mobile-field, including support-core's ticket labels and task-core's task phases. Vietnamese is the source; `pseudo` stretches and accents every
 // message so untranslated or clipped text stands out.
 export default defineConfig({
   sourceLocale: 'vi',
@@ -10,7 +10,7 @@ export default defineConfig({
   catalogs: [
     {
       path: '<rootDir>/locales/{locale}',
-      include: ['<rootDir>/src', '<rootDir>/../support-core/src'],
+      include: ['<rootDir>/src', '<rootDir>/../support-core/src', '<rootDir>/../task-core/src'],
       exclude: ['**/generated/**', '**/*.test.ts'],
     },
   ],

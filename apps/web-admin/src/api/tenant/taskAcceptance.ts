@@ -1,5 +1,6 @@
 import type { components } from '@/api/generated/task-acceptance';
 import { fetchWithAuth } from '@/api/apiClient';
+import type { Phases } from '@smartcattle/task-core';
 import { apiRequest, type PageResponse } from '@/api/http';
 import type { WorkTask } from './workTasks';
 import { readPhoto } from '../imageLine';
@@ -49,18 +50,41 @@ export type LotKeeper = components['schemas']['Keeper'];
 export const listLotKeepers = (farmId: string, lotId: string) =>
   apiRequest<LotKeeper[]>(`/production-batches/${lotId}/keepers`, { farmId });
 
-/** Owner only: the lot's one or two keepers from a date (the primary first); the rest of its plan goes to them. */
+/** A lot handover (bàn giao lô): what became, or would become, of each of the lot's tasks. */
+export type LotHandover = components['schemas']['Handover'];
+export type LotHandoverItem = LotHandover['items'][number];
+export type KeepersRequest = components['schemas']['KeepersRequest'];
+/** Who keeps each running lot (one worker, one lot). */
+export type LotKeeping = components['schemas']['LotKeeping'];
+
+/**
+ * Owner only: hand the lot over to one or two keepers from a date, done whole or not at all. The same idempotency key
+ * answers the same handover again (a retry).
+ */
 export const setLotKeepers = (
   farmId: string,
   lotId: string,
-  membershipIds: string[],
-  fromDate: string,
+  body: KeepersRequest,
+  idempotencyKey: string,
 ) =>
-  apiRequest<LotKeeper[]>(`/production-batches/${lotId}/keepers`, {
+  apiRequest<LotHandover>(`/production-batches/${lotId}/keepers`, {
     method: 'PUT',
     farmId,
-    body: { membershipIds, fromDate },
+    body,
+    idempotencyKey,
   });
+
+/** Owner only: what the handover would do; nothing is written. */
+export const previewLotKeepers = (farmId: string, lotId: string, body: KeepersRequest) =>
+  apiRequest<LotHandover>(`/production-batches/${lotId}/keepers/preview`, {
+    method: 'POST',
+    farmId,
+    body,
+  });
+
+/** Owner only: who keeps each running lot from today on. */
+export const listRunningLotKeepers = (farmId: string) =>
+  apiRequest<LotKeeping[]>('/lot-keepers', { farmId });
 
 /** Owner only: the lot vaccine doses sick cows missed that are due by the date (tiêm bù). */
 export const getCatchUps = (farmId: string, date: string) =>
@@ -265,5 +289,24 @@ export interface StockReceiptRequest {
   lines: { kind: 'FEED' | 'MEDICATION'; itemId: string; quantity: number; unitPrice: number }[];
 }
 
+/** One ordered line of a Nhập kho task, as the server keeps it (movementId once it is in the store). */
+export interface StockReceiptLine {
+  line: number;
+  kind: 'FEED' | 'MEDICATION';
+  itemId: string;
+  itemName: string | null;
+  unit: string | null;
+  quantity: number;
+  unitPrice: number;
+  movementId: string | null;
+}
+
+export const getStockReceipt = (farmId: string, taskId: string) =>
+  apiRequest<StockReceiptLine[]>(`/work-tasks/${taskId}/stock-receipt`, { farmId });
+
 export const putStockReceipt = (farmId: string, taskId: string, body: StockReceiptRequest) =>
   apiRequest<unknown>(`/work-tasks/${taskId}/stock-receipt`, { method: 'PUT', farmId, body });
+
+/** Each task's phase and lateness at the server's time (spec 2026-11-29-trang-thai-viec): at most 200 ids a read. */
+export const getTaskPhases = (farmId: string, ids: string[]) =>
+  apiRequest<Phases>('/work-tasks/phases', { farmId, query: { ids: ids.join(',') } });

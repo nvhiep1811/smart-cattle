@@ -357,6 +357,7 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
             </span>
             <input
               value={title}
+              placeholder={t`Nhập tên việc`}
               maxLength={120}
               onChange={(e) => setTitle(e.target.value)}
               className="min-w-0 flex-1 border-0 bg-transparent text-right text-sm font-semibold text-ink outline-none"
@@ -614,7 +615,7 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
                       addItem();
                     }
                   }}
-                  placeholder={t`Thêm mục, ví dụ: Ảnh thùng nước`}
+                  placeholder={t`Nhập tên mục`}
                   aria-label={t`Tên mục cần nộp`}
                   className="h-9 min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-placeholder"
                 />

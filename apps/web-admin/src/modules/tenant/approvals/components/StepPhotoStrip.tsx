@@ -6,7 +6,11 @@ import { usePhotoUrl } from '@/hooks/queries/tenant/useTaskReviews';
 
 type File = StepPhotos['files'][number];
 
-const Thumb: React.FC<{ file: File; cow?: string; onOpen: (url: string) => void }> = ({ file, cow, onOpen }) => {
+const Thumb: React.FC<{ file: File; cow?: string; onOpen: (url: string) => void }> = ({
+  file,
+  cow,
+  onOpen,
+}) => {
   const { t } = useLingui();
   const { url, loading } = usePhotoUrl(file.downloadPath);
   return (
@@ -34,7 +38,10 @@ const Thumb: React.FC<{ file: File; cow?: string; onOpen: (url: string) => void 
 };
 
 /** The photos a worker took for one step, opened large on click; on work done cow by cow each names its cow. */
-export const StepPhotoStrip: React.FC<{ files: File[]; cows?: Record<string, string> }> = ({ files, cows }) => {
+export const StepPhotoStrip: React.FC<{ files: File[]; cows?: Record<string, string> }> = ({
+  files,
+  cows,
+}) => {
   const { t } = useLingui();
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {

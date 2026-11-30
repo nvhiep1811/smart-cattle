@@ -172,6 +172,7 @@ export const PasskeyDialog = ({ onClose }: { onClose: () => void }) => {
               <TextField
                 id="passkey-name"
                 label={t`Tên Passkey`}
+                placeholder={t`Nhập tên passkey`}
                 value={name}
                 maxLength={60}
                 onChange={(e) => setName(e.target.value)}
@@ -179,6 +180,7 @@ export const PasskeyDialog = ({ onClose }: { onClose: () => void }) => {
               <TextField
                 id="passkey-password"
                 label={t`Mật khẩu hiện tại`}
+                placeholder={t`Nhập mật khẩu hiện tại`}
                 type="password"
                 autoComplete="current-password"
                 value={password}

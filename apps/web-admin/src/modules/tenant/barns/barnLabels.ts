@@ -89,7 +89,7 @@ export const SEVERITY_LABEL = {
     return t`Vừa`;
   },
   get SEVERE() {
-    return t`Nặng`;
+    return t`Khẩn`;
   },
 } as const;
 
@@ -252,8 +252,8 @@ export const STATUS_COLOR: Record<Tone, string> = {
 /** The target daily gain; less is shown in amber. */
 export const GAIN_TARGET = 0.8;
 
-/** Normal body temperature tops out here; above it is shown in red. */
-export const TEMP_HIGH = 39.3;
+/** Fever starts at 39.5 °C (normal is 38.0–39.4 °C). */
+export const TEMP_HIGH = 39.5;
 
 /** Whole days from a date (yyyy-mm-dd) to today; and today as dd/MM. */
 export const daysSince = (date: string, now = new Date()) =>

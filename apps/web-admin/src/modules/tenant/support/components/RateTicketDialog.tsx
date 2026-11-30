@@ -109,7 +109,7 @@ export const RateTicketDialog: React.FC<RateTicketDialogProps> = ({ onConfirm, o
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           placeholder={
-            rating ? t`Điều bạn hài lòng hoặc mong hỗ trợ làm tốt hơn…` : t`Chọn số sao trước`
+            rating ? t`Nhập nhận xét` : t`Chọn số sao trước`
           }
         />
       </label>

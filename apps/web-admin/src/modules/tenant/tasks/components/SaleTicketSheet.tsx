@@ -24,7 +24,7 @@ const OPEN = ['PLANNED', 'PARTIALLY_SOLD'];
 /** "28/11" of a local business date-time. */
 const dm = (at: string | null | undefined) => (at ? `${at.slice(8, 10)}/${at.slice(5, 7)}` : '');
 const tempTone = (c: number) =>
-  c >= 39.5 ? 'text-danger' : c >= 39.2 ? 'text-[#b45309] dark:text-[#fbbf24]' : 'text-ink';
+  c >= 40 ? 'text-danger' : c >= 39.5 ? 'text-[#b45309] dark:text-[#fbbf24]' : 'text-ink';
 
 /**
  * Xuất bán from Việc hôm nay (Giao việc › Bò): the lot, its cows each with its last full check (nhiệt, cân, tình
@@ -209,6 +209,7 @@ export const SaleTicketSheet: React.FC<{
           <Row label={t`Khách`}>
             <input
               value={buyer}
+              placeholder={t`Nhập tên khách`}
               aria-label={t`Khách`}
               maxLength={200}
               onChange={(e) => setBuyer(e.target.value)}
@@ -220,6 +221,7 @@ export const SaleTicketSheet: React.FC<{
               inputMode="numeric"
               value={price}
               aria-label={t`Giá/kg`}
+              placeholder="0"
               onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))}
               className={`${sheetField} w-[160px] px-3 text-right tabular-nums`}
             />

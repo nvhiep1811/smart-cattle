@@ -15,7 +15,17 @@ import { useFarmSession } from '@/hooks/useFarmSession';
 import { localNow, whenOf } from '@/modules/tenant/approvals/reviewLabels';
 import { CarePanelHeader } from '@/modules/tenant/lots/components/CareDayPanel';
 import { CasePanel } from '../components/CasePanel';
-import { OUTCOME, STATUS, clockFor, dayMonth, lookOf, temperatureText } from '../healthLabels';
+import {
+  CULLING,
+  OUTCOME,
+  STATUS,
+  clockFor,
+  cullInReview,
+  dayMonth,
+  isCulling,
+  lookOf,
+  temperatureText,
+} from '../healthLabels';
 import { glowRipple, glowValue } from '@/components/ui/waitingGlow';
 
 // Design: "SmartCattle Cổng trang trại" · DiseaseLog (Sổ bệnh, simplified v190) rebuilt as a queue board like Duyệt
@@ -50,7 +60,11 @@ const groupsOf = (): Record<Tab, { key: string; name: string; color: string }[]>
     { key: 'SUSPECTED', name: STATUS.SUSPECTED.label, color: STATUS.SUSPECTED.color },
     { key: 'REVIEW', name: STATUS.REVIEW.label, color: STATUS.REVIEW.color },
   ],
-  ACTIVE: [{ key: 'TREATING', name: STATUS.TREATING.label, color: STATUS.TREATING.color }],
+  ACTIVE: [
+    { key: 'TREATING', name: STATUS.TREATING.label, color: STATUS.TREATING.color },
+    { key: 'CULLING', name: CULLING.WAITING.label, color: CULLING.WAITING.color },
+    { key: 'CULL_REVIEW', name: CULLING.REVIEW.label, color: CULLING.REVIEW.color },
+  ],
   CLOSED: [
     ...Object.entries(OUTCOME).map(([key, o]) => ({ key, name: o.label, color: o.color })),
     {
@@ -62,16 +76,26 @@ const groupsOf = (): Record<Tab, { key: string; name: string; color: string }[]>
     },
   ],
 });
-/** The tab a case is listed in. */
-const tabOf = (status: CaseSummary['status']): Tab =>
-  status === 'CLOSED'
-    ? 'CLOSED'
-    : status === 'SUSPECTED' || status === 'REVIEW'
-      ? 'WAITING'
-      : 'ACTIVE';
+/** The tab a case is listed in: a culling still under way is handled, not closed. */
+const tabOf = (c: Pick<CaseSummary, 'status' | 'outcome'> & { exited?: boolean }): Tab =>
+  isCulling(c)
+    ? 'ACTIVE'
+    : c.status === 'CLOSED'
+      ? 'CLOSED'
+      : c.status === 'SUSPECTED' || c.status === 'REVIEW'
+        ? 'WAITING'
+        : 'ACTIVE';
 // Cases watched before the two steps merged list with the treated ones: both are "đang xử lý".
 const groupOf = (c: CaseSummary) =>
-  c.status === 'CLOSED' ? (c.outcome ?? 'NONE') : c.status === 'MONITORING' ? 'TREATING' : c.status;
+  isCulling(c)
+    ? cullInReview(c)
+      ? 'CULL_REVIEW'
+      : 'CULLING'
+    : c.status === 'CLOSED'
+      ? (c.outcome ?? 'NONE')
+      : c.status === 'MONITORING'
+        ? 'TREATING'
+        : c.status;
 const GRID = 'md:grid-cols-[minmax(180px,1fr)_minmax(200px,1.5fr)_76px_104px_108px]';
 const ALL_BARNS = 'ALL';
 
@@ -84,25 +108,40 @@ export const HealthBookPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const [barn, setBarn] = useState(ALL_BARNS);
   const open = useHealthCases('OPEN', owner);
-  const closed = useHealthCases('CLOSED', owner && tab === 'CLOSED');
+  // Closed cases are read on Đang xử lý too: a culling under way is listed there until the cow has left.
+  const closed = useHealthCases('CLOSED', owner, tab === 'ACTIVE');
   const current = tab === 'CLOSED' ? closed : open;
+  const cases = useMemo(
+    () =>
+      tab === 'WAITING'
+        ? (open.data ?? [])
+        : // Just after a decision the case may still sit in both lists; the closed list's copy wins.
+          [
+            ...new Map(
+              [...(open.data ?? []), ...(closed.data ?? [])].map((c) => [c.id, c] as const),
+            ).values(),
+          ].filter((c) => tabOf(c) === tab),
+    [tab, open.data, closed.data],
+  );
 
   // A link to one case (from Việc hôm nay, the bell) opens the tab it is listed in, once per link.
   const wanted = params.get('id');
   const followed = useRef<string | null>(null);
   useEffect(() => {
     const c =
-      wanted && followed.current !== wanted ? open.data?.find((x) => x.id === wanted) : null;
+      wanted && followed.current !== wanted
+        ? [...(open.data ?? []), ...(closed.data ?? [])].find((x) => x.id === wanted)
+        : null;
     if (!c) return;
     followed.current = wanted;
-    setTab(tabOf(c.status));
-  }, [wanted, open.data]);
+    setTab(tabOf(c));
+  }, [wanted, open.data, closed.data]);
   const { today, now } = localNow(current.dataUpdatedAt);
 
   const inTab = useMemo(() => {
     const keys = new Set(groupsOf()[tab].map((g) => g.key));
-    return (current.data ?? []).filter((c) => keys.has(groupOf(c)));
-  }, [current.data, tab]);
+    return cases.filter((c) => keys.has(groupOf(c)));
+  }, [cases, tab]);
   const barns = useMemo(
     () => [...new Set(inTab.map((c) => c.barnName ?? t`Chưa xếp chuồng`))].sort(),
     [inTab, t],
@@ -150,7 +189,7 @@ export const HealthBookPage: React.FC = () => {
           : t`Quyết trước hạn của từng ca`
         : t`Không còn ca chờ bạn`
       : tab === 'ACTIVE'
-        ? t`${openCases.length - waiting.length} ca đang xử lý`
+        ? t`${cases.length} ca đang xử lý`
         : t`100 ca đóng gần nhất`;
 
   return (
@@ -198,7 +237,9 @@ export const HealthBookPage: React.FC = () => {
                   t.key === 'WAITING'
                     ? waiting.length
                     : t.key === 'ACTIVE'
-                      ? openCases.length - waiting.length
+                      ? openCases.length -
+                        waiting.length +
+                        (closed.data ?? []).filter(isCulling).length
                       : undefined,
                 alert: t.key === 'WAITING',
               }))}
@@ -257,19 +298,23 @@ export const HealthBookPage: React.FC = () => {
             onPrev={at > 0 ? () => pick(ordered[at - 1]) : undefined}
             onNext={at < ordered.length - 1 ? () => pick(ordered[at + 1]) : undefined}
             // Stay on the case while it is still in this tab (watched → treated); move on once it left it. A cow
-            // closed while in isolation is followed to Đã đóng, where it is walked back (Về chuồng).
+            // closed while in isolation is followed to Đã đóng, where it is walked back (Về chuồng); one decided as
+            // culled is followed to Đang xử lý, where its culling is done and reviewed.
             onDecided={(now) => {
-              if (
+              if (isCulling(now)) {
+                setTab('ACTIVE');
+                setParams({ id: now.id }, { replace: true });
+              } else if (
                 now.status === 'CLOSED' &&
                 now.isolated &&
                 (now.outcome === 'RECOVERED' || now.outcome === 'NOT_SICK')
               ) {
                 setTab('CLOSED');
                 setParams({ id: now.id }, { replace: true });
-              } else if (tabOf(now.status) !== tab) pick(ordered[at + 1] ?? ordered[at - 1]);
+              } else if (tabOf(now) !== tab) pick(ordered[at + 1] ?? ordered[at - 1]);
             }}
             onOpenCase={(c) => {
-              setTab(tabOf(c.status));
+              setTab(tabOf(c));
               setBarn(ALL_BARNS);
               setQuery('');
               setParams({ id: c.id }, { replace: true });

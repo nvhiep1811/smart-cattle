@@ -2,18 +2,50 @@
 <html lang="vi" class="scroll-smooth">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SmartCattle — Hệ điều hành trại bò thịt thế hệ mới</title>
-    <meta name="description" content="Quản lý toàn bộ đàn bò thịt, từng khu chuồng, từng con bò — với AI phát hiện bệnh da chính xác 98.2%, theo dõi sinh trắc theo thời gian thực." />
+    <title>SmartCattle · Quản lý trại bò thịt</title>
+    <meta name="description" content="Quản lý trại bò thịt: web cho chủ trại, app hiện trường cho nhân viên, AI sàng lọc viêm da nổi cục." />
+    <!-- Landing hero: fetched with the HTML, before any script, one photo per screen size. -->
+    <link rel="preload" as="image" href="/hero/farmer-day.webp" type="image/webp" media="(min-width: 768px)" fetchpriority="high" />
+    <link rel="preload" as="image" href="/hero/farmer-sunset.webp" type="image/webp" media="(max-width: 767px)" fetchpriority="high" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#00875a" />
+    <meta name="application-name" content="SmartCattle" />
+    <meta name="apple-mobile-web-app-title" content="SmartCattle" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SmartCattle" />
+    <meta property="og:title" content="SmartCattle · Quản lý trại bò thịt" />
+    <meta property="og:description" content="Web cho chủ trại, app hiện trường cho nhân viên, AI sàng lọc viêm da nổi cục." />
+    <meta property="og:image" content="/icon-512.png" />
     
-    <!-- Apple-style Premium Typography (Plus Jakarta Sans & Be Vietnam Pro for perfect Vietnamese diacritics) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <!-- Web fonts only matter where SF is missing (Windows, Android); load them without holding the first paint. -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" /></noscript>
   </head>
   <body class="antialiased selection:bg-neutral-900 selection:text-white">
     <div id="root"></div>
+    <script>
+      // On the landing page, paint the hero photo before the app's script arrives (blurred preview first, the real
+      // photo on top as soon as it is in); React replaces this with the same photo in the same place.
+      (function () {
+        if (location.pathname !== '/' || location.hostname.indexOf('admin.') === 0 || location.hostname.indexOf('app.') === 0) return;
+        var wide = matchMedia('(min-width: 768px)').matches;
+        var src = wide ? '/hero/farmer-day.webp' : '/hero/farmer-sunset.webp';
+        var lqip = wide ? 'data:image/webp;base64,UklGRiYBAABXRUJQVlA4IBoBAADQBgCdASooABYAPu1urlIppiQipWsxMB2JbACsMzRCv42KGiFYhQvcVxKaTDaXuYHoS9LoZDjGInZ5wCod8FAA+mDSYQOlE6Fs6tZN/1XU9iqnhP+AzXL5SKp5Xs++IBkVrb1GIHkcOqOaKFfprEvWFx86sg6B97IXvTDzTle7FGgzMO91231Cw7VDAJLDWTRVZ/dH+48Vd+q9qw2ssCObIdav3n0wCjwiaDBHzvc4ppu6na1ZvwZEs0atADYBvcBtLXwNcq7k+d4BIhhz9D8aVrTUFKO2C1WJHYPmRO6m4P2h3o6uAmLXRWdySByhv660DFdTtLKbWf+wgwvMGkYyD3ehr1/qh4ARqFF0tTlgkepd0rvmndQgAAA=' : 'data:image/webp;base64,UklGRh4BAABXRUJQVlA4IBIBAACQBgCdASoYACcAPu1urVIppiQipWsxMB2JZACxHyTApF71/qlhhMVaN4l6dtSlL/1dDQG60nn3vWfSsI8AAP6141o5byPwX1WmOHTLcNgallrrWgWf7vexpjGH5sjdNa67NvelohDR7yp8DZ068AHYf12HsgHSih+muf0kWbxnM05xq1Sv19htwFlaMrtyqh8WVITOP9jUC0wdLMPq0P4LxKReP5Iizfa8gZ6WZDOBJRD7B95p3JGPcW4XeBGcZhs6EjylR/XRJuZFHWeX7W1Pc1p8YVcHX3a8tWdhJgnOfEdhyExLIHHIzgRmVlqX0IPHEkpq+klZSz4rnvcb5hqywF2YFlBNxqC8MVKuu+mnJgAA';
+        var pos = 'center';
+        document.getElementById('root').innerHTML =
+          '<div style="position:relative;height:100svh;overflow:hidden;background:#cfe3ee url(' + lqip + ') ' + pos + '/cover">' +
+          '<img src="' + src + '" alt="" fetchpriority="high" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:' + pos + '" /></div>';
+      })();
+    </script>
     <script src="/runtime-config.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>

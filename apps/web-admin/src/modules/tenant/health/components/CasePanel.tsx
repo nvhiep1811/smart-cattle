@@ -1,7 +1,8 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
-import React from 'react';
-import { ExternalLink, Loader2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Ban, ExternalLink, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '@/api/http';
 import type { CaseSummary, SimilarCase } from '@/api/tenant/healthCases';
@@ -21,15 +22,98 @@ import {
   clockFor,
   type CaseChoice,
   dayMonth,
+  isCulling,
   lookOf,
   temperatureText,
 } from '../healthLabels';
 import { CasePlanSection } from './CasePlanSection';
 import { CaseCullSection } from './CaseCullSection';
+import { CullGiving } from './CullGiving';
 import { CaseReturnSection } from './CaseReturnSection';
 import { ReportPhotos } from './ReportPhotos';
-import { ReadingsReview } from '@/modules/tenant/approvals/components/ReadingsReview';
+import { ReadingsReview, UrgencyRows } from '@/modules/tenant/approvals/components/ReadingsReview';
+import { TaskInfoRows } from '@/modules/tenant/approvals/components/TaskInfoRows';
+import { useReviewItem, useTaskReadings } from '@/hooks/queries/tenant/useTaskReviews';
+import { SeverityRow } from './SeverityRow';
 import { SimilarCases } from './SimilarCases';
+
+/**
+ * One of the case's readings, the way the review queue shows it: Thông tin (who, given or self-made, started, handed
+ * in, review level, and what they did when urgent), then Số đo with the cow first.
+ */
+const CaseReadings: React.FC<{ taskId: string; today: string; place?: React.ReactNode }> = ({
+  taskId,
+  today,
+  place,
+}) => {
+  const { t } = useLingui();
+  const item = useReviewItem(taskId);
+  const readings = useTaskReadings(taskId).data ?? null;
+  const urgent =
+    !!readings &&
+    !!(readings.choice || readings.separated || readings.recheckOf || readings.recheckTaskId);
+  return (
+    <>
+      {(item || urgent || place) && (
+        <IosSection title={t`Thông tin`}>
+          {item ? (
+            <TaskInfoRows item={item} today={today} readings={readings} place={place} />
+          ) : (
+            <>
+              {place}
+              {readings && <UrgencyRows readings={readings} place={!place} />}
+            </>
+          )}
+        </IosSection>
+      )}
+      <ReadingsReview taskId={taskId} urgencyElsewhere={!!item || urgent || !!place} />
+    </>
+  );
+};
+
+/**
+ * Where a case's cow is now, said for every case alike: what the worker did when the readings came (sent at once,
+ * held, kept apart otherwise, or not apart) and where the cow is kept apart: its isolation barn, the barn it was separated in, or
+ * not apart at all (with the herd, said in amber so the owner sees it).
+ */
+const CasePlaceRows: React.FC<{
+  c: CaseSummary;
+  taskId: string | undefined;
+  goesBack: boolean;
+}> = ({ c, taskId, goesBack }) => {
+  const { t } = useLingui();
+  const choice = useTaskReadings(taskId ?? '').data?.choice ?? null;
+  const apart = c.isolated || c.separatedInPlace;
+  return (
+    <>
+      <IosRow label={t`Tách bò`}>
+        {choice === 'SEND' ? (
+          <span className="text-danger">{t`Đã tách ngay`}</span>
+        ) : choice === 'HOLD' ? (
+          <span className="text-warning">{t`Không gửi`}</span>
+        ) : apart ? (
+          <span className="text-danger">{t`Đã tách`}</span>
+        ) : (
+          <span className="font-normal text-ink-muted">{t`Chưa tách`}</span>
+        )}
+      </IosRow>
+      <IosRow label={t`Vị trí cách ly`}>
+        {goesBack ? (
+          <span className="text-[#0369a1] dark:text-[#7dd3fc]">
+            <Trans>Còn ở</Trans> {c.barnName} <Trans>· chờ về</Trans> {c.homeBarnName ?? t`chuồng`}
+          </span>
+        ) : apart ? (
+          (c.barnName ?? '—')
+        ) : (
+          <span className="text-warning">
+            {t`Chưa cách ly`}
+            {c.barnName && <span className="font-normal text-ink-muted"> · {c.barnName}</span>}
+          </span>
+        )}
+      </IosRow>
+    </>
+  );
+};
 
 const failText = (e: unknown) =>
   e instanceof ApiError && e.status === 409
@@ -73,21 +157,33 @@ export const CasePanel: React.FC<{
   const sub =
     c.status === 'SUSPECTED'
       ? t`Mở ${whenOf(c.openedAt, today)} · ${clock.text.toLowerCase()} để quyết`
-      : c.status === 'CLOSED'
-        ? t`Đóng ${whenOf(c.closedAt, today)}${c.closeNote ? ` · ${c.closeNote}` : ''}`
-        : t`${clock.text} · mở ${whenOf(c.openedAt, today)}`;
+      : isCulling(c)
+        ? t`Quyết tiêu huỷ ${whenOf(c.closedAt, today)}${c.closeNote ? ` · ${c.closeNote}` : ''}`
+        : c.status === 'CLOSED'
+          ? t`Đóng ${whenOf(c.closedAt, today)}${c.closeNote ? ` · ${c.closeNote}` : ''}`
+          : t`${clock.text} · mở ${whenOf(c.openedAt, today)}`;
 
+  const readingIds = detail.data?.readings ?? [];
   const navigate = useNavigate();
+  // Tiêu huỷ goes straight to its giao-việc sheet: the case closes and the culling is handed out together.
+  const [culling, setCulling] = useState<string | null>(null);
   const onDecide = (action: CaseChoice, input: { note: string | null; field: string | null }) =>
     action === 'READINGS'
       ? navigate(`/app/approvals?id=${c.awaitingTaskId}`)
-      : decide.mutate(
-          {
-            id: item.id,
-            body: { action, note: input.note, diagnosis: input.field, expectedVersion: c.version },
-          },
-          { onSuccess: (d) => onDecided(d.summary) },
-        );
+      : action === 'CULL'
+        ? setCulling(input.note ?? '')
+        : decide.mutate(
+            {
+              id: item.id,
+              body: {
+                action,
+                note: input.note,
+                diagnosis: input.field,
+                expectedVersion: c.version,
+              },
+            },
+            { onSuccess: (d) => onDecided(d.summary) },
+          );
 
   return (
     <>
@@ -127,23 +223,32 @@ export const CasePanel: React.FC<{
           }
         />
 
-        {/* The case's readings whole, newest first: what was measured and seen, and the skin set. */}
-        {(detail.data?.readings ?? []).map((id) => (
-          <ReadingsReview key={id} taskId={id} inCase />
+        {/* The case's readings, newest first, read as in the review queue: Thông tin, then Số đo. */}
+        {readingIds.map((id, i) => (
+          <CaseReadings
+            key={id}
+            taskId={id}
+            today={today}
+            // Where the cow is now goes with the newest readings; older ones keep what was done then.
+            place={i === 0 ? <CasePlaceRows c={c} taskId={id} goesBack={goesBack} /> : undefined}
+          />
         ))}
 
-        <IosSection title={t`Thông tin`}>
-          <IosRow label={t`Mức độ`}>
-            <span className={SEVERITY[c.severity ?? '']?.tone}>
-              {SEVERITY[c.severity ?? '']?.label ?? '—'}
-            </span>
-          </IosRow>
+        <IosSection title={t`Ca bệnh`}>
+          <SeverityRow
+            label={t`Mức độ nghiêm trọng`}
+            severity={c.severity}
+            readingIds={readingIds}
+          />
           <IosRow label={t`Nguồn`}>{SOURCE[c.source] ?? c.source}</IosRow>
-          <IosRow label={t`Nhiệt gần nhất`}>{temperatureText(c.lastTemperature) ?? '—'}</IosRow>
-          <IosRow label={t`Báo cáo · điều trị`}>
-            {c.reports} · {c.treatments}
-          </IosRow>
-          {c.isolated ? (
+          {/* The readings above already say the temperature; without any, the case's last one. */}
+          {readingIds.length === 0 && (
+            <IosRow label={t`Nhiệt gần nhất`}>{temperatureText(c.lastTemperature) ?? '—'}</IosRow>
+          )}
+          {c.reports > 0 && <IosRow label={t`Báo cáo`}>{c.reports}</IosRow>}
+          {c.treatments > 0 && <IosRow label={t`Điều trị`}>{c.treatments}</IosRow>}
+          {/* With readings, where the cow is sits in Thông tin above. */}
+          {readingIds.length > 0 ? null : c.isolated ? (
             <IosRow label={t`Vị trí`}>
               {goesBack ? (
                 <span className="text-[#0369a1] dark:text-[#7dd3fc]">
@@ -186,9 +291,7 @@ export const CasePanel: React.FC<{
         </IosSection>
 
         {goesBack && <CaseReturnSection item={c} today={today} />}
-        {c.status === 'CLOSED' && c.outcome === 'CULLED' && (
-          <CaseCullSection item={c} today={today} />
-        )}
+        {c.status === 'CLOSED' && c.outcome === 'CULLED' && <CaseCullSection item={c} />}
 
         <CasePlanSection item={c} today={today} />
 
@@ -277,6 +380,24 @@ export const CasePanel: React.FC<{
           pending={decide.isPending}
           error={decide.isError ? failText(decide.error) : null}
           onDecide={onDecide}
+        />
+      )}
+      {/* Decided as culled but nothing handed out (the hand-out failed): the footer, never the section, gives it. */}
+      {isCulling(c) && !c.cullTaskId && (
+        <footer className="shrink-0 border-t border-line px-4 py-3">
+          <Button type="button" variant="brand" className="w-full" onClick={() => setCulling('')}>
+            <Ban className="h-4 w-4" aria-hidden />
+            {t`Giao tiêu huỷ`}
+          </Button>
+        </footer>
+      )}
+      {culling != null && (
+        <CullGiving
+          item={c}
+          today={today}
+          reason={isCulling(c) ? null : culling}
+          onClose={() => setCulling(null)}
+          onDone={onDecided}
         />
       )}
     </>

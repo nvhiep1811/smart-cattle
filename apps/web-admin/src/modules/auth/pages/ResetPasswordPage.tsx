@@ -1,9 +1,10 @@
 import { useLingui } from '@lingui/react/macro';
 import React, { useState } from 'react';
 import { Check, Eye, EyeOff, KeyRound, LinkIcon } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { resetPassword, takeHashToken } from '@/api/authApi';
 import { ApiError } from '@/api/http';
+import { useAuth } from '@/hooks/useAuth';
 import { LinkPageIcon, LinkPageShell } from '../components/LinkPageShell';
 
 // Opened from the reset email: {PASSWORD_RESET_URL}#token=... (default /reset-password). The token is read once and
@@ -35,12 +36,15 @@ const Rule: React.FC<{ ok: boolean; children: React.ReactNode }> = ({ ok, childr
 
 export const ResetPasswordPage: React.FC = () => {
   const { t } = useLingui();
+  const { isAuthenticated, logout } = useAuth();
+  const navigate = useNavigate();
   const [token] = useState(takeHashToken);
   const [phase, setPhase] = useState<'form' | 'done' | 'invalid'>(token ? 'form' : 'invalid');
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const longEnough = password.length >= MIN;
   const shortEnough = bytes(password) <= MAX_BYTES;
@@ -86,6 +90,13 @@ export const ResetPasswordPage: React.FC = () => {
   }
 
   if (phase === 'done') {
+    const signInChanged = async () => {
+      if (signingOut) return;
+      setSigningOut(true);
+      await logout();
+      navigate('/login', { replace: true });
+    };
+
     return (
       <LinkPageShell>
         <LinkPageIcon>
@@ -95,12 +106,32 @@ export const ResetPasswordPage: React.FC = () => {
         <p className="mb-0 mt-2 text-sm leading-6 text-ink-muted">
           {t`Mọi thiết bị đang đăng nhập đã bị đăng xuất. Đăng nhập lại bằng mật khẩu mới.`}
         </p>
-        <Link
-          to="/login"
-          className="mt-5 flex h-11 items-center justify-center rounded-xl bg-brand text-sm font-bold text-on-brand no-underline hover:bg-brand-hover"
-        >
-          {t`Đăng nhập`}
-        </Link>
+        {isAuthenticated ? (
+          <div className="mt-5 flex flex-col gap-2.5">
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={() => void signInChanged()}
+              className="h-11 cursor-pointer rounded-xl border-0 bg-brand text-sm font-bold text-on-brand hover:enabled:bg-brand-hover disabled:cursor-wait disabled:opacity-60"
+            >
+              {t`Đăng nhập tài khoản vừa đổi`}
+            </button>
+            <Link
+              to="/app"
+              replace
+              className="flex h-11 items-center justify-center rounded-xl border border-line-strong bg-transparent text-sm font-bold text-ink no-underline hover:bg-surface-sunken"
+            >
+              {t`Về tài khoản đang dùng`}
+            </Link>
+          </div>
+        ) : (
+          <Link
+            to="/login"
+            className="mt-5 flex h-11 items-center justify-center rounded-xl bg-brand text-sm font-bold text-on-brand no-underline hover:bg-brand-hover"
+          >
+            {t`Đăng nhập`}
+          </Link>
+        )}
       </LinkPageShell>
     );
   }
@@ -123,6 +154,7 @@ export const ResetPasswordPage: React.FC = () => {
             autoFocus
             autoComplete="new-password"
             value={password}
+            placeholder={t`Nhập mật khẩu mới`}
             onChange={(e) => setPassword(e.target.value)}
             className={`${field} pr-11`}
           />
@@ -148,6 +180,7 @@ export const ResetPasswordPage: React.FC = () => {
           required
           autoComplete="new-password"
           value={repeat}
+          placeholder={t`Nhập lại mật khẩu`}
           onChange={(e) => setRepeat(e.target.value)}
           className={field}
         />

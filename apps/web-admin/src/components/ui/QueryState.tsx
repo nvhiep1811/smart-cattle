@@ -11,7 +11,7 @@ interface QueryStateProps {
   error: unknown;
   isEmpty?: boolean;
   onRetry?: () => void;
-  empty?: { title: string; description?: string; action?: React.ReactNode };
+  empty?: { title: string; description?: string; action?: React.ReactNode; icon?: React.ReactNode };
   /** Skeleton to show while loading; defaults to three grey bars. */
   skeleton?: React.ReactNode;
   children: React.ReactNode;
@@ -65,6 +65,13 @@ export const QueryState: React.FC<QueryStateProps> = ({
     );
   }
   if (isEmpty && empty)
-    return <EmptyState title={empty.title} description={empty.description} action={empty.action} />;
+    return (
+      <EmptyState
+        icon={empty.icon}
+        title={empty.title}
+        description={empty.description}
+        action={empty.action}
+      />
+    );
   return <>{children}</>;
 };
