@@ -2,12 +2,16 @@ package com.smartcattle.core_service.integration.subscription;
 
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 
+import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.subscription.controller.PayOsWebhookController;
+import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -57,6 +61,12 @@ class PayOsWebhookIntegrationTest {
     @Autowired
     private MockMvc mvc;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private UserRepository users;
+
     private final JsonMapper json = new JsonMapper();
 
     @Test
@@ -67,6 +77,52 @@ class PayOsWebhookIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(payload.toString()))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void verifiedWebhookForDispatchedOrderAppliesSettlementImmediately() throws Exception {
+        UUID farmId = UUID.randomUUID();
+        UUID planId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        long orderCode = 880001L;
+        String username = "wh_" + UUID.randomUUID();
+        UUID ownerId = users.saveAndFlush(User.builder()
+                .username(username).email(username + "@example.test").password("unused").build()).getId();
+        jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Webhook test farm')", farmId);
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER')",
+                UUID.randomUUID(), farmId, ownerId);
+        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Pro',50000,'VND',1,'ACTIVE')",
+                planId, "WH_" + planId);
+        EntitlementTestFixtures.configure(jdbc, planId);
+        String policySnapshot = jdbc.queryForObject(
+                "SELECT entitlement_policy::text FROM service_plans WHERE id=?", String.class, planId);
+        String offerJson = """
+                {"id":"%s","code":"WH_%s","name":"Pro","price":50000,"currency":"VND","billingPeriodMonths":1,"defaultPlan":false,"features":[],"limits":{},"version":0}
+                """.formatted(planId, planId);
+        jdbc.update("""
+                INSERT INTO subscription_orders(id,farm_id,actor_id,idempotency_key,plan_id,plan_version,operation,offer,
+                    status,created_at,expires_at,entitlement_policy_snapshot,entitlement_policy_revision,entitlement_policy_origin,
+                    provider_order_code,provider_channel,dispatch_token,dispatched_at,provider_request,provider_link)
+                VALUES (?,?,?,?,?,0,'PURCHASE',?::jsonb,'PENDING',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP + interval '15 minutes',
+                    ?::jsonb,1,'EXPLICIT',?,'payos-test',?,CURRENT_TIMESTAMP,
+                    ?::jsonb,?::jsonb)
+                """, orderId, farmId, ownerId, "wh-key-" + orderId, planId, offerJson, policySnapshot,
+                orderCode, UUID.randomUUID(),
+                "{\"orderCode\":" + orderCode + ",\"amount\":50000}",
+                "{\"orderCode\":" + orderCode + ",\"amount\":50000,\"paymentLinkId\":\"link-eager-1\"}");
+
+        ObjectNode payload = signedPayload(orderCode, 50000L, "VND", "link-eager-1", "ref-eager-1", true, "00");
+        mvc.perform(post("/webhooks/payos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload.toString()))
+                .andExpect(status().isOk());
+
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM subscription_payment_settlements WHERE subscription_order_id=?",
+                String.class, orderId)).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject(
+                "SELECT settlement_applied_at IS NOT NULL FROM subscription_orders WHERE id=?",
+                Boolean.class, orderId)).isTrue();
     }
 
     @Test

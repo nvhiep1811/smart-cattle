@@ -11,11 +11,14 @@ import {
   type SubscriptionOrder,
 } from '@/api/tenant/subscription';
 import { getEntitlements, type Entitlements } from '@/api/tenant/workers';
+import { isOpenOrder } from '@/modules/tenant/billing/billingModel';
 
 // Billing reads name the farm in the path, so they live outside the ['tenant'] keys that a farm switch drops.
 export const billingKeys = {
   all: ['billing'] as const,
   farm: (farmId: string) => ['billing', 'farm', farmId] as const,
+  checkout: (orderId: string) => ['billing', 'checkout', orderId] as const,
+  order: (farmId: string, orderId: string) => ['billing', 'order', farmId, orderId] as const,
   account: ['billing', 'account'] as const,
   plans: ['service-plans'] as const,
 };
@@ -47,10 +50,8 @@ const loadFarmBilling = async (farmId: string): Promise<FarmBilling> => {
     active: settled(active),
     entitlements: entitlements.value,
     lifecycle: settled(lifecycle),
-    // Still waiting: not expired locally and not confirmed ended unpaid by PayOS (cancelled or expired link).
-    openOrders: (settled(orders)?.items ?? []).filter(
-      (o) => o.status !== 'EXPIRED' && !o.checkoutResolvedAt,
-    ),
+    // Still waiting: not expired locally, not ended unpaid by PayOS, and not already settled.
+    openOrders: (settled(orders)?.items ?? []).filter(isOpenOrder),
   };
 };
 
@@ -90,6 +91,8 @@ export const useRefreshBilling = () => {
     (farmId?: string) =>
       Promise.all([
         client.invalidateQueries({ queryKey: farmId ? billingKeys.farm(farmId) : billingKeys.all }),
+        client.invalidateQueries({ queryKey: ['billing', 'checkout'] }),
+        client.invalidateQueries({ queryKey: ['billing', 'order'] }),
         client.invalidateQueries({ queryKey: billingKeys.account }),
         client.invalidateQueries({ queryKey: ['tenant', 'subscription'] }),
       ]),

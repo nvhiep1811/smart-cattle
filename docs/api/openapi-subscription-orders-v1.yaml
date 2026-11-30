@@ -239,6 +239,14 @@ components:
           type: [string, 'null']
           format: date-time
           description: Set once PayOS confirmed the link ended unpaid (cancelled, expired or failed); the order no longer blocks a new one.
+        settlementAppliedAt:
+          type: [string, 'null']
+          format: date-time
+          description: Set once verified payment settlement has been applied to the farm subscription and entitlements.
+        settlementStatus:
+          type: [string, 'null']
+          enum: [VERIFIED_PENDING_APPLY, RETRYABLE, APPLIED, REQUIRES_RECONCILIATION, null]
+          description: Current verified payment settlement state recorded in the local ledger (populated from webhook or reconciliation).
         operation: {type: string, enum: [PURCHASE, RENEW, CHANGE, UPGRADE]}
         offer:
           type: object
@@ -290,3 +298,9 @@ components:
         providerStatus:
           type: [string, 'null']
           enum: [PENDING, PROCESSING, UNDERPAID, PAID, CANCELLED, EXPIRED, FAILED, null]
+        settlementStatus:
+          type: [string, 'null']
+          enum: [VERIFIED_PENDING_APPLY, RETRYABLE, APPLIED, REQUIRES_RECONCILIATION, null]
+        settlementAppliedAt:
+          type: [string, 'null']
+          format: date-time

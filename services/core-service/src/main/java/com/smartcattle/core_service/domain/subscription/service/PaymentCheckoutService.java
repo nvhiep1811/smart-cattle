@@ -11,9 +11,11 @@ import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.
 import com.smartcattle.core_service.domain.subscription.dto.SubscriptionOrderDto;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PaymentCheckoutService {
@@ -21,17 +23,20 @@ public class PaymentCheckoutService {
     private final ObjectProvider<PaymentReconciliationCoordinator> reconcilers;
     private final PaymentDispatchService ledger;
     private final SubscriptionOrderService orders;
+    private final PaymentSettlementService settlements;
 
     public PaymentCheckoutDto checkout(UUID farmId, UUID orderId) {
         PaymentDispatchCoordinator coordinator = dispatchers.getIfAvailable();
         if (coordinator == null) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "payOS is not enabled");
-        return map(coordinator.dispatch(farmId, orderId));
+        return map(farmId, coordinator.dispatch(farmId, orderId));
     }
 
     public PaymentCheckoutDto reconcile(UUID farmId, UUID orderId) {
         PaymentReconciliationCoordinator coordinator = reconcilers.getIfAvailable();
         if (coordinator == null) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "payOS is not enabled");
-        return map(coordinator.reconcile(farmId, orderId));
+        Ticket ticket = coordinator.reconcile(farmId, orderId);
+        tryApplyPending(farmId, orderId);
+        return map(farmId, ticket);
     }
 
     /**
@@ -40,19 +45,35 @@ public class PaymentCheckoutService {
      */
     public SubscriptionOrderDto cancel(UUID farmId, UUID orderId) {
         PaymentReconciliationCoordinator coordinator = reconcilers.getIfAvailable();
-        if (coordinator != null) coordinator.cancel(farmId, orderId);
-        else if (ledger.beginCancellation(farmId, orderId) != null) {
+        if (coordinator != null) {
+            Ticket ticket = coordinator.cancel(farmId, orderId);
+            if (ticket != null) tryApplyPending(farmId, orderId);
+        } else if (ledger.beginCancellation(farmId, orderId) != null) {
             throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "payOS is not enabled");
         }
         return orders.get(farmId, orderId);
     }
 
-    private PaymentCheckoutDto map(Ticket ticket) {
+    private void tryApplyPending(UUID farmId, UUID orderId) {
+        settlements.findPendingEventId(farmId, orderId).ifPresent(eventId -> {
+            try {
+                settlements.apply(eventId);
+            } catch (RuntimeException failure) {
+                // Settlement stays durably queued for PaymentSettlementWorker retry.
+                log.warn("Immediate payment settlement apply deferred for order {} ({})",
+                        orderId, failure.getClass().getSimpleName());
+            }
+        });
+    }
+
+    private PaymentCheckoutDto map(UUID farmId, Ticket ticket) {
         CreateLink request = ticket.request();
         PaymentLink link = ticket.link();
         Observation observation = ticket.observation();
+        SubscriptionOrderDto order = orders.get(farmId, ticket.orderId());
         return new PaymentCheckoutDto(ticket.orderId(), request == null ? 0 : request.amount(), "VND", ticket.status(),
                 request == null ? null : request.expiresAt(), link == null ? null : link.checkoutUrl(),
-                link == null ? null : link.qrCode(), observation == null ? null : observation.status());
+                link == null ? null : link.qrCode(), observation == null ? null : observation.status(),
+                order.settlementStatus(), order.settlementAppliedAt());
     }
 }

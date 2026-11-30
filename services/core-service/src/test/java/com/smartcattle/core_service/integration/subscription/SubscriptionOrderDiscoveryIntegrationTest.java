@@ -6,6 +6,8 @@ import com.smartcattle.core_service.domain.subscription.gateway.PaymentGatewayRe
 import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchCoordinator;
 import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchService;
 import com.smartcattle.core_service.domain.subscription.service.PaymentReconciliationCoordinator;
+import com.smartcattle.core_service.domain.subscription.service.PaymentSettlementService;
+import com.smartcattle.core_service.integration.payment.PayOsPaymentEvidence;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.farm.MultiFarmTestFixture;
 import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
@@ -43,6 +45,7 @@ class SubscriptionOrderDiscoveryIntegrationTest extends MultiFarmTestFixture {
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     @Autowired EntityManager entities;
     @Autowired ProviderFixture provider;
+    @Autowired PaymentSettlementService settlements;
 
     @TestConfiguration(proxyBeanMethods = false)
     static class ProviderFixture {
@@ -84,7 +87,9 @@ class SubscriptionOrderDiscoveryIntegrationTest extends MultiFarmTestFixture {
         assertThat(found.path("status").asString()).isEqualTo("PENDING");
         assertThat(found.propertyNames()).containsExactlyInAnyOrder("id", "farmId", "planVersion", "operation",
                 "offer", "basisSubscriptionId", "basisExpiresAt", "status", "createdAt", "expiresAt",
-                "policyState", "policySnapshot", "checkoutResolvedAt");
+                "policyState", "policySnapshot", "checkoutResolvedAt", "settlementAppliedAt", "settlementStatus");
+        assertThat(found.path("settlementStatus").isNull()).isTrue();
+        assertThat(found.path("settlementAppliedAt").isNull()).isTrue();
         assertThat(page.toString()).doesNotContain("private-link-id", "private-qr", "providerRequest",
                 "providerObservation", "dispatchToken", "idempotencyKey", "actorId", "checkoutUrl");
         assertThat(jdbc.queryForMap("SELECT * FROM subscription_orders WHERE id=?", id)).isEqualTo(before);
@@ -100,6 +105,41 @@ class SubscriptionOrderDiscoveryIntegrationTest extends MultiFarmTestFixture {
         assertThat(provider.lookups.get()).isEqualTo(lookups + 1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_orders WHERE farm_id=?",
                 Integer.class, owner.farm())).isEqualTo(1);
+    }
+
+    @Test void reflectsVerifiedAndAppliedSettlementInOrderAndCheckoutReadsWithoutProviderLookup() throws Exception {
+        Actor owner = actor("FARM_OWNER");
+        UUID id = prepare(owner);
+        command(owner, id, "checkout").andExpect(status().isOk());
+        long orderCode = jdbc.queryForObject("SELECT provider_order_code FROM subscription_orders WHERE id=?",
+                Long.class, id);
+        int lookupsBefore = provider.lookups.get();
+
+        var accepted = settlements.accept("discovery-test",
+                PayOsPaymentEvidence.recovered(new Observation(orderCode, 10000L, "private-link-id",
+                        "PAID", 10000L, 0L, "bank-ref-discovery-1")));
+        assertThat(accepted.state()).isEqualTo("VERIFIED");
+
+        JsonNode pendingApplyOrder = data(mvc.perform(get(route(owner) + "/" + id).header("Authorization", owner.bearer()))
+                .andExpect(status().isOk()));
+        assertThat(pendingApplyOrder.path("settlementStatus").asString()).isEqualTo("VERIFIED_PENDING_APPLY");
+        assertThat(pendingApplyOrder.path("settlementAppliedAt").isNull()).isTrue();
+
+        JsonNode pendingApplyCheckout = data(command(owner, id, "checkout").andExpect(status().isOk()));
+        assertThat(pendingApplyCheckout.path("settlementStatus").asString()).isEqualTo("VERIFIED_PENDING_APPLY");
+        assertThat(pendingApplyCheckout.path("settlementAppliedAt").isNull()).isTrue();
+
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+
+        JsonNode appliedOrder = data(mvc.perform(get(route(owner) + "/" + id).header("Authorization", owner.bearer()))
+                .andExpect(status().isOk()));
+        assertThat(appliedOrder.path("settlementStatus").asString()).isEqualTo("APPLIED");
+        assertThat(appliedOrder.path("settlementAppliedAt").isNull()).isFalse();
+
+        JsonNode appliedCheckout = data(command(owner, id, "checkout").andExpect(status().isOk()));
+        assertThat(appliedCheckout.path("settlementStatus").asString()).isEqualTo("APPLIED");
+        assertThat(appliedCheckout.path("settlementAppliedAt").isNull()).isFalse();
+        assertThat(provider.lookups.get()).isEqualTo(lookupsBefore);
     }
 
     @Test void paginatesAllHistoryWithStableTiesAndMapsExpiryWithoutWriting() throws Exception {

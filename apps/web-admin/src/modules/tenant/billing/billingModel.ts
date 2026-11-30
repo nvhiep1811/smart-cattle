@@ -75,9 +75,26 @@ export const priceText = (
 export const daysLeft = (iso: string | null | undefined, now: number) =>
   iso ? Math.ceil((new Date(iso).getTime() - now) / DAY_MS) : null;
 
-/** Still waiting: not expired locally and not confirmed ended unpaid by PayOS. */
+/** Payment settlement has been applied to the farm subscription and entitlements. */
+export const isOrderSettled = (
+  o: Pick<SubscriptionOrder, 'settlementAppliedAt' | 'settlementStatus'> | null | undefined,
+) => Boolean(o?.settlementAppliedAt || o?.settlementStatus === 'APPLIED');
+
+/** Verified payment evidence exists in the local ledger (either applying or already applied). */
+export const isOrderPaymentReceived = (
+  o: Pick<SubscriptionOrder, 'settlementAppliedAt' | 'settlementStatus'> | null | undefined,
+) =>
+  isOrderSettled(o) ||
+  o?.settlementStatus === 'VERIFIED_PENDING_APPLY' ||
+  o?.settlementStatus === 'RETRYABLE';
+
+/** Still waiting: not expired locally, not ended unpaid by PayOS, and not settled/applied. */
 export const isOpenOrder = (o: SubscriptionOrder) =>
-  o.status !== 'EXPIRED' && !o.checkoutResolvedAt;
+  o.status !== 'EXPIRED' &&
+  o.status !== 'CREDIT_APPLIED' &&
+  o.status !== 'PAYMENT_RESOLVED' &&
+  !o.checkoutResolvedAt &&
+  !isOrderSettled(o);
 
 /** Cattle, workers, agent and vision against the plan in force. */
 export const metersOf = (b: FarmBilling | undefined, plan?: Pick<ServicePlan, 'policy'>) => {

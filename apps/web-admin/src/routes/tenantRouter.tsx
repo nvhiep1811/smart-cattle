@@ -10,6 +10,7 @@ import { MarketingLayout } from '../layouts/MarketingLayout';
 // Route Guards
 import { ProtectedRoute } from './ProtectedRoute';
 import { GuestRoute } from './GuestRoute';
+import { RedirectPreservingSearch } from './RedirectPreservingSearch';
 import { TenantIndex } from './TenantIndex';
 
 // Everything past the landing page is its own chunk, fetched when first opened (and warmed while the visitor
@@ -76,6 +77,11 @@ const lazyPage = {
   SubscriptionPage: lazy(() =>
     import('../modules/tenant/billing/pages/SubscriptionPage').then((m) => ({
       default: m.SubscriptionPage,
+    })),
+  ),
+  PayOsCallbackPage: lazy(() =>
+    import('../modules/tenant/billing/pages/PayOsCallbackPage').then((m) => ({
+      default: m.PayOsCallbackPage,
     })),
   ),
   CattleListPage: lazy(() =>
@@ -162,6 +168,18 @@ export const createTenantRouter = (surface: 'tenant' | 'combined' = 'combined') 
     { path: '/terms', element: quiet(<lazyPage.LegalPage kind="terms" />) },
     { path: '/privacy', element: quiet(<lazyPage.LegalPage kind="privacy" />) },
 
+    // Backward-compatible PayOS return/cancel aliases (matches older .env / .env.prod.example paths).
+    { path: '/billing/return', element: <RedirectPreservingSearch to="/app/billing/return" /> },
+    { path: '/billing/cancel', element: <RedirectPreservingSearch to="/app/billing/cancel" /> },
+    {
+      path: '/owner/billing/payos/return',
+      element: <RedirectPreservingSearch to="/app/billing/return" />,
+    },
+    {
+      path: '/owner/billing/payos/cancel',
+      element: <RedirectPreservingSearch to="/app/billing/cancel" />,
+    },
+
     // 3. TENANT / FARM WORKSPACE (Chủ trại & Quản lý)
     {
       path: '/app',
@@ -202,6 +220,14 @@ export const createTenantRouter = (surface: 'tenant' | 'combined' = 'combined') 
         {
           path: 'billing',
           element: page(<lazyPage.SubscriptionPage />),
+        },
+        {
+          path: 'billing/return',
+          element: page(<lazyPage.PayOsCallbackPage mode="return" />),
+        },
+        {
+          path: 'billing/cancel',
+          element: page(<lazyPage.PayOsCallbackPage mode="cancel" />),
         },
         {
           path: 'settings',

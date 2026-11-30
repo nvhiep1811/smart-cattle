@@ -23,6 +23,11 @@ const PUBLIC: Record<string, MessageDescriptor> = {
   '/privacy': msg`Chính sách bảo mật`,
 };
 
+const TENANT_EXACT: Record<string, MessageDescriptor> = {
+  '/app/billing/return': msg`Xác nhận thanh toán`,
+  '/app/billing/cancel': msg`Huỷ thanh toán`,
+};
+
 const tenantItems = tenantNav.flatMap((group) => group.items);
 
 const longestMatch = <T>(path: string, items: T[], to: (item: T) => string) =>
@@ -45,7 +50,7 @@ export const titleFor = (path: string, surface: AppSurface): string => {
     return `${BRAND} · ${i18n._(msg`Quản lý trại bò thịt`)}`;
   }
   if (clean === '/') return `${BRAND} · ${i18n._(msg`Quản lý trại bò thịt`)}`;
-  const fixed = PUBLIC[clean];
+  const fixed = PUBLIC[clean] ?? TENANT_EXACT[clean];
   if (fixed) return `${i18n._(fixed)} · ${BRAND}`;
   const item = longestMatch(clean, tenantItems, (i) => i.to);
   return item ? `${i18n._(item.label)} · ${BRAND}` : BRAND;

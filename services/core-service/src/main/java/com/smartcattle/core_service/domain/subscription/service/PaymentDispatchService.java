@@ -14,6 +14,7 @@ import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionO
 import com.smartcattle.core_service.domain.subscription.upgrade.UpgradeCheckoutService;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.Ticket;
 import java.net.URI;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Set;
@@ -55,7 +56,9 @@ public class PaymentDispatchService {
         catch (ArithmeticException invalid) { throw new AppException(ErrorCode.INVALID_INPUT); }
         if (amount <= 0 || amount > 9007199254740991L || !"VND".equals(current.offer().currency())
                 || current.expiresAt().getEpochSecond() > Integer.MAX_VALUE) throw new AppException(ErrorCode.INVALID_INPUT);
-        var request = new CreateLink(dispatches.nextCode(), amount, "SMARTCATT", cancelUrl, returnUrl, current.expiresAt());
+        long orderCode = dispatches.nextCode();
+        String description = formatDescription(current.operation(), current.offer().name(), orderCode);
+        var request = new CreateLink(orderCode, amount, description, cancelUrl, returnUrl, current.expiresAt());
         UUID token = UUID.randomUUID();
         dispatches.begin(farm, order, token, channel, request);
         return new Ticket(farm, order, token, channel, true, "CREATING", request, null, null);
@@ -165,6 +168,39 @@ public class PaymentDispatchService {
     private boolean callback(URI uri) {
         return uri != null && "https".equals(uri.getScheme()) && uri.getHost() != null
                 && uri.getUserInfo() == null && uri.getFragment() == null && (uri.getPort() == -1 || uri.getPort() == 443);
+    }
+
+    /** Builds a clean, never-truncated ASCII bank transfer description within PayOS's 25-char limit. */
+    static String formatDescription(Operation operation, String planName, long orderCode) {
+        final int maxLen = 25;
+        String code = Long.toString(orderCode);
+        String planToken = asciiToken(planName);
+        String preferred = switch (operation) {
+            case PURCHASE -> {
+                String withPlan = planToken.isEmpty()
+                        ? "SmartCattle Goi " + code
+                        : "SmartCattle Goi " + planToken + " " + code;
+                yield withPlan.length() <= maxLen ? withPlan : "SmartCattle Goi " + code;
+            }
+            case RENEW -> "SmartCattle Gia han " + code;
+            case CHANGE -> "SmartCattle Doi goi " + code;
+            case UPGRADE -> "SmartCattle Nang cap " + code;
+        };
+        if (preferred.length() <= maxLen) return preferred;
+        String compact = "SmartCattle " + code;
+        return compact.length() <= maxLen ? compact : "SmartCattle";
+    }
+
+    private static String asciiToken(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        String normalized = Normalizer.normalize(raw, Normalizer.Form.NFD)
+                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+                .replace('đ', 'd')
+                .replace('Đ', 'D')
+                .replaceAll("[^A-Za-z0-9 ]+", " ")
+                .trim()
+                .replaceAll("\\s+", " ");
+        return normalized;
     }
 
     private void validateObservation(Ticket stored, Observation observation) {

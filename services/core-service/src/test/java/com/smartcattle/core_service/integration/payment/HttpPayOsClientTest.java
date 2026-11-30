@@ -181,6 +181,10 @@ class HttpPayOsClientTest {
                     valid.cancelUrl(), valid.returnUrl(), valid.expiresAt())))
                     .isInstanceOfSatisfying(PayOsClientException.class,
                             error -> assertThat(error.reason()).isEqualTo(PayOsClientException.Reason.INVALID_INPUT));
+            assertThatThrownBy(() -> client.create(new PayOsClient.CreateLink(123, 10000, "SmartCattle Description 26",
+                    valid.cancelUrl(), valid.returnUrl(), valid.expiresAt())))
+                    .isInstanceOfSatisfying(PayOsClientException.class,
+                            error -> assertThat(error.reason()).isEqualTo(PayOsClientException.Reason.INVALID_INPUT));
             assertThat(calls.get()).isZero();
         }
     }
