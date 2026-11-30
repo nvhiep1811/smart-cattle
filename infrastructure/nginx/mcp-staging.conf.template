@@ -1,0 +1,53 @@
+upstream staging_mcp_core {
+    zone staging_mcp_core 64k;
+    server smartcattle-core:8443 resolve;
+}
+
+server {
+    listen 443 ssl;
+    server_name ${MCP_STAGING_HOST};
+    ssl_certificate /run/mcp-staging/gateway-chain.pem;
+    ssl_certificate_key /run/mcp-staging/gateway-key.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_tickets off;
+    if ($host != ${MCP_STAGING_HOST}) { return 404; }
+
+    # Session cookies and OAuth query parameters must not become ingress logs.
+    access_log off;
+    error_log /dev/null crit;
+    add_header Strict-Transport-Security 'max-age=31536000' always;
+    add_header Cache-Control 'no-store' always;
+    client_max_body_size 16k;
+    client_body_timeout 10s;
+    limit_req zone=api_ip_limit burst=20 nodelay;
+    proxy_http_version 1.1;
+    proxy_set_header Connection close;
+    proxy_set_header Host $host;
+    proxy_set_header Forwarded '';
+    proxy_set_header X-Forwarded-Proto '';
+    proxy_set_header X-Forwarded-Host '';
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_ssl_server_name on;
+    proxy_ssl_name smartcattle-core;
+    proxy_ssl_trusted_certificate /run/mcp-staging/upstream-ca.pem;
+    proxy_ssl_verify on;
+    proxy_ssl_verify_depth 3;
+    proxy_ssl_protocols TLSv1.2 TLSv1.3;
+    proxy_connect_timeout 3s;
+    proxy_read_timeout 20s;
+    proxy_buffering off;
+    proxy_cache off;
+
+    location = /api/v1/mcp { client_max_body_size 64k; proxy_pass https://staging_mcp_core; }
+    location ~ ^/api/v1/(mcp/(login|logout|consent|connections(/[0-9a-f-]+/revoke)?)|oauth2/(authorize|token|revoke|jwks)|\.well-known/(oauth-authorization-server|oauth-protected-resource))$ {
+        proxy_pass https://staging_mcp_core;
+    }
+    location = /.well-known/oauth-authorization-server/api/v1 {
+        proxy_pass https://staging_mcp_core/api/v1/.well-known/oauth-authorization-server;
+    }
+    location = /.well-known/oauth-protected-resource/api/v1/mcp {
+        proxy_pass https://staging_mcp_core/api/v1/.well-known/oauth-protected-resource;
+    }
+    location / { return 404; }
+}

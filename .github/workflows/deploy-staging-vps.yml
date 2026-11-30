@@ -15,6 +15,9 @@ on:
       rollback_drill:
         type: boolean
         default: false
+      mcp_staging:
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -62,9 +65,11 @@ jobs:
           GHCR_OWNER: ${{ github.repository_owner }}
           ROLLBACK_DRILL: ${{ inputs.rollback_drill }}
           CANDIDATE_RELEASE: ${{ inputs.candidate_release }}
+          MCP_STAGING: ${{ inputs.mcp_staging }}
         run: |
           : "${STAGING_SSH_KNOWN_HOSTS:?Missing staging host key}"
           : "${STAGING_SSH_PRIVATE_KEY:?Missing staging SSH key}"
+          [[ "$MCP_STAGING" == false || ( "$CANDIDATE_RELEASE" == true && "$ROLLBACK_DRILL" == false ) ]]
           python3 -c 'import ipaddress,sys; sys.exit(ipaddress.IPv4Address(sys.argv[1]) not in ipaddress.IPv4Network("100.64.0.0/10"))' "$STAGING_TAILSCALE_IP"
           [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ && "$GHCR_USER" =~ ^[A-Za-z0-9_-]+$ &&
              "$GHCR_OWNER" =~ ^[A-Za-z0-9-]+$ && "$STAGING_VPS_HOSTNAME" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]]
@@ -93,6 +98,7 @@ jobs:
           rm -f -- "$incoming/ghcr-token"
           export DEPLOY_DIR="$base" RELEASE_TAG="$2" IMAGE_NAMESPACE="$3"
           export RELEASE_TARGET=staging RELEASE_BUNDLE="$incoming/release"
+          export MCP_STAGING="$7"
           if [[ "$5" == true ]]; then
             [[ "$4" == false ]]
             RELEASE_TARGET=staging-candidate
@@ -183,8 +189,8 @@ jobs:
           echo "Verified staging readiness and all three running image digests for $RELEASE_TAG."
           REMOTE
           )"
-          printf -v command 'bash -c %q -- %q %q %q %q %q %q' \
-            "$remote_script" "$GHCR_USER" "$GITHUB_SHA" "${GHCR_OWNER,,}" "$ROLLBACK_DRILL" "$CANDIDATE_RELEASE" "$STAGING_VPS_HOSTNAME"
+          printf -v command 'bash -c %q -- %q %q %q %q %q %q %q' \
+            "$remote_script" "$GHCR_USER" "$GITHUB_SHA" "${GHCR_OWNER,,}" "$ROLLBACK_DRILL" "$CANDIDATE_RELEASE" "$STAGING_VPS_HOSTNAME" "$MCP_STAGING"
           tar -C "$ssh_dir/payload" -czf - . |
             ssh -T -i "$ssh_dir/key" \
               -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \

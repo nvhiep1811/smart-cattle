@@ -1,0 +1,13 @@
+# JSON rendering controls only; this Compose project is never started.
+services:
+  bind-control:
+    image: scratch
+    volumes:
+      - type: bind
+        source: ./fixture-host-path
+        target: /disabled
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./fixture-host-path
+        target: /enabled
+        bind: {create_host_path: true}

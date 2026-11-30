@@ -1,0 +1,55 @@
+# Explicit staging-only override selected by deploy_vps.sh, never an automatic override.
+services:
+  core-service:
+    environment:
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/run/mcp-staging/operator.yaml
+      SPRING_APPLICATION_JSON: >-
+        {"app":{"mcp":{"enabled":true,"tls":{"enabled":true,"port":8443,
+        "key-store-file":"/run/mcp-staging/upstream.p12"},"session":{"enabled":false},
+        "ui":{"enabled":false,"url-navigation-enabled":false},
+        "proposals":{"write-enabled":false,"approval-enabled":false},
+        "oauth":{"issuer":"https://${MCP_STAGING_HOST:?Staging MCP hostname is required}/api/v1",
+        "resource":"https://${MCP_STAGING_HOST:?Staging MCP hostname is required}/api/v1/mcp",
+        "signing-key-file":"/run/mcp-staging/signing.pem","advertise-offline-access-in-resource-metadata":false}}}}
+      MCP_TLS_KEY_STORE_PASSWORD: ${MCP_TLS_KEY_STORE_PASSWORD:?Staging MCP keystore password is required}
+    volumes:
+      - type: bind
+        source: ${MCP_STAGING_DIR:?Staging MCP material directory is required}/operator.yaml
+        target: /run/mcp-staging/operator.yaml
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${MCP_STAGING_DIR:?Staging MCP material directory is required}/signing.pem
+        target: /run/mcp-staging/signing.pem
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${MCP_STAGING_DIR:?Staging MCP material directory is required}/upstream.p12
+        target: /run/mcp-staging/upstream.p12
+        read_only: true
+        bind: {create_host_path: false}
+  gateway:
+    environment:
+      MCP_STAGING_HOST: ${MCP_STAGING_HOST:?Staging MCP hostname is required}
+      NGINX_ENVSUBST_FILTER: '^MCP_STAGING_HOST$'
+    volumes:
+      - type: bind
+        source: ../nginx/mcp-staging.conf.template
+        target: /etc/nginx/templates/smartcattle-mcp-staging.conf.template
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${MCP_STAGING_DIR:?Staging MCP material directory is required}/gateway-chain.pem
+        target: /run/mcp-staging/gateway-chain.pem
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${MCP_STAGING_DIR:?Staging MCP material directory is required}/gateway-key.pem
+        target: /run/mcp-staging/gateway-key.pem
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${MCP_STAGING_DIR:?Staging MCP material directory is required}/upstream-ca.pem
+        target: /run/mcp-staging/upstream-ca.pem
+        read_only: true
+        bind: {create_host_path: false}

@@ -111,6 +111,7 @@ class GatewaySmoke(unittest.TestCase):
     config = None
     core_config = Path(__file__).parent / "fixtures/core.conf"
     gateway_mounts = ()
+    gateway_environment = ()
     core_mounts = ()
     extra_ports = ()
     main_tls = False
@@ -138,6 +139,8 @@ class GatewaySmoke(unittest.TestCase):
             optional = []
             for source, target in cls.gateway_mounts:
                 optional += ["--mount", f"type=bind,source={source},target={target},readonly"]
+            for value in cls.gateway_environment:
+                optional += ["--env", value]
             for port in cls.extra_ports:
                 optional += ["-p", f"127.0.0.1::{port}"]
             result = docker("run", "-d", "--pull=never", "--name", cls.gateway,

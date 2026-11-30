@@ -9,6 +9,10 @@ on:
         type: choice
         default: stage
         options: [stage, promote, rollback]
+      mcp_staging:
+        description: Stage with MCP read-only and require HTTPS discovery checks (stage only)
+        type: boolean
+        default: false
       staging_run_id:
         description: Successful staging run ID (promote only)
         required: false
@@ -50,6 +54,7 @@ jobs:
         env:
           INPUT_TAG: ${{ inputs.release_tag }}
           OPERATION: ${{ inputs.operation }}
+          MCP_STAGING: ${{ inputs.mcp_staging }}
           STAGING_RUN_ID: ${{ inputs.staging_run_id }}
           GIT_SHA: ${{ github.sha }}
           REPO_OWNER: ${{ github.repository_owner }}
@@ -57,6 +62,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           namespace="$(printf '%s' "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')"
+          [[ "$OPERATION" == stage || "$MCP_STAGING" == false ]] || { echo "MCP staging can only be requested with stage" >&2; exit 1; }
           case "$OPERATION" in
             stage)
               [[ -z "$INPUT_TAG" && -z "$STAGING_RUN_ID" ]] || { echo "Stage does not take extra inputs" >&2; exit 1; }
@@ -172,6 +178,10 @@ jobs:
         run: |
           mkdir -p release-bundle/infrastructure/docker
           cp infrastructure/docker/docker-compose.prod{,.images}.yml release-bundle/infrastructure/docker/
+          mkdir -p release-bundle/infrastructure/nginx release-bundle/tools/ci
+          cp infrastructure/docker/docker-compose.prod.mcp.yml release-bundle/infrastructure/docker/
+          cp infrastructure/nginx/mcp-staging.conf.template release-bundle/infrastructure/nginx/
+          cp tools/ci/mcp_ingress_probe.py release-bundle/tools/ci/
           cp -R infrastructure/clamav infrastructure/postgres release-bundle/infrastructure/
           printf 'GATEWAY_IMAGE_TAG=%s\n' "$RELEASE_TAG" > release-bundle/release.env
           publish_tag="$RELEASE_TAG-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -211,6 +221,7 @@ jobs:
     with:
       artifact_id: ${{ needs.build-and-publish.outputs.artifact_id }}
       candidate_release: true
+      mcp_staging: ${{ inputs.mcp_staging }}
 
   deploy-production:
     name: Deploy to VPS (Production)
@@ -331,7 +342,7 @@ jobs:
           trap "rm -rf -- \"$staging\"" EXIT
           tar -xzf - -C "$staging"
           if [[ "$2" == true ]]; then export RELEASE_BUNDLE="$staging/release"; fi
-          DEPLOY_DIR="$deploy_dir" RELEASE_TAG="$3" IMAGE_NAMESPACE="$4" PRODUCTION_API_URL="$5" PRODUCTION_URL="$6" bash "$staging/deploy_vps.sh"
+          DEPLOY_DIR="$deploy_dir" RELEASE_TAG="$3" IMAGE_NAMESPACE="$4" PRODUCTION_API_URL="$5" PRODUCTION_URL="$6" MCP_STAGING=false bash "$staging/deploy_vps.sh"
           REMOTE_SCRIPT
           )"
           tar -C deploy-payload -czf - . | ssh "${SSH_OPTS[@]}" "$REMOTE" \

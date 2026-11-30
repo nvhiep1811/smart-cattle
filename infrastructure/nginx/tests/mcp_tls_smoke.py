@@ -20,6 +20,7 @@ class McpTlsGateway(GatewaySmoke):
     config = ROOT / "infrastructure/nginx/nginx.conf"
     extra_ports = (443,)
     temporary = None
+    staging_host = None
 
     @classmethod
     def setUpClass(cls):
@@ -38,7 +39,8 @@ class McpTlsGateway(GatewaySmoke):
         started = False
         try:
             subprocess.run([executable, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256", "-days", "1",
-                            "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1,DNS:127.0.0.1,DNS:localhost",
+                            "-subj", "/CN=127.0.0.1", "-addext",
+                            "subjectAltName=IP:127.0.0.1,DNS:127.0.0.1,DNS:localhost,DNS:smartcattle-core",
                             "-keyout", str(key), "-out", str(certificate)], check=True, timeout=20,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             # The frontend client checks IP SAN; Nginx's proxy_ssl_name uses OpenSSL hostname matching.
@@ -52,6 +54,14 @@ class McpTlsGateway(GatewaySmoke):
             cls.core_mounts = ((certificate, "/run/mcp-certs/cert.pem"), (key, "/run/mcp-certs/key.pem"))
             cls.gateway_mounts = cls.core_mounts + ((certificate, "/run/mcp-certs/upstream-ca.pem"),
                 (ROOT / "infrastructure/nginx/mcp-tls-server.conf.example", "/etc/nginx/mcp-enabled/server.conf"))
+            if cls.staging_host:
+                cls.gateway_mounts = (
+                    (certificate, "/run/gateway-certs/fullchain.pem"), (key, "/run/gateway-certs/privkey.pem"),
+                    (certificate, "/run/mcp-staging/gateway-chain.pem"), (key, "/run/mcp-staging/gateway-key.pem"),
+                    (certificate, "/run/mcp-staging/upstream-ca.pem"),
+                    (ROOT / "infrastructure/nginx/mcp-staging.conf.template",
+                     "/etc/nginx/templates/smartcattle-mcp-staging.conf.template"),
+                )
             super().setUpClass()
             started = True
             state = json.loads(docker("inspect", cls.gateway).stdout)[0]
@@ -122,6 +132,30 @@ class McpTlsGateway(GatewaySmoke):
                      "/api/v1/approvals/delegated/00000000-0000-0000-0000-000000000001/approve"):
             with self.subTest(path=path):
                 self.assertEqual(self.request_tls(path, "POST", **{"Content-Length": "8193"})[0], 413)
+
+
+class StagingMcpTlsGateway(unittest.TestCase):
+    def test_staging_route_uses_production_gateway_template_and_verified_core_tls(self):
+        class Fixture(McpTlsGateway):
+            config = ROOT / "infrastructure/nginx/nginx.prod.conf"
+            staging_host = "mcp-staging.example.test"
+            gateway_environment = (f"MCP_STAGING_HOST={staging_host}", "NGINX_ENVSUBST_FILTER=^MCP_STAGING_HOST$")
+
+        Fixture.setUpClass()
+        self.addCleanup(Fixture.tearDownClass)
+        for path, upstream in (
+            ("/.well-known/oauth-authorization-server/api/v1", "/api/v1/.well-known/oauth-authorization-server"),
+            ("/.well-known/oauth-protected-resource/api/v1/mcp", "/api/v1/.well-known/oauth-protected-resource"),
+            ("/api/v1/mcp", "/api/v1/mcp"), ("/api/v1/mcp/consent", "/api/v1/mcp/consent"),
+        ):
+            with self.subTest(path=path):
+                status, headers, body = Fixture.request_tls(path, Host=Fixture.staging_host)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body)["uri"], upstream)
+                self.assertEqual(headers.get("Cache-Control"), "no-store")
+        for path in ("/api/v1/approvals/mcp/example", "/api/v1/farms/sample/ai-settings", "/api/v1/admin/users"):
+            self.assertEqual(Fixture.request_tls(path, Host=Fixture.staging_host)[0], 404)
+        self.assertEqual(Fixture.request_tls("/api/v1/mcp", Host="other.example.test")[0], 426)
 
 
 if __name__ == "__main__":
