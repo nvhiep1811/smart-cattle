@@ -22,6 +22,8 @@ Flags are startup configuration, not a hot-reload API. Changing a file alone doe
 
 ## Before activation
 
+For the VPS staging-only read profile, use the [MCP staging acceptance checklist](mcp-staging-acceptance.md). This path cannot turn on MCP in production.
+
 1. Record the backend commit/artifact digest, configuration revision, migration version and private operator configuration path. Do not put secret values in evidence.
 2. Use protected platform keys only for routed providers. Configure all three capabilities (`INTENT`, `ACTION_DRAFT`, `ADVICE`) with actual available model IDs. Never treat an example model name as a provider availability guarantee.
 3. Use exact HTTPS OAuth issuer/resource, locally protected RSA signing key and pre-registered public clients. Register exact redirects and only approved scopes. No wildcard redirects, dynamic registration, app JWT reuse or client-credentials grant pretending to be a user.

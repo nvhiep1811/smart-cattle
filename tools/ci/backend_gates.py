@@ -554,6 +554,12 @@ def plan(gate, root, shard_index=None, shard_count=4):
     if gate in ('mcp-ui', 'all'):
         add('MCP approval UI native Node regressions (no package installation)',
             ['node', '--test', 'tools/mcp/tests/proposal-view.test.cjs'], root)
+    if gate == 'mcp-browser':
+        add('Chromium MCP login, consent, callback and approval presentation fixtures',
+            maven + ['-DfailIfNoTests=true',
+                     '-Dtest=McpHttpsSdkIntegrationTest#chromeSubmitsSameOriginFormsAndReachesBothRegisteredCallbacks,'
+                     'McpProposalApprovalIntegrationTest#chromeRendersTheBoundFarmAndKeyboardFocusFromTheApprovalResponse',
+                     'test'], core, SMARTCATTLE_MCP_BROWSER_SMOKE='1')
     if gate in ('ml', 'all'):
         add('ML tooling locked test environment (no training dependencies)',
             ['uv', 'sync', '--locked', '--no-dev', '--group', 'test', '--no-editable'], ai)
@@ -656,7 +662,7 @@ def main():
     parser.add_argument(
         'gate',
         choices=(
-            'provider-free', 'mcp-ui', 'ml', 'api-contract',
+            'provider-free', 'mcp-ui', 'mcp-browser', 'ml', 'api-contract',
             'core', 'core-fast', 'core-shard', 'core-package', 'verify-core-evidence',
             'ai', 'contract', 'docker', 'all',
         ),
@@ -683,14 +689,14 @@ def main():
     if options.test_credentials_from_env and not options.isolated_services:
         parser.error('--test-credentials-from-env requires --isolated-services')
     if not options.dry_run:
-        if options.gate in ('core', 'core-fast', 'core-shard', 'all') and not options.isolated_services:
+        if options.gate in ('core', 'core-fast', 'core-shard', 'mcp-browser', 'all') and not options.isolated_services:
             parser.error('Core writes test fixtures: --isolated-services is required. Never use devDB.')
         if options.gate in ('docker', 'all') and not (
             os.environ.get('GITHUB_ACTIONS') == 'true'
             and os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted'
         ):
             parser.error('Docker gates require a disposable GitHub-hosted runner; no local daemon mutations.')
-        if options.gate in ('core', 'core-fast', 'core-shard', 'core-package', 'contract', 'all'):
+        if options.gate in ('core', 'core-fast', 'core-shard', 'core-package', 'mcp-browser', 'contract', 'all'):
             try:
                 require_no_dotenv(root)
             except ValueError as error:

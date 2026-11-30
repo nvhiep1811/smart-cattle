@@ -11,6 +11,9 @@ PRODUCTION_API_URL="${PRODUCTION_API_URL:?PRODUCTION_API_URL must be the public 
 PRODUCTION_URL="${PRODUCTION_URL:?PRODUCTION_URL must be the public web origin}"
 DEPLOY_TIMEOUT_SECONDS="${DEPLOY_TIMEOUT_SECONDS:-300}"
 RELEASE_TARGET="${RELEASE_TARGET:-production}"
+MCP_STAGING="${MCP_STAGING:-false}"
+MCP_DEPLOY_OVERLAY=off
+CANDIDATE_MCP=off
 IMAGE_SUFFIX=""
 case "$RELEASE_TARGET" in
     production) ;;
@@ -20,6 +23,15 @@ case "$RELEASE_TARGET" in
         if [[ "$RELEASE_TARGET" == staging ]]; then IMAGE_SUFFIX="-staging"; fi
         ;;
     *) fail "Invalid release target" ;;
+esac
+case "$MCP_STAGING" in
+    false) ;;
+    true)
+        [[ "$RELEASE_TARGET" == staging-candidate && -n "${RELEASE_BUNDLE:-}" ]] ||
+            fail "MCP is only allowed for an incoming staging candidate"
+        CANDIDATE_MCP=on
+        ;;
+    *) fail "Invalid staging MCP setting" ;;
 esac
 
 [[ "$RELEASE_TAG" =~ ^[0-9a-f]{40}$ && "$IMAGE_NAMESPACE" =~ ^[a-z0-9][a-z0-9-]*$ ]] ||
@@ -49,14 +61,18 @@ mkdir -p "$RELEASES" "$VERIFIED"
 compose() {
     local bundle="$1"
     shift
+    local -a overlays=()
+    if [[ "$MCP_DEPLOY_OVERLAY" == on ]]; then
+        overlays=(-f "$bundle/infrastructure/docker/docker-compose.prod.mcp.yml")
+    fi
     # Shell variables have precedence over --env-file in Compose. The image set must come from the bundle.
     timeout --kill-after=15 "$((DEPLOY_TIMEOUT_SECONDS + 60))" \
-        env -u CORE_RELEASE_IMAGE -u AI_RELEASE_IMAGE -u GATEWAY_RELEASE_IMAGE -u GATEWAY_IMAGE_TAG \
+        env -u CORE_RELEASE_IMAGE -u AI_RELEASE_IMAGE -u GATEWAY_RELEASE_IMAGE -u GATEWAY_IMAGE_TAG -u MCP_TLS_KEY_STORE_PASSWORD \
         docker compose \
         --project-directory "$bundle/infrastructure/docker" \
         --env-file "$ENV_PROD" --env-file "$bundle/release.env" \
         -f "$bundle/infrastructure/docker/docker-compose.prod.yml" \
-        -f "$bundle/infrastructure/docker/docker-compose.prod.images.yml" "$@"
+        -f "$bundle/infrastructure/docker/docker-compose.prod.images.yml" "${overlays[@]}" "$@"
 }
 
 validate_bundle() {
@@ -177,9 +193,41 @@ backup_before_deploy() {
     echo "Validated local pre-deploy archive: $LAST_BACKUP_FILE"
 }
 
+preflight_mcp_staging() {
+    local bundle="$1" file relative perms
+    MCP_STAGING_DIR="$DEPLOY_DIR/mcp-staging"
+    [[ -d "$MCP_STAGING_DIR" && ! -L "$MCP_STAGING_DIR" && -O "$MCP_STAGING_DIR" &&
+       "$(realpath -- "$MCP_STAGING_DIR")" == "$MCP_STAGING_DIR" ]] || return 1
+    perms="$(stat -c '%a' -- "$MCP_STAGING_DIR")" || return 1
+    [[ "$perms" == 700 ]] || return 1
+    for relative in hostname operator.yaml signing.pem upstream.p12 gateway-chain.pem gateway-key.pem upstream-ca.pem gateway-ca.pem; do
+        file="$MCP_STAGING_DIR/$relative"
+        [[ -f "$file" && ! -L "$file" && -O "$file" && -r "$file" && -s "$file" ]] || return 1
+        perms="$(stat -c '%a' -- "$file")" || return 1
+        [[ "$perms" == 600 || "$perms" == 640 ]] || return 1
+    done
+    MCP_STAGING_HOST="$(<"$MCP_STAGING_DIR/hostname")"
+    [[ "${#MCP_STAGING_HOST}" -le 253 &&
+       "$MCP_STAGING_HOST" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$ &&
+       "https://$MCP_STAGING_HOST" != "$PRODUCTION_URL" &&
+       "https://$MCP_STAGING_HOST" != "$PRODUCTION_API_URL" ]] || return 1
+
+    for relative in infrastructure/docker/docker-compose.prod.mcp.yml \
+                    infrastructure/nginx/mcp-staging.conf.template tools/ci/mcp_ingress_probe.py; do
+        file="$bundle/$relative"
+        [[ -f "$file" && ! -L "$file" && "$(realpath -- "$file")" == "$file" ]] || return 1
+    done
+    export MCP_STAGING_DIR MCP_STAGING_HOST
+    MCP_DEPLOY_OVERLAY=on compose "$bundle" config --quiet >/dev/null 2>&1
+}
+
 activate() {
-    compose "$1" up -d --no-build --pull never --wait --wait-timeout "$DEPLOY_TIMEOUT_SECONDS" &&
-        probe_origin && probe_public
+    local bundle="$1" mcp_mode="$2"
+    MCP_DEPLOY_OVERLAY="$mcp_mode" compose "$bundle" up -d --no-build --pull never --wait --wait-timeout "$DEPLOY_TIMEOUT_SECONDS" &&
+        probe_origin && probe_public &&
+        { [[ "$mcp_mode" == off ]] ||
+          { python3 "$bundle/tools/ci/mcp_ingress_probe.py" "$MCP_STAGING_HOST" --origin-ca "$MCP_STAGING_DIR/gateway-ca.pem" &&
+            python3 "$bundle/tools/ci/mcp_ingress_probe.py" "$MCP_STAGING_HOST"; }; }
 }
 
 prepare_images() {
@@ -228,6 +276,9 @@ done
 candidate_identity="$(validate_bundle "$CANDIDATE")" || fail "Saved release bundle failed preflight"
 read -r candidate_project candidate_volume <<< "$candidate_identity"
 [[ -n "$candidate_project" && -n "$candidate_volume" ]] || fail "Missing Compose project or PostgreSQL volume identity"
+if [[ "$CANDIDATE_MCP" == on ]]; then
+    preflight_mcp_staging "$CANDIDATE" || fail "Staging MCP preflight failed (protected files, dedicated hostname or Compose configuration)"
+fi
 if [[ -n "$PREVIOUS" ]]; then
     if ! previous_identity="$(validate_bundle "$PREVIOUS")"; then
         # A verified staging baseline can predate the switch to shared packages.
@@ -248,13 +299,17 @@ prepare_images "$CANDIDATE" || fail "Unable to cache candidate release images"
 backup_before_deploy "${PREVIOUS:-$CANDIDATE}" "$candidate_volume" || fail "Pre-deploy backup gate failed"
 
 printf '%s\n' "$RELEASE_TAG" > "$PENDING_FILE"
-if ! activate "$CANDIDATE"; then
+if ! activate "$CANDIDATE" "$CANDIDATE_MCP"; then
     echo "Release $RELEASE_TAG failed container readiness or public HTTPS validation" >&2
     compose "$CANDIDATE" ps >&2 || true
     # Diagnostics must be captured before rollback recreates the failed containers.
-    echo "--- Candidate container logs (last 80 lines each, before rollback) ---" >&2
-    compose "$CANDIDATE" logs --no-color --tail 80 core-service gateway 2>&1 | cut -c1-300 >&2 || true
-    if [[ -n "$PREVIOUS" && "$PREVIOUS_RELEASE_TAG" != "$RELEASE_TAG" ]] && activate "$PREVIOUS"; then
+    if [[ "$CANDIDATE_MCP" == off ]]; then
+        echo "--- Candidate container logs (last 80 lines each, before rollback) ---" >&2
+        compose "$CANDIDATE" logs --no-color --tail 80 core-service gateway 2>&1 | cut -c1-300 >&2 || true
+    fi
+    # MCP opt-in can fail even when the candidate uses the same saved image set.
+    # Re-applying the verified base without the optional overlay is still a recovery.
+    if [[ -n "$PREVIOUS" && ( "$PREVIOUS_RELEASE_TAG" != "$RELEASE_TAG" || "$CANDIDATE_MCP" == on ) ]] && activate "$PREVIOUS" off; then
         echo "Restored images and manifests of $PREVIOUS_RELEASE_TAG; PostgreSQL was not restored" >&2
         rm -f -- "$PENDING_FILE"
     else

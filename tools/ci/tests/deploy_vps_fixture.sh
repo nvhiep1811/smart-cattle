@@ -10,7 +10,7 @@ export FIXTURE_OLD="$(printf 'a%.0s' {1..40})" FIXTURE_NEW="$(printf 'b%.0s' {1.
 export PATH="$root/bin:$PATH"
 export DEPLOY_DIR="$root/deploy" RELEASE_TAG="$FIXTURE_NEW" IMAGE_NAMESPACE=fixture
 export PRODUCTION_URL=https://web.example.invalid PRODUCTION_API_URL=https://api.example.invalid
-unset RELEASE_TARGET
+unset RELEASE_TARGET MCP_STAGING
 export FIXTURE_IMAGE_SUFFIX=""
 if [[ "$scenario" == staging-* ]]; then
     export RELEASE_TARGET=staging PRODUCTION_URL=https://staging.smartcattle.test PRODUCTION_API_URL=https://staging.smartcattle.test
@@ -36,6 +36,33 @@ for bundle in "$old" "$RELEASE_BUNDLE"; do
     done
 done
 
+if [[ "$scenario" == staging-candidate-mcp-* ]]; then
+    export MCP_STAGING=true
+    mkdir -m 700 "$DEPLOY_DIR/mcp-staging"
+    for asset in operator.yaml signing.pem upstream.p12 gateway-chain.pem gateway-key.pem upstream-ca.pem gateway-ca.pem; do
+        (umask 077; printf 'test material\n' > "$DEPLOY_DIR/mcp-staging/$asset")
+    done
+    (umask 077; printf 'mcp-staging.example.invalid\n' > "$DEPLOY_DIR/mcp-staging/hostname")
+    if [[ "$scenario" == staging-candidate-mcp-insecure-key ]]; then
+        chmod 0644 "$DEPLOY_DIR/mcp-staging/gateway-key.pem"
+    fi
+    mkdir -p "$RELEASE_BUNDLE/infrastructure/nginx" "$RELEASE_BUNDLE/tools/ci"
+    touch "$RELEASE_BUNDLE/infrastructure/nginx/mcp-staging.conf.template" \
+          "$RELEASE_BUNDLE/infrastructure/docker/docker-compose.prod.mcp.yml"
+    cat > "$RELEASE_BUNDLE/tools/ci/mcp_ingress_probe.py" <<'PY'
+import os
+import pathlib
+import sys
+
+assert sys.argv[1] == "mcp-staging.example.invalid"
+mode = "origin" if "--origin-ca" in sys.argv else "public"
+with (pathlib.Path(os.environ["FIXTURE_ROOT"]) / "mcp-probes.log").open("a") as stream:
+    stream.write(mode + "\n")
+sys.exit(mode == "public" and os.environ["FIXTURE_SCENARIO"] == "staging-candidate-mcp-reject")
+PY
+fi
+if [[ "$scenario" == production-reject-mcp ]]; then export MCP_STAGING=true; fi
+
 export FIXTURE_CHMOD="$(command -v chmod)"
 cat > "$root/bin/chmod" <<'FAKE_CHMOD'
 #!/usr/bin/env bash
@@ -51,8 +78,14 @@ case "$1" in
     project_dir="$3"
     release="$(basename "$(dirname "$(dirname "$project_dir")")")"
     shift 11
+    mcp=off
+    if [[ "$1" == -f && "$2" == */docker-compose.prod.mcp.yml ]]; then
+        mcp=on
+        shift 2
+    fi
     action="$1"
     printf '%s %s %s\n' "$release" "$action" "$*" >> "$FIXTURE_ROOT/docker.log"
+    if [[ "$action" == up ]]; then printf '%s %s\n' "$release" "$mcp" >> "$FIXTURE_ROOT/mcp-overlay.log"; fi
     case "$action" in
       config)
         if [[ "$2" == "--images" ]]; then printf 'postgres:fixture\n'; exit; fi
@@ -157,7 +190,7 @@ esac
 status=0
 bash "$script" || status=$?
 case "$scenario" in
-    healthy|first-install|staging-healthy|staging-candidate-update|public-challenged)
+    healthy|first-install|staging-healthy|staging-candidate-update|public-challenged|staging-candidate-mcp-pass)
         [[ "$status" == 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_NEW" ]]
         [[ -f "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" && ! -e "$DEPLOY_DIR/.release-pending" ]]
         grep -Fxq "$FIXTURE_NEW up up -d --no-build --pull never --wait --wait-timeout 300" "$root/docker.log"
@@ -170,8 +203,12 @@ case "$scenario" in
         done
         [[ "$(grep -c '^0644 -- ' "$root/chmod.log")" == 6 ]]
         if [[ "$scenario" == "healthy" ]]; then [[ "$(find "$DEPLOY_DIR/backups" -name '*.dump' | wc -l)" == 1 ]]; fi
+        if [[ "$scenario" == staging-candidate-mcp-pass ]]; then
+            [[ "$(cat "$root/mcp-overlay.log")" == "$FIXTURE_NEW on" ]]
+            [[ "$(cat "$root/mcp-probes.log")" == $'origin\npublic' ]]
+        fi
         ;;
-    rollback|public-failure|origin-failure|public-origin-error|rollback-failed|staging-candidate-rollback)
+    rollback|public-failure|origin-failure|public-origin-error|rollback-failed|staging-candidate-rollback|staging-candidate-mcp-reject)
         [[ "$status" != 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_OLD" ]]
         [[ ! -e "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" ]]
         if [[ "$scenario" == "rollback-failed" ]]; then
@@ -180,6 +217,10 @@ case "$scenario" in
             [[ ! -e "$DEPLOY_DIR/.release-pending" ]]
         fi
         [[ "$(grep -E ' up up ' "$root/docker.log" | cut -d ' ' -f 1)" == "$(printf '%s\n%s' "$FIXTURE_NEW" "$FIXTURE_OLD")" ]]
+        if [[ "$scenario" == staging-candidate-mcp-reject ]]; then
+            [[ "$(cat "$root/mcp-overlay.log")" == "$(printf '%s on\n%s off' "$FIXTURE_NEW" "$FIXTURE_OLD")" ]]
+            [[ "$(cat "$root/mcp-probes.log")" == $'origin\npublic' ]]
+        fi
         ;;
     *)
         [[ "$status" != 0 && ! -e "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" ]]

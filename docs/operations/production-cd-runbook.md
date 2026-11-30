@@ -8,7 +8,7 @@ This guide documents the one-time setup for SmartCattle production CD (`.github/
 
 1. Enable **`Backend required gate`** in **GitHub → Settings → Rules → Rulesets → `main-rules` → Require status checks to pass before merging**.
 2. Keep `Require a pull request before merging` and `Block force pushes` enabled so `main` only advances through CI-verified PRs.
-3. A merge to `main` runs CI, not CD. In **Actions → Backend & Gateway CD → Run workflow**, select `main` and `operation=stage`, with both optional inputs blank. The exact SHA needs a successful **push** run of `backend-ci.yml`, including `Backend required gate`. A green PR or a result for a different SHA is not enough.
+3. A merge to `main` runs CI, not CD. In **Actions → Backend & Gateway CD → Run workflow**, select `main` and `operation=stage`, with `staging_run_id` and `release_tag` blank. Leave `mcp_staging` unchecked for a normal release; enable it only when following the [staging-only MCP checklist](mcp-staging-acceptance.md). The exact SHA needs a successful **push** run of `backend-ci.yml`, including `Backend required gate`. A green PR or a result for a different SHA is not enough.
 4. The staging run builds and smoke-tests three application images, pushes those exact local images to the canonical packages and deploys the resulting release bundle to the staging VPS. The registry tag uses `<sha>-<run-id>-<attempt>` so a retry does not overwrite another attempt's tag. Both environments use the same three digest references:
    - `ghcr.io/<owner>/smartcattle-core@sha256:<digest>`
    - `ghcr.io/<owner>/smartcattle-ai@sha256:<digest>`
