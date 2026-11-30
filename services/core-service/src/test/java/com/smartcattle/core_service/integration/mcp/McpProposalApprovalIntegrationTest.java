@@ -564,7 +564,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         perform(get("/approvals/mcp/{id}", id).session(browser.session())).andExpect(status().is3xxRedirection());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Long.class, actor.farm())).isZero();
     }
-    @Test void workerCanConsentForProposalsAndApproveOwnActualRecordsButNotOwnerOperations() throws Exception {
+    @Test void workerCanConsentButEveryProposalToolIsOwnerOnly() throws Exception {
         Actor original = actor; Actor account = owner();
         UUID barn = barn(), feed = feed(), workerMembership = UUID.randomUUID();
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FIELD_WORKER','ACTIVE')",
@@ -592,26 +592,22 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
                         "scheduledTime", "08:00:00", "startDate", future.toLocalDate().toString(), "endDate", future.toLocalDate().toString(), "frequency", "ONCE", "durationMinutes", 30),
                 "vaccination_schedule", Map.of("targetScope", "CATTLE", "cattleIds", List.of(cattle.toString()), "vaccineName", "Fixture vaccine", "preventedDisease", "Fixture disease",
                         "plannedDosage", "1 ml", "scheduledDate", future.toLocalDate().toString(), "scheduledTime", "09:00:00", "durationMinutes", 30),
-                "sale_plan", Map.of("name", "Fixture sale", "expectedSaleDate", future.toLocalDate().toString(), "items", List.of(Map.of("cattleId", cattle.toString(), "preparationStatus", "PLANNED"))));
+                "sale_plan", Map.of("name", "Fixture sale", "expectedSaleDate", future.toLocalDate().toString(), "items", List.of(Map.of("cattleId", cattle.toString(), "preparationStatus", "PLANNED"))),
+                // Field workers report through owner-reviewed workflows, never through direct record writes.
+                "care_record", Map.of("cattleId", cattle.toString(), "performedAt", future.minusDays(3).toString(), "content", "Inspect", "result", "Normal"),
+                "feeding_log", Map.of("barnId", barn.toString(), "feedTypeId", feed.toString(), "actualQuantity", 2, "fedAt", future.minusDays(3).toString()),
+                "vaccination_record", Map.of("cattleId", cattle.toString(), "vaccineName", "Fixture vaccine", "dosage", "1 ml", "vaccinatedAt", future.minusDays(3).toString()),
+                "growth_record", Map.of("cattleId", cattle.toString(), "measuredAt", future.minusDays(3).toString(), "weightKg", 250));
         for (var entry : ownerOnly.entrySet()) {
             var denied = tool(entry.getKey() + "_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments", entry.getValue()), true);
             assertThat(denied.path("code").asString()).isEqualTo("FORBIDDEN");
         }
         var transport = McpTransportContext.create(Map.of(McpToolAdapter.BINDING, new VerifiedToken(grant, actor.user(), CLIENT, Set.of("mcp.propose"), 0),
                 McpToolAdapter.REQUEST, new ServletRequestAttributes(new MockHttpServletRequest())));
-        assertThat(adapter.visible(transport)).containsExactlyInAnyOrder("care_record_propose_create", "feeding_log_propose_create", "vaccination_record_propose_create", "growth_record_propose_create", "proposal_get_status");
-        var record = tool("care_record_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments",
-                Map.of("cattleId", cattle.toString(), "performedAt", LocalDateTime.now().minusMinutes(1).withNano(0).toString(), "content", "Inspect", "result", "Normal")), false);
-        approve(browser, record.path("proposalId").asString());
-        var feeding = tool("feeding_log_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments",
-                Map.of("barnId", barn.toString(), "feedTypeId", feed.toString(), "actualQuantity", 2, "fedAt", LocalDateTime.now().minusMinutes(1).withNano(0).toString())), false);
-        approve(browser, feeding.path("proposalId").asString());
-        var vaccination = tool("vaccination_record_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments",
-                Map.of("cattleId", cattle.toString(), "vaccineName", "Fixture vaccine", "dosage", "1 ml", "vaccinatedAt", LocalDateTime.now().minusMinutes(1).withNano(0).toString())), false);
-        approve(browser, vaccination.path("proposalId").asString());
-        assertThat(jdbc.queryForObject("SELECT created_by FROM care_records WHERE farm_id=?", UUID.class, actor.farm())).isEqualTo(actor.user());
-        assertThat(jdbc.queryForObject("SELECT created_by FROM daily_feed_logs WHERE farm_id=?", UUID.class, actor.farm())).isEqualTo(actor.user());
-        assertThat(jdbc.queryForObject("SELECT created_by FROM vaccination_records WHERE farm_id=?", UUID.class, actor.farm())).isEqualTo(actor.user());
+        assertThat(adapter.visible(transport)).containsExactlyInAnyOrder("proposal_get_status");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM care_records WHERE farm_id=?", Long.class, actor.farm())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM daily_feed_logs WHERE farm_id=?", Long.class, actor.farm())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM vaccination_records WHERE farm_id=?", Long.class, actor.farm())).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Long.class, actor.farm())).isZero();
     }
     @Test void simultaneousStructuredRetriesReturnOneImmutableProposalWithoutDomainWrites() throws Exception {
@@ -1028,7 +1024,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events WHERE proposal_id=?::uuid AND event_type='EXEC_OK'", Long.class, id)).isZero();
     }
 
-    @Test void movementApprovalRechecksOwnerRoleWhileSelfGrowthRemainsAvailableToCurrentWorker() throws Exception {
+    @Test void movementAndGrowthApprovalsRecheckOwnerRoleAfterDemotion() throws Exception {
         UUID destination = cattleBarn("Role destination");
         String move = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asString();
         String growth = cattleProposal("growth_record", growthArguments(), false).path("proposalId").asString();
@@ -1040,10 +1036,12 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
                 .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isForbidden());
         assertThat(cattleProposal("cattle_movement", movementArguments(destination), true).path("code").asString()).isEqualTo("FORBIDDEN");
         assertThat(cattleEffects()).isEqualTo(before);
-        approve(browser, growth);
-        assertThat(cattleEffects()).isEqualTo(new CattleEffects(before.growth() + 1, before.movements(),
-                before.receipts() + 1, before.audit() + 1, before.sync() + 1));
-        assertThat(tool("proposal_get_status", Map.of("proposalId", growth), false).path("executed").asBoolean()).isTrue();
+        // Growth is owner-only too: once demoted, the same worker can neither open nor approve the pending growth proposal.
+        perform(get("/approvals/mcp/{id}", growth).session(browser.session())).andExpect(status().isForbidden());
+        perform(post("/approvals/mcp/{id}/approve", growth).session(browser.session())
+                .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isForbidden());
+        assertThat(cattleProposal("growth_record", growthArguments(), true).path("code").asString()).isEqualTo("FORBIDDEN");
+        assertThat(cattleEffects()).isEqualTo(before);
     }
 
     @Test void cattleSelfApprovalsRequireOriginalUnrevokedGrantAndNeverWriteOnRevocation() throws Exception {

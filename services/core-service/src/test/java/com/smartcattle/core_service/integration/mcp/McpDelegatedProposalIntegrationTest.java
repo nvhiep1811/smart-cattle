@@ -184,10 +184,14 @@ class McpDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabase 
     @Test void selfAndOwnerModesCannotReuseOneMcpKeyAndOwnerCannotDelegateToSelf() {
         var context = context(grant, worker.actor().user()); String key = UUID.randomUUID().toString();
         var actual = Map.of("cattleId", target.toString(), "performedAt", LocalDateTime.now().minusHours(1).withNano(0).toString(), "content", "Fixture", "result", "Fixture observation");
-        var first = tool(context, "care_record_propose_create", Map.of("idempotencyKey", key, "arguments", actual), false);
-        var explicit = tool(context, "care_record_propose_create", Map.of("idempotencyKey", key, "approvalMode", "SELF", "arguments", actual), false);
-        assertThat(explicit.path("proposalId")).isEqualTo(first.path("proposalId"));
-        assertThat(tool(context, "care_record_propose_create", Map.of("idempotencyKey", key, "approvalMode", "OWNER", "arguments", actual), true).path("code").asString()).isEqualTo("CONFLICT");
+        // Workers cannot write records directly (SELF mode is owner-only); they can only ask the owner to review.
+        assertThat(tool(context, "care_record_propose_create", Map.of("idempotencyKey", key, "arguments", actual), true)
+                .path("code").asString()).isEqualTo("FORBIDDEN");
+        assertThat(tool(context, "care_record_propose_create", Map.of("idempotencyKey", key, "approvalMode", "SELF", "arguments", actual), true)
+                .path("code").asString()).isEqualTo("FORBIDDEN");
+        var delegated = tool(context, "care_record_propose_create", Map.of("idempotencyKey", key, "approvalMode", "OWNER", "arguments", actual), false);
+        var replay = tool(context, "care_record_propose_create", Map.of("idempotencyKey", key, "approvalMode", "OWNER", "arguments", actual), false);
+        assertThat(replay.path("proposalId")).isEqualTo(delegated.path("proposalId"));
         tool(context(grant(actor.user()), actor.user()), "care_schedule_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", care()), true);
         tool(context, "care_schedule_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "self", "arguments", care()), true);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_records WHERE farm_id=?", Integer.class, actor.farm())).isZero();

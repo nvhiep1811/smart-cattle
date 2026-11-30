@@ -641,7 +641,9 @@ class TaskAcceptanceIntegrationTest {
         assertThat(read(a, "/work-tasks/" + check).path("scheduledAt").asText()).startsWith(day + "T17:35");
 
         // Work outside any plan still moves to another day.
-        String own = taskFor(a, mai, "stockcount");
+        // A worker who keeps no lot: a task starting in five minutes must not overlap the lot's planned slots
+        // (it did whenever the suite ran shortly before a planned visit, e.g. 16:30 Vietnam time on CI).
+        String own = taskFor(a, worker(a), "stockcount");
         LocalDateTime next = clock.now().plusDays(2).withHour(9).withMinute(0).withSecond(0).withNano(0);
         call(write(patch("/work-tasks/" + own), a), Map.of("expectedVersion", version(a, own), "scheduledAt", next.toString(),
                 "busyUntil", next.plusMinutes(30).toString(), "dueAt", next.plusMinutes(30).toString()), 200);
