@@ -13,8 +13,9 @@ paths:
       operationId: listPlatformAccounts
       summary: Search account metadata (SUPER_ADMIN only)
       parameters:
-        - {in: query, name: query, schema: {type: string, maxLength: 150}}
+        - {in: query, name: query, description: 'Contained in username, email or display name; Vietnamese marks and case ignored.', schema: {type: string, maxLength: 150}}
         - {in: query, name: enabled, schema: {type: boolean}}
+        - {in: query, name: idleDays, description: 'Only accounts never active or not active in this many days.', schema: {type: integer, minimum: 1, maximum: 3650}}
         - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
         - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
       responses:
@@ -143,6 +144,7 @@ components:
         enabled: {type: boolean}
         version: {type: integer, format: int64}
         createdAt: {type: string, format: date-time}
+        lastSeenAt: {type: string, format: date-time, nullable: true, description: Last authenticated request recorded for the account (web or app); null before any.}
     AccountFarm:
       type: object
       required: [farmId, farmName, farmStatus, provinceName, countryCode, role, membershipStatus, joinedAt, planName, planPaid, subscriptionExpiresAt]

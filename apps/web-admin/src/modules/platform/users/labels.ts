@@ -43,3 +43,21 @@ export const farmStatusLook = (status: string): FarmStatusLook =>
     dot: 'bg-ink-muted',
     text: 'text-ink-muted',
   };
+
+/** When an account was last active: "Vừa xong", "12 phút trước", "3 giờ trước", "Hôm qua", "5 ngày trước", else the date. */
+export const seenAgo = (iso: string | null | undefined, now = Date.now()) => {
+  if (!iso) return t`Chưa hoạt động`;
+  const minutes = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
+  if (minutes < 2) return t`Vừa xong`;
+  if (minutes < 60) return t`${minutes} phút trước`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t`${hours} giờ trước`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return t`Hôm qua`;
+  if (days < 30) return t`${days} ngày trước`;
+  return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short' }).format(new Date(iso));
+};
+
+/** Seen within the last 7 days. */
+export const seenThisWeek = (iso: string | null | undefined, now = Date.now()) =>
+  !!iso && now - new Date(iso).getTime() < 7 * 86_400_000;

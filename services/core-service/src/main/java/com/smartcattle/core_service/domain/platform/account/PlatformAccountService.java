@@ -29,11 +29,20 @@ public class PlatformAccountService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<PlatformAccountView> list(String query, Boolean enabled, int page, int size) {
+        return list(query, enabled, null, page, size);
+    }
+
+    /** {@code idleDays}: only accounts never active or not active in that many days (1–3650). */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PageResponse<PlatformAccountView> list(String query, Boolean enabled, Integer idleDays, int page,
+                                                  int size) {
         PageResponse.validate(page, size);
         if (query != null && query.length() > 150) throw new AppException(ErrorCode.INVALID_INPUT);
+        if (idleDays != null && (idleDays < 1 || idleDays > 3650)) throw new AppException(ErrorCode.INVALID_INPUT);
         String search = query == null ? "" : query.strip();
-        return PageResponse.of(accounts.list(search, enabled, size, (long) page * size), page, size,
-                accounts.count(search, enabled));
+        String pattern = "%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        return PageResponse.of(accounts.list(search, pattern, enabled, idleDays, size, (long) page * size), page,
+                size, accounts.count(search, pattern, enabled, idleDays));
     }
 
     public PlatformAccountView get(UUID id) { return accounts.get(id); }
