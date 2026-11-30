@@ -501,6 +501,17 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         return call(as(post(path), actor).header("Idempotency-Key", UUID.randomUUID()), body, 201).path("data");
     }
 
+    @Test void missingRecordIsNotFoundNotServiceUnavailableForEveryGetTool() throws Exception {
+        var token = nativeToken(login(), "mcp.read");
+        String missing = java.util.UUID.randomUUID().toString();
+        for (String name : java.util.List.of("barn_get", "cattle_get", "production_batch_get", "care_record_get", "care_schedule_get",
+                "feeding_log_get", "feeding_schedule_get", "stock_get", "vaccination_record_get", "vaccination_schedule_get", "work_get")) {
+            var response = rpc(token, "tools/call", Map.of("name", name, "arguments", Map.of("resourceId", missing)));
+            assertThat(response.at("/result/isError").asBoolean()).as(name).isTrue();
+            assertThat(response.at("/result/structuredContent/code").asString()).as(name).isEqualTo("RESOURCE_NOT_FOUND");
+        }
+    }
+
     private JsonNode mcpRead(String token, String name, Map<String, Object> arguments) throws Exception {
         var response = rpc(token, "tools/call", Map.of("name", name, "arguments", arguments));
         assertThat(response.path("error").isMissingNode()).as(name).isTrue();
