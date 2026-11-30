@@ -147,6 +147,7 @@ class CdContractsTest(unittest.TestCase):
 
             # 2. Custom domains -> deduplicates and renders valid server_name line
             conf_copy.write_text(prod_conf, encoding='utf-8')
+            Path(str(conf_copy) + '.template').unlink(missing_ok=True)
             env.update({
                 'GATEWAY_API_DOMAIN': 'api.smartcattle.com',
                 'GATEWAY_ADMIN_DOMAIN': 'admin.smartcattle.com',
@@ -160,8 +161,21 @@ class CdContractsTest(unittest.TestCase):
             self.assertIn('server_name api.smartcattle.com admin.smartcattle.com app.smartcattle.com smartcattle.com www.smartcattle.com;', rendered)
             self.assertNotIn('api.smartcattle.id.vn', rendered)
 
+            # 2b. Container restart: the file is already rendered, the script must still succeed
+            #     and must follow a changed domain list instead of failing to find the anchor.
+            res = subprocess.run([sh, str(script)], env=env, capture_output=True, text=True, timeout=15)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(conf_copy.read_text(encoding='utf-8'), rendered)
+            moved = dict(env, GATEWAY_API_DOMAIN='api.example.org')
+            for key in ('GATEWAY_ADMIN_DOMAIN', 'GATEWAY_APP_DOMAIN', 'GATEWAY_WEB_DOMAIN', 'GATEWAY_EXTRA_DOMAINS'):
+                moved.pop(key)
+            res = subprocess.run([sh, str(script)], env=moved, capture_output=True, text=True, timeout=15)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn('server_name api.example.org;', conf_copy.read_text(encoding='utf-8'))
+
             # 3. Injection payload -> fails closed without mutating config
             conf_copy.write_text(prod_conf, encoding='utf-8')
+            Path(str(conf_copy) + '.template').unlink(missing_ok=True)
             bad_env = {k: v for k, v in env.items() if not k.startswith('GATEWAY_') or k == 'GATEWAY_NGINX_CONF'}
             bad_env['GATEWAY_API_DOMAIN'] = 'api.smartcattle.com; return 200'
             bad = subprocess.run([sh, str(script)], env=bad_env, capture_output=True, text=True, timeout=15)

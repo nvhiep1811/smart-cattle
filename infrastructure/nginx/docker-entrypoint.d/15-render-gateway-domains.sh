@@ -37,6 +37,12 @@ done
 
 [ -n "$DOMAINS" ] || exit 0
 
+# The container filesystem survives `docker restart`, a host reboot and `compose up` without recreate,
+# so this script runs again on an already rendered nginx.conf. Always render from a pristine copy kept
+# next to it, otherwise the anchor is gone on the second start and the gateway crash-loops.
+TEMPLATE_PATH="${GATEWAY_NGINX_CONF_TEMPLATE:-${CONF_PATH}.template}"
+[ -f "$TEMPLATE_PATH" ] || cp "$CONF_PATH" "$TEMPLATE_PATH"
+
 TMP_CONF="${CONF_PATH}.rendered.$$"
 trap 'rm -f "$TMP_CONF"' EXIT
 
@@ -51,13 +57,13 @@ REPLACED=$(awk -v names="$DOMAINS" '
     }
     { print }
     END { printf "%d", count > "/dev/stderr" }
-' "$CONF_PATH" 2>"${TMP_CONF}.count" >"$TMP_CONF") || true
+' "$TEMPLATE_PATH" 2>"${TMP_CONF}.count" >"$TMP_CONF") || true
 
 COUNT=$(cat "${TMP_CONF}.count")
 rm -f "${TMP_CONF}.count"
 
 if [ "$COUNT" != "1" ]; then
-    echo "Expected single REST server_name anchor in $CONF_PATH, found $COUNT" >&2
+    echo "Expected single REST server_name anchor in $TEMPLATE_PATH, found $COUNT" >&2
     exit 1
 fi
 
