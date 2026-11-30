@@ -1,6 +1,10 @@
 package com.smartcattle.core_service.domain.business_tool.service;
 
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
+import com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException;
+import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Definition;
@@ -28,6 +32,11 @@ public class BusinessToolReadDispatcher {
         Definition definition = catalog.read(name);
         authorization.authorizeMcpRead(context, definition);
         var intent = inputs.read(definition, arguments);
-        return outputs.project(reads.read(context.farmId(), intent));
+        try {
+            return outputs.project(reads.read(context.farmId(), intent));
+        } catch (CattleNotFoundException | OperationsNotFoundException missing) {
+            // These are plain RuntimeExceptions; without this the MCP adapter reports a missing record as "service unavailable".
+            throw new AppException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
     }
 }
