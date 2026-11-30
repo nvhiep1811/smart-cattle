@@ -88,6 +88,16 @@ public class WorkerPointsService {
     }
 
     /**
+     * Work judged at a moment instead of by the next scan, which would not see it any more: handed in after its end, or
+     * moved to a lot's new keeper (bàn giao lô #17, the plan ran from the lot's first day). Its keeper then is charged
+     * once, as the scan would; nobody after them is. Caller holds the farm lock, before the work changes hands or state.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void chargeIfLateAt(UUID farm, UUID task, LocalDateTime at) {
+        book.lateAt(farm, task, at).ifPresent(this::charge);
+    }
+
+    /**
      * Khách chưa tới: a sale ticket's Cân & giao bò not done by the end of the buyer's day is excused on its own (its
      * time was the buyer's) and its owners are told, once.
      */
@@ -106,11 +116,14 @@ public class WorkerPointsService {
     @Transactional
     public int chargeLate(LocalDateTime now, int limit) {
         int written = 0;
-        for (var late : book.late(now, limit)) {
-            boolean urgent = late.urgent();
-            if (book.add(late.farm(), late.member(), late.task(), null, urgent ? LATE_URGENT : LATE_NORMAL, urgent ? -2 : -1,
-                    urgent ? "Việc khẩn quá hạn" : "Việc quá hạn", late.day(), null).isPresent()) written++;
-        }
+        for (var late : book.late(now, limit)) if (charge(late)) written++;
         return written;
+    }
+
+    /** −2 for urgent work, −1 for any other; false when a line was already written. */
+    private boolean charge(WorkerPointsRepository.Late late) {
+        boolean urgent = late.urgent();
+        return book.add(late.farm(), late.member(), late.task(), null, urgent ? LATE_URGENT : LATE_NORMAL, urgent ? -2 : -1,
+                urgent ? "Việc khẩn quá hạn" : "Việc quá hạn", late.day(), null).isPresent();
     }
 }

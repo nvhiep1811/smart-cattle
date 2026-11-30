@@ -289,6 +289,61 @@ class AgentDraftContextPolicyTest {
     }
 
     @Test
+    void multiTurnWorkTaskResolvesAfterPlannedFinishFollowUpAndRepeatedPrompt() throws Exception {
+        UUID memberId = UUID.randomUUID();
+        var body = Map.of(
+                "title", "sửa ống nước",
+                "assignedMembershipId", memberId.toString(),
+                "scheduledAt", "2026-11-24T12:00:00",
+                "dueAt", "2026-11-24T12:30:00",
+                "busyUntil", "2026-11-24T12:30:00",
+                "priority", "NORMAL");
+
+        // Exact Fig 4.21 flow: Turn 1 had date only, Turn 2 gave start+deadline without busyUntil, Turn 3 answers busyUntil.
+        AgentDraftContext conciseFollowUp = baseContext(true,
+                List.of(
+                        new AgentDraftContext.TurnEntry(
+                                "giao việc cho thành viên " + memberId + " vào 2026-11-24 24/11/2026 sửa ống nước",
+                                ANCHOR_NOW.minusMinutes(2), ZONE.getId()),
+                        new AgentDraftContext.TurnEntry(
+                                "sửa ống nước , thành viên " + memberId + " , 12:00 bắt đầu hạn 2026-11-24 12:30",
+                                ANCHOR_NOW.minusMinutes(1), ZONE.getId())),
+                "bận đến 2026-11-24 12:30",
+                List.of(), List.of(), List.of(), List.of(),
+                List.of(new FarmAssigneeLookup.Candidate(memberId, "Trần Văn Hùng")));
+
+        var resolvedConcise = policy.validateTyped("bận đến 2026-11-24 12:30",
+                new ProposeTyped("work_task.create", mapper.valueToTree(body)), conciseFollowUp);
+        assertThat(resolvedConcise.toolName()).isEqualTo("work_task.create");
+        assertThat(resolvedConcise.candidate().get("busyUntil").asText()).isEqualTo("2026-11-24T12:30:00");
+
+        // Also passes when the user re-sends their full request with planned finish appended.
+        String repeated = "sửa ống nước , thành viên " + memberId + " , 12:00 bắt đầu hạn 2026-11-24 12:30, kết thúc dự kiến 2026-11-24 12:30";
+        AgentDraftContext repeatedFollowUp = baseContext(true,
+                List.of(new AgentDraftContext.TurnEntry(
+                        "sửa ống nước , thành viên " + memberId + " , 12:00 bắt đầu hạn 2026-11-24 12:30",
+                        ANCHOR_NOW.minusMinutes(1), ZONE.getId())),
+                repeated,
+                List.of(), List.of(), List.of(), List.of(),
+                List.of(new FarmAssigneeLookup.Candidate(memberId, "Trần Văn Hùng")));
+        assertThat(policy.validateTyped(repeated,
+                new ProposeTyped("work_task.create", mapper.valueToTree(body)), repeatedFollowUp).toolName())
+                .isEqualTo("work_task.create");
+
+        // Still fails closed if Turn 2 only repeats a bare date without a grounded finish cue.
+        AgentDraftContext bareDateOnly = baseContext(true,
+                List.of(new AgentDraftContext.TurnEntry(
+                        "sửa ống nước , thành viên " + memberId + " , 12:00 bắt đầu hạn 2026-11-24 12:30",
+                        ANCHOR_NOW.minusMinutes(1), ZONE.getId())),
+                "ngày 24/11/2026",
+                List.of(), List.of(), List.of(), List.of(),
+                List.of(new FarmAssigneeLookup.Candidate(memberId, "Trần Văn Hùng")));
+        assertThatThrownBy(() -> policy.validateTyped("ngày 24/11/2026",
+                new ProposeTyped("work_task.create", mapper.valueToTree(body)), bareDateOnly))
+                .isInstanceOf(AgentDraftSourcePolicy.Rejected.class);
+    }
+
+    @Test
     void numberedBarnNameDoesNotBecomeASecondFeedingQuantity() {
         UUID barn = UUID.randomUUID();
         UUID feed = UUID.randomUUID();

@@ -368,7 +368,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             workerClient.initialize();
             ownerClient.initialize();
             assertThat(workerClient.listTools().tools()).extracting(Tool::name)
-                    .contains("growth_record_propose_create").doesNotContain("cattle_movement_propose_create");
+                    .doesNotContain("growth_record_propose_create", "cattle_movement_propose_create");
             List<Tool> ownerTools = ownerClient.listTools().tools();
             assertThat(ownerTools).extracting(Tool::name)
                     .contains("growth_record_propose_create", "cattle_movement_propose_create");
@@ -398,19 +398,10 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
 
             var workerCall = workerClient.callTool(toolRequest(name + "_propose_create", Map.of(
                     "idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "SELF", "arguments", arguments)));
-            JsonNode workerResult = json.valueToTree(workerCall.structuredContent());
-            if ("growth_record".equals(name)) {
-                assertThat(workerCall.isError()).isFalse();
-                assertThat(workerResult.path("approvalMode").asString()).isEqualTo("SELF");
-                assertThat(workerResult.path("executed").asBoolean()).isFalse();
-                assertThat(jdbc.queryForObject("SELECT created_by FROM agent_action_proposals WHERE id=?::uuid",
-                        UUID.class, workerResult.path("proposalId").asString())).isEqualTo(worker.actor().user());
-            } else {
-                assertThat(workerCall.isError()).isTrue();
-                // A non-visible tool is rejected by native visibility before adapter dispatch.
-                assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=? AND origin='MCP'",
-                        Long.class, actor.farm())).isZero();
-            }
+            // Both cattle commands are owner-only: a non-visible tool is rejected before adapter dispatch.
+            assertThat(workerCall.isError()).isTrue();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=? AND origin='MCP'",
+                    Long.class, actor.farm())).isZero();
             assertThat(jdbc.queryForObject("SELECT user_id FROM mcp_grants WHERE id=?", UUID.class, workerGrant))
                     .isEqualTo(worker.actor().user());
             assertThat(jdbc.queryForObject("SELECT user_id FROM mcp_grants WHERE id=?", UUID.class, grant)).isEqualTo(actor.user());

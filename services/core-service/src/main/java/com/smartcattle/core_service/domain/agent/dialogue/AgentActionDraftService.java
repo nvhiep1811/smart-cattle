@@ -161,7 +161,7 @@ public class AgentActionDraftService {
 
     private <T> T run(UUID farmId, UUID conversationId, String content, UUID sourceMessageId, String requestKey,
                       RequesterSnapshot requester, Function<AiResultRef, T> replayResult, Completion<T> completion) {
-        UUID actorId = proposals.actor(farmId);
+        UUID actorId = requester == null ? proposals.owner(farmId) : proposals.actor(farmId);
         conversations.get(farmId, actorId, conversationId);
         String resolvedContent = sourceMessageId == null
                 ? content

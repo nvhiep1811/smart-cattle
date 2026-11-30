@@ -1,7 +1,9 @@
 import { useLingui } from '@lingui/react/macro';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { ThemeProvider } from '../contexts/ThemeContext';
+import { clearSessionSwitched, hasSessionSwitched } from '../contexts/sessionNotice';
 import { TenantHeader } from './tenant/TenantHeader';
 import { NAV_FOLD_EASING, NAV_FOLD_MS, readNavCollapsed, saveNavCollapsed } from './tenant/navFold';
 import { TenantSidebar } from './tenant/TenantSidebar';
@@ -13,6 +15,9 @@ const FOLD_SHIFT = 256 - 76;
  * Pages rebuilt on the design tokens (light/dark, full-bleed panes). Every other tenant page is still a
  * dark mock and keeps its own dark, padded frame until it is rebuilt.
  */
+/** Pages still drawn as dark mocks, inside the old dark padded frame. */
+const LEGACY_DARK_PAGES = ['/app/ai-scan'];
+
 const TOKEN_PAGES = [
   '/app/support',
   '/app/barns',
@@ -25,6 +30,7 @@ const TOKEN_PAGES = [
   '/app/health',
   '/app/cattle',
   '/app/billing',
+  '/app/settings',
   '/app/reports',
 ];
 
@@ -33,7 +39,15 @@ export const AppLayout: React.FC = () => {
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [navFolded, setNavFolded] = useState(readNavCollapsed);
+  const [sessionNotice, setSessionNotice] = useState(hasSessionSwitched);
   const page = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!sessionNotice) return;
+    clearSessionSwitched();
+    const id = window.setTimeout(() => setSessionNotice(false), 6000);
+    return () => window.clearTimeout(id);
+  }, [sessionNotice]);
 
   /**
    * Folding widens the page, and widening it frame by frame (re-layout and repaint at 2x) stutters. So the page takes
@@ -63,12 +77,21 @@ export const AppLayout: React.FC = () => {
   };
   // The overview (/app itself) draws its own photo ground edge to edge, under a clear top bar.
   const overview = pathname === '/app' || pathname === '/app/';
+  // The old dark frame is kept only for the pages still drawn as dark mocks; anything else (incl. the 404) is a
+  // token page.
   const tokenPage =
-    overview || TOKEN_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+    overview ||
+    TOKEN_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
+    !LEGACY_DARK_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   return (
     <ThemeProvider>
-      <div className="flex h-dvh overflow-hidden bg-ground font-sans text-ink">
+      {/*
+        overflow-clip, not hidden: a hidden box is still a scroll container that focus, scrollIntoView or a dialog can
+        shift, sliding two-panel boards under their sticky toolbar. Clip makes the frame impossible to scroll; only the
+        panels' own scrollers move.
+      */}
+      <div className="flex h-dvh overflow-clip bg-ground font-sans text-ink">
         {/* The slot snaps narrower when folding (the page slides instead) and eases wider when unfolding. */}
         <div
           className={`hidden shrink-0 md:flex ${navFolded ? 'w-[76px]' : `w-64 transition-[width] duration-[260ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none`}`}
@@ -96,7 +119,7 @@ export const AppLayout: React.FC = () => {
         <div ref={page} className="grid min-w-0 flex-1 grid-rows-[56px_minmax(0,1fr)]">
           <TenantHeader onOpenMenu={() => setMenuOpen(true)} overPhoto={overview} />
           <main
-            className={`relative min-h-0 overflow-hidden ${overview ? 'col-start-1 row-span-2 row-start-1' : ''}`}
+            className={`relative min-h-0 overflow-clip ${overview ? 'col-start-1 row-span-2 row-start-1' : ''}`}
           >
             {tokenPage ? (
               <Outlet />
@@ -109,6 +132,24 @@ export const AppLayout: React.FC = () => {
             )}
           </main>
         </div>
+
+        {sessionNotice && (
+          <div
+            role="status"
+            className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-2xl border border-line bg-surface px-4 py-3 text-sm font-semibold text-ink shadow-xl"
+          >
+            <span className="h-2 w-2 shrink-0 rounded-full bg-brand" aria-hidden />
+            <span>{t`Phiên đã chuyển sang tài khoản khác`}</span>
+            <button
+              type="button"
+              onClick={() => setSessionNotice(false)}
+              aria-label={t`Đóng thông báo`}
+              className="ml-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-ink-muted hover:bg-surface-sunken hover:text-ink"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </div>
+        )}
       </div>
     </ThemeProvider>
   );

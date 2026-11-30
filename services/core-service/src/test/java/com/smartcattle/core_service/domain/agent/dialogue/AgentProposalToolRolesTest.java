@@ -19,8 +19,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Reflection lets main compile/run RED against unchanged production classes, without behavior stubs. */
 class AgentProposalToolRolesTest {
-    private static final Set<String> MEMBER = Set.of("feeding_log.create", "care_record.create",
-            "vaccination_record.create", "growth_record.create");
+    /** Field workers report through owner-reviewed workflows, so no SELF proposal tool is open to them. */
+    private static final Set<String> MEMBER = Set.of();
     private static final Set<String> OWNER = Set.of("care_schedule.create", "feeding_schedule.create",
             "vaccination_schedule.create", "work_task.create", "sale_plan.create", "cattle_movement.create",
             "feeding_log.create", "care_record.create", "vaccination_record.create", "growth_record.create");
@@ -43,8 +43,8 @@ class AgentProposalToolRolesTest {
     @CsvSource({
             "care_schedule.create,true", "feeding_schedule.create,true", "vaccination_schedule.create,true",
             "work_task.create,true", "sale_plan.create,true", "cattle_movement.create,true",
-            "feeding_log.create,false", "care_record.create,false", "vaccination_record.create,false",
-            "growth_record.create,false"
+            "feeding_log.create,true", "care_record.create,true", "vaccination_record.create,true",
+            "growth_record.create,true"
     })
     void selfRoleRequirementAndHistoryVisibilityUseTheSameClosedMatrix(String tool, boolean ownerOnly) throws Throwable {
         assertThat(invoke("ownerOnly", String.class, tool)).isEqualTo(ownerOnly);

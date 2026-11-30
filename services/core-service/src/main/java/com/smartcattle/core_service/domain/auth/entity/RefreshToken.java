@@ -45,6 +45,10 @@ public class RefreshToken {
     private boolean revoked = false;
 
     @Builder.Default
+    @Column(nullable = false)
+    private boolean persistent = true;
+
+    @Builder.Default
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 }

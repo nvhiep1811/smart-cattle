@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.config;
 
 import com.smartcattle.core_service.config.properties.AppProperties;
+import com.smartcattle.core_service.config.properties.AuthCookieProperties;
 import com.smartcattle.core_service.config.properties.WebAuthnProperties;
 import com.smartcattle.core_service.integration.email.EmailProperties;
 import java.util.Base64;
@@ -44,15 +45,35 @@ class ProductionTransportValidatorTest {
         var webAuthnProperties = webAuthnProperties("https://app.example.test");
 
         assertThatThrownBy(() -> new ProductionTransportValidator(
-                appProperties, webAuthnProperties, validEmail(), "smtp.example.test", "sender", "password",
+                appProperties, webAuthnProperties, validEmail(), validAuthCookies(),
+                "smtp.example.test", "sender", "password",
                 true, false).afterPropertiesSet())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("mail.smtp.starttls.required");
 
         assertThatCode(() -> new ProductionTransportValidator(
-                appProperties, webAuthnProperties, validEmail(), "smtp.example.test", "sender", "password",
+                appProperties, webAuthnProperties, validEmail(), validAuthCookies(),
+                "smtp.example.test", "sender", "password",
                 true, true).afterPropertiesSet())
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsInsecureOrUnprefixedAuthCookiesInProduction() {
+        var insecure = new AuthCookieProperties(false, "sc_at", "sc_rt");
+        assertThatThrownBy(() -> validator(insecure).afterPropertiesSet())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("app.auth.cookie.secure");
+
+        var unprefixed = new AuthCookieProperties(true, "sc_at", "__Secure-sc_rt");
+        assertThatThrownBy(() -> validator(unprefixed).afterPropertiesSet())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("__Secure-");
+
+        var duplicate = new AuthCookieProperties(true, "__Secure-sc", "__Secure-sc");
+        assertThatThrownBy(() -> validator(duplicate).afterPropertiesSet())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("distinct");
     }
 
     @Test void refusesEmailDeliveryWithoutRequiredProductionConfiguration() {
@@ -79,13 +100,24 @@ class ProductionTransportValidatorTest {
         return new ProductionTransportValidator(
                 appProperties(resetUrl),
                 webAuthnProperties(origin),
-                validEmail(), "smtp.example.test", "sender", "password", true, true);
+                validEmail(), validAuthCookies(),
+                "smtp.example.test", "sender", "password", true, true);
     }
 
     private ProductionTransportValidator validator(EmailProperties properties) {
         return new ProductionTransportValidator(appProperties("https://app.example.test/reset-password"),
-                webAuthnProperties("https://app.example.test"), properties,
+                webAuthnProperties("https://app.example.test"), properties, validAuthCookies(),
                 "smtp.example.test", "sender", "password", true, true);
+    }
+
+    private ProductionTransportValidator validator(AuthCookieProperties cookies) {
+        return new ProductionTransportValidator(appProperties("https://app.example.test/reset-password"),
+                webAuthnProperties("https://app.example.test"), validEmail(), cookies,
+                "smtp.example.test", "sender", "password", true, true);
+    }
+
+    private AuthCookieProperties validAuthCookies() {
+        return new AuthCookieProperties(true, "__Secure-sc_at", "__Secure-sc_rt");
     }
 
     private EmailProperties validEmail() {

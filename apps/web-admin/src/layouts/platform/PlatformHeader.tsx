@@ -52,7 +52,7 @@ export const PlatformHeader = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t`Tìm mã #, tiêu đề, trang trại…`}
+            placeholder={t`Tìm mã phiếu, tiêu đề, trang trại`}
             className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-placeholder"
           />
         </label>

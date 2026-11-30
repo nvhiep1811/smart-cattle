@@ -78,10 +78,13 @@ class AgentDelegatedDraftIntegrationTest extends DelegatedProposalTestDatabase {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_messages WHERE conversation_id=?", Integer.class, worker.conversation())).isEqualTo(2);
         assertThat(counter("used")).isEqualTo(1); assertThat(counter("reserved")).isZero(); assertThat(calls).hasValue(1);
     }
-    @Test void selfAndDelegatedKeysCannotCrossReplayOrSpendAgain() throws Exception {
-        String key = key(); draft("action-drafts", key, prompt, 201); draft("delegated-action-drafts", key, prompt, 409);
+    @Test void workerSelfDraftIsRefusedBeforeAnySpendAndDoesNotBlockTheDelegatedRoute() throws Exception {
+        // Self drafting is owner-only; the refusal happens before admission, so the key stays free for the delegated route.
+        String key = key(); draft("action-drafts", key, prompt, 403);
+        assertThat(calls).hasValue(0); assertThat(counter("used")).isZero(); assertThat(counter("reserved")).isZero();
+        draft("delegated-action-drafts", key, prompt, 201);
         assertThat(calls).hasValue(1); assertThat(counter("used")).isEqualTo(1); assertThat(counter("reserved")).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM business_proposal_delegations WHERE farm_id=?", Integer.class, actor.farm())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM business_proposal_delegations WHERE farm_id=?", Integer.class, actor.farm())).isEqualTo(1);
     }
     @Test void requesterVersionChangeAfterPlannerCannotRefreshTheOriginalSnapshot() throws Exception {
         doAnswer(invocation -> {

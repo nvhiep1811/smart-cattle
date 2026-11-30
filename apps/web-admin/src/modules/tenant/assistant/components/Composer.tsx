@@ -207,7 +207,7 @@ export const Composer: React.FC<{
         maxLength={2000}
         aria-label={t`Câu hỏi cho trợ lý`}
         placeholder={
-          mode === 'ask' ? t`Hỏi về đàn, chuồng, lịch…` : t`Nhờ lên lịch, giao việc cho @người…`
+          mode === 'ask' ? t`Nhập câu hỏi` : t`Nhập yêu cầu, gõ @ để chọn người`
         }
         role="combobox"
         aria-expanded={listing}

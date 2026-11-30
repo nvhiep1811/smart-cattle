@@ -321,7 +321,7 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
               maxLength={150}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={t`Ví dụ: Chuồng A - Bò vỗ béo`}
+              placeholder={t`Nhập tên chuồng`}
               className="h-[38px] rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold text-ink placeholder:font-medium placeholder:text-ink-placeholder focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
             />
           </div>

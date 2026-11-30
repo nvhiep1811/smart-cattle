@@ -1,153 +1,240 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { Suspense, lazy, type ReactNode } from 'react';
+import { createBrowserRouter } from 'react-router-dom';
+import { PageSkeleton } from '../components/ui/PageSkeleton';
+import { NotFound } from '../components/ui/NotFound';
+import { ThemeProvider } from '../contexts/ThemeContext';
 
 // Layouts
 import { MarketingLayout } from '../layouts/MarketingLayout';
-import { AuthLayout } from '../layouts/AuthLayout';
-import { AppLayout } from '../layouts/AppLayout';
 
 // Route Guards
 import { ProtectedRoute } from './ProtectedRoute';
+import { GuestRoute } from './GuestRoute';
+import { TenantIndex } from './TenantIndex';
 
-// Marketing Pages
-import SmartCattleLanding from '../modules/marketing/pages/LandingPage';
+// Everything past the landing page is its own chunk, fetched when first opened (and warmed while the visitor
+// reads the landing page), so the landing page no longer downloads the whole farm workspace.
+const lazyPage = {
+  SmartCattleLanding: lazy(() => import('../modules/marketing/pages/LandingPage')),
+  AuthLayout: lazy(() => import('../layouts/AuthLayout').then((m) => ({ default: m.AuthLayout }))),
+  AppLayout: lazy(() => import('../layouts/AppLayout').then((m) => ({ default: m.AppLayout }))),
+  LoginPage: lazy(() =>
+    import('../modules/auth/pages/LoginPage').then((m) => ({ default: m.LoginPage })),
+  ),
+  RegisterFarmPage: lazy(() =>
+    import('../modules/auth/pages/RegisterFarmPage').then((m) => ({ default: m.RegisterFarmPage })),
+  ),
+  ForgotPasswordPage: lazy(() =>
+    import('../modules/auth/pages/ForgotPasswordPage').then((m) => ({
+      default: m.ForgotPasswordPage,
+    })),
+  ),
+  ResetPasswordPage: lazy(() =>
+    import('../modules/auth/pages/ResetPasswordPage').then((m) => ({
+      default: m.ResetPasswordPage,
+    })),
+  ),
+  VerifyEmailPage: lazy(() =>
+    import('../modules/auth/pages/VerifyEmailPage').then((m) => ({ default: m.VerifyEmailPage })),
+  ),
+  WorkerInvitationPage: lazy(() =>
+    import('../modules/auth/pages/WorkerInvitationPage').then((m) => ({
+      default: m.WorkerInvitationPage,
+    })),
+  ),
+  LegalPage: lazy(() =>
+    import('../modules/auth/pages/LegalPage').then((m) => ({ default: m.LegalPage })),
+  ),
+  TenantDashboardPage: lazy(() =>
+    import('../modules/tenant/dashboard/pages/TenantDashboardPage').then((m) => ({
+      default: m.TenantDashboardPage,
+    })),
+  ),
+  ApprovalCenterPage: lazy(() =>
+    import('../modules/tenant/approvals/pages/ApprovalCenterPage').then((m) => ({
+      default: m.ApprovalCenterPage,
+    })),
+  ),
+  HealthBookPage: lazy(() =>
+    import('../modules/tenant/health/pages/HealthBookPage').then((m) => ({
+      default: m.HealthBookPage,
+    })),
+  ),
+  StaffManagementPage: lazy(() =>
+    import('../modules/tenant/staff/pages/StaffManagementPage').then((m) => ({
+      default: m.StaffManagementPage,
+    })),
+  ),
+  StaffProfilePage: lazy(() =>
+    import('../modules/tenant/staff/pages/StaffProfilePage').then((m) => ({
+      default: m.StaffProfilePage,
+    })),
+  ),
+  CowTwinPage: lazy(() =>
+    import('../modules/tenant/cattle/pages/CowTwinPage').then((m) => ({ default: m.CowTwinPage })),
+  ),
+  SubscriptionPage: lazy(() =>
+    import('../modules/tenant/billing/pages/SubscriptionPage').then((m) => ({
+      default: m.SubscriptionPage,
+    })),
+  ),
+  CattleListPage: lazy(() =>
+    import('../modules/tenant/cattle/pages/CattleListPage').then((m) => ({
+      default: m.CattleListPage,
+    })),
+  ),
+  ReportsAnalyticsPage: lazy(() =>
+    import('../modules/tenant/reports/pages/ReportsAnalyticsPage').then((m) => ({
+      default: m.ReportsAnalyticsPage,
+    })),
+  ),
+  HealthAiScanPage: lazy(() =>
+    import('../modules/tenant/health-ai/pages/HealthAiScanPage').then((m) => ({
+      default: m.HealthAiScanPage,
+    })),
+  ),
+  SupportPage: lazy(() => import('../modules/tenant/support/pages/SupportPage')),
+  BarnsPage: lazy(() => import('../modules/tenant/barns/pages/BarnsPage')),
+  BarnDetailPage: lazy(() => import('../modules/tenant/barns/pages/BarnDetailPage')),
+  LotsPage: lazy(() => import('../modules/tenant/lots/pages/LotsPage')),
+  CareMethodsPage: lazy(() => import('../modules/tenant/lots/pages/CareMethodsPage')),
+  LotPlanPage: lazy(() => import('../modules/tenant/lots/pages/LotPlanPage')),
+  LotProfitPage: lazy(() => import('../modules/tenant/lots/pages/LotProfitPage')),
+  LotSalePage: lazy(() => import('../modules/tenant/lots/pages/LotSalePage')),
+  TodayTasksPage: lazy(() => import('../modules/tenant/tasks/pages/TodayTasksPage')),
+  InventoryPage: lazy(() => import('../modules/tenant/inventory/pages/InventoryPage')),
+  EarTagsPage: lazy(() => import('../modules/tenant/inventory/pages/EarTagsPage')),
+  AssistantPage: lazy(() => import('../modules/tenant/assistant/pages/AssistantPage')),
+};
 
-// Auth Pages
-import { LoginPage } from '../modules/auth/pages/LoginPage';
-import { RegisterFarmPage } from '../modules/auth/pages/RegisterFarmPage';
-import { ForgotPasswordPage } from '../modules/auth/pages/ForgotPasswordPage';
-import { ResetPasswordPage } from '../modules/auth/pages/ResetPasswordPage';
-import { VerifyEmailPage } from '../modules/auth/pages/VerifyEmailPage';
-import { WorkerInvitationPage } from '../modules/auth/pages/WorkerInvitationPage';
-import { LegalPage } from '../modules/auth/pages/LegalPage';
+/** A page that loads on demand; the layout around it stays while it does. */
+const page = (node: ReactNode) => <Suspense fallback={<PageSkeleton />}>{node}</Suspense>;
+/** Public pages: nothing to show for the few ms their chunk takes. */
+const quiet = (node: ReactNode) => <Suspense fallback={null}>{node}</Suspense>;
 
-// Tenant Farm Admin Pages
-import { TenantDashboardPage } from '../modules/tenant/dashboard/pages/TenantDashboardPage';
-import { ApprovalCenterPage } from '../modules/tenant/approvals/pages/ApprovalCenterPage';
-import { HealthBookPage } from '../modules/tenant/health/pages/HealthBookPage';
-import { StaffManagementPage } from '../modules/tenant/staff/pages/StaffManagementPage';
-import { StaffProfilePage } from '../modules/tenant/staff/pages/StaffProfilePage';
-import { CowTwinPage } from '../modules/tenant/cattle/pages/CowTwinPage';
-import { SubscriptionPage } from '../modules/tenant/billing/pages/SubscriptionPage';
-import { CattleListPage } from '../modules/tenant/cattle/pages/CattleListPage';
-import { ReportsAnalyticsPage } from '../modules/tenant/reports/pages/ReportsAnalyticsPage';
-import { HealthAiScanPage } from '../modules/tenant/health-ai/pages/HealthAiScanPage';
-import SupportPage from '../modules/tenant/support/pages/SupportPage';
-import BarnsPage from '../modules/tenant/barns/pages/BarnsPage';
-import BarnDetailPage from '../modules/tenant/barns/pages/BarnDetailPage';
-import LotsPage from '../modules/tenant/lots/pages/LotsPage';
-import CareMethodsPage from '../modules/tenant/lots/pages/CareMethodsPage';
-import LotPlanPage from '../modules/tenant/lots/pages/LotPlanPage';
-import LotProfitPage from '../modules/tenant/lots/pages/LotProfitPage';
-import LotSalePage from '../modules/tenant/lots/pages/LotSalePage';
-import TodayTasksPage from '../modules/tenant/tasks/pages/TodayTasksPage';
-import InventoryPage from '../modules/tenant/inventory/pages/InventoryPage';
-import EarTagsPage from '../modules/tenant/inventory/pages/EarTagsPage';
-import AssistantPage from '../modules/tenant/assistant/pages/AssistantPage';
-
-// Farm workspace (every host except admin.*). The Super Admin console has its own router: platformRouter.tsx.
-export const createTenantRouter = () =>
+// Farm workspace: on `app.*` (`tenant`) root redirects to `/app` or `/login` and never renders landing;
+// on unconfigured localhost (`combined`) root still serves the landing page for local dev.
+export const createTenantRouter = (surface: 'tenant' | 'combined' = 'combined') =>
   createBrowserRouter([
-    // 1. PUBLIC MARKETING AREA (Landing Page & Pricing)
-    {
-      path: '/',
-      element: <MarketingLayout />,
-      children: [
-        {
-          index: true,
-          element: <SmartCattleLanding />,
+    // 1. ROOT (Landing in combined mode; auth redirect on app.*)
+    surface === 'tenant'
+      ? {
+          path: '/',
+          element: <TenantIndex />,
+        }
+      : {
+          path: '/',
+          element: <MarketingLayout />,
+          children: [
+            {
+              index: true,
+              element: quiet(<lazyPage.SmartCattleLanding />),
+            },
+          ],
         },
-      ],
-    },
 
     // 2. AUTHENTICATION & FARM REGISTRATION
     {
-      element: <AuthLayout />,
+      element: <GuestRoute>{quiet(<lazyPage.AuthLayout />)}</GuestRoute>,
       children: [
         {
           path: '/login',
-          element: <LoginPage />,
+          element: quiet(<lazyPage.LoginPage />),
         },
         {
           path: '/register',
-          element: <RegisterFarmPage />,
+          element: quiet(<lazyPage.RegisterFarmPage />),
         },
       ],
     },
 
     // Pages opened from emailed links (paths fixed by the backend's APP_PUBLIC_WEB_ORIGIN links).
-    { path: '/verify-email', element: <VerifyEmailPage /> },
-    { path: '/worker-invitation', element: <WorkerInvitationPage /> },
+    { path: '/verify-email', element: quiet(<lazyPage.VerifyEmailPage />) },
+    { path: '/worker-invitation', element: quiet(<lazyPage.WorkerInvitationPage />) },
     // Quên mật khẩu, and the page the reset email opens ({PASSWORD_RESET_URL}#token=...).
-    { path: '/forgot-password', element: <ForgotPasswordPage /> },
-    { path: '/reset-password', element: <ResetPasswordPage /> },
-    { path: '/terms', element: <LegalPage kind="terms" /> },
-    { path: '/privacy', element: <LegalPage kind="privacy" /> },
+    // Signed in already: nothing to recover, straight back to the app. The reset link itself stays open (it carries
+    // its own token and may be for another account).
+    {
+      path: '/forgot-password',
+      element: <GuestRoute>{quiet(<lazyPage.ForgotPasswordPage />)}</GuestRoute>,
+    },
+    { path: '/reset-password', element: quiet(<lazyPage.ResetPasswordPage />) },
+    { path: '/terms', element: quiet(<lazyPage.LegalPage kind="terms" />) },
+    { path: '/privacy', element: quiet(<lazyPage.LegalPage kind="privacy" />) },
 
     // 3. TENANT / FARM WORKSPACE (Chủ trại & Quản lý)
     {
       path: '/app',
       element: (
         <ProtectedRoute allowedRoles={['FARM_OWNER']}>
-          <AppLayout />
+          <Suspense fallback={<PageSkeleton />}>
+            <lazyPage.AppLayout />
+          </Suspense>
         </ProtectedRoute>
       ),
       children: [
         {
           index: true,
-          element: <TenantDashboardPage />,
+          element: page(<lazyPage.TenantDashboardPage />),
         },
         {
           path: 'approvals',
-          element: <ApprovalCenterPage />,
+          element: page(<lazyPage.ApprovalCenterPage />),
         },
         {
           path: 'cattle',
-          element: <CattleListPage />,
+          element: page(<lazyPage.CattleListPage />),
         },
-        { path: 'health', element: <HealthBookPage /> },
+        { path: 'health', element: page(<lazyPage.HealthBookPage />) },
         {
           path: 'reports',
-          element: <ReportsAnalyticsPage />,
+          element: page(<lazyPage.ReportsAnalyticsPage />),
         },
         {
           path: 'ai-scan',
-          element: <HealthAiScanPage />,
+          element: page(<lazyPage.HealthAiScanPage />),
         },
         {
           path: 'staff',
-          element: <StaffManagementPage />,
+          element: page(<lazyPage.StaffManagementPage />),
         },
-        { path: 'staff/:workerId', element: <StaffProfilePage /> },
+        { path: 'staff/:workerId', element: page(<lazyPage.StaffProfilePage />) },
         {
           path: 'billing',
-          element: <SubscriptionPage />,
+          element: page(<lazyPage.SubscriptionPage />),
         },
         {
           path: 'settings',
-          element: <SubscriptionPage />,
+          element: page(<lazyPage.SubscriptionPage />),
         },
-        { path: 'barns', element: <BarnsPage /> },
-        { path: 'barns/:barnId', element: <BarnDetailPage /> },
-        { path: 'lots', element: <LotsPage /> },
-        { path: 'lots/methods', element: <CareMethodsPage /> },
-        { path: 'tasks', element: <TodayTasksPage /> },
-        { path: 'lots/profit', element: <LotProfitPage /> },
-        { path: 'lots/sale', element: <LotSalePage /> },
-        { path: 'lots/plan', element: <LotPlanPage /> },
-        { path: 'lots/plan/:lotId', element: <LotPlanPage /> },
-        { path: 'inventory', element: <InventoryPage /> },
-        { path: 'inventory/ear-tags', element: <EarTagsPage /> },
-        { path: 'assistant', element: <AssistantPage /> },
-        { path: 'cattle/:cattleId', element: <CowTwinPage /> },
-        { path: 'support', element: <SupportPage /> },
-        { path: 'support/new', element: <SupportPage /> },
-        { path: 'support/:ticketId', element: <SupportPage /> },
+        { path: 'barns', element: page(<lazyPage.BarnsPage />) },
+        { path: 'barns/:barnId', element: page(<lazyPage.BarnDetailPage />) },
+        { path: 'lots', element: page(<lazyPage.LotsPage />) },
+        { path: 'lots/methods', element: page(<lazyPage.CareMethodsPage />) },
+        { path: 'tasks', element: page(<lazyPage.TodayTasksPage />) },
+        { path: 'lots/profit', element: page(<lazyPage.LotProfitPage />) },
+        { path: 'lots/sale', element: page(<lazyPage.LotSalePage />) },
+        { path: 'lots/plan', element: page(<lazyPage.LotPlanPage />) },
+        { path: 'lots/plan/:lotId', element: page(<lazyPage.LotPlanPage />) },
+        { path: 'inventory', element: page(<lazyPage.InventoryPage />) },
+        { path: 'inventory/ear-tags', element: page(<lazyPage.EarTagsPage />) },
+        { path: 'assistant', element: page(<lazyPage.AssistantPage />) },
+        { path: 'cattle/:cattleId', element: page(<lazyPage.CowTwinPage />) },
+        { path: 'support', element: page(<lazyPage.SupportPage />) },
+        { path: 'support/new', element: page(<lazyPage.SupportPage />) },
+        { path: 'support/:ticketId', element: page(<lazyPage.SupportPage />) },
+        { path: '*', element: <NotFound to="app" /> },
       ],
     },
 
     // 4. FALLBACK
+    // A wrong address says so (404) instead of quietly landing on the home page.
     {
       path: '*',
-      element: <Navigate to="/" replace />,
+      element: (
+        <ThemeProvider>
+          <NotFound to="landing" />
+        </ThemeProvider>
+      ),
     },
   ]);

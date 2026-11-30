@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { ApiError } from '@/api/http';
 import type { ReviewItem, TaskCatalog } from '@/api/tenant/taskAcceptance';
-import { IosRow, IosSection } from '@/components/ui/IosPanel';
+import { IosSection } from '@/components/ui/IosPanel';
 import { PanelPager } from '@/components/ui/PanelPager';
 import { StatusCard } from '@/components/ui/StatusCard';
 import {
@@ -23,21 +23,21 @@ import {
   useTaskReadings,
 } from '@/hooks/queries/tenant/useTaskReviews';
 import { CarePanelHeader } from '@/modules/tenant/lots/components/CareDayPanel';
-import { Avatar } from '@/modules/tenant/staff/components/StaffBits';
 import {
   EVIDENCE_ICON,
   EVIDENCE_LABEL,
-  REVIEW_LABEL,
   TYPE_ICON,
   typeLook,
 } from '@/modules/tenant/tasks/taskLabels';
-import { CHECK_LABEL, clockOf, punctuality, valueText, whenOf } from '../reviewLabels';
+import { CHECK_LABEL, valueText, whenOf } from '../reviewLabels';
 import { useIntakeHead, useIntakeSplit } from '../intakeSplit';
 import { HerdCheckReview } from './HerdCheckReview';
 import { IntakeReview } from './IntakeReview';
 import { ReadingsReview } from './ReadingsReview';
 import { SaleReview, SaleReviewFooter } from './SaleReview';
 import { StepPhotoStrip } from './StepPhotoStrip';
+import { StockReceiptReview } from './StockReceiptReview';
+import { TaskInfoRows } from './TaskInfoRows';
 
 const EVENT: Record<string, { label: string; icon: LucideIcon; tone: string }> = {
   // Work nobody gave: the worker saw it, did it and sent it on their own.
@@ -122,7 +122,6 @@ export const ReviewPanel: React.FC<{
   const review = spec.review;
   const look = typeLook(catalog, spec.taskType);
   const Icon = TYPE_ICON[spec.taskType] ?? CircleCheck;
-  const when = punctuality(item);
   const name = item.assigneeName ?? t`Nhân viên`;
   // Nhập bò is checked cow by cow; accepting it brings them into the herd, where they were put.
   const intake = spec.taskType === 'intake';
@@ -134,10 +133,22 @@ export const ReviewPanel: React.FC<{
   const herd = spec.taskType === 'herdcheck';
   // Cân & giao bò: decided as the ticket's delivery (its own block and foot), never a plain Đạt.
   const sale = spec.taskType === 'sell';
+  const stockIn = spec.taskType === 'stockin';
   // What makes the cow look sick (server's SICK check): said on the status card, in red.
   const sick = item.checks.find((c) => c.key === 'SICK')?.detail ?? null;
   // Urgent readings carry the worker's choice: sent at once (Đạt / Bác) or held with a reason (Đồng ý / Không đồng ý).
-  const choice = useTaskReadings(skin ? item.workTaskId : '').data?.choice ?? null;
+  const readings = useTaskReadings(skin ? item.workTaskId : '').data;
+  const choice = readings?.choice ?? null;
+  // The status card says the decision and, for readings, one word on how serious; the details live below.
+  const flag: { text: string; color: string } | null = !skin
+    ? null
+    : readings?.urgency === 'URGENT'
+      ? choice === 'HOLD'
+        ? { text: t`Không gửi`, color: 'var(--color-warning)' }
+        : { text: t`Đã tách ngay`, color: 'var(--color-danger)' }
+      : sick
+        ? { text: t`Có dấu hiệu bệnh`, color: 'var(--color-warning)' }
+        : null;
 
   const send = (decision: 'ACCEPT' | 'ACCEPT_ANYWAY' | 'RETURN') =>
     decide.mutate(
@@ -182,39 +193,21 @@ export const ReviewPanel: React.FC<{
                   : t`Đạt`
                 : t`Nộp lúc ${whenOf(review.handedInAt, today)}`
           }
+          // Only the decision up here; how early or late it was handed in sits in Thông tin, beside the times.
           sub={
             review.state === 'RETURNED' && review.redoDueAt
               ? t`Hạn làm lại ${whenOf(review.redoDueAt, today)}`
-              : skin
-                ? (sick ?? undefined)
-                : when.text
+              : (flag?.text ?? undefined)
           }
           subColor={
-            skin
+            review.state === 'RETURNED'
               ? 'var(--color-danger)'
-              : when.late
-                ? 'var(--color-warning)'
-                : 'var(--color-brand-ink)'
+              : (flag?.color ?? 'var(--color-danger)')
           }
         />
 
         <IosSection title={t`Thông tin`}>
-          <IosRow label={t`Người làm`}>
-            <span className="inline-flex items-center gap-2">
-              <Avatar name={name} size={26} />
-              {name}
-            </span>
-          </IosRow>
-          {!skin && (
-            <>
-              <IosRow label={t`Giờ giao`}>
-                {whenOf(item.scheduledAt, today)}
-                {item.dueAt ? ` – ${clockOf(item.dueAt)}` : ''}
-              </IosRow>
-              <IosRow label={t`Bắt đầu`}>{whenOf(item.startedAt, today)}</IosRow>
-              <IosRow label={t`Mức duyệt`}>{REVIEW_LABEL[spec.reviewLevel]}</IosRow>
-            </>
-          )}
+          <TaskInfoRows item={item} today={today} readings={skin ? readings : null} />
         </IosSection>
 
         {item.checks.length > 0 && !skin && (
@@ -254,9 +247,10 @@ export const ReviewPanel: React.FC<{
         )}
 
         {intake && <IntakeReview taskId={item.workTaskId} />}
-        {skin && <ReadingsReview taskId={item.workTaskId} />}
+        {skin && <ReadingsReview taskId={item.workTaskId} urgencyElsewhere />}
         {herd && <HerdCheckReview taskId={item.workTaskId} />}
         {sale && <SaleReview taskId={item.workTaskId} />}
+        {stockIn && <StockReceiptReview taskId={item.workTaskId} spec={spec} />}
 
         {/* Readings show every photo in their own pile above; other work lists its steps here. */}
         {!intake && !skin && !sale && spec.evidence.length > 0 && (
@@ -348,15 +342,7 @@ export const ReviewPanel: React.FC<{
                   value={note}
                   maxLength={500}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder={
-                    !returning
-                      ? t`Ví dụ: Đã ra chuồng xem, bò đã ăn đủ`
-                      : choice === 'SEND'
-                        ? t`Ví dụ: Nhiệt kế hỏng, bò vẫn ăn bình thường`
-                        : choice === 'HOLD'
-                          ? t`Ví dụ: Bò sốt thật, cần cách ly`
-                          : t`Ví dụ: Chụp lại ảnh máng sau, ảnh đang mờ`
-                  }
+                  placeholder={t`Nhập ghi chú`}
                   className="resize-none rounded-[10px] border-0 bg-surface-sunken px-3 py-2 text-[14.5px] text-ink outline-none focus:shadow-[0_0_0_1.5px_var(--color-brand)]"
                 />
               </label>

@@ -33,10 +33,17 @@ public final class ClamAvAttachmentScanner implements AttachmentScanner {
     private final int port;
     private final Duration timeout;
     private final Clock clock;
+    /** How old clamd's signatures may be before its verdicts are not trusted (48 h; a dev stack may allow more). */
+    private final Duration maxSignatureAge;
     public ClamAvAttachmentScanner(String host,int port,Duration timeout,Clock clock) {
+        this(host,port,timeout,clock,Duration.ofHours(48));
+    }
+    public ClamAvAttachmentScanner(String host,int port,Duration timeout,Clock clock,Duration maxSignatureAge) {
         if(host==null || port<1 || port>65535 || timeout==null || timeout.isNegative() || timeout.isZero()
-                || timeout.compareTo(Duration.ofSeconds(30))>0 || clock==null) throw new IllegalArgumentException("Invalid scanner configuration");
-        this.host=host; this.port=port; this.timeout=timeout; this.clock=clock;
+                || timeout.compareTo(Duration.ofSeconds(30))>0 || clock==null || maxSignatureAge==null
+                || maxSignatureAge.isNegative() || maxSignatureAge.isZero() || maxSignatureAge.compareTo(Duration.ofDays(14))>0)
+            throw new IllegalArgumentException("Invalid scanner configuration");
+        this.host=host; this.port=port; this.timeout=timeout; this.clock=clock; this.maxSignatureAge=maxSignatureAge;
     }
 
     @Override public Result scan(Path file,long expectedBytes) {
@@ -68,7 +75,7 @@ public final class ClamAvAttachmentScanner implements AttachmentScanner {
         var loaded=LocalDateTime.parse(information[2].trim().replaceAll("\\s+"," "),
                 DateTimeFormatter.ofPattern("EEE MMM d HH:mm:ss yyyy",Locale.ENGLISH)).toInstant(ZoneOffset.UTC);
         Duration age=Duration.between(loaded,clock.instant());
-        return !age.isNegative() && age.compareTo(Duration.ofHours(48))<=0;
+        return !age.isNegative() && age.compareTo(maxSignatureAge)<=0;
     }
     private String command(String command,long deadline) throws IOException {
         try(var connection=new Connection(deadline)) { connection.write(("z"+command+"\0").getBytes(StandardCharsets.US_ASCII)); return connection.reply(); }

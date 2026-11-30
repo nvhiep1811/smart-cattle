@@ -28,6 +28,7 @@ import { formatDate, formatDateTime, formatNumber } from '@/utils/format';
 import {
   accountState,
   FARM_STATUS,
+  farmStatusLook,
   farmsSummary,
   membershipNote,
   planText,
@@ -120,7 +121,7 @@ export const AccountDetail: React.FC<{ id: string; search: string }> = ({ id, se
                 {farms.data && !farms.data.length && <Quiet>{t`Chưa thuộc trại nào`}</Quiet>}
                 <ul className="m-0 list-none p-0">
                   {(farms.data ?? []).map((f) => {
-                    const state = FARM_STATUS[f.farmStatus];
+                    const state = farmStatusLook(f.farmStatus);
                     const note = membershipNote(f.membershipStatus);
                     return (
                       <li key={f.farmId} className="border-b border-line last:border-b-0">
@@ -343,7 +344,7 @@ export const FarmDetail: React.FC<{ id: string; search: string }> = ({ id, searc
 
 const FarmHead: React.FC<{ farm: PlatformFarm; onAsk: () => void }> = ({ farm: f, onAsk }) => {
   const { t } = useLingui();
-  const state = FARM_STATUS[f.status];
+  const state = farmStatusLook(f.status);
   return (
     <header className="flex items-center gap-4">
       <span className="flex min-w-0 flex-1 flex-col gap-1">

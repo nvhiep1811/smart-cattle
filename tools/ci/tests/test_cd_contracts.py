@@ -213,8 +213,8 @@ class CdContractsTest(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stderr)
             lines = roles.read_text(encoding='utf-8').splitlines()
             self.assertIn('default unknown;', lines)
-            for expected in ('api.smartcattle.com api;', 'smartcattle.com web;', 'app.smartcattle.com web;',
-                             'admin.smartcattle.com web;', 'staging.smartcattle.test combined;'):
+            for expected in ('api.smartcattle.com api;', 'smartcattle.com web;', 'app.smartcattle.com portal;',
+                             'admin.smartcattle.com portal;', 'staging.smartcattle.test combined;'):
                 self.assertIn(expected, lines)
             self.assertEqual(sum(line.startswith('api.smartcattle.com ') for line in lines), 1)
 

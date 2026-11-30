@@ -140,11 +140,40 @@ export const suggestion = (item: StockItem, today: string) => {
   return { quantity: need, by: item.runsOutOn ?? today, plan: false };
 };
 
-/** Stock at the end of each of the next days at today's rate, never below zero. */
-export const projection = (item: StockItem, days = COVER_DAYS) =>
-  Array.from({ length: days }, (_, i) =>
-    item.onHand == null ? 0 : Math.max(0, item.onHand - (item.dailyUse ?? 0) * i),
-  );
+/**
+ * Stock at the end of each of the next days, never below zero. An item used every day (feed) goes down at today's
+ * rate; an item only used on plan days (a vaccine, a drug) drops on each lot's next use day by that day's doses, and
+ * by whatever the lot's plan still needs after that on its last use day.
+ */
+export const projection = (item: StockItem, today: string, days = COVER_DAYS) => {
+  if (item.onHand == null) return Array.from({ length: days }, () => 0);
+  const onHand = item.onHand;
+  if (item.dailyUse != null && item.dailyUse > 0)
+    return Array.from({ length: days }, (_, i) => Math.max(0, onHand - item.dailyUse! * i));
+  const drops = new Map<number, number>();
+  const drop = (date: string | null | undefined, n: number) => {
+    if (!date || n <= 0) return;
+    const at = Math.max(0, daysBetween(today, date));
+    drops.set(at, (drops.get(at) ?? 0) + n);
+  };
+  for (const c of item.consumers) {
+    if (c.scope !== 'LOT') continue;
+    const first = c.perHead != null && c.heads != null ? c.perHead * c.heads : 0;
+    drop(c.nextUseOn, first);
+    drop(c.lastUseOn ?? c.nextUseOn, (c.need ?? first) - first);
+  }
+  let left = onHand;
+  return Array.from({ length: days }, (_, i) => {
+    left -= drops.get(i) ?? 0;
+    return Math.max(0, left);
+  });
+};
+
+/** Whether the next days' stock changes at all: something draws on it every day or on plan days. */
+export const hasProjection = (item: StockItem) =>
+  item.onHand != null &&
+  ((item.dailyUse != null && item.dailyUse > 0) ||
+    item.consumers.some((c) => c.scope === 'LOT' && c.nextUseOn != null));
 
 /** "/app/inventory?item=…&receive=…": the stock page with that item open and its receipt form filled in. */
 export const receiveLink = (item: StockItem, quantity: number) =>

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useProfile } from '@/features/auth';
 import { listTaskSpecs, withoutRunParts } from '@/api/acceptance.api';
 import { listWorkTasks, type WorkTask } from '@/api/tasks.api';
@@ -37,6 +37,7 @@ export function useMonthTasks(year: number, month: number) {
       );
     },
     enabled: !!membershipId,
+    staleTime: 0,
   });
 
   const ids = useMemo(() => (tasks.data ?? []).map((t) => t.id), [tasks.data]);
@@ -49,7 +50,12 @@ export function useMonthTasks(year: number, month: number) {
       return (await Promise.all(batches)).flat();
     },
     enabled: ids.length > 0,
+    staleTime: 0,
   });
+
+  const refetch = useCallback(async () => {
+    await Promise.all([tasks.refetch(), ids.length > 0 ? specs.refetch() : Promise.resolve()]);
+  }, [tasks, specs, ids.length]);
 
   return useMemo(() => {
     const review = new Map<string, 'SUBMITTED' | 'RETURNED'>();
@@ -71,7 +77,8 @@ export function useMonthTasks(year: number, month: number) {
       plan,
       handedInAt,
       isLoading: tasks.isLoading,
-      refetch: tasks.refetch,
+      isRefetching: tasks.isRefetching || specs.isRefetching,
+      refetch,
     };
-  }, [tasks.data, tasks.isLoading, tasks.refetch, specs.data]);
+  }, [tasks.data, tasks.isLoading, tasks.isRefetching, specs.data, specs.isRefetching, refetch]);
 }

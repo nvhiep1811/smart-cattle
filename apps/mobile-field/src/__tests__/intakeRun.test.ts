@@ -11,6 +11,7 @@ import {
   readNumber,
   readTagCode,
   retakeReason,
+  searchFarmTags,
   intakeHealthy,
   intakeSet,
   intakeMissing,
@@ -154,6 +155,22 @@ describe('an intake, cow by cow', () => {
     assert.deepEqual(findTags('28', codes, 2), ['SC-28001', 'SC-28010']);
     assert.deepEqual(findTags(' - ', codes), []);
     assert.deepEqual(findTags('777', codes), []);
+  });
+
+  it('ranks near-matching farm ear tags across exact, tail, prefix, contains, and zero-trimmed shorthand', () => {
+    const codes = ['BL-001', 'BL-010', 'BL-011', 'BL-012', 'SC-28003', 'VN-1001'];
+    // Exact -> tail -> contains (so typing "01" still shows BL-010, BL-011, BL-012 after tail matches).
+    assert.deepEqual(searchFarmTags('01', codes), ['BL-001', 'VN-1001', 'BL-010', 'BL-011', 'BL-012']);
+    // Exact match comes first.
+    assert.deepEqual(searchFarmTags('bl-010', codes), ['BL-010']);
+    // Shorthand skipping leading zeros ("BL1" -> BL-001 first, then subsequence matches).
+    assert.deepEqual(searchFarmTags('BL1', codes), ['BL-001', 'BL-010', 'BL-011', 'BL-012']);
+    // Shorthand across prefix + trailing digits ("SC3" -> SC-28003).
+    assert.deepEqual(searchFarmTags('SC3', codes), ['SC-28003']);
+    // Respects limit and returns [] for blank / unrelated input.
+    assert.deepEqual(searchFarmTags('BL', codes, 2), ['BL-001', 'BL-010']);
+    assert.deepEqual(searchFarmTags(' - ', codes), []);
+    assert.deepEqual(searchFarmTags('ZZ999', codes), []);
   });
 });
 

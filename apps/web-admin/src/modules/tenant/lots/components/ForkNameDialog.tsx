@@ -58,6 +58,7 @@ export const ForkNameDialog: React.FC<{
             maxLength={150}
             autoFocus
             aria-label={t`Tên phương pháp mới`}
+            placeholder={t`Nhập tên phương pháp`}
             className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-semibold text-ink outline-none"
           />
         </label>

@@ -59,6 +59,11 @@ public class AccountRegistrationService {
 
     @Transactional
     public AuthResponse confirm(String rawToken) {
+        return confirm(rawToken, true);
+    }
+
+    @Transactional
+    public AuthResponse confirm(String rawToken, boolean persistent) {
         requireEnabled();
         Draft draft = drafts.lockByTokenHash(AccountVerificationTokens.hash("account-registration", rawToken))
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT));
@@ -71,7 +76,7 @@ public class AccountRegistrationService {
             var user = accounts.createVerified(draft.username(), draft.email(), draft.passwordHash(), draft.displayName());
             outbox.cancel(draft.emailKey());
             drafts.delete(draft.id());
-            return sessions.issue(user.getId());
+            return sessions.issue(user.getId(), persistent);
         } catch (DataIntegrityViolationException identityConflict) {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }

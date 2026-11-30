@@ -44,6 +44,22 @@ const BY_CODE: Record<string, MessageDescriptor> = {
     id: 'error.FARM_OWNERSHIP_LIMIT_EXCEEDED',
     message: 'Bạn đã sở hữu số trang trại tối đa.',
   },
+  KEEPER_TAKEN: /*i18n*/ {
+    id: 'error.KEEPER_TAKEN',
+    message: 'Người này đang phụ trách một lô khác.',
+  },
+  KEEPERS_CHANGED: /*i18n*/ {
+    id: 'error.KEEPERS_CHANGED',
+    message: 'Người phụ trách lô vừa được đổi ở nơi khác. Xem lại rồi lưu.',
+  },
+  KEEPER_HAS_LOT: /*i18n*/ {
+    id: 'error.KEEPER_HAS_LOT',
+    message: 'Người này đang phụ trách lô. Chọn người nhận việc để bàn giao lô.',
+  },
+  TASK_REASSIGNED: /*i18n*/ {
+    id: 'error.TASK_REASSIGNED',
+    message: 'Việc này đã được bàn giao cho người khác.',
+  },
   WORK_TASK_TIME_CONFLICT: /*i18n*/ {
     id: 'error.WORK_TASK_TIME_CONFLICT',
     message: 'Người này đã có việc khác trùng giờ.',

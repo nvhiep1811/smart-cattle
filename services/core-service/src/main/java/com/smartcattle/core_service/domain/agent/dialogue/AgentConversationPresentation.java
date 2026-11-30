@@ -48,6 +48,11 @@ final class AgentConversationPresentation {
                 title(conversation.title(), resolved));
     }
 
+    Result minimize(Result result, boolean owner) {
+        if (result == null || result.data() == null || result.toolName() == null) return result;
+        return projection.project(result, owner);
+    }
+
     Message present(Message message) {
         // Old read snapshots predate reply_kind. Never interpret advice/proposal payloads as reads.
         if (message.data() == null || message.toolName() == null
@@ -68,7 +73,7 @@ final class AgentConversationPresentation {
                             message.answered());
         }
         Result projected = projection.project(new Result(
-                message.toolName(), message.content(), message.data(), message.sources()));
+                message.toolName(), message.content(), message.data(), message.sources()), activeOwner);
         // A composed answer keeps its text; only template summaries are written again in the viewer's language.
         boolean formattedRead = message.kind() == ReplyKind.READ && stored.presentationVersion() != null
                 && stored.presentationVersion() != AgentReadPresentation.COMPOSED_VERSION;

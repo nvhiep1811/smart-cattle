@@ -45,7 +45,7 @@ export const tenantNav: TenantNavGroup[] = [
       { to: '/app/inventory', label: msg`Kho`, icon: Package },
       { to: '/app/reports', label: msg`Báo cáo & tăng trọng`, icon: BarChart3 },
       { to: '/app/assistant', label: msg`Trợ lý AI`, icon: Sparkles },
-      { to: '/app/ai-scan', label: msg`AI chẩn đoán bệnh`, icon: Camera },
+      { to: '/app/ai-scan', label: msg`Sàng lọc bệnh da`, icon: Camera },
       { to: '/app/staff', label: msg`Nhân viên`, icon: Smartphone },
       { to: '/app/billing', label: msg`Gói cước & hạn mức`, icon: CreditCard },
     ],

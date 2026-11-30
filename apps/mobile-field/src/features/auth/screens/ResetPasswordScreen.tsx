@@ -115,7 +115,15 @@ export function ResetPasswordScreen() {
   };
 
   const label = [type(u, 12, 14, 0.01), { fontWeight: '400' as const, color: colors.brandInk }];
-  const field = { width: '100%' as const, fontSize: u(20), color: colors.ink, paddingVertical: 0 };
+  const field = {
+    width: '100%' as const,
+    fontFamily: Platform.select({ ios: 'System', android: 'sans-serif', default: undefined }),
+    fontWeight: '400' as const,
+    fontSize: u(20),
+    letterSpacing: 0,
+    color: colors.ink,
+    paddingVertical: 0,
+  };
   const row = {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
@@ -237,6 +245,8 @@ export function ResetPasswordScreen() {
                         ref={passwordRef}
                         accessibilityLabel="Mật khẩu mới"
                         value={password}
+                        placeholder="Nhập mật khẩu mới"
+                        placeholderTextColor="#a1a1aa"
                         onChangeText={setPassword}
                         secureTextEntry={!shown}
                         autoComplete="new-password"
@@ -276,6 +286,8 @@ export function ResetPasswordScreen() {
                         ref={confirmRef}
                         accessibilityLabel="Nhập lại mật khẩu"
                         value={confirm}
+                        placeholder="Nhập lại mật khẩu"
+                        placeholderTextColor="#a1a1aa"
                         onChangeText={setConfirm}
                         secureTextEntry={!shown}
                         autoComplete="new-password"
@@ -299,6 +311,8 @@ export function ResetPasswordScreen() {
                     <TextInput
                       accessibilityLabel="Email hoặc số điện thoại"
                       value={identifier}
+                      placeholder="Nhập email hoặc số điện thoại"
+                      placeholderTextColor="#a1a1aa"
                       onChangeText={setIdentifier}
                       autoCapitalize="none"
                       autoCorrect={false}

@@ -186,7 +186,8 @@ export const CasePlanSection: React.FC<{ item: CaseSummary; today: string }> = (
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-[14.5px] font-semibold text-ink">{p.name}</span>
               <span className="truncate text-[12.5px] text-ink-muted">
-                {p.protocol?.disease} · {p.lengthDays} <Trans>ngày</Trans>
+                {/* The plan's name already says the illness it treats; the line says how long. */}
+                {p.lengthDays} <Trans>ngày</Trans>
                 {p.protocol?.contagious ? t` · lây` : ''}
               </span>
             </span>

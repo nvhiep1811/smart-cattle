@@ -173,3 +173,189 @@ export const adviceFacts = (m: AgentMessage) => {
     value: `${String(f.value ?? '—')}${f.unit ? ` ${f.unit}` : ''}`,
   }));
 };
+
+export type AgentFailureKind =
+  | 'not_found_resource'
+  | 'not_found_conversation'
+  | 'forbidden'
+  | 'unauthorized'
+  | 'invalid_input'
+  | 'request_too_large'
+  | 'ambiguous_cattle'
+  | 'conflict'
+  | 'feature_not_included'
+  | 'usage_limit_exceeded'
+  | 'request_in_progress'
+  | 'request_expired'
+  | 'rate_limited'
+  | 'provider_unavailable'
+  | 'server_error'
+  | 'network';
+
+export type AgentFailure = {
+  kind: AgentFailureKind;
+  retryable: boolean;
+  freshKeyOnRetry: boolean;
+  suggestNewConversation: boolean;
+};
+
+type ApiErrorLike = { status: number; code?: string; serverMessage?: string };
+
+const isApiErrorLike = (error: unknown): error is ApiErrorLike =>
+  typeof error === 'object' &&
+  error !== null &&
+  typeof (error as { status?: unknown }).status === 'number';
+
+/** Classifies an assistant call failure without blaming the network on deterministic 4xx answers. */
+export const classifyAgentFailure = (error: unknown): AgentFailure => {
+  if (!isApiErrorLike(error) || error.status === 0) {
+    return {
+      kind: 'network',
+      retryable: true,
+      freshKeyOnRetry: false,
+      suggestNewConversation: false,
+    };
+  }
+  const code = error.code ?? '';
+  const status = error.status;
+  const serverMessage = error.serverMessage ?? '';
+
+  if (code === 'AGENT_CONVERSATION_NOT_FOUND') {
+    return {
+      kind: 'not_found_conversation',
+      retryable: false,
+      freshKeyOnRetry: false,
+      suggestNewConversation: true,
+    };
+  }
+  if (code === 'RESOURCE_NOT_FOUND' || status === 404) {
+    return {
+      kind: 'not_found_resource',
+      retryable: false,
+      freshKeyOnRetry: false,
+      suggestNewConversation: false,
+    };
+  }
+  if (code === 'FEATURE_NOT_INCLUDED') {
+    return {
+      kind: 'feature_not_included',
+      retryable: false,
+      freshKeyOnRetry: false,
+      suggestNewConversation: false,
+    };
+  }
+  if (code === 'AI_USAGE_LIMIT_EXCEEDED') {
+    return {
+      kind: 'usage_limit_exceeded',
+      retryable: false,
+      freshKeyOnRetry: false,
+      suggestNewConversation: false,
+    };
+  }
+  if (code === 'FORBIDDEN' || status === 403) {
+    return {
+      kind: 'forbidden',
+      retryable: false,
+      freshKeyOnRetry: false,
+      suggestNewConversation: false,
+    };
+  }
+  if (code === 'UNAUTHORIZED' || status === 401) {
+    return {
+      kind: 'unauthorized',
+      retryable: false,
+      freshKeyOnRetry: false,
+      suggestNewConversation: false,
+    };
+  }
+  if (code === 'REQUEST_TOO_LARGE' || status === 413) {
+    return {
+      kind: 'request_too_large',
+      retryable: false,
+      freshKeyOnRetry: false,
+      suggestNewConversation: false,
+    };
+  }
+  if (code === 'INVALID_INPUT' || status === 400) {
+    return {
+      kind: 'invalid_input',
+      retryable: false,
+      freshKeyOnRetry: false,
+      suggestNewConversation: false,
+    };
+  }
+  if (code === 'AI_REQUEST_IN_PROGRESS') {
+    return {
+      kind: 'request_in_progress',
+      retryable: true,
+      freshKeyOnRetry: false,
+      suggestNewConversation: false,
+    };
+  }
+  if (code === 'AI_REQUEST_EXPIRED') {
+    return {
+      kind: 'request_expired',
+      retryable: true,
+      freshKeyOnRetry: true,
+      suggestNewConversation: false,
+    };
+  }
+  if (code === 'CONFLICT' || status === 409) {
+    if (/ambiguous\s+cattle/i.test(serverMessage)) {
+      return {
+        kind: 'ambiguous_cattle',
+        retryable: false,
+        freshKeyOnRetry: false,
+        suggestNewConversation: false,
+      };
+    }
+    return {
+      kind: 'conflict',
+      retryable: false,
+      freshKeyOnRetry: false,
+      suggestNewConversation: true,
+    };
+  }
+  if (code === 'AI_PROVIDER_RATE_LIMITED') {
+    return {
+      kind: 'rate_limited',
+      retryable: true,
+      freshKeyOnRetry: true,
+      suggestNewConversation: false,
+    };
+  }
+  if (code === 'TOO_MANY_REQUESTS' || status === 429) {
+    return {
+      kind: 'rate_limited',
+      retryable: true,
+      freshKeyOnRetry: false,
+      suggestNewConversation: false,
+    };
+  }
+  if (
+    code === 'AI_PROVIDER_CIRCUIT_OPEN' ||
+    code === 'SERVICE_UNAVAILABLE' ||
+    status === 503
+  ) {
+    return {
+      kind: 'provider_unavailable',
+      retryable: true,
+      freshKeyOnRetry: true,
+      suggestNewConversation: false,
+    };
+  }
+  if (status >= 500) {
+    return {
+      kind: 'server_error',
+      retryable: true,
+      freshKeyOnRetry: true,
+      suggestNewConversation: false,
+    };
+  }
+  return {
+    kind: 'invalid_input',
+    retryable: false,
+    freshKeyOnRetry: false,
+    suggestNewConversation: false,
+  };
+};

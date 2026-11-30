@@ -110,6 +110,7 @@ export const CreatePlanDialog: React.FC<{
         <TextField
           id="plan-name"
           label={t`Tên gói`}
+          placeholder={t`Nhập tên gói`}
           value={name}
           maxLength={150}
           onChange={(e) => setName(e.target.value)}
@@ -143,6 +144,7 @@ export const CreatePlanDialog: React.FC<{
                 autoCapitalize="characters"
                 spellCheck={false}
                 aria-label={t`Mã gói`}
+                placeholder={t`Nhập mã gói`}
                 aria-invalid={!!problem}
                 onChange={(e) => setTyped(cleanCode(e.target.value))}
                 className={`${controlClass} h-11 px-3.5 tracking-[.04em]`}

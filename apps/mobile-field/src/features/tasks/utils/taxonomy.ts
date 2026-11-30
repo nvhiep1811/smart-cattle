@@ -107,6 +107,7 @@ const RANGE: Partial<Record<EvidenceKind, [number, number]>> = {
 /** What the worker typed as the value the server takes for that kind, or null when it does not fit. */
 export function parseEvidence(kind: EvidenceKind, input: string | boolean): EvidenceValue | null {
   if (kind === 'ok') return input === true ? true : null;
+  if (kind === 'trough') return input === 'LEFT' || input === 'EMPTY' ? input : null;
   const text = String(input).trim();
   if (!text) return null;
   if (kind === 'tag') {

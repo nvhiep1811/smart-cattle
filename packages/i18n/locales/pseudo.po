@@ -8,7 +8,27 @@ msgstr ""
 "Language: pseudo\n"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:103
+#: ../task-core/src/index.ts:99
+msgid "task.span.days"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:97
+msgid "task.span.hoursOnly"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:96
+msgid "task.span.hours"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:91
+msgid "task.span.minutes"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/errors.ts:119
 msgid "error.AI_REQUEST_IN_PROGRESS"
 msgstr ""
 
@@ -38,7 +58,7 @@ msgid "error.FORBIDDEN"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:144
+#: src/errors.ts:160
 msgid "error.TOO_MANY_REQUESTS"
 msgstr ""
 
@@ -50,6 +70,16 @@ msgstr ""
 #. js-lingui-explicit-id
 #: ../support-core/src/index.ts:79
 msgid "support.close.memberAccepted"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:114
+msgid "task.phase.blocked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:132
+msgid "task.late.start"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -78,6 +108,11 @@ msgid "support.member.resolved"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: ../task-core/src/index.ts:115
+msgid "task.phase.submitted"
+msgstr ""
+
+#. js-lingui-explicit-id
 #: ../support-core/src/index.ts:65
 msgid "support.desk.resolved"
 msgstr ""
@@ -88,7 +123,12 @@ msgid "support.role.owner"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:95
+#: ../task-core/src/index.ts:112
+msgid "task.phase.due"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/errors.ts:111
 msgid "error.SUBSCRIPTION_POLICY_UNAVAILABLE"
 msgstr ""
 
@@ -98,7 +138,7 @@ msgid "error.IMAGE_SCOPE_UNCERTAIN"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:91
+#: src/errors.ts:107
 msgid "error.SUBSCRIPTION_LIMIT_EXCEEDED"
 msgstr ""
 
@@ -128,8 +168,23 @@ msgid "support.member.open"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:99
+#: src/errors.ts:115
 msgid "error.AI_USAGE_LIMIT_EXCEEDED"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:118
+msgid "task.phase.cancelled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:128
+msgid "task.late.excused"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:113
+msgid "task.phase.inProgress"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -153,7 +208,7 @@ msgid "support.member.inProgress"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:111
+#: src/errors.ts:127
 msgid "error.SERVICE_UNAVAILABLE"
 msgstr ""
 
@@ -163,17 +218,17 @@ msgid "support.stage.closed"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:59
+#: src/errors.ts:75
 msgid "error.SYNC_CURSOR_INVALID"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:67
+#: src/errors.ts:83
 msgid "error.SYNC_BOOTSTRAP_REQUIRED"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:71
+#: src/errors.ts:87
 msgid "error.SYNC_SNAPSHOT_TOO_LARGE"
 msgstr ""
 
@@ -183,7 +238,7 @@ msgid "error.CONFLICT"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:120
+#: src/errors.ts:136
 msgid "error.EMAIL_ALREADY_EXISTS"
 msgstr ""
 
@@ -193,7 +248,7 @@ msgid "support.stage.resolved"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:51
+#: src/errors.ts:67
 msgid "error.WORK_TASK_TIME_UNVERIFIED"
 msgstr ""
 
@@ -203,7 +258,7 @@ msgid "support.categoryHint.billing"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:87
+#: src/errors.ts:103
 msgid "error.FEATURE_NOT_INCLUDED"
 msgstr ""
 
@@ -228,12 +283,12 @@ msgid "support.close.auto"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:160
+#: src/errors.ts:176
 msgid "error.PASSKEY_REGISTRATION_FAILED"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:164
+#: src/errors.ts:180
 msgid "error.PASSKEY_LOGIN_FAILED"
 msgstr ""
 
@@ -248,7 +303,7 @@ msgid "support.error.network"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:179
+#: src/errors.ts:195
 msgid "error.NETWORK"
 msgstr ""
 
@@ -258,12 +313,12 @@ msgid "error.AGENT_CONVERSATION_NOT_FOUND"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:156
+#: src/errors.ts:172
 msgid "error.FARM_CHAT_CONVERSATION_NOT_FOUND"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:83
+#: src/errors.ts:99
 msgid "error.SUBSCRIPTION_ORDER_NOT_FOUND"
 msgstr ""
 
@@ -273,22 +328,22 @@ msgid "error.RESOURCE_NOT_FOUND"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:79
+#: src/errors.ts:95
 msgid "error.SERVICE_PLAN_NOT_FOUND"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:168
+#: src/errors.ts:184
 msgid "error.PASSKEY_NOT_FOUND"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:115
+#: src/errors.ts:131
 msgid "error.USER_NOT_FOUND"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:75
+#: src/errors.ts:91
 msgid "error.NOTIFICATION_NOT_FOUND"
 msgstr ""
 
@@ -298,12 +353,12 @@ msgid "support.category.technical"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:140
+#: src/errors.ts:156
 msgid "error.INVALID_RESET_TOKEN"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:152
+#: src/errors.ts:168
 msgid "error.UNSUPPORTED_MEDIA_TYPE"
 msgstr ""
 
@@ -313,12 +368,12 @@ msgid "support.categoryHint.technical"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:136
+#: src/errors.ts:152
 msgid "error.INVALID_OLD_PASSWORD"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:172
+#: src/errors.ts:188
 msgid "error.INTERNAL_SERVER_ERROR"
 msgstr ""
 
@@ -338,8 +393,23 @@ msgid "support.impact.normalHint"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:47
+#: src/errors.ts:63
 msgid "error.WORK_TASK_TIME_CONFLICT"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/errors.ts:55
+msgid "error.KEEPER_HAS_LOT"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/errors.ts:47
+msgid "error.KEEPER_TAKEN"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/errors.ts:51
+msgid "error.KEEPERS_CHANGED"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -353,12 +423,12 @@ msgid "support.error.invalid"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:148
+#: src/errors.ts:164
 msgid "error.REQUEST_TOO_LARGE"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:63
+#: src/errors.ts:79
 msgid "error.SYNC_SCOPE_CHANGED"
 msgstr ""
 
@@ -373,13 +443,18 @@ msgid "error.UNAUTHORIZED"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:128
+#: src/errors.ts:144
 msgid "error.REFRESH_TOKEN_EXPIRED"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:124
+#: src/errors.ts:140
 msgid "error.INVALID_CREDENTIALS"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:111
+msgid "task.phase.upcoming"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -388,7 +463,7 @@ msgid "support.category.account"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:116
+#: src/errors.ts:132
 msgid "error.USERNAME_ALREADY_EXISTS"
 msgstr ""
 
@@ -398,7 +473,7 @@ msgid "support.category.billing"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:55
+#: src/errors.ts:71
 msgid "error.IDEMPOTENCY_REPLAY_EXPIRED"
 msgstr ""
 
@@ -408,7 +483,7 @@ msgid "support.priority.low"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:132
+#: src/errors.ts:148
 msgid "error.REFRESH_TOKEN_INVALID"
 msgstr ""
 
@@ -423,8 +498,18 @@ msgid "support.priority.normal"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: ../task-core/src/index.ts:116
+msgid "task.phase.returned"
+msgstr ""
+
+#. js-lingui-explicit-id
 #: ../support-core/src/index.ts:127
 msgid "support.impact.highHint"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:129
+msgid "task.late.overdue"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -433,8 +518,18 @@ msgid "support.impact.low"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: src/errors.ts:59
+msgid "error.TASK_REASSIGNED"
+msgstr ""
+
+#. js-lingui-explicit-id
 #: ../support-core/src/index.ts:169
 msgid "support.stage.confirm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../task-core/src/index.ts:117
+msgid "task.phase.done"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -443,7 +538,7 @@ msgid "support.stage.handling"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:107
+#: src/errors.ts:123
 msgid "error.AI_REQUEST_EXPIRED"
 msgstr ""
 

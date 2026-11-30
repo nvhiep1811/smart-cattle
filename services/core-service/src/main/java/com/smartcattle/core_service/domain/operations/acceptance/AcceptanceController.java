@@ -35,6 +35,8 @@ public class AcceptanceController {
     private final ReadingReviewService readings;
     private final ReadingSidePhotoService sides;
     private final WorkerPointsService points;
+    private final TaskPhaseService phases;
+    private final TaskHistoryService history;
     @GetMapping("/task-types")
     public ApiResponse<Catalog> types(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,
             @RequestHeader(value="Accept-Language",required=false) String language) {
@@ -50,6 +52,10 @@ public class AcceptanceController {
     public ApiResponse<Spec> put(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@Valid @RequestBody SpecRequest r) {return ok(service.put(farm,id,r));}
     @PostMapping("/work-tasks/{id}/evidence")
     public ApiResponse<Spec> evidence(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@Valid @RequestBody EvidenceRequest r) {return ok(service.submit(farm,id,r));}
+    /** Each task's phase and lateness at the server's time (owner: any task of the farm; worker: their own). */
+    @GetMapping("/work-tasks/phases")
+    public ApiResponse<TaskPhaseService.Phases> phases(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,
+            @RequestParam(required=false) List<UUID> ids) {return ok(phases.phases(farm,ids));}
     @PostMapping("/work-tasks/{id}/hand-in")
     public ApiResponse<Spec> handIn(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
             @Valid @RequestBody(required=false) HandInRequest r) {return ok(reviews.handIn(farm,id,r==null?null:r.note()));}
@@ -66,6 +72,10 @@ public class AcceptanceController {
     @DeleteMapping("/work-tasks/{id}/evidence-files/{attachmentId}")
     public ApiResponse<Spec> unbindPhoto(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@PathVariable UUID attachmentId) {
         return ok(photos.unbind(farm,id,attachmentId));}
+    /** The task's hand-ins and decisions, newest first (owner: any task; worker: work given to or shared with them). */
+    @GetMapping("/work-tasks/{id}/history")
+    public ApiResponse<List<AcceptanceDtos.HistoryEntry>> history(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,
+            @PathVariable UUID id) {return ok(history.history(farm,id));}
     @GetMapping("/work-tasks/{id}/evidence-files")
     public ApiResponse<List<StepPhotos>> photos(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id) {return ok(photos.list(farm,id));}
     @PostMapping("/work-tasks/self-reports") @ResponseStatus(HttpStatus.CREATED)

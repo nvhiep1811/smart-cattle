@@ -1,9 +1,9 @@
-import { useLingui, Trans } from '@lingui/react/macro';
+import { useLingui } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React from 'react';
-import { StatusGlyph } from '@/components/ui/StatusGlyph';
 import { brandHeaderClass, panelClass } from '@/components/ui/classes';
-import { ActionIcon, IosSection, actionRowClass } from '@/components/ui/IosPanel';
+import { ActionFooter } from '@/components/ui/ActionFooter';
+import { IosSection } from '@/components/ui/IosPanel';
 import {
   ChartLine,
   ChevronRight,
@@ -14,22 +14,27 @@ import {
   ShieldPlus,
 } from 'lucide-react';
 import { ScanThumb } from '@/modules/tenant/intake/ScanThumb';
+import { ConditionRow } from '@/components/domain/ConditionRow';
+import { splitSigns } from '@/components/domain/conditionSigns';
+import {
+  useHealthCase,
+  useHealthCases,
+  useHealthSigns,
+} from '@/hooks/queries/tenant/useHealthCases';
+import { SeverityRow } from '@/modules/tenant/health/components/SeverityRow';
+import { useCareTemplates } from '@/hooks/queries/tenant/useCareTemplates';
 import { WorkPhotoSet } from '@/components/domain/WorkPhotoSet';
 import { Link } from 'react-router-dom';
 import type { SlotCattle } from '@/api/tenant/barns';
 import {
   GAIN_TARGET,
-  SEVERITY_LABEL,
   SEX_LABEL,
   STATUS_COLOR,
   STATUS_LABEL,
-  TEMP_HIGH,
-  celsius,
   daysAgo,
   decimal,
   type SheetCow,
 } from '../barnLabels';
-import { glowValue } from '@/components/ui/waitingGlow';
 import { waitGlow } from '@/components/ui/waitGlow';
 
 type Index = SlotCattle['healthIndex'];
@@ -38,98 +43,68 @@ type Kind = Index['factors'][number]['kind'];
 /** "2026-10-08" → "08-10"; a local date-time keeps its date part. */
 const dayMonth = (date: string) => `${date.slice(8, 10)}-${date.slice(5, 7)}`;
 
-const tempBand = (c: number) =>
-  c < 38 ? t`thấp` : c <= TEMP_HIGH ? t`bình thường` : c <= 39.8 ? t`hơi cao` : t`sốt`;
+/** Unified cattle temperature bands: normal 38.0–39.4 °C, fever 39.5–39.9 °C (amber), high fever >= 40.0 °C (red). */
+const TEMP_FEVER = 39.5;
+const TEMP_HIGH_FEVER = 40;
+const amber = 'text-[#b45309] dark:text-[#fbbf24]';
+const tempTone = (c: number) =>
+  c >= TEMP_HIGH_FEVER ? 'text-danger' : c >= TEMP_FEVER ? amber : '';
 
-/** The readout the readings waiting touch, for each scored group (vaccination is never one). */
-const WAITS: Partial<Record<Kind, SlotCattle['pending'][number]>> = {
-  TEMPERATURE: 'TEMPERATURE',
-  DAILY_GAIN: 'WEIGHT',
-  HEALTH_CASES: 'SIGNS',
-  SKIN_SCAN: 'SKIN',
+/** The health index's groups, short, in the order of the score section. */
+const FACTOR_LABEL: Record<Kind, string> = {
+  get TEMPERATURE() {
+    return t`Nhiệt`;
+  },
+  get DAILY_GAIN() {
+    return t`Tăng trọng`;
+  },
+  get HEALTH_CASES() {
+    return t`Bệnh`;
+  },
+  get VACCINATION() {
+    return t`Tiêm phòng`;
+  },
+  get SKIN_SCAN() {
+    return t`Da`;
+  },
 };
-
-/** Label, value and the line under the label for each scored group, in the order of the design. */
-const GROUPS: {
-  kind: Kind;
-  label: string;
-  value: (i: Index) => string;
-  note: (i: Index) => string | null;
-}[] = [
-  {
-    kind: 'TEMPERATURE',
-    get label() {
-      return t`Nhiệt độ`;
-    },
-    value: (i) => (i.temperature ? celsius(i.temperature.celsius) : t`Chưa đo`),
-    note: (i) =>
-      i.temperature
-        ? `${i.temperature.observedAt.slice(11, 16)} ${daysAgo(i.temperature.observedAt)} · ${tempBand(i.temperature.celsius)}`
-        : t`trong 14 ngày`,
-  },
-  {
-    kind: 'DAILY_GAIN',
-    get label() {
-      return t`Tăng trọng 30 ngày`;
-    },
-    value: (i) =>
-      i.dailyGain ? t`${decimal(i.dailyGain.kgPerDay)} kg/ngày` : t`Chưa đủ 2 lần cân`,
-    note: () => t`mục tiêu từ ${decimal(GAIN_TARGET)}`,
-  },
-  {
-    kind: 'HEALTH_CASES',
-    get label() {
-      return t`Bệnh đang theo dõi`;
-    },
-    value: (i) => (i.cases.worst ? SEVERITY_LABEL[i.cases.worst] : t`Không`),
-    note: (i) => i.cases.symptoms,
-  },
-  {
-    kind: 'VACCINATION',
-    get label() {
-      return t`Tiêm phòng`;
-    },
-    value: (i) =>
-      i.vaccination == null
-        ? t`Chưa có lịch`
-        : i.vaccination.overdue > 0
-          ? t`Trễ ${i.vaccination.overdue} mũi`
-          : t`Đúng lịch`,
-    note: (i) =>
-      i.vaccination?.nextVaccine
-        ? `${i.vaccination.nextVaccine}${i.vaccination.nextDate ? t` · hạn ${dayMonth(i.vaccination.nextDate)}` : ''}`
-        : null,
-  },
-  {
-    kind: 'SKIN_SCAN',
-    get label() {
-      return t`Da · quét AI`;
-    },
-    value: (i) =>
-      i.skinScan
-        ? `${i.skinScan.label === 'HEALTHY' ? t`Khoẻ` : t`Nghi ${i.skinScan.label}`} · ${daysAgo(i.skinScan.analyzedAt)}`
-        : t`Chưa quét`,
-    // The model's confidence is 0–100 (older reads gave 0–1).
-    note: (i) =>
-      i.skinScan
-        ? `AI ${Math.round(i.skinScan.confidence <= 1 ? i.skinScan.confidence * 100 : i.skinScan.confidence)}%`
-        : t`trong 30 ngày`,
-  },
+const FACTOR_ORDER: Kind[] = [
+  'TEMPERATURE',
+  'DAILY_GAIN',
+  'HEALTH_CASES',
+  'SKIN_SCAN',
+  'VACCINATION',
 ];
 
-/** Thông số: the groups the cow measures now; Theo dõi: how it is going over time. */
-const MEASURED: Kind[] = ['TEMPERATURE', 'SKIN_SCAN'];
-const WATCHED: Kind[] = ['DAILY_GAIN', 'HEALTH_CASES', 'VACCINATION'];
-
+/** A label and its value on one row (the review panels' row): value right-aligned, bold, coloured only when not well. */
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <div className="flex min-h-[50px] items-center justify-between gap-3 px-4">
-    <span className="text-base text-ink">{label}</span>
-    {children}
+  <div className="flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 text-[14.5px]">
+    <span className="shrink-0 text-ink-muted">{label}</span>
+    <span className="flex min-w-0 items-center justify-end gap-2 text-right font-semibold text-ink">
+      {children}
+    </span>
   </div>
 );
 
+/** When a value was taken, quiet beside it: "2 ngày trước". */
+const Ago: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <span className="shrink-0 text-[12.5px] font-normal text-ink-muted">{children}</span>
+);
+
+/** A status said as a coloured dot and word (never a tinted box). */
+const Dot: React.FC<{ color: string; children: React.ReactNode }> = ({ color, children }) => (
+  <span className="inline-flex items-center gap-1.5" style={{ color }}>
+    <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: color }} />
+    {children}
+  </span>
+);
+
+const RANK: Record<string, number> = { SEVERE: 0, MODERATE: 1, MILD: 2 };
+
 interface CowPanelProps {
   sheet: SheetCow;
+  /** The barn the cow stands in: where it is kept apart when isolated. */
+  barnName?: string;
   ageMonths?: number | null;
   /** Farm intake date (yyyy-mm-dd). */
   entryDate?: string;
@@ -143,6 +118,7 @@ interface CowPanelProps {
 /** The selected animal (design: BarnDetail board): score, status, weight and each scored health group. */
 export const CowPanel: React.FC<CowPanelProps> = ({
   sheet,
+  barnName,
   ageMonths,
   entryDate,
   onChangeSlot,
@@ -166,116 +142,55 @@ export const CowPanel: React.FC<CowPanelProps> = ({
     .join(' · ');
   // The latest scan whatever its age, for its photo; the index scores one of the last 30 days only.
   const skin = cow.lastSkinScan;
-  const byKind = (k: Kind) => GROUPS.find((g) => g.kind === k)!;
-  const lostIn = (kinds: Kind[]) => {
-    const n = index.factors.filter(
-      (f) => kinds.includes(f.kind) && f.points != null && f.points < f.maxPoints,
-    ).length;
-    return (
-      <span className={n ? 'text-[#b45309]' : ''}>{n ? t`${n} nhóm bị trừ điểm` : t`Đủ điểm`}</span>
-    );
-  };
   const w = cow.waiting;
-  // When the readings waiting were taken: the line under each value they stand in for.
+  // Readings the owner has not decided yet are the cow's state until then: their values stand in, glowing.
   const heldHour = w?.measuredAt.slice(11, 16) ?? '';
   const heldDay = w ? daysAgo(w.measuredAt) : '';
-  const heldAt = w ? t`chờ duyệt · ${heldHour} ${heldDay}` : null;
-  /** One scored group: its label and note, what the record (or the readings waiting) say, and its points. */
-  const group = (g: (typeof GROUPS)[number]) => {
-    const factor = index.factors.find((f) => f.kind === g.kind);
-    const readout = WAITS[g.kind];
-    // Thông số shows the whole of the latest readings waiting (red what they say is not well, green the rest); Theo dõi
-    // only what they say is not well.
-    const glow =
-      readout == null
-        ? null
-        : MEASURED.includes(g.kind)
-          ? waitGlow(cow, readout)
-          : cow.pending.includes(readout)
-            ? { value: glowValue }
-            : null;
-    const waits = glow != null;
-    // What the waiting readings saw, in place of the record's value.
-    const seen =
-      !waits || !w
-        ? null
-        : g.kind === 'TEMPERATURE' && w.temperature != null
-          ? celsius(w.temperature)
-          : g.kind === 'SKIN_SCAN' && w.scanLabel
-            ? `${w.scanLabel === 'LSD' ? t`Nghi LSD` : t`Khoẻ`} ${Math.round(w.scanConfidence ?? 0)}%`
-            : g.kind === 'DAILY_GAIN' && w.weightKg != null && cow.latestWeightKg != null
-              ? `${w.weightKg >= cow.latestWeightKg ? '+' : '−'}${Math.abs(w.weightKg - cow.latestWeightKg).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} kg`
-              : g.kind === 'HEALTH_CASES' && w.signs
-                ? w.signs
-                : null;
-    const lost = factor?.points != null && factor.points < factor.maxPoints;
-    const note =
-      waits && seen && MEASURED.includes(g.kind)
-        ? heldAt
-        : g.kind === 'SKIN_SCAN' && !index.skinScan && skin
-          ? t`ảnh gần nhất ${daysAgo(skin.analyzedAt)}`
-          : g.note(index);
-    return (
-      <div
-        key={g.kind}
-        className="grid min-h-[52px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2"
-      >
-        <span className="flex min-w-0 items-center gap-3">
-          {g.kind === 'SKIN_SCAN' && waits && w?.scanLabel ? (
-            // The skin set of the readings waiting.
-            <WorkPhotoSet
-              taskId={w.taskId}
-              source="READINGS"
-              cattleId={cow.id}
-              code={cow.code}
-              compact
-              counted={false}
-            />
-          ) : (
-            g.kind === 'SKIN_SCAN' &&
-            skin &&
-            (skin.workTaskId ? (
-              // The latest scan's whole photo set: the Cập nhật thông số or the intake it was taken for.
-              <WorkPhotoSet
-                taskId={skin.workTaskId}
-                source={skin.source === 'INTAKE' ? 'INTAKE' : 'READINGS'}
-                cattleId={cow.id}
-                code={cow.code}
-                compact
-                counted={false}
-              />
-            ) : (
-              <ScanThumb
-                scan={{ id: skin.id, label: skin.label, reasons: [] }}
-                source={skin.source}
-                size={44}
-                radius={10}
-              />
-            ))
-          )}
-          <span className="flex min-w-0 flex-col gap-px">
-            <span className="text-base text-ink">{g.label}</span>
-            {note && <span className="truncate text-[13px] text-ink-muted">{note}</span>}
-          </span>
-        </span>
-        <span className="flex flex-col items-end gap-px">
-          <span
-            className={`text-right text-base ${glow && seen ? glow.value : lost ? 'text-[#b45309]' : 'text-ink-muted'}`}
-          >
-            {seen ?? g.value(index)}
-          </span>
-          <span
-            className={`text-[12.5px] font-bold tabular-nums ${lost ? 'text-[#b45309]' : 'text-ink-placeholder'}`}
-          >
-            {factor?.points != null ? `${factor.points}/${factor.maxPoints}` : '—'}
-          </span>
-        </span>
-      </div>
-    );
-  };
-
-  const condition = waitGlow(cow, 'SIGNS');
-  const weight = waitGlow(cow, 'WEIGHT');
+  const heldAt = w ? t`Chờ duyệt · ${heldHour} ${heldDay}` : null;
+  const tempGlow = w?.temperature != null ? waitGlow(cow, 'TEMPERATURE') : null;
+  const weightGlow = w?.weightKg != null ? waitGlow(cow, 'WEIGHT') : null;
+  const signsGlow = w ? waitGlow(cow, 'SIGNS') : null;
+  const skinGlow = w?.scanLabel ? waitGlow(cow, 'SKIN') : null;
+  const temp = tempGlow ? w!.temperature : (index.temperature?.celsius ?? null);
+  const weightKg = weightGlow ? w!.weightKg : cow.latestWeightKg;
+  const gain = index.dailyGain?.kgPerDay ?? null;
+  const vac = index.vaccination;
+  const nextShot = vac?.nextDate ? dayMonth(vac.nextDate) : null;
+  const scanLabel = skinGlow ? w!.scanLabel : (index.skinScan?.label ?? skin?.label ?? null);
+  const rawConf = skinGlow
+    ? w!.scanConfidence
+    : (index.skinScan?.confidence ?? skin?.confidence ?? null);
+  // The model's confidence is 0–100 (older reads gave 0–1).
+  const conf = rawConf == null ? null : Math.round(rawConf <= 1 ? rawConf * 100 : rawConf);
+  const signs = signsGlow
+    ? w!.healthy
+      ? null
+      : (w!.signs ?? null)
+    : // The case keeps where its signs came from in front ("Cập nhật thông số khẩn: …"); the row says only the signs.
+      (index.cases.symptoms?.replace(/^[^:]{1,40}:\s*/, '') ?? null);
+  // The signs as the picker ticked them, read back from the record's text against the farm's sign list.
+  const signBook = useHealthSigns().data;
+  // The cow's open case in the book (the worst if several): its name, level and readings.
+  const openCase = (useHealthCases('OPEN').data ?? [])
+    .filter((x) => x.cattleId === cow.id)
+    .sort((a, b) => RANK[a.severity ?? 'MILD'] - RANK[b.severity ?? 'MILD'])[0];
+  const caseDetail = useHealthCase(openCase?.id).data;
+  // The illness is the one the applied treatment plan treats; before any plan, the owner's diagnosis if written.
+  const plans = useCareTemplates('CATTLE').data;
+  const illness =
+    (openCase?.planName
+      ? plans?.find((p) => p.name === openCase.planName)?.protocol?.disease
+      : null) ??
+    openCase?.diagnosis ??
+    null;
+  // Until the list comes, each part stands whole rather than split at a comma that may be inside a label.
+  const ticked = signBook
+    ? splitSigns(
+        signs,
+        signBook.map((x) => x.label),
+      )
+    : { signs: signs ? [signs] : [], others: [] };
+  const lost = index.factors.some((f) => f.points != null && f.points < f.maxPoints);
 
   return (
     <aside
@@ -298,126 +213,250 @@ export const CowPanel: React.FC<CowPanelProps> = ({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-5 pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {/* Thông số: what the cow measures now, each scored group with its points. */}
-        <IosSection title={t`Thông số`} aside={lostIn(MEASURED)}>
-          <Row label={t`Tình trạng`}>
-            <span className="flex flex-col items-end gap-px">
-              {/* The condition the readings waiting saw (Khoẻ, or the signs), until the owner decides. */}
-              {condition && w ? (
-                <>
-                  <span
-                    className={`max-w-[220px] truncate text-right text-base ${condition.value}`}
-                  >
-                    {w.healthy ? t`Khoẻ` : (w.signs ?? t`Không khoẻ`)}
-                  </span>
-                  <span className="text-[12.5px] text-ink-muted">{heldAt}</span>
-                </>
+        {/* Thông tin: where the cow stands — its state, where it is kept apart, the illness being followed. */}
+        <IosSection title={t`Thông tin`}>
+          <Row label={t`Sức khoẻ`}>
+            <Dot color="var(--c)">{STATUS_LABEL[tone]}</Dot>
+          </Row>
+          {cow.isolation && (
+            <Row label={t`Vị trí cách ly`}>
+              <span className="inline-flex items-center gap-1.5 text-danger">
+                <ShieldPlus className="h-4 w-4" aria-hidden />
+                {barnName ?? t`Chuồng cách ly`}
+              </span>
+            </Row>
+          )}
+          {/* The illness followed: the one its applied plan treats (or no plan yet), opening its case in the book. */}
+          {openCase ? (
+            <Link
+              to={`/app/health?id=${openCase.id}`}
+              className="flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 text-[14.5px] no-underline hover:bg-surface-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+            >
+              <span className="shrink-0 text-ink-muted">{t`Bệnh đang theo dõi`}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                {illness ? (
+                  <span className="min-w-0 truncate font-semibold text-ink">{illness}</span>
+                ) : (
+                  <span className="text-ink-muted">{t`Chưa áp phác đồ`}</span>
+                )}
+                <ChevronRight className="h-4 w-4 shrink-0 text-ink-placeholder" aria-hidden />
+              </span>
+            </Link>
+          ) : (
+            <Row label={t`Bệnh đang theo dõi`}>
+              <span className="font-normal text-ink-muted">{t`Không có`}</span>
+            </Row>
+          )}
+          {/* How serious, with the points that made it. */}
+          {openCase && (
+            <SeverityRow
+              label={t`Mức độ nghiêm trọng`}
+              severity={openCase.severity ?? index.cases.worst}
+              readingIds={caseDetail?.readings ?? []}
+            />
+          )}
+        </IosSection>
+
+        {/* Số đo: the cow's readings in the review queue's order; undecided ones stand in, glowing. */}
+        <IosSection
+          title={t`Số đo`}
+          aside={heldAt ? <span className="text-brand-ink">{heldAt}</span> : undefined}
+        >
+          <Row label={t`Nhiệt`}>
+            {temp != null ? (
+              <>
+                <span className={`tabular-nums ${tempGlow ? tempGlow.value : tempTone(temp)}`}>
+                  {decimal(temp, 1)} °C
+                </span>
+                {!tempGlow && index.temperature && (
+                  <Ago>{daysAgo(index.temperature.observedAt)}</Ago>
+                )}
+              </>
+            ) : (
+              <span className="font-normal text-ink-muted">{t`Chưa đo`}</span>
+            )}
+          </Row>
+          <Row label={t`Cân`}>
+            {weightKg != null ? (
+              <>
+                <span className={`tabular-nums ${weightGlow ? weightGlow.value : ''}`}>
+                  {weightKg.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} kg
+                </span>
+                {!weightGlow && cow.lastWeighedAt && <Ago>{daysAgo(cow.lastWeighedAt)}</Ago>}
+              </>
+            ) : (
+              <span className="font-normal text-ink-muted">{t`Chưa cân`}</span>
+            )}
+          </Row>
+          <Row label={t`Tăng trọng 30 ngày`}>
+            {gain != null ? (
+              <span className={`tabular-nums ${gain < GAIN_TARGET ? amber : ''}`}>
+                {t`${decimal(gain)} kg/ngày`}
+              </span>
+            ) : (
+              <span className="font-normal text-ink-muted">{t`Chưa đủ 2 lần cân`}</span>
+            )}
+          </Row>
+          <ConditionRow
+            signs={ticked.signs}
+            others={ticked.others}
+            healthy={!!signsGlow && !!w?.healthy}
+            tone={signsGlow ? signsGlow.value : 'text-danger'}
+            empty={
+              signsGlow && w?.healthy === false ? (
+                <span className={`font-semibold ${signsGlow.value}`}>{t`Không khoẻ`}</span>
               ) : (
-                <span
-                  className={`inline-flex items-center gap-[7px] text-base ${tone === 'ok' ? 'text-ink-muted' : 'text-[var(--c)]'}`}
-                >
-                  <StatusGlyph tone={tone} size={17} />
-                  {STATUS_LABEL[tone]}
-                </span>
-              )}
-              {/* Kept apart: the cow's state, whatever its barn is for. */}
-              {cow.isolation && (
-                <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-danger">
-                  <ShieldPlus className="h-3.5 w-3.5" aria-hidden />
-                  {cow.isolation === 'IN_PLACE' ? t`Cách ly tại chỗ` : t`Đang cách ly`}
-                </span>
-              )}
-            </span>
-          </Row>
-          {group(byKind('TEMPERATURE'))}
-          <Row label={t`Cân nặng`}>
-            <span className="flex flex-col items-end">
+                <span className="font-normal text-ink-muted">{t`Không ghi nhận`}</span>
+              )
+            }
+          />
+          {/* The skin: what the AI read, then the photo set it came from. */}
+          <Row label={t`Ảnh da`}>
+            {scanLabel ? (
               <span
-                className={`text-base tabular-nums ${weight && w?.weightKg != null ? weight.value : 'font-semibold text-ink'}`}
+                className={
+                  skinGlow ? skinGlow.value : scanLabel === 'LSD' ? 'text-danger' : 'text-brand-ink'
+                }
               >
-                {/* Waiting readings are the cow's state until the owner decides. */}
-                {weight && w?.weightKg != null
-                  ? `${w.weightKg.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} kg`
-                  : cow.latestWeightKg != null
-                    ? `${cow.latestWeightKg.toLocaleString('vi-VN', { maximumFractionDigits: 0 })} kg`
-                    : '—'}
+                {scanLabel === 'LSD' ? t`Nghi LSD` : t`Khoẻ`}
+                {conf != null && <span className="font-normal"> · {conf}%</span>}
               </span>
-              <span className="text-[12.5px] text-ink-muted">
-                {weight && w?.weightKg != null
-                  ? heldAt
-                  : cow.lastWeighedAt
-                    ? t`cân ${daysAgo(cow.lastWeighedAt)}`
-                    : t`chưa cân`}
-              </span>
-            </span>
+            ) : (
+              <span className="font-normal text-ink-muted">{t`Chưa quét`}</span>
+            )}
+            {skinGlow ? (
+              <WorkPhotoSet
+                taskId={w!.taskId}
+                source="READINGS"
+                cattleId={cow.id}
+                code={cow.code}
+                compact
+                counted={false}
+              />
+            ) : skin?.workTaskId ? (
+              <WorkPhotoSet
+                taskId={skin.workTaskId}
+                source={skin.source === 'INTAKE' ? 'INTAKE' : 'READINGS'}
+                cattleId={cow.id}
+                code={cow.code}
+                compact
+                counted={false}
+              />
+            ) : (
+              skin && (
+                <ScanThumb
+                  scan={{ id: skin.id, label: skin.label, reasons: [] }}
+                  source={skin.source}
+                  size={32}
+                  radius={8}
+                />
+              )
+            )}
           </Row>
-          {group(byKind('SKIN_SCAN'))}
+          <Row label={t`Tiêm phòng`}>
+            {vac == null ? (
+              <span className="font-normal text-ink-muted">{t`Chưa có lịch`}</span>
+            ) : vac.overdue > 0 ? (
+              <span className="text-danger">{t`Trễ ${vac.overdue} mũi`}</span>
+            ) : (
+              <>
+                <span>{t`Đúng lịch`}</span>
+                {nextShot && <Ago>{t`mũi tới ${nextShot}`}</Ago>}
+              </>
+            )}
+          </Row>
         </IosSection>
 
-        {/* Theo dõi: how the cow is going over time. */}
-        <IosSection title={t`Theo dõi`} aside={lostIn(WATCHED)}>
-          {WATCHED.map((k) => group(byKind(k)))}
-        </IosSection>
-
-        <IosSection title={t`Thao tác`}>
-          {onAssign && (
-            <button type="button" onClick={onAssign} className={actionRowClass}>
-              <span className="inline-flex items-center gap-3">
-                <ActionIcon color="var(--color-brand)">
-                  <ClipboardCheck className="h-4 w-4" />
-                </ActionIcon>
-
-                <Trans>Giao việc cho con này</Trans>
-              </span>
-              <ChevronRight className="h-4 w-4 text-ink-placeholder" aria-hidden />
-            </button>
-          )}
-          {onChangeSlot && (
-            <button type="button" onClick={onChangeSlot} className={actionRowClass}>
-              <span className="inline-flex items-center gap-3">
-                <ActionIcon color="#0f766e">
-                  <Grid2x2 className="h-4 w-4" />
-                </ActionIcon>
-
-                <Trans>Đổi ô</Trans>
-              </span>
-              <ChevronRight className="h-4 w-4 text-ink-placeholder" aria-hidden />
-            </button>
-          )}
-          {onIsolate && (
-            <button type="button" onClick={onIsolate} className={`${actionRowClass} text-danger`}>
-              <span className="inline-flex items-center gap-3">
-                <ActionIcon color="var(--color-danger)">
-                  <ShieldAlert className="h-4 w-4" />
-                </ActionIcon>
-
-                <Trans>Đưa vào chuồng cách ly</Trans>
-              </span>
-              <ChevronRight className="h-4 w-4 text-ink-placeholder" aria-hidden />
-            </button>
-          )}
-          <Link to={`/app/cattle/${cow.id}`} className={actionRowClass}>
-            <span className="inline-flex items-center gap-3">
-              <ActionIcon color="#7c3aed">
-                <Layers className="h-4 w-4" />
-              </ActionIcon>
-
-              <Trans>Mở bản sao số</Trans>
+        {/* Điểm sức khoẻ: each group's points as a short bar; amber where points were lost. */}
+        <IosSection
+          title={t`Điểm sức khoẻ`}
+          aside={
+            <span className={lost ? amber : ''}>
+              {index.score != null ? `${index.score}/100` : '—'}
             </span>
-            <ChevronRight className="h-4 w-4 text-ink-placeholder" aria-hidden />
-          </Link>
-          <button type="button" onClick={onHistory} className={actionRowClass}>
-            <span className="inline-flex items-center gap-3">
-              <ActionIcon color="#64748b">
-                <ChartLine className="h-4 w-4" />
-              </ActionIcon>
-
-              <Trans>Lịch sử con này</Trans>
-            </span>
-            <ChevronRight className="h-4 w-4 text-ink-placeholder" aria-hidden />
-          </button>
+          }
+        >
+          {FACTOR_ORDER.map((kind) => {
+            const f = index.factors.find((x) => x.kind === kind);
+            if (!f) return null;
+            const short = f.points != null && f.points < f.maxPoints;
+            const share = f.points != null ? Math.max(0, Math.min(1, f.points / f.maxPoints)) : 0;
+            return (
+              <div key={kind} className="flex min-h-11 items-center gap-3 px-4 py-2 text-[14.5px]">
+                <span className="w-[84px] shrink-0 text-ink-muted">{FACTOR_LABEL[kind]}</span>
+                <span
+                  aria-hidden
+                  className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-sunken"
+                >
+                  <span
+                    className={`block h-full rounded-full ${short ? 'bg-[#d97706]' : 'bg-brand'}`}
+                    style={{ width: `${share * 100}%` }}
+                  />
+                </span>
+                <span
+                  className={`w-12 shrink-0 text-right text-[13px] font-semibold tabular-nums ${short ? amber : f.points == null ? 'text-ink-placeholder' : 'text-ink'}`}
+                >
+                  {f.points != null ? `${f.points}/${f.maxPoints}` : '—'}
+                </span>
+              </div>
+            );
+          })}
         </IosSection>
       </div>
+
+      {/* Thao tác: pinned under the body, opening upward. */}
+      <ActionFooter
+        actions={[
+          ...(onAssign
+            ? [
+                {
+                  key: 'assign',
+                  icon: ClipboardCheck,
+                  color: 'var(--color-brand)',
+                  label: t`Giao việc cho con này`,
+                  onSelect: onAssign,
+                },
+              ]
+            : []),
+          ...(onChangeSlot
+            ? [
+                {
+                  key: 'slot',
+                  icon: Grid2x2,
+                  color: '#0f766e',
+                  label: t`Đổi ô`,
+                  onSelect: onChangeSlot,
+                },
+              ]
+            : []),
+          {
+            key: 'twin',
+            icon: Layers,
+            color: '#7c3aed',
+            label: t`Mở bản sao số`,
+            to: `/app/cattle/${cow.id}`,
+          },
+          {
+            key: 'history',
+            icon: ChartLine,
+            color: '#64748b',
+            label: t`Lịch sử con này`,
+            onSelect: onHistory,
+          },
+          ...(onIsolate
+            ? [
+                {
+                  key: 'isolate',
+                  icon: ShieldAlert,
+                  color: 'var(--color-danger)',
+                  label: t`Đưa vào chuồng cách ly`,
+                  danger: true,
+                  onSelect: onIsolate,
+                },
+              ]
+            : []),
+        ]}
+      />
     </aside>
   );
 };

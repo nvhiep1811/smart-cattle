@@ -85,7 +85,7 @@ export const registerPasskey = async (password: string, name: string) => {
 };
 
 /** Signs in with a Passkey; the name narrows the prompt to that account's keys when given. */
-export const loginWithPasskey = async (usernameOrEmail?: string) => {
+export const loginWithPasskey = async (usernameOrEmail?: string, remember = true) => {
   const options = await apiRequest<{ assertionId: string; optionsJson: string }>(
     '/auth/passkey/login-options',
     {
@@ -120,5 +120,7 @@ export const loginWithPasskey = async (usernameOrEmail?: string) => {
     method: 'POST',
     body: { assertionId: options.assertionId, credentialJson },
     anonymous: true,
+    cookieSession: true,
+    remember,
   });
 };

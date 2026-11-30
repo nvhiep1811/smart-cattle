@@ -3,8 +3,11 @@ package com.smartcattle.core_service.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.ApiResponse;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.config.properties.AuthCookieProperties;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -32,11 +35,37 @@ public class WebSecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ObjectMapper objectMapper;
+    private final ObjectProvider<AuthCookieProperties> authCookiePropertiesProvider;
     @Value("${app.cors.allowed-origins:http://localhost:5173}")
     private String allowedOrigins;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public WebCookieCsrfFilter webCookieCsrfFilter() {
+        AuthCookieProperties cookieProperties = authCookiePropertiesProvider
+                .getIfAvailable(() -> new AuthCookieProperties(true, "__Secure-sc_at", "__Secure-sc_rt"));
+        return new WebCookieCsrfFilter(objectMapper, cookieProperties, parseAllowedOrigins());
+    }
+
+    @Bean
+    public FilterRegistrationBean<JwtAuthenticationFilter> jwtAuthenticationFilterRegistration() {
+        FilterRegistrationBean<JwtAuthenticationFilter> registration =
+                new FilterRegistrationBean<>(jwtAuthenticationFilter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    public FilterRegistrationBean<WebCookieCsrfFilter> webCookieCsrfFilterRegistration(
+            WebCookieCsrfFilter webCookieCsrfFilter) {
+        FilterRegistrationBean<WebCookieCsrfFilter> registration =
+                new FilterRegistrationBean<>(webCookieCsrfFilter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, WebCookieCsrfFilter webCookieCsrfFilter)
+            throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
@@ -80,7 +109,8 @@ public class WebSecurityConfig {
                         .permitAll()
                         // All protected endpoints require valid JWT authentication
                         .anyRequest().authenticated())
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(webCookieCsrfFilter, JwtAuthenticationFilter.class);
 
         return http.build();
     }
@@ -102,8 +132,7 @@ public class WebSecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
-                .map(origin -> origin.trim()).filter(origin -> !origin.isEmpty()).toList());
+        configuration.setAllowedOrigins(parseAllowedOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setExposedHeaders(List.of("Retry-After", "Content-Disposition"));
@@ -112,5 +141,12 @@ public class WebSecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    private List<String> parseAllowedOrigins() {
+        return Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList();
     }
 }

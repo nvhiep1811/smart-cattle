@@ -29,6 +29,7 @@ import { Link } from 'react-router-dom';
 import type { Worker } from '@/api/tenant/workers';
 import type { WorkTask } from '@/api/tenant/workTasks';
 import { brandHeaderClass, glassIconButtonClass } from '@/components/ui/classes';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { ActionIcon, IosSection, actionRowClass } from '@/components/ui/IosPanel';
 import { useBarnHerd, useBarnOverview } from '@/hooks/queries/tenant/useBarns';
 import { useAssignedTasks, useWorkerSummary } from '@/hooks/queries/tenant/useWorkers';
@@ -47,6 +48,7 @@ import {
   todayIso,
 } from '../staffLabels';
 import type { WorkerAction } from './useWorkerActions';
+import { lotBarnIds } from '@/api/tenant/herd';
 
 const hhmm = (at: string) => at.slice(11, 16);
 const minutesOf = (t: WorkTask) => {
@@ -92,46 +94,6 @@ const Fact: React.FC<{
   );
 };
 
-/** One step of the action chain: icon tile, label, chevron. */
-const Step: React.FC<{
-  icon: React.ElementType;
-  color: string;
-  label: string;
-  danger?: boolean;
-  onClick?: () => void;
-  to?: string;
-  href?: string;
-}> = ({ icon: Icon, color, label, danger, onClick, to, href }) => {
-  const inner = (
-    <>
-      <span className="inline-flex items-center gap-3">
-        <ActionIcon color={color}>
-          <Icon className="h-4 w-4" />
-        </ActionIcon>
-        <span className={danger ? 'text-[#d70015] dark:text-[#ff6961]' : ''}>{label}</span>
-      </span>
-      <ChevronRight className="h-4 w-4 text-ink-placeholder" aria-hidden />
-    </>
-  );
-  if (to)
-    return (
-      <Link to={to} className={actionRowClass}>
-        {inner}
-      </Link>
-    );
-  if (href)
-    return (
-      <a href={href} className={actionRowClass}>
-        {inner}
-      </a>
-    );
-  return (
-    <button type="button" onClick={onClick} className={actionRowClass}>
-      {inner}
-    </button>
-  );
-};
-
 /**
  * The right panel of "Nhân viên": the person on the green head (avatar in the middle, name, code and state),
  * the facts that matter for their state, then the chain of what the owner can do next.
@@ -165,7 +127,7 @@ export const WorkerPanel: React.FC<{
 
   const barns = w.barns.map((b) => {
     const info = overview.data?.barns.find((x) => x.id === b.id);
-    const lot = herd.data?.lots.find((l) => l.status === 'ACTIVE' && l.barnId === b.id);
+    const lot = herd.data?.lots.find((l) => l.status === 'ACTIVE' && lotBarnIds(l).includes(b.id));
     return {
       id: b.id,
       name: b.name,
@@ -358,83 +320,109 @@ export const WorkerPanel: React.FC<{
             />
           )}
         </IosSection>
-
-        <IosSection title={t`Thao tác`}>
-          {pending && (
-            <Step
-              icon={QrCode}
-              color="var(--color-brand)"
-              label={w.state === 'INVITED' ? t`Mã kích hoạt` : t`Tạo mã kích hoạt mới`}
-              onClick={() => onAction('activate')}
-            />
-          )}
-          {w.state === 'ACTIVE' && (
-            <Step
-              icon={CalendarClock}
-              color="var(--color-brand)"
-              label={t`Giao việc hôm nay`}
-              to="/app/tasks"
-            />
-          )}
-          {w.state === 'SUSPENDED' && (
-            <Step
-              icon={LockOpen}
-              color="var(--color-brand)"
-              label={t`Mở khoá`}
-              onClick={() => onAction('restore')}
-            />
-          )}
-          {w.state === 'LEFT' && (
-            <Step
-              icon={RotateCcw}
-              color="var(--color-brand)"
-              label={t`Nhận lại làm việc`}
-              onClick={() => onAction('rehire')}
-            />
-          )}
-          {w.state !== 'LEFT' && (
-            <Step
-              icon={PenLine}
-              color="#2563eb"
-              label={t`Sửa thông tin và chuồng`}
-              onClick={() => onAction('edit')}
-            />
-          )}
-          {w.state === 'ACTIVE' && (
-            <>
-              <Step
-                icon={KeyRound}
-                color="#d97706"
-                label={t`Mã đặt lại mật khẩu`}
-                onClick={() => onAction('resetPassword')}
-              />
-              {devices > 0 && (
-                <Step
-                  icon={Smartphone}
-                  color="#0891b2"
-                  label={t`Đăng xuất điện thoại`}
-                  onClick={() => onAction('signout')}
-                />
-              )}
-              <Step
-                icon={Lock}
-                color="#475569"
-                label={t`Tạm khoá`}
-                onClick={() => onAction('suspend')}
-              />
-            </>
-          )}
-          {w.state !== 'LEFT' && (
-            <Step
-              icon={LogOut}
-              color="#d70015"
-              label={t`Cho nghỉ việc`}
-              danger
-              onClick={() => onAction('offboard')}
-            />
-          )}
-        </IosSection>
       </div>
+
+      {/* Thao tác: pinned under the body, opening upward. */}
+      <ActionFooter
+        actions={[
+          ...(pending
+            ? [
+                {
+                  key: 'activate',
+                  icon: QrCode,
+                  color: 'var(--color-brand)',
+                  label: w.state === 'INVITED' ? t`Mã kích hoạt` : t`Tạo mã kích hoạt mới`,
+                  onSelect: () => onAction('activate'),
+                },
+              ]
+            : []),
+          ...(w.state === 'ACTIVE'
+            ? [
+                {
+                  key: 'tasks',
+                  icon: CalendarClock,
+                  color: 'var(--color-brand)',
+                  label: t`Giao việc hôm nay`,
+                  to: '/app/tasks',
+                },
+              ]
+            : []),
+          ...(w.state === 'SUSPENDED'
+            ? [
+                {
+                  key: 'restore',
+                  icon: LockOpen,
+                  color: 'var(--color-brand)',
+                  label: t`Mở khoá`,
+                  onSelect: () => onAction('restore'),
+                },
+              ]
+            : []),
+          ...(w.state === 'LEFT'
+            ? [
+                {
+                  key: 'rehire',
+                  icon: RotateCcw,
+                  color: 'var(--color-brand)',
+                  label: t`Nhận lại làm việc`,
+                  onSelect: () => onAction('rehire'),
+                },
+              ]
+            : []),
+          ...(w.state !== 'LEFT'
+            ? [
+                {
+                  key: 'edit',
+                  icon: PenLine,
+                  color: '#2563eb',
+                  label: t`Sửa thông tin và chuồng`,
+                  onSelect: () => onAction('edit'),
+                },
+              ]
+            : []),
+          ...(w.state === 'ACTIVE'
+            ? [
+                {
+                  key: 'reset',
+                  icon: KeyRound,
+                  color: '#d97706',
+                  label: t`Mã đặt lại mật khẩu`,
+                  onSelect: () => onAction('resetPassword'),
+                },
+                ...(devices > 0
+                  ? [
+                      {
+                        key: 'signout',
+                        icon: Smartphone,
+                        color: '#0891b2',
+                        label: t`Đăng xuất điện thoại`,
+                        onSelect: () => onAction('signout'),
+                      },
+                    ]
+                  : []),
+                {
+                  key: 'suspend',
+                  icon: Lock,
+                  color: '#475569',
+                  label: t`Tạm khoá`,
+                  onSelect: () => onAction('suspend'),
+                },
+              ]
+            : []),
+          ...(w.state !== 'LEFT'
+            ? [
+                {
+                  key: 'offboard',
+                  icon: LogOut,
+                  color: '#d70015',
+                  label: t`Cho nghỉ việc`,
+                  danger: true,
+                  onSelect: () => onAction('offboard'),
+                },
+              ]
+            : []),
+        ]}
+      />
     </>
   );
 };

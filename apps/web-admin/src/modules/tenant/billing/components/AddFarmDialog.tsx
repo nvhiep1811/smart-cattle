@@ -84,8 +84,13 @@ export const AddFarmDialog: React.FC<{
         : t`Nhập bang / tỉnh, thành phố`
       : undefined;
   const placeOk = inVietnam ? !!province : !!region.trim();
-  const full = account ? !account.canCreateFarm : false;
+  // The server says whether this account may add a farm; only a full count means "đã đủ". Any other refusal
+  // (farm creation switched off, the Free policy not active, an account not yet allowed to own farms) is told as such.
+  const blocked = account ? !account.canCreateFarm : false;
   const cap = account?.maxOwnedFarms ?? 0;
+  const owned = account?.ownedFarmCount ?? 0;
+  const atCap = !!account && owned >= cap;
+  const full = blocked;
 
   return (
     <Dialog
@@ -115,6 +120,7 @@ export const AddFarmDialog: React.FC<{
         <TextField
           id="farm-name"
           label={t`Tên trại`}
+          placeholder={t`Nhập tên trại`}
           value={name}
           maxLength={120}
           onChange={(e) => setName(e.target.value)}
@@ -154,7 +160,7 @@ export const AddFarmDialog: React.FC<{
                 value={region}
                 maxLength={200}
                 autoComplete="address-level1"
-                placeholder={t`VD: Chiang Mai`}
+                placeholder={t`Nhập tỉnh / thành phố`}
                 onChange={(e) => setRegion(e.target.value)}
                 className={`${controlClass} h-10 px-3.5 text-sm`}
               />
@@ -169,7 +175,7 @@ export const AddFarmDialog: React.FC<{
         <TextField
           id="farm-address"
           label={t`Địa chỉ chi tiết`}
-          placeholder={t`Số nhà, đường, thôn / xóm, xã`}
+          placeholder={t`Nhập địa chỉ`}
           value={address}
           maxLength={255}
           onChange={(e) => setAddress(e.target.value)}
@@ -193,14 +199,18 @@ export const AddFarmDialog: React.FC<{
             <span className="flex min-w-0 flex-col gap-0.5">
               <b className="text-[14px] font-bold text-ink">
                 {full
-                  ? t`Đã đủ ${cap} trại`
+                  ? atCap
+                    ? t`Đã đủ ${cap} trại`
+                    : t`Chưa mở tạo thêm trại`
                   : account.freeAvailable
                     ? t`Dùng suất Miễn phí của tài khoản`
                     : t`Chờ kích hoạt sau khi tạo`}
               </b>
               <span className="text-[12.5px] text-ink-muted">
                 {full
-                  ? t`Mỗi tài khoản sở hữu tối đa ${cap} trại.`
+                  ? atCap
+                    ? t`Mỗi tài khoản sở hữu tối đa ${cap} trại.`
+                    : t`Tài khoản này đang dùng ${owned}/${cap} trại nhưng hệ thống chưa cho tạo thêm. Gửi yêu cầu ở mục Hỗ trợ để được mở.`
                   : account.freeAvailable
                     ? t`Mỗi tài khoản có một trại miễn phí.`
                     : t`Chọn gói và thanh toán để bắt đầu dùng trại này.`}

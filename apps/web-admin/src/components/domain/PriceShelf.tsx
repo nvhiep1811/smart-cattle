@@ -36,7 +36,16 @@ type PriceShelfProps<T extends PriceItem> = {
   cardHeight?: number;
   /** Optional canvas surface for callers that need to blend the shelf into their page. */
   surfaceClassName?: string;
+  /** The lighter floor band under the cards; off when the shelf sits straight on a page background. */
+  floor?: boolean;
+  /**
+   * Entrance when first scrolled into view (landing page): the centre card rises from the back, the others fan out
+   * from behind it one beat later, a light sweeps the centre card, then the ladder and arrows come in.
+   */
+  intro?: boolean;
 };
+
+const INTRO_EASE = 'cubic-bezier(.16,1,.3,1)';
 
 export function PriceShelf<T extends PriceItem>({
   items: plans,
@@ -49,6 +58,8 @@ export function PriceShelf<T extends PriceItem>({
   priceLabelOf,
   cardHeight = CARD_H,
   surfaceClassName,
+  floor = true,
+  intro = false,
 }: PriceShelfProps<T>) {
   const { t } = useLingui();
   const n = plans.length;
@@ -63,6 +74,32 @@ export function PriceShelf<T extends PriceItem>({
   const start = useRef({ x: 0, moved: false, id: 0 });
   const wheel = useRef({ acc: 0, lock: 0 });
   const stage = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // 'wait' until seen, 'play' while the entrance runs (its own delays), 'done' back to the normal motion.
+  const [entry, setEntry] = useState<'wait' | 'play' | 'done'>(intro ? 'wait' : 'done');
+  useEffect(() => {
+    if (entry !== 'wait') return;
+    const el = root.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setEntry('done');
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        setEntry('play');
+      },
+      { threshold: 0.35 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [entry]);
+  useEffect(() => {
+    if (entry !== 'play') return;
+    const id = window.setTimeout(() => setEntry('done'), 2200);
+    return () => window.clearTimeout(id);
+  }, [entry]);
 
   // A short window shrinks the cards instead of cutting them off.
   useEffect(() => {
@@ -86,9 +123,9 @@ export function PriceShelf<T extends PriceItem>({
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    // A press on the card's button is a click, never a drag: starting one would swap the live button for its preview
+    // A press on the card's button or link is a click, never a drag: starting one would swap the live button for its preview
     // under the pointer, and the click would land nowhere.
-    if ((e.target as HTMLElement).closest('button')) return;
+    if ((e.target as HTMLElement).closest('button, a')) return;
     // Capture only once it is a real drag, so a plain click still reaches the card under it.
     start.current = { x: e.clientX, moved: false, id: e.pointerId };
     setDrag(0);
@@ -128,17 +165,35 @@ export function PriceShelf<T extends PriceItem>({
     e.preventDefault();
   };
 
+  const late = (delay: number): React.CSSProperties =>
+    entry === 'done'
+      ? {}
+      : {
+          opacity: entry === 'wait' ? 0 : 1,
+          transform: entry === 'wait' ? 'translateY(14px)' : 'none',
+          transition: `opacity .7s ease ${delay}ms, transform .9s ${INTRO_EASE} ${delay}ms`,
+        };
+
   return (
     <div
+      ref={root}
       className={`relative flex min-h-0 flex-1 flex-col overflow-hidden ${
         surfaceClassName ??
         'bg-[radial-gradient(700px_300px_at_50%_92%,rgba(0,135,90,.10),transparent_70%),linear-gradient(180deg,var(--color-surface),var(--color-surface-sunken))]'
       }`}
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%] border-t border-black/[.04] bg-[linear-gradient(180deg,transparent,color-mix(in_srgb,var(--color-surface)_55%,transparent))]"
-      />
+      {intro && (
+        <style>{`
+          .sc-shelf-sheen { transform: translateX(-120%) skewX(-8deg); animation: sc-shelf-sheen 1.1s cubic-bezier(.4,0,.2,1) .75s both; }
+          @keyframes sc-shelf-sheen { to { transform: translateX(260%) skewX(-8deg); } }
+        `}</style>
+      )}
+      {floor && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%] border-t border-black/[.04] bg-[linear-gradient(180deg,transparent,color-mix(in_srgb,var(--color-surface)_55%,transparent))]"
+        />
+      )}
       <div
         ref={stage}
         role="listbox"
@@ -169,6 +224,21 @@ export function PriceShelf<T extends PriceItem>({
               ? ` rotateX(${(-tilt.y * 7).toFixed(2)}deg) rotateY(${(tilt.x * 9).toFixed(2)}deg)`
               : '';
             const on = i === near;
+            // Entrance: every card starts gathered behind the centre one, low and soft, then takes its place.
+            const delay = Math.round(a * 190);
+            const waiting = entry === 'wait';
+            const transform = waiting
+              ? `translateX(${(side * a * 40).toFixed(1)}px) translateY(90px) translateZ(-420px) rotateX(${a ? 6 : 16}deg) scale(.9)`
+              : `translateX(${x.toFixed(1)}px) translateZ(${z.toFixed(1)}px) rotateY(${turn.toFixed(2)}deg)${lean}`;
+            const restOpacity =
+              a > 2.6
+                ? 0
+                : a > 2
+                  ? Math.max(0, 0.55 - (a - 2) * 0.9)
+                  : a > 1
+                    ? 1 - (a - 1) * 0.45
+                    : 1;
+            const restFilter = on ? 'none' : 'saturate(.85) brightness(.97)';
             return (
               <div
                 key={p.id}
@@ -191,26 +261,29 @@ export function PriceShelf<T extends PriceItem>({
                   height: cardHeight,
                   margin: `${-cardHeight / 2 - 40}px 0 0 ${-CARD_W / 2}px`,
                   transformStyle: 'preserve-3d',
-                  transform: `translateX(${x.toFixed(1)}px) translateZ(${z.toFixed(1)}px) rotateY(${turn.toFixed(2)}deg)${lean}`,
+                  transform,
                   transition:
-                    drag !== null
-                      ? 'none'
-                      : centre && (tilt.x || tilt.y)
-                        ? 'transform .12s linear'
-                        : EASE,
-                  opacity:
-                    a > 2.6
-                      ? 0
-                      : a > 2
-                        ? Math.max(0, 0.55 - (a - 2) * 0.9)
-                        : a > 1
-                          ? 1 - (a - 1) * 0.45
-                          : 1,
-                  filter: on ? 'none' : 'saturate(.85) brightness(.97)',
+                    entry === 'play'
+                      ? `transform 1.25s ${INTRO_EASE} ${delay}ms, opacity .8s ease ${delay}ms, filter 1s ease ${delay}ms`
+                      : drag !== null || waiting
+                        ? 'none'
+                        : centre && (tilt.x || tilt.y)
+                          ? 'transform .12s linear'
+                          : EASE,
+                  opacity: waiting ? 0 : restOpacity,
+                  filter: waiting ? 'blur(10px)' : restFilter,
                   zIndex: Math.round(100 - a * 10),
                   pointerEvents: a > 2.4 ? 'none' : 'auto',
                 }}
               >
+                {intro && entry === 'play' && i === sel && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-3xl"
+                  >
+                    <span className="sc-shelf-sheen absolute inset-y-[-20%] left-0 w-1/2 bg-[linear-gradient(105deg,transparent_0%,rgba(255,255,255,.55)_45%,rgba(255,255,255,.85)_50%,rgba(255,255,255,.55)_55%,transparent_100%)] mix-blend-soft-light" />
+                  </span>
+                )}
                 {renderCard ? (
                   renderCard(p, on && drag === null, actionOf(p))
                 ) : (
@@ -233,6 +306,7 @@ export function PriceShelf<T extends PriceItem>({
         disabled={sel === 0}
         onClick={() => go(sel - 1)}
         className={`${roundButton} left-5`}
+        style={late(900)}
       >
         <ChevronLeft className="h-5 w-5" aria-hidden />
       </button>
@@ -242,12 +316,16 @@ export function PriceShelf<T extends PriceItem>({
         disabled={sel >= n - 1}
         onClick={() => go(sel + 1)}
         className={`${roundButton} right-5`}
+        style={late(900)}
       >
         <ChevronRight className="h-5 w-5" aria-hidden />
       </button>
 
       {/* The price ladder: every plan by name, low to high; the picked one marked. */}
-      <div className="flex shrink-0 justify-center overflow-x-auto px-6 pb-5 [scrollbar-width:none]">
+      <div
+        className="flex shrink-0 justify-center overflow-x-auto px-6 pb-5 [scrollbar-width:none]"
+        style={late(750)}
+      >
         <span
           role="tablist"
           aria-label={t`Thứ tự giá`}

@@ -14,6 +14,7 @@ RUN corepack install
 COPY apps/web-admin/package.json ./apps/web-admin/package.json
 COPY packages/i18n/package.json ./packages/i18n/package.json
 COPY packages/support-core/package.json ./packages/support-core/package.json
+COPY packages/task-core/package.json ./packages/task-core/package.json
 
 # Install workspace dependencies before copying source so this layer can be reused
 RUN pnpm install --frozen-lockfile --filter web-admin...
@@ -22,6 +23,7 @@ RUN pnpm install --frozen-lockfile --filter web-admin...
 COPY apps/web-admin ./apps/web-admin
 COPY packages/i18n ./packages/i18n
 COPY packages/support-core ./packages/support-core
+COPY packages/task-core ./packages/task-core
 
 # Re-link the workspace package after the full manifest is present
 RUN pnpm install --offline --frozen-lockfile --filter web-admin...

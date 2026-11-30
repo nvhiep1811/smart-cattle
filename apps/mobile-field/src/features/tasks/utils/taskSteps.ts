@@ -6,14 +6,7 @@ import type { EvidenceKind, EvidenceValue } from '../../../api/acceptance.api';
 // to it. Videos are listed but do not hold the work back until they can be recorded.
 
 /** Work whose order matters: the next step opens only after the one before. */
-const IN_ORDER: ReadonlySet<string> = new Set([
-  'feed',
-  'vacc',
-  'deworm',
-  'repair',
-  'intake',
-  'sell',
-]);
+const IN_ORDER: ReadonlySet<string> = new Set(['feed', 'vacc', 'deworm', 'intake', 'sell']);
 /** Counts made without seeing the system's number. */
 const BLIND: ReadonlySet<string> = new Set(['stockcount', 'stockin']);
 
@@ -99,4 +92,29 @@ export function taskSteps(spec: SpecLike) {
     missing: required.length - doneRequired,
     ready: doneRequired === required.length,
   };
+}
+
+/**
+ * The screens of a step-by-step run: a "còn hay hết" choice right after a photo step is answered on that photo's screen
+ * (the trough is photographed, then said left or empty), so it is not a screen — or a mark on the bar — of its own.
+ */
+export function runPages<S extends { index: number; input: StepInput }>(steps: readonly S[]) {
+  const pages: S[] = [];
+  const choiceOf = new Map<number, S>();
+  for (const s of steps) {
+    const before = pages.at(-1);
+    if (s.input === 'trough' && before?.input === 'photo' && !choiceOf.has(before.index))
+      choiceOf.set(before.index, s);
+    else pages.push(s);
+  }
+  return { pages, choiceOf };
+}
+
+/** The task screen's "Các bước n/N": the run's screens that are required, a screen done once its choice is too. */
+export function pageCount(steps: readonly StepView[]) {
+  const { pages, choiceOf } = runPages(steps.filter((s) => !s.optional && s.input !== 'video'));
+  const done = pages.filter(
+    (p) => p.state === 'done' && (choiceOf.get(p.index)?.state ?? 'done') === 'done',
+  ).length;
+  return { done, total: pages.length };
 }

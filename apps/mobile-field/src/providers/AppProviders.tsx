@@ -6,6 +6,7 @@ import {
   QueryClientProvider,
   useQueryClient,
 } from '@tanstack/react-query';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { authApi } from '@/api';
 import { SessionProvider, useSession } from '@/features/auth';
@@ -61,14 +62,16 @@ export function AppProviders({ children }: AppProvidersProps) {
   );
 
   return (
-    <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <SessionProvider>
-          <OfflineData />
-          <OutboxRunner />
-          <SessionLanguage>{children}</SessionLanguage>
-        </SessionProvider>
-      </QueryClientProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
+          <SessionProvider>
+            <OfflineData />
+            <OutboxRunner />
+            <SessionLanguage>{children}</SessionLanguage>
+          </SessionProvider>
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

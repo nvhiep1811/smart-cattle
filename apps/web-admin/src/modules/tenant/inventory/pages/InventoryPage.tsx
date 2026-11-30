@@ -183,6 +183,7 @@ const InventoryPage: React.FC = () => {
         onRetry={() => void stock.refetch()}
         isEmpty={!!stock.data && items.length === 0}
         empty={{
+          icon: <Package />,
           title: t`Chưa có mặt hàng nào`,
           description: t`Thêm loại thức ăn hoặc thuốc, vắc-xin vào danh mục trước, rồi nhập số tồn.`,
         }}

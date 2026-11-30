@@ -76,7 +76,7 @@ final class AgentRelativeTimeParser {
             "(?<![\\p{L}\\p{N}_])(sáng|trưa|chiều|tối|đêm|morning|afternoon|evening|night|tonight)(?![\\p{L}\\p{N}_])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern EXPLICIT_FINISH = Pattern.compile(
-            "(?<![\\p{L}\\p{N}_])(?:kết\\s+thúc|hoàn\\s+tất|xong|finish(?:es)?|end(?:s)?|busy\\s*until)\\s*(?:lúc|at)?\\s*[:=]?\\s*$",
+            "(?<![\\p{L}\\p{N}_])(?:bận\\s+đến|(?:dự\\s+kiến\\s+)?(?:kết\\s+thúc|hoàn\\s+tất|xong)(?:\\s+dự\\s+kiến)?|(?:planned|expected)\\s+(?:end|finish)|finish(?:es)?|end(?:s)?|busy\\s*until)\\s*(?:lúc|at|ngày|on)?\\s*[:=]?\\s*$",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern RANGE_FINISH = Pattern.compile(
             "(?<![\\p{L}\\p{N}_])(?:đến|until|to)\\s*(?:lúc|at)?\\s*[:=]?\\s*$",

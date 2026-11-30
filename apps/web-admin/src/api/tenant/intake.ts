@@ -22,6 +22,8 @@ export interface NewIntake {
   /** Cows arriving with tags read off them on arrival. */
   ownTagsUnknown?: number;
   barnId: string;
+  /** More empty barns when barnId cannot hold them all: filled after it, in order; one lot. */
+  moreBarnIds?: string[];
   source?: string | null;
   /** What one cow costs (0 for cows given free): each cow's purchase price, counted in the lot's profit. */
   pricePerHead: number;

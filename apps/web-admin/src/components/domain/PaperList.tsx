@@ -80,6 +80,7 @@ const PaperRow: React.FC<{ paper: LotDocument; first: boolean; renaming: boolean
               value={editing}
               maxLength={120}
               aria-label={t`Tên tài liệu`}
+              placeholder={t`Nhập tên tài liệu`}
               onChange={(e) => setEditing(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') save();

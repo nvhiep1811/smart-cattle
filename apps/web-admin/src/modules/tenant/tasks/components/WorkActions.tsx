@@ -1,11 +1,13 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React, { useState } from 'react';
-import { CalendarClock, TimerOff, Trash2, UserRoundCog } from 'lucide-react';
+import { CalendarClock, Ellipsis, TimerOff, Trash2, UserRoundCog } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/http';
 import type { LateExcuse } from '@/api/tenant/taskAcceptance';
 import type { WorkTask } from '@/api/tenant/workTasks';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { ClockInput } from '@/modules/tenant/lots/components/PlanTaskSheet';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
@@ -44,6 +46,8 @@ const actionFail = (e: unknown) => {
   const code = e instanceof ApiError ? e.code : '';
   if (code === 'WORK_TASK_TIME_CONFLICT')
     return t`Người này đã có việc trùng giờ. Chọn người hoặc giờ khác.`;
+  if (code === 'PLAN_TASK_DAY_FIXED')
+    return t`Việc theo lịch lô chỉ đổi giờ trong ngày. Muốn làm ngày khác, sửa trong lịch lô.`;
   if (code === 'WORK_TASK_TIME_UNVERIFIED')
     return t`Lịch của người này chưa rõ giờ. Chọn người khác.`;
   if (e instanceof ApiError && e.status === 409)
@@ -53,11 +57,49 @@ const actionFail = (e: unknown) => {
   return t`Chưa lưu được. Thử lại.`;
 };
 
+const TRIGGER = 'inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-muted';
+
+/**
+ * The ⋯ of work with nothing left to change (handed in, or done): it stays in its place so the rows keep one line,
+ * and opens the work in Duyệt kết quả when it has been handed in; otherwise it is there but not pressable.
+ */
+export const ReviewJump: React.FC<{
+  task: Pick<WorkTask, 'id' | 'title'>;
+  /** The work's review: SUBMITTED waits in Duyệt kết quả, ACCEPTED is in its Đã duyệt tab. */
+  state?: string | null;
+}> = ({ task, state }) => {
+  const { t } = useLingui();
+  const to =
+    state === 'SUBMITTED'
+      ? `/app/approvals?id=${task.id}`
+      : state === 'ACCEPTED'
+        ? `/app/approvals?tab=accepted&id=${task.id}`
+        : null;
+  if (!to)
+    return (
+      <span aria-hidden className={`${TRIGGER} opacity-35`}>
+        <Ellipsis className="h-[18px] w-[18px]" strokeWidth={2.2} />
+      </span>
+    );
+  const name = task.title ?? t`việc`;
+  const label = t`Mở trong Duyệt kết quả: ${name}`;
+  return (
+    <Link
+      to={to}
+      aria-label={label}
+      title={label}
+      className={`${TRIGGER} cursor-pointer no-underline hover:bg-surface-sunken hover:text-ink`}
+    >
+      <Ellipsis className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden />
+    </Link>
+  );
+};
+
 /**
  * ⋯ on handed-out work the owner answers (a "Không làm được", work left from a day before, a change of plan): give
  * it to someone else from the same team list as Giao, move its time, or call it off with why. Late work can be
  * excused with why (mưa bão, bò đẻ…): it costs the worker no points. Work handed in waits for its review instead
- * (Duyệt kết quả), so the menu is not shown for it.
+ * (Duyệt kết quả): its ⋯ is ReviewJump instead.
  */
 export const WorkActions: React.FC<{
   task: WorkTask;
@@ -170,6 +212,7 @@ export const WorkActions: React.FC<{
         <MoveDialog
           task={task}
           length={length}
+          fromPlan={fromPlan}
           busy={change.isPending}
           onClose={() => setMode(null)}
           onSave={(at) =>
@@ -216,16 +259,20 @@ export const WorkActions: React.FC<{
 const MoveDialog: React.FC<{
   task: WorkTask;
   length: number;
+  /** Work of a plan keeps its day: only its time within the day moves. */
+  fromPlan: boolean;
   busy: boolean;
   onClose: () => void;
   onSave: (at: string) => void;
-}> = ({ task, length, busy, onClose, onSave }) => {
+}> = ({ task, length, fromPlan, busy, onClose, onSave }) => {
   const { t } = useLingui();
   const now = new Date();
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const start = task.plannedStartsAt ?? task.scheduledAt;
-  // Work left from a day before moves to today by default.
-  const [date, setDate] = useState(start.slice(0, 10) < today ? today : start.slice(0, 10));
+  // Work left from a day before moves to today by default; work of a plan keeps its own day.
+  const [date, setDate] = useState(
+    fromPlan || start.slice(0, 10) >= today ? start.slice(0, 10) : today,
+  );
   // A time already past today becomes the next quarter hour.
   const [time, setTime] = useState(() => {
     const was = start.slice(11, 16);
@@ -262,28 +309,27 @@ const MoveDialog: React.FC<{
           <span className="text-[15px] font-semibold text-ink">
             <Trans>Ngày</Trans>
           </span>
-          <input
-            type="date"
-            value={date}
-            min={today}
-            required
-            onChange={(e) => setDate(e.target.value)}
-            aria-label={t`Ngày làm`}
-            className={fieldClass}
-          />
+          {fromPlan ? (
+            <span className="text-[15px] font-semibold text-ink tabular-nums">
+              {`${date.slice(8, 10)}/${date.slice(5, 7)}`}
+            </span>
+          ) : (
+            <input
+              type="date"
+              value={date}
+              min={today}
+              required
+              onChange={(e) => setDate(e.target.value)}
+              aria-label={t`Ngày làm`}
+              className={fieldClass}
+            />
+          )}
         </div>
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <span className="text-[15px] font-semibold text-ink">
             <Trans>Giờ bắt đầu</Trans>
           </span>
-          <input
-            type="time"
-            value={time}
-            required
-            onChange={(e) => setTime(e.target.value)}
-            aria-label={t`Giờ bắt đầu`}
-            className={fieldClass}
-          />
+          <ClockInput value={time} label={t`Giờ bắt đầu`} onChange={(next) => setTime(next)} />
         </div>
       </IosSection>
     </Dialog>
@@ -330,9 +376,7 @@ const CancelDialog: React.FC<{
             maxLength={500}
             rows={3}
             required
-            placeholder={
-              fromPlan ? t`Ví dụ: đổi người, giao lại sau` : t`Ví dụ: thiết bị hỏng, để tuần sau`
-            }
+            placeholder={t`Nhập lý do`}
             onChange={(e) => setReason(e.target.value)}
             aria-label={t`Lý do huỷ`}
             className={`${fieldClass} h-auto w-full resize-none py-2.5 leading-snug`}
@@ -400,7 +444,7 @@ const ExcuseDialog: React.FC<{
             maxLength={300}
             rows={2}
             required={reason === 'OTHER'}
-            placeholder={reason === 'OTHER' ? t`Ghi lý do` : t`Ghi chú (tuỳ chọn)`}
+            placeholder={reason === 'OTHER' ? t`Nhập lý do` : t`Nhập ghi chú`}
             onChange={(e) => setNote(e.target.value)}
             aria-label={t`Ghi chú miễn tính trễ`}
             className={`${fieldClass} h-auto w-full resize-none py-2.5 leading-snug`}

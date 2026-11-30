@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Camera, ClipboardPlus, ImageOff, ShieldPlus, Syringe } from 'lucide-react-native';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import Animated from 'react-native-reanimated';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { CowPending } from '@/api/cattle.api';
@@ -21,6 +21,7 @@ import { stateLabel, useCowStates } from '@/features/health';
 import { intakeScanImageUrl } from '@/api/intake.api';
 import { scanImageUrl } from '@/api/cattle.api';
 import { useProtectedImage } from '@/hooks';
+import { setActiveCowContext } from '@/lib/assistantContext';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { OtherButton } from '../components/WorkButtons';
@@ -51,6 +52,16 @@ export function CowScreen({ id }: { id: string }) {
   const cow = twin.data;
   const state = stateLabel(states.data?.get(id), day);
   const days = useMemo(() => (cow ? cowTimeline(cowLog(cow).slice(0, 40), new Date()) : []), [cow]);
+
+  useEffect(() => {
+    if (!cow) return;
+    setActiveCowContext({
+      cattleId: cow.id,
+      cattleCode: cow.code,
+      barnId: cow.barn?.id ?? null,
+      barnName: cow.barn?.name ?? null,
+    });
+  }, [cow]);
 
   if (!cow)
     return (

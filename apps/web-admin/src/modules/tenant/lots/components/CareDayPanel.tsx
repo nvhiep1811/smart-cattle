@@ -1,6 +1,6 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import React from 'react';
-import { ChevronRight, ChevronUp, Plus, Repeat, X } from 'lucide-react';
+import { Check, ChevronRight, ChevronUp, Pencil, Plus, X } from 'lucide-react';
 import {
   brandHeaderClass,
   glassIconButtonClass,
@@ -118,7 +118,7 @@ const footButton =
 /**
  * One picked day, built like the cow panel: green head band, then iOS grouped sections (milestones, daily
  * routine), and the day's actions in a green button pinned at the foot that opens upwards. A row opens its task;
- * "Sửa lặp lại" shows each task's days and lets one go, and the foot button then ends it.
+ * "Sửa" shows each task's days and lets one go, and the foot button then ends it.
  */
 export const CareDayPanel: React.FC<{
   draft: Draft;
@@ -191,8 +191,8 @@ export const CareDayPanel: React.FC<{
         <footer className="shrink-0 border-t border-line px-4 py-3">
           {repeating ? (
             <button type="button" aria-pressed onClick={onToggleRepeating} className={footButton}>
-              <Repeat className="h-4 w-4" aria-hidden />
-              <Trans>Xong sửa lặp lại</Trans>
+              <Check className="h-4 w-4" aria-hidden />
+              <Trans>Xong</Trans>
             </button>
           ) : (
             <details ref={menuRef} onToggle={toggleMenu} className="relative">
@@ -229,9 +229,9 @@ export const CareDayPanel: React.FC<{
                   className={`${menuItemClass} h-11 bg-transparent text-ink`}
                 >
                   <ActionIcon color="#0284c7">
-                    <Repeat className="h-4 w-4" />
+                    <Pencil className="h-4 w-4" />
                   </ActionIcon>
-                  <Trans>Sửa lặp lại</Trans>
+                  <Trans>Sửa</Trans>
                 </button>
               </div>
             </details>

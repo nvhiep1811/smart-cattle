@@ -55,6 +55,8 @@ public class SyncPushWorker {
     public Result apply(UUID farm, UUID device, Prepared command) {
         // Internal check intentionally joins this transaction; farm lock is held through commit.
         UUID user = check(farm, device);
+        // Bàn giao lô #31: work handed away while the phone was offline comes back to whoever opens it first.
+        if (command.type() == SyncPushDtos.Type.WORK_TASK_START) workTasks.takeBackIfHandedOver(farm, command.entityId());
         if (command.type() == SyncPushDtos.Type.WORK_TASK_START
                 || command.type() == SyncPushDtos.Type.WORK_TASK_PROGRESS
                 || command.type() == SyncPushDtos.Type.WORK_TASK_COMPLETE) {

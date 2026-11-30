@@ -429,6 +429,7 @@ const TicketSide: React.FC<{ plan: SalePlanHeader; d: Delivery }> = ({ plan, d }
               rows={2}
               autoFocus
               value={reason}
+              placeholder={t`Nhập lý do`}
               maxLength={1000}
               onChange={(e) => setReason(e.target.value)}
               className="resize-none rounded-[10px] border-0 bg-surface-sunken px-3 py-2 text-[14.5px] text-ink outline-none focus:shadow-[0_0_0_1.5px_var(--color-brand)]"

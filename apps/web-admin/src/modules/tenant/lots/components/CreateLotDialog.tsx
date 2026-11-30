@@ -11,6 +11,7 @@ import { useBarnHerd, useBarnOverview } from '@/hooks/queries/tenant/useBarns';
 import { useCreateLot } from '@/hooks/queries/tenant/useLots';
 import { Segmented } from '@/modules/tenant/barns/components/Segmented';
 import { addDays, daysBetween } from '../lotLabels';
+import { lotBarnIds } from '@/api/tenant/herd';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const today = () => {
@@ -120,8 +121,8 @@ export const CreateLotDialog: React.FC<{ onClose: () => void }> = ({ onClose }) 
 
   const runningIn = new Map(
     (herd.data?.lots ?? [])
-      .filter((l) => l.status === 'ACTIVE' && l.barnId)
-      .map((l) => [l.barnId as string, l.name ?? ''] as const),
+      .filter((l) => l.status === 'ACTIVE')
+      .flatMap((l) => lotBarnIds(l).map((id) => [id, l.name ?? ''] as const)),
   );
   const barns = (overview.data?.barns ?? []).filter(
     (b) => b.status === 'ACTIVE' && b.layout?.purpose !== 'ISOLATION',
@@ -225,7 +226,7 @@ export const CreateLotDialog: React.FC<{ onClose: () => void }> = ({ onClose }) 
           maxLength={150}
           value={name}
           onChange={(e) => setTyped(e.target.value)}
-          placeholder={t`Vỗ béo · 07/11/2026`}
+          placeholder={t`Nhập tên lô`}
           className="sm:col-span-2"
         />
         <div className="flex flex-col gap-1.5 sm:col-span-2">
@@ -270,7 +271,7 @@ export const CreateLotDialog: React.FC<{ onClose: () => void }> = ({ onClose }) 
             maxLength={1000}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={t`Nguồn bò, khẩu phần dự kiến…`}
+            placeholder={t`Nhập ghi chú`}
           />
         </div>
       </div>

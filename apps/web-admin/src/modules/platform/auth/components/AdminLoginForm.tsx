@@ -102,7 +102,7 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
           id="admin-identity"
           label={t`Email hoặc tên đăng nhập`}
           autoComplete="username"
-          placeholder="admin@smartcattle.vn"
+          placeholder={t`Nhập email hoặc tên đăng nhập`}
           value={identity}
           onChange={(e) => setIdentity(e.target.value)}
           required

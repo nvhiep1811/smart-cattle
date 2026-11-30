@@ -1,19 +1,18 @@
 import { useLingui } from '@lingui/react/macro';
-import { ArrowUp, MessageCircleQuestion, PenLine } from 'lucide-react-native';
+import { ArrowUp, ScanBarcode } from 'lucide-react-native';
 import { memo, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { Pressable, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { Pressable, TextInput, View, type TextInputInstance } from 'react-native';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
-import { pickMode, type SendMode } from '../utils/agentView';
 
 export type ComposerHandle = {
-  /** A suggestion starts the sentence; the worker finishes it. */
-  prefill: (text: string, mode: SendMode) => void;
+  /** Prefills the input and focuses it so the worker can finish or edit their sentence. */
+  prefill: (text: string) => void;
 };
 
 /**
- * What to do (ask / write a record), the text, send. It keeps its own text, so typing re-renders this bar only, never
- * the conversation above it.
+ * Single natural input bar for the field worker's assistant: ear-tag scanner shortcut, text input (supports OS
+ * keyboard dictation natively), and send button. Keeps its own text state so typing never re-renders the turns above.
  */
 export const Composer = memo(function Composer({
   ref,
@@ -21,32 +20,33 @@ export const Composer = memo(function Composer({
   sending,
   bottom,
   onSend,
+  onScanTag,
+  onFocusInput,
 }: {
   ref?: Ref<ComposerHandle>;
   online: boolean;
   sending: boolean;
   bottom: number;
-  onSend: (text: string, mode: SendMode) => void;
+  onSend: (text: string) => void;
+  onScanTag: () => void;
+  onFocusInput?: () => void;
 }) {
   const { t } = useLingui();
   const { u } = useDesign();
   const [text, setText] = useState('');
-  const [mode, setMode] = useState<SendMode>('ask');
   const input = useRef<TextInputInstance>(null);
 
   useImperativeHandle(ref, () => ({
-    prefill: (next, how) => {
-      setMode(how);
+    prefill: (next) => {
       setText(next);
       input.current?.focus();
     },
   }));
 
-  const canSend = online && !!text.trim() && !sending;
+  const canSend = !!text.trim() && !sending;
   const submit = () => {
-    const how = pickMode(text, mode);
-    if (how !== mode) setMode(how);
-    onSend(text, how);
+    if (!canSend) return;
+    onSend(text);
     setText('');
   };
 
@@ -65,63 +65,41 @@ export const Composer = memo(function Composer({
       }}
     >
       <Pressable
-        accessibilityRole="switch"
-        accessibilityState={{ checked: mode === 'act' }}
-        accessibilityLabel={
-          mode === 'ask' ? t`Đang hỏi, chạm để ghi việc` : t`Đang ghi việc, chạm để hỏi`
-        }
-        onPress={() => setMode(mode === 'ask' ? 'act' : 'ask')}
+        accessibilityRole="button"
+        accessibilityLabel="Quét thẻ tai bò để gắn ngữ cảnh"
+        onPress={onScanTag}
         style={{
-          height: u(40),
-          paddingHorizontal: u(10),
-          borderRadius: u(10),
-          flexDirection: 'row',
+          width: Math.max(44, u(42)),
+          height: Math.max(44, u(42)),
+          borderRadius: u(11),
+          backgroundColor: colors.fill,
           alignItems: 'center',
-          gap: u(4),
-          backgroundColor: mode === 'act' ? colors.brandSoft : colors.fill,
+          justifyContent: 'center',
         }}
       >
-        {mode === 'ask' ? (
-          <MessageCircleQuestion size={u(18)} color={colors.ink} />
-        ) : (
-          <PenLine size={u(18)} color={colors.brandInk} />
-        )}
-        <Text
-          maxFontSizeMultiplier={MAX_SCALE}
-          style={[
-            iosText(u, 'footnote', '600'),
-            { color: mode === 'act' ? colors.brandInk : colors.ink },
-          ]}
-        >
-          {mode === 'ask' ? t`Hỏi` : t`Ghi`}
-        </Text>
+        <ScanBarcode size={u(20)} color={colors.ink} />
       </Pressable>
       <TextInput
         ref={input}
         value={text}
         onChangeText={setText}
+        onFocus={onFocusInput}
         editable={online}
         multiline
         maxLength={2000}
-        placeholder={
-          !online
-            ? t`Cần có mạng để dùng trợ lý`
-            : mode === 'ask'
-              ? t`Hỏi về bò, chuồng, lịch…`
-              : t`VD: Ghi cân bò SC-27001 nặng 352 kg`
-        }
+        placeholder={!online ? t`Cần có mạng để dùng trợ lý` : t`Nhập câu hỏi`}
         placeholderTextColor={colors.faint}
         maxFontSizeMultiplier={MAX_SCALE}
         style={[
           iosText(u, 'callout'),
           {
             flex: 1,
-            minHeight: u(40),
+            minHeight: Math.max(44, u(42)),
             maxHeight: u(120),
             paddingHorizontal: u(12),
-            paddingTop: u(9),
-            paddingBottom: u(9),
-            borderRadius: u(10),
+            paddingTop: u(10),
+            paddingBottom: u(10),
+            borderRadius: u(11),
             backgroundColor: colors.fill,
             color: colors.ink,
           },
@@ -129,14 +107,14 @@ export const Composer = memo(function Composer({
       />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={mode === 'ask' ? t`Gửi câu hỏi` : t`Soạn bản ghi`}
-        disabled={!canSend}
+        accessibilityLabel={t`Gửi câu hỏi`}
+        disabled={!canSend || !online}
         onPress={submit}
         style={{
-          width: u(40),
-          height: u(40),
-          borderRadius: u(20),
-          backgroundColor: canSend ? colors.brand : colors.lineStrong,
+          width: Math.max(44, u(42)),
+          height: Math.max(44, u(42)),
+          borderRadius: Math.max(22, u(21)),
+          backgroundColor: canSend && online ? colors.brand : colors.lineStrong,
           alignItems: 'center',
           justifyContent: 'center',
         }}

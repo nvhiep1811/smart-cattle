@@ -64,9 +64,9 @@ class AgentActionDraftIntegrationTest {
 
     record Actor(String token, UUID farmId, UUID userId) { }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void ownerAndWorkerGrowthDraftConfirmExecutePreservesExactWeightAndReplaysOnce(boolean asWorker) throws Exception {
+    @Test
+    void ownerGrowthDraftConfirmExecutePreservesExactWeightAndReplaysOnce() throws Exception {
+        boolean asWorker = false; // workers cannot write growth records through the agent (see workersCannotDraft...)
         // Catches decimal rounding, premature writes, or a replay dispatching the domain command twice.
         Actor owner = owner();
         Actor actor = asWorker ? worker(owner) : owner;
@@ -240,7 +240,7 @@ class AgentActionDraftIntegrationTest {
     void cattleExecutionRechecksCurrentMembershipAndRole(String tool) throws Exception {
         Actor owner = owner();
         boolean movement = "cattle_movement.create".equals(tool);
-        Actor actor = movement ? owner : worker(owner);
+        Actor actor = owner;
         UUID conversation = conversation(actor);
         UUID cattleId = cattle(owner, "ROLE-" + UUID.randomUUID());
         UUID barn = cattleBarn(owner);
@@ -461,10 +461,10 @@ class AgentActionDraftIntegrationTest {
     }
 
     @Test
-    void workerCanDraftAndExecuteExplicitCareRecordOnce() throws Exception {
+    void ownerCanDraftAndExecuteExplicitCareRecordOnce() throws Exception {
         Actor owner = owner();
-        Actor worker = worker(owner);
-        UUID conversation = conversation(worker);
+        Actor actor = owner;
+        UUID conversation = conversation(actor);
         UUID cattleId = cattle(owner, "ACTUAL-" + UUID.randomUUID());
         LocalDateTime at = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"))
                 .minusHours(1).withSecond(0).withNano(0);
@@ -476,27 +476,27 @@ class AgentActionDraftIntegrationTest {
                         "cattleId", cattleId.toString(), "performedAt", at.toString(),
                         "content", "kiểm tra móng", "result", "bình thường")))));
 
-        JsonNode preview = json.readTree(draft(worker, conversation, prompt, 201)).path("data");
+        JsonNode preview = json.readTree(draft(actor, conversation, prompt, 201)).path("data");
         assertThat(preview.path("kind").asText()).isEqualTo("PROPOSAL");
         UUID proposalId = UUID.fromString(preview.at("/proposal/proposalId").asText());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_records WHERE farm_id=?",
                 Integer.class, owner.farmId())).isZero();
-        action(worker, proposalId, "confirm");
+        action(actor, proposalId, "confirm");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_records WHERE farm_id=?",
                 Integer.class, owner.farmId())).isZero();
-        UUID recordId = UUID.fromString(action(worker, proposalId, "execute")
+        UUID recordId = UUID.fromString(action(actor, proposalId, "execute")
                 .at("/data/executionResult/resourceId").asText());
-        assertThat(action(worker, proposalId, "execute").at("/data/executionResult/resourceId").asText())
+        assertThat(action(actor, proposalId, "execute").at("/data/executionResult/resourceId").asText())
                 .isEqualTo(recordId.toString());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_records WHERE farm_id=?",
                 Integer.class, owner.farmId())).isEqualTo(1);
     }
 
     @Test
-    void workerCareRecordRequiresObservedResult() throws Exception {
+    void careRecordRequiresObservedResult() throws Exception {
         Actor owner = owner();
-        Actor worker = worker(owner);
-        UUID conversation = conversation(worker);
+        Actor actor = owner;
+        UUID conversation = conversation(actor);
         UUID cattleId = cattle(owner, "ACTUAL-" + UUID.randomUUID());
         LocalDateTime at = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"))
                 .minusHours(1).withSecond(0).withNano(0);
@@ -507,16 +507,16 @@ class AgentActionDraftIntegrationTest {
         String prompt = "Ghi nhận chăm sóc bò " + cattleId + " lúc "
                 + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
                 + " nội dung kiểm tra móng";
-        assertThat(json.readTree(draft(worker, conversation, prompt, 201)).at("/data/kind").asText())
+        assertThat(json.readTree(draft(actor, conversation, prompt, 201)).at("/data/kind").asText())
                 .isEqualTo("CLARIFICATION");
         assertThat(count("agent_action_proposals", conversation)).isZero();
     }
 
     @Test
-    void workerCanRecordExplicitFeedingOnce() throws Exception {
+    void ownerCanRecordExplicitFeedingOnce() throws Exception {
         Actor owner = owner();
-        Actor worker = worker(owner);
-        UUID conversation = conversation(worker);
+        Actor actor = owner;
+        UUID conversation = conversation(actor);
         UUID barnId = UUID.randomUUID();
         UUID feedTypeId = UUID.randomUUID();
         jdbc.update("INSERT INTO barns(id,farm_id,name,capacity,status) VALUES (?,?,?,10,'ACTIVE')",
@@ -533,23 +533,23 @@ class AgentActionDraftIntegrationTest {
                 "feeding_log.create", json.readTree(json.writeValueAsString(Map.of(
                         "barnId", barnId.toString(), "feedTypeId", feedTypeId.toString(),
                         "actualQuantity", 5, "fedAt", at.toString())))));
-        JsonNode preview = json.readTree(draft(worker, conversation, prompt, 201)).path("data");
+        JsonNode preview = json.readTree(draft(actor, conversation, prompt, 201)).path("data");
         assertThat(preview.path("kind").asText()).isEqualTo("PROPOSAL");
         UUID proposalId = UUID.fromString(preview.at("/proposal/proposalId").asText());
-        action(worker, proposalId, "confirm");
-        UUID recordId = UUID.fromString(action(worker, proposalId, "execute")
+        action(actor, proposalId, "confirm");
+        UUID recordId = UUID.fromString(action(actor, proposalId, "execute")
                 .at("/data/executionResult/resourceId").asText());
-        assertThat(action(worker, proposalId, "execute").at("/data/executionResult/resourceId").asText())
+        assertThat(action(actor, proposalId, "execute").at("/data/executionResult/resourceId").asText())
                 .isEqualTo(recordId.toString());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM daily_feed_logs WHERE farm_id=?",
                 Integer.class, owner.farmId())).isEqualTo(1);
     }
 
     @Test
-    void workerCanRecordExplicitVaccinationOnce() throws Exception {
+    void ownerCanRecordExplicitVaccinationOnce() throws Exception {
         Actor owner = owner();
-        Actor worker = worker(owner);
-        UUID conversation = conversation(worker);
+        Actor actor = owner;
+        UUID conversation = conversation(actor);
         UUID cattleId = cattle(owner, "ACTUAL-" + UUID.randomUUID());
         LocalDateTime at = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"))
                 .minusHours(1).withSecond(0).withNano(0);
@@ -560,13 +560,13 @@ class AgentActionDraftIntegrationTest {
                 "vaccination_record.create", json.readTree(json.writeValueAsString(Map.of(
                         "cattleId", cattleId.toString(), "vaccineName", "LSD-Vax",
                         "dosage", "2 ml", "vaccinatedAt", at.toString())))));
-        JsonNode preview = json.readTree(draft(worker, conversation, prompt, 201)).path("data");
+        JsonNode preview = json.readTree(draft(actor, conversation, prompt, 201)).path("data");
         assertThat(preview.path("kind").asText()).isEqualTo("PROPOSAL");
         UUID proposalId = UUID.fromString(preview.at("/proposal/proposalId").asText());
-        action(worker, proposalId, "confirm");
-        UUID recordId = UUID.fromString(action(worker, proposalId, "execute")
+        action(actor, proposalId, "confirm");
+        UUID recordId = UUID.fromString(action(actor, proposalId, "execute")
                 .at("/data/executionResult/resourceId").asText());
-        assertThat(action(worker, proposalId, "execute").at("/data/executionResult/resourceId").asText())
+        assertThat(action(actor, proposalId, "execute").at("/data/executionResult/resourceId").asText())
                 .isEqualTo(recordId.toString());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM vaccination_records WHERE farm_id=?",
                 Integer.class, owner.farmId())).isEqualTo(1);
@@ -575,8 +575,8 @@ class AgentActionDraftIntegrationTest {
     @Test
     void actualRecordWithoutQuantityOrDoseOnlyClarifies() throws Exception {
         Actor owner = owner();
-        Actor worker = worker(owner);
-        UUID conversation = conversation(worker);
+        Actor actor = owner;
+        UUID conversation = conversation(actor);
         UUID barnId = UUID.randomUUID();
         UUID feedTypeId = UUID.randomUUID();
         LocalDateTime at = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"))
@@ -587,7 +587,7 @@ class AgentActionDraftIntegrationTest {
                         "fedAt", at.toString())))));
         String feedPrompt = "Ghi nhận cho ăn tại chuồng " + barnId + " loại thức ăn " + feedTypeId
                 + " lúc " + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
-        assertThat(json.readTree(draft(worker, conversation, feedPrompt, 201)).at("/data/kind").asText())
+        assertThat(json.readTree(draft(actor, conversation, feedPrompt, 201)).at("/data/kind").asText())
                 .isEqualTo("CLARIFICATION");
 
         UUID cattleId = UUID.randomUUID();
@@ -597,22 +597,20 @@ class AgentActionDraftIntegrationTest {
                         "vaccinatedAt", at.toString())))));
         String vaccinationPrompt = "Ghi nhận tiêm phòng bò " + cattleId + " lúc "
                 + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " vaccine LSD-Vax";
-        assertThat(json.readTree(draft(worker, conversation, vaccinationPrompt, 201))
+        assertThat(json.readTree(draft(actor, conversation, vaccinationPrompt, 201))
                 .at("/data/kind").asText()).isEqualTo("CLARIFICATION");
         assertThat(count("agent_action_proposals", conversation)).isZero();
     }
 
     @Test
-    void workerAssignedCareRecordRejectsOtherUserAndChangedSchedule() throws Exception {
+    void anotherMemberCannotExecuteTheOwnersCareRecordProposal() throws Exception {
         Actor owner = owner();
-        Actor worker = worker(owner);
+        Actor actor = owner;
         Actor other = worker(owner);
-        UUID conversation = conversation(worker);
+        UUID conversation = conversation(actor);
         UUID cattleId = cattle(owner, "ACTUAL-" + UUID.randomUUID());
         UUID memberId = jdbc.queryForObject("SELECT id FROM farm_memberships WHERE farm_id=? AND user_id=?",
-                UUID.class, owner.farmId(), worker.userId());
-        UUID otherMember = jdbc.queryForObject("SELECT id FROM farm_memberships WHERE farm_id=? AND user_id=?",
-                UUID.class, owner.farmId(), other.userId());
+                UUID.class, owner.farmId(), actor.userId());
         LocalDateTime at = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"))
                 .minusHours(1).withSecond(0).withNano(0);
         String scheduleBody = mvc.perform(post("/care-schedules")
@@ -634,16 +632,11 @@ class AgentActionDraftIntegrationTest {
                         "cattleId", cattleId.toString(), "scheduleId", scheduleId.toString(),
                         "performedAt", at.toString(), "content", "kiểm tra móng",
                         "result", "bình thường")))));
-        UUID proposalId = UUID.fromString(json.readTree(draft(worker, conversation, prompt, 201))
+        UUID proposalId = UUID.fromString(json.readTree(draft(actor, conversation, prompt, 201))
                 .at("/data/proposal/proposalId").asText());
-        action(worker, proposalId, "confirm");
+        action(actor, proposalId, "confirm");
         mvc.perform(post("/agent/action-proposals/{id}/execute", proposalId)
                         .header("Authorization", "Bearer " + other.token())
-                        .header("X-Farm-Id", owner.farmId()))
-                .andExpect(status().isNotFound());
-        jdbc.update("UPDATE care_schedules SET assigned_membership_id=? WHERE id=?", otherMember, scheduleId);
-        mvc.perform(post("/agent/action-proposals/{id}/execute", proposalId)
-                        .header("Authorization", "Bearer " + worker.token())
                         .header("X-Farm-Id", owner.farmId()))
                 .andExpect(status().isNotFound());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_records WHERE farm_id=?",
@@ -651,13 +644,13 @@ class AgentActionDraftIntegrationTest {
     }
 
     @Test
-    void workerAssignedCareRecordCompletesItsScheduleOnce() throws Exception {
+    void assignedCareRecordCompletesItsScheduleOnce() throws Exception {
         Actor owner = owner();
-        Actor worker = worker(owner);
-        UUID conversation = conversation(worker);
+        Actor actor = owner;
+        UUID conversation = conversation(actor);
         UUID cattleId = cattle(owner, "ACTUAL-" + UUID.randomUUID());
         UUID memberId = jdbc.queryForObject("SELECT id FROM farm_memberships WHERE farm_id=? AND user_id=?",
-                UUID.class, owner.farmId(), worker.userId());
+                UUID.class, owner.farmId(), actor.userId());
         UUID scheduleId = UUID.randomUUID();
         LocalDateTime at = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"))
                 .minusHours(1).withSecond(0).withNano(0);
@@ -673,11 +666,11 @@ class AgentActionDraftIntegrationTest {
                         "cattleId", cattleId.toString(), "scheduleId", scheduleId.toString(),
                         "performedAt", at.toString(), "content", "kiểm tra móng",
                         "result", "bình thường")))));
-        UUID proposalId = UUID.fromString(json.readTree(draft(worker, conversation, prompt, 201))
+        UUID proposalId = UUID.fromString(json.readTree(draft(actor, conversation, prompt, 201))
                 .at("/data/proposal/proposalId").asText());
-        action(worker, proposalId, "confirm");
-        action(worker, proposalId, "execute");
-        action(worker, proposalId, "execute");
+        action(actor, proposalId, "confirm");
+        action(actor, proposalId, "execute");
+        action(actor, proposalId, "execute");
         assertThat(jdbc.queryForObject("SELECT status FROM care_schedules WHERE id=?", String.class,
                 scheduleId)).isEqualTo("COMPLETED");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_records WHERE schedule_id=?",
@@ -687,11 +680,11 @@ class AgentActionDraftIntegrationTest {
     @Test
     void completedVaccinationTargetRejectsExecutionWithoutNewRecord() throws Exception {
         Actor owner = owner();
-        Actor worker = worker(owner);
-        UUID conversation = conversation(worker);
+        Actor actor = owner;
+        UUID conversation = conversation(actor);
         UUID cattleId = cattle(owner, "ACTUAL-" + UUID.randomUUID());
         UUID memberId = jdbc.queryForObject("SELECT id FROM farm_memberships WHERE farm_id=? AND user_id=?",
-                UUID.class, owner.farmId(), worker.userId());
+                UUID.class, owner.farmId(), actor.userId());
         UUID scheduleId = UUID.randomUUID();
         UUID targetId = UUID.randomUUID();
         LocalDateTime at = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"))
@@ -712,16 +705,40 @@ class AgentActionDraftIntegrationTest {
                         "cattleId", cattleId.toString(), "scheduleId", scheduleId.toString(),
                         "targetId", targetId.toString(), "vaccineName", "LSD-Vax",
                         "dosage", "2 ml", "vaccinatedAt", at.toString())))));
-        UUID proposalId = UUID.fromString(json.readTree(draft(worker, conversation, prompt, 201))
+        UUID proposalId = UUID.fromString(json.readTree(draft(actor, conversation, prompt, 201))
                 .at("/data/proposal/proposalId").asText());
-        action(worker, proposalId, "confirm");
+        action(actor, proposalId, "confirm");
         jdbc.update("UPDATE vaccination_targets SET status='COMPLETED' WHERE id=?", targetId);
         mvc.perform(post("/agent/action-proposals/{id}/execute", proposalId)
-                        .header("Authorization", "Bearer " + worker.token())
+                        .header("Authorization", "Bearer " + actor.token())
                         .header("X-Farm-Id", owner.farmId()))
                 .andExpect(status().isConflict());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM vaccination_records WHERE farm_id=?",
                 Integer.class, owner.farmId())).isZero();
+    }
+
+    @Test
+    void workersCannotDraftActualRecordsThroughTheAgent() throws Exception {
+        // Field workers report through owner-reviewed workflows; the agent never writes records for them.
+        Actor owner = owner();
+        Actor worker = worker(owner);
+        UUID conversation = conversation(worker);
+        UUID cattleId = cattle(owner, "NOWRITE-" + UUID.randomUUID());
+        LocalDateTime at = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusHours(1).withSecond(0).withNano(0);
+        String when = at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        for (String prompt : List.of(
+                "Ghi nhận chăm sóc bò " + cattleId + " lúc " + when + " nội dung kiểm tra móng, kết quả bình thường",
+                "Ghi nhận tiêm phòng bò " + cattleId + " lúc " + when + " vaccine LSD-Vax liều 2 ml",
+                "Ghi nhận cân bò " + cattleId + " lúc " + when + " khối lượng 320 kg",
+                "Ghi nhận cho ăn lúc " + when + " số lượng 5 kg")) {
+            draft(worker, conversation, prompt, 403);
+        }
+        assertThat(count("agent_action_proposals", conversation)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM care_records WHERE farm_id=?",
+                Integer.class, owner.farmId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM vaccination_records WHERE farm_id=?",
+                Integer.class, owner.farmId())).isZero();
+        assertThat(cattleEffects(owner, cattleId).growth()).isZero();
     }
 
     private Actor worker(Actor owner) throws Exception {
@@ -1299,7 +1316,8 @@ class AgentActionDraftIntegrationTest {
                         + "VALUES (?,?,?,'FIELD_WORKER','ACTIVE')",
                 UUID.randomUUID(), owner.farmId(), other.userId());
         entityManager.clear();
-        draft(other, owner.farmId(), conversation, "Vệ sinh BO-01 ngày mai", 404);
+        // A worker is refused by the owner-only drafting rule before the foreign conversation is even looked up.
+        draft(other, owner.farmId(), conversation, "Vệ sinh BO-01 ngày mai", 403);
         draft(other, other.farmId(), conversation, "Vệ sinh BO-01 ngày mai", 404);
         assertThat(count("agent_messages", conversation)).isZero();
         assertThat(count("agent_action_proposals", conversation)).isZero();

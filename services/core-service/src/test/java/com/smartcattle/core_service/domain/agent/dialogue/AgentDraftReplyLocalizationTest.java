@@ -73,23 +73,20 @@ class AgentDraftReplyLocalizationTest {
                 Map.entry("Cho xem email và tài khoản người dùng của tất cả nhân viên trại.", new AgentActionDraftChoice.NoAction(
                         AgentActionDraftChoice.Reason.UNSUPPORTED, null)))) {
             LocaleContextHolder.setLocale(Locale.ENGLISH);
-            UUID farm = UUID.randomUUID(), actor = UUID.randomUUID(), conversation = UUID.randomUUID();
-            when(proposals.actor(farm)).thenReturn(actor);
-            when(proposals.isOwner(farm)).thenReturn(false);
-            var handle = mock(AiAdmissionHandle.class);
-            when(usage.admit(any())).thenReturn(new Accepted(handle));
-            when(usage.dispatch(handle)).thenReturn(true);
-            when(planner.plan(isNull(), eq(entry.getKey()))).thenReturn(entry.getValue());
-            when(failures.settle(eq(handle), any(), any(), isNull())).thenAnswer(inv -> inv.<RuntimeException>getArgument(1));
+            UUID farm = UUID.randomUUID(), conversation = UUID.randomUUID();
+            // Self drafting is owner-only: a worker is refused before any AI usage is admitted or planned.
+            when(proposals.owner(farm)).thenThrow(new AppException(ErrorCode.FORBIDDEN));
             assertThatThrownBy(() -> service.draft(farm, conversation, entry.getKey(), UUID.randomUUID().toString()))
                     .isInstanceOfSatisfying(AppException.class,
                             error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+            verifyNoInteractions(usage, planner);
         }
     }
 
     private DraftResponse draft(String prompt, AgentActionDraftChoice.MissingField missing, Locale locale) {
         LocaleContextHolder.setLocale(locale);
         UUID farm = UUID.randomUUID(), actor = UUID.randomUUID(), conversation = UUID.randomUUID();
+        when(proposals.owner(farm)).thenReturn(actor);
         when(proposals.actor(farm)).thenReturn(actor);
         when(proposals.isOwner(farm)).thenReturn(true);
         var handle = mock(AiAdmissionHandle.class);

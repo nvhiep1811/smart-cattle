@@ -164,6 +164,8 @@ interface SolarShiftArcProps {
   sun?: SunTimes;
   /** Work/break status for the current minute of the day; null hides it. */
   workStatus?: (nowMinutes: number) => WorkStatusView | null;
+  /** True while the initial day fetch is in flight and no cached tasks exist yet. */
+  isLoading?: boolean;
 }
 
 export function SolarShiftArc({
@@ -179,6 +181,7 @@ export function SolarShiftArc({
   onPressDot,
   workStatus,
   sun = DEFAULT_SUN,
+  isLoading = false,
 }: SolarShiftArcProps) {
   const { u, width } = useDesign();
 
@@ -389,7 +392,13 @@ export function SolarShiftArc({
   const dialNumber =
     remainingTasksCount === 0 && total > 0 ? completed || total : remainingTasksCount;
   const dialLabel =
-    total === 0 ? 'hôm nay' : remainingTasksCount === 0 ? allDoneLabel : remainingLabel;
+    isLoading && total === 0
+      ? 'đang tải'
+      : total === 0
+        ? 'hôm nay'
+        : remainingTasksCount === 0
+          ? allDoneLabel
+          : remainingLabel;
 
   return (
     <View
@@ -699,9 +708,11 @@ export function SolarShiftArc({
                       letterSpacing: -0.2,
                     }}
                   >
-                    {currentItems.length > 0
-                      ? 'Đã xong việc trong ngày'
-                      : 'Chưa có lịch công việc hôm nay'}
+                    {isLoading
+                      ? 'Đang tải lịch hôm nay…'
+                      : currentItems.length > 0
+                        ? 'Đã xong việc trong ngày'
+                        : 'Chưa có lịch công việc hôm nay'}
                   </Text>
                   <Text
                     maxFontSizeMultiplier={MAX_SCALE}
@@ -712,9 +723,11 @@ export function SolarShiftArc({
                       marginTop: u(1),
                     }}
                   >
-                    {currentItems.length > 0
-                      ? `${currentItems.length} việc · xem ở Lịch sử`
-                      : 'Tất cả ca trực hiện trường đang ở trạng thái sẵn sàng'}
+                    {isLoading
+                      ? 'Đang đồng bộ danh sách công việc'
+                      : currentItems.length > 0
+                        ? `${currentItems.length} việc · xem ở Lịch sử`
+                        : 'Tất cả ca trực hiện trường đang ở trạng thái sẵn sàng'}
                   </Text>
                 </View>
               </View>
@@ -959,9 +972,11 @@ export function SolarShiftArc({
                       letterSpacing: -0.2,
                     }}
                   >
-                    {nightProgress.status === 'upcoming'
-                      ? 'Ca Chiều & Tối (12:00 - 24:00)'
-                      : 'Chưa có lịch công việc ca tối'}
+                    {isLoading
+                      ? 'Đang tải lịch hôm nay…'
+                      : nightProgress.status === 'upcoming'
+                        ? 'Ca Chiều & Tối (12:00 - 24:00)'
+                        : 'Chưa có lịch công việc ca tối'}
                   </Text>
                   <Text
                     maxFontSizeMultiplier={MAX_SCALE}
@@ -972,9 +987,11 @@ export function SolarShiftArc({
                       marginTop: u(1),
                     }}
                   >
-                    {nightProgress.status === 'upcoming'
-                      ? 'Sẵn sàng nhận lịch công việc ca tiếp theo'
-                      : 'Tất cả ca trực hiện trường đang ở trạng thái sẵn sàng'}
+                    {isLoading
+                      ? 'Đang đồng bộ danh sách công việc'
+                      : nightProgress.status === 'upcoming'
+                        ? 'Sẵn sàng nhận lịch công việc ca tiếp theo'
+                        : 'Tất cả ca trực hiện trường đang ở trạng thái sẵn sàng'}
                   </Text>
                 </View>
               </View>

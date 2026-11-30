@@ -200,6 +200,9 @@ importers:
       '@smartcattle/support-core':
         specifier: workspace:*
         version: link:../../packages/support-core
+      '@smartcattle/task-core':
+        specifier: workspace:*
+        version: link:../../packages/task-core
       '@tanstack/react-query':
         specifier: ^5.105.0
         version: 5.105.0(@types/react@19.3.0)(react@19.3.0)
@@ -378,6 +381,9 @@ importers:
       '@smartcattle/support-core':
         specifier: workspace:*
         version: link:../../packages/support-core
+      '@smartcattle/task-core':
+        specifier: workspace:*
+        version: link:../../packages/task-core
       '@tanstack/react-query':
         specifier: ^5.105.0
         version: 5.105.0(@types/react@19.3.0)(react@19.3.0)
@@ -496,6 +502,12 @@ importers:
         version: 6.0.3
 
   packages/support-core:
+    dependencies:
+      '@smartcattle/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+
+  packages/task-core:
     dependencies:
       '@smartcattle/i18n':
         specifier: workspace:*

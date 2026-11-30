@@ -35,7 +35,8 @@ export const PlatformLayout: React.FC = () => {
 
   return (
     <ThemeProvider>
-      <div className="flex h-dvh overflow-hidden bg-ground font-sans text-ink">
+      {/* overflow-clip, not hidden or auto: the frame itself can never scroll; each page's panels scroll inside. */}
+      <div className="flex h-dvh overflow-clip bg-ground font-sans text-ink">
         <div className="hidden shrink-0 md:flex">
           <PlatformSidebar collapsed={collapsed} onToggle={toggleCollapsed} />
         </div>
@@ -59,7 +60,7 @@ export const PlatformLayout: React.FC = () => {
 
         <div className="grid min-w-0 flex-1 grid-rows-[56px_minmax(0,1fr)]">
           <PlatformHeader onOpenMenu={() => setMenuOpen(true)} />
-          <main className="relative min-h-0 overflow-y-auto">
+          <main className="relative min-h-0 overflow-clip">
             <Outlet />
           </main>
         </div>

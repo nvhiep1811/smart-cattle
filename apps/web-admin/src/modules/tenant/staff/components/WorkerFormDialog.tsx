@@ -555,7 +555,7 @@ export const WorkerFormDialog: React.FC<{
               maxLength={20}
               invalid={!!errors.phone}
               onChange={(e) => set('phone', e.target.value)}
-              placeholder="0912 345 678"
+              placeholder={t`Nhập số điện thoại`}
             />
           </Field>
           {!editing && (
@@ -725,14 +725,14 @@ export const WorkerFormDialog: React.FC<{
                 value={form.emergencyName}
                 maxLength={150}
                 onChange={(e) => set('emergencyName', e.target.value)}
-                placeholder={t`Họ tên`}
+                placeholder={t`Nhập họ và tên`}
               />
               <Input
                 aria-label={t`Quan hệ`}
                 value={form.emergencyRelation}
                 maxLength={50}
                 onChange={(e) => set('emergencyRelation', e.target.value)}
-                placeholder={t`Vợ, con…`}
+                placeholder={t`Nhập quan hệ`}
               />
               <IconInput
                 icon={Phone}
@@ -742,7 +742,7 @@ export const WorkerFormDialog: React.FC<{
                 maxLength={20}
                 invalid={!!errors.emergencyPhone}
                 onChange={(e) => set('emergencyPhone', e.target.value)}
-                placeholder={t`Số điện thoại`}
+                placeholder={t`Nhập số điện thoại`}
               />
             </div>
           </Field>

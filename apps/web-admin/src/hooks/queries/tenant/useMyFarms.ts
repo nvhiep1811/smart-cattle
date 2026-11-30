@@ -1,5 +1,6 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { getFarm, listProvinces, type Farm } from '@/api/tenant/farms';
+import { ApiError } from '@/api/http';
+import { getFarm, getFarmSetup, listProvinces, type Farm } from '@/api/tenant/farms';
 
 export const tenantFarmKeys = {
   all: ['tenant', 'farms'] as const,
@@ -14,7 +15,12 @@ export const useMyFarms = (farmIds: string[]) =>
   useQueries({
     queries: farmIds.map((id) => ({
       queryKey: tenantFarmKeys.detail(id),
-      queryFn: () => getFarm(id),
+      // A farm waiting for its first payment refuses the full read; its setup still names and places it.
+      queryFn: () =>
+        getFarm(id).catch((e: unknown) => {
+          if (e instanceof ApiError && e.status === 403) return getFarmSetup(id);
+          throw e;
+        }),
       staleTime: FARM_STALE_MS,
     })),
     combine: (results) => ({

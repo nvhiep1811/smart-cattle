@@ -102,7 +102,12 @@ class AiMonthlyPolicyIntegrationTest {
             row.remove("converted_by_quote_id");
         }
         assertThat(termsAfter).isEqualTo(termsBefore);
-        assertThat(jdbc.queryForList("SELECT * FROM service_plans ORDER BY id")).isEqualTo(plansBefore);
+        var plansAfter = jdbc.queryForList("SELECT * FROM service_plans ORDER BY id");
+        for (var row : plansAfter) {
+            // A later migration only renames the seeded default plan's display name; every other column is untouched.
+            if ("DEFAULT".equals(row.get("code")) && "Thường".equals(row.get("name"))) row.put("name", "Default plan");
+        }
+        assertThat(plansAfter).isEqualTo(plansBefore);
         assertThat(jdbc.queryForList("SELECT version,checksum FROM flyway_schema_history WHERE version::int<=75 ORDER BY installed_rank"))
                 .isEqualTo(checksums);
         assertThat(jdbc.queryForObject("SELECT subscription_entitlement_policy_valid(?::jsonb)", Boolean.class, V2)).isTrue();

@@ -1,6 +1,6 @@
 import React from 'react';
-import cattleNetworkMapLight from '../../assets/global-cattle-network-map.jpg';
-import cattleNetworkMapDark from '../../assets/global-cattle-network-map-dark.jpg';
+import cattleNetworkMapLight from '../../assets/global-cattle-network-map.webp';
+import cattleNetworkMapDark from '../../assets/global-cattle-network-map-dark.webp';
 
 interface AgritechGlobalNetworkBackgroundProps {
   isDark?: boolean;

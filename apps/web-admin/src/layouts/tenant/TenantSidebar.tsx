@@ -1,8 +1,9 @@
 import { useLingui } from '@lingui/react/macro';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Cross, PanelLeftClose, PanelLeftOpen, Siren } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import logoUrl from '@/assets/smartcattle-logo.svg';
 import markUrl from '@/assets/smartcattle-mark.svg';
+import { useHealthCases } from '@/hooks/queries/tenant/useHealthCases';
 import { tenantNav } from '../tenantNav';
 import { FarmSwitcher } from './FarmSwitcher';
 import { UpgradeCard } from './UpgradeCard';
@@ -32,6 +33,41 @@ const shownClass = (shown: boolean) =>
 const fade = (shown: boolean) => `transition-opacity ${EASE} ${shownClass(shown)}`;
 // The column scrolls on short windows without drawing a scrollbar over the green.
 const noScrollbar = '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+
+/**
+ * Sổ bệnh's sign: an ambulance siren on red, flashing, while a suspected case waits for the owner's decision; a calm
+ * medical cross when none does. Reads the book's open cases (shared cache, polled by the hook).
+ */
+const HealthBeacon = ({ collapsed }: { collapsed: boolean }) => {
+  const { t } = useLingui();
+  const open = useHealthCases('OPEN').data;
+  if (!open) return null;
+  const waiting = open.filter((c) => c.status === 'SUSPECTED').length;
+  const label = waiting ? t`${waiting} ca chờ quyết` : t`Không có ca chờ quyết`;
+  const Sign = waiting ? Siren : Cross;
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className={`flex shrink-0 items-center justify-center ${
+        collapsed
+          ? 'absolute left-[35px] top-[2px] h-[18px] w-[18px] rounded-[5px]'
+          : 'ml-auto h-6 w-6 rounded-[7px]'
+      } ${
+        waiting
+          ? 'animate-[sc-siren_1s_ease-in-out_infinite] bg-[#ff3b30] text-white shadow-[0_0_0_1.5px_rgba(255,255,255,.85)] motion-reduce:animate-none'
+          : 'bg-white/14 text-[#86efac]'
+      }`}
+    >
+      <Sign
+        className={collapsed ? 'h-[11px] w-[11px]' : 'h-[14px] w-[14px]'}
+        strokeWidth={2.2}
+        aria-hidden
+      />
+    </span>
+  );
+};
 
 /**
  * Navigation column in the panels' header green (the brand-header token: #00875a light, deep emerald dark): the stacked logo, a
@@ -141,7 +177,7 @@ export const TenantSidebar = ({
                   aria-label={collapsed ? label : undefined}
                   title={collapsed ? label : undefined}
                   className={({ isActive }) =>
-                    `${itemBase} mx-3 gap-3 pl-[17px] pr-3 ${
+                    `${itemBase} relative mx-3 gap-3 pl-[17px] pr-3 ${
                       isActive ? itemOn : 'font-medium hover:bg-white/8'
                     }`
                   }
@@ -157,6 +193,7 @@ export const TenantSidebar = ({
                   >
                     {label}
                   </span>
+                  {item.to === '/app/health' && <HealthBeacon collapsed={collapsed} />}
                 </NavLink>
               );
             })}
@@ -165,7 +202,8 @@ export const TenantSidebar = ({
       </nav>
 
       {/* The billing board already offers every plan; the card would only repeat it. */}
-      {!pathname.startsWith('/app/billing') && (
+      {/* Not beside the billing page itself (Gói cước, and Cài đặt which opens it). */}
+      {!pathname.startsWith('/app/billing') && !pathname.startsWith('/app/settings') && (
         // Folds its height too (grid rows 1fr → 0fr), so the menu above grows smoothly.
         <div
           inert={collapsed}

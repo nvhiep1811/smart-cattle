@@ -82,7 +82,9 @@ public final class AgentReadAnswerComposer {
             Map.entry("lowStock", "true when the store runs short"),
             Map.entry("revenue", "money from sales, VND"),
             Map.entry("identifiedExpenses", "expenses identified for the lot, VND"),
-            Map.entry("periodDifference", "revenue minus identified expenses, VND (not profit)"));
+            Map.entry("periodDifference", "revenue minus identified expenses, VND (not profit)"),
+            Map.entry("initialWeightKg", "weight recorded when the animal entered the farm (intake weight), kg"),
+            Map.entry("entryDate", "date the animal entered the farm"));
 
     /** The composed answer, or empty when the model's text could not be locked to the facts. */
     public Optional<String> compose(AiInvocationContext context, String question, String toolName, Object data,

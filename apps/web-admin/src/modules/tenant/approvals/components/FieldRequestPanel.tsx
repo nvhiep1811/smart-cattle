@@ -151,6 +151,7 @@ export const FieldRequestPanel: React.FC<{
               <span className="text-[13px] text-ink-muted">{t`Lý do (nhân viên đọc được)`}</span>
               <textarea
                 value={reason}
+                placeholder={t`Nhập lý do`}
                 rows={3}
                 maxLength={500}
                 onChange={(e) => setReason(e.target.value)}

@@ -5,6 +5,9 @@ export const TOKEN_KEY = 'smartcattle_access_token';
 export const REFRESH_TOKEN_KEY = 'smartcattle_refresh_token';
 
 const memoryStorageFallback = new Map<string, string>();
+/** In-memory mirrors avoid hitting native Keychain/Keystore IPC on every parallel API call. */
+let tokenCache: { loaded: boolean; value: string | null } = { loaded: false, value: null };
+let refreshCache: { loaded: boolean; value: string | null } = { loaded: false, value: null };
 
 export const getStorageItem = async (key: string): Promise<string | null> => {
   if (Platform.OS !== 'web') {
@@ -17,6 +20,8 @@ export const getStorageItem = async (key: string): Promise<string | null> => {
 };
 
 export const setStorageItem = async (key: string, value: string): Promise<void> => {
+  if (key === TOKEN_KEY) tokenCache = { loaded: true, value };
+  if (key === REFRESH_TOKEN_KEY) refreshCache = { loaded: true, value };
   if (Platform.OS !== 'web') {
     await SecureStore.setItemAsync(key, value);
   } else if (typeof localStorage !== 'undefined') {
@@ -27,6 +32,8 @@ export const setStorageItem = async (key: string, value: string): Promise<void> 
 };
 
 export const removeStorageItem = async (key: string): Promise<void> => {
+  if (key === TOKEN_KEY) tokenCache = { loaded: true, value: null };
+  if (key === REFRESH_TOKEN_KEY) refreshCache = { loaded: true, value: null };
   if (Platform.OS !== 'web') {
     await SecureStore.deleteItemAsync(key);
   } else if (typeof localStorage !== 'undefined') {
@@ -36,11 +43,25 @@ export const removeStorageItem = async (key: string): Promise<void> => {
   }
 };
 
-export const getStoredToken = async (): Promise<string | null> => getStorageItem(TOKEN_KEY);
-export const getStoredRefreshToken = async (): Promise<string | null> =>
-  getStorageItem(REFRESH_TOKEN_KEY);
+export const getStoredToken = async (): Promise<string | null> => {
+  if (tokenCache.loaded) return tokenCache.value;
+  const value = await getStorageItem(TOKEN_KEY);
+  tokenCache = { loaded: true, value };
+  return value;
+};
+
+export const getStoredRefreshToken = async (): Promise<string | null> => {
+  if (refreshCache.loaded) return refreshCache.value;
+  const value = await getStorageItem(REFRESH_TOKEN_KEY);
+  refreshCache = { loaded: true, value };
+  return value;
+};
 
 export const setAuthSession = async (token: string, refreshToken?: string) => {
+  tokenCache = { loaded: true, value: token };
+  if (refreshToken) {
+    refreshCache = { loaded: true, value: refreshToken };
+  }
   await setStorageItem(TOKEN_KEY, token);
   if (refreshToken) {
     await setStorageItem(REFRESH_TOKEN_KEY, refreshToken);
@@ -48,6 +69,8 @@ export const setAuthSession = async (token: string, refreshToken?: string) => {
 };
 
 export const clearAuthSession = async () => {
+  tokenCache = { loaded: true, value: null };
+  refreshCache = { loaded: true, value: null };
   await removeStorageItem(TOKEN_KEY);
   await removeStorageItem(REFRESH_TOKEN_KEY);
 };

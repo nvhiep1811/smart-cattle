@@ -33,7 +33,7 @@ const CATEGORIES: { key: TicketCategory; label: string; hint: string; icon: Luci
       return t`Kỹ thuật`;
     },
     get hint() {
-      return t`Lỗi ứng dụng, đồng bộ, ảnh chẩn đoán AI`;
+      return t`Lỗi ứng dụng, đồng bộ, ảnh sàng lọc da AI`;
     },
     icon: Wrench,
   },
@@ -260,7 +260,7 @@ export const NewTicketPane: React.FC = () => {
               value={title}
               maxLength={TITLE_MAX}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={t`Ví dụ: Không thêm được tài khoản nhân viên`}
+              placeholder={t`Nhập tiêu đề`}
             />
             {touched && !title.trim() && (
               <span className="text-xs font-medium text-danger">
@@ -281,7 +281,7 @@ export const NewTicketPane: React.FC = () => {
               value={content}
               maxLength={CONTENT_MAX}
               onChange={(e) => setContent(e.target.value)}
-              placeholder={t`Bạn đã làm gì, thấy thông báo gì, xảy ra từ lúc nào…`}
+              placeholder={t`Nhập mô tả`}
               className="resize-none"
             />
             {touched && !content.trim() && (

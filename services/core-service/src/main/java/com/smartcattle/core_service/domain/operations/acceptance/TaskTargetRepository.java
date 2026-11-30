@@ -95,7 +95,11 @@ public class TaskTargetRepository {
                 JOIN cattle c ON c.farm_id=s.farm_id AND c.status='ACTIVE' AND c.deleted_at IS NULL
                     AND (c.production_batch_id=s.production_batch_id
                          OR c.id=(SELECT hc.cattle_id FROM health_cases hc WHERE hc.farm_id=s.farm_id AND hc.id=s.case_id))
-                WHERE s.farm_id=? AND s.work_task_id=? ORDER BY c.barn_id NULLS LAST, c.code
+                WHERE s.farm_id=? AND s.work_task_id=?
+                  -- A cow held back from this dose (being treated) gets it later as tiêm bù, not on this work.
+                  AND NOT EXISTS (SELECT 1 FROM vaccine_deferrals d WHERE d.farm_id=s.farm_id AND d.cattle_id=c.id
+                      AND d.production_batch_id=s.production_batch_id AND d.missed_on=s.plan_date AND d.slot=s.plan_slot)
+                ORDER BY c.barn_id NULLS LAST, c.code
                 """, UUID.class, farm, task);
     }
 
@@ -103,6 +107,13 @@ public class TaskTargetRepository {
     public Optional<Boolean> lockDone(UUID farm, UUID task, UUID cattle) {
         return jdbc.query("SELECT done_at IS NOT NULL FROM work_task_targets WHERE farm_id=? AND work_task_id=? AND cattle_id=? FOR UPDATE",
                 (r, n) -> r.getBoolean(1), farm, task, cattle).stream().findFirst();
+    }
+
+    /** Whether the cow was skipped (a cow skipped takes no photo). */
+    public boolean skipped(UUID farm, UUID task, UUID cattle) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT skipped IS NOT NULL FROM work_task_targets WHERE farm_id=? AND work_task_id=? AND cattle_id=?",
+                Boolean.class, farm, task, cattle));
     }
 
     public void record(UUID farm, UUID task, UUID cattle, List<Submitted> results, String skipped, UUID actor, LocalDateTime at) {

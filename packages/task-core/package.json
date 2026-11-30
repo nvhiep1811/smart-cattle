@@ -1,0 +1,19 @@
+{
+  "name": "@smartcattle/task-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A task's phase and lateness as the server says them, worded and moved on by the clock the same way by web-admin and mobile-field.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test src/*.test.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@smartcattle/i18n": "workspace:*"
+  }
+}

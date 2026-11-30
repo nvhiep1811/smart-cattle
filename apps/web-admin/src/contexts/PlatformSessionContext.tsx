@@ -1,6 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { clearAuthSession, getStoredToken, setAuthSession } from '../api/apiClient';
+import {
+  clearAuthSession,
+  hasSessionMarker,
+  SESSION_HINT_KEY,
+  setAuthSession,
+  setSessionHint,
+  TOKEN_KEY,
+} from '../api/apiClient';
 import { fetchCurrentUser, loginWithPassword, logoutSession } from '../api/authApi';
+import { queryClient } from '../api/queryClient';
+import { isCookieTransport } from '../config/runtime';
 import type { ApiUser } from '../types/api';
 import {
   NotPlatformAdminError,
@@ -14,20 +23,21 @@ const isPlatformAdmin = (user: ApiUser) => user.platformRole === 'SUPER_ADMIN';
 // every /admin/** endpoint re-checks SUPER_ADMIN on the server.
 export const PlatformSessionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [status, setStatus] = useState<PlatformSessionStatus>(() =>
-    getStoredToken() ? 'loading' : 'anonymous',
+    hasSessionMarker() ? 'loading' : 'anonymous',
   );
   const [user, setUser] = useState<ApiUser | null>(null);
 
   useEffect(() => {
-    if (!getStoredToken()) return;
+    if (!hasSessionMarker()) return;
     let cancelled = false;
     fetchCurrentUser()
-      .then((me) => {
+      .then(async (me) => {
         if (cancelled) return;
         if (isPlatformAdmin(me)) {
           setUser(me);
           setStatus('authenticated');
         } else {
+          await logoutSession();
           clearAuthSession();
           setStatus('anonymous');
         }
@@ -51,10 +61,30 @@ export const PlatformSessionProvider: React.FC<{ children: React.ReactNode }> = 
     return () => window.removeEventListener('auth:session_expired', onExpired);
   }, []);
 
+  useEffect(() => {
+    const syncKey = isCookieTransport() ? SESSION_HINT_KEY : TOKEN_KEY;
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea !== localStorage) return;
+      if (e.key !== null && e.key !== syncKey) return;
+      if (!localStorage.getItem(syncKey)) {
+        clearAuthSession();
+        queryClient.clear();
+        setUser(null);
+        setStatus('anonymous');
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const signIn = useCallback(
     async (usernameOrEmail: string, password: string, remember: boolean) => {
-      const auth = await loginWithPassword(usernameOrEmail, password);
-      setAuthSession(auth.token, auth.refreshToken, remember);
+      const auth = await loginWithPassword(usernameOrEmail, password, remember);
+      if (isCookieTransport()) {
+        setSessionHint(auth.user.id, remember);
+      } else {
+        setAuthSession(auth.token ?? '', auth.refreshToken ?? undefined, remember);
+      }
       if (!isPlatformAdmin(auth.user)) {
         await logoutSession();
         clearAuthSession();
@@ -69,6 +99,7 @@ export const PlatformSessionProvider: React.FC<{ children: React.ReactNode }> = 
   const signOut = useCallback(async () => {
     await logoutSession();
     clearAuthSession();
+    queryClient.clear();
     setUser(null);
     setStatus('anonymous');
   }, []);

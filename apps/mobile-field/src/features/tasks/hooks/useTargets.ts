@@ -9,6 +9,7 @@ import {
   stepPhotos,
   unbindStepPhoto,
 } from '@/api/acceptance.api';
+import type { StepFile } from './useStepFiles';
 import type { Photo } from '@/features/scan';
 import { uploadStepPhoto } from '../utils/stepPhotoUpload';
 import { localStamp, outbox, sendOrQueue } from '@/sync';
@@ -27,14 +28,24 @@ export function useTargets(taskId: string) {
   });
 }
 
-/** Each open task's cows, read ahead while online so the work can be done with no signal. */
+/** Each open task's cows, read ahead in small batches while online so Home stays smooth and work works offline. */
 export function prefetchTargets(client: QueryClient, farmId: string, taskIds: string[]) {
-  for (const id of taskIds)
-    void client.prefetchQuery({
-      queryKey: targetsKey(farmId, id),
-      queryFn: () => listTargets(farmId, id),
-      staleTime: 5 * 60_000,
-    });
+  const missing = taskIds.filter((id) => !client.getQueryData(targetsKey(farmId, id)));
+  if (missing.length === 0) return;
+  const BATCH = 3;
+  void (async () => {
+    for (let i = 0; i < missing.length; i += BATCH) {
+      await Promise.allSettled(
+        missing.slice(i, i + BATCH).map((id) =>
+          client.prefetchQuery({
+            queryKey: targetsKey(farmId, id),
+            queryFn: () => listTargets(farmId, id),
+            staleTime: 5 * 60_000,
+          }),
+        ),
+      );
+    }
+  })();
 }
 
 /** Records one cow; the task's evidence (values in cow order) comes back and the list refreshes. */
@@ -43,9 +54,20 @@ export function useCowPhoto(taskId: string) {
   const { farmId } = useProfile();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ cattleId, photo }: { cattleId: string; photo: Photo }) => {
-      const attachmentId = await uploadStepPhoto(farmId, taskId, photo);
-      return photographTarget(farmId, taskId, cattleId, [attachmentId], Crypto.randomUUID());
+    // One photo (Tắm, Cắt móng) or several taken of the cow (Tiêm phòng): each uploaded, then bound to the cow at once.
+    mutationFn: async ({
+      cattleId,
+      photo,
+      photos,
+    }: {
+      cattleId: string;
+      photo?: Photo;
+      photos?: Photo[];
+    }) => {
+      const all = photos ?? (photo ? [photo] : []);
+      const ids: string[] = [];
+      for (const p of all) ids.push(await uploadStepPhoto(farmId, taskId, p));
+      return photographTarget(farmId, taskId, cattleId, ids, Crypto.randomUUID());
     },
     onSuccess: (spec) => {
       client.setQueryData(specKey(farmId, taskId), spec);
@@ -55,18 +77,22 @@ export function useCowPhoto(taskId: string) {
   });
 }
 
-/** Tắm / Cắt móng: each cow's photo on the server (its attachment and where to read it), by ear tag. */
-export function useCowPhotos(taskId: string, enabled: boolean) {
+/** Each cow's photos on the server by ear tag, every one of them (Tiêm phòng: a cow may have several). */
+export function useCowPhotoLists(taskId: string, enabled: boolean) {
   const { farmId } = useProfile();
   return useQuery({
-    queryKey: photosKey(farmId, taskId),
+    queryKey: [...photosKey(farmId, taskId), 'lists'] as const,
     enabled,
     queryFn: async () => {
-      const byCode = new Map<string, { attachmentId: string; downloadPath: string }>();
+      const byCode = new Map<string, StepFile[]>();
       for (const step of await stepPhotos(farmId, taskId))
         for (const file of step.files) {
           const code = step.cows?.[file.id];
-          if (code) byCode.set(code, { attachmentId: file.id, downloadPath: file.downloadPath });
+          if (code)
+            byCode.set(code, [
+              ...(byCode.get(code) ?? []),
+              { id: file.id, downloadPath: file.downloadPath },
+            ]);
         }
       return byCode;
     },

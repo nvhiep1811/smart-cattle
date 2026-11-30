@@ -38,9 +38,9 @@ const OUTCOME: Record<string, { icon: LucideIcon; cls: string }> = {
 /** The cows on the truck first, then those held back, kept, not found, and the ones never reached. */
 const ORDER = ['BOARDED', 'HELD', 'KEPT', 'NOT_FOUND', 'LEFT', 'SOLD'];
 
-/** Red from a fever (39.5 °C), amber just under it (the readings review's own tones). */
+/** Red from high fever (40.0 °C), amber for fever (39.5–39.9 °C). */
 const tempTone = (c: number) =>
-  c >= 39.5 ? 'text-danger' : c >= 39.2 ? 'text-[#b45309] dark:text-[#fbbf24]' : 'text-ink';
+  c >= 40 ? 'text-danger' : c >= 39.5 ? 'text-[#b45309] dark:text-[#fbbf24]' : 'text-ink';
 
 /**
  * Cân & giao bò as the owner reviews it (Duyệt kết quả): the deal and its tạm tính, then every cow of the ticket with its
@@ -68,7 +68,7 @@ export const DeliveryView: React.FC<{ d: Delivery }> = ({ d }) => {
   const money = after ? sold.reduce((s, c) => s + (c.amount ?? 0), 0) : d.totalAmount;
   return (
     <>
-      <IosSection title={t`Giao bò`}>
+      <IosSection title={t`Thông tin xuất bán`}>
         <IosRow label={t`Khách`}>{d.buyer ?? '—'}</IosRow>
         <IosRow label={t`Giá/kg`}>
           <span className="tabular-nums">{d.pricePerKg != null ? moneyOf(d.pricePerKg) : '—'}</span>
@@ -87,7 +87,7 @@ export const DeliveryView: React.FC<{ d: Delivery }> = ({ d }) => {
         </IosRow>
       </IosSection>
 
-      <IosSection title={t`Từng con`}>
+      <IosSection title={t`Số lượng bò · ${total}`}>
         {cows.map((c) => (
           <CowRow
             key={c.cattleId}
@@ -260,7 +260,7 @@ export const SaleReviewFooter: React.FC<{
               value={note}
               maxLength={500}
               onChange={(e) => setNote(e.target.value)}
-              placeholder={t`Ví dụ: Cân lệch, cân lại cả xe`}
+              placeholder={t`Nhập việc cần làm lại`}
               className="resize-none rounded-[10px] border-0 bg-surface-sunken px-3 py-2 text-[14.5px] text-ink outline-none focus:shadow-[0_0_0_1.5px_var(--color-brand)]"
             />
           </label>

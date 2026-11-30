@@ -295,6 +295,7 @@ export const WorkerInvitationPage: React.FC = () => {
               autoComplete="new-password"
               autoFocus
               value={password}
+              placeholder={t`Nhập mật khẩu mới`}
               onChange={(e) => setPassword(e.target.value)}
             />
             <button
@@ -316,6 +317,7 @@ export const WorkerInvitationPage: React.FC = () => {
             type={show ? 'text' : 'password'}
             autoComplete="new-password"
             value={repeat}
+            placeholder={t`Nhập lại mật khẩu`}
             onChange={(e) => setRepeat(e.target.value)}
           />
         </div>

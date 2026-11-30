@@ -1,0 +1,23 @@
+# Cloudflare static assets: files under /assets carry a content hash in their name, so they never change.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Icons and the manifest keep their names; let browsers reuse them for a day.
+/favicon*
+  Cache-Control: public, max-age=86400
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400
+/icon-*
+  Cache-Control: public, max-age=86400
+/site.webmanifest
+  Cache-Control: public, max-age=86400
+
+# The page shell must always be fresh, so a deploy shows up at once.
+/index.html
+  Cache-Control: no-cache
+/runtime-config.js
+  Cache-Control: no-cache
+
+# Landing hero photos keep fixed names (index.html preloads them); a week is plenty.
+/hero/*
+  Cache-Control: public, max-age=604800

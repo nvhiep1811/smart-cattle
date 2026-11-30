@@ -241,7 +241,7 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
             required
             maxLength={150}
             autoComplete="organization"
-            placeholder={t`VD: Trang Trại Bò Ba Vì Eco`}
+            placeholder={t`Nhập tên trang trại`}
             className={fieldClass}
           />
         </div>
@@ -278,7 +278,7 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
                 value={provinceCode}
                 onChange={setProvinceCode}
                 sections={provinceSections}
-                placeholder={t`Chọn tỉnh / thành`}
+                placeholder={t`Chọn tỉnh / thành phố`}
                 searchPlaceholder={t`Tìm tỉnh, thành phố`}
                 emptyText={t`Không tìm thấy`}
                 isDark={isDark}
@@ -295,7 +295,7 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
                 required
                 maxLength={200}
                 autoComplete="address-level1"
-                placeholder={t`VD: Chiang Mai`}
+                placeholder={t`Nhập tỉnh / thành phố`}
                 className={fieldClass}
               />
             )}
@@ -315,7 +315,7 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
               required
               maxLength={150}
               autoComplete="name"
-              placeholder={t`Nguyễn Văn Hiệp`}
+              placeholder={t`Nhập họ và tên`}
               className={fieldClass}
             />
           </div>
@@ -348,7 +348,7 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
                 onChange={(e) => setPhone(e.target.value)}
                 maxLength={20}
                 autoComplete="tel-national"
-                placeholder={dialCode === 'VN' ? t`0912 345 678` : ''}
+                placeholder={t`Nhập số`}
                 className={`${fieldClass} !rounded-l-none -ml-px min-w-0`}
               />
             </div>
@@ -396,14 +396,15 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
               required
               maxLength={150}
               autoComplete="email"
-              placeholder={t`ban@trangtrai.vn`}
+              placeholder={t`Nhập email`}
               className={fieldClass}
             />
           </div>
 
           <div>
             <label htmlFor={id('password')} className={labelClass}>
-              {t`Mật khẩu`}
+              {t`Mật khẩu`}{' '}
+              <span className="font-medium text-zinc-400">· {t`ít nhất 8 ký tự`}</span>
             </label>
             <div className="relative">
               <input
@@ -415,7 +416,7 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
                 minLength={8}
                 maxLength={72}
                 autoComplete="new-password"
-                placeholder={t`Ít nhất 8 ký tự`}
+                placeholder={t`Nhập mật khẩu`}
                 className={`${fieldClass} pr-11`}
               />
               <button

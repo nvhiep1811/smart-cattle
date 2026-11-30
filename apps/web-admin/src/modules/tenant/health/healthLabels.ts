@@ -102,30 +102,65 @@ export const OUTCOME: Record<string, Look> = {
   },
 };
 
+/**
+ * Decided as culled but the cow is still on the farm: the culling is being done or waits for the owner's review. Such
+ * a case is still handled (Đang xử lý) and only ends (Đã đóng) once the accepted work has taken the cow off the farm.
+ */
+export const isCulling = (c: Pick<CaseSummary, 'status' | 'outcome'> & { exited?: boolean }) =>
+  c.status === 'CLOSED' && c.outcome === 'CULLED' && !c.exited;
+/** Culling handed in, waiting for the owner's review. */
+export const cullInReview = (c: CaseSummary) => isCulling(c) && c.cullReview === 'SUBMITTED';
+
+export const CULLING: Record<'WAITING' | 'REVIEW', Look> = {
+  WAITING: {
+    get label() {
+      return t`Chờ tiêu huỷ`;
+    },
+    color: '#475569',
+    icon: Ban,
+  },
+  REVIEW: {
+    get label() {
+      return t`Chờ duyệt tiêu huỷ`;
+    },
+    color: '#7c3aed',
+    icon: Hourglass,
+  },
+};
+
 /** The case's look: its status while open, its outcome once closed (cases closed before the book have none). */
 export const lookOf = (c: CaseSummary): Look =>
-  c.status === 'CLOSED'
-    ? (OUTCOME[c.outcome ?? ''] ?? { ...STATUS.CLOSED, label: t`Đã đóng · ghi trước đây` })
-    : STATUS[c.status];
+  isCulling(c)
+    ? CULLING[cullInReview(c) ? 'REVIEW' : 'WAITING']
+    : c.status === 'CLOSED'
+      ? (OUTCOME[c.outcome ?? ''] ?? { ...STATUS.CLOSED, label: t`Đã đóng · ghi trước đây` })
+      : STATUS[c.status];
 
-export const SEVERITY: Record<string, { label: string; tone: string }> = {
+/**
+ * Mức độ nghiêm trọng, by the signs' points (HealthSigns): Nhẹ, Vừa, and Khẩn where the server says SEVERE (the cow is
+ * pulled out now). `color` paints the dot, `tone` the word.
+ */
+export const SEVERITY: Record<string, { label: string; tone: string; color: string }> = {
   SEVERE: {
     get label() {
-      return t`Nặng`;
+      return t`Khẩn`;
     },
     tone: 'text-danger',
+    color: 'var(--color-danger)',
   },
   MODERATE: {
     get label() {
       return t`Vừa`;
     },
-    tone: 'text-[#b45309] dark:text-[#fbbf24]',
+    tone: 'text-[#c2410c] dark:text-[#fb923c]',
+    color: '#ea580c',
   },
   MILD: {
     get label() {
       return t`Nhẹ`;
     },
-    tone: 'text-ink-muted',
+    tone: 'text-[#a16207] dark:text-[#facc15]',
+    color: '#ca8a04',
   },
 };
 
@@ -266,7 +301,7 @@ export const ENTRY: Record<string, Look> = {
 
 const diagnosisField = (c: CaseSummary) => ({
   label: t`Chẩn đoán (không bắt buộc)`,
-  placeholder: t`Ví dụ: Viêm phổi, Viêm da nổi cục`,
+  placeholder: t`Nhập chẩn đoán`,
   initial: c.diagnosis,
 });
 
@@ -281,7 +316,7 @@ export const actionsFor = (c: CaseSummary): DecisionAction<CaseChoice>[] => {
     tone: 'plain',
     note: {
       label: t`Vì sao không bệnh?`,
-      placeholder: t`Ví dụ: đã khám, ăn uống bình thường`,
+      placeholder: t`Nhập lý do`,
       required: true,
     },
     confirm: t`Đóng ca: không bệnh`,
@@ -292,7 +327,7 @@ export const actionsFor = (c: CaseSummary): DecisionAction<CaseChoice>[] => {
     icon: Pill,
     tone: 'primary',
     field: diagnosisField(c),
-    note: { label: t`Ghi chú (không bắt buộc)`, placeholder: t`Ví dụ: cách ly, kháng sinh 5 ngày` },
+    note: { label: t`Ghi chú (không bắt buộc)`, placeholder: t`Nhập ghi chú` },
     confirm: t`Chuyển sang đang xử lý`,
   };
   const recovered: DecisionAction<CaseAction> = {
@@ -303,7 +338,7 @@ export const actionsFor = (c: CaseSummary): DecisionAction<CaseChoice>[] => {
     field: diagnosisField(c),
     note: {
       label: t`Kiểm tra cuối (không bắt buộc)`,
-      placeholder: t`Ví dụ: 3 ngày nhiệt bình thường, ăn tốt`,
+      placeholder: t`Nhập kết quả kiểm tra`,
     },
     confirm: t`Đóng ca: khỏi`,
   };
@@ -315,7 +350,7 @@ export const actionsFor = (c: CaseSummary): DecisionAction<CaseChoice>[] => {
     // Only a cow of the case book is culled; dying is one of the reasons.
     note: {
       label: t`Vì sao tiêu huỷ?`,
-      placeholder: t`Ghi thêm, ví dụ: điều trị 2 đợt không đỡ`,
+      placeholder: t`Nhập lý do`,
       required: true,
       reasons: [
         { label: t`Bò đã chết` },
@@ -323,7 +358,8 @@ export const actionsFor = (c: CaseSummary): DecisionAction<CaseChoice>[] => {
         { label: t`Lý do khác`, needsText: true },
       ],
     },
-    confirm: t`Đóng ca: tiêu huỷ`,
+    // Next: the giao-việc sheet, where closing the case and handing out the culling are one step.
+    confirm: t`Giao tiêu huỷ`,
   };
   // Readings wait on the case: taking it up (Xử lý) accepts them; refusing them, or answering readings the worker
   // held, is done on the readings.
@@ -364,6 +400,11 @@ export const clockFor = (c: CaseSummary, now: string, today: string) => {
       ? { text: t`Còn ${span(left)}`, tone: left < 30 ? 'text-danger font-bold' : 'text-ink' }
       : { text: t`Quá ${span(-left)}`, tone: 'text-danger font-bold' };
   }
+  // A culling under way: when it is set for, or that it still has to be handed out.
+  if (isCulling(c))
+    return c.cullAt
+      ? { text: whenOf(c.cullAt, today), tone: 'text-ink' }
+      : { text: t`Chưa giao`, tone: 'text-danger font-bold' };
   if (c.status === 'CLOSED') return { text: whenOf(c.closedAt, today), tone: 'text-ink-muted' };
   const day = Math.floor(minutes(c.openedAt.slice(0, 10) + 'T00:00:00', now) / 1440) + 1;
   return { text: t`Ngày ${day}`, tone: 'text-ink' };

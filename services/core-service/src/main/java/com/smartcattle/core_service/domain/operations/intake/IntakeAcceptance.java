@@ -72,6 +72,9 @@ public class IntakeAcceptance {
         LocalDate day = lines.stream().map(IntakeOrderRepository.Pending::recordedAt).filter(Objects::nonNull)
                 .min(Comparator.naturalOrder()).map(LocalDateTime::toLocalDate).orElseThrow();
         UUID lot = repo.runningLot(farm, head.barnId()).map(m -> (UUID) m.get("id")).orElseGet(() -> open(farm, task, head, day));
+        // A small barn: the other barns its cows went into join the same lot (a barn holds one lot).
+        for (UUID barn : repo.lineBarns(farm, head.id()))
+            if (!barn.equals(head.barnId())) lots.addBarn(farm, lot, barn);
         // The purchase papers kept with the intake are the lot's (tủ hồ sơ).
         documents.toLot(farm, task, lot);
         Sex sex = head.sex() == null ? Sex.MALE : Sex.valueOf(head.sex());
@@ -102,8 +105,11 @@ public class IntakeAcceptance {
         var people = new ArrayList<UUID>();
         people.add(ref.assignee());
         people.addAll(ref.helpers());
-        var workers = people.stream().filter(Objects::nonNull).distinct().filter(m -> repo.fieldWorkers(farm, List.of(m)) == 1).toList();
         LocalDate today = clock.now().toLocalDate();
+        // One worker, one lot (#38): who already keeps another running lot is not given this one; with nobody left the
+        // lot waits for the owner to name its keepers.
+        var workers = keepers.free(farm, lot, people.stream().filter(Objects::nonNull).distinct()
+                .filter(m -> repo.fieldWorkers(farm, List.of(m)) == 1).toList(), today);
         if (!workers.isEmpty()) keepers.set(farm, lot, new KeepersRequest(workers.subList(0, Math.min(2, workers.size())), today));
         // The plan's next days go to the keepers once the cows are in (outside this transaction, like the owner's hand-out).
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

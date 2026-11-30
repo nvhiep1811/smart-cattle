@@ -2,6 +2,7 @@ package com.smartcattle.core_service.integration.email;
 
 import com.smartcattle.core_service.config.ProductionTransportValidator;
 import com.smartcattle.core_service.config.properties.AppProperties;
+import com.smartcattle.core_service.config.properties.AuthCookieProperties;
 import com.smartcattle.core_service.config.properties.WebAuthnProperties;
 import java.util.Base64;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,7 +45,9 @@ class EmailOriginNormalizationTest {
         return new ProductionTransportValidator(
                 new AppProperties(new AppProperties.PasswordReset("https://app.example.test/reset-password")),
                 new WebAuthnProperties(new WebAuthnProperties.Rp("app.example.test", "SmartCattle",
-                        "https://app.example.test")), properties,
+                        "https://app.example.test")),
+                properties,
+                new AuthCookieProperties(true, "__Secure-sc_at", "__Secure-sc_rt"),
                 "smtp.example.test", "fixture-sender", "fixture-password", true, true);
     }
 }

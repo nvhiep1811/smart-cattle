@@ -451,7 +451,7 @@ export function ReportScreen({
           onChangeText={setNote}
           maxLength={500}
           multiline
-          placeholder="Ví dụ: đứng riêng góc chuồng từ sáng"
+          placeholder="Nhập ghi chú"
         />
 
         {!empty && !bad && (

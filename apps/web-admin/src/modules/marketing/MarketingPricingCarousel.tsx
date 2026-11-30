@@ -2,7 +2,9 @@ import { useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import cowHead from '@/assets/linocut-cow-head.svg';
+import { appLink, appOrigin } from '@/config/hosts';
 import { PriceShelf } from '@/components/domain/PriceShelf';
 import type { CardAction, PriceItem } from '@/components/domain/PriceCard';
 import { listServicePlans } from '@/api/tenant/subscription';
@@ -93,7 +95,9 @@ export const MarketingPricingCarousel: React.FC<{ isDark: boolean }> = ({ isDark
         onPick={(plan) => setPicked(plan.id)}
         actionOf={actionOf}
         priceLabelOf={priceLabelOf}
-        surfaceClassName="bg-surface"
+        surfaceClassName="bg-transparent"
+        floor={false}
+        intro
         label={t`Các gói dịch vụ`}
         cardHeight={500}
         renderCard={(plan, hot, action) => {
@@ -169,19 +173,25 @@ export const MarketingPricingCarousel: React.FC<{ isDark: boolean }> = ({ isDark
                   ))}
                 </ul>
 
-                {hot ? (
+                {/* Every card's button signs up; on a side card it does not first bring the card to the centre. */}
+                {appOrigin() ? (
                   <a
-                    href={plan.href}
+                    href={appLink(plan.href)}
                     onClick={(event) => event.stopPropagation()}
-                    className={`${ctaClass} cursor-pointer hover:scale-[1.01] active:scale-[0.98]`}
+                    className={`${ctaClass} cursor-pointer no-underline hover:scale-[1.01] active:scale-[0.98]`}
                   >
                     {action.label}
-                    <ArrowRight className="h-4 w-4" aria-hidden />
+                    {hot && <ArrowRight className="h-4 w-4" aria-hidden />}
                   </a>
                 ) : (
-                  <span aria-hidden className={ctaClass}>
+                  <Link
+                    to={plan.href}
+                    onClick={(event) => event.stopPropagation()}
+                    className={`${ctaClass} cursor-pointer no-underline hover:scale-[1.01] active:scale-[0.98]`}
+                  >
                     {action.label}
-                  </span>
+                    {hot && <ArrowRight className="h-4 w-4" aria-hidden />}
+                  </Link>
                 )}
               </div>
             </article>

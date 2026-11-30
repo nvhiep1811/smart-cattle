@@ -45,13 +45,13 @@ export const waited = (item: ReviewItem, nowLocal: string) => {
 };
 
 /** "Sớm 36 phút so với hạn 08:00", "Trễ 15 phút so với hạn 08:00" or "Không đặt hạn". */
+/** How the hand-in stood against the deadline, for the "Nộp" row: "Trễ 10 giờ" / "Sớm 59 phút"; null without one. */
 export const punctuality = (item: ReviewItem) => {
   const at = item.spec.review.handedInAt;
-  if (!at || !item.dueAt) return { text: t`Không đặt hạn`, late: false };
+  if (!at || !item.dueAt) return null;
   const m = minutesBetween(item.dueAt, at);
-  if (m <= 0)
-    return { text: t`Sớm ${span(-m || 1)} so với hạn ${clockOf(item.dueAt)}`, late: false };
-  return { text: t`Trễ ${span(m)} so với hạn ${clockOf(item.dueAt)}`, late: true };
+  if (m <= 0) return { text: t`Sớm ${span(-m || 1)}`, late: false };
+  return { text: t`Trễ ${span(m)}`, late: true };
 };
 
 /** A turned-in value as the owner reads it: "16,5 kg", "38,6 · 39,8 °C", "A-01, A-02", "Đã xác nhận". */

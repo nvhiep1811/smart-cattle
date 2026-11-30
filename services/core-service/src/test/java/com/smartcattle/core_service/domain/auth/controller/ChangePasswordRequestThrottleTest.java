@@ -4,6 +4,7 @@ import com.smartcattle.core_service.common.aspect.RateLimitAspect;
 import com.smartcattle.core_service.common.aspect.TrustedClientIpResolver;
 import com.smartcattle.core_service.common.exception.GlobalExceptionHandler;
 import com.smartcattle.core_service.config.properties.RateLimitProperties;
+import com.smartcattle.core_service.domain.auth.api.AuthCookieTransport;
 import com.smartcattle.core_service.domain.auth.dto.ChangePasswordRequest;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.service.AuthService;
@@ -49,7 +50,8 @@ class ChangePasswordRequestThrottleTest {
             List<String> keys = call.getArgument(1);
             return windows.merge(keys.getFirst(), 1L, Long::sum);
         });
-        var controller = new AuthController(auth, mock(PasskeyService.class), mock(PasskeyReauthenticationService.class));
+        var controller = new AuthController(auth, mock(PasskeyService.class),
+                mock(PasskeyReauthenticationService.class), mock(AuthCookieTransport.class));
         var proxy = new AspectJProxyFactory(controller);
         proxy.setProxyTargetClass(true);
         proxy.addAspect(new RateLimitAspect(redis,

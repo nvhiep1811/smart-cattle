@@ -83,8 +83,9 @@ class AgentReadPresentationTest {
 
     @Test void suggestsConservativeActionsWithinCallerRoleAllowlist() {
         assertThat(presentation.suggestTool("cattle.get", true)).isEqualTo("care_schedule.create");
-        assertThat(presentation.suggestTool("cattle.get", false)).isEqualTo("care_record.create");
-        assertThat(presentation.suggestTool("cattle.growth", false)).isEqualTo("growth_record.create");
+        assertThat(presentation.suggestTool("cattle.get", false)).isNull();
+        assertThat(presentation.suggestTool("cattle.growth", false)).isNull();
+        assertThat(presentation.suggestTool("cattle.growth", true)).isEqualTo("growth_record.create");
         assertThat(presentation.suggestTool("work.list", true)).isEqualTo("work_task.create");
         assertThat(presentation.suggestTool("work.list", false)).isNull();
         assertThat(presentation.suggestTool("sale.plan.get", true)).isEqualTo("sale_plan.create");

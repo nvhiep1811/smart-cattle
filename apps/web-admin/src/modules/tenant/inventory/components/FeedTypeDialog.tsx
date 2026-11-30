@@ -114,7 +114,7 @@ export const FeedTypeDialog: React.FC<{ item?: StockItem; onClose: () => void }>
           maxLength={150}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={t`Cám hỗn hợp tăng trọng`}
+          placeholder={t`Nhập tên thức ăn`}
           className="sm:col-span-2"
         />
         <TextField
@@ -124,7 +124,7 @@ export const FeedTypeDialog: React.FC<{ item?: StockItem; onClose: () => void }>
           maxLength={40}
           value={unit}
           onChange={(e) => setUnit(e.target.value)}
-          placeholder="bao"
+          placeholder={t`Nhập đơn vị`}
         />
         <TextField
           id="feed-kg"
@@ -133,7 +133,7 @@ export const FeedTypeDialog: React.FC<{ item?: StockItem; onClose: () => void }>
           disabled={isKg}
           value={isKg ? '1' : kg}
           onChange={(e) => setKg(decimal(e.target.value))}
-          placeholder="25"
+          placeholder="0"
           trailing={<span className="text-[13px]">kg</span>}
         />
         <TextField
@@ -143,7 +143,7 @@ export const FeedTypeDialog: React.FC<{ item?: StockItem; onClose: () => void }>
           inputMode="numeric"
           value={price}
           onChange={(e) => setPrice(digits(e.target.value))}
-          placeholder="312500"
+          placeholder="0"
           trailing={
             <span className="text-[13px]">
               <Trans>đ</Trans>

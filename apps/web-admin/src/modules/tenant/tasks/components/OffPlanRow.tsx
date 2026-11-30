@@ -4,7 +4,7 @@ import { CalendarX2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { WorkTask } from '@/api/tenant/workTasks';
 import type { TaskCatalog } from '@/api/tenant/taskAcceptance';
-import type { Person } from '../dayModel';
+import { PERSON_COL, RIGHT_COLS, STATUS_COL, type Person } from '../dayModel';
 import { TYPE_ICON, typeLook } from '../taskLabels';
 import { BlockedLine } from './CarryRow';
 import { PersonMark } from './TeamFreePanel';
@@ -71,22 +71,24 @@ export const OffPlanRow: React.FC<{
           </span>
         )}
       </span>
-      <span className="flex shrink-0 items-center gap-3">
-        {person && (
-          <span className="flex items-center gap-2 text-[14px] font-semibold text-ink">
-            <PersonMark person={person} />
-            {person.short}
-          </span>
-        )}
+      <span className={RIGHT_COLS}>
+        <span className={`${PERSON_COL} text-[14px] font-semibold text-ink`}>
+          {person && (
+            <>
+              <PersonMark person={person} />
+              <span className="truncate">{person.short}</span>
+            </>
+          )}
+        </span>
         {review === 'SUBMITTED' ? (
           <Link
             to={`/app/approvals?id=${task.id}`}
-            className={`w-[86px] text-right text-[13.5px] font-bold no-underline hover:underline ${state.tone}`}
+            className={`${STATUS_COL} text-[13.5px] font-bold no-underline hover:underline ${state.tone}`}
           >
             {state.label}
           </Link>
         ) : (
-          <span className={`w-[86px] text-right text-[13.5px] font-bold ${state.tone}`}>
+          <span className={`${STATUS_COL} text-[13.5px] font-bold ${state.tone}`}>
             {state.label}
           </span>
         )}

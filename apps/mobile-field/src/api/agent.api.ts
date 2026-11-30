@@ -93,12 +93,24 @@ export const createConversation = (farmId: string) =>
 export const getConversation = (farmId: string, id: string) =>
   api<Conversation>(`/agent/conversations/${id}`, { farmId });
 
+export interface ScreenContext {
+  cattleId?: string;
+  barnId?: string;
+  taskId?: string;
+}
+
 /** "Hỏi": answered from the farm's records (READ) or as advice; never changes anything. */
-export const askAgent = (farmId: string, id: string, content: string, key: string) =>
+export const askAgent = (
+  farmId: string,
+  id: string,
+  content: string,
+  key: string,
+  screenContext?: ScreenContext,
+) =>
   api<AgentMessage>(`/agent/conversations/${id}/messages`, {
     method: 'POST',
     farmId,
-    body: { content },
+    body: screenContext ? { content, screenContext } : { content },
     headers: { 'Idempotency-Key': key },
   });
 

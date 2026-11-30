@@ -80,6 +80,7 @@ export const ForgotPasswordPage: React.FC = () => {
           autoFocus
           autoComplete="username"
           value={identifier}
+          placeholder={t`Nhập email hoặc tên đăng nhập`}
           onChange={(e) => setIdentifier(e.target.value)}
           className={field}
         />

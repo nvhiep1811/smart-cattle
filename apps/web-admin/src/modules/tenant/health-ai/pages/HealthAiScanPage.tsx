@@ -3,7 +3,7 @@ import React from 'react';
 import { Camera, Sparkles } from 'lucide-react';
 
 /**
- * AI chẩn đoán bệnh (web): not built yet. Skin scans are taken by workers in the field app; this page says so instead
+ * Sàng lọc bệnh da (web): not built yet. Skin scans are taken by workers in the field app; this page says so instead
  * of offering a test upload that does nothing.
  */
 export const HealthAiScanPage: React.FC = () => {
@@ -17,7 +17,7 @@ export const HealthAiScanPage: React.FC = () => {
           </span>
         </div>
         <h1 className="text-xl sm:text-2xl font-black text-white">
-          <Trans>Chẩn Đoán Bệnh Ngoài Da Đàn Bò</Trans>
+          <Trans>Sàng lọc bệnh da đàn bò</Trans>
         </h1>
       </div>
 

@@ -26,6 +26,7 @@ import org.springframework.test.util.AopTestUtils;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doThrow;
 
 @SpringBootTest(properties = {"app.email.public-web-origin=https://smartcattle.test",
@@ -53,7 +54,7 @@ class FarmEnrollmentAtomicityIntegrationTest {
     @Test void failedSessionIssuanceRestoresEnrollmentOutboxAndDeletedVerificationDraft() {
         Registration draft = register();
         VerifiedAccountSessions target = AopTestUtils.getUltimateTargetObject(sessions);
-        doThrow(new AppException(ErrorCode.SERVICE_UNAVAILABLE)).doCallRealMethod().when(target).issue(any());
+        doThrow(new AppException(ErrorCode.SERVICE_UNAVAILABLE)).doCallRealMethod().when(target).issue(any(), anyBoolean());
         failsWithoutPartialWrites(draft);
         confirmsAllSideEffectsOnce(draft);
     }

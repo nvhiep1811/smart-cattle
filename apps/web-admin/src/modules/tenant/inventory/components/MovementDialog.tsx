@@ -215,7 +215,7 @@ export const MovementDialog: React.FC<{
             maxLength={1000}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={mode === 'in' ? t`Nhà cung cấp, số phiếu…` : t`Lý do: chuột cắn, ẩm mốc…`}
+            placeholder={t`Nhập ghi chú`}
           />
         </div>
       </div>

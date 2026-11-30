@@ -270,7 +270,7 @@ export interface paths {
     put?: never;
     /**
      * What the server makes of readings before they are sent (nothing is saved)
-     * @description Same body as POST /work-tasks/readings. Strong signals: FEVER (from 39.5 °C), AI (LSD at 80% or more on the surest photo), SIGN (a sign that pulls a cow out or is worth two points). Weak: WARM (39.2–39.4 °C), AI under 80%, SIGN (a light sign), OTHER_SIGN (typed signs, once), WEIGHT_DROP (more than 10 kg below the last weigh-in). One strong or two weak make URGENT. Rate limited (60 a minute per member).
+     * @description Same body as POST /work-tasks/readings. Strong signals: FEVER (from 39.5 °C; high fever from 40.0 °C), AI (LSD at 80% or more on the surest photo), SIGN (a sign that pulls a cow out or is worth two points). Weak: AI under 80%, SIGN (a light sign), OTHER_SIGN (typed signs, once), WEIGHT_DROP (more than 10 kg below the last weigh-in). Normal temperature (38.0–39.4 °C) emits no temperature signal. One strong or two weak make URGENT. Rate limited (60 a minute per member).
      */
     post: operations['triageReadings'];
     delete?: never;
@@ -657,10 +657,52 @@ export interface paths {
     /** A lot's keepers over time (người phụ trách), oldest first */
     get: operations['listLotKeepers'];
     /**
-     * Owner names the lot's one or two keepers from a date (today or later)
-     * @description The first is the primary. Rows from that date on are replaced and the earlier ones end the day before. The lot's handed-out work from that date, not started yet, moves to the new keepers, and the next week is handed out.
+     * Owner hands the lot over to one or two keepers from a date (bàn giao lô), done whole or not at all
+     * @description One handover (spec docs/superpowers/specs/2026-11-29-ban-giao-lo-design.md), once per Idempotency-Key: the same key and body answer the same handover again. Rows from the date on are replaced, earlier ones end the day before. The lot's work from the date on is sorted task by task: not started and not late goes to the new keepers (the primary, or the other when the primary is busy then) = MOVED; started, handed in or returned stays = KEPT_STARTED; late and not started stays unless overdue=MOVE = KEPT_OVERDUE (moved late work is excused for its new keeper); work the owner gave someone else stays = KEPT_ASSIGNED; nobody of the new keepers free then = LEFT_BUSY (stays, for the owner); only who works along changed = SHARED. The next week is handed out after.
      */
     put: operations['setLotKeepers'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{id}/keepers/preview': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Owner sees what a handover would do; nothing is written (id is null) */
+    post: operations['previewLotKeepers'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/lot-keepers': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** Owner reads who keeps each running lot from today on (one worker, one lot) */
+    get: operations['listRunningLotKeepers'];
+    put?: never;
     post?: never;
     delete?: never;
     options?: never;
@@ -684,7 +726,7 @@ export interface paths {
     put?: never;
     /**
      * Owner gives an intake (nhập bò) as one work task, one line per cow
-     * @description The task "Nhập N bò <breed>" (type intake, review verify) goes to the assignee, shared with an optional second field worker. One line per cow, 1 to 50 in all: earTagCodes are free tags of the stock, held for it (ISSUING) until its cows join the herd or it is called off; ownTagCodes are tags cows arrive with whose numbers are known (stored in capitals; 409 when the farm already has the number as a tag or a cow, or another open intake brings it); ownTagsUnknown counts cows whose tags are read off them on arrival (earTagCode null until then; the work cannot be handed in while one is missing). A cow's own tag joins the stock when the intake is accepted. The cows go into the barn named (not an isolation barn; it needs a free place for each): into its running lot, or a new lot "<breed> · dd/MM" when it stands empty. The people doing it record each cow (PUT lines/{position}) and scan its skin; accepting the handed-in work brings the cows into the herd.
+     * @description The task "Nhập N bò <breed>" (type intake, review verify) goes to the assignee, shared with an optional second field worker. One line per cow, 1 to 50 in all: earTagCodes are free tags of the stock, held for it (ISSUING) until its cows join the herd or it is called off; ownTagCodes are tags cows arrive with whose numbers are known (stored in capitals; 409 when the farm already has the number as a tag or a cow, or another open intake brings it); ownTagsUnknown counts cows whose tags are read off them on arrival (earTagCode null until then; the work cannot be handed in while one is missing). A cow's own tag joins the stock when the intake is accepted. The cows go into the barn named, and moreBarnIds when it is too small (empty barns, not for isolation; a free place for each): into its running lot, or a new lot "<breed> · dd/MM" when it stands empty. The people doing it record each cow (PUT lines/{position}) and scan its skin; accepting the handed-in work brings the cows into the herd.
      */
     post: operations['giveIntakeOrder'];
     delete?: never;
@@ -1831,6 +1873,55 @@ export interface components {
        * @description Last day; null while they keep the lot
        */
       toDate?: string | null;
+    };
+    KeepersRequest: {
+      /** @description The farm's active field workers keeping no other running lot; the primary first */
+      membershipIds: string[];
+      /** Format: date */
+      fromDate: string;
+      /**
+       * @description Late work not started: stays with its keeper (KEEP, default) or moves
+       * @enum {string|null}
+       */
+      overdue?: 'KEEP' | 'MOVE' | null;
+      /** @description The lot's keepers the owner saw; changed meanwhile = 409 KEEPERS_CHANGED */
+      basedOn?: string[] | null;
+    };
+    Handover: {
+      /**
+       * Format: uuid
+       * @description Null on a preview
+       */
+      id?: string | null;
+      moved: number;
+      kept: number;
+      shared: number;
+      /** @description Work no new keeper is free for; the owner gives it */
+      left: number;
+      items: {
+        /** Format: uuid */
+        taskId: string;
+        title?: string;
+        /** @description Local business date-time */
+        scheduledAt?: string | null;
+        /** Format: uuid */
+        fromMembershipId?: string | null;
+        /** Format: uuid */
+        toMembershipId?: string | null;
+        /** @enum {string} */
+        outcome:
+          'MOVED' | 'SHARED' | 'KEPT_STARTED' | 'KEPT_OVERDUE' | 'KEPT_ASSIGNED' | 'LEFT_BUSY';
+      }[];
+      keepers: components['schemas']['Keeper'][];
+    };
+    LotKeeping: {
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: uuid */
+      productionBatchId: string;
+      lotName: string;
+      /** @enum {string} */
+      role: 'PRIMARY' | 'HELPER';
     };
     HandOut: {
       handedOut: number;
@@ -2996,6 +3087,8 @@ export interface operations {
       header: {
         /** @description Selected farm only; server validates membership before creating TenantContext. */
         'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description One per handover; a retry sends the same */
+        'Idempotency-Key'?: string;
       };
       path: {
         id: string;
@@ -3004,23 +3097,18 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': {
-          /** @description The farm's active field workers; the primary first */
-          membershipIds: string[];
-          /** Format: date */
-          fromDate: string;
-        };
+        'application/json': components['schemas']['KeepersRequest'];
       };
     };
     responses: {
-      /** @description The lot's keepers after the change */
+      /** @description The handover */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
           'application/json': components['schemas']['ApiResponse'] & {
-            data?: components['schemas']['Keeper'][];
+            data?: components['schemas']['Handover'];
           };
         };
       };
@@ -3044,6 +3132,76 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description KEEPER_TAKEN (one of them keeps another running lot), KEEPERS_CHANGED (basedOn is not the lot's keepers any more), CONFLICT (a finished lot) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  previewLotKeepers: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['KeepersRequest'];
+      };
+    };
+    responses: {
+      /** @description The handover it would be */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['Handover'];
+          };
+        };
+      };
+      /** @description KEEPER_TAKEN */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listRunningLotKeepers: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One row a keeper of a running lot */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['LotKeeping'][];
+          };
+        };
       };
     };
   };
@@ -3081,6 +3239,8 @@ export interface operations {
            * @description The barn the cows go into (a lot's barn
            */
           barnId: string;
+          /** @description More empty barns when barnId cannot hold them all: the cows fill barnId first, then these in order (409 when they still do not fit, 400 when a barn named takes none); one lot */
+          moreBarnIds?: string[];
           source?: string | null;
           /** @description What one cow costs, 0 for cows given free: each cow's purchase price, counted in the lot's profit */
           pricePerHead: number;

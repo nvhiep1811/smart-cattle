@@ -14,6 +14,7 @@ import { forgetImages } from '@/lib/protectedImages';
 import { revokeThisPhone } from '@/lib/push';
 import { withTimeout } from '@/lib/timeout';
 import { getMe, login, logout } from '@/api/auth.api';
+import { noteAnswer } from '@/sync';
 import { toProfile, type Profile } from './profile';
 
 type State =
@@ -99,6 +100,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const profile = toProfile(res.user);
     await setAuthSession(res.token, res.refreshToken);
     await setStorageItem(PROFILE_KEY, JSON.stringify(profile));
+    // Live login proved reachability: mark online synchronously before Home mounts so queries never start paused.
+    noteAnswer();
     setState({ status: 'signedIn', profile });
     return profile;
   }, []);

@@ -83,7 +83,7 @@ export const CaseReturnSection: React.FC<{ item: CaseSummary; today: string }> =
                 <Trans>Về</Trans> {item.homeBarnName}
               </span>
               <span className="text-[12.5px] text-ink-muted">
-                <Trans>Chuồng của lứa</Trans> {item.lotName}
+                <Trans>Chuồng của lô</Trans> {item.lotName}
               </span>
             </span>
           ) : (
@@ -92,7 +92,7 @@ export const CaseReturnSection: React.FC<{ item: CaseSummary; today: string }> =
               onChange={setPicked}
               aria-label={t`Chuồng đưa về`}
               className="min-w-0 flex-1"
-              placeholder={t`Chọn chuồng…`}
+              placeholder={t`Chọn chuồng`}
               options={choices.map((b) => ({
                 value: b.id,
                 label: b.name,

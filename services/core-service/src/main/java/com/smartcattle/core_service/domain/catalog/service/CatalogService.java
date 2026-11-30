@@ -134,6 +134,9 @@ public class CatalogService implements CatalogLookup, LotCompletion, com.smartca
     public UUID open(UUID farm,String name,LocalDate startDate,UUID barn) {
         return createBatch(farm,new CreateBatchRequest(name,startDate,null,BatchStatus.ACTIVE,null,barn)).id();
     }
+    @Override
+    @Transactional
+    public void addBarn(UUID farm,UUID lot,UUID barn) { addLotBarn(farm,lot,barn); }
     @Transactional
     public BatchResponse updateBatch(UUID farm,UUID id,UpdateBatchRequest r) {
         UUID actor=guard.lock(farm,true); var old=repo.batch(farm,id);
@@ -152,6 +155,39 @@ public class CatalogService implements CatalogLookup, LotCompletion, com.smartca
         var result=repo.updateBatch(farm,id,name(r.name(),old.name()),start,end,status,r.note()==null?old.note():r.note(),barn);
         if(barn!=null && moved && status==BatchStatus.ACTIVE) placement.placed(farm,actor,id,barn);
         changes.batch(actor,result); return result;
+    }
+    /**
+     * A running lot takes one more barn when its barn is too small: one in use, not for isolation, with no running lot
+     * (a barn holds one lot). Animals standing there join the lot.
+     */
+    @Transactional
+    public BatchResponse addLotBarn(UUID farm,UUID lot,UUID barnId) {
+        UUID actor=guard.lock(farm,true);
+        lifecycle.requireWriteAdmission(farm);
+        var old=repo.batch(farm,lot);
+        if(old.status()!=BatchStatus.ACTIVE) throw new AppException(ErrorCode.CONFLICT,"Only a running lot takes a barn");
+        if(old.barnIds().contains(barnId)) return old;
+        var barn=repo.barn(farm,barnId);
+        if(barn.layout()!=null && barn.layout().purpose()==BarnPurpose.ISOLATION)
+            throw new AppException(ErrorCode.INVALID_INPUT,"An isolation barn holds no lot");
+        if(barn.status()!=BarnStatus.ACTIVE) throw new AppException(ErrorCode.CONFLICT,"The barn is not in use");
+        if(repo.runningLot(farm,barnId).isPresent()) throw new AppException(ErrorCode.CONFLICT,"The barn already has a running lot");
+        if(old.barnId()==null) repo.updateBatch(farm,lot,old.name(),old.startDate(),old.expectedEndDate(),old.status(),old.note(),barnId);
+        else repo.addLotBarn(farm,lot,barnId);
+        placement.placed(farm,actor,lot,barnId);
+        var result=repo.batch(farm,lot); changes.batch(actor,result); return result;
+    }
+    /** A barn the running lot no longer uses: none of its animals stand there, and the lot keeps at least one barn. */
+    @Transactional
+    public BatchResponse removeLotBarn(UUID farm,UUID lot,UUID barnId) {
+        UUID actor=guard.lock(farm,true);
+        lifecycle.requireWriteAdmission(farm);
+        var old=repo.batch(farm,lot);
+        if(!old.barnIds().contains(barnId)) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND,"The lot is not in this barn");
+        if(old.barnIds().size()<2) throw new AppException(ErrorCode.CONFLICT,"A running lot keeps one barn");
+        if(repo.lotAnimalsIn(farm,lot,barnId)>0) throw new AppException(ErrorCode.CONFLICT,"Move the lot's animals out of the barn first");
+        repo.removeLotBarn(farm,lot,barnId);
+        var result=repo.batch(farm,lot); changes.batch(actor,result); return result;
     }
     /** Its last cow sold or exited, a running lot ends with it. Caller holds the farm lock. */
     @Override @Transactional(propagation=Propagation.MANDATORY)

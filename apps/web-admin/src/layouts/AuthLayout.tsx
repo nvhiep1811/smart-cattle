@@ -2,8 +2,9 @@ import { useLingui } from '@lingui/react/macro';
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Sun, Moon } from 'lucide-react';
-import authCommunityImg from '../assets/auth-community-farm.jpg';
-import { CowHeadIcon } from '../components/ui/CowHeadIcon';
+import { authPhotoSrc, preloadAuthPhoto } from '../assets/authPhoto';
+import { BrandLogo } from '../components/ui/BrandLogo';
+import { websiteOrigin } from '../config/hosts';
 import { AgritechGlobalNetworkBackground } from '../components/ui/AgritechGlobalNetworkBackground';
 import { LanguageSwitcher } from '../components/ui/LanguageSwitcher';
 import { LoginForm } from '../modules/auth/components/LoginForm';
@@ -13,8 +14,19 @@ export const AuthLayout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useLingui();
+  const site = websiteOrigin();
 
   // Khởi tạo trạng thái Sáng / Tối (Mặc định Sáng)
+  // The photo appears once, decoded, over a deep green ground; never painted half-loaded.
+  const [photoReady, setPhotoReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void preloadAuthPhoto().then(() => live && setPhotoReady(true));
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const [isDark, setIsDark] = useState<boolean>(() => {
     const saved = localStorage.getItem('smartcattle_theme');
     return saved !== null ? saved === 'dark' : false;
@@ -34,8 +46,9 @@ export const AuthLayout: React.FC = () => {
 
   return (
     <div
+      // `dark` scopes Tailwind's dark: variants (the card, footers, logo text) to this page's own toggle.
       className={`min-h-screen w-full flex items-center justify-center p-3 sm:p-5 lg:p-7 relative transition-colors duration-500 select-none overflow-hidden ${
-        isDark ? 'bg-[#06110c] text-zinc-100' : 'bg-[#eef8f2] text-[#111827]'
+        isDark ? 'dark bg-[#06110c] text-zinc-100' : 'bg-[#eef8f2] text-[#111827]'
       }`}
     >
       {/* NỀN MẠNG LƯỚI TOÀN CẦU, NÔNG TRẠI BÒ & ĐỒNG CỎ TOÀN THẾ GIỚI */}
@@ -50,26 +63,26 @@ export const AuthLayout: React.FC = () => {
         {/* ======================================================================= */}
         <div className="hidden lg:grid lg:grid-cols-2 relative w-full h-full">
           {/* CỘT TRÁI: FORM ĐĂNG NHẬP (HIỆN DIỆN MẶC ĐỊNH CHO TRANG /login) */}
-          <div className="w-full h-full flex flex-col justify-between p-8 xl:p-12 overflow-y-auto">
+          <div className="w-full h-full flex flex-col justify-between p-8 xl:p-12 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {/* Top Bar: Logo SmartCattle & Language + Theme toggles */}
             <div className="flex items-center justify-between">
-              <Link
-                to="/"
-                className="inline-flex items-center gap-2.5 group transition-transform hover:scale-105"
-                title={t`Quay về Trang chủ`}
-              >
-                <div className="w-10 h-10 rounded-xl overflow-hidden bg-white border border-emerald-600/30 shadow-sm flex items-center justify-center shrink-0">
-                  <CowHeadIcon className="w-full h-full object-cover" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-xl font-black tracking-tight text-[#111827] dark:text-white">
-                    SmartCattle
-                  </span>
-                  <span className="text-[9px] font-mono -mt-1 font-bold tracking-widest text-[#00875a]">
-                    AGRITECH OS
-                  </span>
-                </div>
-              </Link>
+              {site ? (
+                <a
+                  href={site}
+                  className="inline-flex items-center gap-2.5 group transition-transform hover:scale-105"
+                  title={t`Quay về Trang chủ`}
+                >
+                  <BrandLogo textClassName="text-[#111827] dark:text-white" />
+                </a>
+              ) : (
+                <Link
+                  to="/"
+                  className="inline-flex items-center gap-2.5 group transition-transform hover:scale-105"
+                  title={t`Quay về Trang chủ`}
+                >
+                  <BrandLogo textClassName="text-[#111827] dark:text-white" />
+                </Link>
+              )}
 
               {/* Nút chuyển ngôn ngữ & sáng tối tinh gọn */}
               <div className="flex items-center gap-2">
@@ -106,26 +119,26 @@ export const AuthLayout: React.FC = () => {
           </div>
 
           {/* CỘT PHẢI: FORM ĐĂNG KÝ (HIỆN DIỆN KHI ẢNH TRƯỢT SANG TRÁI /register) */}
-          <div className="w-full h-full flex flex-col justify-between p-8 xl:p-12 overflow-y-auto">
+          <div className="w-full h-full flex flex-col justify-between p-8 xl:p-12 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {/* Top Bar: Logo SmartCattle & Language + Theme toggles */}
             <div className="flex items-center justify-between">
-              <Link
-                to="/"
-                className="inline-flex items-center gap-2.5 group transition-transform hover:scale-105"
-                title={t`Quay về Trang chủ`}
-              >
-                <div className="w-10 h-10 rounded-xl overflow-hidden bg-white border border-emerald-600/30 shadow-sm flex items-center justify-center shrink-0">
-                  <CowHeadIcon className="w-full h-full object-cover" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-xl font-black tracking-tight text-[#111827] dark:text-white">
-                    SmartCattle
-                  </span>
-                  <span className="text-[9px] font-mono -mt-1 font-bold tracking-widest text-[#00875a]">
-                    AGRITECH OS
-                  </span>
-                </div>
-              </Link>
+              {site ? (
+                <a
+                  href={site}
+                  className="inline-flex items-center gap-2.5 group transition-transform hover:scale-105"
+                  title={t`Quay về Trang chủ`}
+                >
+                  <BrandLogo textClassName="text-[#111827] dark:text-white" />
+                </a>
+              ) : (
+                <Link
+                  to="/"
+                  className="inline-flex items-center gap-2.5 group transition-transform hover:scale-105"
+                  title={t`Quay về Trang chủ`}
+                >
+                  <BrandLogo textClassName="text-[#111827] dark:text-white" />
+                </Link>
+              )}
 
               {/* Nút chuyển ngôn ngữ & sáng tối tinh gọn */}
               <div className="flex items-center gap-2">
@@ -171,11 +184,14 @@ export const AuthLayout: React.FC = () => {
               isRegister ? 'translate-x-0' : 'translate-x-full'
             }`}
           >
-            <div className="w-full h-full relative overflow-hidden select-none flex flex-col justify-end p-8 lg:p-12">
+            <div className="w-full h-full relative overflow-hidden select-none flex flex-col justify-end p-8 lg:p-12 bg-[#173327]">
               {/* Ảnh nền tư liệu thực tế (Không bị che khuất) */}
               <div
-                className="absolute inset-0 bg-cover bg-center transition-transform duration-1000 ease-out scale-105"
-                style={{ backgroundImage: `url(${authCommunityImg})` }}
+                className="absolute inset-0 scale-105 bg-cover bg-center transition-[opacity,transform] duration-700 ease-out"
+                style={{
+                  backgroundImage: photoReady ? `url(${authPhotoSrc})` : undefined,
+                  opacity: photoReady ? 1 : 0,
+                }}
               />
               {/* Gradient tinh tế ở đáy để chữ rõ ràng mà không che mặt người */}
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
@@ -201,15 +217,22 @@ export const AuthLayout: React.FC = () => {
         {/* ======================================================================= */}
         {/* BỐ CỤC MOBILE (SCREENS NHỎ HƠN LG)                                      */}
         {/* ======================================================================= */}
-        <div className="lg:hidden flex flex-col w-full h-full overflow-y-auto p-4 sm:p-6">
+        <div className="lg:hidden flex flex-col w-full h-full overflow-y-auto p-4 sm:p-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {/* Top Bar Mobile */}
           <div className="flex items-center justify-between mb-4">
-            <Link to="/" className="inline-flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl overflow-hidden bg-white border border-emerald-500/40 shadow-sm">
-                <CowHeadIcon className="w-full h-full object-cover" />
-              </div>
-              <span className="text-lg font-black text-[#111827] dark:text-white">SmartCattle</span>
-            </Link>
+            {site ? (
+              <a
+                href={site}
+                className="inline-flex items-center gap-2"
+                title={t`Quay về Trang chủ`}
+              >
+                <BrandLogo size="sm" textClassName="text-[#111827] dark:text-white" />
+              </a>
+            ) : (
+              <Link to="/" className="inline-flex items-center gap-2" title={t`Quay về Trang chủ`}>
+                <BrandLogo size="sm" textClassName="text-[#111827] dark:text-white" />
+              </Link>
+            )}
 
             <div className="flex items-center gap-2">
               <LanguageSwitcher isDark={isDark} />
@@ -233,10 +256,13 @@ export const AuthLayout: React.FC = () => {
           </div>
 
           {/* Banner ảnh thu nhỏ không che mặt người */}
-          <div className="w-full h-44 sm:h-52 rounded-3xl overflow-hidden relative mb-5 shadow-lg shrink-0 flex flex-col justify-end p-4">
+          <div className="w-full h-44 sm:h-52 rounded-3xl overflow-hidden relative mb-5 shadow-lg shrink-0 flex flex-col justify-end p-4 bg-[#173327]">
             <div
-              className="absolute inset-0 bg-cover bg-center"
-              style={{ backgroundImage: `url(${authCommunityImg})` }}
+              className="absolute inset-0 bg-cover bg-center transition-opacity duration-700 ease-out"
+              style={{
+                backgroundImage: photoReady ? `url(${authPhotoSrc})` : undefined,
+                opacity: photoReady ? 1 : 0,
+              }}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
 

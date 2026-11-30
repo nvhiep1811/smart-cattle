@@ -43,6 +43,20 @@ public class TaskTargetService {
      * work each cow is photographed for, and a sale run. */
     public static final Set<String> BY_COW = Set.of(ReadingReviewService.TYPE, HERDCHECK, "bath", "hoof", SALE);
     private static final Set<String> OPEN = Set.of("OPEN", "RETURNED");
+    public static final String VACC = "vacc";
+
+    /**
+     * Work each cow is photographed for: Tắm, Cắt móng, and Tiêm phòng as the catalogue gives it — the vial's label
+     * (its first photo step), then each cow's photos (its last). A vaccination with evidence of its own (an owner's, or
+     * one from before with ear tags typed) has at most one photo step and stays step by step.
+     */
+    public static boolean photoByCow(Spec spec) {
+        return PHOTO_BY_COW.contains(spec.taskType())
+                || (VACC.equals(spec.taskType()) && spec.evidence().stream().filter(e -> "cam".equals(e.kind())).count() >= 2);
+    }
+
+    /** Work done cow by cow, each cow a check of its own (BY_COW), or photographed (photoByCow). */
+    public static boolean byCow(Spec spec) { return BY_COW.contains(spec.taskType()) || photoByCow(spec); }
     private final FarmCommandGuard guard;
     private final TenantContext tenant;
     private final AcceptanceRepository tasks;
@@ -61,7 +75,7 @@ public class TaskTargetService {
         if (tenant.getRole() != FarmRole.FARM_OWNER && !ref.doneBy(tenant.getMembershipId())) throw notFound();
         var found = targets.list(farm, task);
         var spec = tasks.spec(farm, task);
-        if (spec.isEmpty() || !perAnimal(spec.get().taskType())) return found;
+        if (spec.isEmpty() || !perAnimal(spec.get().taskType()) && !photoByCow(spec.get())) return found;
         if (!found.isEmpty()) {
             boolean open = List.of("PLANNED", "IN_PROGRESS").contains(ref.status()) && OPEN.contains(spec.get().review().state());
             if (!open || !targets.ofLot(farm, task)) return found;
@@ -112,13 +126,13 @@ public class TaskTargetService {
                 throw new AppException(ErrorCode.CONFLICT, "Cows are recorded while the work is under way");
             if (done) throw new AppException(ErrorCode.CONFLICT, "This cow is recorded already");
             var at = clock.now();
-            if (BY_COW.contains(spec.taskType())) {
+            if (byCow(spec)) {
                 // Ổn (a herd check only) or skipped, with why; a cow showing signs gets its readings instead.
                 String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
                 boolean ok = Boolean.TRUE.equals(r.ok());
                 if (r.items() != null && !r.items().isEmpty()) throw new AppException(ErrorCode.INVALID_INPUT, "A cow's readings go with its Cập nhật thông số");
                 if (ok == (r.skipped() != null)) throw new AppException(ErrorCode.INVALID_INPUT, "Say the cow is fine or why it was skipped");
-                if (ok && PHOTO_BY_COW.contains(spec.taskType()))
+                if (ok && photoByCow(spec))
                     throw new AppException(ErrorCode.INVALID_INPUT, "Each cow is done with its photo");
                 if (ok && !spec.taskType().equals(HERDCHECK)) throw new AppException(ErrorCode.INVALID_INPUT, "Each cow gets its Cập nhật thông số");
                 if (r.skipped() != null && note == null) throw new AppException(ErrorCode.INVALID_INPUT, "Say why the cow was skipped");
@@ -153,7 +167,7 @@ public class TaskTargetService {
         var ref = tasks.task(farm, task).orElseThrow(this::notFound);
         if (!ref.doneBy(tenant.getMembershipId())) throw notFound();
         Spec spec = tasks.spec(farm, task).orElseThrow(this::notFound);
-        if (!BY_COW.contains(spec.taskType())) throw new AppException(ErrorCode.INVALID_INPUT, "This work is not done cow by cow");
+        if (!byCow(spec)) throw new AppException(ErrorCode.INVALID_INPUT, "This work is not done cow by cow");
         if (!ref.status().equals("IN_PROGRESS") || !OPEN.contains(spec.review().state()))
             throw new AppException(ErrorCode.CONFLICT, "Cows are recorded while the work is under way");
         if (targets.lockDone(farm, task, cattle).orElseThrow(this::notFound))

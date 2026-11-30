@@ -8,7 +8,7 @@ import { FilterMenu } from '@/components/ui/FilterMenu';
 import { QueryState } from '@/components/ui/QueryState';
 import { useAccounts, useFarmDirectory } from '@/hooks/queries/admin/useAccounts';
 import { formatNumber } from '@/utils/format';
-import { accountState, FARM_STATUS, farmsSummary, planText } from '../labels';
+import { accountState, FARM_STATUS, farmStatusLook, farmsSummary, planText } from '../labels';
 
 /** Search box and the round filter menu above a list. */
 const ListTools: React.FC<{
@@ -172,7 +172,7 @@ export const FarmList: React.FC<{
         >
           <ul className="m-0 list-none p-0">
             {items.map((f) => {
-              const state = FARM_STATUS[f.status];
+              const state = farmStatusLook(f.status);
               const on = f.id === selectedId;
               const members = formatNumber(f.memberCount);
               return (

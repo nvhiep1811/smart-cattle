@@ -285,7 +285,7 @@ export const PhaseDialog: React.FC<{
                 <input
                   value={p.note ?? ''}
                   maxLength={200}
-                  placeholder={t`Ghi chú giai đoạn`}
+                  placeholder={t`Nhập ghi chú`}
                   onChange={(e) =>
                     setPhases(phases.map((q, j) => (j === i ? { ...q, note: e.target.value } : q)))
                   }

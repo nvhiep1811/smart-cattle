@@ -24,6 +24,7 @@
     "@simplewebauthn/browser": "^13.3.0",
     "@smartcattle/i18n": "workspace:*",
     "@smartcattle/support-core": "workspace:*",
+    "@smartcattle/task-core": "workspace:*",
     "@tanstack/react-query": "^5.105.0",
     "globe.gl": "2.46.2",
     "lucide-react": "^1.62.0",

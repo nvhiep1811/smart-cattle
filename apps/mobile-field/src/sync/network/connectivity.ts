@@ -1,4 +1,4 @@
-import { onlineManager } from '@tanstack/react-query';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { API_URL } from '@/config';
@@ -55,6 +55,8 @@ export function watchConnectivity(): () => void {
   };
   const unsubscribe = onlineManager.subscribe(sync);
   const app = AppState.addEventListener('change', (s) => {
+    // Back in front: what changed meanwhile (work sent back, handed over) is read again at once.
+    focusManager.setFocused(s === 'active');
     if (s === 'active' && !onlineManager.isOnline()) void probe();
   });
   sync();

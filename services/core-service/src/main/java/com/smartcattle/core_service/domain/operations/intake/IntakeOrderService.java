@@ -58,11 +58,24 @@ public class IntakeOrderService {
             if (!coming.isEmpty()) throw new AppException(ErrorCode.CONFLICT, "Ear tags on another intake: " + String.join(", ", coming));
             String method = r.careTemplateId() == null ? null
                     : repo.templateName(farm, r.careTemplateId()).orElseThrow(() -> invalid("Unknown care method"));
-            String barn = repo.lotBarn(farm, r.barnId()).orElseThrow(() -> invalid("The cows go into a barn in use, not an isolation barn"));
-            if (!repo.empty(farm, r.barnId()))
-                throw new AppException(ErrorCode.CONFLICT, "Cows come in only into an empty barn: one barn holds one lot");
-            int free = repo.free(farm, r.barnId());
-            if (free < head) throw new AppException(ErrorCode.CONFLICT, "The barn has " + Math.max(0, free) + " free places");
+            // One lot, as many empty barns as it needs (a barn holds one lot): the cows fill them in the order given.
+            var barnIds = new ArrayList<UUID>(List.of(r.barnId()));
+            if (r.moreBarnIds() != null) barnIds.addAll(r.moreBarnIds());
+            if (barnIds.stream().distinct().count() != barnIds.size()) throw invalid("Each barn is named once");
+            var names = new ArrayList<String>();
+            var places = new ArrayList<UUID>();
+            for (UUID b : barnIds) {
+                names.add(repo.lotBarn(farm, b).orElseThrow(() -> invalid("The cows go into a barn in use, not an isolation barn")));
+                if (!repo.empty(farm, b))
+                    throw new AppException(ErrorCode.CONFLICT, "Cows come in only into an empty barn: one barn holds one lot");
+                int free = Math.max(0, repo.free(farm, b));
+                for (int i = 0; i < free && places.size() < head; i++) places.add(b);
+            }
+            if (places.size() < head)
+                throw new AppException(ErrorCode.CONFLICT, "The barns have " + places.size() + " free places");
+            if (barnIds.size() > 1 && places.lastIndexOf(barnIds.get(barnIds.size() - 1)) < 0)
+                throw invalid("Every barn named takes some of the cows");
+            String barn = String.join(", ", names);
             var helpers = r.helperMembershipIds() == null ? List.<UUID>of() : r.helperMembershipIds().stream().distinct().toList();
             if (helpers.contains(r.assignedMembershipId()) || repo.fieldWorkers(farm, helpers) != helpers.size())
                 throw invalid("The second person is another of the farm's field workers");
@@ -77,7 +90,7 @@ public class IntakeOrderService {
                     about.isEmpty() ? null : String.join(" · ", about), r.scheduledAt(),
                     r.dueAt() == null ? r.busyUntil() : r.dueAt(), Priority.NORMAL, r.assignedMembershipId(), r.busyUntil()));
             acceptance.attachIntake(farm, task.id(), helpers);
-            repo.insert(farm, task.id(), r, stock, own, unknown, actor);
+            repo.insert(farm, task.id(), r, stock, own, unknown, places, actor);
             return repo.byTask(farm, task.id()).orElseThrow();
         });
     }

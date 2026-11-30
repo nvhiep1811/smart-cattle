@@ -94,7 +94,7 @@ export const MedicationDialog: React.FC<{ medication?: Medication; onClose: () =
           maxLength={150}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Ivermectin 1%"
+          placeholder={t`Nhập tên thuốc`}
           className="sm:col-span-2"
         />
         <TextField
@@ -104,7 +104,7 @@ export const MedicationDialog: React.FC<{ medication?: Medication; onClose: () =
           maxLength={100}
           value={form}
           onChange={(e) => setForm(e.target.value)}
-          placeholder={t`Tiêm`}
+          placeholder={t`Nhập dạng thuốc`}
         />
         <TextField
           id="med-unit"
@@ -113,7 +113,7 @@ export const MedicationDialog: React.FC<{ medication?: Medication; onClose: () =
           maxLength={40}
           value={unit}
           onChange={(e) => setUnit(e.target.value)}
-          placeholder="ml"
+          placeholder={t`Nhập đơn vị`}
         />
         <TextField
           id="med-withdrawal"
@@ -154,7 +154,7 @@ export const MedicationDialog: React.FC<{ medication?: Medication; onClose: () =
             maxLength={2000}
             value={use}
             onChange={(e) => setUse(e.target.value)}
-            placeholder={t`Tiêm dưới da, 1 ml / 50 kg`}
+            placeholder={t`Nhập cách dùng`}
           />
         </div>
       </div>

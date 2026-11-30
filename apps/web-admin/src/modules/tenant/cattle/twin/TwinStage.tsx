@@ -27,7 +27,7 @@ export const TwinStage: React.FC<{
   mirrored?: boolean;
   children?: React.ReactNode;
 }> = ({ tone, label, mirrored = false, children }) => (
-  <div className="relative flex h-full min-h-[340px] items-center justify-center overflow-hidden">
+  <div className="relative flex h-full min-h-[250px] items-center justify-center overflow-hidden px-1 py-4 @[620px]:min-h-[330px] @[960px]:min-h-[340px]">
     <div role="img" aria-label={label} className="relative aspect-[3/2] w-[min(100%,620px)]">
       {/* Platform and halo sized by the render, so they stay under the animal at any stage size. */}
       <div
@@ -72,16 +72,18 @@ export const StageTag: React.FC<{
   glow?: { value: string; dot: string } | null;
 }> = ({ x, y, label, value, glow = null }) => (
   <span
-    className="absolute flex -translate-y-1/2 items-center gap-1.5"
+    className="absolute flex -translate-y-1/2 items-center gap-1 @[480px]:gap-1.5"
     style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
   >
     <span
       aria-hidden
-      className={`-ml-1 h-2 w-2 rounded-full border-2 border-surface shadow ${glow ? glow.dot : 'bg-ink'}`}
+      className={`-ml-1 h-2 w-2 shrink-0 rounded-full border-2 border-surface shadow ${glow ? glow.dot : 'bg-ink'}`}
     />
-    <span className="whitespace-nowrap rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-ink-muted shadow-sm">
+    <span className="whitespace-nowrap rounded border border-line bg-surface px-1 py-px font-mono text-[9px] font-bold uppercase tracking-[0.06em] text-ink-muted shadow-sm @[480px]:px-1.5 @[480px]:py-0.5 @[480px]:text-[10px] @[480px]:tracking-[0.08em]">
       {label}{' '}
-      <span className={`text-[12px] normal-case tracking-normal ${glow ? glow.value : 'text-ink'}`}>
+      <span
+        className={`text-[10px] normal-case tracking-normal @[480px]:text-[12px] ${glow ? glow.value : 'text-ink'}`}
+      >
         {value}
       </span>
     </span>
@@ -116,17 +118,17 @@ export const IndexStrip: React.FC<{ index: CattleTwin['healthIndex'] }> = ({ ind
   return (
     <section
       aria-label={t`Chỉ số sức khoẻ`}
-      className="grid items-center gap-x-8 gap-y-3 rounded-xl border border-line bg-surface px-5 py-3.5 lg:grid-cols-[150px_minmax(0,1fr)_auto]"
+      className="grid shrink-0 items-center gap-x-6 gap-y-3 rounded-xl border border-line bg-surface px-4 py-3.5 @[620px]:grid-cols-[140px_minmax(0,1fr)] @[620px]:px-5 @[960px]:grid-cols-[140px_minmax(180px,1fr)_auto] @[1160px]:gap-x-8"
     >
       <div className="flex flex-col">
         <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">
           <Trans>Chỉ số sức khoẻ</Trans>
         </span>
-        <strong className="font-mono text-[40px] font-extrabold leading-[44px] text-[var(--c)] tabular-nums">
+        <strong className="font-mono text-[34px] font-extrabold leading-[38px] text-[var(--c)] tabular-nums @[620px]:text-[40px] @[620px]:leading-[44px]">
           {score == null ? '—' : `${score}%`}
         </strong>
       </div>
-      <div className="flex h-3 gap-[3px]" aria-hidden>
+      <div className="flex h-3 min-w-0 gap-[3px]" aria-hidden>
         {Array.from({ length: SEGMENTS }, (_, i) => (
           <span
             key={i}
@@ -134,10 +136,10 @@ export const IndexStrip: React.FC<{ index: CattleTwin['healthIndex'] }> = ({ ind
           />
         ))}
       </div>
-      <dl className="m-0 grid grid-cols-5 gap-4">
+      <dl className="m-0 grid min-w-0 grid-cols-2 gap-3 @[360px]:grid-cols-3 @[620px]:col-span-2 @[620px]:grid-cols-5 @[620px]:gap-4 @[960px]:col-span-1">
         {(index?.factors ?? []).map((f) => (
-          <div key={f.kind} className="flex min-w-[58px] flex-col gap-1">
-            <dt className="text-[11px] text-ink-muted">{FACTOR[f.kind]}</dt>
+          <div key={f.kind} className="flex min-w-0 flex-col gap-1 @[960px]:min-w-[58px]">
+            <dt className="truncate text-[11px] text-ink-muted">{FACTOR[f.kind]}</dt>
             <dd className="m-0 font-mono text-xs font-bold text-[var(--c)] tabular-nums">
               {f.points == null ? '—' : `${f.points}/${f.maxPoints}`}
             </dd>

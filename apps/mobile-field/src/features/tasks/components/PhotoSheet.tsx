@@ -3,6 +3,8 @@ import { Camera, RotateCw, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { stepPhotoUrl } from '@/api/acceptance.api';
+import { useProtectedImage } from '@/hooks';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 
@@ -12,6 +14,7 @@ import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
  */
 export function PhotoSheet({
   uri,
+  path,
   title,
   onClose,
   onRetake,
@@ -20,6 +23,8 @@ export function PhotoSheet({
 }: {
   /** The photo (a local file or a protected image's cached file); none closes the sheet. */
   uri: string | null;
+  /** Or a photo the server holds (handed in, or seen again later), read with the person's token. */
+  path?: string | null;
   title: string;
   onClose: () => void;
   /** Takes it again: the photo goes, the camera opens. None: the photo can only be seen. */
@@ -32,6 +37,9 @@ export function PhotoSheet({
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState<'retake' | 'delete' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const held = useProtectedImage(!uri && path ? stepPhotoUrl(path) : null);
+  const shown = uri ?? held.uri ?? null;
+  const open = uri != null || path != null;
 
   const run = async (what: 'retake' | 'delete', action: () => Promise<void> | void) => {
     setError(null);
@@ -87,7 +95,7 @@ export function PhotoSheet({
   );
 
   return (
-    <Modal visible={uri != null} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={open} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View
         style={{
           flex: 1,
@@ -130,7 +138,11 @@ export function PhotoSheet({
           </Pressable>
         </View>
         <View style={{ flex: 1 }}>
-          {uri ? <Image source={{ uri }} style={{ flex: 1 }} contentFit="contain" /> : null}
+          {shown ? (
+            <Image source={{ uri: shown }} style={{ flex: 1 }} contentFit="contain" />
+          ) : open ? (
+            <ActivityIndicator color="#fff" style={{ flex: 1 }} />
+          ) : null}
         </View>
         {error ? (
           <Text

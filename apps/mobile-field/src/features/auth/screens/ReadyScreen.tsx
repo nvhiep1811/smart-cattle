@@ -4,9 +4,11 @@ import { StatusBar } from 'expo-status-bar';
 import { Check } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import Animated from 'react-native-reanimated';
 import { useFirstSync, type Counts, type EntityType } from '@/sync';
 import { BrandMark, PrimaryButton } from '@/components/ui';
+import { prefetchHomeData } from '@/lib/homePrefetch';
 import { fade, pop, rise, successFeedback } from '@/utils/motion';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import { useProfile } from '../hooks/session';
@@ -30,14 +32,18 @@ const givenName = (name: string) => name.trim().split(/\s+/).pop() ?? name;
 /** After the first sign-in: download the farm, show what arrived, then start work. */
 export function ReadyScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const d = useDesign();
   const { u } = d;
   const profile = useProfile();
   const { sync, retry } = useFirstSync(profile.farmId);
   const done = sync.phase === 'done';
   useEffect(() => {
-    if (done) successFeedback();
-  }, [done]);
+    if (done) {
+      successFeedback();
+      void prefetchHomeData(queryClient, profile);
+    }
+  }, [done, queryClient, profile]);
   const counts = sync.phase === 'failed' ? {} : sync.counts;
   const art = u(340);
   const icon = u(24);

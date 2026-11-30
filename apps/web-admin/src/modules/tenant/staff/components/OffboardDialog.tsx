@@ -160,7 +160,7 @@ export const OffboardDialog: React.FC<{
               value={note}
               maxLength={500}
               onChange={(e) => setNote(e.target.value)}
-              placeholder={t`Ghi lý do`}
+              placeholder={t`Nhập lý do`}
             />
           )}
         </div>

@@ -1,13 +1,6 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useMemo, useState } from 'react';
-import {
-  Layers,
-  MousePointerClick,
-  Pencil,
-  ShieldPlus,
-  TriangleAlert,
-  Wrench,
-} from 'lucide-react';
+import { Layers, MousePointerClick, Pencil, ShieldPlus, TriangleAlert, Wrench } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { FilterMenu, type FilterOption } from '@/components/ui/FilterMenu';
@@ -200,6 +193,7 @@ const BarnDetailPage: React.FC = () => {
               {selected ? (
                 <CowPanel
                   sheet={selected}
+                  barnName={barn?.name}
                   ageMonths={detail?.estimatedAgeMonths}
                   entryDate={detail?.entryDate}
                   onAssign={owner ? () => navigate(`/app/tasks?cow=${selected.cow.id}`) : undefined}
