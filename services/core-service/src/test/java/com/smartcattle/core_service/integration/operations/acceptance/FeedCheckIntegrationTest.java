@@ -87,9 +87,12 @@ class FeedCheckIntegrationTest {
         assertThat(done.path("checks").findValuesAsText("key")).containsExactly("RATION", "PHOTO_REUSE");
         assertThat(done.path("checks").findValuesAsText("result")).containsOnly("PASS");
         // Five bags of a feed counted in bags into the lot's feed log, which draws the store down.
-        var log = jdbc.queryForMap("select quantity, production_batch_id, status from daily_feed_logs where farm_id=?", a.farm());
+        var log = jdbc.queryForMap("select quantity, production_batch_id, status, work_task_id, fed_by from daily_feed_logs where farm_id=?", a.farm());
         assertThat((BigDecimal) log.get("quantity")).isEqualByComparingTo("5");
         assertThat(log.get("production_batch_id")).isEqualTo(lot.id());
+        // Provenance (B2): the log names its task and the worker who fed, even when accepted at once.
+        assertThat(log.get("work_task_id")).isEqualTo(UUID.fromString(task));
+        assertThat(log.get("fed_by")).isEqualTo(mai.user());
     }
 
     @Test
@@ -112,8 +115,12 @@ class FeedCheckIntegrationTest {
         // Nothing in the feed log until the owner accepts.
         assertThat(jdbc.queryForObject("select count(*) from daily_feed_logs where farm_id=?", Integer.class, a.farm())).isZero();
         call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 200);
-        assertThat(jdbc.queryForObject("select quantity from daily_feed_logs where farm_id=?", BigDecimal.class, a.farm()))
-                .isEqualByComparingTo("6");
+        var log = jdbc.queryForMap("select quantity, work_task_id, fed_by, created_by from daily_feed_logs where farm_id=?", a.farm());
+        assertThat((BigDecimal) log.get("quantity")).isEqualByComparingTo("6");
+        // Provenance (B2): the worker fed, the owner approved (and so booked) it.
+        assertThat(log.get("work_task_id")).isEqualTo(UUID.fromString(task));
+        assertThat(log.get("fed_by")).isEqualTo(mai.user());
+        assertThat(log.get("created_by")).isEqualTo(a.user());
     }
 
     @Test

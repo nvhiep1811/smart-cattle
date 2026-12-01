@@ -96,13 +96,18 @@ class FeedChecks {
 
     /** An accepted feeding: into the lot's feed log at the time it was handed in, and its trough into the lot's appetite. */
     void settle(UUID farm, UUID task, Spec spec, LocalDateTime fedAt) {
+        settle(farm, task, spec, fedAt, null);
+    }
+
+    /** An accepted feeding with explicit worker provenance (fedBy = handedInBy user). */
+    void settle(UUID farm, UUID task, Spec spec, LocalDateTime fedAt, UUID fedBy) {
         Report report = report(spec);
         Optional<Meal> meal = meal(farm, task);
         if (meal.isEmpty() || report.poured() == null) return;
         Meal m = meal.get();
         if (report.poured().signum() > 0)
-            feeds.createLog(farm, "work-task-feed:" + task, new LogRequest(null, m.batch(), m.feed(), null, null, report.poured(),
-                    fedAt, "Việc cho ăn đã duyệt: " + bags(report.poured())));
+            feeds.createTaskLog(farm, "work-task-feed:" + task, new LogRequest(null, m.batch(), m.feed(), null, null, report.poured(),
+                    fedAt, "Việc cho ăn đã duyệt: " + bags(report.poured())), task, fedBy);
         if (report.trough() == null) return;
         LocalDate day = fedAt.toLocalDate();
         jdbc.update("INSERT INTO lot_feed_troughs(farm_id,production_batch_id,feed_type_id,fed_on,trough,work_task_id) VALUES (?,?,?,?,?,?)",

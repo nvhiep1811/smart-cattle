@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ApiError } from '@/api/http';
 import type { Medication } from '@/api/tenant/medications';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
 import { FieldLabel, Textarea } from '@/components/ui/Input';
@@ -13,6 +14,8 @@ import { useSaveMedication } from '@/hooks/queries/tenant/useMedications';
 const errorText = (error: unknown) => {
   if (!(error instanceof ApiError)) return t`Không lưu được. Kiểm tra kết nối rồi thử lại.`;
   if (error.status === 403) return t`Chỉ chủ trại được sửa danh mục thuốc.`;
+  if (error.code === 'PRICE_JUMP_UNCONFIRMED')
+    return t`Giá mới lệch hơn 3 lần so với giá đang lưu. Tải lại rồi xác nhận nếu đúng.`;
   if (error.status === 409) return t`Thuốc đã có trong sổ kho nên không đổi được đơn vị.`;
   if (error.status === 400) return t`Kiểm tra lại các ô còn thiếu.`;
   return t`Không lưu được. Thử lại sau.`;
@@ -37,8 +40,21 @@ export const MedicationDialog: React.FC<{ medication?: Medication; onClose: () =
   );
   const [price, setPrice] = useState(medication != null ? String(medication.referencePrice) : '');
   const [use, setUse] = useState(medication?.basicInstructions ?? '');
+  const [confirmJump, setConfirmJump] = useState(false);
 
-  const filled = [name, form, unit, days, price, use].every((v) => v.trim() !== '');
+  // Same unit, price moved more than 3× either way: most likely a typo, so the owner confirms it (server: PATCH guard).
+  const oldPrice = medication?.referencePrice ?? 0;
+  const typedPrice = price !== '' ? Number(price) : null;
+  const isPriceJump =
+    medication != null &&
+    unit.trim() === medication.unit &&
+    oldPrice > 0 &&
+    typedPrice != null &&
+    (typedPrice > oldPrice * 3 || typedPrice * 3 < oldPrice);
+  const oldPriceText = oldPrice.toLocaleString('vi-VN');
+  const filled =
+    [name, form, unit, days, price, use].every((v) => v.trim() !== '') &&
+    (!isPriceJump || confirmJump);
   const canSave = filled && !save.isPending;
 
   const submit = async (e: React.FormEvent) => {
@@ -55,6 +71,7 @@ export const MedicationDialog: React.FC<{ medication?: Medication; onClose: () =
           withdrawalPeriodDays: Number(days),
           referencePrice: Number(price),
           status: 'ACTIVE',
+          ...(isPriceJump && confirmJump ? { confirmPriceJump: true } : {}),
         },
       });
       onClose();
@@ -157,6 +174,15 @@ export const MedicationDialog: React.FC<{ medication?: Medication; onClose: () =
             placeholder={t`Nhập cách dùng`}
           />
         </div>
+        {isPriceJump && (
+          <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 sm:col-span-2">
+            <Checkbox
+              checked={confirmJump}
+              onChange={(e) => setConfirmJump(e.target.checked)}
+              label={t`Giá mới chênh quá 3× so với giá cũ (${oldPriceText} đ). Xác nhận đúng giá này.`}
+            />
+          </div>
+        )}
       </div>
     </Dialog>
   );

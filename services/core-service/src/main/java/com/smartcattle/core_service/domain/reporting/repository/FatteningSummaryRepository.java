@@ -5,6 +5,7 @@ import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundE
 import com.smartcattle.core_service.domain.reporting.dto.FatteningSummaryDtos.FcrBasis;
 import com.smartcattle.core_service.domain.reporting.dto.FatteningSummaryDtos.FcrSection;
 import com.smartcattle.core_service.domain.reporting.dto.FatteningSummaryDtos.MissingWeight;
+import com.smartcattle.core_service.domain.reporting.dto.FatteningSummaryDtos.OpenFeedTask;
 import com.smartcattle.core_service.domain.reporting.dto.FatteningSummaryDtos.FeedingSection;
 import com.smartcattle.core_service.domain.reporting.dto.FatteningSummaryDtos.FinancialSection;
 import com.smartcattle.core_service.domain.reporting.dto.FatteningSummaryDtos.HealthSection;
@@ -96,6 +97,9 @@ public class FatteningSummaryRepository {
                     if (w.toKg() == null) out.accept(new MissingWeight(w.cattleId(), "TO"));
                 })
                 .toList();
+        var openTasks = result.openFeedTasks().stream()
+                .map(t -> new OpenFeedTask(t.workTaskId(), t.scheduledAt(), t.assigneeName(), t.state()))
+                .toList();
         return new FcrBasis(
                 b.size(),
                 b.stream().filter(FcrPolicy.WeightBoundary::joined).count(),
@@ -103,7 +107,8 @@ public class FatteningSummaryRepository {
                 b.stream().filter(w -> w.exit() == FcrPolicy.Exit.EXITED).count(),
                 b.stream().filter(w -> w.exit() == FcrPolicy.Exit.MOVED).count(),
                 b.stream().filter(w -> w.exit() == FcrPolicy.Exit.EXITED && !w.weighedAtExit()).count(),
-                missing);
+                missing,
+                openTasks);
     }
 
     private HerdScope queryHerdScope(UUID farm, UUID batchId, Timestamp start, Timestamp end) {

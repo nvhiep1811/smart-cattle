@@ -464,6 +464,10 @@ paths:
     $ref: './openapi-inventory-v1.yaml#/paths/~1inventory~1movements'
   /production-batches/{batchId}/fattening:
     $ref: './openapi-farm-reports-v1.yaml#/paths/~1production-batches~1{batchId}~1fattening'
+  /production-batches/{batchId}/feed-logs:
+    $ref: './openapi-farm-reports-v1.yaml#/paths/~1production-batches~1{batchId}~1feed-logs'
+  /production-batches/{batchId}/weigh-rounds:
+    $ref: './openapi-farm-reports-v1.yaml#/paths/~1production-batches~1{batchId}~1weigh-rounds'
   /stock-items/activate:
     $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1activate'
   /stock-items/{itemKind}/{itemId}/threshold:
@@ -532,6 +536,8 @@ paths:
     $ref: './openapi-operations-v1.json#/paths/~1feed-types'
   /feed-types/{id}:
     $ref: './openapi-operations-v1.json#/paths/~1feed-types~1{id}'
+  /feed-types/{id}/reprice-logs:
+    $ref: './openapi-operations-v1.json#/paths/~1feed-types~1{id}~1reprice-logs'
   /feeding-schedules:
     $ref: './openapi-operations-v1.json#/paths/~1feeding-schedules'
   /feeding-schedules/{id}:

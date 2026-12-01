@@ -188,7 +188,8 @@ public class OperationsRepository {
         insert(Table.FEED_LOG,values("id",id,"farm_id",farm,"barn_id",write.barnId(),"production_batch_id",write.productionBatchId(),
                 "feed_type_id",write.feedTypeId(),"schedule_id",write.scheduleId(),"occurrence_at",write.occurrenceAt(),"fed_at",write.fedAt(),
                 "quantity",write.quantity(),"unit",write.unit(),"unit_price",write.unitPrice(),"quantity_kg",write.quantityKg(),
-                "cost_amount",write.costAmount(),"note",write.note(),"status","ACTIVE","created_by",actor));
+                "cost_amount",write.costAmount(),"note",write.note(),"status","ACTIVE","created_by",actor,
+                "work_task_id",write.workTaskId(),"fed_by",write.fedBy()!=null?write.fedBy():actor));
     }
     public void voidFeedLog(UUID farm,UUID id,UUID actor,String reason) {
         update(Table.FEED_LOG,farm,id,values("status","VOIDED","void_reason",reason,"voided_by",actor,"voided_at",timestamp()));

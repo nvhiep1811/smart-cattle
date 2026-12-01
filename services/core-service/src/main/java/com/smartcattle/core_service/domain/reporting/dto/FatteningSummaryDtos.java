@@ -33,9 +33,23 @@ public final class FatteningSummaryDtos {
             long exited,
             long movedOut,
             long exitedWithoutWeighing,
-            List<MissingWeight> missingWeights) { }
+            List<MissingWeight> missingWeights,
+            List<OpenFeedTask> openFeedTasks) {
+        public FcrBasis(
+                long animals,
+                long joined,
+                long sold,
+                long exited,
+                long movedOut,
+                long exitedWithoutWeighing,
+                List<MissingWeight> missingWeights) {
+            this(animals, joined, sold, exited, movedOut, exitedWithoutWeighing, missingWeights, List.of());
+        }
+    }
 
     public record MissingWeight(UUID cattleId, String side) { }
+
+    public record OpenFeedTask(UUID workTaskId, LocalDateTime scheduledAt, String assigneeName, String state) { }
 
     public record FeedingSection(
             long activeLogCount,

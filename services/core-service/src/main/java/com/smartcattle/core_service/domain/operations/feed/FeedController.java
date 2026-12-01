@@ -15,6 +15,9 @@ public class FeedController {
     public ApiResponse<FeedType> createType(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody TypeRequest r) {return ok(service.createType(farm,key,r));}
     @PatchMapping("/feed-types/{id}")
     public ApiResponse<FeedType> patchType(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody TypePatch r) {return ok(service.patchType(farm,id,key,r));}
+    @PostMapping("/feed-types/{id}/reprice-logs")
+    @RateLimit(limit=15,keyPrefix="feed_reprice_logs:",actorScoped=true)
+    public ApiResponse<RepriceLogsResponse> repriceLogs(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody RepriceLogsRequest r) {return ok(service.repriceLogs(farm,id,key,r));}
     @GetMapping("/feed-types")
     public ApiResponse<PageResponse<FeedType>> types(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {return ok(service.types(farm,page,size));}
     @GetMapping("/feed-types/{id}")

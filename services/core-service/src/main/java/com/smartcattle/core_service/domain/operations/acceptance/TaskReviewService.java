@@ -199,7 +199,7 @@ public class TaskReviewService {
      * draws the store down) and its open bags stay in the barn for the next meal.
      */
     private void settle(UUID farm, UUID task, Spec spec, java.time.LocalDateTime handedInAt, UUID by, UUID owner) {
-        if (spec.taskType().equals("feed")) feedChecks.settle(farm, task, spec, handedInAt);
+        if (spec.taskType().equals("feed")) feedChecks.settle(farm, task, spec, handedInAt, by);
         // A move counts once accepted: a case's cow walked back, else the task's named cows, at the time handed in.
         if (spec.taskType().equals("move") && !caseReturns.accepted(farm, task, handedInAt, by) && spec.toBarnId() != null)
             for (var cow : targets.list(farm, task))

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ApiError } from '@/api/http';
 import type { StockItem } from '@/api/tenant/inventory';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
 import { TextField } from '@/components/ui/TextField';
@@ -12,6 +13,8 @@ import { useSaveFeedType } from '@/hooks/queries/tenant/useFeedTypes';
 const errorText = (error: unknown) => {
   if (!(error instanceof ApiError)) return t`Không lưu được. Kiểm tra kết nối rồi thử lại.`;
   if (error.status === 403) return t`Chỉ chủ trại được sửa danh mục thức ăn.`;
+  if (error.code === 'PRICE_JUMP_UNCONFIRMED')
+    return t`Giá mới lệch hơn 3 lần so với giá đang lưu. Tải lại rồi xác nhận nếu đúng.`;
   if (error.status === 409) return t`Thức ăn đã được ghi cho ăn nên không đổi được đơn vị.`;
   if (error.status === 400) return t`Kiểm tra lại các ô còn thiếu.`;
   return t`Không lưu được. Thử lại sau.`;
@@ -38,16 +41,29 @@ export const FeedTypeDialog: React.FC<{ item?: StockItem; onClose: () => void }>
   const [price, setPrice] = useState(
     item?.referencePrice != null ? String(item.referencePrice) : '',
   );
+  const [confirmJump, setConfirmJump] = useState(false);
 
   const isKg = unit.trim().toLowerCase() === 'kg';
   const kgPerUnit = isKg ? 1 : kg.trim() === '' ? null : number(kg);
+  const oldPrice = item?.referencePrice ?? 0;
+  const typedPrice = price !== '' ? Number(price) : null;
+  const unitUnchanged = item != null && unit.trim() === item.unit;
+  const isPriceJump =
+    unitUnchanged &&
+    oldPrice > 0 &&
+    typedPrice != null &&
+    (typedPrice > oldPrice * 3 || typedPrice * 3 < oldPrice);
   const filled =
     name.trim() !== '' &&
     unit.trim() !== '' &&
     price !== '' &&
-    (kgPerUnit == null || kgPerUnit > 0);
+    (kgPerUnit == null || kgPerUnit > 0) &&
+    (!isPriceJump || confirmJump);
+  const oldPriceText = oldPrice.toLocaleString('vi-VN');
   const canSave = filled && !save.isPending;
   const perKg = kgPerUnit && price !== '' ? Number(price) / kgPerUnit : null;
+  const perKgText = perKg != null ? Math.round(perKg).toLocaleString('vi-VN') : '';
+  const unitName = unit.trim() || t`đơn vị`;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,6 +80,7 @@ export const FeedTypeDialog: React.FC<{ item?: StockItem; onClose: () => void }>
             ? { kgPerUnit }
             : {}),
           ...(Number(price) !== item.referencePrice ? { referencePrice: Number(price) } : {}),
+          ...(isPriceJump && confirmJump ? { confirmPriceJump: true } : {}),
         };
         if (Object.keys(patch).length > 0) await save.mutateAsync({ id: item.itemId, patch });
       } else {
@@ -128,7 +145,7 @@ export const FeedTypeDialog: React.FC<{ item?: StockItem; onClose: () => void }>
         />
         <TextField
           id="feed-kg"
-          label={t`Nặng 1 ${unit.trim() || t`đơn vị`}`}
+          label={t`Nặng 1 ${unitName}`}
           inputMode="decimal"
           disabled={isKg}
           value={isKg ? '1' : kg}
@@ -138,11 +155,14 @@ export const FeedTypeDialog: React.FC<{ item?: StockItem; onClose: () => void }>
         />
         <TextField
           id="feed-price"
-          label={t`Giá 1 ${unit.trim() || t`đơn vị`}`}
+          label={t`Giá 1 ${unitName}`}
           required
           inputMode="numeric"
           value={price}
-          onChange={(e) => setPrice(digits(e.target.value))}
+          onChange={(e) => {
+            setPrice(digits(e.target.value));
+            setConfirmJump(false);
+          }}
           placeholder="0"
           trailing={
             <span className="text-[13px]">
@@ -151,9 +171,18 @@ export const FeedTypeDialog: React.FC<{ item?: StockItem; onClose: () => void }>
           }
           className="sm:col-span-2"
         />
+        {isPriceJump && (
+          <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 sm:col-span-2">
+            <Checkbox
+              checked={confirmJump}
+              onChange={(e) => setConfirmJump(e.target.checked)}
+              label={t`Giá mới chênh quá 3× so với giá cũ (${oldPriceText} đ). Xác nhận đúng giá này.`}
+            />
+          </div>
+        )}
         {perKg != null && !isKg && (
           <p className="m-0 text-[13px] text-ink-muted tabular-nums sm:col-span-2">
-            {t`≈ ${Math.round(perKg).toLocaleString('vi-VN')} đ/kg`}
+            {t`≈ ${perKgText} đ/kg`}
           </p>
         )}
       </div>

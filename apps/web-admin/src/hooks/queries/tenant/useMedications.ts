@@ -46,7 +46,13 @@ export const useSaveMedication = () => {
   const queryClient = useQueryClient();
   const keyFor = useCommandKey();
   return useMutation({
-    mutationFn: ({ id, body }: { id?: string; body: MedicationRequest }) =>
+    mutationFn: ({
+      id,
+      body,
+    }: {
+      id?: string;
+      body: MedicationRequest & { confirmPriceJump?: boolean };
+    }) =>
       id
         ? patchMedication(farmId, id, body, keyFor({ id, body }))
         : createMedication(farmId, body, keyFor({ body })),

@@ -173,7 +173,7 @@ class CancelledFeedReplacementIntegrationTest extends LifecycleTestSupport {
 
     @Test void correctionRetainsHistoricalUnitPriceRatherThanTodaysCatalogPrice() throws Exception {
         Fixture x = fixture(true);
-        change(x.owner(), "/feed-types/" + x.feed(), Map.of("referencePrice", 99), 200);
+        change(x.owner(), "/feed-types/" + x.feed(), Map.of("referencePrice", 99, "confirmPriceJump", true), 200);
         JsonNode corrected = write(x.owner(), route(x), replacement(), 201);
         assertThat(corrected.path("unitPrice").decimalValue()).isEqualByComparingTo("2");
         assertThat(corrected.path("costAmount").decimalValue()).isEqualByComparingTo("120");

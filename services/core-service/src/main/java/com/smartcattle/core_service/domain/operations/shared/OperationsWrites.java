@@ -24,7 +24,15 @@ public final class OperationsWrites {
                                     LocalDate endDate, Frequency frequency, UUID assignedMembershipId) { }
     public record FeedLogWrite(UUID barnId, UUID productionBatchId, UUID feedTypeId, UUID scheduleId,
                                LocalDateTime occurrenceAt, LocalDateTime fedAt, BigDecimal quantity, String unit,
-                               BigDecimal unitPrice, BigDecimal quantityKg, BigDecimal costAmount, String note) { }
+                               BigDecimal unitPrice, BigDecimal quantityKg, BigDecimal costAmount, String note,
+                               UUID workTaskId, UUID fedBy) {
+        public FeedLogWrite(UUID barnId, UUID productionBatchId, UUID feedTypeId, UUID scheduleId,
+                            LocalDateTime occurrenceAt, LocalDateTime fedAt, BigDecimal quantity, String unit,
+                            BigDecimal unitPrice, BigDecimal quantityKg, BigDecimal costAmount, String note) {
+            this(barnId, productionBatchId, feedTypeId, scheduleId, occurrenceAt, fedAt, quantity, unit,
+                    unitPrice, quantityKg, costAmount, note, null, null);
+        }
+    }
     public record CareScheduleWrite(UUID barnId, UUID cattleId, String taskContent, LocalDateTime scheduledAt,
                                     Priority priority, UUID assignedMembershipId) { }
     public record CareRecordWrite(UUID barnId, UUID cattleId, UUID scheduleId, LocalDateTime performedAt,

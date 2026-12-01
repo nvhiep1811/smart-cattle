@@ -47,7 +47,8 @@ const bookErrorText = (error: unknown) => {
 };
 
 const createErrorText = (error: unknown) => {
-  if (!(error instanceof ApiError)) return t`Không tạo được mặt hàng. Kiểm tra kết nối rồi thử lại.`;
+  if (!(error instanceof ApiError))
+    return t`Không tạo được mặt hàng. Kiểm tra kết nối rồi thử lại.`;
   if (error.status === 403) return t`Chỉ chủ trại được thêm mặt hàng mới.`;
   if (error.status === 409)
     return t`Tên mặt hàng đã tồn tại trong danh mục (có thể đang tạm ngừng sử dụng).`;
@@ -79,6 +80,7 @@ export const MovementDialog: React.FC<{
   const saveMed = useSaveMedication();
 
   const [reprice, setReprice] = useState(true);
+  const [confirmPriceJump, setConfirmPriceJump] = useState(false);
   // Partial-failure guards: never create the same catalog item or book the same movement twice on retry.
   const [createdItem, setCreatedItem] = useState<CreatedItemRef | null>(null);
   const [booked, setBooked] = useState(false);
@@ -131,11 +133,7 @@ export const MovementDialog: React.FC<{
           newMedDays.trim() !== '' &&
           newMedUse.trim() !== ''));
 
-  const isBusy =
-    book.isPending || setPrice.isPending || saveFeed.isPending || saveMed.isPending;
-
-  const hasTarget = isCreatingNew ? newItemReady : !!existingItem;
-  const canSave = hasTarget && number(amount) > 0 && at !== '' && !isBusy;
+  const isBusy = book.isPending || setPrice.isPending || saveFeed.isPending || saveMed.isPending;
 
   const newPrice =
     mode === 'in' &&
@@ -145,6 +143,16 @@ export const MovementDialog: React.FC<{
     number(price) !== existingItem.referencePrice
       ? number(price)
       : null;
+  const oldRefPrice = existingItem?.referencePrice ?? 0;
+  const isRepriceJump =
+    newPrice != null &&
+    reprice &&
+    oldRefPrice > 0 &&
+    (newPrice > oldRefPrice * 3 || newPrice * 3 < oldRefPrice);
+  const needsJumpConfirm = isRepriceJump && !confirmPriceJump;
+
+  const hasTarget = isCreatingNew ? newItemReady : !!existingItem;
+  const canSave = hasTarget && number(amount) > 0 && at !== '' && !needsJumpConfirm && !isBusy;
 
   const createError = saveFeed.error ?? saveMed.error;
   const feedPerKg =
@@ -228,6 +236,7 @@ export const MovementDialog: React.FC<{
           kind: existingItem.kind,
           id: existingItem.itemId,
           price: newPrice,
+          ...(isRepriceJump ? { confirmPriceJump: true } : {}),
         });
       }
 
@@ -512,7 +521,10 @@ export const MovementDialog: React.FC<{
             label={t`Đơn giá (đ${priceSuffix})`}
             inputMode="numeric"
             value={price}
-            onChange={(e) => setPriceText(digits(e.target.value))}
+            onChange={(e) => {
+              setPriceText(digits(e.target.value));
+              setConfirmPriceJump(false);
+            }}
             placeholder={existingItem ? String(existingItem.referencePrice) : '0'}
           />
         ) : (
@@ -529,9 +541,21 @@ export const MovementDialog: React.FC<{
           <Checkbox
             className="sm:col-span-2"
             checked={reprice}
-            onChange={(e) => setReprice(e.target.checked)}
+            onChange={(e) => {
+              setReprice(e.target.checked);
+              setConfirmPriceJump(false);
+            }}
             label={t`Tính chi phí từ nay theo giá này (đang tính ${existingRefPrice} đ/${existingUnit})`}
           />
+        )}
+        {isRepriceJump && (
+          <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 sm:col-span-2">
+            <Checkbox
+              checked={confirmPriceJump}
+              onChange={(e) => setConfirmPriceJump(e.target.checked)}
+              label={t`Giá mới chênh quá 3× so với giá cũ (${existingRefPrice} đ/${existingUnit}). Xác nhận đúng giá này.`}
+            />
+          </div>
         )}
 
         <TextField
