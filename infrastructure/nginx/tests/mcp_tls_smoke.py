@@ -21,6 +21,7 @@ class McpTlsGateway(GatewaySmoke):
     extra_ports = (443,)
     temporary = None
     staging_host = None
+    production_host = None
 
     @classmethod
     def setUpClass(cls):
@@ -61,6 +62,12 @@ class McpTlsGateway(GatewaySmoke):
                     (certificate, "/run/mcp-staging/upstream-ca.pem"),
                     (ROOT / "infrastructure/nginx/mcp-staging.conf.template",
                      "/etc/nginx/templates/smartcattle-mcp-staging.conf.template"),
+                )
+            elif cls.production_host:
+                cls.gateway_mounts = (
+                    (certificate, "/run/gateway-certs/fullchain.pem"), (key, "/run/gateway-certs/privkey.pem"),
+                    (certificate, "/run/mcp-production/upstream-ca.pem"),
+                    (ROOT / "infrastructure/nginx/mcp-production.conf", "/etc/nginx/mcp-enabled/server.conf"),
                 )
             super().setUpClass()
             started = True
@@ -155,6 +162,32 @@ class StagingMcpTlsGateway(unittest.TestCase):
                 self.assertEqual(headers.get("Cache-Control"), "no-store")
         for path in ("/api/v1/approvals/mcp/example", "/api/v1/farms/sample/ai-settings", "/api/v1/admin/users"):
             self.assertEqual(Fixture.request_tls(path, Host=Fixture.staging_host)[0], 404)
+        self.assertEqual(Fixture.request_tls("/api/v1/mcp", Host="other.example.test")[0], 426)
+
+
+class ProductionMcpTlsGateway(unittest.TestCase):
+    def test_production_route_uses_production_gateway_conf_and_verified_core_tls(self):
+        class Fixture(McpTlsGateway):
+            config = ROOT / "infrastructure/nginx/nginx.prod.conf"
+            production_host = "mcp.smartcattle.id.vn"
+
+        Fixture.setUpClass()
+        self.addCleanup(Fixture.tearDownClass)
+        for path, upstream in (
+            ("/.well-known/oauth-authorization-server/api/v1", "/api/v1/.well-known/oauth-authorization-server"),
+            ("/.well-known/oauth-protected-resource/api/v1/mcp", "/api/v1/.well-known/oauth-protected-resource"),
+            ("/api/v1/mcp", "/api/v1/mcp"),
+            ("/api/v1/mcp/consent", "/api/v1/mcp/consent"),
+            ("/api/v1/approvals/mcp/example", "/api/v1/approvals/mcp/example"),
+            ("/api/v1/approvals/login", "/api/v1/approvals/login"),
+        ):
+            with self.subTest(path=path):
+                status, headers, body = Fixture.request_tls(path, Host=Fixture.production_host)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body)["uri"], upstream)
+                self.assertEqual(headers.get("Cache-Control"), "no-store")
+        for path in ("/api/v1/farms/sample/ai-settings", "/api/v1/admin/users"):
+            self.assertEqual(Fixture.request_tls(path, Host=Fixture.production_host)[0], 404)
         self.assertEqual(Fixture.request_tls("/api/v1/mcp", Host="other.example.test")[0], 426)
 
 
