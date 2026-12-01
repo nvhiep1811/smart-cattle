@@ -92,7 +92,10 @@ export const ApprovalCenterPage: React.FC = () => {
   const catalog = useTaskTypes();
   const submitted = useReviews('SUBMITTED', owner);
   const returned = useReviews('RETURNED', owner);
-  const accepted = useReviews('ACCEPTED', owner && tab === 'ACCEPTED');
+  // A decided task opened from a link (a feed log's "Xem ảnh & việc") may be older than the latest 50: it is asked
+  // for by id, once — picking other rows afterwards does not refetch.
+  const [linkedId] = useState(() => (params.get('tab') === 'accepted' ? params.get('id') : null));
+  const accepted = useReviews('ACCEPTED', owner && tab === 'ACCEPTED', linkedId);
   const requests = useFieldRequests(owner);
   const current =
     tab === 'SUBMITTED'

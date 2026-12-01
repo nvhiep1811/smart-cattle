@@ -454,8 +454,8 @@ class FeedCheckIntegrationTest {
         String task = assign(a, mai, lot.id(), "06:00");
         start(a, task);
         LocalDateTime now = clock.now();
-        jdbc.update("update work_tasks set scheduled_at=?, planned_starts_at=?, due_at=? where id=?",
-                now.minusHours(6), now.minusHours(6), now.minusHours(3), UUID.fromString(task));
+        jdbc.update("update work_tasks set scheduled_at=?, planned_starts_at=?, planned_ends_at=?, due_at=? where id=?",
+                now.minusHours(6), now.minusHours(6), now.minusHours(5), now.minusHours(3), UUID.fromString(task));
         // Past its due time and not handed in: the scan charges Trễ.
         points.chargeLate(clock.now(), 1000);
         assertThat(jdbc.queryForObject("select count(*) from worker_points where work_task_id=? and kind='LATE_NORMAL'",
@@ -488,6 +488,26 @@ class FeedCheckIntegrationTest {
         assertThat(timing).isPresent();
         assertThat(timing.get().path("result").asText()).isEqualTo("WARN");
         assertThat(timing.get().path("detail").asText()).contains("Làm lúc").contains("bữa 06:00").contains("trễ 2 ngày");
+    }
+
+    @Test
+    void anAcceptedTaskOpenedFromALinkComesFirstInTheDecidedList() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        var lot = lotFedFromPlan(a, 5);
+        String first = assign(a, mai, lot.id(), "06:00");
+        start(a, first);
+        feed(mai, first, "EMPTY", 5, 0x336633, 0x88aa44);
+        call(write(post("/work-tasks/" + first + "/hand-in"), mai), null, 200);
+        String second = assign(a, mai, lot.id(), "16:00");
+        start(a, second);
+        feed(mai, second, "EMPTY", 5, 0x446644, 0x99bb55);
+        call(write(post("/work-tasks/" + second + "/hand-in"), mai), null, 200);
+        // Latest decision first, unless a task is asked for by id (a feed log's "Xem ảnh & việc").
+        assertThat(call(as(get("/work-task-reviews?state=ACCEPTED"), a), null, 200).get(0).path("workTaskId").asText())
+                .isEqualTo(second);
+        assertThat(call(as(get("/work-task-reviews?state=ACCEPTED&include=" + first), a), null, 200).get(0)
+                .path("workTaskId").asText()).isEqualTo(first);
     }
 
     LocalDateTime local(Instant at) {

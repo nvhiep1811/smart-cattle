@@ -721,6 +721,7 @@ paths:
       summary: Owner's review queue, the longest waiting first (at most 50)
       parameters:
         - {name: state, in: query, schema: {type: array, items: {type: string, enum: [SUBMITTED, RETURNED, ACCEPTED]}, default: [SUBMITTED]}, style: form, explode: false}
+        - {name: include, in: query, required: false, description: 'A task opened from a link: listed first when it is in these states, so the 50-row list never cuts it off.', schema: {type: string, format: uuid}}
       responses:
         '200':
           description: Tasks in those review states with their spec and review history

@@ -360,11 +360,18 @@ public class AcceptanceRepository {
 
     /** The review queue: tasks in these review states (at most 50). */
     public List<ReviewItem> queue(UUID farm, List<String> states) {
+        return queue(farm, states, null);
+    }
+
+    /** As queue, {@code include} first when it is in these states (a task opened from a link is never cut off). */
+    public List<ReviewItem> queue(UUID farm, List<String> states, UUID include) {
         // Waiting work: the longest waiting first; decided work: the latest decision first.
-        String order = states.contains("ACCEPTED") ? "s.updated_at DESC, t.id" : "COALESCE(s.handed_in_at, t.scheduled_at), t.id";
+        String order = (include == null ? "" : "(s.work_task_id = ?) DESC, ")
+                + (states.contains("ACCEPTED") ? "s.updated_at DESC, t.id" : "COALESCE(s.handed_in_at, t.scheduled_at), t.id");
         String marks = String.join(",", states.stream().map(s -> "?").toList());
         var args = new java.util.ArrayList<Object>(List.of(farm));
         args.addAll(states);
+        if (include != null) args.add(include);
         List<ReviewItem> rows = jdbc.query("""
                 SELECT s.*, t.title, t.assigned_membership_id, t.scheduled_at, t.due_at, t.started_at, t.status,
                        COALESCE(NULLIF(m.farm_display_name,''), NULLIF(u.display_name,''), u.username) AS assignee_name

@@ -468,6 +468,8 @@ paths:
     $ref: './openapi-farm-reports-v1.yaml#/paths/~1production-batches~1{batchId}~1feed-logs'
   /production-batches/{batchId}/weigh-rounds:
     $ref: './openapi-farm-reports-v1.yaml#/paths/~1production-batches~1{batchId}~1weigh-rounds'
+  /production-batches/{batchId}/fcr-closes:
+    $ref: './openapi-farm-reports-v1.yaml#/paths/~1production-batches~1{batchId}~1fcr-closes'
   /stock-items/activate:
     $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1activate'
   /stock-items/{itemKind}/{itemId}/threshold:

@@ -4441,6 +4441,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/production-batches/{batchId}/fcr-closes': {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner closes a lot's FCR period, keeping its numbers
+     * @description Farm owner only, idempotent by Idempotency-Key, actor-scoped @RateLimit. The period's FCR must be computable (no reason left), else 409. Stores FCR, feed kg, gain kg and feed cost as they stand; closing the same window again supersedes the earlier close. Closing never blocks later writes: GET …/fattening lists them as lateChanges.
+     */
+    post: operations['closeBatchFcrPeriod'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/stock-items/activate': {
     parameters: {
       query?: never;
@@ -12464,6 +12488,39 @@ export interface components {
       }[];
       openFeedTasks?: components['schemas']['OpenFeedTask'][];
     };
+    FcrClose: {
+      /** Format: uuid */
+      id: string;
+      /** @description Local business datetime without offset. */
+      from: string;
+      /** @description Local business datetime without offset (exclusive). */
+      to: string;
+      fcr: number;
+      totalFeedKg: number;
+      totalGainKg: number;
+      feedCost: number;
+      note?: string | null;
+      /** Format: date-time */
+      closedAt: string;
+      closedByName?: string | null;
+    };
+    FcrLateChange: {
+      /** @enum {string} */
+      kind: 'ADDED' | 'REPRICED' | 'VOIDED';
+      /** Format: uuid */
+      feedLogId: string;
+      /** @description Local business datetime of the feeding. */
+      fedAt: string;
+      quantityKg?: number | null;
+      costAmount?: number | null;
+      /**
+       * Format: date-time
+       * @description When it was booked or cancelled.
+       */
+      at: string;
+      byName?: string | null;
+      reason?: string | null;
+    };
     FatteningSummary: {
       /** Format: uuid */
       farmId: string;
@@ -12481,6 +12538,20 @@ export interface components {
       health: components['schemas']['FatteningHealthSection'];
       financial: components['schemas']['FatteningFinancialSection'];
       fcrBasis: components['schemas']['FatteningFcrBasis'];
+      /** @description The owner's active close of exactly this period (POST …/fcr-closes); null when not closed. */
+      closed?: components['schemas']['FcrClose'] | null;
+      /** @description Feed logs of the period booked (ADDED, REPRICED) or cancelled (VOIDED) after the close, oldest first (at most 50). */
+      lateChanges?: components['schemas']['FcrLateChange'][];
+    };
+    /** @description The FCR period's active task feedings against their meals: on time within onTimeMinutes either way; sentLater counts hand-ins received more than sentLaterMinutes after the feeding (no signal). */
+    LotFeedPunctuality: {
+      onTimeMinutes: number;
+      sentLaterMinutes: number;
+      meals: number;
+      onTime: number;
+      late: number;
+      early: number;
+      sentLater: number;
     };
     LotFeedLogItem: {
       /** Format: uuid */
@@ -12578,6 +12649,7 @@ export interface components {
        * @description Resolved exclusive FCR period end.
        */
       fcrTo: string;
+      punctuality?: components['schemas']['LotFeedPunctuality'];
       items: components['schemas']['LotFeedLogItem'][];
       totals: components['schemas']['LotFeedTypeTotal'][];
     };
@@ -12589,6 +12661,13 @@ export interface components {
       presentCount: number;
       /** @description The lot's intake day (its first weigh-in). */
       intakeDay: boolean;
+    };
+    FcrCloseRequest: {
+      /** @description Local business datetime (inclusive). */
+      from: string;
+      /** @description Local business datetime (exclusive) */
+      to: string;
+      note?: string | null;
     };
     /** @enum {string} */
     StockItemKind: 'FEED' | 'MEDICATION';
@@ -24081,6 +24160,69 @@ export interface operations {
             data: null;
           };
         };
+      };
+    };
+  };
+  closeBatchFcrPeriod: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': string;
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FcrCloseRequest'];
+      };
+    };
+    responses: {
+      /** @description The close. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: true;
+            code: string;
+            message: string;
+            data: components['schemas']['FcrClose'];
+          };
+        };
+      };
+      /** @description Invalid period */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Lot not found in this farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The period's FCR cannot be computed yet */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

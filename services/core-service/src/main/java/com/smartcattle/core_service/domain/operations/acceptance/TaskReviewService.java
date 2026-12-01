@@ -207,9 +207,15 @@ public class TaskReviewService {
     /** Owner: the queue of one or more review states, the longest waiting first. */
     @Transactional(readOnly = true)
     public List<ReviewItem> queue(UUID farm, List<String> states) {
+        return queue(farm, states, null);
+    }
+
+    /** As queue; {@code include} (a task opened from a link) comes first when it is in these states, so never cut off. */
+    @Transactional(readOnly = true)
+    public List<ReviewItem> queue(UUID farm, List<String> states, UUID include) {
         guard.authorize(farm, true);
         if (states.isEmpty() || !STATES.containsAll(states)) throw new AppException(ErrorCode.INVALID_INPUT, "Unknown review state");
-        return repo.queue(farm, states);
+        return repo.queue(farm, states, include);
     }
 
     /** Required items still missing among those the assignee can turn in (typed values and bound photos). */

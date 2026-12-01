@@ -140,6 +140,7 @@ public class AcceptanceController {
     public ApiResponse<Spec> recordTarget(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@PathVariable UUID cattleId,
             @RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody TargetRecord r) {return ok(targets.record(farm,key,id,cattleId,r));}
     @GetMapping("/work-task-reviews")
-    public ApiResponse<List<ReviewItem>> queue(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestParam(defaultValue="SUBMITTED") List<String> state) {return ok(reviews.queue(farm,state));}
+    public ApiResponse<List<ReviewItem>> queue(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestParam(defaultValue="SUBMITTED") List<String> state,
+            @RequestParam(required=false) UUID include) {return ok(reviews.queue(farm,state,include));}
     private static <T> ApiResponse<T> ok(T data) {return ApiResponse.success("SUCCESS","Operation completed successfully",data);}
 }
