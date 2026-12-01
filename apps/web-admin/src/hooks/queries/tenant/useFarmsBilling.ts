@@ -74,7 +74,7 @@ export const useFarmsBilling = (farmIds: string[]) =>
   });
 
 export const useServicePlans = () =>
-  useQuery({ queryKey: billingKeys.plans, queryFn: listServicePlans, staleTime: 10 * 60_000 });
+  useQuery({ queryKey: billingKeys.plans, queryFn: listServicePlans, staleTime: STALE_MS });
 
 /** The account's farm cap and unused Free allocation; null when the server does not offer it yet. */
 export const useAccountOnboarding = () =>
@@ -84,13 +84,14 @@ export const useAccountOnboarding = () =>
     staleTime: STALE_MS,
   });
 
-/** After a payment, a cancellation or a new farm: re-read billing and the sidebar's upgrade card. */
+/** After a payment, a cancellation, a conflict or a new farm: re-read billing, catalog versions and the sidebar's upgrade card. */
 export const useRefreshBilling = () => {
   const client = useQueryClient();
   return useCallback(
     (farmId?: string) =>
       Promise.all([
         client.invalidateQueries({ queryKey: farmId ? billingKeys.farm(farmId) : billingKeys.all }),
+        client.invalidateQueries({ queryKey: billingKeys.plans }),
         client.invalidateQueries({ queryKey: ['billing', 'checkout'] }),
         client.invalidateQueries({ queryKey: ['billing', 'order'] }),
         client.invalidateQueries({ queryKey: billingKeys.account }),

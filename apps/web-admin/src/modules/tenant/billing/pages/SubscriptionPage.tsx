@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CreditCard, Plus } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import { newIdempotencyKey } from '@/api/http';
+import { ApiError, newIdempotencyKey } from '@/api/http';
 import type { Farm, NewFarm } from '@/api/tenant/farms';
 import {
   prepareSubscriptionOrder,
@@ -101,7 +101,9 @@ export const SubscriptionPage: React.FC = () => {
   }, []);
 
   // Returning from PayOS returnUrl/cancelUrl: re-read server billing state instead of trusting redirect query params.
-  const hasProviderReturn = Boolean(params.get('orderCode') || params.get('status') || params.get('cancel'));
+  const hasProviderReturn = Boolean(
+    params.get('orderCode') || params.get('status') || params.get('cancel'),
+  );
   useEffect(() => {
     if (!hasProviderReturn) return;
     void refresh();
@@ -196,6 +198,12 @@ export const SubscriptionPage: React.FC = () => {
       );
     },
     onSuccess: (order) => setOpen({ kind: 'checkout', farmId: order.farmId, order }),
+    onError: (err, r) => {
+      if (err instanceof ApiError && err.status === 409) {
+        renewKeys.current.clear();
+        void refresh(r.farm.id);
+      }
+    },
   });
 
   const stopRenewal = async (r: Row) => {

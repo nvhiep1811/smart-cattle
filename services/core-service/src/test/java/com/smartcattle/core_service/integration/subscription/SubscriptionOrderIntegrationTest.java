@@ -205,23 +205,32 @@ class SubscriptionOrderIntegrationTest {
     @Test void rejectsChangedPayloadAndSecondUnresolvedOrder() throws Exception {
         Actor a = actor(); UUID p = plan(); UUID other = plan(); String key = UUID.randomUUID().toString();
         prepare(a, key, p, "PURCHASE");
-        for (String nextKey : new String[]{key, UUID.randomUUID().toString()}) {
-            mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", nextKey)
-                    .contentType("application/json").content(body(other, 0, "PURCHASE"))).andExpect(status().isConflict());
-        }
+        JsonNode sameKeyConflict = json.readTree(mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", key)
+                .contentType("application/json").content(body(other, 0, "PURCHASE"))).andExpect(status().isConflict())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(sameKeyConflict.path("code").asText()).isEqualTo("CONFLICT");
+        JsonNode secondOrderConflict = json.readTree(mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType("application/json").content(body(other, 0, "PURCHASE"))).andExpect(status().isConflict())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(secondOrderConflict.path("code").asText()).isEqualTo("SUBSCRIPTION_ORDER_ALREADY_OPEN");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_orders WHERE farm_id=?", Integer.class, a.farm())).isEqualTo(1);
     }
 
     @Test void rejectsStaleDisabledFreeAndInvalidRequests() throws Exception {
         Actor a = actor(); UUID p = plan();
-        mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "stale")
-                .contentType("application/json").content(body(p, 1, "PURCHASE"))).andExpect(status().isConflict());
+        JsonNode stale = json.readTree(mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "stale")
+                .contentType("application/json").content(body(p, 1, "PURCHASE"))).andExpect(status().isConflict())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(stale.path("code").asText()).isEqualTo("SERVICE_PLAN_VERSION_MISMATCH");
         jdbc.update("UPDATE service_plans SET status='DISABLED' WHERE id=?", p);
-        mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "disabled")
-                .contentType("application/json").content(body(p, 0, "PURCHASE"))).andExpect(status().isConflict());
-        mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "free")
+        JsonNode disabled = json.readTree(mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "disabled")
+                .contentType("application/json").content(body(p, 0, "PURCHASE"))).andExpect(status().isConflict())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(disabled.path("code").asText()).isEqualTo("SERVICE_PLAN_NOT_PURCHASABLE");
+        JsonNode free = json.readTree(mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "free")
                 .contentType("application/json").content(body(UUID.fromString("00000000-0000-0000-0000-000000000001"), 0, "PURCHASE")))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString());
+        assertThat(free.path("code").asText()).isEqualTo("SERVICE_PLAN_NOT_PURCHASABLE");
         mvc.perform(post(a.route()).header("Authorization", a.token()).contentType("application/json")
                 .content(body(p, 0, "PURCHASE"))).andExpect(status().isBadRequest());
         mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "invalid")
@@ -246,8 +255,10 @@ class SubscriptionOrderIntegrationTest {
     @Test void renewalAndChangeBindExistingExpiry() throws Exception {
         Actor a = actor(); UUID p = plan(); UUID other = plan();
         jdbc.update("UPDATE farm_subscriptions SET service_plan_id=?,expires_at='2090-01-01Z' WHERE farm_id=?", p, a.farm());
-        mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "wrong-operation")
-                .contentType("application/json").content(body(other, 0, "PURCHASE"))).andExpect(status().isConflict());
+        JsonNode wrongOp = json.readTree(mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "wrong-operation")
+                .contentType("application/json").content(body(other, 0, "PURCHASE"))).andExpect(status().isConflict())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(wrongOp.path("code").asText()).isEqualTo("SUBSCRIPTION_STATE_CHANGED");
         JsonNode renewal = prepare(a, "renewal", p, "RENEW");
         assertThat(renewal.path("basisExpiresAt").asText()).isEqualTo("2090-01-01T00:00:00Z");
         jdbc.update("UPDATE subscription_orders SET created_at='2020-01-01Z',expires_at='2020-01-02Z' WHERE farm_id=?", a.farm());

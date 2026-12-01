@@ -72,7 +72,7 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Active farm owner access required}
         '404': {description: Service plan not found}
-        '409': {description: 'Stale or unavailable offer, operation mismatch, conflicting key, unresolved order or purchased change awaiting activation'}
+        '409': {description: 'Conflict: SUBSCRIPTION_ORDER_ALREADY_OPEN (unresolved order), SERVICE_PLAN_VERSION_MISMATCH (stale plan version), SERVICE_PLAN_NOT_PURCHASABLE (disabled/unconfigured offer), SUBSCRIPTION_STATE_CHANGED (operation/subscription mismatch or scheduled change), or CONFLICT (idempotency key payload mismatch)'}
   /farms/{farmId}/subscription/orders/{orderId}:
     parameters:
       - $ref: '#/components/parameters/Farm'

@@ -243,6 +243,9 @@ export const planChoice = (
     return { kind: 'free', label: t`Dừng gia hạn cuối kỳ` };
   }
   if (!p.purchasable) return { kind: 'none', label: t`Chưa mở bán` };
+  if (b?.openOrders.some(isOpenOrder)) {
+    return { kind: 'none', label: t`Đang có đơn chờ thanh toán` };
+  }
   if (isCurrent) return { kind: 'order', operation: 'RENEW', label: t`Gia hạn ${name}` };
   if (!isPaid(current) || pending)
     return { kind: 'order', operation: 'PURCHASE', label: t`Chọn ${name}` };
