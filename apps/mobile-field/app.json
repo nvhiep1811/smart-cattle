@@ -9,6 +9,7 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "vn.id.smartcattle.mobilefield",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/smartcattle-adaptive-foreground.png",
         "backgroundColor": "#f7f7f4"
