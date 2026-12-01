@@ -30,6 +30,7 @@ import type {
   WorkerProfileInput,
 } from '@/api/tenant/workers';
 import { useBarnOverview } from '@/hooks/queries/tenant/useBarns';
+import { vnMobile, vnPhone } from '@/utils/phone';
 import {
   useCreateWorker,
   useIssueActivationCode,
@@ -58,9 +59,13 @@ type Form = {
 
 type Errors = Partial<Record<keyof Form | 'form', string>>;
 
-const PHONE = /^\+?\d{9,15}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const digits = (phone: string) => phone.replace(/[\s.()-]/g, '');
+/** Youngest a field worker may be on their first day (Bộ luật Lao động 2019), as the server checks. */
+const MIN_WORKING_AGE = 15;
+
+/** The date `years` before an ISO date (yyyy-mm-dd), for the working-age check. */
+const yearsBefore = (iso: string, years: number) =>
+  `${String(Number(iso.slice(0, 4)) - years).padStart(4, '0')}${iso.slice(4)}`;
 
 const formOf = (w: Worker | null): Form => ({
   // Editing: the farm's own name for the worker (the account's name is the worker's to change).
@@ -81,14 +86,20 @@ const formOf = (w: Worker | null): Form => ({
 const validate = (f: Form, creating: boolean): Errors => {
   const e: Errors = {};
   if (!f.name.trim()) e.name = t`Nhập họ và tên`;
-  if (!PHONE.test(digits(f.phone))) e.phone = t`Số điện thoại 9–15 chữ số`;
+  if (!vnMobile(f.phone)) e.phone = t`Số di động 10 số, đầu 03, 05, 07, 08 hoặc 09`;
   if (creating && f.email.trim() && !EMAIL.test(f.email.trim())) e.email = t`Email chưa đúng`;
-  if (f.birthDate && f.birthDate >= todayIso()) e.birthDate = t`Ngày sinh phải trước hôm nay`;
+  if (f.birthDate) {
+    // At least 15 on the first day of work (else today), born after 1900 — as the server checks.
+    const on = f.startDate || todayIso();
+    if (f.birthDate < '1900-01-01') e.birthDate = t`Ngày sinh chưa đúng`;
+    else if (f.birthDate > yearsBefore(on, MIN_WORKING_AGE))
+      e.birthDate = t`Phải đủ 15 tuổi khi vào làm`;
+  }
   if (!f.startDate) e.startDate = t`Chọn ngày vào làm`;
   if (f.employmentType !== 'PERMANENT' && !f.endDate) e.endDate = t`Chọn ngày kết thúc`;
   if (f.endDate && f.startDate && f.endDate < f.startDate) e.endDate = t`Sau ngày vào làm`;
-  if (f.emergencyPhone.trim() && !PHONE.test(digits(f.emergencyPhone)))
-    e.emergencyPhone = t`Số điện thoại 9–15 chữ số`;
+  if (f.emergencyPhone.trim() && !vnPhone(f.emergencyPhone))
+    e.emergencyPhone = t`Số di động 10 số hoặc máy bàn 11 số`;
   // A relative is someone to call: a phone without a name, or a name without a phone, is half a contact.
   if (f.emergencyPhone.trim() && !f.emergencyName.trim())
     e.emergencyName = t`Nhập họ và tên người thân`;
@@ -152,7 +163,7 @@ const focusField = (key: keyof Form) => {
 
 /** The profile keys of the PATCH (the account's name is not one of them: see farmDisplayName). */
 const profileOf = (f: Form): Omit<WorkerProfileInput, 'displayName'> => ({
-  phone: digits(f.phone),
+  phone: vnMobile(f.phone) ?? f.phone.trim(),
   gender: f.gender ?? undefined,
   birthDate: f.birthDate || undefined,
   employmentType: f.employmentType,
@@ -161,7 +172,9 @@ const profileOf = (f: Form): Omit<WorkerProfileInput, 'displayName'> => ({
   barnIds: f.barnIds,
   emergencyName: f.emergencyName.trim() || undefined,
   emergencyRelation: f.emergencyRelation.trim() || undefined,
-  emergencyPhone: f.emergencyPhone.trim() ? digits(f.emergencyPhone) : undefined,
+  emergencyPhone: f.emergencyPhone.trim()
+    ? (vnPhone(f.emergencyPhone) ?? f.emergencyPhone.trim())
+    : undefined,
 });
 
 /** A server field name ("phone", "profile.birthDate") to the form's field. */
@@ -183,14 +196,18 @@ const SERVER_FIELD: Record<string, keyof Form> = {
 /** What the server said about one field, in the form's words. */
 const serverFieldMessage = (key: keyof Form): string =>
   key === 'birthDate'
-    ? t`Ngày sinh phải trước hôm nay`
-    : key === 'phone' || key === 'emergencyPhone'
-      ? t`Số điện thoại 9–15 chữ số`
-      : key === 'endDate'
-        ? t`Sau ngày vào làm`
-        : key === 'barnIds'
-          ? t`Có chuồng không còn trong trại, chọn lại`
-          : t`Giá trị chưa đúng`;
+    ? t`Phải đủ 15 tuổi khi vào làm`
+    : key === 'phone'
+      ? t`Số di động 10 số, đầu 03, 05, 07, 08 hoặc 09`
+      : key === 'emergencyPhone'
+        ? t`Số di động 10 số hoặc máy bàn 11 số`
+        : key === 'emergencyName'
+          ? t`Nhập họ và tên người thân`
+          : key === 'endDate'
+            ? t`Sau ngày vào làm`
+            : key === 'barnIds'
+              ? t`Có chuồng không còn trong trại, chọn lại`
+              : t`Giá trị chưa đúng`;
 
 /** A 400 points at its fields: Bean Validation names them in data, the service in its message. */
 const badRequestErrors = (error: ApiError): Errors => {
@@ -203,7 +220,10 @@ const badRequestErrors = (error: ApiError): Errors => {
     }
   }
   const said = error.serverMessage ?? '';
-  if (/phone/i.test(said) && !out.phone) out.phone = serverFieldMessage('phone');
+  // The service names the field in its message ("Invalid emergencyPhone number", "emergencyName is required…").
+  if (/emergencyName/i.test(said)) out.emergencyName = serverFieldMessage('emergencyName');
+  else if (/emergencyPhone/i.test(said)) out.emergencyPhone = serverFieldMessage('emergencyPhone');
+  else if (/phone/i.test(said) && !out.phone) out.phone = serverFieldMessage('phone');
   if (/endDate/i.test(said)) out.endDate = serverFieldMessage('endDate');
   if (/barn/i.test(said)) out.barnIds = serverFieldMessage('barnIds');
   if (/birth/i.test(said)) out.birthDate = serverFieldMessage('birthDate');
@@ -732,7 +752,8 @@ export const WorkerFormDialog: React.FC<{
                 icon={Cake}
                 type="date"
                 value={form.birthDate}
-                max={todayIso()}
+                min="1900-01-01"
+                max={yearsBefore(form.startDate || todayIso(), MIN_WORKING_AGE)}
                 invalid={!!errors.birthDate}
                 onChange={(e) => set('birthDate', e.target.value)}
               />

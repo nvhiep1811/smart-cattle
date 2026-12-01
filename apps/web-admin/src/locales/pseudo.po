@@ -8,7 +8,7 @@ msgstr ""
 "Language: pseudo\n"
 
 #. placeholder {0}: attention.size
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:212
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:213
 msgid " · {0} cần xử lý"
 msgstr ""
 
@@ -255,7 +255,7 @@ msgid "· đo"
 msgstr ""
 
 #: src/modules/tenant/staff/components/StaffDialogs.tsx:216
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:420
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:440
 msgid "· dùng được trong 24 giờ"
 msgstr ""
 
@@ -1606,7 +1606,7 @@ msgstr ""
 msgid "{withdrawalDays} ngày"
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:211
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:212
 msgid "{working} đang làm việc"
 msgstr ""
 
@@ -1827,7 +1827,7 @@ msgstr ""
 msgid "Ẩn gợi ý nâng cấp"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:425
+#: src/modules/auth/components/RegisterFarmForm.tsx:427
 #: src/modules/auth/pages/ResetPasswordPage.tsx:164
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:304
 #: src/modules/platform/auth/components/AdminLoginForm.tsx:124
@@ -2288,7 +2288,7 @@ msgstr ""
 msgid "Bạn xem quá nhiều lô trong một phút. Đợi một lát rồi chọn lại lô."
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:273
+#: src/modules/auth/components/RegisterFarmForm.tsx:275
 #: src/modules/tenant/billing/components/AddFarmDialog.tsx:147
 msgid "Bang / tỉnh, thành phố"
 msgstr ""
@@ -2812,7 +2812,7 @@ msgstr ""
 msgid "Cả lô theo một phương pháp 40 ngày, từng việc từng giờ."
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:677
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:697
 msgid "Cá nhân"
 msgstr ""
 
@@ -2844,7 +2844,7 @@ msgstr ""
 
 #: src/modules/tenant/assistant/components/ProposalCard.tsx:160
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:849
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:307
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:327
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:2028
 msgid "Các bước"
 msgstr ""
@@ -2918,7 +2918,7 @@ msgstr ""
 msgid "Cách dùng"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:372
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:392
 msgid "Cách kích hoạt"
 msgstr ""
 
@@ -3378,7 +3378,7 @@ msgstr ""
 msgid "Chỉ chủ trại duyệt kết quả"
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:132
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:133
 msgid "Chỉ chủ trại quản lý nhân viên"
 msgstr ""
 
@@ -3456,7 +3456,7 @@ msgstr ""
 msgid "Chi tiết lần cho ăn"
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:324
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:325
 msgid "Chi tiết nhân viên"
 msgstr ""
 
@@ -3506,14 +3506,14 @@ msgstr ""
 msgid "Chính"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:467
+#: src/modules/auth/components/RegisterFarmForm.tsx:469
 #: src/modules/auth/pages/LegalPage.tsx:40
 #: src/modules/marketing/pages/LandingPage.tsx:1107
 #: src/routes/documentTitle.ts:23
 msgid "Chính sách bảo mật"
 msgstr ""
 
-#: src/modules/tenant/staff/staffLabels.ts:80
+#: src/modules/tenant/staff/staffLabels.ts:81
 msgid "Chính thức"
 msgstr ""
 
@@ -3630,7 +3630,7 @@ msgstr ""
 
 #: src/modules/platform/users/labels.ts:12
 #: src/modules/tenant/billing/billingModel.ts:161
-#: src/modules/tenant/staff/staffLabels.ts:40
+#: src/modules/tenant/staff/staffLabels.ts:41
 msgid "Chờ kích hoạt"
 msgstr ""
 
@@ -3789,7 +3789,7 @@ msgstr ""
 msgid "Chọn một người dùng"
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:338
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:339
 msgid "Chọn một nhân viên"
 msgstr ""
 
@@ -3818,7 +3818,7 @@ msgstr ""
 msgid "Chọn một yêu cầu để xem"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:88
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:99
 msgid "Chọn ngày kết thúc"
 msgstr ""
 
@@ -3831,7 +3831,7 @@ msgstr ""
 msgid "Chọn ngày và giờ cụ thể"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:87
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:98
 msgid "Chọn ngày vào làm"
 msgstr ""
 
@@ -3897,7 +3897,7 @@ msgstr ""
 msgid "Chọn phương pháp ở bên phải"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:262
+#: src/modules/auth/components/RegisterFarmForm.tsx:264
 msgid "Chọn quốc gia"
 msgstr ""
 
@@ -3918,7 +3918,7 @@ msgstr ""
 msgid "Chọn thuốc trong kho"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:281
+#: src/modules/auth/components/RegisterFarmForm.tsx:283
 #: src/modules/tenant/billing/components/AddFarmDialog.tsx:83
 #: src/modules/tenant/billing/components/AddFarmDialog.tsx:155
 msgid "Chọn tỉnh / thành phố"
@@ -4038,7 +4038,7 @@ msgstr ""
 msgid "Chưa ai làm ở hai trại trở lên"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:822
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:843
 msgid "Chưa ai phụ trách chuồng này"
 msgstr ""
 
@@ -4195,7 +4195,7 @@ msgstr ""
 msgid "Chưa có đơn đã đóng"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:366
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:386
 msgid "Chưa có email"
 msgstr ""
 
@@ -4323,7 +4323,7 @@ msgstr ""
 msgid "Chưa có mũi nào"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:853
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:874
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:261
 msgid "Chưa có người"
 msgstr ""
@@ -4336,7 +4336,7 @@ msgstr ""
 msgid "Chưa có người phụ trách"
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:198
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:199
 msgid "Chưa có nhân viên"
 msgstr ""
 
@@ -4859,7 +4859,7 @@ msgstr ""
 msgid "Chuẩn hóa từng cá thể."
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:175
+#: src/modules/auth/components/RegisterFarmForm.tsx:177
 msgid "Chúng tôi đã gửi liên kết xác nhận tới {sentTo}. Bấm liên kết trong 24 giờ để hoàn tất đăng ký trang trại."
 msgstr ""
 
@@ -4883,7 +4883,7 @@ msgstr ""
 #: src/modules/tenant/lots/components/CreateLotDialog.tsx:182
 #: src/modules/tenant/lots/components/CreateLotDialog.tsx:186
 #: src/modules/tenant/lots/components/LotBarns.tsx:25
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:238
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:239
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1621
 msgid "Chuồng"
 msgstr ""
@@ -4952,9 +4952,9 @@ msgstr ""
 msgid "Chuồng này vừa có lô khác. Chọn chuồng khác."
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:137
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:789
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:800
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:148
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:810
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:821
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:238
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:247
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:340
@@ -5148,7 +5148,7 @@ msgstr ""
 msgid "Có bò vào hoặc ra khỏi lô trong kỳ; chọn kỳ sau lần nhập hay bán cuối."
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:192
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:209
 msgid "Có chuồng không còn trong trại, chọn lại"
 msgstr ""
 
@@ -5254,7 +5254,7 @@ msgstr ""
 msgid "Có triệu chứng"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:379
+#: src/modules/auth/components/RegisterFarmForm.tsx:381
 #: src/modules/tenant/barns/components/BarnCard.tsx:195
 #: src/modules/tenant/barns/components/BarnCattleSheet.tsx:298
 #: src/modules/tenant/barns/components/BarnCattleSheet.tsx:304
@@ -5281,7 +5281,7 @@ msgstr ""
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:628
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:215
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:458
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:840
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:861
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:344
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1952
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:150
@@ -5385,7 +5385,7 @@ msgstr ""
 msgid "còn {leftText}"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:642
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:662
 msgid "Còn {remainingCount} chỗ cần sửa:"
 msgstr ""
 
@@ -5552,7 +5552,7 @@ msgstr ""
 msgid "Công cụ mã tai"
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:153
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:154
 msgid "Công cụ nhân viên"
 msgstr ""
 
@@ -5585,7 +5585,7 @@ msgstr ""
 msgid "Cổng quản trị nền tảng"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:745
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:766
 #: src/modules/tenant/tasks/components/CarryRow.tsx:65
 #: src/modules/tenant/tasks/components/WorkActions.tsx:287
 #: src/modules/tenant/tasks/components/WorkActions.tsx:352
@@ -5606,7 +5606,7 @@ msgstr ""
 msgid "Cũ nhất trước"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:846
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:867
 msgid "cùng "
 msgstr ""
 
@@ -5756,7 +5756,7 @@ msgstr ""
 msgid "Đã có bò"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:493
+#: src/modules/auth/components/RegisterFarmForm.tsx:495
 msgid "Đã có tài khoản trang trại?"
 msgstr ""
 
@@ -5790,7 +5790,7 @@ msgstr ""
 msgid "Đã đọc hết, không còn gì mới."
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:546
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:566
 msgid "Đã đổi nhiều lần, thử lại sau 15 phút."
 msgstr ""
 
@@ -5915,11 +5915,11 @@ msgid "Đã giao, chưa xong"
 msgstr ""
 
 #: src/modules/tenant/staff/components/StaffDialogs.tsx:213
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:417
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:437
 msgid "Đã gửi email"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:203
+#: src/modules/auth/components/RegisterFarmForm.tsx:205
 msgid "Đã gửi lại. Liên kết cũ không còn dùng được."
 msgstr ""
 
@@ -6004,7 +6004,7 @@ msgstr ""
 
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:307
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:394
-#: src/modules/tenant/staff/staffLabels.ts:61
+#: src/modules/tenant/staff/staffLabels.ts:62
 msgid "Đã nghỉ việc"
 msgstr ""
 
@@ -6129,7 +6129,7 @@ msgid "Đã thêm {0} thẻ."
 msgstr ""
 
 #. placeholder {0}: nameOf(w)
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:352
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:353
 msgid "Đã thêm {0}. Đưa mã kích hoạt để họ vào app."
 msgstr ""
 
@@ -6389,7 +6389,7 @@ msgstr ""
 msgid "Đang huỷ…"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:484
+#: src/modules/auth/components/RegisterFarmForm.tsx:486
 msgid "Đang khởi tạo không gian..."
 msgstr ""
 
@@ -6450,7 +6450,7 @@ msgstr ""
 msgid "Đang làm dở"
 msgstr ""
 
-#: src/modules/tenant/staff/staffLabels.ts:33
+#: src/modules/tenant/staff/staffLabels.ts:34
 msgid "Đang làm việc"
 msgstr ""
 
@@ -6523,7 +6523,7 @@ msgstr ""
 msgid "Đăng nhập cổng quản trị"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:499
+#: src/modules/auth/components/RegisterFarmForm.tsx:501
 msgid "Đăng nhập ngay"
 msgstr ""
 
@@ -6576,7 +6576,7 @@ msgid "ĐANG PHÁT HÀNH"
 msgstr ""
 
 #. placeholder {0}: others.join(', ')
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:819
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:840
 msgid "Đang phụ trách: {0}"
 msgstr ""
 
@@ -6600,7 +6600,7 @@ msgstr ""
 msgid "Đang tải các lần cân…"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:792
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:813
 msgid "Đang tải chuồng…"
 msgstr ""
 
@@ -7068,7 +7068,7 @@ msgstr ""
 msgid "Điều hướng quản trị"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:459
+#: src/modules/auth/components/RegisterFarmForm.tsx:461
 #: src/modules/auth/pages/LegalPage.tsx:19
 #: src/modules/marketing/pages/LandingPage.tsx:1106
 #: src/routes/documentTitle.ts:22
@@ -7220,8 +7220,8 @@ msgstr ""
 msgid "Đổi ngôn ngữ"
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:204
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:209
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:205
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:210
 msgid "Đội ngũ"
 msgstr ""
 
@@ -7415,7 +7415,7 @@ msgstr ""
 msgid "Đóng {0}{1}"
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:247
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:248
 msgid "Đồng bộ"
 msgstr ""
 
@@ -7596,7 +7596,7 @@ msgstr ""
 msgid "Dùng được trong"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:198
+#: src/modules/auth/components/RegisterFarmForm.tsx:200
 msgid "Dùng email khác"
 msgstr ""
 
@@ -7702,12 +7702,12 @@ msgstr ""
 msgid "Duyệt xong mới ghi bò rời đàn"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:389
+#: src/modules/auth/components/RegisterFarmForm.tsx:391
 #: src/modules/platform/users/components/Details.tsx:101
 msgid "Email"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:85
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:90
 msgid "Email chưa đúng"
 msgstr ""
 
@@ -7721,11 +7721,11 @@ msgstr ""
 msgid "Email hoặc tên đăng nhập"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:135
+#: src/modules/auth/components/RegisterFarmForm.tsx:137
 msgid "Email hoặc tên đăng nhập đã được dùng."
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:219
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:239
 msgid "Email này đã có tài khoản"
 msgstr ""
 
@@ -8034,7 +8034,7 @@ msgstr ""
 msgid "Giá thuốc"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:193
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:210
 msgid "Giá trị chưa đúng"
 msgstr ""
 
@@ -8363,9 +8363,9 @@ msgid "Giờ trong nháp đã qua, đã đặt lại giờ."
 msgstr ""
 
 #: src/modules/tenant/assistant/agentLabels.ts:457
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:132
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:718
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:720
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:143
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:738
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:740
 msgid "Giới tính"
 msgstr ""
 
@@ -8530,7 +8530,7 @@ msgstr ""
 msgid "Gói hiện tại của trại chưa có Trợ lý AI."
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:221
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:241
 msgid "Gói hiện tại đã dùng hết chỗ nhân viên."
 msgstr ""
 
@@ -8573,7 +8573,7 @@ msgstr ""
 msgid "Gói vừa đổi ở nơi khác. Đóng lại rồi thử lần nữa."
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:80
+#: src/modules/auth/components/RegisterFarmForm.tsx:81
 #: src/modules/tenant/inventory/components/InventoryTable.tsx:57
 msgid "Gợi ý"
 msgstr ""
@@ -8612,7 +8612,7 @@ msgid "Gửi đánh giá và đóng yêu cầu"
 msgstr ""
 
 #: src/modules/tenant/staff/components/StaffDialogs.tsx:165
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:365
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:385
 msgid "Gửi email"
 msgstr ""
 
@@ -8620,7 +8620,7 @@ msgstr ""
 msgid "Gửi hơi nhanh"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:187
+#: src/modules/auth/components/RegisterFarmForm.tsx:189
 msgid "Gửi lại email"
 msgstr ""
 
@@ -8837,7 +8837,7 @@ msgstr ""
 msgid "Hết hạn, quá 10 phút chưa xác nhận"
 msgstr ""
 
-#: src/modules/tenant/staff/staffLabels.ts:109
+#: src/modules/tenant/staff/staffLabels.ts:110
 msgid "Hết hợp đồng"
 msgstr ""
 
@@ -8849,7 +8849,7 @@ msgstr ""
 msgid "Hết phiên đăng nhập"
 msgstr ""
 
-#: src/modules/tenant/staff/staffLabels.ts:103
+#: src/modules/tenant/staff/staffLabels.ts:104
 msgid "Hết thời vụ"
 msgstr ""
 
@@ -8857,7 +8857,7 @@ msgstr ""
 msgid "Hiện danh sách hội thoại"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:425
+#: src/modules/auth/components/RegisterFarmForm.tsx:427
 #: src/modules/auth/pages/ResetPasswordPage.tsx:164
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:304
 #: src/modules/platform/auth/components/AdminLoginForm.tsx:124
@@ -8897,10 +8897,10 @@ msgstr ""
 msgid "Hiệu suất"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:134
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:747
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:749
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:241
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:145
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:768
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:770
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:242
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:404
 msgid "Hình thức"
 msgstr ""
@@ -8968,7 +8968,7 @@ msgstr ""
 msgid "Họ tên"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:308
+#: src/modules/auth/components/RegisterFarmForm.tsx:310
 msgid "Họ tên chủ trại / Quản lý"
 msgstr ""
 
@@ -9001,8 +9001,8 @@ msgstr ""
 msgid "Hỗ trợ: support@smartcattle.vn"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:129
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:679
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:140
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:699
 msgid "Họ và tên"
 msgstr ""
 
@@ -9216,7 +9216,7 @@ msgstr ""
 #: src/modules/tenant/staff/components/OffboardDialog.tsx:91
 #: src/modules/tenant/staff/components/StaffDialogs.tsx:64
 #: src/modules/tenant/staff/components/StaffDialogs.tsx:295
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:665
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:685
 #: src/modules/tenant/support/components/NewTicketPane.tsx:325
 #: src/modules/tenant/support/components/ReopenReasonForm.tsx:102
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:898
@@ -9269,7 +9269,7 @@ msgid "Huỷ, trả về chưa giao"
 msgstr ""
 
 #: src/modules/tenant/staff/components/StaffDialogs.tsx:146
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:585
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:605
 msgid "In phiếu"
 msgstr ""
 
@@ -9281,7 +9281,7 @@ msgstr ""
 msgid "Ít nhất {PASSWORD_MIN_LENGTH} ký tự"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:407
+#: src/modules/auth/components/RegisterFarmForm.tsx:409
 msgid "ít nhất 8 ký tự"
 msgstr ""
 
@@ -9678,9 +9678,9 @@ msgstr ""
 msgid "Không bán dữ liệu. Thanh toán do payOS xử lý; SmartCattle không lưu số thẻ hay tài khoản ngân hàng của bạn."
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:325
-#: src/modules/auth/components/RegisterFarmForm.tsx:360
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:704
+#: src/modules/auth/components/RegisterFarmForm.tsx:327
+#: src/modules/auth/components/RegisterFarmForm.tsx:362
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:724
 msgid "không bắt buộc"
 msgstr ""
 
@@ -9798,7 +9798,7 @@ msgstr ""
 msgid "Không có mốc nào trong ngày này."
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:253
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:254
 msgid "Không có nhân viên phù hợp."
 msgstr ""
 
@@ -9897,7 +9897,7 @@ msgstr ""
 msgid "Không đo lần này"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:549
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:569
 msgid "Không đổi được cách kích hoạt."
 msgstr ""
 
@@ -10024,7 +10024,7 @@ msgstr ""
 msgid "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại."
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:216
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:236
 msgid "Không kết nối được máy chủ. Thử lại sau."
 msgstr ""
 
@@ -10062,7 +10062,7 @@ msgstr ""
 #: src/modules/tenant/inventory/components/FeedTypeDialog.tsx:20
 #: src/modules/tenant/inventory/components/MedicationDialog.tsx:21
 #: src/modules/tenant/staff/components/OffboardDialog.tsx:59
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:225
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:245
 msgid "Không lưu được. Thử lại sau."
 msgstr ""
 
@@ -10100,7 +10100,7 @@ msgstr ""
 msgid "Không tải được đơn hỗ trợ của trại."
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:560
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:580
 msgid "Không tạo được mã mới. Thử lại sau."
 msgstr ""
 
@@ -10116,8 +10116,8 @@ msgstr ""
 msgid "Không tạo được mặt hàng. Thử lại sau."
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:138
-#: src/modules/auth/components/RegisterFarmForm.tsx:208
+#: src/modules/auth/components/RegisterFarmForm.tsx:140
+#: src/modules/auth/components/RegisterFarmForm.tsx:210
 msgid "Không tạo được trang trại, vui lòng thử lại."
 msgstr ""
 
@@ -10147,7 +10147,7 @@ msgstr ""
 msgid "Không thấy con nào"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:178
+#: src/modules/auth/components/RegisterFarmForm.tsx:180
 msgid "Không thấy email? Xem thư mục Spam hoặc gửi lại."
 msgstr ""
 
@@ -10184,9 +10184,9 @@ msgstr ""
 msgid "Không thuộc lô"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:264
-#: src/modules/auth/components/RegisterFarmForm.tsx:283
-#: src/modules/auth/components/RegisterFarmForm.tsx:337
+#: src/modules/auth/components/RegisterFarmForm.tsx:266
+#: src/modules/auth/components/RegisterFarmForm.tsx:285
+#: src/modules/auth/components/RegisterFarmForm.tsx:339
 msgid "Không tìm thấy"
 msgstr ""
 
@@ -10255,7 +10255,7 @@ msgstr ""
 msgid "Kịch bản và so sánh"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:310
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:330
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:275
 msgid "Kích hoạt"
 msgstr ""
@@ -10280,7 +10280,7 @@ msgstr ""
 msgid "Kiểm tra đàn"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:172
+#: src/modules/auth/components/RegisterFarmForm.tsx:174
 #: src/modules/auth/pages/ForgotPasswordPage.tsx:50
 msgid "Kiểm tra email của bạn"
 msgstr ""
@@ -10970,7 +10970,7 @@ msgstr ""
 msgid "Lọc bò"
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:163
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:164
 msgid "Lọc hình thức"
 msgstr ""
 
@@ -11023,7 +11023,7 @@ msgstr ""
 msgid "Lọc theo trạng thái"
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:217
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:218
 msgid "Lọc trạng thái"
 msgstr ""
 
@@ -11044,7 +11044,7 @@ msgstr ""
 msgid "Lời mời đã hết hạn"
 msgstr ""
 
-#: src/modules/tenant/staff/staffLabels.ts:47
+#: src/modules/tenant/staff/staffLabels.ts:48
 msgid "Lời mời hết hạn"
 msgstr ""
 
@@ -11118,7 +11118,7 @@ msgstr ""
 #: src/modules/tenant/inventory/components/FeedTypeDialog.tsx:121
 #: src/modules/tenant/inventory/components/MedicationDialog.tsx:101
 #: src/modules/tenant/lots/components/LotBarns.tsx:127
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:668
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:688
 msgid "Lưu"
 msgstr ""
 
@@ -11236,7 +11236,7 @@ msgid "Lý do huỷ bản ghi cho ăn"
 msgstr ""
 
 #: src/modules/tenant/health/healthLabels.ts:358
-#: src/modules/tenant/staff/staffLabels.ts:121
+#: src/modules/tenant/staff/staffLabels.ts:122
 #: src/modules/tenant/tasks/components/WorkActions.tsx:439
 #: src/modules/tenant/tasks/taskLabels.ts:166
 msgid "Lý do khác"
@@ -11340,7 +11340,7 @@ msgstr ""
 
 #: src/modules/tenant/staff/components/StaffDialogs.tsx:180
 #: src/modules/tenant/staff/components/StaffDialogs.tsx:308
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:602
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:622
 msgid "Mã mới"
 msgstr ""
 
@@ -11371,7 +11371,7 @@ msgstr ""
 msgid "Mã QR sẽ không dùng được nữa và trại có thể chọn gói khác. Nếu bạn đã chuyển khoản, hệ thống vẫn ghi nhận và không huỷ."
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:361
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:381
 msgid "Mã QR trên app"
 msgstr ""
 
@@ -11388,7 +11388,7 @@ msgstr ""
 msgid "Mã thẻ dài quá 80 ký tự."
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:330
+#: src/modules/auth/components/RegisterFarmForm.tsx:332
 msgid "Mã vùng điện thoại"
 msgstr ""
 
@@ -11474,7 +11474,7 @@ msgid "Mất kết nối"
 msgstr ""
 
 #: src/modules/auth/components/LoginForm.tsx:150
-#: src/modules/auth/components/RegisterFarmForm.tsx:406
+#: src/modules/auth/components/RegisterFarmForm.tsx:408
 #: src/modules/platform/auth/components/AdminLoginForm.tsx:113
 msgid "Mật khẩu"
 msgstr ""
@@ -11540,7 +11540,7 @@ msgid "Màu {label}"
 msgstr ""
 
 #: src/modules/tenant/staff/components/StaffDialogs.tsx:106
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:548
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:568
 msgid "Máy chủ chưa cấu hình gửi email."
 msgstr ""
 
@@ -11548,7 +11548,7 @@ msgstr ""
 msgid "Máy chủ chưa gửi được email lúc này. Thử lại sau."
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:211
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:231
 msgid "Máy chủ chưa nhận thông tin này. Kiểm tra lại rồi lưu lại."
 msgstr ""
 
@@ -11593,7 +11593,7 @@ msgstr ""
 msgid "Miễn phí"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:227
+#: src/modules/auth/components/RegisterFarmForm.tsx:229
 msgid "Miễn phí với gói Thường, nâng gói khi cần."
 msgstr ""
 
@@ -11908,7 +11908,7 @@ msgstr ""
 msgid "mọi giống"
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:168
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:169
 msgid "Mọi hình thức"
 msgstr ""
 
@@ -12367,7 +12367,7 @@ msgstr ""
 msgid "Ngày giờ kết thúc dự kiến"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:136
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:147
 msgid "Ngày kết thúc"
 msgstr ""
 
@@ -12412,16 +12412,20 @@ msgid "Ngày sau"
 msgstr ""
 
 #: src/modules/tenant/assistant/agentLabels.ts:469
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:133
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:729
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:144
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:749
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:325
 msgid "Ngày sinh"
 msgstr ""
 
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:94
+msgid "Ngày sinh chưa đúng"
+msgstr ""
+
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:86
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:186
-msgid "Ngày sinh phải trước hôm nay"
-msgstr ""
+#~ msgid "Ngày sinh phải trước hôm nay"
+#~ msgstr ""
 
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:341
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:194
@@ -12432,8 +12436,8 @@ msgstr ""
 msgid "Ngày trước"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:135
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:760
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:146
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:781
 msgid "Ngày vào làm"
 msgstr ""
 
@@ -12624,7 +12628,7 @@ msgstr ""
 msgid "Người phụ trách · {lotName}"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:864
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:885
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:448
 msgid "Người thân"
 msgstr ""
@@ -12707,10 +12711,10 @@ msgstr ""
 #: src/modules/tenant/approvals/components/TaskInfoRows.tsx:33
 #: src/modules/tenant/billing/components/FarmBillingPanel.tsx:227
 #: src/modules/tenant/billing/pages/SubscriptionPage.tsx:315
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:142
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:146
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:235
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:256
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:143
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:147
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:236
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:257
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:548
 msgid "Nhân viên"
 msgstr ""
@@ -12900,9 +12904,9 @@ msgstr ""
 msgid "Nhập đủ số đầu và số cuối."
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:399
+#: src/modules/auth/components/RegisterFarmForm.tsx:401
 #: src/modules/auth/pages/VerifyEmailPage.tsx:161
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:713
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:733
 msgid "Nhập email"
 msgstr ""
 
@@ -12939,14 +12943,15 @@ msgstr ""
 msgid "Nhập giống bò"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:318
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:83
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:688
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:874
+#: src/modules/auth/components/RegisterFarmForm.tsx:320
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:88
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:708
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:895
 msgid "Nhập họ và tên"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:94
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:105
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:205
 msgid "Nhập họ và tên người thân"
 msgstr ""
 
@@ -13033,7 +13038,7 @@ msgid "Nhập mã kích hoạt"
 msgstr ""
 
 #: src/modules/auth/components/LoginForm.tsx:160
-#: src/modules/auth/components/RegisterFarmForm.tsx:419
+#: src/modules/auth/components/RegisterFarmForm.tsx:421
 #: src/modules/platform/auth/components/AdminLoginForm.tsx:116
 msgid "Nhập mật khẩu"
 msgstr ""
@@ -13081,20 +13086,20 @@ msgstr ""
 msgid "Nhập nhận xét"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:881
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:902
 msgid "Nhập quan hệ"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:351
+#: src/modules/auth/components/RegisterFarmForm.tsx:353
 msgid "Nhập số"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:700
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:892
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:720
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:913
 msgid "Nhập số điện thoại"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:96
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:107
 msgid "Nhập số điện thoại người thân"
 msgstr ""
 
@@ -13178,7 +13183,7 @@ msgstr ""
 msgid "Nhập tên trại"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:244
+#: src/modules/auth/components/RegisterFarmForm.tsx:246
 msgid "Nhập tên trang trại"
 msgstr ""
 
@@ -13209,7 +13214,7 @@ msgstr ""
 msgid "Nhập tin nhắn"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:298
+#: src/modules/auth/components/RegisterFarmForm.tsx:300
 #: src/modules/tenant/billing/components/AddFarmDialog.tsx:163
 msgid "Nhập tỉnh / thành phố"
 msgstr ""
@@ -13313,7 +13318,7 @@ msgstr ""
 msgid "Nhiều số thẻ hơn số con ({0}/{count})."
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:133
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:134
 msgid "Nhờ chủ trại thêm hoặc mời lại tài khoản nhân viên."
 msgstr ""
 
@@ -13398,7 +13403,7 @@ msgstr ""
 msgid "Nộp lúc {doneText}"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:725
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:745
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:57
 msgid "Nữ"
 msgstr ""
@@ -13525,6 +13530,11 @@ msgstr ""
 
 #: src/components/domain/SkinSetViewer.tsx:24
 msgid "Phải"
+msgstr ""
+
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:96
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:199
+msgid "Phải đủ 15 tuổi khi vào làm"
 msgstr ""
 
 #: src/modules/platform/dashboard/pages/DashboardPage.tsx:346
@@ -13717,8 +13727,8 @@ msgstr ""
 msgid "Quần đảo Trường Sa"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:139
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:877
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:150
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:898
 msgid "Quan hệ"
 msgstr ""
 
@@ -13856,12 +13866,12 @@ msgstr ""
 msgid "Quét mã QR"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:252
+#: src/modules/auth/components/RegisterFarmForm.tsx:254
 #: src/modules/tenant/billing/components/AddFarmDialog.tsx:133
 msgid "Quốc gia / khu vực"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:360
+#: src/modules/auth/components/RegisterFarmForm.tsx:362
 msgid "Quy mô đàn"
 msgstr ""
 
@@ -14008,8 +14018,8 @@ msgstr ""
 msgid "Sau khi xác nhận"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:89
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:190
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:100
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:207
 msgid "Sau ngày vào làm"
 msgstr ""
 
@@ -14083,23 +14093,33 @@ msgstr ""
 msgid "Số đếm"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:324
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:130
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:691
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:102
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:203
+msgid "Số di động 10 số hoặc máy bàn 11 số"
+msgstr ""
+
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:89
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:201
+msgid "Số di động 10 số, đầu 03, 05, 07, 08 hoặc 09"
+msgstr ""
+
+#: src/modules/auth/components/RegisterFarmForm.tsx:326
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:141
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:711
 msgid "Số điện thoại"
 msgstr ""
 
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:84
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:91
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:188
-msgid "Số điện thoại 9–15 chữ số"
-msgstr ""
+#~ msgid "Số điện thoại 9–15 chữ số"
+#~ msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:112
+#: src/modules/auth/components/RegisterFarmForm.tsx:114
 msgid "Số điện thoại chưa đúng. Chọn mã vùng rồi nhập số, ví dụ 0912 345 678."
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:886
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:907
 msgid "Số điện thoại người thân"
 msgstr ""
 
@@ -14153,11 +14173,11 @@ msgstr ""
 msgid "Số lượng{unitSuffix}"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:218
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:238
 msgid "Số này đã có tài khoản SmartCattle"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:222
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:242
 msgid "Số này đã dùng cho nhân viên khác"
 msgstr ""
 
@@ -14170,7 +14190,7 @@ msgstr ""
 msgid "Số ngày nuôi"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:140
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:151
 msgid "Số người thân"
 msgstr ""
 
@@ -14331,7 +14351,7 @@ msgid "Sửa số ngày và giai đoạn"
 msgstr ""
 
 #: src/modules/tenant/staff/components/useWorkerActions.tsx:45
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:629
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:649
 msgid "Sửa thông tin"
 msgstr ""
 
@@ -14555,7 +14575,7 @@ msgstr ""
 #: src/modules/tenant/staff/components/useWorkerActions.tsx:116
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:407
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:635
-#: src/modules/tenant/staff/staffLabels.ts:54
+#: src/modules/tenant/staff/staffLabels.ts:55
 msgid "Tạm khoá"
 msgstr ""
 
@@ -14761,12 +14781,12 @@ msgstr ""
 msgid "Tạo trang trại"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:484
+#: src/modules/auth/components/RegisterFarmForm.tsx:486
 msgid "Tạo Trang Trại & Bắt Đầu"
 msgstr ""
 
 #: src/layouts/AuthLayout.tsx:307
-#: src/modules/auth/components/RegisterFarmForm.tsx:222
+#: src/modules/auth/components/RegisterFarmForm.tsx:224
 msgid "Tạo Trang Trại Mới"
 msgstr ""
 
@@ -14798,7 +14818,7 @@ msgstr ""
 #: src/modules/platform/users/components/LogBoard.tsx:73
 #: src/modules/tenant/barns/components/CowHistorySheet.tsx:59
 #: src/modules/tenant/inventory/pages/InventoryPage.tsx:120
-#: src/modules/tenant/staff/staffLabels.ts:26
+#: src/modules/tenant/staff/staffLabels.ts:27
 msgid "Tất cả"
 msgstr ""
 
@@ -14817,7 +14837,7 @@ msgstr ""
 msgid "Tất cả lô"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:81
+#: src/modules/auth/components/RegisterFarmForm.tsx:82
 msgid "Tất cả quốc gia"
 msgstr ""
 
@@ -14888,8 +14908,8 @@ msgstr ""
 msgid "Tên này đã có. Đặt một tên khác."
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:138
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:869
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:149
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:890
 msgid "Tên người thân"
 msgstr ""
 
@@ -14910,7 +14930,7 @@ msgstr ""
 msgid "Tên trại"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:234
+#: src/modules/auth/components/RegisterFarmForm.tsx:236
 msgid "Tên trang trại"
 msgstr ""
 
@@ -14979,7 +14999,7 @@ msgstr ""
 msgid "Tháng trước"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:92
+#: src/modules/auth/components/RegisterFarmForm.tsx:93
 #: src/modules/tenant/billing/components/AddFarmDialog.tsx:65
 msgid "Thành phố"
 msgstr ""
@@ -15041,7 +15061,7 @@ msgstr ""
 msgid "Thao tác khác"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:223
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:243
 msgid "Thao tác quá nhanh. Đợi một phút rồi thử lại."
 msgstr ""
 
@@ -15185,13 +15205,13 @@ msgstr ""
 msgid "Thêm một ngày"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:570
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:629
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:186
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:590
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:649
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:187
 msgid "Thêm nhân viên"
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:199
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:200
 msgid "Thêm nhân viên, đưa mã QR để họ tự đặt mật khẩu trên app."
 msgstr ""
 
@@ -15398,7 +15418,7 @@ msgstr ""
 msgid "Thời lượng {0}"
 msgstr ""
 
-#: src/modules/tenant/staff/staffLabels.ts:86
+#: src/modules/tenant/staff/staffLabels.ts:87
 msgid "Thời vụ"
 msgstr ""
 
@@ -15407,7 +15427,7 @@ msgstr ""
 msgid "Thời vụ còn {0} ngày"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:772
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:793
 msgid "Thời vụ đến"
 msgstr ""
 
@@ -15440,13 +15460,13 @@ msgstr ""
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:210
 #: src/modules/tenant/barns/components/CowPanel.tsx:217
 #: src/modules/tenant/health/components/CasePanel.tsx:58
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:309
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:329
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:189
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:308
 msgid "Thông tin"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:137
+#: src/modules/auth/components/RegisterFarmForm.tsx:139
 msgid "Thông tin chưa hợp lệ: kiểm tra số điện thoại, mật khẩu cần ít nhất 8 ký tự."
 msgstr ""
 
@@ -15496,7 +15516,7 @@ msgstr ""
 msgid "Thông tin trại và người gửi"
 msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:339
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:340
 msgid "Thông tin và thao tác hiện ở đây."
 msgstr ""
 
@@ -15616,11 +15636,11 @@ msgstr ""
 msgid "Thứ tự giá"
 msgstr ""
 
-#: src/modules/tenant/staff/staffLabels.ts:92
+#: src/modules/tenant/staff/staffLabels.ts:93
 msgid "Thử việc"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:772
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:793
 msgid "Thử việc đến"
 msgstr ""
 
@@ -15792,7 +15812,7 @@ msgid "Tiếp theo {0}"
 msgstr ""
 
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:257
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:668
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:688
 msgid "Tiếp tục"
 msgstr ""
 
@@ -15894,8 +15914,8 @@ msgstr ""
 msgid "Tìm người, trại"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:263
-#: src/modules/auth/components/RegisterFarmForm.tsx:336
+#: src/modules/auth/components/RegisterFarmForm.tsx:265
+#: src/modules/auth/components/RegisterFarmForm.tsx:338
 msgid "Tìm quốc gia hoặc mã vùng"
 msgstr ""
 
@@ -15903,7 +15923,7 @@ msgstr ""
 #~ msgid "Tìm tên trại"
 #~ msgstr ""
 
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:156
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:157
 msgid "Tìm tên, mã hoặc số điện thoại"
 msgstr ""
 
@@ -15915,7 +15935,7 @@ msgstr ""
 msgid "Tìm theo tên trang trại"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:282
+#: src/modules/auth/components/RegisterFarmForm.tsx:284
 msgid "Tìm tỉnh, thành phố"
 msgstr ""
 
@@ -15961,7 +15981,7 @@ msgstr ""
 msgid "Tin nhắn với {customerName}"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:92
+#: src/modules/auth/components/RegisterFarmForm.tsx:93
 #: src/modules/platform/tickets/components/TicketInfoMenu.tsx:66
 #: src/modules/tenant/billing/components/AddFarmDialog.tsx:65
 msgid "Tỉnh"
@@ -15971,7 +15991,7 @@ msgstr ""
 #~ msgid "Tỉnh / thành"
 #~ msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:273
+#: src/modules/auth/components/RegisterFarmForm.tsx:275
 #: src/modules/tenant/billing/components/AddFarmDialog.tsx:147
 msgid "Tỉnh / thành phố"
 msgstr ""
@@ -16094,7 +16114,7 @@ msgstr ""
 msgid "Tôi đã chuyển, ghi lại"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:457
+#: src/modules/auth/components/RegisterFarmForm.tsx:459
 msgid "Tôi đồng ý với"
 msgstr ""
 
@@ -16362,7 +16382,7 @@ msgstr ""
 #: src/modules/tenant/assistant/agentLabels.ts:460
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:231
 #: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:105
-#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:244
+#: src/modules/tenant/staff/pages/StaffManagementPage.tsx:245
 msgid "Trạng thái"
 msgstr ""
 
@@ -16401,7 +16421,7 @@ msgstr ""
 msgid "Trang trại · Khách"
 msgstr ""
 
-#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:792
+#: src/modules/tenant/staff/components/WorkerFormDialog.tsx:813
 msgid "Trang trại chưa có chuồng."
 msgstr ""
 
@@ -16742,7 +16762,7 @@ msgstr ""
 msgid "từ Ngày {from} đến Ngày {0}. Việc chưa làm trong những ngày đó sẽ được huỷ."
 msgstr ""
 
-#: src/modules/tenant/staff/staffLabels.ts:115
+#: src/modules/tenant/staff/staffLabels.ts:116
 msgid "Tự nghỉ"
 msgstr ""
 
@@ -16822,7 +16842,7 @@ msgstr ""
 msgid "Ưu tiên cao"
 msgstr ""
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:461
+#: src/modules/auth/components/RegisterFarmForm.tsx:463
 msgid "và"
 msgstr ""
 

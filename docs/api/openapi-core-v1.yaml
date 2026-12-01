@@ -2464,7 +2464,7 @@ components:
         phone:
           type: [string, 'null']
           maxLength: 20
-          description: Optional. Any country sends E.164 (+<country code><number>); a VN farm may also send its local mobile form (0xxxxxxxxx or 84xxxxxxxxx). Spaces, dots, dashes and brackets are ignored; stored as E.164.
+          description: Optional. Any country sends E.164 (+<country code><number>, 7–15 digits); a VN farm may also send its local form (0xxxxxxxxx or 84xxxxxxxxx). A +84 number must be a Vietnamese mobile (3/5/7/8/9 + 8 digits) or landline (2 + 9 digits). Spaces, dots, dashes and brackets are ignored; stored as E.164 (common.phone.PhoneNumbers).
         herdSize:
           type: [string, 'null']
           enum: [UNDER_50, FROM_50_TO_200, OVER_200, null]

@@ -107,7 +107,8 @@ export const StaffManagementPage: React.FC = () => {
   }, [all]);
   const shown = useMemo(() => {
     const q = normalize(query.trim());
-    const qDigits = query.replace(/\D/g, '');
+    // "+84 912…" finds 0912…: numbers are stored nationally.
+    const qDigits = query.replace(/\D/g, '').replace(/^84(?=[235789])/, '0');
     return all.filter(
       (w) =>
         (tab === 'ALL' || w.state === tab) &&

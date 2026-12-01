@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.farm.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.common.phone.PhoneNumbers;
 import com.smartcattle.core_service.domain.auth.dto.AuthResponse;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.api.AuthRegistrationAccounts;
@@ -39,8 +40,6 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -50,8 +49,6 @@ public class FarmEmailVerificationService {
     private static final SecureRandom RANDOM = new SecureRandom();
     /** Version of the Terms and Privacy Policy shown on the signup form; bump when either changes. */
     static final String TERMS_VERSION = "2026-11-08";
-    private static final Pattern VN_MOBILE = Pattern.compile("(?:84|0)([35789][0-9]{8})");
-    private static final Pattern E164 = Pattern.compile("\\+[1-9][0-9]{6,14}");
 
     private final FarmRegistrationDraftRepository drafts;
     private final AuthRegistrationAccounts accounts;
@@ -182,16 +179,14 @@ public class FarmEmailVerificationService {
     }
 
     /**
-     * Optional; stored as E.164. Spaces, dots, dashes and brackets are ignored. Any country may send +<code><number>;
-     * a Vietnamese farm may also send its local mobile form (0xxx or 84xxx). Other local forms are ambiguous.
+     * Optional; stored as E.164 (PhoneNumbers). Spaces, dots, dashes and brackets are ignored. Any country may send
+     * +<code><number>; a Vietnamese farm may also send its local form (0xxx or 84xxx). A +84 number must be a
+     * Vietnamese mobile or landline.
      */
     private static String phone(String value, String countryCode) {
         if (value == null || value.isBlank()) return null;
-        String digits = value.replaceAll("[\\s.()-]", "");
-        if (E164.matcher(digits).matches()) return digits;
-        Matcher mobile = VN_MOBILE.matcher(digits);
-        if ("VN".equals(countryCode) && mobile.matches()) return "+84" + mobile.group(1);
-        throw new AppException(ErrorCode.INVALID_INPUT, "Invalid phone number");
+        return PhoneNumbers.e164(value, "VN".equals(countryCode))
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT, "Invalid phone number"));
     }
 
     private static String emailKey(String username) {

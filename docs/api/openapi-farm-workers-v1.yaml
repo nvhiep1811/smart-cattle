@@ -564,9 +564,9 @@ components:
           maxLength: 150
           description: Explicit null clears the alias; non-null value is stripped and validated.
         expectedVersion: {type: integer, format: int64, minimum: 0, maximum: 9223372036854775807}
-        phone: {type: string, nullable: true, maxLength: 20}
+        phone: {type: string, nullable: true, maxLength: 20, description: 'Vietnamese mobile 0[35789] + 8 digits, also typed as +84 / 84 / with spaces, dots, dashes or brackets; stored and returned as 0xxxxxxxxx and used as the login when no username is given (common.phone.PhoneNumbers). Otherwise 400 "Invalid phone number".'}
         gender: {type: string, nullable: true, enum: [MALE, FEMALE, OTHER]}
-        birthDate: {type: string, nullable: true, format: date}
+        birthDate: {type: string, nullable: true, format: date, description: 'At least 15 years before startDate (else today) and not before 1900-01-01 (Bộ luật Lao động 2019), else 400.'}
         employmentType: {type: string, nullable: true, enum: [PERMANENT, SEASONAL, PROBATION]}
         startDate: {type: string, nullable: true, format: date}
         endDate: {type: string, nullable: true, format: date}
@@ -577,7 +577,7 @@ components:
           items: {type: string, format: uuid}
         emergencyName: {type: string, nullable: true, maxLength: 150}
         emergencyRelation: {type: string, nullable: true, maxLength: 50}
-        emergencyPhone: {type: string, nullable: true, maxLength: 20}
+        emergencyPhone: {type: string, nullable: true, maxLength: 20, description: 'Vietnamese mobile or landline (02x + 8 digits), typed as for phone; stored as 0xxxxxxxxx / 02xxxxxxxxx. Required together with emergencyName (each without the other is 400).'}
     Activation:
       type: string
       enum: [EMAIL, CODE]
@@ -595,9 +595,9 @@ components:
       type: object
       properties:
         displayName: {type: string, maxLength: 150}
-        phone: {type: string, maxLength: 20, description: 'Spaces, dots and dashes are ignored; 9-15 digits, optional +'}
+        phone: {type: string, maxLength: 20, description: 'Vietnamese mobile 0[35789] + 8 digits, also typed as +84 / 84 / with spaces, dots, dashes or brackets; stored and returned as 0xxxxxxxxx and used as the login when no username is given (common.phone.PhoneNumbers). Otherwise 400 "Invalid phone number".'}
         gender: {$ref: '#/components/schemas/Gender'}
-        birthDate: {type: string, format: date}
+        birthDate: {type: string, format: date, description: 'At least 15 years before startDate (else today) and not before 1900-01-01 (Bộ luật Lao động 2019), else 400.'}
         employmentType: {$ref: '#/components/schemas/EmploymentType'}
         startDate: {type: string, format: date}
         endDate: {type: string, format: date, nullable: true}
@@ -607,7 +607,7 @@ components:
           items: {type: string, format: uuid}
         emergencyName: {type: string, maxLength: 150}
         emergencyRelation: {type: string, maxLength: 50}
-        emergencyPhone: {type: string, maxLength: 20}
+        emergencyPhone: {type: string, maxLength: 20, description: 'Vietnamese mobile or landline (02x + 8 digits), typed as for phone; stored as 0xxxxxxxxx / 02xxxxxxxxx. Required together with emergencyName (each without the other is 400).'}
     ActivationCode:
       type: object
       required: [code, expiresAt, link]

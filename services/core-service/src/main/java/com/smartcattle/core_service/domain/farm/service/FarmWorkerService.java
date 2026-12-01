@@ -35,6 +35,9 @@ import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import com.smartcattle.core_service.common.phone.PhoneNumbers;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -297,18 +300,45 @@ public class FarmWorkerService {
         if (p == null) return new WorkerProfile(null, null, null, null, null, null, null, List.of(), null, null, null);
         if (p.startDate() != null && p.endDate() != null && p.endDate().isBefore(p.startDate()))
             throw new AppException(ErrorCode.INVALID_INPUT, "endDate must not precede startDate");
+        requireWorkingAge(p.birthDate(), p.startDate());
         List<UUID> barns = p.barnIds() == null ? List.of() : List.copyOf(new LinkedHashSet<>(p.barnIds()));
-        return new WorkerProfile(text(p.displayName()), phone(p.phone()), p.gender(), p.birthDate(),
-                p.employmentType(), p.startDate(), p.endDate(), barns, text(p.emergencyName()),
-                text(p.emergencyRelation()), phone(p.emergencyPhone()));
+        String emergencyName = text(p.emergencyName());
+        String emergencyPhone = contactPhone(p.emergencyPhone());
+        // A relative is someone to call: a name without a phone, or a phone without a name, is half a contact.
+        if (emergencyPhone != null && emergencyName == null)
+            throw new AppException(ErrorCode.INVALID_INPUT, "emergencyName is required with emergencyPhone");
+        if (emergencyName != null && emergencyPhone == null)
+            throw new AppException(ErrorCode.INVALID_INPUT, "emergencyPhone is required with emergencyName");
+        return new WorkerProfile(text(p.displayName()), workerPhone(p.phone()), p.gender(), p.birthDate(),
+                p.employmentType(), p.startDate(), p.endDate(), barns, emergencyName,
+                text(p.emergencyRelation()), emergencyPhone);
     }
 
-    /** Accepts what people type ("0987 654 321", "0987.654.321"); stores digits with an optional leading +. */
-    private static String phone(String raw) {
+    /** Youngest a field worker may be (Bộ luật Lao động 2019: from 15, younger only for light work). */
+    static final int MIN_WORKING_AGE = 15;
+    private static final LocalDate EARLIEST_BIRTH = LocalDate.of(1900, 1, 1);
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
+    /** A birth date, when given, is after 1900 and makes the worker at least 15 when they start (else today). */
+    private static void requireWorkingAge(LocalDate birthDate, LocalDate startDate) {
+        if (birthDate == null) return;
+        LocalDate on = startDate != null ? startDate : LocalDate.now(BUSINESS_ZONE);
+        if (birthDate.isBefore(EARLIEST_BIRTH) || birthDate.plusYears(MIN_WORKING_AGE).isAfter(on))
+            throw new AppException(ErrorCode.INVALID_INPUT, "birthDate must make the worker at least 15 when they start");
+    }
+
+    /** The worker's own phone, also their login: a Vietnamese mobile, stored as 0xxxxxxxxx (PhoneNumbers). */
+    private static String workerPhone(String raw) {
         if (blank(raw)) return null;
-        String phone = raw.replaceAll("[\\s.()-]", "");
-        if (!phone.matches("\\+?[0-9]{9,15}")) throw new AppException(ErrorCode.INVALID_INPUT, "Invalid phone number");
-        return phone;
+        return PhoneNumbers.vnMobile(raw)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT, "Invalid phone number"));
+    }
+
+    /** A relative's phone: a Vietnamese mobile or landline, stored in national form. */
+    private static String contactPhone(String raw) {
+        if (blank(raw)) return null;
+        return PhoneNumbers.vnPhone(raw)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT, "Invalid emergencyPhone number"));
     }
 
     private static String text(String raw) {
