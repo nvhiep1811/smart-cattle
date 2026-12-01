@@ -12,6 +12,7 @@ PRODUCTION_URL="${PRODUCTION_URL:?PRODUCTION_URL must be the public web origin}"
 DEPLOY_TIMEOUT_SECONDS="${DEPLOY_TIMEOUT_SECONDS:-300}"
 RELEASE_TARGET="${RELEASE_TARGET:-production}"
 MCP_STAGING="${MCP_STAGING:-false}"
+MCP_PRODUCTION="${MCP_PRODUCTION:-false}"
 MCP_DEPLOY_OVERLAY=off
 CANDIDATE_MCP=off
 IMAGE_SUFFIX=""
@@ -29,9 +30,18 @@ case "$MCP_STAGING" in
     true)
         [[ "$RELEASE_TARGET" == staging-candidate && -n "${RELEASE_BUNDLE:-}" ]] ||
             fail "MCP is only allowed for an incoming staging candidate"
-        CANDIDATE_MCP=on
+        CANDIDATE_MCP=staging
         ;;
     *) fail "Invalid staging MCP setting" ;;
+esac
+case "$MCP_PRODUCTION" in
+    false) ;;
+    true)
+        [[ "$MCP_STAGING" == false && "$RELEASE_TARGET" == production ]] ||
+            fail "Production MCP is only allowed for production and cannot be combined with staging MCP"
+        CANDIDATE_MCP=production
+        ;;
+    *) fail "Invalid production MCP setting" ;;
 esac
 
 [[ "$RELEASE_TAG" =~ ^[0-9a-f]{40}$ && "$IMAGE_NAMESPACE" =~ ^[a-z0-9][a-z0-9-]*$ ]] ||
@@ -62,9 +72,12 @@ compose() {
     local bundle="$1"
     shift
     local -a overlays=()
-    if [[ "$MCP_DEPLOY_OVERLAY" == on ]]; then
-        overlays=(-f "$bundle/infrastructure/docker/docker-compose.prod.mcp.yml")
-    fi
+    case "$MCP_DEPLOY_OVERLAY" in
+        off) ;;
+        staging) overlays=(-f "$bundle/infrastructure/docker/docker-compose.prod.mcp.yml") ;;
+        production) overlays=(-f "$bundle/infrastructure/docker/docker-compose.prod.mcp-production.yml") ;;
+        *) fail "Invalid MCP deployment overlay" ;;
+    esac
     # Shell variables have precedence over --env-file in Compose. The image set must come from the bundle.
     timeout --kill-after=15 "$((DEPLOY_TIMEOUT_SECONDS + 60))" \
         env -u CORE_RELEASE_IMAGE -u AI_RELEASE_IMAGE -u GATEWAY_RELEASE_IMAGE -u GATEWAY_IMAGE_TAG -u MCP_TLS_KEY_STORE_PASSWORD \
@@ -218,7 +231,38 @@ preflight_mcp_staging() {
         [[ -f "$file" && ! -L "$file" && "$(realpath -- "$file")" == "$file" ]] || return 1
     done
     export MCP_STAGING_DIR MCP_STAGING_HOST
-    MCP_DEPLOY_OVERLAY=on compose "$bundle" config --quiet >/dev/null 2>&1
+    MCP_DEPLOY_OVERLAY=staging compose "$bundle" config --quiet >/dev/null 2>&1
+}
+
+preflight_mcp_production() {
+    local bundle="$1" file relative perms
+    MCP_PRODUCTION_DIR="$DEPLOY_DIR/mcp-production"
+    [[ -d "$MCP_PRODUCTION_DIR" && ! -L "$MCP_PRODUCTION_DIR" && -O "$MCP_PRODUCTION_DIR" &&
+       "$(realpath -- "$MCP_PRODUCTION_DIR")" == "$MCP_PRODUCTION_DIR" ]] || return 1
+    perms="$(stat -c '%a' -- "$MCP_PRODUCTION_DIR")" || return 1
+    [[ "$perms" == 700 ]] || return 1
+    for relative in hostname operator.yaml signing.pem upstream.p12 upstream-ca.pem; do
+        file="$MCP_PRODUCTION_DIR/$relative"
+        [[ -f "$file" && ! -L "$file" && -O "$file" && -r "$file" && -s "$file" ]] || return 1
+        perms="$(stat -c '%a' -- "$file")" || return 1
+        [[ "$perms" == 600 || "$perms" == 640 ]] || return 1
+    done
+    MCP_PRODUCTION_HOST="$(<"$MCP_PRODUCTION_DIR/hostname")"
+    [[ "${#MCP_PRODUCTION_HOST}" -le 253 &&
+       "$MCP_PRODUCTION_HOST" == mcp.smartcattle.id.vn &&
+       "$MCP_PRODUCTION_HOST" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$ &&
+       "https://$MCP_PRODUCTION_HOST" != "$PRODUCTION_URL" &&
+       "https://$MCP_PRODUCTION_HOST" != "$PRODUCTION_API_URL" ]] || return 1
+
+    for relative in infrastructure/docker/docker-compose.prod.mcp-production.yml \
+                    infrastructure/nginx/mcp-production.conf tools/ci/mcp_production_ingress_probe.py \
+                    tools/ci/check_mcp_production_allowlist.py; do
+        file="$bundle/$relative"
+        [[ -f "$file" && ! -L "$file" && "$(realpath -- "$file")" == "$file" ]] || return 1
+    done
+    python3 "$bundle/tools/ci/check_mcp_production_allowlist.py" "$ENV_PROD" >/dev/null 2>&1 || return 1
+    export MCP_PRODUCTION_DIR MCP_PRODUCTION_HOST
+    MCP_DEPLOY_OVERLAY=production compose "$bundle" config --quiet >/dev/null 2>&1
 }
 
 activate() {
@@ -226,8 +270,11 @@ activate() {
     MCP_DEPLOY_OVERLAY="$mcp_mode" compose "$bundle" up -d --no-build --pull never --wait --wait-timeout "$DEPLOY_TIMEOUT_SECONDS" &&
         probe_origin && probe_public &&
         { [[ "$mcp_mode" == off ]] ||
-          { python3 "$bundle/tools/ci/mcp_ingress_probe.py" "$MCP_STAGING_HOST" --origin-ca "$MCP_STAGING_DIR/gateway-ca.pem" &&
-            python3 "$bundle/tools/ci/mcp_ingress_probe.py" "$MCP_STAGING_HOST"; }; }
+          { [[ "$mcp_mode" != staging ]] ||
+            { python3 "$bundle/tools/ci/mcp_ingress_probe.py" "$MCP_STAGING_HOST" --origin-ca "$MCP_STAGING_DIR/gateway-ca.pem" &&
+              python3 "$bundle/tools/ci/mcp_ingress_probe.py" "$MCP_STAGING_HOST"; }; } &&
+          { [[ "$mcp_mode" != production ]] ||
+            python3 "$bundle/tools/ci/mcp_production_ingress_probe.py" "$MCP_PRODUCTION_HOST"; }; }
 }
 
 prepare_images() {
@@ -276,8 +323,10 @@ done
 candidate_identity="$(validate_bundle "$CANDIDATE")" || fail "Saved release bundle failed preflight"
 read -r candidate_project candidate_volume <<< "$candidate_identity"
 [[ -n "$candidate_project" && -n "$candidate_volume" ]] || fail "Missing Compose project or PostgreSQL volume identity"
-if [[ "$CANDIDATE_MCP" == on ]]; then
+if [[ "$CANDIDATE_MCP" == staging ]]; then
     preflight_mcp_staging "$CANDIDATE" || fail "Staging MCP preflight failed (protected files, dedicated hostname or Compose configuration)"
+elif [[ "$CANDIDATE_MCP" == production ]]; then
+    preflight_mcp_production "$CANDIDATE" || fail "Production MCP preflight failed (protected files, exact two-farm allowlist, dedicated hostname or Compose configuration)"
 fi
 if [[ -n "$PREVIOUS" ]]; then
     if ! previous_identity="$(validate_bundle "$PREVIOUS")"; then
@@ -309,7 +358,7 @@ if ! activate "$CANDIDATE" "$CANDIDATE_MCP"; then
     fi
     # MCP opt-in can fail even when the candidate uses the same saved image set.
     # Re-applying the verified base without the optional overlay is still a recovery.
-    if [[ -n "$PREVIOUS" && ( "$PREVIOUS_RELEASE_TAG" != "$RELEASE_TAG" || "$CANDIDATE_MCP" == on ) ]] && activate "$PREVIOUS" off; then
+    if [[ -n "$PREVIOUS" && ( "$PREVIOUS_RELEASE_TAG" != "$RELEASE_TAG" || "$CANDIDATE_MCP" != off ) ]] && activate "$PREVIOUS" off; then
         echo "Restored images and manifests of $PREVIOUS_RELEASE_TAG; PostgreSQL was not restored" >&2
         rm -f -- "$PENDING_FILE"
     else

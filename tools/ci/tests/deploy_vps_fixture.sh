@@ -10,7 +10,7 @@ export FIXTURE_OLD="$(printf 'a%.0s' {1..40})" FIXTURE_NEW="$(printf 'b%.0s' {1.
 export PATH="$root/bin:$PATH"
 export DEPLOY_DIR="$root/deploy" RELEASE_TAG="$FIXTURE_NEW" IMAGE_NAMESPACE=fixture
 export PRODUCTION_URL=https://web.example.invalid PRODUCTION_API_URL=https://api.example.invalid
-unset RELEASE_TARGET MCP_STAGING
+unset RELEASE_TARGET MCP_STAGING MCP_PRODUCTION
 export FIXTURE_IMAGE_SUFFIX=""
 if [[ "$scenario" == staging-* ]]; then
     export RELEASE_TARGET=staging PRODUCTION_URL=https://staging.smartcattle.test PRODUCTION_API_URL=https://staging.smartcattle.test
@@ -21,7 +21,26 @@ export RELEASE_BUNDLE="$root/incoming"
 old="$DEPLOY_DIR/releases/$FIXTURE_OLD"
 new="$DEPLOY_DIR/releases/$FIXTURE_NEW"
 mkdir -p "$root/bin" "$DEPLOY_DIR/verified-releases" "$old/infrastructure/docker" "$RELEASE_BUNDLE/infrastructure/docker"
-touch "$DEPLOY_DIR/.env.prod" "$DEPLOY_DIR/verified-releases/$FIXTURE_OLD"
+touch "$DEPLOY_DIR/verified-releases/$FIXTURE_OLD"
+if [[ "$scenario" == production-mcp-* ]]; then
+    export MCP_PRODUCTION=true
+    mkdir -m 700 "$DEPLOY_DIR/mcp-production"
+    for asset in operator.yaml signing.pem upstream.p12 upstream-ca.pem; do
+        (umask 077; printf 'test material\n' > "$DEPLOY_DIR/mcp-production/$asset")
+    done
+    if [[ "$scenario" == production-mcp-wrong-host ]]; then
+        (umask 077; printf 'wrong.example.invalid\n' > "$DEPLOY_DIR/mcp-production/hostname")
+    else
+        (umask 077; printf 'mcp.smartcattle.id.vn\n' > "$DEPLOY_DIR/mcp-production/hostname")
+    fi
+    if [[ "$scenario" == production-mcp-one-farm ]]; then
+        printf '%s\n' 'APP_MCP_ACCESS_ALLOWED_FARMS=11111111-1111-4111-8111-111111111111' > "$DEPLOY_DIR/.env.prod"
+    else
+        printf '%s\n' 'APP_MCP_ACCESS_ALLOWED_FARMS=11111111-1111-4111-8111-111111111111,22222222-2222-4222-8222-222222222222' > "$DEPLOY_DIR/.env.prod"
+    fi
+else
+    : > "$DEPLOY_DIR/.env.prod"
+fi
 printf '%s\n' "$FIXTURE_OLD" > "$DEPLOY_DIR/.release-state"
 printf '%s\n' 'docker docker_postgres_data' > "$DEPLOY_DIR/.release-identity"
 for bundle in "$old" "$RELEASE_BUNDLE"; do
@@ -35,6 +54,22 @@ for bundle in "$old" "$RELEASE_BUNDLE"; do
         (umask 077; touch "$bundle/infrastructure/$asset")
     done
 done
+
+if [[ "$scenario" == production-mcp-* ]]; then
+    mkdir -p "$RELEASE_BUNDLE/infrastructure/nginx" "$RELEASE_BUNDLE/tools/ci"
+    touch "$RELEASE_BUNDLE/infrastructure/docker/docker-compose.prod.mcp-production.yml" \
+          "$RELEASE_BUNDLE/infrastructure/nginx/mcp-production.conf"
+    cp tools/ci/check_mcp_production_allowlist.py "$RELEASE_BUNDLE/tools/ci/"
+    cat > "$RELEASE_BUNDLE/tools/ci/mcp_production_ingress_probe.py" <<'PY'
+import os
+import pathlib
+import sys
+
+assert sys.argv[1] == "mcp.smartcattle.id.vn"
+with (pathlib.Path(os.environ["FIXTURE_ROOT"]) / "mcp-production-probes.log").open("a") as stream:
+    stream.write("public\n")
+PY
+fi
 
 if [[ "$scenario" == staging-candidate-mcp-* ]]; then
     export MCP_STAGING=true
@@ -79,7 +114,7 @@ case "$1" in
     release="$(basename "$(dirname "$(dirname "$project_dir")")")"
     shift 11
     mcp=off
-    if [[ "$1" == -f && "$2" == */docker-compose.prod.mcp.yml ]]; then
+    if [[ "$1" == -f && ( "$2" == */docker-compose.prod.mcp.yml || "$2" == */docker-compose.prod.mcp-production.yml ) ]]; then
         mcp=on
         shift 2
     fi
@@ -190,7 +225,7 @@ esac
 status=0
 bash "$script" || status=$?
 case "$scenario" in
-    healthy|first-install|staging-healthy|staging-candidate-update|public-challenged|staging-candidate-mcp-pass)
+    healthy|first-install|staging-healthy|staging-candidate-update|public-challenged|staging-candidate-mcp-pass|production-mcp-pass)
         [[ "$status" == 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_NEW" ]]
         [[ -f "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" && ! -e "$DEPLOY_DIR/.release-pending" ]]
         grep -Fxq "$FIXTURE_NEW up up -d --no-build --pull never --wait --wait-timeout 300" "$root/docker.log"
@@ -206,6 +241,10 @@ case "$scenario" in
         if [[ "$scenario" == staging-candidate-mcp-pass ]]; then
             [[ "$(cat "$root/mcp-overlay.log")" == "$FIXTURE_NEW on" ]]
             [[ "$(cat "$root/mcp-probes.log")" == $'origin\npublic' ]]
+        fi
+        if [[ "$scenario" == production-mcp-pass ]]; then
+            [[ "$(cat "$root/mcp-overlay.log")" == "$FIXTURE_NEW on" ]]
+            [[ "$(cat "$root/mcp-production-probes.log")" == "public" ]]
         fi
         ;;
     rollback|public-failure|origin-failure|public-origin-error|rollback-failed|staging-candidate-rollback|staging-candidate-mcp-reject)
