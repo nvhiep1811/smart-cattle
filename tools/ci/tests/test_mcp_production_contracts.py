@@ -94,6 +94,12 @@ class McpProductionContracts(unittest.TestCase):
             ("APP_MCP_ACCESS_ALLOWED_FARMS='" + FARMS + "'", False),
             ("APP_MCP_ACCESS_ALLOWED_FARMS=" + FARMS.upper(), False),
             ("APP_MCP_ACCESS_ALLOWED_FARMS=" + FARMS + "\nAPP_MCP_ACCESS_ALLOWED_FARMS=" + FARMS, False),
+            ("APP_MCP_ACCESS_ALLOWED_FARMS=" + FARMS + "\nexport APP_MCP_ACCESS_ALLOWED_FARMS="
+             + "cccccccc-cccc-4ccc-8ccc-cccccccccccc,dddddddd-dddd-4ddd-8ddd-dddddddddddd", False),
+            ("APP_MCP_ACCESS_ALLOWED_FARMS=" + FARMS + "\n APP_MCP_ACCESS_ALLOWED_FARMS="
+             + "cccccccc-cccc-4ccc-8ccc-cccccccccccc,dddddddd-dddd-4ddd-8ddd-dddddddddddd", False),
+            ("APP_MCP_ACCESS_ALLOWED_FARMS=" + FARMS + "\nAPP_MCP_ACCESS_ALLOWED_FARMS = "
+             + "cccccccc-cccc-4ccc-8ccc-cccccccccccc,dddddddd-dddd-4ddd-8ddd-dddddddddddd", False),
         )
         with tempfile.TemporaryDirectory(prefix="mcp-allowlist-") as temporary:
             path = Path(temporary) / ".env.prod"

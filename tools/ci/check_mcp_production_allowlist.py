@@ -6,6 +6,7 @@ from pathlib import Path
 
 
 FARM_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+ALLOWLIST_ASSIGNMENT = re.compile(r"^\ufeff?\s*(?:export\s+)?APP_MCP_ACCESS_ALLOWED_FARMS\s*=")
 
 
 def valid_allowlist(path):
@@ -13,11 +14,14 @@ def valid_allowlist(path):
         content = Path(path).read_text(encoding="utf-8")
     except (OSError, UnicodeError):
         return False
-    values = [line.partition("=")[2].strip() for line in content.splitlines()
-              if line.startswith("APP_MCP_ACCESS_ALLOWED_FARMS=")]
-    if len(values) != 1 or values[0].startswith(("'", '"')) or values[0].endswith(("'", '"')):
+    assignments = [line for line in content.splitlines() if ALLOWLIST_ASSIGNMENT.match(line)]
+    prefix = "APP_MCP_ACCESS_ALLOWED_FARMS="
+    if len(assignments) != 1 or not assignments[0].startswith(prefix):
         return False
-    farms = values[0].split(",")
+    value = assignments[0][len(prefix):]
+    if value != value.strip() or value.startswith(("'", '"')) or value.endswith(("'", '"')):
+        return False
+    farms = value.split(",")
     return len(farms) == 2 and len(set(farms)) == 2 and all(FARM_ID.fullmatch(farm) for farm in farms)
 
 
