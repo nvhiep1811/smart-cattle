@@ -1,7 +1,6 @@
 import { Redirect, Stack } from 'expo-router';
 import { useSession } from '@/features/auth';
-// TEMP: push off while checking why data hangs on the iPhone.
-// import { PushNotifications } from '@/features/notifications';
+import { PushNotifications } from '@/features/notifications';
 
 /** Everything behind sign-in. A remote sign-out lands on /login, which then shows why. */
 export default function AppLayout() {
@@ -10,7 +9,7 @@ export default function AppLayout() {
   if (state.status === 'signedOut') return <Redirect href="/login" />;
   return (
     <>
-      {/* <PushNotifications /> */}
+      <PushNotifications />
       <Stack screenOptions={{ headerShown: false }} />
     </>
   );
