@@ -32,7 +32,10 @@ public class WorkerPointsService {
             RECHECK_CONFIRMED = "RECHECK_CONFIRMED", HELD_WRONG = "HELD_WRONG", HELD_REVERSED = "HELD_REVERSED",
             LATE_URGENT = "LATE_URGENT", LATE_NORMAL = "LATE_NORMAL", LATE_EXCUSED = "LATE_EXCUSED";
     private static final Map<String, String> EXCUSES = Map.of("WEATHER", "Mưa bão", "CALVING", "Bò đẻ",
-            "EMERGENCY", "Cấp cứu", "EARLIER_WORK", "Việc trước kéo dài", "BUYER_LATE", "Khách chưa tới");
+            "EMERGENCY", "Cấp cứu", "EARLIER_WORK", "Việc trước kéo dài", "BUYER_LATE", "Khách chưa tới",
+            "OFFLINE_ON_TIME", "Làm đúng hạn, gửi muộn do mất sóng");
+    /** Work done in time whose hand-in reached the server only later (no signal). */
+    static final String OFFLINE_ON_TIME = "OFFLINE_ON_TIME";
     /** A sale run whose buyer did not come is excused on its own, with this reason. */
     static final String BUYER_LATE = "BUYER_LATE";
     private final FarmCommandGuard guard;
@@ -95,6 +98,24 @@ public class WorkerPointsService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void chargeIfLateAt(UUID farm, UUID task, LocalDateTime at) {
         book.lateAt(farm, task, at).ifPresent(this::charge);
+    }
+
+    /**
+     * Lateness of work handed in now but done at {@code doneAt}: done after its due time, charged as the scan would;
+     * done in time, a lateness the scan charged while the hand-in waited for signal is excused (a ledger line, the
+     * charge stays). Caller holds the farm lock.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void settleLateness(UUID farm, UUID task, LocalDateTime doneAt, LocalDateTime due) {
+        if (due == null || doneAt.isAfter(due)) {
+            chargeIfLateAt(farm, task, doneAt);
+            return;
+        }
+        var charge = book.lateCharge(farm, task);
+        if (charge.isEmpty() || !specs.excuseLate(farm, task, OFFLINE_ON_TIME, null, null)) return;
+        var c = charge.get();
+        book.add(farm, c.member(), task, null, LATE_EXCUSED, -c.points(), "Miễn tính trễ: " + EXCUSES.get(OFFLINE_ON_TIME),
+                c.day(), c.id());
     }
 
     /**

@@ -512,14 +512,18 @@ components:
           items: {$ref: '#/components/schemas/OpenFeedTask'}
     OpenFeedTask:
       type: object
-      required: [taskId, title, dueAt, status]
+      required: [workTaskId, scheduledAt, state]
+      description: A feed task of the lot in the FCR period that is not done yet (FEED_TASKS_OPEN).
       properties:
-        taskId: {type: string, format: uuid}
-        title: {type: string}
-        dueAt: {type: string, description: Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss.}
-        status: {type: string}
-        meal: {type: [string, 'null']}
+        workTaskId: {type: string, format: uuid}
+        scheduledAt: {type: string, description: Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss.}
         assigneeName: {type: [string, 'null']}
+        state:
+          type: string
+          enum: [OPEN, LATE, SUBMITTED, RETURNED, MISSING_LOG]
+          description: >-
+            LATE once its due time (else its start) has passed by business time; MISSING_LOG accepted with bags poured
+            but no active feed log.
     LotFeedLogsResponse:
       type: object
       required: [batchId, from, to, fcrFrom, fcrTo, items, totals]
@@ -562,6 +566,9 @@ components:
         predecessorId: {type: [string, 'null'], format: uuid, description: The log this one replaced (price correction).}
         replacementReason: {type: [string, 'null']}
         inFcrWindow: {type: boolean, description: fcrFrom <= fedAt < fcrTo.}
+        mealAt: {type: [string, 'null'], format: date-time, description: 'The meal it was for: the plan item slot on its day, else the task start (task logs).'}
+        lateMinutes: {type: [integer, 'null'], description: Minutes fed after (+) or before (-) mealAt.}
+        receivedAt: {type: [string, 'null'], format: date-time, description: When the server received the hand-in; later than fedAt when it waited for signal.}
     LotFeedTypeTotal:
       type: object
       required: [feedTypeId, feedTypeName, unit, logCount, totalQuantity, totalCost]

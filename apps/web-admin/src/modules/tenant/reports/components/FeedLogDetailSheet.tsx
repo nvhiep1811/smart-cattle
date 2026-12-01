@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { FieldLabel, Textarea } from '@/components/ui/Input';
 import { IosRow, IosSection } from '@/components/ui/IosPanel';
 import { useVoidFeedLog } from '@/hooks/queries/tenant/useFeedTypes';
+import { mealOffsetText, receivedLaterText } from './feedTimes';
 
 const dmy = (iso: string) =>
   `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} · ${iso.slice(11, 16)}`;
@@ -53,6 +54,8 @@ export const FeedLogDetailPane: React.FC<{
       ? `${item.quantityKg.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} kg`
       : '—';
   const photoCount = item.photoCount;
+  const offset = mealOffsetText(item.lateMinutes);
+  const receivedLater = receivedLaterText(item.fedAt, item.receivedAt);
   const active = item.status === 'ACTIVE';
 
   const submitVoid = async () => {
@@ -70,7 +73,23 @@ export const FeedLogDetailPane: React.FC<{
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <IosSection title={t`Thông tin lần cho ăn`}>
           <IosRow label={t`Thời điểm cho ăn`}>{dmy(item.fedAt)}</IosRow>
-          <IosRow label={t`Bữa`}>{mealLabel}</IosRow>
+          <IosRow label={t`Bữa`}>
+            {item.mealAt ? `${mealLabel} · ${dmy(item.mealAt)}` : mealLabel}
+          </IosRow>
+          {offset && (
+            <IosRow label={t`So với bữa`}>
+              <span className="inline-flex items-center gap-1.5 text-warning">
+                <span aria-hidden className="h-2 w-2 rounded-full bg-warning" />
+                {offset}
+              </span>
+            </IosRow>
+          )}
+          {receivedLater && item.receivedAt && (
+            <IosRow label={t`Gửi lên`}>
+              {dmy(item.receivedAt)}
+              <span className="ml-1.5 font-normal text-ink-muted">{t`· mất sóng ${receivedLater}`}</span>
+            </IosRow>
+          )}
           <IosRow label={t`Số lượng`}>
             {qtyText} · {kgText}
           </IosRow>

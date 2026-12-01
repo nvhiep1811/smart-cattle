@@ -36,7 +36,13 @@ public final class LotFeedLogDtos {
             String voidReason,
             UUID predecessorId,
             String replacementReason,
-            boolean inFcrWindow) { }
+            boolean inFcrWindow,
+            /** The meal it was for: the plan item's slot on its day, else the task's start (task logs only). */
+            LocalDateTime mealAt,
+            /** Minutes fed after (+) or before (−) mealAt; null without a meal. */
+            Integer lateMinutes,
+            /** When the server received the hand-in (differs from fedAt when it was kept with no signal). */
+            LocalDateTime receivedAt) { }
 
     public record FeedTypeTotal(
             UUID feedTypeId,

@@ -31,6 +31,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/feed-types/{id}/reprice-logs': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Correct the price of a feed type's logs
+     * @description Farm owner only. Every ACTIVE log of the feed type fed in [from, to) is voided and replaced by an audited log with the same task, feeder and quantity at the new price (stock unchanged); the lots' feed confirmations are invalidated. Actor-scoped @RateLimit applies.
+     */
+    post: operations['repriceFeedLogs'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/feed-types/{id}': {
     parameters: {
       query?: never;
@@ -592,7 +617,7 @@ export interface components {
       /** @enum {string} */
       status?: 'ACTIVE' | 'INACTIVE';
     };
-    /** @description Changing a referenced unit returns 409. An unused type requires explicit new referencePrice when its unit changes; omitted conversion becomes unknown. kg requires conversion 1. Historical log snapshots are immutable. */
+    /** @description Changing a referenced unit returns 409. An unused type requires explicit new referencePrice when its unit changes; omitted conversion becomes unknown. kg requires conversion 1. Historical log snapshots are immutable. Within the same unit, a referencePrice more than 3x or less than 1/3 of the previous one returns 409 PRICE_JUMP_UNCONFIRMED (a likely typo) unless confirmPriceJump is true. */
     FeedTypePatch: {
       name?: string;
       unit?: string;
@@ -600,6 +625,8 @@ export interface components {
       referencePrice?: number;
       /** @enum {string} */
       status?: 'ACTIVE' | 'INACTIVE';
+      /** @description Confirms a > 3x / < 1/3 reference price change on purpose. */
+      confirmPriceJump?: boolean;
     };
     FeedType: {
       /** Format: uuid */
@@ -880,6 +907,36 @@ export interface components {
       executionOverrun?: boolean | null;
       /** @description Business-local time without offset, microsecond precision, year1..9999. */
       evaluatedAt?: string | null;
+    };
+    RepriceLogsRequest: {
+      /** Format: date-time */
+      from: string;
+      /**
+       * Format: date-time
+       * @description Exclusive; at most 366 days after from.
+       */
+      to: string;
+      unitPrice: number;
+      /** @description Why the price is corrected (at least 5 characters after trimming). */
+      reason: string;
+      /** @description Only this lot's logs. */
+      productionBatchId?: string | null;
+      /**
+       * @description Also make unitPrice the feed type's reference price so later feedings are booked at it (default true).
+       * @default true
+       */
+      updateReferencePrice: boolean | null;
+    };
+    RepriceLogsResponse: {
+      replacedCount: number;
+      oldTotalCost: number;
+      newTotalCost: number;
+    };
+    RepriceLogsEnvelope: {
+      success: boolean;
+      code: string;
+      message: string;
+      data: components['schemas']['RepriceLogsResponse'];
     };
     FeedTypeEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['FeedType'];
@@ -1312,6 +1369,41 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+    };
+  };
+  repriceFeedLogs: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RepriceLogsRequest'];
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RepriceLogsEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
     };
   };
   getFeedType: {
@@ -2004,7 +2096,7 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
-      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
+      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), PLAN_TASK_DAY_FIXED (work of a lot or treatment plan moved off its plan day: only its time within that day moves), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
       409: {
         headers: {
           [name: string]: unknown;

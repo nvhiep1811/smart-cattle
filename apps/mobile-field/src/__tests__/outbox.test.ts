@@ -27,6 +27,31 @@ const owned = (box: Outbox, owner = 'bao:farm') => {
 };
 
 describe('work done with no signal', () => {
+  it('keeps when Nộp was pressed: a hand-in replayed hours later still says the time it was done', async () => {
+    const storage = memory();
+    const box = owned(new Outbox(storage));
+    const pressed = '2026-11-30T09:05:00.000Z';
+    await sendOrQueue(
+      box,
+      {
+        id: 'h1',
+        farmId: 'farm',
+        kind: 'hand-in',
+        label: 'Cho ăn chiều',
+        taskId: 't',
+        request: { method: 'POST', path: '/work-tasks/t/hand-in', body: { note: null, doneAt: pressed } },
+      },
+      () => Promise.reject(offline),
+    );
+    // The app is closed and opened again later, with signal: the body still carries the press time.
+    const reopened = owned(new Outbox(storage));
+    const bodies: unknown[] = [];
+    await reopened.flush(async (i: OutboxItem) => {
+      bodies.push(i.request.body);
+    }, String);
+    assert.deepEqual(bodies, [{ note: null, doneAt: pressed }]);
+  });
+
   it('is kept on the phone when the call gets no answer, and survives the app closing', async () => {
     const storage = memory();
     const box = owned(new Outbox(storage));

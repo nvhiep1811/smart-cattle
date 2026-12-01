@@ -47,6 +47,12 @@ export interface LotFeedLogItem {
   predecessorId: string | null;
   replacementReason: string | null;
   inFcrWindow: boolean;
+  /** The meal it was for (plan item slot on its day, else the task start); task logs only. */
+  mealAt: string | null;
+  /** Minutes fed after (+) or before (−) mealAt. */
+  lateMinutes: number | null;
+  /** When the server received the hand-in (later than fedAt when the phone had no signal). */
+  receivedAt: string | null;
 }
 
 export interface FeedTypeTotal {

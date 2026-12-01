@@ -119,11 +119,18 @@ export const submitEvidence = (
  * Pressing again changes nothing, so a retry after a lost answer is safe. A feeding poured off its ration needs a
  * note saying why.
  */
-export const handInTask = (farmId: string, taskId: string, key: string, note?: string | null) =>
+export const handInTask = (
+  farmId: string,
+  taskId: string,
+  key: string,
+  note?: string | null,
+  /** When Nộp was pressed (ISO, the phone's clock); the server corrects it by X-Device-Time. */
+  doneAt?: string,
+) =>
   api<TaskSpec>(`/work-tasks/${taskId}/hand-in`, {
     method: 'POST',
     farmId,
-    body: { note: note || null },
+    body: { note: note || null, ...(doneAt ? { doneAt } : {}) },
     headers: { 'Idempotency-Key': key },
   });
 
@@ -151,11 +158,13 @@ export const bindStepPhotos = (
   index: number,
   attachmentIds: string[],
   key: string,
+  /** When the photos were taken (ISO, the phone's clock). */
+  takenAt?: string,
 ) =>
   api<TaskSpec>(`/work-tasks/${taskId}/evidence-files`, {
     method: 'POST',
     farmId,
-    body: { index, attachmentIds },
+    body: { index, attachmentIds, ...(takenAt ? { takenAt } : {}) },
     headers: { 'Idempotency-Key': key },
   });
 

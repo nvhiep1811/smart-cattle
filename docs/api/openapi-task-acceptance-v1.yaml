@@ -534,7 +534,19 @@ paths:
         Handing in again while SUBMITTED or ACCEPTED returns the spec unchanged. A field worker can no longer finish a
         task that has a spec with /complete. A feeding whose bags poured differ from rationBags needs a note (why);
         without one it is 400. The owner reads the note with the RATION check. An accepted feeding is written to the
-        lot's daily feed log at its hand-in time (bags poured x bag kg in the feed's unit), which draws the store down.
+        lot's daily feed log at the time the work was done (bags poured x bag kg in the feed's unit), which draws the
+        store down. When the work was done (review.doneAt) is doneAt corrected by the phone's clock skew (X-Device-Time),
+        accepted when not in the future, at most 72 h old and not 12 h before the planned start, else the server's time
+        (doneAtSource SERVER); it is never earlier than the task's last photo. Feed logs, moves, culls, stock receipts,
+        treatments, dose withdrawal and lateness follow it; handedInAt stays the time the server received the hand-in.
+        Done after its due time it is charged late; done in time, a lateness the overdue scan charged while the hand-in
+        waited for signal is excused (OFFLINE_ON_TIME). A feeding done more than 3 h from its meal gets a TIMING WARN.
+      parameters:
+        - in: header
+          name: X-Device-Time
+          required: false
+          description: The phone's clock as it sends the request (ISO-8601 instant), to correct doneAt.
+          schema: {type: string, format: date-time}
       requestBody:
         required: false
         content:
@@ -544,6 +556,7 @@ paths:
               additionalProperties: false
               properties:
                 note: {type: [string, 'null'], maxLength: 500, description: 'Why a feeding was poured off its ration'}
+                doneAt: {type: [string, 'null'], format: date-time, description: 'When Nộp was pressed, by the phone clock (ISO-8601 instant); kept while offline'}
       responses:
         '200':
           description: The spec with review.state SUBMITTED, or ACCEPTED for an automatic review
@@ -1848,9 +1861,13 @@ components:
         blockedAt: {type: [string, 'null'], format: date-time}
         lateExcuseReason:
           type: [string, 'null']
-          enum: [WEATHER, CALVING, EMERGENCY, EARLIER_WORK, OTHER, null]
-          description: The owner excused the work's lateness (POST /work-tasks/{id}/late-excuse).
+          enum: [WEATHER, CALVING, EMERGENCY, EARLIER_WORK, OTHER, BUYER_LATE, OFFLINE_ON_TIME, null]
+          description: >-
+            The work's lateness was excused: by the owner (POST /work-tasks/{id}/late-excuse), a buyer who did not come
+            (BUYER_LATE), or work done in time whose hand-in reached the server later (OFFLINE_ON_TIME).
         lateExcuseNote: {type: [string, 'null']}
+        doneAt: {type: [string, 'null'], description: 'Local business date-time the work was done (see hand-in)'}
+        doneAtSource: {type: [string, 'null'], enum: [DEVICE, SERVER, null], description: 'DEVICE: the phone time, corrected; SERVER: the server''s time'}
     LateExcuseRequest:
       type: object
       required: [reason]
@@ -1872,6 +1889,7 @@ components:
       properties:
         index: {type: integer, minimum: 0}
         attachmentIds: {type: array, minItems: 1, maxItems: 5, items: {type: string, format: uuid}}
+        takenAt: {type: [string, 'null'], format: date-time, description: 'When the photos were taken, by the phone clock; corrected by X-Device-Time'}
     StepPhotos:
       type: object
       required: [index, files, cows]

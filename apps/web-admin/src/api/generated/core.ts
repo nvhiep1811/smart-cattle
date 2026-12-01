@@ -4401,6 +4401,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/production-batches/{batchId}/feed-logs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Owner-only list of feed logs for a production batch
+     * @description Available to the selected farm owner only. Returns the daily feed logs of the batch fed in [from, to) (sorted newest-first by fedAt), ACTIVE only unless includeVoided=true, with feeder/approver provenance, work task link, evidence photo count, trough state, and whether each log falls inside the FCR period [fcrFrom, fcrTo) (which may end before `to`, so later feedings show as not yet counted). Also returns per-feed-type active totals over the FCR period and medianUnitPrice for outlier highlighting. Actor-scoped @RateLimit applies.
+     */
+    get: operations['getBatchFeedLogs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{batchId}/weigh-rounds': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Owner-only full-lot weigh round dates
+     * @description Available to the selected farm owner only. Returns business dates (newest-first) on which at least 80% of active batch members had a recorded weight (weighing or intake weight on entry day). Actor-scoped @RateLimit applies.
+     */
+    get: operations['getBatchWeighRounds'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/stock-items/activate': {
     parameters: {
       query?: never;
@@ -5246,6 +5286,31 @@ export interface paths {
      * @description Farm owner only; existing actual history is preserved.
      */
     patch: operations['updateFeedType'];
+    trace?: never;
+  };
+  '/feed-types/{id}/reprice-logs': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Correct the price of a feed type's logs
+     * @description Farm owner only. Every ACTIVE log of the feed type fed in [from, to) is voided and replaced by an audited log with the same task, feeder and quantity at the new price (stock unchanged); the lots' feed confirmations are invalidated. Actor-scoped @RateLimit applies.
+     */
+    post: operations['repriceFeedLogs'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/feeding-schedules': {
@@ -10796,6 +10861,11 @@ export interface components {
       version: number;
       /** Format: date-time */
       createdAt: string;
+      /**
+       * Format: date-time
+       * @description Last authenticated request recorded for the account (web or app); null before any.
+       */
+      lastSeenAt?: string | null;
     };
     PlatformFarmEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['PlatformFarm'];
@@ -11823,6 +11893,7 @@ export interface components {
         | 'NON_POSITIVE_GAIN'
         | 'INCOMPATIBLE_FEED_UNIT'
         | 'INCOMPLETE_SCHEDULE_OCCURRENCES'
+        | 'FEED_TASKS_OPEN'
       )[];
       boundaries: components['schemas']['WeightBoundary'][];
     };
@@ -12113,11 +12184,26 @@ export interface components {
       /** Format: date-time */
       blockedAt?: string | null;
       /**
-       * @description The owner excused the work's lateness (POST /work-tasks/{id}/late-excuse).
+       * @description The work's lateness was excused: by the owner (POST /work-tasks/{id}/late-excuse), a buyer who did not come (BUYER_LATE), or work done in time whose hand-in reached the server later (OFFLINE_ON_TIME).
        * @enum {string|null}
        */
-      lateExcuseReason?: 'WEATHER' | 'CALVING' | 'EMERGENCY' | 'EARLIER_WORK' | 'OTHER' | null;
+      lateExcuseReason?:
+        | 'WEATHER'
+        | 'CALVING'
+        | 'EMERGENCY'
+        | 'EARLIER_WORK'
+        | 'OTHER'
+        | 'BUYER_LATE'
+        | 'OFFLINE_ON_TIME'
+        | null;
       lateExcuseNote?: string | null;
+      /** @description Local business date-time the work was done (see hand-in) */
+      doneAt?: string | null;
+      /**
+       * @description DEVICE: the phone time, corrected; SERVER: the server's time
+       * @enum {string|null}
+       */
+      doneAtSource?: 'DEVICE' | 'SERVER' | null;
     };
     Spec: {
       /** Format: uuid */
@@ -12343,6 +12429,19 @@ export interface components {
       /** @enum {string} */
       allocationPolicy: 'NO_AUTOMATIC_ALLOCATION';
     };
+    /** @description A feed task of the lot in the FCR period that is not done yet (FEED_TASKS_OPEN). */
+    OpenFeedTask: {
+      /** Format: uuid */
+      workTaskId: string;
+      /** @description Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss. */
+      scheduledAt: string;
+      assigneeName?: string | null;
+      /**
+       * @description LATE once its due time (else its start) has passed by business time; MISSING_LOG accepted with bags poured but no active feed log.
+       * @enum {string}
+       */
+      state: 'OPEN' | 'LATE' | 'SUBMITTED' | 'RETURNED' | 'MISSING_LOG';
+    };
     /** @description What the FCR was computed over. A weighing counts for its business day (the round's day, not 00:00). Animals may join (intake weight or a weighing on the day they joined) or leave inside the period (sale weight; last weighing before death or cull, else no gain; a weighing on the day moved out); their feed stays in the ratio. */
     FatteningFcrBasis: {
       /** Format: int64 */
@@ -12363,6 +12462,7 @@ export interface components {
         /** @enum {string} */
         side: 'FROM' | 'TO';
       }[];
+      openFeedTasks?: components['schemas']['OpenFeedTask'][];
     };
     FatteningSummary: {
       /** Format: uuid */
@@ -12381,6 +12481,114 @@ export interface components {
       health: components['schemas']['FatteningHealthSection'];
       financial: components['schemas']['FatteningFinancialSection'];
       fcrBasis: components['schemas']['FatteningFcrBasis'];
+    };
+    LotFeedLogItem: {
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      fedAt: string;
+      /**
+       * Format: date-time
+       * @description The work task's scheduled time (task logs).
+       */
+      scheduledAt?: string | null;
+      /** @enum {string} */
+      meal?: 'MORNING' | 'AFTERNOON' | 'OTHER';
+      /** Format: uuid */
+      feedTypeId: string;
+      feedTypeName: string;
+      quantity: number;
+      unit: string;
+      quantityKg?: number | null;
+      /** @description Unit price the log was booked at (frozen). */
+      unitPrice: number;
+      costAmount: number;
+      /** Format: uuid */
+      workTaskId?: string | null;
+      /** @description The worker who fed (task logs) or the author (manual logs). */
+      fedByName?: string | null;
+      /** @description The owner who accepted the task */
+      approvedByName?: string | null;
+      /** @description The task was accepted automatically (AUTO_ACCEPT review event). */
+      autoApproved: boolean;
+      /** @enum {string|null} */
+      trough?: 'EMPTY' | 'LEFT' | null;
+      photoCount: number;
+      /** @enum {string} */
+      source: 'TASK' | 'MANUAL';
+      /** @enum {string} */
+      status: 'ACTIVE' | 'VOIDED';
+      voidReason?: string | null;
+      /**
+       * Format: uuid
+       * @description The log this one replaced (price correction).
+       */
+      predecessorId?: string | null;
+      replacementReason?: string | null;
+      /** @description fcrFrom <= fedAt < fcrTo. */
+      inFcrWindow: boolean;
+      /**
+       * Format: date-time
+       * @description The meal it was for: the plan item slot on its day, else the task start (task logs).
+       */
+      mealAt?: string | null;
+      /** @description Minutes fed after (+) or before (-) mealAt. */
+      lateMinutes?: number | null;
+      /**
+       * Format: date-time
+       * @description When the server received the hand-in; later than fedAt when it waited for signal.
+       */
+      receivedAt?: string | null;
+    };
+    /** @description ACTIVE logs of one feed type inside the FCR period. */
+    LotFeedTypeTotal: {
+      /** Format: uuid */
+      feedTypeId: string;
+      feedTypeName: string;
+      unit: string;
+      /** Format: int64 */
+      logCount: number;
+      totalQuantity: number;
+      /** @description Null when no log has a known kg conversion. */
+      totalQuantityKg?: number | null;
+      totalCost: number;
+      /** @description Median unit price of the listed ACTIVE logs */
+      medianUnitPrice?: number | null;
+    };
+    LotFeedLogsResponse: {
+      /** Format: uuid */
+      batchId: string;
+      /**
+       * Format: date-time
+       * @description Resolved start of the listed rows.
+       */
+      from: string;
+      /**
+       * Format: date-time
+       * @description Resolved exclusive end of the listed rows.
+       */
+      to: string;
+      /**
+       * Format: date-time
+       * @description Resolved FCR period start.
+       */
+      fcrFrom: string;
+      /**
+       * Format: date-time
+       * @description Resolved exclusive FCR period end.
+       */
+      fcrTo: string;
+      items: components['schemas']['LotFeedLogItem'][];
+      totals: components['schemas']['LotFeedTypeTotal'][];
+    };
+    /** @description A day on which at least 80% of the lot's animals present that day were weighed. */
+    WeighRound: {
+      /** Format: date */
+      date: string;
+      weighedCount: number;
+      presentCount: number;
+      /** @description The lot's intake day (its first weigh-in). */
+      intakeDay: boolean;
     };
     /** @enum {string} */
     StockItemKind: 'FEED' | 'MEDICATION';
@@ -12534,6 +12742,8 @@ export interface components {
       referencePrice?: number;
       /** @enum {string} */
       status?: 'ACTIVE' | 'INACTIVE';
+      /** @description Confirms a > 3x / < 1/3 reference price change on purpose; otherwise 409 PRICE_JUMP_UNCONFIRMED. */
+      confirmPriceJump?: boolean;
     };
     HealthRecord: {
       /** @enum {string} */
@@ -12987,7 +13197,7 @@ export interface components {
     FeedTypeEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['FeedType'];
     };
-    /** @description Changing a referenced unit returns 409. An unused type requires explicit new referencePrice when its unit changes; omitted conversion becomes unknown. kg requires conversion 1. Historical log snapshots are immutable. */
+    /** @description Changing a referenced unit returns 409. An unused type requires explicit new referencePrice when its unit changes; omitted conversion becomes unknown. kg requires conversion 1. Historical log snapshots are immutable. Within the same unit, a referencePrice more than 3x or less than 1/3 of the previous one returns 409 PRICE_JUMP_UNCONFIRMED (a likely typo) unless confirmPriceJump is true. */
     FeedTypePatch: {
       name?: string;
       unit?: string;
@@ -12995,6 +13205,38 @@ export interface components {
       referencePrice?: number;
       /** @enum {string} */
       status?: 'ACTIVE' | 'INACTIVE';
+      /** @description Confirms a > 3x / < 1/3 reference price change on purpose. */
+      confirmPriceJump?: boolean;
+    };
+    RepriceLogsRequest: {
+      /** Format: date-time */
+      from: string;
+      /**
+       * Format: date-time
+       * @description Exclusive; at most 366 days after from.
+       */
+      to: string;
+      unitPrice: number;
+      /** @description Why the price is corrected (at least 5 characters after trimming). */
+      reason: string;
+      /** @description Only this lot's logs. */
+      productionBatchId?: string | null;
+      /**
+       * @description Also make unitPrice the feed type's reference price so later feedings are booked at it (default true).
+       * @default true
+       */
+      updateReferencePrice: boolean | null;
+    };
+    RepriceLogsResponse: {
+      replacedCount: number;
+      oldTotalCost: number;
+      newTotalCost: number;
+    };
+    RepriceLogsEnvelope: {
+      success: boolean;
+      code: string;
+      message: string;
+      data: components['schemas']['RepriceLogsResponse'];
     };
     FeedSchedule: {
       /** Format: uuid */
@@ -13876,7 +14118,7 @@ export interface components {
         };
       };
     };
-    /** @description Escaped HTML; Cache-Control no-store, Referrer-Policy no-referrer, framing denied; no credentials in links */
+    /** @description Escaped HTML; Cache-Control no-store, Referrer-Policy same-origin, framing denied; no credentials in links */
     Html: {
       headers: {
         [name: string]: unknown;
@@ -13885,7 +14127,7 @@ export interface components {
         'text/html': string;
       };
     };
-    /** @description Native HTML/form denial, no business execution; no-store and no-referrer */
+    /** @description Native HTML/form denial, no business execution; no-store and same-origin referrer policy */
     HtmlError: {
       headers: {
         [name: string]: unknown;
@@ -18024,7 +18266,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Stale or unavailable offer, operation mismatch, conflicting key, unresolved order or purchased change awaiting activation */
+      /** @description Conflict: SUBSCRIPTION_ORDER_ALREADY_OPEN (unresolved order), SERVICE_PLAN_VERSION_MISMATCH (stale plan version), SERVICE_PLAN_NOT_PURCHASABLE (disabled/unconfigured offer), SUBSCRIPTION_STATE_CHANGED (operation/subscription mismatch or scheduled change), or CONFLICT (idempotency key payload mismatch) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -20734,8 +20976,11 @@ export interface operations {
   listPlatformAccounts: {
     parameters: {
       query?: {
+        /** @description Contained in username, email or display name; Vietnamese marks and case ignored. */
         query?: string;
         enabled?: boolean;
+        /** @description Only accounts never active or not active in this many days. */
+        idleDays?: number;
         page?: number;
         size?: number;
       };
@@ -23738,6 +23983,107 @@ export interface operations {
       };
     };
   };
+  getBatchFeedLogs: {
+    parameters: {
+      query?: {
+        /** @description Inclusive start of the listed rows (yyyy-MM-ddTHH:mm:ss); defaults to the lot start. */
+        from?: string;
+        /** @description Exclusive end of the listed rows (yyyy-MM-ddTHH:mm:ss); defaults to now. At most 366 days after from. */
+        to?: string;
+        /** @description Inclusive FCR period start used to flag inFcrWindow; defaults to from. */
+        fcrFrom?: string;
+        /** @description Exclusive FCR period end used to flag inFcrWindow; defaults to to. Must be after fcrFrom. */
+        fcrTo?: string;
+        /** @description Also list VOIDED logs (predecessors of repriced or cancelled logs), for audit. */
+        includeVoided?: boolean;
+      };
+      header: {
+        'X-Farm-Id': string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Lot feed log history and per-feed-type active totals. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: true;
+            code: string;
+            message: string;
+            data: components['schemas']['LotFeedLogsResponse'];
+          };
+        };
+      };
+      /** @description 400 invalid window or header; 401 unauthenticated; 403 owner access denied; 404 batch missing or outside farm. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: false;
+            code: string;
+            message: string;
+            data: null;
+          };
+        };
+      };
+    };
+  };
+  getBatchWeighRounds: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Full-lot weigh rounds sorted newest-first. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: true;
+            code: string;
+            message: string;
+            data: components['schemas']['WeighRound'][];
+          };
+        };
+      };
+      /** @description 400 invalid header; 401 unauthenticated; 403 owner access denied; 404 batch missing or outside farm. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: false;
+            code: string;
+            message: string;
+            data: null;
+          };
+        };
+      };
+    };
+  };
   activateStockItem: {
     parameters: {
       query?: never;
@@ -25324,6 +25670,41 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+    };
+  };
+  repriceFeedLogs: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RepriceLogsRequest'];
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RepriceLogsEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
     };
   };
   listFeedSchedules: {

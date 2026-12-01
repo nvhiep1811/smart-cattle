@@ -29,7 +29,7 @@ import {
   TYPE_ICON,
   typeLook,
 } from '@/modules/tenant/tasks/taskLabels';
-import { CHECK_LABEL, valueText, whenOf } from '../reviewLabels';
+import { CHECK_LABEL, doneOf, valueText, whenOf } from '../reviewLabels';
 import { useIntakeHead, useIntakeSplit } from '../intakeSplit';
 import { HerdCheckReview } from './HerdCheckReview';
 import { IntakeReview } from './IntakeReview';
@@ -120,6 +120,7 @@ export const ReviewPanel: React.FC<{
   const [redoAt, setRedoAt] = useState('');
   const { spec } = item;
   const review = spec.review;
+  const doneText = whenOf(doneOf(review), today);
   const look = typeLook(catalog, spec.taskType);
   const Icon = TYPE_ICON[spec.taskType] ?? CircleCheck;
   const name = item.assigneeName ?? t`Nhân viên`;
@@ -191,7 +192,7 @@ export const ReviewPanel: React.FC<{
                 ? review.decision === 'ACCEPT_ANYWAY'
                   ? t`Vẫn đạt`
                   : t`Đạt`
-                : t`Nộp lúc ${whenOf(review.handedInAt, today)}`
+                : t`Nộp lúc ${doneText}`
           }
           // Only the decision up here; how early or late it was handed in sits in Thông tin, beside the times.
           sub={

@@ -19,7 +19,7 @@ import { Avatar } from '@/modules/tenant/staff/components/StaffBits';
 import { REVIEW_LABEL, TYPE_ICON, typeLook } from '@/modules/tenant/tasks/taskLabels';
 import { FieldRequestAside, FieldRequestList } from '../components/FieldRequestBoard';
 import { ReviewPanel } from '../components/ReviewPanel';
-import { localNow, waited, whenOf } from '../reviewLabels';
+import { doneOf, localNow, waited, whenOf } from '../reviewLabels';
 
 // Design: "SmartCattle Cổng trang trại" · Duyệt kết quả (FieldReview + TaskReview), built like the other boards: a glass
 // toolbar (find, group, which queue), the queue grouped by task group on the left, the picked task on the right with
@@ -362,7 +362,7 @@ export const ApprovalCenterPage: React.FC = () => {
                     <span className="hidden text-[14px] text-ink tabular-nums md:block">
                       {tab === 'RETURNED' && r.decidedAt
                         ? new Date(r.decidedAt).toTimeString().slice(0, 5)
-                        : whenOf(r.handedInAt, today)}
+                        : whenOf(doneOf(r), today)}
                     </span>
                     <span
                       className={`text-[14px] tabular-nums ${tab === 'SUBMITTED' ? wait.tone : 'text-ink'}`}

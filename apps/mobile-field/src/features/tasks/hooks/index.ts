@@ -226,6 +226,8 @@ export function useTaskRun(id: string) {
     // With no signal the hand-in is kept and sent later under the same key (sync/outbox).
     mutationFn: async (note?: string | null) => {
       const key = Crypto.randomUUID();
+      // When the work was done: sent as is even if the hand-in waits for signal in the outbox.
+      const doneAt = new Date().toISOString();
       const sent = await sendOrQueue(
         outbox,
         {
@@ -237,10 +239,10 @@ export function useTaskRun(id: string) {
           request: {
             method: 'POST',
             path: `/work-tasks/${id}/hand-in`,
-            body: { note: note || null },
+            body: { note: note || null, doneAt },
           },
         },
-        () => handInTask(farmId, id, key, note),
+        () => handInTask(farmId, id, key, note, doneAt),
       );
       if (sent.queued) {
         markHandedIn(queryClient, farmId, id);
@@ -269,7 +271,14 @@ export function useTaskRun(id: string) {
     async (step, photo, uploaded) => {
       const attachmentId = photo.attachmentId ?? (await uploadStepPhoto(farmId, id, photo));
       uploaded(attachmentId);
-      const next = await bindStepPhotos(farmId, id, step, [attachmentId], Crypto.randomUUID());
+      const next = await bindStepPhotos(
+        farmId,
+        id,
+        step,
+        [attachmentId],
+        Crypto.randomUUID(),
+        photo.takenAt,
+      );
       queryClient.setQueryData(keys.spec(farmId, id), next);
       void queryClient.invalidateQueries({ queryKey: ['work-tasks', farmId, 'step-files', id] });
     },

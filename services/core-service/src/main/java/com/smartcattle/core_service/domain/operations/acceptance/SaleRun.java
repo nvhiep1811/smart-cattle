@@ -67,12 +67,12 @@ public class SaleRun {
             if (!ticket.review().state().equals("SUBMITTED"))
                 throw new AppException(ErrorCode.CONFLICT, "A cow's readings were decided already: " + cow.code());
             repo.event(farm, cow.readingsTaskId(), "ACCEPT", owner, note, null);
-            lifecycle.completeAccepted(farm, cow.readingsTaskId(), owner, ticket.review().handedInAt());
+            lifecycle.completeAccepted(farm, cow.readingsTaskId(), owner, ticket.review().workDoneAt());
             readings.accepted(farm, cow.readingsTaskId(), ticket.review().handedInBy());
             repo.decide(farm, cow.readingsTaskId(), "ACCEPTED", "ACCEPT", note, owner, null);
         }
         repo.event(farm, task, "ACCEPT", owner, note, null);
-        lifecycle.completeAccepted(farm, task, owner, spec.review().handedInAt());
+        lifecycle.completeAccepted(farm, task, owner, spec.review().workDoneAt());
         repo.decide(farm, task, "ACCEPTED", "ACCEPT", note, owner, null);
     }
 

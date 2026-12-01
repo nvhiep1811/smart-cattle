@@ -9,6 +9,7 @@ import com.smartcattle.core_service.domain.operations.feed.FeedService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -41,13 +42,17 @@ class FeedChecks {
     private final FeedService feeds;
     private final WorkReviewNotifications notifications;
     private final double randomRate;
+    /** How far from its meal time a feeding may be done and still pass on its own. */
+    private final java.time.Duration mealWindow;
 
     FeedChecks(JdbcTemplate jdbc, FeedService feeds, WorkReviewNotifications notifications,
-            @Value("${operations.review.random-check-rate:0.1}") double randomRate) {
+            @Value("${operations.review.random-check-rate:0.1}") double randomRate,
+            @Value("${operations.review.meal-window:PT3H}") java.time.Duration mealWindow) {
         this.jdbc = jdbc;
         this.feeds = feeds;
         this.notifications = notifications;
         this.randomRate = randomRate;
+        this.mealWindow = mealWindow;
     }
 
     /** Where a planned feeding draws from: the lot and its barn, its feed (counted in bags), the bags suggested. */
@@ -155,6 +160,45 @@ class FeedChecks {
 
     private static BigDecimal number(Object value) {
         return value instanceof Number n ? new BigDecimal(n.toString()) : null;
+    }
+
+    /**
+     * TIMING: a feeding done more than the meal window (3 h) from its meal (the plan item's slot on its day, else the
+     * task's start) is a WARN, so it waits for the owner: "Làm lúc 00:30 01/12 · bữa 16:00 30/11 · trễ 8 giờ 30".
+     */
+    Optional<Check> timing(UUID farm, UUID task, LocalDateTime doneAt) {
+        LocalDateTime meal = mealTime(farm, task);
+        if (meal == null || doneAt == null) return Optional.empty();
+        long minutes = java.time.Duration.between(meal, doneAt).toMinutes();
+        if (Math.abs(minutes) <= mealWindow.toMinutes()) return Optional.empty();
+        var hm = java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM");
+        long abs = Math.abs(minutes), days = abs / (24 * 60), hours = abs % (24 * 60) / 60, mins = abs % 60;
+        String gap = days > 0 ? days + " ngày" + (hours > 0 ? " " + hours + " giờ" : "")
+                : hours + " giờ" + (mins > 0 ? " " + mins : "");
+        return Optional.of(new Check("TIMING", "WARN", "Làm lúc " + doneAt.format(hm) + " · bữa " + meal.format(hm)
+                + " · " + (minutes > 0 ? "trễ " : "sớm ") + gap));
+    }
+
+    /** The meal a feed task is for: its plan item's slot time on the plan day, else its planned start. */
+    LocalDateTime mealTime(UUID farm, UUID task) {
+        var rows = jdbc.queryForList("""
+                SELECT s.plan_date, s.plan_slot, COALESCE(t.planned_starts_at, t.scheduled_at) AS start
+                FROM work_task_specs s JOIN work_tasks t ON t.farm_id=s.farm_id AND t.id=s.work_task_id
+                WHERE s.farm_id=? AND s.work_task_id=?
+                """, farm, task);
+        if (rows.isEmpty()) return null;
+        var row = rows.get(0);
+        Object day = row.get("plan_date");
+        Object slot = row.get("plan_slot");
+        if (day instanceof java.sql.Date date && slot instanceof String s && s.length() >= 5) {
+            try {
+                return date.toLocalDate().atTime(LocalTime.parse(s.substring(0, 5)));
+            } catch (java.time.format.DateTimeParseException ignored) {
+                // A slot without a clock time: fall back to the planned start.
+            }
+        }
+        Object start = row.get("start");
+        return start instanceof java.sql.Timestamp ts ? ts.toLocalDateTime() : null;
     }
 
     private Optional<Meal> meal(UUID farm, UUID task) {

@@ -251,6 +251,9 @@ export async function api<T>(
     Accept: 'application/json',
     // Server-made text (emails, catalogues) follows the person's chosen language.
     'Accept-Language': acceptLanguage(matchLocale(i18n.locale) ?? 'vi'),
+    // The phone's clock as this is sent: the server measures its skew to correct the times the app reports (a hand-in
+    // kept with no signal, a photo's taken time), never trusting the phone's clock as is.
+    'X-Device-Time': new Date().toISOString(),
     ...extra,
   };
   if (body !== undefined) headers['Content-Type'] = 'application/json';

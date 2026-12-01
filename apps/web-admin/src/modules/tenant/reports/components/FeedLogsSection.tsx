@@ -13,6 +13,7 @@ import { isPriceOutlier, type FeedPriceOutlierGroup } from '../priceOutlier';
 import { FeedLogDetailPane } from './FeedLogDetailSheet';
 import { RepriceFields } from './RepriceFeedLogsDialog';
 import { nextDay, repriceErrorText, useRepriceForm, type RepriceTarget } from './repriceForm';
+import { dayMonthOf, mealOffsetText } from './feedTimes';
 
 export type LotHistoryTab = 'feed' | 'health';
 
@@ -177,8 +178,14 @@ export const LotHistoryDialog: React.FC<{
   const renderFeedRow = (row: LotFeedLogItem) => {
     const voided = row.status !== 'ACTIVE';
     const outlier = !voided && isPriceOutlier(row.unitPrice, medianByType.get(row.feedTypeId));
-    const mealText =
+    const mealName =
       row.meal === 'MORNING' ? t`Sáng` : row.meal === 'AFTERNOON' ? t`Chiều` : t`Khác`;
+    // The meal's own day when it was fed on another day ("Chiều 30/11" under 00:30 of 01/12).
+    const mealText =
+      row.mealAt && row.mealAt.slice(0, 10) !== row.fedAt.slice(0, 10)
+        ? `${mealName} ${dayMonthOf(row.mealAt)}`
+        : mealName;
+    const offset = mealOffsetText(row.lateMinutes);
     const qtyNum = row.quantity.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
     const kgNum =
       row.quantityKg != null
@@ -244,6 +251,12 @@ export const LotHistoryDialog: React.FC<{
             ) : (
               <>
                 <span className="truncate">{subParts.join(' · ')}</span>
+                {offset && (
+                  <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-warning">
+                    <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-warning" />
+                    {offset}
+                  </span>
+                )}
                 {row.photoCount > 0 && (
                   <span className="inline-flex items-center gap-0.5 tabular-nums text-ink-subtle">
                     <Camera className="h-3.5 w-3.5" aria-hidden />

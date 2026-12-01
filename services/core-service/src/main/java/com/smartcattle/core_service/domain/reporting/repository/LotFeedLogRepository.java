@@ -75,6 +75,9 @@ public class LotFeedLogRepository {
                        l.void_reason,
                        l.predecessor_id,
                        l.replacement_reason,
+                       s.plan_date,
+                       coalesce(wt.planned_starts_at, wt.scheduled_at) AS planned_start,
+                       s.handed_in_at AS received_at,
                        EXISTS (SELECT 1 FROM work_task_review_events ev
                                WHERE ev.farm_id = l.farm_id AND ev.work_task_id = l.work_task_id
                                  AND ev.event = 'AUTO_ACCEPT') AS auto_accepted
@@ -113,6 +116,10 @@ public class LotFeedLogRepository {
             boolean autoApproved = taskId != null && rs.getBoolean("auto_accepted");
             String approvedBy = taskId != null ? decidedBy : createdBy;
             boolean inWindow = !fedAt.isBefore(fcrFrom) && fedAt.isBefore(fcrTo);
+            LocalDateTime mealAt = taskId == null ? null
+                    : mealAt(rs.getObject("plan_date", LocalDate.class), rs.getString("plan_slot"),
+                            rs.getObject("planned_start", LocalDateTime.class));
+            LocalDateTime receivedAt = rs.getObject("received_at", LocalDateTime.class);
             return new FeedLogItem(
                     rs.getObject("id", UUID.class),
                     fedAt,
@@ -136,8 +143,23 @@ public class LotFeedLogRepository {
                     rs.getString("void_reason"),
                     rs.getObject("predecessor_id", UUID.class),
                     rs.getString("replacement_reason"),
-                    inWindow);
+                    inWindow,
+                    mealAt,
+                    mealAt == null ? null : (int) java.time.Duration.between(mealAt, fedAt).toMinutes(),
+                    receivedAt);
         }, farm, batchId, Timestamp.valueOf(from), Timestamp.valueOf(to), includeVoided);
+    }
+
+    /** A plan item's slot ("16:00|Cho ăn chiều") on its day, else the task's planned start. */
+    static LocalDateTime mealAt(LocalDate planDate, String slot, LocalDateTime plannedStart) {
+        if (planDate != null && slot != null && slot.length() >= 5) {
+            try {
+                return planDate.atTime(LocalTime.parse(slot.substring(0, 5)));
+            } catch (java.time.format.DateTimeParseException ignored) {
+                // A slot without a clock time: the planned start.
+            }
+        }
+        return plannedStart;
     }
 
     public List<FeedTypeTotal> summarizeByFeedType(List<FeedLogItem> items) {
