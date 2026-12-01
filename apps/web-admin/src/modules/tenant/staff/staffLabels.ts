@@ -126,7 +126,10 @@ export const LEAVE_META: Record<LeaveReason, { label: string; icon: LucideIcon }
 
 export const LEAVE_ORDER: LeaveReason[] = ['SEASON_ENDED', 'CONTRACT_ENDED', 'RESIGNED', 'OTHER'];
 
-export const nameOf = (w: Pick<Worker, 'displayName' | 'username'>) => w.displayName || w.username;
+/** The name the farm shows: its own name for the worker, else the account's, else the login (server contract). */
+export const nameOf = (
+  w: Pick<Worker, 'displayName' | 'username'> & { farmDisplayName?: string | null },
+) => w.farmDisplayName || w.displayName || w.username;
 
 /** Last two words' initials: "Lê Thị Mai" → "TM". */
 export const initials = (name: string) =>
