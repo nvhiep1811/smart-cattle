@@ -305,6 +305,7 @@ jobs:
         run: |
           python -m infrastructure.nginx.tests.mcp_tls_smoke McpTlsGateway
           python -m infrastructure.nginx.tests.mcp_tls_smoke StagingMcpTlsGateway.test_staging_route_uses_production_gateway_template_and_verified_core_tls
+          python -m infrastructure.nginx.tests.mcp_tls_smoke ProductionMcpTlsGateway.test_production_route_uses_production_gateway_conf_and_verified_core_tls
 
   backend-gate:
     name: Backend required gate

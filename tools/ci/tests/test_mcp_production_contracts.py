@@ -1,14 +1,17 @@
 """Production MCP activation remains opt-in, isolated from staging, and fail-closed."""
 
+import io
 import json
 import os
 from pathlib import Path
 import subprocess
 import unittest
+from unittest import mock
 
 from infrastructure.nginx.tests.compose_contract_test import render
 from tools.ci.tests.test_cd_contracts import find_posix_shell
 from tools.ci.check_mcp_production_allowlist import valid_allowlist
+from tools.ci import mcp_ingress_probe, mcp_production_ingress_probe
 from tools.ci.mcp_production_ingress_probe import verify_ingress
 
 
@@ -82,6 +85,11 @@ class McpProductionContracts(unittest.TestCase):
         runner = (ROOT / "tools/ci/deploy_vps.sh").read_text(encoding="utf-8")
         self.assertIn('"$RELEASE_TARGET" == production', runner)
         self.assertIn('preflight_mcp_production "$CANDIDATE"', runner)
+        self.assertIn("export PYTHONDONTWRITEBYTECODE=1", runner)
+        self.assertIn("python3 -B", runner)
+        self.assertNotRegex(runner, r"(?m)\bpython3\b(?!\s+-B\b)")
+        self.assertIn('"$MCP_PRODUCTION_HOST" --origin-loopback', runner)
+        self.assertIn("report_mcp_container_diagnostics", runner)
 
     def test_allowlist_requires_exactly_two_distinct_lowercase_uuid_values(self):
         import tempfile
@@ -113,12 +121,118 @@ class McpProductionContracts(unittest.TestCase):
         self.assert_runner_scenario("production-mcp-pass")
 
     @unittest.skipUnless(os.name == "posix", "Protected file mode fixture requires native POSIX permissions")
+    def test_real_runner_stops_at_origin_loopback_failure_and_allows_clean_same_sha_retry(self):
+        for scenario in ("production-mcp-origin-reject", "production-mcp-reject-retry"):
+            with self.subTest(scenario=scenario):
+                self.assert_runner_scenario(scenario)
+
+    @unittest.skipUnless(os.name == "posix", "Protected file mode fixture requires native POSIX permissions")
     def test_real_runner_rejects_production_allowlist_unless_it_has_exactly_two_farms(self):
         self.assert_runner_scenario("production-mcp-one-farm")
 
     @unittest.skipUnless(os.name == "posix", "Protected file mode fixture requires native POSIX permissions")
     def test_real_runner_rejects_hostname_mismatch_before_activation(self):
         self.assert_runner_scenario("production-mcp-wrong-host")
+
+    def test_https_request_reports_sanitized_curl_reason_and_supports_origin_loopback(self):
+        captured = []
+
+        def fake_run(command, **kwargs):
+            captured.append(command)
+            if len(captured) == 1:
+                return subprocess.CompletedProcess(
+                    command, 28, stdout=b"",
+                    stderr=b"curl: (28) Operation timed out after 12001 milliseconds with 0 bytes received\nignored?secret=1\n",
+                )
+            return subprocess.CompletedProcess(
+                command, 0,
+                stdout=b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"ok\":true}",
+                stderr=b"",
+            )
+
+        with self.assertRaises(ValueError) as failure:
+            mcp_ingress_probe.https_request(HOST, None, "GET", "/.well-known/oauth-authorization-server/api/v1",
+                                            origin_insecure=True, runner=fake_run)
+        self.assertIs(type(failure.exception), ValueError)
+        self.assertIn("curl exit 28", str(failure.exception))
+        self.assertIn("Operation timed out after 12001 milliseconds", str(failure.exception))
+        self.assertNotIn("secret=1", str(failure.exception))
+        self.assertIn("--insecure", captured[0])
+        self.assertIn(f"{HOST}:443:127.0.0.1", captured[0])
+        self.assertIn("--show-error", captured[0])
+
+        status, _, body = mcp_ingress_probe.https_request(HOST, None, "GET", "/.well-known/oauth-authorization-server/api/v1",
+                                                          runner=fake_run)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {"ok": True})
+        self.assertNotIn("--insecure", captured[1])
+
+    def test_retrying_request_retries_only_transient_transport_and_gateway_errors(self):
+        attempts = []
+        sleeps = []
+        stderr_log = io.StringIO()
+
+        def flaky(method, path):
+            attempts.append((method, path))
+            if len(attempts) == 1:
+                raise ValueError("HTTPS request failed for /.well-known/oauth-authorization-server/api/v1 after 12.00s (curl exit 28: timeout)")
+            if len(attempts) == 2:
+                return 504, {}, b""
+            return 200, {}, b"{}"
+
+        status, _, _ = mcp_ingress_probe.retrying_https_request(
+            HOST, None, "GET", "/.well-known/oauth-authorization-server/api/v1",
+            attempts=3, backoff_seconds=1.5, requester=flaky, sleep_fn=sleeps.append, err_stream=stderr_log,
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(len(attempts), 3)
+        self.assertEqual(sleeps, [1.5, 1.5])
+        self.assertIn("curl exit 28", stderr_log.getvalue())
+        self.assertIn("transient HTTP 504", stderr_log.getvalue())
+
+        non_retryable_calls = []
+
+        def tls_reject(method, path):
+            non_retryable_calls.append((method, path))
+            raise ValueError("HTTPS request failed for /.well-known/oauth-authorization-server/api/v1 after 0.10s (curl exit 60: cert error)")
+
+        with self.assertRaises(ValueError):
+            mcp_ingress_probe.retrying_https_request(
+                HOST, None, "GET", "/.well-known/oauth-authorization-server/api/v1",
+                attempts=3, backoff_seconds=1.5, requester=tls_reject, sleep_fn=sleeps.append, err_stream=io.StringIO(),
+            )
+        self.assertEqual(len(non_retryable_calls), 1)
+
+        timeout_calls = []
+
+        def always_times_out(method, path):
+            timeout_calls.append((method, path))
+            raise subprocess.TimeoutExpired(["curl"], 15)
+
+        with self.assertRaises(ValueError) as exhausted:
+            mcp_ingress_probe.retrying_https_request(
+                HOST, None, "GET", "/.well-known/oauth-authorization-server/api/v1",
+                attempts=3, backoff_seconds=0, requester=always_times_out, sleep_fn=sleeps.append, err_stream=io.StringIO(),
+            )
+        self.assertIs(type(exhausted.exception), ValueError)
+        self.assertEqual(len(timeout_calls), 3)
+        self.assertIn("after 3 attempts", str(exhausted.exception))
+
+    def test_production_probe_cli_wires_origin_loopback_flag(self):
+        seen = []
+
+        def fake_run_cli(label, verify_fn, host, *, origin_ca=None, origin_insecure=False, success_message):
+            seen.append((label, verify_fn, host, origin_ca, origin_insecure, success_message))
+            return 0
+
+        with mock.patch.object(mcp_production_ingress_probe, "run_probe_cli", side_effect=fake_run_cli):
+            with mock.patch("sys.argv", ["mcp_production_ingress_probe.py", HOST, "--origin-loopback"]):
+                self.assertEqual(mcp_production_ingress_probe.main(), 0)
+            with mock.patch("sys.argv", ["mcp_production_ingress_probe.py", HOST]):
+                self.assertEqual(mcp_production_ingress_probe.main(), 0)
+
+        self.assertEqual(seen[0][4], True)
+        self.assertEqual(seen[1][4], False)
 
     def test_public_probe_requires_production_scopes_and_anonymous_resource_challenge(self):
         issuer = ORIGIN + "/api/v1"
