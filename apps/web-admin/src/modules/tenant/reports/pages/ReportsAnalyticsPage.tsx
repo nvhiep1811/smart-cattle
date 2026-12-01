@@ -7,6 +7,7 @@ import {
   CalendarRange,
   CheckCheck,
   ChevronRight,
+  Lock,
   Coins,
   Info,
   Pill,
@@ -15,7 +16,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { ApiError } from '@/api/http';
-import type { FatteningSummary, OpenFeedTask } from '@/api/tenant/reports';
+import type { FatteningSummary, FcrLateChange, OpenFeedTask } from '@/api/tenant/reports';
 import { ActionFooter } from '@/components/ui/ActionFooter';
 import { glassControlClass } from '@/components/ui/classes';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -26,6 +27,7 @@ import { IosRow, IosSection } from '@/components/ui/IosPanel';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { useLotBoard } from '@/hooks/queries/tenant/useLots';
 import {
+  useCloseFcr,
   useConfirmFeed,
   useFattening,
   useGrowth,
@@ -531,6 +533,8 @@ const SideSheet: React.FC<{
   const confirm = useConfirmFeed();
   const feedLogs = useLotFeedLogs(row.lot.id ?? null, win.from, win.to);
   const [asking, setAsking] = useState(false);
+  const closeFcr = useCloseFcr();
+  const [closing, setClosing] = useState(false);
   const [historyTab, setHistoryTab] = useState<LotHistoryTab | null>(null);
   const [weighTargetIds, setWeighTargetIds] = useState<string[] | null>(null);
   const [repriceTarget, setRepriceTarget] = useState<RepriceTarget | null>(null);
@@ -594,6 +598,45 @@ const SideSheet: React.FC<{
       ? vnd(feeding.recordedFeedCost / fcr.totalGainKg)
       : null;
 
+  // A closed period keeps its numbers; what came after shows against them (round 3).
+  const closedFcr = summary?.closed ?? null;
+  const lateChanges = summary?.lateChanges ?? [];
+  const liveFcr = fcr?.fcr ?? null;
+  const canClose = liveFcr != null && (fcr?.reasons ?? []).length === 0;
+  const closedChanged =
+    closedFcr != null &&
+    (lateChanges.length > 0 || (liveFcr != null && Math.abs(liveFcr - closedFcr.fcr) > 0.000001));
+  const closedDay = closedFcr ? dmy(closedFcr.closedAt.slice(0, 10)) : '';
+  const closedFcrText = closedFcr ? decimal(closedFcr.fcr) : '';
+  const liveFcrText = liveFcr == null ? '—' : decimal(liveFcr);
+  const closedBy = closedFcr?.closedByName ?? '';
+  const changeLabel = (c: FcrLateChange) => {
+    const when = `${dmy(c.fedAt.slice(0, 10))} ${c.fedAt.slice(11, 16)}`;
+    return c.kind === 'ADDED'
+      ? t`Thêm bữa ${when}`
+      : c.kind === 'REPRICED'
+        ? t`Sửa giá bữa ${when}`
+        : t`Huỷ bữa ${when}`;
+  };
+  const changeSub = (c: FcrLateChange) => {
+    const kg = withKg(c.quantityKg, 1);
+    const who = c.byName ?? '—';
+    const at = new Date(c.at).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+    return t`${kg} · ${who} · ghi ngày ${at}`;
+  };
+  // Feedings against their meals (round 4).
+  const punct = feedLogs.data?.punctuality ?? null;
+  const punctOnTime = punct?.onTime ?? 0;
+  const punctMeals = punct?.meals ?? 0;
+  const punctLate = punct?.late ?? 0;
+  const punctEarly = punct?.early ?? 0;
+  const punctSentLater = punct?.sentLater ?? 0;
+  const punctParts = [
+    punctLate ? t`${punctLate} trễ` : '',
+    punctEarly ? t`${punctEarly} sớm` : '',
+    punctSentLater ? t`${punctSentLater} gửi muộn` : '',
+  ].filter(Boolean);
+
   const missingReasonCodes = (fcr?.reasons ?? []).filter((c) => c !== 'FEED_TASKS_OPEN');
   const hasMissingSection =
     (summary && ((fcr?.reasons.length ?? 0) > 0 || !hasPostIntakeRound)) ||
@@ -647,7 +690,17 @@ const SideSheet: React.FC<{
           </IosSection>
         )}
 
-        <IosSection title={t`FCR · ${span}`}>
+        <IosSection
+          title={t`FCR · ${span}`}
+          aside={
+            closedFcr ? (
+              <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-brand-ink">
+                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-brand" />
+                {t`Đã chốt ${closedDay}`}
+              </span>
+            ) : undefined
+          }
+        >
           {loading ? (
             <p className="m-0 px-4 py-3 text-[14px] text-ink-muted">
               <Trans>Đang tính…</Trans>
@@ -686,6 +739,36 @@ const SideSheet: React.FC<{
               </IosRow>
               <IosRow label={t`Tăng trọng`}>{withKg(fcr?.totalGainKg, 1)}</IosRow>
               {perKgGain && <IosRow label={t`Tiền thức ăn / kg tăng`}>{perKgGain}</IosRow>}
+              {closedFcr && (
+                <IosRow label={t`Lúc chốt`}>
+                  <span className={closedChanged ? 'text-warning' : ''}>
+                    {closedChanged ? t`${closedFcrText} → nay ${liveFcrText}` : closedFcrText}
+                  </span>
+                  <span className="block text-[12px] font-normal text-ink-muted">
+                    {t`${closedDay} · ${closedBy}`}
+                  </span>
+                </IosRow>
+              )}
+              {punctMeals > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setHistoryTab('feed')}
+                  className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 border-0 bg-transparent px-4 py-2.5 text-left text-[14.5px] hover:bg-surface-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                >
+                  <span className="shrink-0 text-ink-muted">{t`Đúng giờ`}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="flex min-w-0 flex-col items-end">
+                      <strong className="text-ink tabular-nums">{t`${punctOnTime}/${punctMeals} bữa`}</strong>
+                      {punctParts.length > 0 && (
+                        <span className="truncate text-[12px] text-warning tabular-nums">
+                          {punctParts.join(' · ')}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-ink-placeholder" aria-hidden />
+                  </span>
+                </button>
+              )}
               {moves && (
                 <IosRow label={t`Vào, ra trong kỳ`}>
                   {moves}
@@ -699,6 +782,39 @@ const SideSheet: React.FC<{
             </>
           )}
         </IosSection>
+
+        {closedChanged && (
+          <IosSection title={t`Sau khi chốt`}>
+            {lateChanges.map((c) => (
+              <div
+                key={`${c.kind}-${c.feedLogId}`}
+                className="flex min-h-14 items-center gap-3 px-4 py-2.5"
+              >
+                <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-warning" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[14px] leading-5 text-ink">{changeLabel(c)}</span>
+                  <span className="truncate text-[12px] text-ink-muted tabular-nums">
+                    {changeSub(c)}
+                  </span>
+                </span>
+              </div>
+            ))}
+            <div className="flex min-h-14 items-center gap-3 px-4 py-2.5">
+              <span className="min-w-0 flex-1 text-[14px] leading-5 text-ink">
+                {t`FCR ${closedFcrText} → ${liveFcrText}`}
+              </span>
+              <button
+                type="button"
+                disabled={!canClose || closeFcr.isPending}
+                onClick={() => setClosing(true)}
+                className={actionClass}
+              >
+                <Trans>Chốt lại</Trans>
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </div>
+          </IosSection>
+        )}
 
         {hasMissingSection && (
           <IosSection title={t`Còn thiếu`}>
@@ -932,6 +1048,17 @@ const SideSheet: React.FC<{
             label: t`Lịch sử thuốc & điều trị`,
             onSelect: () => setHistoryTab('health'),
           },
+          ...(canClose && !closedFcr
+            ? [
+                {
+                  key: 'close-fcr',
+                  icon: Lock,
+                  color: '#00875a',
+                  label: t`Chốt kỳ FCR`,
+                  onSelect: () => setClosing(true),
+                },
+              ]
+            : []),
           ...(activeLotCattleIds.length > 0
             ? [
                 {
@@ -974,6 +1101,7 @@ const SideSheet: React.FC<{
           lotId={row.lot.id}
           lotName={lotName}
           spanLabel={span}
+          byRounds={byRounds}
           initialTab={historyTab}
           items={logItems}
           totals={logTotals}
@@ -981,6 +1109,17 @@ const SideSheet: React.FC<{
           health={health}
           loadingFeed={feedLogs.isLoading}
           onClose={() => setHistoryTab(null)}
+        />
+      )}
+
+      {closing && row.lot.id && (
+        <ConfirmDialog
+          title={closedFcr ? t`Chốt lại kỳ FCR` : t`Chốt kỳ FCR`}
+          body={t`Kỳ ${span}: FCR ${liveFcrText}. Số này được giữ lại; bữa ghi sau đó hiện ở mục Sau khi chốt.`}
+          confirm={closedFcr ? t`Chốt lại` : t`Chốt kỳ`}
+          icon={Lock}
+          onConfirm={() => closeFcr.mutate({ lotId: row.lot.id!, from: win.from, to: win.to })}
+          onClose={() => setClosing(false)}
         />
       )}
 

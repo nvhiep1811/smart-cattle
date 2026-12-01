@@ -30,6 +30,7 @@ public class FatteningSummaryService {
     private final FcrService fcr;
     private final ScopedFinancialRepository financial;
     private final FatteningSummaryRepository repository;
+    private final com.smartcattle.core_service.domain.operations.fcr.FcrCloseService closes;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Summary summary(UUID farm, UUID batchId, LocalDateTime from, LocalDateTime to) {
@@ -44,6 +45,9 @@ public class FatteningSummaryService {
                 ? to.toLocalDate()
                 : to.toLocalDate().plusDays(1);
         Report financialReport = financial.report(farm, Scope.PRODUCTION_BATCH, batchId, financialFrom, financialTo);
-        return repository.buildSummary(farm, batchId, from, to, financialFrom, financialTo, fcrResult, financialReport);
+        Summary summary = repository.buildSummary(farm, batchId, from, to, financialFrom, financialTo, fcrResult, financialReport);
+        return closes.closed(farm, batchId, from, to)
+                .map(c -> summary.withClose(c.close(), c.lateChanges()))
+                .orElse(summary);
     }
 }

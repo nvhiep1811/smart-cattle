@@ -87,6 +87,8 @@ export const LotHistoryDialog: React.FC<{
   lotId: string;
   lotName: string;
   spanLabel: string;
+  /** The FCR period runs between two weigh rounds: a later feeding belongs to the next round, not to tomorrow. */
+  byRounds: boolean;
   initialTab: LotHistoryTab;
   items: LotFeedLogItem[];
   totals: FeedTypeTotal[];
@@ -98,6 +100,7 @@ export const LotHistoryDialog: React.FC<{
   lotId,
   lotName,
   spanLabel,
+  byRounds,
   initialTab,
   items,
   totals,
@@ -297,11 +300,21 @@ export const LotHistoryDialog: React.FC<{
     );
   };
 
-  const renderFeedGroups = (list: LotFeedLogItem[]) =>
+  /**
+   * When a feeding outside the FCR period gets counted: a calendar period ends at 00:00 of today, so a day's feedings
+   * count once that day is over (the next day); a weigh-round period hands them to the next round.
+   */
+  const countsFromOf = (day: string) => {
+    const next = dayMonthOf(nextDay(day));
+    return byRounds ? t`thuộc kỳ cân sau` : t`tính vào FCR từ ${next}`;
+  };
+
+  const renderFeedGroups = (list: LotFeedLogItem[], outside = false) =>
     groupByDay(list).map((g) => (
       <div key={g.day}>
         <div className="sticky top-0 z-10 border-y border-line bg-surface-sunken/85 px-6 py-1.5 text-[12px] font-bold tracking-[0.02em] text-ink-muted tabular-nums backdrop-blur">
           {dayLabel(g.day)}
+          {outside && <span className="font-semibold text-warning"> · {countsFromOf(g.day)}</span>}
         </div>
         <div className="divide-y divide-line">{g.rows.map(renderFeedRow)}</div>
       </div>
@@ -492,9 +505,9 @@ export const LotHistoryDialog: React.FC<{
                 {outsideWindow.length > 0 && (
                   <div className="border-t-2 border-line">
                     <div className="bg-warning/10 px-6 py-2 text-[11.5px] font-bold uppercase tracking-[0.04em] text-warning">
-                      <Trans>Chưa tính vào FCR</Trans>
+                      <Trans>Ngoài kỳ FCR</Trans>
                     </div>
-                    {renderFeedGroups(outsideWindow)}
+                    {renderFeedGroups(outsideWindow, true)}
                   </div>
                 )}
               </>
@@ -550,6 +563,9 @@ export const LotHistoryDialog: React.FC<{
                   onReprice={() => setPane({ kind: 'reprice', target: repriceTargetOf(selected) })}
                   onVoided={afterChange}
                   onOpenTask={onClose}
+                  countsFrom={
+                    selected.inFcrWindow ? null : countsFromOf(selected.fedAt.slice(0, 10))
+                  }
                 />
               ) : null}
             </aside>

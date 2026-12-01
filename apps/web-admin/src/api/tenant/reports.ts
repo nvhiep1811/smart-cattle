@@ -18,6 +18,9 @@ export type FatteningSummary = Omit<BaseFatteningSummary, 'fcrBasis'> & {
   };
 };
 export type FcrReason = FatteningSummary['fcr']['reasons'][number] | 'FEED_TASKS_OPEN';
+export type FcrClose = Reports['schemas']['FcrClose'];
+export type FcrLateChange = Reports['schemas']['FcrLateChange'];
+export type LotFeedPunctuality = Reports['schemas']['LotFeedPunctuality'];
 export type Measurement = Growth['schemas']['Measurement'];
 
 export type FeedMeal = 'MORNING' | 'AFTERNOON' | 'OTHER';
@@ -72,6 +75,7 @@ export interface LotFeedLogsResponse {
   to: string;
   fcrFrom: string;
   fcrTo: string;
+  punctuality: LotFeedPunctuality;
   items: LotFeedLogItem[];
   totals: FeedTypeTotal[];
 }
@@ -117,6 +121,21 @@ export const listGrowth = async (farmId: string, from: string, to: string) => {
   }
   return items;
 };
+
+/** Owner closes the lot's FCR period [from, to) (dates): its numbers are kept; again, it supersedes the close. */
+export const closeFcrPeriod = (
+  farmId: string,
+  batchId: string,
+  from: string,
+  to: string,
+  idempotencyKey: string,
+) =>
+  apiRequest<FcrClose>(`/production-batches/${batchId}/fcr-closes`, {
+    method: 'POST',
+    farmId,
+    body: { from: `${from}T00:00:00`, to: `${to}T00:00:00` },
+    idempotencyKey,
+  });
 
 /** Owner states that every feeding of the lot in [from, to) is recorded; FCR may then be computed. */
 export const confirmFeed = (

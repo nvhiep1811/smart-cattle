@@ -31,7 +31,9 @@ export const FeedLogDetailPane: React.FC<{
   onReprice: () => void;
   onVoided: () => void;
   onOpenTask: () => void;
-}> = ({ item, outlier, onReprice, onVoided, onOpenTask }) => {
+  /** Outside the FCR period: when it gets counted ("tính vào FCR từ 02/12"). */
+  countsFrom?: string | null;
+}> = ({ item, outlier, onReprice, onVoided, onOpenTask, countsFrom }) => {
   const { t } = useLingui();
   const voidMut = useVoidFeedLog();
   const [voiding, setVoiding] = useState(false);
@@ -102,9 +104,18 @@ export const FeedLogDetailPane: React.FC<{
           <IosRow label={t`Thành tiền`}>{vnd(item.costAmount)}</IosRow>
           <IosRow label={t`Trạng thái`}>
             {active ? (
-              <span className="inline-flex items-center gap-1.5 text-brand">
-                <span aria-hidden className="h-2 w-2 rounded-full bg-brand" />
-                {item.inFcrWindow ? t`Đã tính vào FCR` : t`Chưa tính vào FCR`}
+              <span
+                className={`inline-flex items-center gap-1.5 ${item.inFcrWindow ? 'text-brand' : 'text-warning'}`}
+              >
+                <span
+                  aria-hidden
+                  className={`h-2 w-2 rounded-full ${item.inFcrWindow ? 'bg-brand' : 'bg-warning'}`}
+                />
+                {item.inFcrWindow
+                  ? t`Đã tính vào FCR`
+                  : countsFrom
+                    ? countsFrom.charAt(0).toUpperCase() + countsFrom.slice(1)
+                    : t`Chưa tính vào FCR`}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 text-danger">
@@ -126,7 +137,7 @@ export const FeedLogDetailPane: React.FC<{
           {item.workTaskId && (
             <IosRow label={t`Ảnh & việc gốc`}>
               <Link
-                to={`/app/approvals?id=${item.workTaskId}`}
+                to={`/app/approvals?tab=accepted&id=${item.workTaskId}`}
                 onClick={onOpenTask}
                 className="inline-flex items-center gap-1.5 font-semibold text-brand-ink no-underline hover:underline"
               >

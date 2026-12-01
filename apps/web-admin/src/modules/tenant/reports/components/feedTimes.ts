@@ -1,7 +1,9 @@
 import { t } from '@lingui/core/macro';
 
-/** Gaps a person reads as on time: a feeding within this of its meal, a hand-in received within this of being done. */
-export const ON_TIME_MINUTES = 15;
+/** A feeding this close to its meal is on time (the server's punctuality.onTimeMinutes). */
+export const ON_TIME_MINUTES = 30;
+/** A hand-in received this long after the feeding waited for signal (the server's punctuality.sentLaterMinutes). */
+export const SENT_LATER_MINUTES = 15;
 
 /** "8 giờ 30", "2 ngày 6 giờ", "40 phút". */
 export const gapText = (minutes: number) => {
@@ -25,11 +27,11 @@ export const mealOffsetText = (lateMinutes: number | null) => {
 export const minutesBetween = (a: string, b: string) =>
   Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000);
 
-/** "4 giờ 5" when the server received the hand-in more than ON_TIME_MINUTES after the feeding; else null. */
+/** "4 giờ 5" when the server received the hand-in more than SENT_LATER_MINUTES after the feeding; else null. */
 export const receivedLaterText = (fedAt: string, receivedAt: string | null) => {
   if (!receivedAt) return null;
   const m = minutesBetween(fedAt, receivedAt);
-  return m > ON_TIME_MINUTES ? gapText(m) : null;
+  return m > SENT_LATER_MINUTES ? gapText(m) : null;
 };
 
 /** dd/MM of a local ISO date-time. */

@@ -1,6 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { newIdempotencyKey } from '@/api/http';
 import {
+  closeFcrPeriod,
   confirmFeed,
   getFattening,
   getLotFeedLogs,
@@ -79,6 +80,17 @@ export const useGrowth = (from: string, to: string) => {
     queryFn: () => listGrowth(farmId, from, to),
     enabled: !!farmId && !!from && from < to,
     staleTime: 60_000,
+  });
+};
+
+/** Owner closes a lot's FCR period; the reports read again (the panel shows the close). */
+export const useCloseFcr = () => {
+  const farmId = useFarmId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { lotId: string; from: string; to: string }) =>
+      closeFcrPeriod(farmId, v.lotId, v.from, v.to, newIdempotencyKey()),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: reportKeys.all(farmId) }),
   });
 };
 

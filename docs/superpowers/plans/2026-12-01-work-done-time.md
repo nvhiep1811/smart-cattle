@@ -75,6 +75,23 @@ done and auto-accepted at 00:30 on 01/12.
 Real commands with exit codes; dev UAT: queue a hand-in offline in the field app (airplane mode), send 10 min later,
 see `done_at` = press time, no Trễ, owner sees both times; a late feed waits for review with TIMING.
 
-## Later rounds (not in this plan)
-- Close FCR periods per weigh round; late data shown as an adjustment.
-- "Đúng giờ x/y bữa" and sync-delay metrics per farm / worker.
+## Round 3 — closing an FCR period (accounting-style)
+
+- A period is **closed** by the owner when its FCR can be computed (no reason left): `POST
+  /production-batches/{id}/fcr-closes {from, to, note?}` stores a snapshot (FCR, feed kg, gain kg, feed cost,
+  who, when). Closing the same window again supersedes the earlier snapshot (kept, status SUPERSEDED) — "Chốt lại".
+- Closing never blocks writes: offline hand-ins and corrections must still land. Instead `GET …/fattening` returns
+  `closed` (the active snapshot of exactly this window) and `lateChanges`: feed logs of the window booked after
+  the close (ADDED; REPRICED when it replaces a log) or voided after it (VOIDED), each with its feed time, kg, cost,
+  when, who and why. The web shows "FCR 6,8 → 7,1" and the list, with **Chốt lại**.
+- V248 `fcr_period_closes` (tenant FK to the lot, one ACTIVE close per window). Owner only, idempotent, rate-limited.
+
+## Round 4 — punctuality and signal
+
+- The lot feed-log response gains `punctuality` over the FCR period's task feedings: meals, on time (within
+  `onTimeMinutes` = 30 of the meal), late, early, and sent later than 15 min after being done (no signal).
+- The FCR panel shows one row "Đúng giờ 14/18 bữa" with "3 trễ · 1 sớm · 2 gửi muộn"; it opens the feed history.
+  The history rows use the same 30-minute threshold for "trễ / sớm".
+
+## Later (not planned)
+- Sync-delay per worker / per farm for the Super Admin console.

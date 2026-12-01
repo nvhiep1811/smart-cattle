@@ -363,6 +363,58 @@ class FcrFeedRecordsIntegrationTest extends FarmWorkerProfileTestFixture {
     }
 
     @Test
+    void c1_aClosedPeriodKeepsItsNumbersShowsWhatCameLaterAndClosesAgain() throws Exception {
+        Actor owner = owner();
+        Actor worker = worker(owner);
+        UUID lot = createLot(owner, "2026-08-01");
+        String cow = createCow(owner, lot, "2026-08-01", 300);
+        weigh(owner, cow, "2026-08-10T08:00:00", 315);
+        String feedType = postJson(owner, "/feed-types",
+                Map.of("name", "Close feed " + UUID.randomUUID(), "unit", "bao", "kgPerUnit", 25, "referencePrice", 300000),
+                201).path("data").path("id").asString();
+        postJson(owner, "/daily-feed-logs", Map.of("productionBatchId", lot, "feedTypeId", feedType,
+                "actualQuantity", 4, "fedAt", "2026-08-03T06:30:00"), 201);
+        Map<String, Object> period = Map.of("from", "2026-08-01T00:00:00", "to", "2026-08-10T00:00:00");
+        Map<String, String> window = Map.of("from", "2026-08-01T00:00:00", "to", "2026-08-10T00:00:00");
+
+        // Not computable yet (manual feed not confirmed): nothing to close.
+        postJson(owner, "/production-batches/" + lot + "/fcr-closes", period, 409);
+        postJson(owner, "/production-batches/" + lot + "/feed-completeness-confirmations",
+                Map.of("from", "2026-08-01T00:00:00", "to", "2026-08-15T00:00:00", "confirmed", true), 201);
+        // Owner only.
+        postJson(worker, "/production-batches/" + lot + "/fcr-closes", period, 403);
+
+        JsonNode closed = postJson(owner, "/production-batches/" + lot + "/fcr-closes",
+                Map.of("from", "2026-08-01T00:00:00", "to", "2026-08-10T00:00:00", "note", "Đợt cân 10/08"), 201).path("data");
+        assertThat(closed.path("fcr").decimalValue()).isEqualByComparingTo("6.666667");
+        assertThat(closed.path("totalFeedKg").decimalValue()).isEqualByComparingTo("100");
+        assertThat(closed.path("feedCost").decimalValue()).isEqualByComparingTo("1200000");
+        JsonNode summary = getJson(owner, "/production-batches/" + lot + "/fattening", window, 200).path("data");
+        assertThat(summary.path("closed").path("id").asString()).isEqualTo(closed.path("id").asString());
+        assertThat(summary.path("lateChanges")).isEmpty();
+
+        // A feeding of the period arrives after the close (a phone without signal): shown, the snapshot kept.
+        postJson(owner, "/daily-feed-logs", Map.of("productionBatchId", lot, "feedTypeId", feedType,
+                "actualQuantity", 2, "fedAt", "2026-08-05T16:30:00"), 201);
+        JsonNode after = getJson(owner, "/production-batches/" + lot + "/fattening", window, 200).path("data");
+        assertThat(after.path("closed").path("fcr").decimalValue()).isEqualByComparingTo("6.666667");
+        assertThat(after.path("lateChanges")).hasSize(1);
+        assertThat(after.path("lateChanges").get(0).path("kind").asString()).isEqualTo("ADDED");
+        assertThat(after.path("lateChanges").get(0).path("quantityKg").decimalValue()).isEqualByComparingTo("50");
+
+        // Confirmed again and closed again: the new numbers stand, the old close stays as superseded.
+        postJson(owner, "/production-batches/" + lot + "/feed-completeness-confirmations",
+                Map.of("from", "2026-08-01T00:00:00", "to", "2026-08-15T00:00:00", "confirmed", true), 201);
+        JsonNode again = postJson(owner, "/production-batches/" + lot + "/fcr-closes", period, 201).path("data");
+        assertThat(again.path("fcr").decimalValue()).isEqualByComparingTo("10.000000");
+        JsonNode now = getJson(owner, "/production-batches/" + lot + "/fattening", window, 200).path("data");
+        assertThat(now.path("closed").path("id").asString()).isEqualTo(again.path("id").asString());
+        assertThat(now.path("lateChanges")).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fcr_period_closes WHERE production_batch_id=? AND status='SUPERSEDED'",
+                Integer.class, lot)).isEqualTo(1);
+    }
+
+    @Test
     void b7_weighRoundsReturnsDaysMeeting80PercentThresholdNewestFirst() throws Exception {
         Actor owner = owner();
         UUID lot = createLot(owner, "2026-08-01");

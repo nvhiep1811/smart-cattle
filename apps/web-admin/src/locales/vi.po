@@ -268,7 +268,7 @@ msgstr "· gửi"
 msgid "· hết kỳ"
 msgstr "· hết kỳ"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:90
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:92
 msgid "· mất sóng {receivedLater}"
 msgstr "· mất sóng {receivedLater}"
 
@@ -946,7 +946,7 @@ msgstr "{actor} mở lại {farm}"
 msgid "{actor} tạm ngưng {farm}"
 msgstr "{actor} tạm ngưng {farm}"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:385
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:387
 msgid "{adg} kg/con/ngày · {name}"
 msgstr "{adg} kg/con/ngày · {name}"
 
@@ -954,7 +954,7 @@ msgstr "{adg} kg/con/ngày · {name}"
 msgid "{ageMonths} tháng"
 msgstr "{ageMonths} tháng"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:202
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:205
 msgid "{approver} duyệt"
 msgstr "{approver} duyệt"
 
@@ -975,6 +975,14 @@ msgstr "{barn} đang nuôi bao nhiêu con?"
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:254
 msgid "{blocked} chặn"
 msgstr "{blocked} chặn"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:748
+msgid "{closedDay} · {closedBy}"
+msgstr "{closedDay} · {closedBy}"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:745
+msgid "{closedFcrText} → nay {liveFcrText}"
+msgstr "{closedFcrText} → nay {liveFcrText}"
 
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:154
 msgid "{code} · {pile} ảnh"
@@ -1018,13 +1026,13 @@ msgid "{day}: {total} người · chủ trại {owners} · nhân viên {workers}
 msgstr "{day}: {total} người · chủ trại {owners} · nhân viên {workers} · chưa có trại {others}"
 
 #: src/modules/tenant/inventory/components/InventoryTable.tsx:104
-#: src/modules/tenant/reports/components/feedTimes.ts:12
+#: src/modules/tenant/reports/components/feedTimes.ts:14
 #: src/modules/tenant/staff/pages/StaffManagementPage.tsx:69
 #: src/utils/format.ts:77
 msgid "{days} ngày"
 msgstr "{days} ngày"
 
-#: src/modules/tenant/reports/components/feedTimes.ts:12
+#: src/modules/tenant/reports/components/feedTimes.ts:14
 #: src/utils/format.ts:77
 msgid "{days} ngày {hours} giờ"
 msgstr "{days} ngày {hours} giờ"
@@ -1047,7 +1055,7 @@ msgstr "{devices} điện thoại đang đăng nhập"
 msgid "{dose} × {0} con"
 msgstr "{dose} × {0} con"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:694
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:777
 msgid "{exitedUnweighed} con chết chưa cân: tính không tăng"
 msgstr "{exitedUnweighed} con chết chưa cân: tính không tăng"
 
@@ -1059,12 +1067,12 @@ msgstr "{failed} email lỗi"
 msgid "{farm} thanh toán {plan}"
 msgstr "{farm} thanh toán {plan}"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:315
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:312
 msgid "{farmName} đã lên {plan}"
 msgstr "{farmName} đã lên {plan}"
 
 #. placeholder {0}: formatDate(settlementAppliedAt ?? new Date(now).toISOString())
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:365
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:362
 msgid "{farmName} đã lên gói {planName}. Ghi nhận ngày {0}."
 msgstr "{farmName} đã lên gói {planName}. Ghi nhận ngày {0}."
 
@@ -1085,7 +1093,7 @@ msgstr "{farmsCount} trại · {people} người"
 msgid "{farmsCount} trại cùng lúc"
 msgstr "{farmsCount} trại cùng lúc"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:206
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:209
 msgid "{feeder} cho ăn"
 msgstr "{feeder} cho ăn"
 
@@ -1109,11 +1117,11 @@ msgstr "{freeBarns} chuồng trống"
 msgid "{fresh} thẻ mới, {already} mã đã có trong kho sẽ bỏ qua"
 msgstr "{fresh} thẻ mới, {already} mã đã có trong kho sẽ bỏ qua"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:591
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:595
 msgid "{fromDayText} – hết {endDayText}"
 msgstr "{fromDayText} – hết {endDayText}"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:591
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:595
 msgid "{fromDayText} → {toDayText}"
 msgstr "{fromDayText} → {toDayText}"
 
@@ -1135,7 +1143,7 @@ msgstr "{h} giờ {m}"
 msgid "{headcount} người"
 msgstr "{headcount} người"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:243
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:245
 msgid "{heads} con · {adgText} kg/ngày"
 msgstr "{heads} con · {adgText} kg/ngày"
 
@@ -1143,13 +1151,13 @@ msgstr "{heads} con · {adgText} kg/ngày"
 msgid "{here} phiếu · {openCount} đang mở"
 msgstr "{here} phiếu · {openCount} đang mở"
 
-#: src/modules/tenant/reports/components/feedTimes.ts:13
+#: src/modules/tenant/reports/components/feedTimes.ts:15
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:62
 #: src/utils/format.ts:78
 msgid "{hours} giờ"
 msgstr "{hours} giờ"
 
-#: src/modules/tenant/reports/components/feedTimes.ts:13
+#: src/modules/tenant/reports/components/feedTimes.ts:15
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:62
 msgid "{hours} giờ {mins}"
 msgstr "{hours} giờ {mins}"
@@ -1178,6 +1186,10 @@ msgstr "{hoverCount} trại"
 msgid "{keeper} tiếp tục"
 msgstr "{keeper} tiếp tục"
 
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:625
+msgid "{kg} · {who} · ghi ngày {at}"
+msgstr "{kg} · {who} · ghi ngày {at}"
+
 #: src/modules/tenant/inventory/inventoryLabels.ts:78
 msgid "{kind} · tính bằng {u}"
 msgstr "{kind} · tính bằng {u}"
@@ -1202,7 +1214,7 @@ msgstr "{length} phút"
 msgid "{look} cần xem"
 msgstr "{look} cần xem"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:896
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1012
 msgid "{lotHeads} con"
 msgstr "{lotHeads} con"
 
@@ -1247,7 +1259,7 @@ msgid "{midPoints} điểm · từ {feverAt} °C"
 msgstr "{midPoints} điểm · từ {feverAt} °C"
 
 #: src/layouts/tenant/NotificationBell.tsx:138
-#: src/modules/tenant/reports/components/feedTimes.ts:14
+#: src/modules/tenant/reports/components/feedTimes.ts:16
 #: src/utils/format.ts:79
 msgid "{mins} phút"
 msgstr "{mins} phút"
@@ -1265,19 +1277,19 @@ msgstr "{minutes} phút trước"
 msgid "{months} tháng"
 msgstr "{months} tháng"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:574
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:578
 msgid "{movesExited} chết, loại"
 msgstr "{movesExited} chết, loại"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:572
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:576
 msgid "{movesJoined} nhập"
 msgstr "{movesJoined} nhập"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:575
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:579
 msgid "{movesOut} chuyển lô"
 msgstr "{movesOut} chuyển lô"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:573
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:577
 msgid "{movesSold} bán"
 msgstr "{movesSold} bán"
 
@@ -1291,11 +1303,11 @@ msgstr "{n} con"
 
 #: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:20
 #: src/modules/tenant/reports/components/FeedLogsSection.tsx:25
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:81
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:83
 msgid "{n} đ"
 msgstr "{n} đ"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:380
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:382
 msgid "{n} lần"
 msgstr "{n} lần"
 
@@ -1409,6 +1421,22 @@ msgstr "{planned} theo lịch lô"
 msgid "{provinceCount} tỉnh"
 msgstr "{provinceCount} tỉnh"
 
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:636
+msgid "{punctEarly} sớm"
+msgstr "{punctEarly} sớm"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:635
+msgid "{punctLate} trễ"
+msgstr "{punctLate} trễ"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:761
+msgid "{punctOnTime}/{punctMeals} bữa"
+msgstr "{punctOnTime}/{punctMeals} bữa"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:637
+msgid "{punctSentLater} gửi muộn"
+msgstr "{punctSentLater} gửi muộn"
+
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:78
 msgid "{requester} · gửi {sent} · {position}"
 msgstr "{requester} · gửi {sent} · {position}"
@@ -1498,7 +1526,7 @@ msgstr "{total} mục"
 msgid "{total} phiếu"
 msgstr "{total} phiếu"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:587
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:603
 msgid "{unknownPriceCount} lần"
 msgstr "{unknownPriceCount} lần"
 
@@ -1534,7 +1562,7 @@ msgstr "{user} vào {farm} làm {role}"
 msgid "{v} đ"
 msgstr "{v} đ"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:568
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:572
 msgid "{value} kg/ngày"
 msgstr "{value} kg/ngày"
 
@@ -1550,7 +1578,7 @@ msgstr "{vnd} / tháng"
 msgid "{waiting} ca chờ quyết"
 msgstr "{waiting} ca chờ quyết"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:459
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:461
 msgid "{weighIns} lần cân"
 msgstr "{weighIns} lần cân"
 
@@ -1566,11 +1594,11 @@ msgstr "{who} đã có việc {title} {from}–{to}. Chọn người cân khác 
 msgid "{who} đã có việc trùng giờ tới lấy. Chọn người cân khác hoặc dời giờ tới lấy."
 msgstr "{who} đã có việc trùng giờ tới lấy. Chọn người cân khác hoặc dời giờ tới lấy."
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:275
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:277
 msgid "{winFromDay} – hết {winEndDay} · {days} ngày"
 msgstr "{winFromDay} – hết {winEndDay} · {days} ngày"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:274
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:276
 msgid "{winFromDay} → {winToDay} · {days} ngày"
 msgstr "{winFromDay} → {winToDay} · {days} ngày"
 
@@ -1716,7 +1744,7 @@ msgstr "30 ngày qua"
 msgid "4 mặt + 2 ảnh AI"
 msgstr "4 mặt + 2 ảnh AI"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:202
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:205
 msgid "50 việc gần nhất"
 msgstr "50 việc gần nhất"
 
@@ -1841,7 +1869,7 @@ msgstr "Ảnh {0}"
 msgid "ảnh {0} · {1}"
 msgstr "ảnh {0} · {1}"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:127
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:138
 msgid "Ảnh & việc gốc"
 msgstr "Ảnh & việc gốc"
 
@@ -2214,7 +2242,7 @@ msgstr "Bản sao của “{source}” với toàn bộ giai đoạn và việc.
 #: src/modules/tenant/cattle/pages/CowTwinPage.tsx:208
 #: src/modules/tenant/cattle/pages/CowTwinPage.tsx:236
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:476
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:615
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:658
 msgid "Bản sao số"
 msgstr "Bản sao số"
 
@@ -2252,11 +2280,11 @@ msgstr "Bạn thử quá nhiều lần. Đợi vài phút rồi thử lại."
 msgid "Bạn trả lời lúc"
 msgstr "Bạn trả lời lúc"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:798
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:914
 msgid "Bạn tự ghi thức ăn cho lô này; xác nhận đã ghi đủ tới {endDayText}"
 msgstr "Bạn tự ghi thức ăn cho lô này; xác nhận đã ghi đủ tới {endDayText}"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:658
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:711
 msgid "Bạn xem quá nhiều lô trong một phút. Đợi một lát rồi chọn lại lô."
 msgstr "Bạn xem quá nhiều lô trong một phút. Đợi một lát rồi chọn lại lô."
 
@@ -2265,7 +2293,7 @@ msgstr "Bạn xem quá nhiều lô trong một phút. Đợi một lát rồi ch
 msgid "Bang / tỉnh, thành phố"
 msgstr "Bang / tỉnh, thành phố"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:352
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:355
 msgid "bằng chứng"
 msgstr "bằng chứng"
 
@@ -2491,7 +2519,7 @@ msgstr "bò"
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:550
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:614
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:323
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:395
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:397
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:566
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1103
 msgid "Bò"
@@ -2691,7 +2719,7 @@ msgstr "Bớt một ngày"
 msgid "bữa"
 msgstr "bữa"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:76
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:78
 msgid "Bữa"
 msgstr "Bữa"
 
@@ -2776,7 +2804,7 @@ msgid "cả lịch"
 msgstr "cả lịch"
 
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:423
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:456
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:458
 msgid "Cả lô ·"
 msgstr "Cả lô ·"
 
@@ -2845,7 +2873,7 @@ msgstr "Các gói"
 msgid "Các gói dịch vụ"
 msgstr "Các gói dịch vụ"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:397
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:399
 msgid "Các lần cân trong kỳ"
 msgstr "Các lần cân trong kỳ"
 
@@ -2857,7 +2885,7 @@ msgstr "Các lần cân trong kỳ"
 msgid "Các lô"
 msgstr "Các lô"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:876
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:992
 msgid "Các lô cùng kỳ"
 msgstr "Các lô cùng kỳ"
 
@@ -2985,7 +3013,7 @@ msgstr "Cân {0}"
 msgid "Cân & giao đã nộp"
 msgstr "Cân & giao đã nộp"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:343
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:346
 msgid "cân & giao từng con"
 msgstr "cân & giao từng con"
 
@@ -3002,7 +3030,7 @@ msgstr "Cần bạn xử lý"
 msgid "Cân bò"
 msgstr "Cân bò"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:418
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:417
 msgid "Cần bộ phận Hỗ trợ đối soát"
 msgstr "Cần bộ phận Hỗ trợ đối soát"
 
@@ -3021,7 +3049,7 @@ msgstr "Cần cấp lại"
 msgid "Cần chú ý"
 msgstr "Cần chú ý"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:396
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:398
 msgid "Cân gần nhất"
 msgstr "Cân gần nhất"
 
@@ -3346,7 +3374,7 @@ msgstr "Chỉ chủ trại được sửa giá bản ghi cho ăn."
 msgid "Chỉ chủ trại được thêm mặt hàng mới."
 msgstr "Chỉ chủ trại được thêm mặt hàng mới."
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:174
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:177
 msgid "Chỉ chủ trại duyệt kết quả"
 msgstr "Chỉ chủ trại duyệt kết quả"
 
@@ -3420,11 +3448,11 @@ msgstr "Chi tiết ca bệnh"
 msgid "Chi tiết đơn hỗ trợ"
 msgstr "Chi tiết đơn hỗ trợ"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:392
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:395
 msgid "Chi tiết kết quả"
 msgstr "Chi tiết kết quả"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:508
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:521
 msgid "Chi tiết lần cho ăn"
 msgstr "Chi tiết lần cho ăn"
 
@@ -3436,7 +3464,7 @@ msgstr "Chi tiết nhân viên"
 msgid "Chi tiết sự kiện"
 msgstr "Chi tiết sự kiện"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:392
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:395
 #: src/modules/tenant/support/components/TicketDetailPane.tsx:70
 msgid "Chi tiết yêu cầu"
 msgstr "Chi tiết yêu cầu"
@@ -3457,12 +3485,12 @@ msgstr "Chia ô riêng"
 msgid "Chia sẻ"
 msgstr "Chia sẻ"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:494
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:496
 msgid "chiều"
 msgstr "chiều"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:41
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:182
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:43
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:185
 msgid "Chiều"
 msgstr "Chiều"
 
@@ -3490,19 +3518,19 @@ msgid "Chính thức"
 msgstr "Chính thức"
 
 #: src/modules/platform/tickets/components/TicketList.tsx:53
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:280
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:283
 msgid "Chờ"
 msgstr "Chờ"
 
 #: src/modules/tenant/lots/careCalendar.ts:31
 #: src/modules/tenant/lots/careCalendar.ts:34
 #: src/modules/tenant/lots/careCalendar.ts:122
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:390
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:403
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:179
 msgid "Cho ăn"
 msgstr "Cho ăn"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:740
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:856
 msgid "Cho ăn {taskDay} {mealWord} · {who}"
 msgstr "Cho ăn {taskDay} {mealWord} · {who}"
 
@@ -3560,7 +3588,7 @@ msgstr "chờ duyệt"
 
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:34
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:37
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:478
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:480
 #: src/modules/tenant/tasks/components/CarryRow.tsx:49
 #: src/modules/tenant/tasks/components/OffPlanRow.tsx:35
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:510
@@ -3625,7 +3653,7 @@ msgstr "Cho nghỉ việc"
 msgid "Chờ nhân viên đặt mật khẩu"
 msgstr "Chờ nhân viên đặt mật khẩu"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:201
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:204
 msgid "Chờ nhân viên làm lại"
 msgstr "Chờ nhân viên làm lại"
 
@@ -3712,7 +3740,7 @@ msgstr "Chọn gói cho {farmName}"
 msgid "Chọn gói kích hoạt"
 msgstr "Chọn gói kích hoạt"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:468
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:471
 msgid "Chọn gói lại"
 msgstr "Chọn gói lại"
 
@@ -3778,7 +3806,7 @@ msgstr "Chọn một trại"
 #~ msgid "Chọn một trang trại"
 #~ msgstr "Chọn một trang trại"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:416
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:419
 msgid "Chọn một việc"
 msgstr "Chọn một việc"
 
@@ -3908,6 +3936,24 @@ msgstr "Chọn trong kho"
 msgid "Chọn…"
 msgstr "Chọn…"
 
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1119
+msgid "Chốt kỳ"
+msgstr "Chốt kỳ"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1057
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1117
+msgid "Chốt kỳ FCR"
+msgstr "Chốt kỳ FCR"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:812
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1119
+msgid "Chốt lại"
+msgstr "Chốt lại"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1117
+msgid "Chốt lại kỳ FCR"
+msgstr "Chốt lại kỳ FCR"
+
 #: src/modules/platform/users/labels.ts:33
 msgid "Chủ {owned} trại"
 msgstr "Chủ {owned} trại"
@@ -4029,8 +4075,8 @@ msgstr "Chưa cách ly"
 msgid "Chưa cân"
 msgstr "Chưa cân"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:709
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:760
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:825
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:876
 msgid "Chưa cân cả lô sau khi nhập"
 msgstr "Chưa cân cả lô sau khi nhập"
 
@@ -4039,7 +4085,7 @@ msgstr "Chưa cân cả lô sau khi nhập"
 #~ msgid "Chưa cân cuối kỳ: {0}"
 #~ msgstr "Chưa cân cuối kỳ: {0}"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:764
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:880
 msgid "Chưa cân cuối kỳ: {toMissing}"
 msgstr "Chưa cân cuối kỳ: {toMissing}"
 
@@ -4048,7 +4094,7 @@ msgstr "Chưa cân cuối kỳ: {toMissing}"
 #~ msgid "Chưa cân đầu kỳ: {0}"
 #~ msgstr "Chưa cân đầu kỳ: {0}"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:763
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:879
 msgid "Chưa cân đầu kỳ: {fromMissing}"
 msgstr "Chưa cân đầu kỳ: {fromMissing}"
 
@@ -4056,11 +4102,11 @@ msgstr "Chưa cân đầu kỳ: {fromMissing}"
 msgid "Chưa cân đủ 2 lần: dùng mức trung bình của lô"
 msgstr "Chưa cân đủ 2 lần: dùng mức trung bình của lô"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:424
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:426
 msgid "chưa cân trong kỳ"
 msgstr "chưa cân trong kỳ"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:622
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:665
 msgid "Chưa cân trong kỳ này."
 msgstr "Chưa cân trong kỳ này."
 
@@ -4161,7 +4207,7 @@ msgstr "Chưa có ghi nhận nào."
 msgid "chưa có giá mua"
 msgstr "chưa có giá mua"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:580
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:596
 msgid "Chưa có giá thuốc"
 msgstr "Chưa có giá thuốc"
 
@@ -4207,8 +4253,8 @@ msgstr "Chưa có hội thoại nào."
 msgid "Chưa có lần cho ăn nào được ghi cho lô trong kỳ."
 msgstr "Chưa có lần cho ăn nào được ghi cho lô trong kỳ."
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:473
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:488
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:486
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:501
 msgid "Chưa có lần cho ăn nào trong kỳ này."
 msgstr "Chưa có lần cho ăn nào trong kỳ này."
 
@@ -4243,7 +4289,7 @@ msgstr "Chưa có lô đang nuôi"
 
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:231
 #: src/modules/tenant/lots/pages/LotsPage.tsx:182
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:302
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:304
 msgid "Chưa có lô nào"
 msgstr "Chưa có lô nào"
 
@@ -4483,7 +4529,7 @@ msgstr "Chưa đọc được cài đặt AI."
 msgid "Chưa đọc được hạn mức."
 msgstr "Chưa đọc được hạn mức."
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:660
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:713
 msgid "Chưa đọc được số của lô. Thử tải lại trang."
 msgstr "Chưa đọc được số của lô. Thử tải lại trang."
 
@@ -4519,7 +4565,7 @@ msgstr "Chưa đủ 2 lần cân trong 30 ngày"
 msgid "Chưa đủ 2 lần cân trong 30 ngày · "
 msgstr "Chưa đủ 2 lần cân trong 30 ngày · "
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:898
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1014
 msgid "chưa đủ cân"
 msgstr "chưa đủ cân"
 
@@ -4527,7 +4573,7 @@ msgstr "chưa đủ cân"
 msgid "Chưa đủ cân"
 msgstr "Chưa đủ cân"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:385
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:387
 msgid "Chưa đủ cân · {name}"
 msgstr "Chưa đủ cân · {name}"
 
@@ -4535,7 +4581,7 @@ msgstr "Chưa đủ cân · {name}"
 msgid "chưa đủ lần cân"
 msgstr "chưa đủ lần cân"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:358
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:360
 msgid "Chưa đủ một tuần từ lúc nhập tới lần cân cuối"
 msgstr "Chưa đủ một tuần từ lúc nhập tới lần cân cuối"
 
@@ -4551,13 +4597,13 @@ msgstr "chưa ghi chi"
 msgid "Chưa ghi đợt bệnh nào"
 msgstr "Chưa ghi đợt bệnh nào"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:451
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:454
 msgid "Chưa ghi nhận chuyển khoản cho đơn này của {farmName}. Bạn có thể quay lại tạo đơn mới."
 msgstr "Chưa ghi nhận chuyển khoản cho đơn này của {farmName}. Bạn có thể quay lại tạo đơn mới."
 
 #: src/modules/tenant/health/components/CaseCullSection.tsx:49
 #: src/modules/tenant/health/healthLabels.ts:407
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:726
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:842
 #: src/modules/tenant/staff/components/OffboardDialog.tsx:198
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:365
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:769
@@ -4611,7 +4657,7 @@ msgid "Chưa hoạt động"
 msgstr "Chưa hoạt động"
 
 #: src/modules/tenant/approvals/components/SaleReview.tsx:133
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:482
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:484
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:155
 #: src/modules/tenant/tasks/components/CarryRow.tsx:54
 #: src/modules/tenant/tasks/components/OffPlanRow.tsx:40
@@ -4755,8 +4801,7 @@ msgstr "Chưa thêm được. Thử lại."
 msgid "Chưa thuộc trại nào"
 msgstr "Chưa thuộc trại nào"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:107
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:495
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:118
 msgid "Chưa tính vào FCR"
 msgstr "Chưa tính vào FCR"
 
@@ -5009,11 +5054,11 @@ msgstr "Chuyển {cows} sang {barn}"
 msgid "Chuyển bò"
 msgstr "Chuyển bò"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:418
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:416
 msgid "Chuyển chưa đủ số tiền"
 msgstr "Chuyển chưa đủ số tiền"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:485
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:475
 msgid "Chuyển chưa đủ số tiền. Liên hệ Hỗ trợ để xử lý."
 msgstr "Chuyển chưa đủ số tiền. Liên hệ Hỗ trợ để xử lý."
 
@@ -5135,7 +5180,7 @@ msgstr "Có đối soát"
 msgid "Có duyệt"
 msgstr "Có duyệt"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:400
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:413
 msgid "Có giá bất thường"
 msgstr "Có giá bất thường"
 
@@ -5230,7 +5275,7 @@ msgstr "Có triệu chứng"
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:578
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:628
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:215
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:456
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:458
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:696
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:344
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1952
@@ -5293,7 +5338,7 @@ msgstr "còn {0} đang nuôi"
 msgid "còn {0} ngày"
 msgstr "còn {0} ngày"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:609
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:652
 msgid "Con {cowCode}"
 msgstr "Con {cowCode}"
 
@@ -5331,7 +5376,7 @@ msgstr "Còn {left} ngày"
 msgid "Còn {left} ngày · đến {0}"
 msgstr "Còn {left} ngày · đến {0}"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:463
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:453
 msgid "còn {leftText}"
 msgstr "còn {leftText}"
 
@@ -5404,7 +5449,7 @@ msgstr "Con sau"
 msgid "Con sau · {0}"
 msgstr "Con sau · {0}"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:704
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:820
 msgid "Còn thiếu"
 msgstr "Còn thiếu"
 
@@ -5457,7 +5502,7 @@ msgstr "Công cụ {0}"
 msgid "Công cụ chuồng"
 msgstr "Công cụ chuồng"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:209
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:212
 msgid "Công cụ duyệt"
 msgstr "Công cụ duyệt"
 
@@ -5544,7 +5589,7 @@ msgstr "Công việc"
 msgid "Cũ hơn"
 msgstr "Cũ hơn"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:198
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:201
 msgid "Cũ nhất chờ {oldest}"
 msgstr "Cũ nhất chờ {oldest}"
 
@@ -5560,7 +5605,7 @@ msgstr "cùng "
 msgid "Cùng con bò SC-27001 trên app của nhân viên: nhiệt, cân và lịch sử ghi"
 msgstr "Cùng con bò SC-27001 trên app của nhân viên: nhiệt, cân và lịch sử ghi"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:641
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:684
 msgid "cùng ngày"
 msgstr "cùng ngày"
 
@@ -5608,7 +5653,7 @@ msgid "Đã bấm lại"
 msgstr "Đã bấm lại"
 
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:292
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:896
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1012
 msgid "đã bán"
 msgstr "đã bán"
 
@@ -5668,6 +5713,10 @@ msgstr "Đã chờ {waited}. Khách nhận thông báo ngay khi bạn gửi."
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:94
 msgid "Đã chọn {0} chuồng"
 msgstr "Đã chọn {0} chuồng"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:699
+msgid "Đã chốt {closedDay}"
+msgstr "Đã chốt {closedDay}"
 
 #: src/modules/tenant/approvals/fieldRequestLabels.ts:32
 msgid "Đã chuyển"
@@ -5775,15 +5824,15 @@ msgstr "đã duyệt"
 msgid "Đã duyệt"
 msgstr "Đã duyệt"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:290
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:293
 msgid "Đã duyệt hết"
 msgstr "Đã duyệt hết"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:423
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:422
 msgid "Đã ghi nhận chuyển khoản cho {farmName} nhưng cần bộ phận Hỗ trợ đối soát để kích hoạt gói."
 msgstr "Đã ghi nhận chuyển khoản cho {farmName} nhưng cần bộ phận Hỗ trợ đối soát để kích hoạt gói."
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:483
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:473
 msgid "Đã ghi nhận chuyển khoản nhưng cần bộ phận Hỗ trợ đối soát để kích hoạt gói."
 msgstr "Đã ghi nhận chuyển khoản nhưng cần bộ phận Hỗ trợ đối soát để kích hoạt gói."
 
@@ -5879,7 +5928,7 @@ msgstr "Đã hẹn dừng cuối kỳ"
 msgid "Đã hết"
 msgstr "Đã hết"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:466
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:456
 msgid "đã hết hạn"
 msgstr "đã hết hạn"
 
@@ -5895,13 +5944,13 @@ msgstr "Đã hết lịch"
 #: src/modules/tenant/assistant/agentLabels.ts:611
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:187
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:380
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:112
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:248
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:123
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:251
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:168
 msgid "Đã huỷ"
 msgstr "Đã huỷ"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:445
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:448
 msgid "Đã huỷ thanh toán trên PayOS"
 msgstr "Đã huỷ thanh toán trên PayOS"
 
@@ -5959,7 +6008,7 @@ msgstr "đã ngừng"
 msgid "Đã ngừng bán"
 msgstr "Đã ngừng bán"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:403
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:397
 msgid "Đã nhận chuyển khoản"
 msgstr "Đã nhận chuyển khoản"
 
@@ -5967,8 +6016,8 @@ msgstr "Đã nhận chuyển khoản"
 msgid "Đã nhận lại {name}."
 msgstr "Đã nhận lại {name}."
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:481
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:390
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:471
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:387
 msgid "Đã nhận thanh toán · Đang kích hoạt gói…"
 msgstr "Đã nhận thanh toán · Đang kích hoạt gói…"
 
@@ -5992,11 +6041,11 @@ msgstr "Đã ổn, đóng yêu cầu"
 msgid "Đã phân công riêng · giữ nguyên"
 msgstr "Đã phân công riêng · giữ nguyên"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:341
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:340
 msgid "Đã quay lại từ trang PayOS"
 msgstr "Đã quay lại từ trang PayOS"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:364
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:366
 msgid "Đã rời lô · cân trong kỳ"
 msgstr "Đã rời lô · cân trong kỳ"
 
@@ -6053,11 +6102,11 @@ msgstr "Đã tạo nhiều lần, thử lại sau 15 phút."
 msgid "Đã tạo xong"
 msgstr "Đã tạo xong"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:304
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:301
 msgid "Đã thanh toán"
 msgstr "Đã thanh toán"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:363
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:359
 msgid "Đã thanh toán thành công"
 msgstr "Đã thanh toán thành công"
 
@@ -6079,7 +6128,7 @@ msgstr "Đã thêm {0}. Đưa mã kích hoạt để họ vào app."
 msgid "Đã thêm Passkey."
 msgstr "Đã thêm Passkey."
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:107
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:115
 msgid "Đã tính vào FCR"
 msgstr "Đã tính vào FCR"
 
@@ -6205,11 +6254,11 @@ msgstr "Đang chờ"
 #~ msgid "Đang chờ chuyển khoản"
 #~ msgstr "Đang chờ chuyển khoản"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:492
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:482
 msgid "Đang chờ chuyển khoản · Tự động cập nhật"
 msgstr "Đang chờ chuyển khoản · Tự động cập nhật"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:405
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:399
 msgid "Đang chờ Hỗ trợ đối soát"
 msgstr "Đang chờ Hỗ trợ đối soát"
 
@@ -6325,9 +6374,9 @@ msgstr "Đang hiện 300 trại đầu; dùng dạng thẻ để tìm."
 msgid "Đang hoạt động"
 msgstr "Đang hoạt động"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:345
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:535
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:186
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:343
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:532
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:197
 msgid "Đang huỷ…"
 msgstr "Đang huỷ…"
 
@@ -6335,7 +6384,7 @@ msgstr "Đang huỷ…"
 msgid "Đang khởi tạo không gian..."
 msgstr "Đang khởi tạo không gian..."
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:363
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:361
 msgid "Đang kích hoạt…"
 msgstr "Đang kích hoạt…"
 
@@ -6347,14 +6396,14 @@ msgstr "Đang kiểm tra mã…"
 msgid "Đang kiểm tra phiên đăng nhập…"
 msgstr "Đang kiểm tra phiên đăng nhập…"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:326
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:325
 msgid "Đang kiểm tra trạng thái đơn hàng…"
 msgstr "Đang kiểm tra trạng thái đơn hàng…"
 
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:257
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:244
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:365
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:571
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:363
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:565
 msgid "Đang kiểm tra…"
 msgstr "Đang kiểm tra…"
 
@@ -6401,7 +6450,7 @@ msgstr "Đang làm việc"
 msgid "Đang làm: {0}"
 msgstr "Đang làm: {0}"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:416
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:410
 msgid "Đang lấy mã từ PayOS…"
 msgstr "Đang lấy mã từ PayOS…"
 
@@ -6538,7 +6587,7 @@ msgstr "Đang tải"
 msgid "Đang tải các gói…"
 msgstr "Đang tải các gói…"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:408
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:410
 msgid "Đang tải các lần cân…"
 msgstr "Đang tải các lần cân…"
 
@@ -6546,7 +6595,7 @@ msgstr "Đang tải các lần cân…"
 msgid "Đang tải chuồng…"
 msgstr "Đang tải chuồng…"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:469
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:482
 msgid "Đang tải danh sách cho ăn…"
 msgstr "Đang tải danh sách cho ăn…"
 
@@ -6636,7 +6685,7 @@ msgstr "Đang tiếp tục nháp lúc {savedClock}"
 msgid "Đang tiếp tục nháp ngày {savedDay}"
 msgstr "Đang tiếp tục nháp ngày {savedDay}"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:653
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:706
 msgid "Đang tính…"
 msgstr "Đang tính…"
 
@@ -6652,11 +6701,11 @@ msgstr "Đang trả phí"
 msgid "Đang xác nhận email…"
 msgstr "Đang xác nhận email…"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:489
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:486
 msgid "Đang xác nhận giao dịch từ PayOS…"
 msgstr "Đang xác nhận giao dịch từ PayOS…"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:327
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:326
 msgid "Đang xác nhận thanh toán với hệ thống…"
 msgstr "Đang xác nhận thanh toán với hệ thống…"
 
@@ -6794,7 +6843,7 @@ msgstr "Danh sách lô"
 msgid "Danh sách trại"
 msgstr "Danh sách trại"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:294
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:297
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:281
 msgid "Danh sách trống với bộ lọc hiện tại."
 msgstr "Danh sách trống với bộ lọc hiện tại."
@@ -6807,7 +6856,7 @@ msgstr "Danh sách yêu cầu"
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:67
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:194
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:427
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:377
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:380
 msgid "Đạt"
 msgstr "Đạt"
 
@@ -6834,7 +6883,7 @@ msgstr "Đặt mật khẩu"
 msgid "Đặt mật khẩu mới"
 msgstr "Đặt mật khẩu mới"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:352
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:354
 msgid "Đạt mục tiêu"
 msgstr "Đạt mục tiêu"
 
@@ -6846,7 +6895,7 @@ msgstr "Đầu"
 msgid "Đầu bảng giá"
 msgstr "Đầu bảng giá"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:327
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:330
 #: src/modules/tenant/approvals/reviewLabels.ts:92
 msgid "Dấu hiệu bệnh"
 msgstr "Dấu hiệu bệnh"
@@ -6882,7 +6931,7 @@ msgstr "dễ lây"
 
 #: src/modules/platform/plans/components/PublishPlanDialog.tsx:67
 #: src/modules/platform/plans/components/RevisionDialog.tsx:32
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:349
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:347
 msgid "Để sau"
 msgstr "Để sau"
 
@@ -6986,7 +7035,7 @@ msgstr "Điện thoại đang dùng"
 msgid "Diện tích"
 msgstr "Diện tích"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:118
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:129
 msgid "Điều chỉnh từ bản ghi cũ"
 msgstr "Điều chỉnh từ bản ghi cũ"
 
@@ -7188,7 +7237,7 @@ msgstr "Đổi sang {name}"
 msgid "Đối soát"
 msgstr "Đối soát"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:335
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:338
 msgid "đối soát từng con"
 msgstr "đối soát từng con"
 
@@ -7264,7 +7313,7 @@ msgstr "Đơn giá"
 msgid "Đơn giá (đ{priceSuffix})"
 msgstr "Đơn giá (đ{priceSuffix})"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:96
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:98
 msgid "Đơn giá lúc ghi"
 msgstr "Đơn giá lúc ghi"
 
@@ -7272,7 +7321,7 @@ msgstr "Đơn giá lúc ghi"
 msgid "Đơn giá mới (đ/{unit})"
 msgstr "Đơn giá mới (đ/{unit})"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:450
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:453
 msgid "Đơn hàng của {farmName} đã được đóng. Bạn có thể chọn gói mới bất cứ lúc nào."
 msgstr "Đơn hàng của {farmName} đã được đóng. Bạn có thể chọn gói mới bất cứ lúc nào."
 
@@ -7308,7 +7357,7 @@ msgstr "đơn khớp “"
 msgid "Đơn mới sẽ hiện ở tab Mới."
 msgstr "Đơn mới sẽ hiện ở tab Mới."
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:488
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:485
 msgid "Đơn thanh toán vẫn đang mở"
 msgstr "Đơn thanh toán vẫn đang mở"
 
@@ -7344,7 +7393,7 @@ msgstr "Đơn vừa được cập nhật ở nơi khác. Đã tải lại, bạ
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:46
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:362
 #: src/modules/tenant/approvals/components/StepPhotoStrip.tsx:77
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:349
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:347
 #: src/modules/tenant/lots/components/CareDayPanel.tsx:38
 #: src/modules/tenant/lots/components/ProtocolDialog.tsx:83
 #: src/modules/tenant/lots/pages/CareMethodsPage.tsx:648
@@ -7439,7 +7488,7 @@ msgstr "Đợt bệnh {0}"
 #~ msgid "Đợt cân {0} → {1}"
 #~ msgstr "Đợt cân {0} → {1}"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:201
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:203
 msgid "Đợt cân {fromDay} → {toDay}"
 msgstr "Đợt cân {fromDay} → {toDay}"
 
@@ -7559,6 +7608,10 @@ msgstr "Dừng gia hạn cuối kỳ"
 msgid "Dừng gia hạn từ {stopDay}"
 msgstr "Dừng gia hạn từ {stopDay}"
 
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:758
+msgid "Đúng giờ"
+msgstr "Đúng giờ"
+
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:394
 msgid "Đừng gõ mật khẩu, số thẻ vào khung chat."
 msgstr "Đừng gõ mật khẩu, số thẻ vào khung chat."
@@ -7606,7 +7659,7 @@ msgstr "Dưới mục tiêu "
 #~ msgid "Dưới mục tiêu {0} kg/ngày"
 #~ msgstr "Dưới mục tiêu {0} kg/ngày"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:346
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:348
 msgid "Dưới mục tiêu {target} kg/ngày"
 msgstr "Dưới mục tiêu {target} kg/ngày"
 
@@ -7618,15 +7671,15 @@ msgstr "dương {0} triệu"
 #: src/modules/tenant/health/components/CaseCullSection.tsx:43
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:308
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:393
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:124
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:747
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:135
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:863
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:2179
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:2222
 msgid "Duyệt"
 msgstr "Duyệt"
 
 #: src/layouts/tenantNav.ts:39
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:206
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:209
 #: src/modules/tenant/dashboard/utils/overview.ts:533
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:396
 msgid "Duyệt kết quả"
@@ -7683,19 +7736,23 @@ msgstr "Email, tên đăng nhập hoặc mật khẩu không đúng. Kiểm tra 
 msgid "Enter để gửi · Shift + Enter để xuống dòng"
 msgstr "Enter để gửi · Shift + Enter để xuống dòng"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:650
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:694
 msgid "FCR · {span}"
 msgstr "FCR · {span}"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:804
+msgid "FCR {closedFcrText} → {liveFcrText}"
+msgstr "FCR {closedFcrText} → {liveFcrText}"
 
 #: src/modules/marketing/IPadStory.tsx:236
 msgid "FCR giữa hai đợt cân và tiền thức ăn cho mỗi kg tăng."
 msgstr "FCR giữa hai đợt cân và tiền thức ăn cho mỗi kg tăng."
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:661
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:714
 msgid "FCR tính trên những ngày đã qua; lô nhập hôm nay có số từ ngày mai."
 msgstr "FCR tính trên những ngày đã qua; lô nhập hôm nay có số từ ngày mai."
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:308
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:310
 msgid "FCR và so sánh"
 msgstr "FCR và so sánh"
 
@@ -7804,7 +7861,7 @@ msgstr "Ghi nhận Cân nặng & Lịch Tiêm phòng"
 msgid "Ghi nhận chăm sóc bò {cow} lúc {0} 07:00 nội dung kiểm tra móng, kết quả bình thường"
 msgstr "Ghi nhận chăm sóc bò {cow} lúc {0} 07:00 nội dung kiểm tra móng, kết quả bình thường"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:317
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:314
 msgid "Ghi nhận ngày {from}. Gói và hạn mức mới đã được áp dụng."
 msgstr "Ghi nhận ngày {from}. Gói và hạn mức mới đã được áp dụng."
 
@@ -7837,7 +7894,7 @@ msgstr "Ghi sức khoẻ"
 msgid "Ghi sức khoẻ · {code}"
 msgstr "Ghi sức khoẻ · {code}"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:198
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:201
 msgid "Ghi tay"
 msgstr "Ghi tay"
 
@@ -7849,7 +7906,7 @@ msgstr "Ghi tên bệnh mà phác đồ này điều trị."
 msgid "Ghi tiêm"
 msgstr "Ghi tiêm"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:46
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:48
 msgid "Ghi trực tiếp"
 msgstr "Ghi trực tiếp"
 
@@ -7874,8 +7931,8 @@ msgstr "Ghi xuất, hao hụt"
 msgid "Giá"
 msgstr "Giá"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:450
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:843
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:463
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:959
 msgid "Giá {feedName} lệch {mult}× so với trung vị"
 msgstr "Giá {feedName} lệch {mult}× so với trung vị"
 
@@ -7917,8 +7974,8 @@ msgstr "Gia hạn {name}"
 msgid "Giá hiện tại"
 msgstr "Giá hiện tại"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:99
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:291
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:101
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:294
 msgid "giá lạ"
 msgstr "giá lạ"
 
@@ -7964,7 +8021,7 @@ msgstr "Giá tham khảo"
 #~ msgid "Giá thức ăn"
 #~ msgstr "Giá thức ăn"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:364
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:377
 msgid "Giá thuốc"
 msgstr "Giá thuốc"
 
@@ -8024,7 +8081,7 @@ msgstr "Giải pháp"
 msgid "Giải quyết xong thì gửi kết quả và đánh dấu đã giải quyết."
 msgstr "Giải quyết xong thì gửi kết quả và đánh dấu đã giải quyết."
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:671
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:724
 msgid "Giải thích FCR"
 msgstr "Giải thích FCR"
 
@@ -8073,7 +8130,7 @@ msgstr "Giao {open} việc còn lại cho"
 #~ msgid "Giao cân {0} con"
 #~ msgstr "Giao cân {0} con"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:775
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:891
 msgid "Giao cân {missingCount} con"
 msgstr "Giao cân {missingCount} con"
 
@@ -8085,9 +8142,9 @@ msgstr "Giao cân & giao · {atLabel}"
 msgid "Giao cân & giao {n} con"
 msgstr "Giao cân & giao {n} con"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:717
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:776
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:941
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:833
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:892
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1068
 #: src/modules/tenant/reports/reportModel.ts:67
 msgid "Giao cân cả lô"
 msgstr "Giao cân cả lô"
@@ -8105,7 +8162,7 @@ msgstr "Giao chuồng"
 msgid "Giao chuyển sang {0}"
 msgstr "Giao chuyển sang {0}"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:446
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:449
 msgid "Giao dịch chưa hoàn tất hoặc đã hết hạn"
 msgstr "Giao dịch chưa hoàn tất hoặc đã hết hạn"
 
@@ -8321,8 +8378,8 @@ msgstr "Giống ca cũ"
 msgid "Giữ {rest} con còn lại cho đợt sau"
 msgstr "Giữ {rest} con còn lại cho đợt sau"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:294
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:303
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:291
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:302
 msgid "Giữ đơn"
 msgstr "Giữ đơn"
 
@@ -8343,7 +8400,7 @@ msgstr "Giữ lịch đang dùng"
 msgid "Giữ mọi bản ghi đã làm"
 msgstr "Giữ mọi bản ghi đã làm"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:267
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:269
 msgid "Giữa 2 đợt cân"
 msgstr "Giữa 2 đợt cân"
 
@@ -8368,13 +8425,13 @@ msgstr "gói"
 #: src/modules/platform/plans/components/PlanPanel.tsx:291
 #: src/modules/platform/users/components/LogBoard.tsx:188
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:396
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:453
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:443
 #: src/modules/tenant/billing/components/FarmBillingPanel.tsx:240
 #: src/modules/tenant/billing/components/FarmBillingPanel.tsx:241
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:370
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:398
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:456
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:501
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:367
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:395
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:459
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:498
 #: src/modules/tenant/billing/pages/SubscriptionPage.tsx:315
 msgid "Gói"
 msgstr "Gói"
@@ -8554,7 +8611,7 @@ msgid "Gửi lại email"
 msgstr "Gửi lại email"
 
 #: src/modules/tenant/approvals/components/TaskInfoRows.tsx:71
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:88
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:90
 msgid "Gửi lên"
 msgstr "Gửi lên"
 
@@ -8603,7 +8660,7 @@ msgstr "Hai lần nhập giống nhau"
 msgid "hạn"
 msgstr "hạn"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:280
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:283
 #: src/modules/tenant/assistant/agentLabels.ts:361
 #: src/modules/tenant/assistant/agentLabels.ts:511
 #: src/modules/tenant/billing/pages/SubscriptionPage.tsx:315
@@ -8652,11 +8709,11 @@ msgstr "Hạn nộp"
 msgid "Hạn quyết"
 msgstr "Hạn quyết"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:238
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:241
 msgid "Hàng chờ"
 msgstr "Hàng chờ"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:252
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:255
 msgid "Hàng chờ duyệt"
 msgstr "Hàng chờ duyệt"
 
@@ -8678,11 +8735,11 @@ msgstr "Hao hụt (chết, loại)"
 msgid "Hệ thống chưa cho tài khoản này tạo thêm trại"
 msgstr "Hệ thống chưa cho tài khoản này tạo thêm trại"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:330
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:329
 msgid "Hệ thống đang đọc dữ liệu xác thực từ máy chủ, không dựa vào đường dẫn chuyển hướng."
 msgstr "Hệ thống đang đọc dữ liệu xác thực từ máy chủ, không dựa vào đường dẫn chuyển hướng."
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:422
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:421
 msgid "Hệ thống ghi nhận giao dịch cho {farmName} nhưng số tiền chưa khớp đơn hàng. Vui lòng liên hệ Hỗ trợ để xử lý."
 msgstr "Hệ thống ghi nhận giao dịch cho {farmName} nhưng số tiền chưa khớp đơn hàng. Vui lòng liên hệ Hỗ trợ để xử lý."
 
@@ -8694,11 +8751,11 @@ msgstr "Hệ thống ghi nhận giao dịch cho {farmName} nhưng số tiền ch
 msgid "Hệ thống tạm khóa đăng nhập từ máy này. Đợi một phút rồi thử lại."
 msgstr "Hệ thống tạm khóa đăng nhập từ máy này. Đợi một phút rồi thử lại."
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:511
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:508
 msgid "Hệ thống vừa kiểm tra trạng thái. Bạn có thể bấm kiểm tra lại sau {wait} giây."
 msgstr "Hệ thống vừa kiểm tra trạng thái. Bạn có thể bấm kiểm tra lại sau {wait} giây."
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:496
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:486
 msgid "Hệ thống vừa tự kiểm tra trạng thái. Bạn có thể bấm kiểm tra thủ công sau {wait} giây."
 msgstr "Hệ thống vừa tự kiểm tra trạng thái. Bạn có thể bấm kiểm tra thủ công sau {wait} giây."
 
@@ -9153,22 +9210,26 @@ msgstr "Hợp với triệu chứng"
 msgid "Huỷ"
 msgstr "Huỷ"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:197
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:208
 msgid "Huỷ bản ghi"
 msgstr "Huỷ bản ghi"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:293
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:345
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:302
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:619
+msgid "Huỷ bữa {when}"
+msgstr "Huỷ bữa {when}"
+
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:290
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:343
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:301
 msgid "Huỷ đơn"
 msgstr "Huỷ đơn"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:535
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:532
 msgid "Huỷ đơn này"
 msgstr "Huỷ đơn này"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:291
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:300
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:288
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:299
 msgid "Huỷ đơn thanh toán?"
 msgstr "Huỷ đơn thanh toán?"
 
@@ -9229,7 +9290,7 @@ msgstr "Kéo qua các ô để chọn nhiều ngày · Shift chọn một dải 
 msgid "Kết hợp"
 msgstr "Kết hợp"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:280
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:283
 #: src/modules/tenant/assistant/agentLabels.ts:339
 #: src/modules/tenant/cattle/twin/PhotosTab.tsx:133
 msgid "Kết quả"
@@ -9243,7 +9304,7 @@ msgstr "Kết quả AI"
 msgid "Kết quả AI hỗ trợ sàng lọc, không thay thế chẩn đoán thú y."
 msgstr "Kết quả AI hỗ trợ sàng lọc, không thay thế chẩn đoán thú y."
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:175
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:178
 msgid "Kết quả bạn nộp hiện trong app hiện trường."
 msgstr "Kết quả bạn nộp hiện trong app hiện trường."
 
@@ -9255,7 +9316,7 @@ msgstr "Kết quả cho “{q}” · <0>Bỏ lọc</0>"
 msgid "Kết quả kiểm tra lại"
 msgstr "Kết quả kiểm tra lại"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:417
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:420
 msgid "Kết quả nhân viên nộp và nút duyệt hiện ở đây."
 msgstr "Kết quả nhân viên nộp và nút duyệt hiện ở đây."
 
@@ -9279,7 +9340,7 @@ msgstr "Kết thúc phiếu · {rest} con ở lại lô"
 msgid "kg thức ăn / kg tăng"
 msgstr "kg thức ăn / kg tăng"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:668
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:721
 msgid "kg thức ăn cho 1 kg tăng trọng"
 msgstr "kg thức ăn cho 1 kg tăng trọng"
 
@@ -9294,15 +9355,15 @@ msgstr "kg/con/ngày"
 #: src/modules/tenant/barns/components/BarnKpis.tsx:166
 #: src/modules/tenant/cattle/twin/OverviewPanels.tsx:193
 #: src/modules/tenant/lots/components/LotKpis.tsx:30
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:446
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:901
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:448
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1017
 msgid "kg/ngày"
 msgstr "kg/ngày"
 
 #: src/components/domain/paperKinds.ts:24
 #: src/modules/tenant/barns/barnLabels.ts:51
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:41
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:182
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:43
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:185
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:60
 #: src/modules/tenant/support/components/NewTicketPane.tsx:63
 #: src/modules/tenant/support/components/ReopenReasonForm.tsx:9
@@ -9436,7 +9497,7 @@ msgstr "Khi không đỡ"
 msgid "Khi nhân viên báo bò bất thường, ca mới hiện ở đây và trên chuông."
 msgstr "Khi nhân viên báo bò bất thường, ca mới hiện ở đây và trên chuông."
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:293
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:296
 msgid "Khi nhân viên nộp kết quả, việc hiện ở đây và trên chuông."
 msgstr "Khi nhân viên nộp kết quả, việc hiện ở đây và trên chuông."
 
@@ -9612,7 +9673,7 @@ msgstr "không bắt buộc"
 msgid "Không bệnh"
 msgstr "Không bệnh"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:424
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:416
 msgid "Không cần chuyển khoản lại"
 msgstr "Không cần chuyển khoản lại"
 
@@ -9753,7 +9814,7 @@ msgstr "Không có trang trại nào khớp “"
 msgid "Không có việc cần bàn giao"
 msgstr "Không có việc cần bàn giao"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:290
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:293
 msgid "Không có việc nào"
 msgstr "Không có việc nào"
 
@@ -9791,7 +9852,7 @@ msgstr "không con nào cần xem"
 msgid "Không còn trong trại"
 msgstr "Không còn trong trại"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:199
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:202
 msgid "Không còn việc chờ bạn"
 msgstr "Không còn việc chờ bạn"
 
@@ -9857,7 +9918,7 @@ msgstr "Không đồng ý · −2 điểm"
 msgid "Không dùng hệ thống để truy cập dữ liệu của trang trại khác, gửi nội dung độc hại hay làm gián đoạn dịch vụ."
 msgstr "Không dùng hệ thống để truy cập dữ liệu của trang trại khác, gửi nội dung độc hại hay làm gián đoạn dịch vụ."
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:425
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:416
 msgid "Không dùng mã này nữa"
 msgstr "Không dùng mã này nữa"
 
@@ -9926,7 +9987,7 @@ msgstr "Không gửi sai"
 msgid "Không hoàn tiền phần đã trả."
 msgstr "Không hoàn tiền phần đã trả."
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:166
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:177
 msgid "Không huỷ được bản ghi."
 msgstr "Không huỷ được bản ghi."
 
@@ -10214,7 +10275,7 @@ msgstr "Kiểm tra kết nối mạng hoặc trạng thái Core API rồi thử 
 
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:76
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:199
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:574
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:568
 msgid "Kiểm tra lại"
 msgstr "Kiểm tra lại"
 
@@ -10231,8 +10292,8 @@ msgstr "Kiểm tra lại giờ: không bắt đầu trong quá khứ, không qu�
 msgid "Kiểm tra lại khoảng ngày, đơn giá và lý do."
 msgstr "Kiểm tra lại khoảng ngày, đơn giá và lý do."
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:367
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:573
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:365
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:567
 msgid "Kiểm tra lại sau {wait} giây"
 msgstr "Kiểm tra lại sau {wait} giây"
 
@@ -10265,7 +10326,7 @@ msgstr "Kiểm tra máng uống"
 msgid "Kiểm tra số thẻ"
 msgstr "Kiểm tra số thẻ"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:368
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:366
 msgid "Kiểm tra thanh toán"
 msgstr "Kiểm tra thanh toán"
 
@@ -10273,7 +10334,11 @@ msgstr "Kiểm tra thanh toán"
 msgid "Kiểu chuồng"
 msgstr "Kiểu chuồng"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:258
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1118
+msgid "Kỳ {span}: FCR {liveFcrText}. Số này được giữ lại; bữa ghi sau đó hiện ở mục Sau khi chốt."
+msgstr "Kỳ {span}: FCR {liveFcrText}. Số này được giữ lại; bữa ghi sau đó hiện ở mục Sau khi chốt."
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:260
 msgid "Kỳ báo cáo"
 msgstr "Kỳ báo cáo"
 
@@ -10400,7 +10465,7 @@ msgstr "Lần {0}, {1}"
 msgid "lần cân"
 msgstr "lần cân"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:564
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:580
 msgid "Lần điều trị"
 msgstr "Lần điều trị"
 
@@ -10562,7 +10627,7 @@ msgstr "Lịch này đã qua hết."
 msgid "Lịch sử"
 msgstr "Lịch sử"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:310
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:323
 msgid "Lịch sử · {lotName}"
 msgstr "Lịch sử · {lotName}"
 
@@ -10570,11 +10635,11 @@ msgstr "Lịch sử · {lotName}"
 msgid "Lịch sử {code}"
 msgstr "Lịch sử {code}"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:925
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1041
 msgid "Lịch sử cho ăn"
 msgstr "Lịch sử cho ăn"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:315
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:328
 msgid "Lịch sử cho ăn và thuốc, điều trị của lô {lotName} trong kỳ {spanLabel}"
 msgstr "Lịch sử cho ăn và thuốc, điều trị của lô {lotName} trong kỳ {spanLabel}"
 
@@ -10592,7 +10657,7 @@ msgid "Lịch sử đơn hỗ trợ"
 msgstr "Lịch sử đơn hỗ trợ"
 
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:323
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:310
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:323
 msgid "Lịch sử lô"
 msgstr "Lịch sử lô"
 
@@ -10600,7 +10665,7 @@ msgstr "Lịch sử lô"
 msgid "Lịch sử thay đổi trạng thái, gói và hỗ trợ"
 msgstr "Lịch sử thay đổi trạng thái, gói và hỗ trợ"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:932
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1048
 msgid "Lịch sử thuốc & điều trị"
 msgstr "Lịch sử thuốc & điều trị"
 
@@ -10628,7 +10693,7 @@ msgstr "Lịch tiêm tuần này"
 msgid "Liên hệ"
 msgstr "Liên hệ"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:428
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:431
 msgid "Liên hệ Hỗ trợ"
 msgstr "Liên hệ Hỗ trợ"
 
@@ -10687,12 +10752,12 @@ msgstr "lô"
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:168
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:176
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:184
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:229
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:231
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:242
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:251
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:370
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:893
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:233
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:244
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:253
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:372
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1009
 #: src/modules/tenant/tasks/components/DayPlanSheet.tsx:108
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:711
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:176
@@ -10720,7 +10785,7 @@ msgstr "Lô cần"
 
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:406
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:334
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:408
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:410
 msgid "Lô chưa có con nào"
 msgstr "Lô chưa có con nào"
 
@@ -10745,7 +10810,7 @@ msgid "Lô của phiếu"
 msgstr "Lô của phiếu"
 
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:142
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:248
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:250
 msgid "Lô đã bán"
 msgstr "Lô đã bán"
 
@@ -10763,7 +10828,7 @@ msgid "lô đang dùng"
 msgstr "lô đang dùng"
 
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:142
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:236
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:238
 msgid "Lô đang nuôi"
 msgstr "Lô đang nuôi"
 
@@ -10783,7 +10848,7 @@ msgstr "Lô đang nuôi · mô phỏng tới ngày xuất"
 msgid "Lô không có bò trong kỳ."
 msgstr "Lô không có bò trong kỳ."
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:272
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:274
 msgid "Lô mới nhập hôm nay"
 msgstr "Lô mới nhập hôm nay"
 
@@ -10914,7 +10979,7 @@ msgstr "Lọc mặt hàng"
 msgid "Lọc nhật ký"
 msgstr "Lọc nhật ký"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:220
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:223
 msgid "Lọc nhóm việc"
 msgstr "Lọc nhóm việc"
 
@@ -10987,6 +11052,10 @@ msgstr "Lúc bán"
 #: src/modules/tenant/cattle/twin/RecordDialogs.tsx:96
 msgid "Lúc cân"
 msgstr "Lúc cân"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:743
+msgid "Lúc chốt"
+msgstr "Lúc chốt"
 
 #: src/modules/tenant/cattle/twin/RecordDialogs.tsx:253
 msgid "Lúc ghi"
@@ -11141,12 +11210,12 @@ msgstr "Lý do chưa ổn"
 msgid "Lý do điều chỉnh (ít nhất 5 ký tự)"
 msgstr "Lý do điều chỉnh (ít nhất 5 ký tự)"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:116
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:127
 #: src/modules/tenant/tasks/components/WorkActions.tsx:381
 msgid "Lý do huỷ"
 msgstr "Lý do huỷ"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:144
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:155
 msgid "Lý do huỷ bản ghi cho ăn"
 msgstr "Lý do huỷ bản ghi cho ăn"
 
@@ -11191,7 +11260,7 @@ msgstr "Mã bò bị trùng"
 msgid "Mã bò khớp nhiều bản ghi khác nhau. Nhập chính xác hoa thường mã bò rồi sửa câu hỏi."
 msgstr "Mã bò khớp nhiều bản ghi khác nhau. Nhập chính xác hoa thường mã bò rồi sửa câu hỏi."
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:487
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:477
 msgid "Mã đã huỷ hoặc hết hạn. Đóng lại và tạo đơn mới."
 msgstr "Mã đã huỷ hoặc hết hạn. Đóng lại và tạo đơn mới."
 
@@ -11217,7 +11286,7 @@ msgstr "Mã gói"
 msgid "Mã gồm 8 ký tự trên phiếu chủ trại đưa cho bạn."
 msgstr "Mã gồm 8 ký tự trên phiếu chủ trại đưa cho bạn."
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:459
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:449
 msgid "Mã hết hạn"
 msgstr "Mã hết hạn"
 
@@ -11264,15 +11333,15 @@ msgstr "Mã mới"
 msgid "Mã này đã có"
 msgstr "Mã này đã có"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:406
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:400
 msgid "Mã QR đã hết hạn"
 msgstr "Mã QR đã hết hạn"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:490
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:480
 msgid "Mã QR đã hết hạn · Đang kiểm tra lần cuối…"
 msgstr "Mã QR đã hết hạn · Đang kiểm tra lần cuối…"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:491
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:481
 msgid "Mã QR đã hết hạn. Đóng lại và tạo đơn mới."
 msgstr "Mã QR đã hết hạn. Đóng lại và tạo đơn mới."
 
@@ -11281,8 +11350,8 @@ msgstr "Mã QR đã hết hạn. Đóng lại và tạo đơn mới."
 msgid "Mã QR kích hoạt cho {0}"
 msgstr "Mã QR kích hoạt cho {0}"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:292
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:301
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:289
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:300
 msgid "Mã QR sẽ không dùng được nữa và trại có thể chọn gói khác. Nếu bạn đã chuyển khoản, hệ thống vẫn ghi nhận và không huỷ."
 msgstr "Mã QR sẽ không dùng được nữa và trại có thể chọn gói khác. Nếu bạn đã chuyển khoản, hệ thống vẫn ghi nhận và không huỷ."
 
@@ -11328,13 +11397,13 @@ msgstr "Màn xem kết quả quét trên web đang được xây dựng"
 msgid "Máng"
 msgstr "Máng"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:43
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:205
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:45
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:208
 msgid "Máng còn"
 msgstr "Máng còn"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:43
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:205
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:45
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:208
 msgid "Máng hết"
 msgstr "Máng hết"
 
@@ -11630,7 +11699,7 @@ msgstr "Mở lại ca · tái phát"
 msgid "Mở lại lúc "
 msgstr "Mở lại lúc "
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:554
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:551
 msgid "Mở lại mã QR"
 msgstr "Mở lại mã QR"
 
@@ -11673,7 +11742,7 @@ msgstr "Mở một lô ở “Danh sách lô” rồi áp phương pháp cho lô
 #: src/modules/tenant/lots/components/LotTabs.tsx:17
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:136
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:158
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:283
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:285
 msgid "Mô phỏng lãi"
 msgstr "Mô phỏng lãi"
 
@@ -11711,15 +11780,15 @@ msgstr "Mở tệp {total} ảnh"
 msgid "Mở thêm được {left}"
 msgstr "Mở thêm được {left}"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:345
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:344
 msgid "Mở trang Gói dịch vụ để xem trạng thái gói mới nhất hoặc tiếp tục đơn đang chờ của trang trại."
 msgstr "Mở trang Gói dịch vụ để xem trạng thái gói mới nhất hoặc tiếp tục đơn đang chờ của trang trại."
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:445
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:435
 msgid "Mở trang thanh toán"
 msgstr "Mở trang thanh toán"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:414
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:408
 msgid "Mở trang thanh toán để lấy mã"
 msgstr "Mở trang thanh toán để lấy mã"
 
@@ -11739,7 +11808,7 @@ msgstr "Mở ứng dụng SmartCattle trên điện thoại."
 msgid "Mở việc ›"
 msgstr "Mở việc ›"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:134
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:145
 msgid "Mở việc cho ăn"
 msgstr "Mở việc cho ăn"
 
@@ -11839,7 +11908,7 @@ msgstr "Mỗi lần"
 #~ msgid "Mọi lần cho ăn của lô {lotName} từ {0} tới hết {1} đã được ghi. Lời xác nhận này dùng được cho các kỳ sau cho tới khi có bản ghi cho ăn mới."
 #~ msgstr "Mọi lần cho ăn của lô {lotName} từ {0} tới hết {1} đã được ghi. Lời xác nhận này dùng được cho các kỳ sau cho tới khi có bản ghi cho ăn mới."
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:990
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1129
 msgid "Mọi lần cho ăn của lô {lotName} từ {confirmFromText} tới hết {confirmToText} đã được ghi. Lời xác nhận này dùng được cho các kỳ sau cho tới khi có bản ghi cho ăn mới."
 msgstr "Mọi lần cho ăn của lô {lotName} từ {confirmFromText} tới hết {confirmToText} đã được ghi. Lời xác nhận này dùng được cho các kỳ sau cho tới khi có bản ghi cho ăn mới."
 
@@ -11864,7 +11933,7 @@ msgstr "Mọi mặt hàng đủ cho lịch các lô và lịch cho ăn hằng ng
 msgid "Mọi người của {name} bị đăng xuất khỏi trại này và không vào được cho tới khi mở lại. Dữ liệu trại giữ nguyên."
 msgstr "Mọi người của {name} bị đăng xuất khỏi trại này và không vào được cho tới khi mở lại. Dữ liệu trại giữ nguyên."
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:225
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:228
 msgid "Mọi nhóm"
 msgstr "Mọi nhóm"
 
@@ -11961,7 +12030,7 @@ msgid "Mức độ nghiêm trọng"
 msgstr "Mức độ nghiêm trọng"
 
 #: src/modules/tenant/approvals/components/TaskInfoRows.tsx:78
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:281
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:284
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:324
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:2193
 msgid "Mức duyệt"
@@ -12002,11 +12071,11 @@ msgstr "mục tiêu {0}"
 #~ msgid "Mục tiêu {target} · {0} con · cân TB {avg} kg · tăng TB {gain} kg/con"
 #~ msgstr "Mục tiêu {target} · {0} con · cân TB {avg} kg · tăng TB {gain} kg/con"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:389
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:391
 msgid "Mục tiêu {target} · {headCount} con · cân TB {avg} kg · cần cân sau 7 ngày nuôi"
 msgstr "Mục tiêu {target} · {headCount} con · cân TB {avg} kg · cần cân sau 7 ngày nuôi"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:388
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:390
 msgid "Mục tiêu {target} · {headCount} con · cân TB {avg} kg · tăng TB {gain} kg/con"
 msgstr "Mục tiêu {target} · {headCount} con · cân TB {avg} kg · tăng TB {gain} kg/con"
 
@@ -12082,7 +12151,7 @@ msgstr "Nên chụp thêm một ảnh khác góc."
 msgid "Nền tảng số hóa quản trị trang trại bò thịt toàn diện: Kết hợp Web Admin dành cho Chủ trại (Quản lý đàn bò, phân quyền trại viên, báo cáo tăng trọng) và Ứng dụng thực địa Offline-first."
 msgstr "Nền tảng số hóa quản trị trang trại bò thịt toàn diện: Kết hợp Web Admin dành cho Chủ trại (Quản lý đàn bò, phân quyền trại viên, báo cáo tăng trọng) và Ứng dụng thực địa Offline-first."
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:494
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:491
 msgid "Nếu bạn vừa chuyển khoản cho {farmName}, hệ thống sẽ tự động cập nhật ngay khi ngân hàng và PayOS đối soát xong."
 msgstr "Nếu bạn vừa chuyển khoản cho {farmName}, hệ thống sẽ tự động cập nhật ngay khi ngân hàng và PayOS đối soát xong."
 
@@ -12375,7 +12444,7 @@ msgid "Nghi LSD {pct}%"
 msgstr "Nghi LSD {pct}%"
 
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:220
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:322
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:325
 #: src/modules/tenant/assistant/agentLabels.ts:424
 msgid "Nghi vấn"
 msgstr "Nghi vấn"
@@ -12388,6 +12457,10 @@ msgstr "Nghỉ việc"
 #: src/modules/tenant/intake/skin.ts:56
 msgid "Nghi viêm da nổi cục"
 msgstr "Nghi viêm da nổi cục"
+
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:508
+msgid "Ngoài kỳ FCR"
+msgstr "Ngoài kỳ FCR"
 
 #: src/modules/tenant/tasks/components/OffPlanRow.tsx:45
 msgid "Ngoài lịch lô · {typeName}"
@@ -12441,7 +12514,7 @@ msgstr "người ·"
 msgid "Người cân"
 msgstr "Người cân"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:123
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:134
 msgid "Người cho ăn"
 msgstr "Người cho ăn"
 
@@ -12488,7 +12561,7 @@ msgid "Người hoạt động mỗi ngày"
 msgstr "Người hoạt động mỗi ngày"
 
 #: src/modules/tenant/approvals/components/TaskInfoRows.tsx:36
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:278
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:281
 #: src/modules/tenant/assistant/agentLabels.ts:364
 #: src/modules/tenant/assistant/agentLabels.ts:418
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:856
@@ -12533,7 +12606,7 @@ msgstr "Người thân"
 msgid "Người thực hiện"
 msgstr "Người thực hiện"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:122
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:133
 msgid "Người thực hiện & chứng từ"
 msgstr "Người thực hiện & chứng từ"
 
@@ -12713,7 +12786,7 @@ msgstr "nhập {0}"
 #~ msgid "nhập {0} · {1} kg"
 #~ msgstr "nhập {0} · {1} kg"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:378
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:380
 msgid "nhập {day} · {kg} kg"
 msgstr "nhập {day} · {kg} kg"
 
@@ -12730,7 +12803,7 @@ msgstr "Nhập {lots}"
 msgid "nhập {n} con {0}"
 msgstr "nhập {n} con {0}"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:251
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:253
 msgid "nhập {startDay}"
 msgstr "nhập {startDay}"
 
@@ -12887,7 +12960,7 @@ msgstr "Nhập lại mật khẩu mới"
 #~ msgid "Nhập lô {0}"
 #~ msgstr "Nhập lô {0}"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:619
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:662
 msgid "Nhập lô {cowEntryDay}"
 msgstr "Nhập lô {cowEntryDay}"
 
@@ -12912,7 +12985,7 @@ msgstr "Nhập lý do"
 #~ msgid "Nhập lý do (vd: Nhập dư chữ số giá bao cám)"
 #~ msgstr "Nhập lý do (vd: Nhập dư chữ số giá bao cám)"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:154
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:165
 msgid "Nhập lý do huỷ"
 msgstr "Nhập lý do huỷ"
 
@@ -12965,7 +13038,7 @@ msgstr "Nhập mô tả."
 msgid "Nhập một lô để xem lãi theo từng con."
 msgstr "Nhập một lô để xem lãi theo từng con."
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:303
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:305
 msgid "Nhập một lô và cân bò để xem tăng trọng và FCR."
 msgstr "Nhập một lô và cân bò để xem tăng trọng và FCR."
 
@@ -13235,7 +13308,7 @@ msgstr "nhỡ ngày {0}"
 msgid "Nhớ ra mật khẩu? Đăng nhập"
 msgstr "Nhớ ra mật khẩu? Đăng nhập"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:374
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:387
 msgid "Nhóm lịch sử"
 msgstr "Nhóm lịch sử"
 
@@ -13276,7 +13349,7 @@ msgstr "Nộp khi xong: {handIn} · {reviewLevel}"
 msgid "Nộp lại"
 msgstr "Nộp lại"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:279
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:282
 #: src/modules/tenant/assistant/agentLabels.ts:421
 msgid "Nộp lúc"
 msgstr "Nộp lúc"
@@ -13373,15 +13446,15 @@ msgstr "Passkey đã lưu"
 msgid "Passkey này không đăng nhập được. Hãy đăng nhập bằng mật khẩu."
 msgstr "Passkey này không đăng nhập được. Hãy đăng nhập bằng mật khẩu."
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:493
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:490
 msgid "PayOS chưa ghi nhận huỷ hoặc chuyển khoản cho {farmName}. Bạn có thể tiếp tục quét mã QR hoặc huỷ đơn để chọn gói khác."
 msgstr "PayOS chưa ghi nhận huỷ hoặc chuyển khoản cho {farmName}. Bạn có thể tiếp tục quét mã QR hoặc huỷ đơn để chọn gói khác."
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:417
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:411
 msgid "PayOS chưa trả mã. Bấm Kiểm tra thanh toán sau ít phút."
 msgstr "PayOS chưa trả mã. Bấm Kiểm tra thanh toán sau ít phút."
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:508
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:498
 msgid "PayOS chưa xác nhận huỷ, có thể tiền đã chuyển. Bấm Kiểm tra thanh toán."
 msgstr "PayOS chưa xác nhận huỷ, có thể tiền đã chuyển. Bấm Kiểm tra thanh toán."
 
@@ -13657,9 +13730,9 @@ msgstr "Quản trị viên khác"
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:180
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:371
 #: src/modules/tenant/approvals/components/SaleReview.tsx:273
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:177
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:188
 #: src/modules/tenant/reports/components/FeedLogsSection.tsx:67
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:518
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:531
 #: src/modules/tenant/support/components/TicketActionBar.tsx:78
 msgid "Quay lại"
 msgstr "Quay lại"
@@ -13743,7 +13816,7 @@ msgstr "Quét mã"
 msgid "Quét mã hoặc nhập mã"
 msgstr "Quét mã hoặc nhập mã"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:426
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:416
 msgid "Quét mã QR"
 msgstr "Quét mã QR"
 
@@ -13816,12 +13889,12 @@ msgstr "Sai tên đăng nhập hoặc mật khẩu."
 msgid "Sản phẩm"
 msgstr "Sản phẩm"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:493
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:495
 msgid "sáng"
 msgstr "sáng"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:41
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:182
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:43
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:185
 msgid "Sáng"
 msgstr "Sáng"
 
@@ -13882,6 +13955,10 @@ msgstr "Sắp xếp: theo tên"
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:231
 msgid "Sau"
 msgstr "Sau"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:787
+msgid "Sau khi chốt"
+msgstr "Sau khi chốt"
 
 #: src/layouts/tenant/ChangePasswordDialog.tsx:263
 msgid "Sau khi đổi, tất cả thiết bị đang đăng nhập sẽ tự động đăng xuất để bạn đăng nhập lại bằng mật khẩu mới."
@@ -13992,7 +14069,7 @@ msgstr "Số điện thoại người thân"
 msgid "Số đo"
 msgstr "Số đo"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:339
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:342
 msgid "số đo 1 con"
 msgstr "số đo 1 con"
 
@@ -14000,12 +14077,12 @@ msgstr "số đo 1 con"
 msgid "Sổ kho"
 msgstr "Sổ kho"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:357
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:370
 msgid "Số liệu chi phí thuốc tính theo giá ghi nhận tại thời điểm điều trị."
 msgstr "Số liệu chi phí thuốc tính theo giá ghi nhận tại thời điểm điều trị."
 
 #: src/modules/tenant/assistant/agentLabels.ts:535
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:93
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:95
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1867
 msgid "Số lượng"
 msgstr "Số lượng"
@@ -14078,19 +14155,19 @@ msgstr "Số thẻ trên bò"
 
 #: src/modules/platform/users/components/LogBoard.tsx:189
 #: src/modules/tenant/assistant/agentLabels.ts:529
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:454
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:372
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:400
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:458
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:503
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:444
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:369
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:397
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:461
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:500
 msgid "Số tiền"
 msgstr "Số tiền"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:80
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:82
 msgid "So với bữa"
 msgstr "So với bữa"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:435
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:437
 msgid "So với lần cân ngay trước, chia số ngày giữa hai lần"
 msgstr "So với lần cân ngay trước, chia số ngày giữa hai lần"
 
@@ -14112,7 +14189,7 @@ msgstr "Soạn, phát hành và ngừng cung cấp gói"
 msgid "Sớm {0}"
 msgstr "Sớm {0}"
 
-#: src/modules/tenant/reports/components/feedTimes.ts:21
+#: src/modules/tenant/reports/components/feedTimes.ts:23
 msgid "sớm {gap}"
 msgstr "sớm {gap}"
 
@@ -14169,20 +14246,24 @@ msgid "Sửa chuồng"
 msgstr "Sửa chuồng"
 
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:198
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:200
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:458
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:527
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:861
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:211
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:471
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:540
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:977
 msgid "Sửa giá"
 msgstr "Sửa giá"
 
 #: src/modules/tenant/reports/components/FeedLogsSection.tsx:55
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:508
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:521
 #: src/modules/tenant/reports/components/RepriceFeedLogsDialog.tsx:91
 msgid "Sửa giá bản ghi cho ăn"
 msgstr "Sửa giá bản ghi cho ăn"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:952
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:618
+msgid "Sửa giá bữa {when}"
+msgstr "Sửa giá bữa {when}"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1079
 msgid "Sửa giá thức ăn"
 msgstr "Sửa giá thức ăn"
 
@@ -14496,7 +14577,7 @@ msgstr "Tăng 1.000đ"
 msgid "Tăng giá 1.000đ"
 msgstr "Tăng giá 1.000đ"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:398
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:400
 msgid "Tăng lần cân cuối"
 msgstr "Tăng lần cân cuối"
 
@@ -14509,14 +14590,14 @@ msgstr "Tăng tăng trọng 5%"
 #: src/modules/tenant/cattle/twin/TwinStage.tsx:100
 #: src/modules/tenant/lots/components/LotCard.tsx:183
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:545
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:687
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:740
 msgid "Tăng trọng"
 msgstr "Tăng trọng"
 
 #: src/modules/marketing/IPadStory.tsx:235
 #: src/modules/tenant/lots/components/LotTabs.tsx:24
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:590
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:221
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:223
 msgid "Tăng trọng & FCR"
 msgstr "Tăng trọng & FCR"
 
@@ -14540,15 +14621,15 @@ msgstr "Tăng trọng của chính con này"
 msgid "Tăng trọng TB"
 msgstr "Tăng trọng TB"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:288
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:290
 msgid "Tăng trọng từng con"
 msgstr "Tăng trọng từng con"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:399
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:401
 msgid "Tăng từ lúc nhập"
 msgstr "Tăng từ lúc nhập"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:464
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:466
 msgid "Tăng từ lúc nhập = (cân gần nhất − cân lúc nhập) ÷ số ngày, khi đã nuôi ít nhất 7 ngày; số của lô là trung bình các con đang nuôi, giống thẻ lô và chuồng. Tăng lần cân cuối = chênh với lần cân trước ÷ số ngày giữa hai lần."
 msgstr "Tăng từ lúc nhập = (cân gần nhất − cân lúc nhập) ÷ số ngày, khi đã nuôi ít nhất 7 ngày; số của lô là trung bình các con đang nuôi, giống thẻ lô và chuồng. Tăng lần cân cuối = chênh với lần cân trước ÷ số ngày giữa hai lần."
 
@@ -14864,7 +14945,7 @@ msgstr "Thành phố"
 msgid "Thanh sức khoẻ {0}%"
 msgstr "Thanh sức khoẻ {0}%"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:102
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:104
 msgid "Thành tiền"
 msgstr "Thành tiền"
 
@@ -14873,7 +14954,7 @@ msgstr "Thành tiền"
 msgid "Thanh toán"
 msgstr "Thanh toán"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:333
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:331
 msgid "Thanh toán · {farmName}"
 msgstr "Thanh toán · {farmName}"
 
@@ -15007,6 +15088,10 @@ msgstr "Thêm {label}"
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:776
 msgid "Thêm bữa"
 msgstr "Thêm bữa"
+
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:616
+msgid "Thêm bữa {when}"
+msgstr "Thêm bữa {when}"
 
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:318
 msgid "Thêm bước"
@@ -15207,7 +15292,7 @@ msgstr "Thiếu {0} mặt hàng"
 msgid "Thiếu {shortBy}"
 msgstr "Thiếu {shortBy}"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:481
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:483
 msgid "Thiếu bản ghi"
 msgstr "Thiếu bản ghi"
 
@@ -15232,7 +15317,7 @@ msgstr "Thiếu<0/>ngay ngày đầu"
 msgid "Thời điểm"
 msgstr "Thời điểm"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:75
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:77
 msgid "Thời điểm cho ăn"
 msgstr "Thời điểm cho ăn"
 
@@ -15338,7 +15423,7 @@ msgstr "Thông tin chung"
 msgid "Thông tin hội thoại"
 msgstr "Thông tin hội thoại"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:74
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:76
 msgid "Thông tin lần cho ăn"
 msgstr "Thông tin lần cho ăn"
 
@@ -15509,7 +15594,7 @@ msgstr "thức ăn"
 #: src/modules/tenant/inventory/pages/InventoryPage.tsx:123
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:429
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:446
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:684
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:737
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1855
 msgid "Thức ăn"
 msgstr "Thức ăn"
@@ -15547,13 +15632,17 @@ msgstr "thuốc"
 msgid "Thuốc"
 msgstr "Thuốc"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:417
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:430
 msgid "Thuốc & điều trị"
 msgstr "Thuốc & điều trị"
 
 #: src/modules/tenant/inventory/components/MedicationDialog.tsx:19
 msgid "Thuốc đã có trong sổ kho nên không đổi được đơn vị."
 msgstr "Thuốc đã có trong sổ kho nên không đổi được đơn vị."
+
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:309
+msgid "thuộc kỳ cân sau"
+msgstr "thuộc kỳ cân sau"
 
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:442
 msgid "Thuốc trong kho"
@@ -15625,11 +15714,11 @@ msgstr "Tiêm phòng"
 msgid "Tiền"
 msgstr "Tiền"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:393
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:390
 msgid "Tiền đã được hệ thống ghi nhận cho {farmName}. Trang này sẽ tự động cập nhật trong vài giây."
 msgstr "Tiền đã được hệ thống ghi nhận cho {farmName}. Trang này sẽ tự động cập nhật trong vài giây."
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:688
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:741
 msgid "Tiền thức ăn / kg tăng"
 msgstr "Tiền thức ăn / kg tăng"
 
@@ -15637,7 +15726,7 @@ msgstr "Tiền thức ăn / kg tăng"
 #~ msgid "Tiền thức ăn đã ghi"
 #~ msgstr "Tiền thức ăn đã ghi"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:572
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:588
 msgid "Tiền thuốc đã ghi"
 msgstr "Tiền thuốc đã ghi"
 
@@ -15673,7 +15762,7 @@ msgstr "Tiếp tục sẽ đăng xuất tài khoản này và vào tài khoản 
 
 #: src/layouts/tenant/UpgradeCard.tsx:101
 #: src/modules/tenant/billing/components/FarmBillingPanel.tsx:150
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:543
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:540
 msgid "Tiếp tục thanh toán"
 msgstr "Tiếp tục thanh toán"
 
@@ -15796,12 +15885,12 @@ msgstr "Tìm trại theo tên, tỉnh"
 msgid "Tìm trang trại"
 msgstr "Tìm trang trại"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:212
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:215
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:756
 msgid "Tìm việc, người làm"
 msgstr "Tìm việc, người làm"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:212
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:215
 msgid "Tìm yêu cầu, người gửi"
 msgstr "Tìm yêu cầu, người gửi"
 
@@ -15916,9 +16005,13 @@ msgstr "Tình trạng"
 msgid "TÌNH TRẠNG"
 msgstr "TÌNH TRẠNG"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:125
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:136
 msgid "Tình trạng máng"
 msgstr "Tình trạng máng"
+
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:309
+msgid "tính vào FCR từ {next}"
+msgstr "tính vào FCR từ {next}"
 
 #: src/modules/tenant/assistant/components/ModelSettings.tsx:70
 msgid "Tính vào lượt AI của gói"
@@ -16074,7 +16167,7 @@ msgstr "Tra cứu, tạm dừng và mở lại trang trại"
 msgid "Trả lại"
 msgstr "Trả lại"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:480
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:482
 msgid "Trả làm lại"
 msgstr "Trả làm lại"
 
@@ -16083,7 +16176,7 @@ msgstr "Trả làm lại"
 msgid "Trả lời {recipient}"
 msgstr "Trả lời {recipient}"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:279
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:282
 msgid "Trả lúc"
 msgstr "Trả lúc"
 
@@ -16224,7 +16317,7 @@ msgstr "Trang sau"
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:82
 #: src/modules/tenant/assistant/agentLabels.ts:460
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:231
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:103
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:105
 #: src/modules/tenant/staff/pages/StaffManagementPage.tsx:244
 msgid "Trạng thái"
 msgstr "Trạng thái"
@@ -16233,7 +16326,7 @@ msgstr "Trạng thái"
 msgid "Trạng thái đơn"
 msgstr "Trạng thái đơn"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:342
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:341
 msgid "Trạng thái thanh toán được cập nhật từ hệ thống"
 msgstr "Trạng thái thanh toán được cập nhật từ hệ thống"
 
@@ -16252,11 +16345,11 @@ msgstr "Trạng thái thanh toán được cập nhật từ hệ thống"
 #: src/modules/platform/users/components/LogBoard.tsx:178
 #: src/modules/platform/users/components/network/FarmsBoard.tsx:132
 #: src/modules/platform/users/pages/UsersPage.tsx:65
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:452
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:369
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:397
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:455
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:500
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:442
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:366
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:394
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:458
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:497
 msgid "Trang trại"
 msgstr "Trang trại"
 
@@ -16269,7 +16362,7 @@ msgid "Trang trại chưa có chuồng."
 msgstr "Trang trại chưa có chuồng."
 
 #: src/layouts/tenant/FarmSwitcher.tsx:172
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:310
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:309
 msgid "Trang trại của bạn"
 msgstr "Trang trại của bạn"
 
@@ -16318,7 +16411,7 @@ msgid "Trao đổi với khách, tiến trình và thông tin trại sẽ mở �
 msgstr "Trao đổi với khách, tiến trình và thông tin trại sẽ mở ở đây."
 
 #: src/modules/tenant/dashboard/components/TodayIsland.tsx:47
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:479
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:481
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:522
 msgid "Trễ"
 msgstr "Trễ"
@@ -16340,7 +16433,7 @@ msgstr "Trễ {0} mũi"
 msgid "trễ {0} ngày"
 msgstr "trễ {0} ngày"
 
-#: src/modules/tenant/reports/components/feedTimes.ts:21
+#: src/modules/tenant/reports/components/feedTimes.ts:23
 msgid "trễ {gap}"
 msgstr "trễ {gap}"
 
@@ -16448,7 +16541,7 @@ msgstr "Trống"
 msgid "trống · {0} chỗ"
 msgstr "trống · {0} chỗ"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:481
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:494
 msgid "Trong kỳ FCR"
 msgstr "Trong kỳ FCR"
 
@@ -16549,7 +16642,7 @@ msgstr "Từ chuồng"
 msgid "Từ đăng ký tới trả phí"
 msgstr "Từ đăng ký tới trả phí"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:268
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:270
 #: src/modules/tenant/reports/reportModel.ts:14
 msgid "Từ đầu lô"
 msgstr "Từ đầu lô"
@@ -16558,7 +16651,7 @@ msgstr "Từ đầu lô"
 msgid "Tự đóng"
 msgstr "Tự đóng"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:48
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:50
 msgid "Tự động duyệt"
 msgstr "Tự động duyệt"
 
@@ -16579,7 +16672,7 @@ msgstr "Tự đóng sau 72 giờ"
 msgid "tự đóng vì không có xác nhận"
 msgstr "tự đóng vì không có xác nhận"
 
-#: src/modules/tenant/reports/components/FeedLogsSection.tsx:200
+#: src/modules/tenant/reports/components/FeedLogsSection.tsx:203
 msgid "Tự duyệt"
 msgstr "Tự duyệt"
 
@@ -16610,7 +16703,7 @@ msgid "Tự nghỉ"
 msgstr "Tự nghỉ"
 
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:60
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:378
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:381
 msgid "Tự qua"
 msgstr "Tự qua"
 
@@ -16711,7 +16804,7 @@ msgstr "Vẫn bệnh"
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:74
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:193
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:381
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:375
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:378
 msgid "Vẫn đạt"
 msgstr "Vẫn đạt"
 
@@ -16779,7 +16872,7 @@ msgstr "Vào trại"
 msgid "vào trại {entered}"
 msgstr "vào trại {entered}"
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:690
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:773
 msgid "Vào, ra trong kỳ"
 msgstr "Vào, ra trong kỳ"
 
@@ -16842,10 +16935,10 @@ msgstr "Về trang chủ"
 msgid "Về trang đăng nhập"
 msgstr "Về trang đăng nhập"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:382
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:410
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:435
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:583
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:379
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:407
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:438
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:577
 msgid "Về trang Gói dịch vụ"
 msgstr "Về trang Gói dịch vụ"
 
@@ -16934,7 +17027,7 @@ msgstr "Vị trí trên hologram"
 msgid "việc"
 msgstr "việc"
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:277
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:280
 #: src/modules/tenant/assistant/agentLabels.ts:319
 #: src/modules/tenant/assistant/agentLabels.ts:502
 #: src/modules/tenant/assistant/agentLabels.ts:505
@@ -17148,8 +17241,8 @@ msgstr "Xác minh email"
 
 #: src/modules/tenant/assistant/components/ProposalCard.tsx:165
 #: src/modules/tenant/assistant/components/ProposalCard.tsx:201
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:807
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:991
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:923
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1130
 #: src/modules/tenant/tasks/taskLabels.ts:91
 msgid "Xác nhận"
 msgstr "Xác nhận"
@@ -17179,7 +17272,7 @@ msgstr "xác nhận đã ổn"
 msgid "Xác nhận để đóng yêu cầu, hoặc báo cho hỗ trợ nếu vẫn chưa ổn."
 msgstr "Xác nhận để đóng yêu cầu, hoặc báo cho hỗ trợ nếu vẫn chưa ổn."
 
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:989
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1128
 msgid "Xác nhận đủ thức ăn"
 msgstr "Xác nhận đủ thức ăn"
 
@@ -17187,7 +17280,7 @@ msgstr "Xác nhận đủ thức ăn"
 msgid "Xác nhận email"
 msgstr "Xác nhận email"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:186
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:197
 msgid "Xác nhận huỷ"
 msgstr "Xác nhận huỷ"
 
@@ -17208,7 +17301,7 @@ msgstr "Xem {0} ảnh hiện trường"
 msgid "Xem {pages} trang của {name}"
 msgstr "Xem {pages} trang của {name}"
 
-#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:134
+#: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:145
 msgid "Xem {photoCount} ảnh & việc"
 msgstr "Xem {photoCount} ảnh & việc"
 
@@ -17289,7 +17382,7 @@ msgstr "Xem ghi cho ăn"
 msgid "Xem ghi tiêm"
 msgstr "Xem ghi tiêm"
 
-#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:355
+#: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:350
 msgid "Xem gói các trang trại"
 msgstr "Xem gói các trang trại"
 
@@ -17413,7 +17506,7 @@ msgstr "Xem trợ lý hỏi được gì"
 msgid "Xem trước · "
 msgstr "Xem trước · "
 
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:347
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:350
 msgid "xem từng con"
 msgstr "xem từng con"
 
@@ -17498,7 +17591,7 @@ msgstr "Xoá tìm kiếm"
 msgid "Xoá việc"
 msgstr "Xoá việc"
 
-#: src/modules/tenant/billing/components/CheckoutDialog.tsx:309
+#: src/modules/tenant/billing/components/CheckoutDialog.tsx:306
 #: src/modules/tenant/dashboard/components/TodayIsland.tsx:50
 #: src/modules/tenant/lots/components/CareDayPanel.tsx:195
 #: src/modules/tenant/lots/components/LotKeepers.tsx:190
@@ -17515,7 +17608,7 @@ msgid "xong {0}"
 msgstr "xong {0}"
 
 #: src/modules/tenant/health/healthLabels.ts:326
-#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:747
+#: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:863
 msgid "Xử lý"
 msgstr "Xử lý"
 
@@ -17664,7 +17757,7 @@ msgstr "Yêu cầu trước đã hết thời gian chờ. Bấm Thử lại đ�
 
 #: src/modules/tenant/approvals/components/FieldRequestBoard.tsx:76
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:65
-#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:252
+#: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:255
 msgid "Yêu cầu từ hiện trường"
 msgstr "Yêu cầu từ hiện trường"
 

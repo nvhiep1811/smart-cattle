@@ -61,7 +61,21 @@ public final class LotFeedLogDtos {
             LocalDateTime fcrFrom,
             LocalDateTime fcrTo,
             List<FeedLogItem> items,
-            List<FeedTypeTotal> totals) { }
+            List<FeedTypeTotal> totals,
+            Punctuality punctuality) { }
+
+    /**
+     * The FCR period's task feedings against their meals: on time within {@code onTimeMinutes} either way, late or
+     * early beyond it; {@code sentLater}: received more than {@code sentLaterMinutes} after being done (no signal).
+     */
+    public record Punctuality(
+            int onTimeMinutes,
+            int sentLaterMinutes,
+            int meals,
+            int onTime,
+            int late,
+            int early,
+            int sentLater) { }
 
     public record WeighRound(
             LocalDate date,
