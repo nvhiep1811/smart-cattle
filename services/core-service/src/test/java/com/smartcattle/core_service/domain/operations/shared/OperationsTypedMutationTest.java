@@ -58,7 +58,8 @@ class OperationsTypedMutationTest {
         repo.insertFeedLog(farm,id,actor,new FeedLogWrite(scope,null,source,member,at,at.plusMinutes(10),
                 new BigDecimal("2.5"),"bag",new BigDecimal("10.123456"),new BigDecimal("125"),new BigDecimal("25.308640"),"Actual"));
         var fields=inserted("daily_feed_logs");
-        assertThat(fields).hasSize(16).containsEntry("id",id).containsEntry("farm_id",farm).containsEntry("created_by",actor)
+        assertThat(fields).hasSize(18).containsEntry("id",id).containsEntry("farm_id",farm).containsEntry("created_by",actor)
+                .containsEntry("fed_by",actor).containsEntry("work_task_id",null)
                 .containsEntry("barn_id",scope).containsEntry("production_batch_id",null).containsEntry("feed_type_id",source)
                 .containsEntry("schedule_id",member).containsEntry("occurrence_at",at).containsEntry("fed_at",at.plusMinutes(10))
                 .containsEntry("quantity",new BigDecimal("2.5")).containsEntry("unit","bag").containsEntry("unit_price",new BigDecimal("10.123456"))

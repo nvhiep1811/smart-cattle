@@ -75,7 +75,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.hamcrest.Matchers.hasItem;
 
 /** All provider evidence is fabricated in this owned schema. No real payment or provider HTTP. */
-@SpringBootTest(properties="app.subscription.upgrades.enabled=true")
+@SpringBootTest(properties={"app.subscription.upgrades.enabled=true", "app.subscription.renewal.window-days=-1"})
 @AutoConfigureMockMvc
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class ImmediateCashUpgradeIntegrationTest {

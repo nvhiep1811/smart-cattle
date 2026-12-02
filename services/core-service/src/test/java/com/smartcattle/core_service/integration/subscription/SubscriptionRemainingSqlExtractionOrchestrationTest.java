@@ -133,7 +133,7 @@ class SubscriptionRemainingSqlExtractionOrchestrationTest {
         var order = inOrder(queries, terms);
         order.verify(queries).lockFarm(FARM);
         order.verify(queries).lockActive(FARM);
-        order.verify(queries).extendActive(Timestamp.from(renewed), ID);
+        order.verify(queries).extendActive(Timestamp.from(renewed), ID, new BigDecimal("100"), 1);
         order.verify(terms).shiftScheduled(FARM, Duration.ofDays(28));
         order.verify(queries).lockScheduledChanges(FARM);
         order.verify(queries).shiftScheduledChange(Timestamp.from(renewed), Timestamp.from(renewed.plusSeconds(28 * 86400L)), ORDER);
@@ -203,11 +203,11 @@ class SubscriptionRemainingSqlExtractionOrchestrationTest {
         order.verify(queries).lockChange(change);
         order.verify(queries).currentTime();
         order.verify(queries).lockActive(FARM);
-        order.verify(queries).extendActive(Timestamp.from(NOW.plusSeconds(60)), ID);
+        order.verify(queries).extendActive(Timestamp.from(NOW.plusSeconds(60)), ID, null, null);
         order.verify(queries).markApplied(any(Timestamp.class), eq(ORDER));
         order.verify(emails).changeApplied(FARM, ORDER, PLAN, NOW);
         order.verify(transactions).commit(status);
-        verify(queries, never()).insertActive(any(), any(), any(), any(), any());
+        verify(queries, never()).insertActive(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test void cancellationDoesNotEnrollDefaultWhileCheckoutRemainsUnresolved() {
