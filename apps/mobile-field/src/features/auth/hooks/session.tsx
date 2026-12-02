@@ -14,7 +14,7 @@ import {
 import { ensureFreshSession, setFarmForbiddenHandler, setSessionEndedHandler } from '@/api/client';
 import { getInstallationId, rotateInstallationId } from '@/lib/device';
 import { forgetImages } from '@/lib/protectedImages';
-import { revokeThisPhone } from '@/lib/push';
+import { clearPushRegistrationSyncState, revokeThisPhone } from '@/lib/push';
 import { withTimeout } from '@/lib/timeout';
 import { getMe, login, logout } from '@/api/auth.api';
 import { noteAnswer, subscribeSessionEvents } from '@/sync';
@@ -76,6 +76,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setSessionEndedHandler(() => {
       void removeStorageItem(PROFILE_KEY);
+      void clearPushRegistrationSyncState().catch(() => undefined);
       forgetImages();
       queryClient.clear();
       setState({ status: 'signedOut', endedRemotely: true });
@@ -96,6 +97,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       await rotateInstallationId().catch(() => undefined);
       await clearAuthSession().catch(() => undefined);
       await removeStorageItem(PROFILE_KEY).catch(() => undefined);
+      await clearPushRegistrationSyncState().catch(() => undefined);
       forgetImages();
       queryClient.clear();
       setState({ status: 'signedOut', endedRemotely: true, reason: 'remote' });
@@ -168,6 +170,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const profile = toProfile(res.user);
     await setAuthSession(res.token, res.refreshToken);
     await setStorageItem(PROFILE_KEY, JSON.stringify(profile));
+    await clearPushRegistrationSyncState().catch(() => undefined);
     // Live login proved reachability: mark online synchronously before Home mounts so queries never start paused.
     noteAnswer();
     setState({ status: 'signedIn', profile });
@@ -202,6 +205,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       await forgetBiometricLogin().catch(() => undefined);
       await clearAuthSession().catch(() => undefined);
       await removeStorageItem(PROFILE_KEY).catch(() => undefined);
+      await clearPushRegistrationSyncState().catch(() => undefined);
       forgetImages();
       queryClient.clear();
       setState({

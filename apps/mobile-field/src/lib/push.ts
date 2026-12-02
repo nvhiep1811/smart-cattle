@@ -7,6 +7,7 @@ import {
 import * as pushApi from '@/api/push.api';
 import { getStorageItem, removeStorageItem, setStorageItem } from '@/lib/auth/token-storage';
 import {
+  clearSyncedRegistrationState,
   revokeSyncedRegistration,
   syncPushRegistration,
   type Deps,
@@ -84,3 +85,6 @@ export async function registerThisPhone(device: Device, farmId: string, userId?:
 
 /** Best effort on sign-out, while the session still holds: the server stops pushing to this phone. */
 export const revokeThisPhone = () => revokeSyncedRegistration(syncDeps);
+
+/** Forces rebinding the stored installation on the next sign-in after remote session revocation. */
+export const clearPushRegistrationSyncState = () => clearSyncedRegistrationState(syncDeps);

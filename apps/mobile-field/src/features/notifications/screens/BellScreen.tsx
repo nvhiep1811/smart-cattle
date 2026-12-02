@@ -49,6 +49,11 @@ export function BellScreen({ tab: initial }: { tab?: Tab }) {
   const notices = useNotices();
   const markRead = useMarkRead();
   const [tab, setTab] = useState<Tab>(initial ?? 'unread');
+  const [prevInitial, setPrevInitial] = useState(initial);
+  if (initial !== prevInitial) {
+    setPrevInitial(initial);
+    setTab(initial ?? 'unread');
+  }
   const rows = notices.data?.items ?? [];
   const unread = rows.filter((n) => !n.readAt);
   const shown = tab === 'unread' ? unread : rows;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  clearSyncedRegistrationState,
   createPushTokenTracker,
   ensureRegistered,
   revokeInstallation,
@@ -16,6 +17,7 @@ import {
 import {
   openTappedPush,
   pushRoute,
+  pushTargetQueryKey,
   shouldMarkPushRead,
 } from '../features/notifications/utils/notice.ts';
 
@@ -461,4 +463,68 @@ test('push token tracker ignores initial getDevicePushTokenAsync echoes and dupl
     serializeDevicePushToken({ type: 'web', data: { endpoint: 'https://push.test/1' } }),
     'web:{"endpoint":"https://push.test/1"}',
   );
+});
+
+test('pushTargetQueryKey maps actionable same-farm destinations and ignores fallback or cross-farm', () => {
+  const row = (destination: string, farmId = 'f-1') => ({
+    eventId: 'e',
+    farmId,
+    destination,
+    resourceId: 'r',
+  });
+  assert.deepEqual(pushTargetQueryKey(row('WORK_TASK'), 'f-1'), ['work-tasks', 'f-1']);
+  assert.deepEqual(pushTargetQueryKey(row('SUPPORT_TICKET'), 'f-1'), ['support', 'f-1']);
+  assert.deepEqual(pushTargetQueryKey(row('FIELD_REQUEST'), 'f-1'), ['field-requests', 'f-1']);
+  assert.equal(pushTargetQueryKey(row('HEALTH_RECORD'), 'f-1'), null);
+  assert.equal(pushTargetQueryKey(row('WORK_TASK', 'other'), 'f-1'), null);
+});
+
+test('openTappedPush invalidates the destination resource cache before reading notices', async () => {
+  const trace: string[] = [];
+  await openTappedPush('e-req', 'f-1', {
+    resolveDestination: async () => ({
+      eventId: 'e-req',
+      farmId: 'f-1',
+      destination: 'FIELD_REQUEST',
+      resourceId: 'req-7',
+      inboxNotificationId: 'notice-req-7',
+    }),
+    navigate: (route) =>
+      trace.push(`nav:${route.pathname}:${'tab' in route.params ? (route.params.tab ?? '') : ''}`),
+    invalidateTarget: (key) => {
+      trace.push(`target:${key.join(':')}`);
+    },
+    markRead: async (farm, id) => {
+      trace.push(`read:${farm}:${id}`);
+    },
+    invalidateNotices: (farm) => {
+      trace.push(`notices:${farm}`);
+    },
+  });
+  assert.deepEqual(trace, [
+    'nav:/bell:requests',
+    'target:field-requests:f-1',
+    'read:f-1:notice-req-7',
+    'notices:f-1',
+  ]);
+});
+
+test('clearSyncedRegistrationState forces rebind for the same user after remote session revocation', async () => {
+  const h = createSyncHarness({
+    f1: { enabledTypes: ['WORK'], channels: ['IN_APP', 'PUSH'] },
+  });
+
+  await syncPushRegistration({ userId: 'u1', farmId: 'f1', device }, h.deps);
+  assert.deepEqual(h.calls, ['PUT new-1 g0', 'PREFS GET f1']);
+
+  // Without clearing sync state, repeat runs are skipped cleanly.
+  await syncPushRegistration({ userId: 'u1', farmId: 'f1', device }, h.deps);
+  assert.equal(h.calls.length, 2);
+
+  // Remote session end clears sync state without losing stored installation secret, so re-login rebinds.
+  await clearSyncedRegistrationState(h.deps);
+  assert.equal(h.syncState, null);
+  await syncPushRegistration({ userId: 'u1', farmId: 'f1', device }, h.deps);
+  assert.deepEqual(h.calls.slice(2), ['PUT new-1 g1 s', 'PREFS GET f1']);
+  assert.equal(h.saved?.generation, 2);
 });
