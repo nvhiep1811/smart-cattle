@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "706733226302",
+    "project_id": "smartcattle-7c98a",
+    "storage_bucket": "smartcattle-7c98a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:706733226302:android:c12913593623976d7fd46f",
+        "android_client_info": {
+          "package_name": "vn.id.smartcattle.mobilefield"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCZg-pjzF88vUU1GxfBJKIrhHBXJrWNm48"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -13,6 +13,10 @@ on:
         description: Stage with MCP read-only and require HTTPS discovery checks (stage only)
         type: boolean
         default: false
+      mcp_production:
+        description: Explicitly activate production MCP read/write/refresh and require public HTTPS checks (promote or rollback only)
+        type: boolean
+        default: false
       staging_run_id:
         description: Successful staging run ID (promote only)
         required: false
@@ -55,6 +59,7 @@ jobs:
           INPUT_TAG: ${{ inputs.release_tag }}
           OPERATION: ${{ inputs.operation }}
           MCP_STAGING: ${{ inputs.mcp_staging }}
+          MCP_PRODUCTION: ${{ inputs.mcp_production }}
           STAGING_RUN_ID: ${{ inputs.staging_run_id }}
           GIT_SHA: ${{ github.sha }}
           REPO_OWNER: ${{ github.repository_owner }}
@@ -63,6 +68,8 @@ jobs:
         run: |
           namespace="$(printf '%s' "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')"
           [[ "$OPERATION" == stage || "$MCP_STAGING" == false ]] || { echo "MCP staging can only be requested with stage" >&2; exit 1; }
+          [[ "$OPERATION" != stage || "$MCP_PRODUCTION" == false ]] || { echo "MCP production is only available for promote or rollback" >&2; exit 1; }
+          [[ "$MCP_STAGING" == false || "$MCP_PRODUCTION" == false ]] || { echo "Staging and production MCP cannot be requested together" >&2; exit 1; }
           case "$OPERATION" in
             stage)
               [[ -z "$INPUT_TAG" && -z "$STAGING_RUN_ID" ]] || { echo "Stage does not take extra inputs" >&2; exit 1; }
@@ -180,8 +187,12 @@ jobs:
           cp infrastructure/docker/docker-compose.prod{,.images}.yml release-bundle/infrastructure/docker/
           mkdir -p release-bundle/infrastructure/nginx release-bundle/tools/ci
           cp infrastructure/docker/docker-compose.prod.mcp.yml release-bundle/infrastructure/docker/
+          cp infrastructure/docker/docker-compose.prod.mcp-production.yml release-bundle/infrastructure/docker/
           cp infrastructure/nginx/mcp-staging.conf.template release-bundle/infrastructure/nginx/
+          cp infrastructure/nginx/mcp-production.conf release-bundle/infrastructure/nginx/
           cp tools/ci/mcp_ingress_probe.py release-bundle/tools/ci/
+          cp tools/ci/mcp_production_ingress_probe.py release-bundle/tools/ci/
+          cp tools/ci/check_mcp_production_allowlist.py release-bundle/tools/ci/
           cp -R infrastructure/clamav infrastructure/postgres release-bundle/infrastructure/
           printf 'GATEWAY_IMAGE_TAG=%s\n' "$RELEASE_TAG" > release-bundle/release.env
           publish_tag="$RELEASE_TAG-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -305,6 +316,7 @@ jobs:
           PRODUCTION_URL: ${{ vars.PRODUCTION_URL != '' && vars.PRODUCTION_URL || 'https://smartcattle.id.vn' }}
           GHCR_READ_USER: ${{ vars.GHCR_READ_USER != '' && vars.GHCR_READ_USER || github.actor }}
           GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+          MCP_PRODUCTION: ${{ inputs.mcp_production }}
         run: |
           if ! [[ "$VPS_DEPLOY_DIR" =~ ^/[a-zA-Z0-9._/-]+$ ]] ||
              [[ "$VPS_DEPLOY_DIR" =~ (^|/)[.]{1,2}(/|$) || "$VPS_DEPLOY_DIR" =~ ^/+$ ]]; then
@@ -342,11 +354,11 @@ jobs:
           trap "rm -rf -- \"$staging\"" EXIT
           tar -xzf - -C "$staging"
           if [[ "$2" == true ]]; then export RELEASE_BUNDLE="$staging/release"; fi
-          DEPLOY_DIR="$deploy_dir" RELEASE_TAG="$3" IMAGE_NAMESPACE="$4" PRODUCTION_API_URL="$5" PRODUCTION_URL="$6" MCP_STAGING=false bash "$staging/deploy_vps.sh"
+          DEPLOY_DIR="$deploy_dir" RELEASE_TAG="$3" IMAGE_NAMESPACE="$4" PRODUCTION_API_URL="$5" PRODUCTION_URL="$6" MCP_STAGING=false MCP_PRODUCTION="$7" bash "$staging/deploy_vps.sh"
           REMOTE_SCRIPT
           )"
           tar -C deploy-payload -czf - . | ssh "${SSH_OPTS[@]}" "$REMOTE" \
-            "bash -c '$remote_script' -- '$VPS_DEPLOY_DIR' '$WITH_BUNDLE' '$RELEASE_TAG' '$IMAGE_NAMESPACE' '$PRODUCTION_API_URL' '$PRODUCTION_URL'"
+            "bash -c '$remote_script' -- '$VPS_DEPLOY_DIR' '$WITH_BUNDLE' '$RELEASE_TAG' '$IMAGE_NAMESPACE' '$PRODUCTION_API_URL' '$PRODUCTION_URL' '$MCP_PRODUCTION'"
 
       - name: Stop SSH agent
         if: always()

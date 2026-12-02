@@ -1,0 +1,45 @@
+# Explicit production-only MCP override. deploy_vps.sh selects it only after a separate
+# workflow_dispatch opt-in and validates the protected operator material and farm allowlist.
+services:
+  core-service:
+    environment:
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/run/mcp-production/operator.yaml
+      SPRING_APPLICATION_JSON: >-
+        {"app":{"mcp":{"enabled":true,"tls":{"enabled":true,"port":8443,
+        "key-store-file":"/run/mcp-production/upstream.p12"},"session":{"enabled":false},
+        "ui":{"enabled":false,"url-navigation-enabled":false},
+        "proposals":{"write-enabled":true,"approval-enabled":true,
+        "approval-base-url":"https://${MCP_PRODUCTION_HOST:?Production MCP hostname is required}/api/v1/approvals/mcp"},
+        "oauth":{"issuer":"https://${MCP_PRODUCTION_HOST:?Production MCP hostname is required}/api/v1",
+        "resource":"https://${MCP_PRODUCTION_HOST:?Production MCP hostname is required}/api/v1/mcp",
+        "signing-key-file":"/run/mcp-production/signing.pem","advertise-offline-access-in-resource-metadata":true}}}}
+      APP_MCP_ACCESS_ALLOWED_FARMS: ${APP_MCP_ACCESS_ALLOWED_FARMS:?Exactly two reviewed production farm UUIDs are required}
+      MCP_TLS_KEY_STORE_PASSWORD: ${MCP_TLS_KEY_STORE_PASSWORD:?Production MCP Core keystore password is required}
+    volumes:
+      - type: bind
+        source: ${MCP_PRODUCTION_DIR:?Production MCP material directory is required}/operator.yaml
+        target: /run/mcp-production/operator.yaml
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${MCP_PRODUCTION_DIR:?Production MCP material directory is required}/signing.pem
+        target: /run/mcp-production/signing.pem
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${MCP_PRODUCTION_DIR:?Production MCP material directory is required}/upstream.p12
+        target: /run/mcp-production/upstream.p12
+        read_only: true
+        bind: {create_host_path: false}
+  gateway:
+    volumes:
+      - type: bind
+        source: ../nginx/mcp-production.conf
+        target: /etc/nginx/mcp-enabled/server.conf
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${MCP_PRODUCTION_DIR:?Production MCP material directory is required}/upstream-ca.pem
+        target: /run/mcp-production/upstream-ca.pem
+        read_only: true
+        bind: {create_host_path: false}
