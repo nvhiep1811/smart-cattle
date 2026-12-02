@@ -24,10 +24,13 @@ export interface paths {
      *     signing in again. Missing, foreign, expired and no-longer-authorized events
      *     all return 404 without routing metadata. New events after farm signout still
      *     require a login generation strictly newer than that farm's cutoff.
-     *     Returns only an allowlisted destination kind, event, farm and resource IDs;
+     *     Returns only an allowlisted destination kind, event, farm, resource IDs and
+     *     optional companion IN_APP notification ID (null when only PUSH was sent);
      *     never a caller-controlled URL, private description or bearer link. The FE
      *     selects the farm and loads the actual resource through its independently
-     *     authorized API. A resolved hint is not a read receipt or future access grant.
+     *     authorized API. A resolved hint is not a read receipt or future access grant;
+     *     when inboxNotificationId is present, clients may mark it read via
+     *     PATCH /notifications/{id}/read after opening the destination.
      *     This read operation does not enable PUSH and is independent of registry's flag.
      */
     get: operations['resolveNotificationEventDestination'];
@@ -129,6 +132,11 @@ export interface components {
         | 'STOCK_ITEM';
       /** Format: uuid */
       resourceId: string;
+      /**
+       * Format: uuid
+       * @description Companion IN_APP inbox row ID for read receipts via PATCH /notifications/{id}/read; null when no inbox row exists.
+       */
+      inboxNotificationId?: string | null;
     };
     Register: {
       /** Format: uuid */

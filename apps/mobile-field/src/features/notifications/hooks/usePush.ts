@@ -5,12 +5,13 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
+import { markNoticeRead } from '@/api/notifications.api';
 import { eventDestination } from '@/api/push.api';
 import { PUSH_ENVIRONMENT } from '@/config';
 import { useProfile } from '@/hooks/useAuth';
 import { registerThisPhone } from '@/lib/push';
 import { createPushTokenTracker, type PushTokenTracker } from '@/lib/pushInstallation';
-import { pushRoute } from '../utils/notice';
+import { openTappedPush } from '../utils/notice';
 
 // A push that arrives while the app is open still shows, like one from the lock screen.
 Notifications.setNotificationHandler({
@@ -114,13 +115,15 @@ export function usePushNotifications() {
     const eventId = tapped?.notification.request.content.data?.eventId;
     if (typeof eventId !== 'string' || opened.current === eventId) return;
     opened.current = eventId;
-    void client.invalidateQueries({ queryKey: ['notices', farmId] });
-    eventDestination(eventId)
-      .then((to) => router.push(pushRoute(to, farmId)))
-      .catch(() => router.push({ pathname: '/bell', params: {} }))
-      .finally(
-        () => void Notifications.clearLastNotificationResponseAsync().catch(() => undefined),
-      );
+    void openTappedPush(eventId, farmId, {
+      resolveDestination: eventDestination,
+      navigate: (route) => router.push(route),
+      markRead: markNoticeRead,
+      invalidateNotices: (targetFarmId) =>
+        client.invalidateQueries({ queryKey: ['notices', targetFarmId] }),
+    }).finally(
+      () => void Notifications.clearLastNotificationResponseAsync().catch(() => undefined),
+    );
   }, [tapped, client, farmId]);
 }
 

@@ -13,7 +13,11 @@ import {
   type SyncDeps,
   type SyncState,
 } from '../lib/pushInstallation.ts';
-import { pushRoute } from '../features/notifications/utils/notice.ts';
+import {
+  openTappedPush,
+  pushRoute,
+  shouldMarkPushRead,
+} from '../features/notifications/utils/notice.ts';
 
 const device = {
   projectId: 'p',
@@ -159,6 +163,102 @@ test('pushRoute opens the task, the ticket or the requests, and the bell for any
   assert.deepEqual(pushRoute(at('HEALTH_RECORD'), 'f'), { pathname: '/bell', params: {} });
   // Another farm's event: the bell, never another farm's task.
   assert.deepEqual(pushRoute(at('WORK_TASK', 'other'), 'f'), { pathname: '/bell', params: {} });
+});
+
+test('shouldMarkPushRead picks companion inbox ID only for actionable same-farm targets', () => {
+  const base = (destination: string, farmId = 'f', inboxNotificationId: string | null = 'n-1') => ({
+    eventId: 'e',
+    farmId,
+    destination,
+    resourceId: 'r',
+    inboxNotificationId,
+  });
+  assert.equal(shouldMarkPushRead(base('WORK_TASK'), 'f'), 'n-1');
+  assert.equal(shouldMarkPushRead(base('SUPPORT_TICKET'), 'f'), 'n-1');
+  assert.equal(shouldMarkPushRead(base('FIELD_REQUEST'), 'f'), 'n-1');
+  assert.equal(shouldMarkPushRead(base('HEALTH_RECORD'), 'f'), null);
+  assert.equal(shouldMarkPushRead(base('WORK_TASK', 'other'), 'f'), null);
+  assert.equal(shouldMarkPushRead(base('WORK_TASK', 'f', null), 'f'), null);
+});
+
+test('openTappedPush navigates immediately, marks companion notice read before invalidating, and stays resilient', async () => {
+  const events: string[] = [];
+  await openTappedPush('e-1', 'f-1', {
+    resolveDestination: async () => ({
+      eventId: 'e-1',
+      farmId: 'f-1',
+      destination: 'WORK_TASK',
+      resourceId: 'task-9',
+      inboxNotificationId: 'notice-42',
+    }),
+    navigate: (route) =>
+      events.push(`nav:${route.pathname}:${'id' in route.params ? route.params.id : ''}`),
+    markRead: async (farm, id) => {
+      events.push(`read:${farm}:${id}`);
+    },
+    invalidateNotices: (farm) => {
+      events.push(`invalidate:${farm}`);
+    },
+  });
+  assert.deepEqual(events, ['nav:/task/[id]:task-9', 'read:f-1:notice-42', 'invalidate:f-1']);
+
+  // Transient markRead failure does not revert navigation and still refreshes notices.
+  const resilientEvents: string[] = [];
+  await openTappedPush('e-2', 'f-1', {
+    resolveDestination: async () => ({
+      eventId: 'e-2',
+      farmId: 'f-1',
+      destination: 'SUPPORT_TICKET',
+      resourceId: 'ticket-3',
+      inboxNotificationId: 'notice-77',
+    }),
+    navigate: (route) =>
+      resilientEvents.push(`nav:${route.pathname}:${'id' in route.params ? route.params.id : ''}`),
+    markRead: async () => {
+      resilientEvents.push('read:fail');
+      throw fail(503);
+    },
+    invalidateNotices: (farm) => {
+      resilientEvents.push(`invalidate:${farm}`);
+    },
+  });
+  assert.deepEqual(resilientEvents, ['nav:/support/[id]:ticket-3', 'read:fail', 'invalidate:f-1']);
+
+  // Push-only notice (null inboxNotificationId) skips markRead.
+  const pushOnlyEvents: string[] = [];
+  await openTappedPush('e-3', 'f-1', {
+    resolveDestination: async () => ({
+      eventId: 'e-3',
+      farmId: 'f-1',
+      destination: 'WORK_TASK',
+      resourceId: 'task-10',
+      inboxNotificationId: null,
+    }),
+    navigate: (route) => pushOnlyEvents.push(`nav:${route.pathname}`),
+    markRead: async () => {
+      pushOnlyEvents.push('read:unexpected');
+    },
+    invalidateNotices: (farm) => {
+      pushOnlyEvents.push(`invalidate:${farm}`);
+    },
+  });
+  assert.deepEqual(pushOnlyEvents, ['nav:/task/[id]', 'invalidate:f-1']);
+
+  // Unresolvable destination falls back to /bell without attempting markRead.
+  const failedEvents: string[] = [];
+  await openTappedPush('e-4', 'f-1', {
+    resolveDestination: async () => {
+      throw fail(404);
+    },
+    navigate: (route) => failedEvents.push(`nav:${route.pathname}`),
+    markRead: async () => {
+      failedEvents.push('read:unexpected');
+    },
+    invalidateNotices: (farm) => {
+      failedEvents.push(`invalidate:${farm}`);
+    },
+  });
+  assert.deepEqual(failedEvents, ['nav:/bell', 'invalidate:f-1']);
 });
 
 test('withPush adds the push channel once and keeps every other choice', () => {

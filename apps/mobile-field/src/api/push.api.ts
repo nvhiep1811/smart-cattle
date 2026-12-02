@@ -21,6 +21,7 @@ export interface Destination {
   farmId: string;
   destination: string;
   resourceId: string;
+  inboxNotificationId?: string | null;
 }
 
 /** PUT: register, refresh or rebind this phone; each success rotates the secret once. */
