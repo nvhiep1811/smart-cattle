@@ -1,14 +1,35 @@
 <!doctype html>
 <html lang="vi" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title th:text="#{approval.login.title}">SmartCattle · Phê duyệt</title>
-<style>body{margin:0;background:#f3f6f4;color:#173b31;font:16px/1.6 system-ui,sans-serif}main{max-width:30rem;margin:6vh auto;padding:2rem;background:white;border:1px solid #cbd8d1;border-radius:.75rem}h1{line-height:1.25}label{display:block;font-weight:600;margin-top:1rem}input{box-sizing:border-box;width:100%;padding:.75rem;border:1px solid #657b72;border-radius:.3rem;font:inherit}button{margin-top:1.5rem;padding:.75rem 1.25rem;background:#146647;color:white;border:0;border-radius:.3rem;font:inherit;font-weight:600;cursor:pointer}input:focus-visible,button:focus-visible{outline:3px solid #1769aa;outline-offset:3px}.error{color:#a12121}@media(max-width:35rem){main{margin:1rem;padding:1.25rem}}</style></head>
-<body><main><p>SmartCattle</p><h1 th:text="#{approval.login.heading}">Phê duyệt yêu cầu</h1><p th:text="#{approval.login.intro}">Đăng nhập bằng tài khoản SmartCattle của bạn. Đăng nhập không tự phê duyệt hoặc thực thi yêu cầu.</p>
-<p th:if="${failed}" role="alert" class="error" th:text="#{approval.login.error}">Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại.</p>
+<style>
+:root { --ground: #f8faf8; --ink: #111827; --muted: #4b5563; --brand: #00704a; --line: #d4d4d8; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: clamp(1rem, 5vw, 3rem) 1rem; background: var(--ground); color: var(--ink); font: 1rem/1.6 system-ui, "Segoe UI", sans-serif; }
+main { max-width: 36rem; margin-inline: auto; padding: clamp(1rem, 4vw, 2rem); background: white; border: 1px solid var(--line); border-top: .25rem solid var(--brand); border-radius: 1rem; overflow-wrap: anywhere; }
+h1 { margin: 0 0 .75rem; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.25; letter-spacing: -.02em; text-align: center; text-wrap: balance; }
+p { margin: .75rem 0; }
+.centered { max-inline-size: 48ch; margin-inline: auto; text-align: center; color: var(--muted); }
+label { display: block; margin-bottom: .25rem; font-weight: 600; }
+input:not([type="hidden"]), button { min-height: 2.75rem; max-width: 100%; font: inherit; border: 1px solid #68796e; border-radius: .5rem; }
+input:not([type="hidden"]) { width: 100%; padding: .5rem .75rem; color: var(--ink); background: #fafafa; }
+button { display: block; inline-size: min(100%, 26rem); margin: 1rem auto; padding: .5rem 1rem; cursor: pointer; font-weight: 600; }
+.primary { color: white; background: var(--brand); border-color: var(--brand); }
+.primary:hover { background: #064e3b; }
+.secondary { color: var(--ink); background: white; }
+.secondary:hover { background: var(--ground); }
+input:focus-visible, button:focus-visible { outline: .1875rem solid var(--brand); outline-offset: .1875rem; }
+[role="alert"], [role="status"] { padding: .75rem 1rem; border-radius: .5rem; }
+[role="alert"] { color: #9f1239; background: #fff1f2; }
+[role="status"] { color: #064e3b; background: #d8f1e3; }
+footer { margin-block-start: 1.25rem; padding-block-start: .5rem; border-block-start: 1px solid var(--line); }
+</style></head>
+<body><main><h1 th:text="#{approval.login.heading}">Phê duyệt yêu cầu</h1><p class="centered" th:text="#{approval.login.intro}">Đăng nhập bằng tài khoản SmartCattle của bạn. Đăng nhập không tự phê duyệt hoặc thực thi yêu cầu.</p>
+<p th:if="${failed}" role="alert" th:text="#{approval.login.error}">Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại.</p>
 <form th:unless="${authenticated}" method="post" th:action="${base + '/approvals/login'}">
 <input type="hidden" th:name="${csrf.parameterName}" th:value="${csrf.token}">
-<label for="username" th:text="#{ui.username}">Tên đăng nhập hoặc email</label><input id="username" name="username" autocomplete="username" maxlength="254" required>
-<label for="password" th:text="#{ui.password}">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
-<button type="submit" th:text="#{ui.sign-in}">Đăng nhập</button></form>
-<section th:if="${authenticated}"><p th:text="#{approval.login.authenticated}">Bạn đã đăng nhập. Hãy mở lại liên kết yêu cầu để xem và quyết định.</p>
-<form method="post" th:action="${base + '/approvals/logout'}"><input type="hidden" th:name="${csrf.parameterName}" th:value="${csrf.token}"><button type="submit" th:text="#{ui.sign-out}">Đăng xuất</button></form></section>
-<p th:text="#{approval.login.duration}">Phiên phê duyệt có thời hạn tối đa 15 phút. Quyền truy cập được kiểm tra lại ở mỗi yêu cầu.</p></main></body></html>
+<p><label for="username" th:text="#{ui.username}">Tên đăng nhập hoặc email</label><input id="username" name="username" autocomplete="username" maxlength="254" required></p>
+<p><label for="password" th:text="#{ui.password}">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required></p>
+<button class="primary" type="submit" th:text="#{ui.sign-in}">Đăng nhập</button></form>
+<section th:if="${authenticated}"><p role="status" th:text="#{approval.login.authenticated}">Bạn đã đăng nhập. Hãy mở lại liên kết yêu cầu để xem và quyết định.</p>
+<form method="post" th:action="${base + '/approvals/logout'}"><input type="hidden" th:name="${csrf.parameterName}" th:value="${csrf.token}"><button class="secondary" type="submit" th:text="#{ui.sign-out}">Đăng xuất</button></form></section>
+<footer><p class="centered" th:text="#{approval.login.duration}">Phiên phê duyệt có thời hạn tối đa 15 phút. Quyền truy cập được kiểm tra lại ở mỗi yêu cầu.</p></footer></main></body></html>

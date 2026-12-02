@@ -34,6 +34,8 @@ public class McpOAuthBoundaryFilter extends OncePerRequestFilter {
     private static final int MCP_MAXIMUM = 65536;
     private static final String CONTENT_POLICY = "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
     private static final String CONTENT_POLICY_END = "; object-src 'none'";
+    // Authorize only the LF-normalized static <style> in templates/mcp/browser-style.html.
+    public static final String BROWSER_STYLE_POLICY = "; style-src 'sha256-5CDsWroYZ3PVwCnA45UY7J8wzUJAQPNsqe5xavLDUIw='";
     private final McpOAuthProperties properties;
     public McpOAuthBoundaryFilter(McpOAuthProperties properties) { this.properties = properties; }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -84,12 +86,11 @@ public class McpOAuthBoundaryFilter extends OncePerRequestFilter {
             chain.doFilter(bounded, response);
         } else chain.doFilter(request, response);
     }
-    /** Browser form redirects may only go to the origin of an already validated, pending OAuth callback. */
     public static String approvalContentPolicy() {
-        // Hash of the static <style> block; authorize neither scripts nor inline style attributes.
-        return CONTENT_POLICY + CONTENT_POLICY_END + "; style-src 'sha256-dOS+YDJfIjsv7ysChyNlkJQlhdUketUlb1baEPHl0iE='";
+        return CONTENT_POLICY + CONTENT_POLICY_END + BROWSER_STYLE_POLICY;
     }
 
+    /** Browser form redirects may only go to the origin of an already validated, pending OAuth callback. */
     public static String consentContentPolicy(URI registeredRedirect) {
         int port = registeredRedirect.getPort();
         return CONTENT_POLICY + " " + registeredRedirect.getScheme() + "://" + registeredRedirect.getHost()

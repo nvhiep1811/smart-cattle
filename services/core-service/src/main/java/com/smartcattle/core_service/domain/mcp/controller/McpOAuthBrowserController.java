@@ -35,22 +35,22 @@ public class McpOAuthBrowserController {
                                      @Qualifier("mcpPageTemplates") TemplateEngine pages) {
         this.consents = consents; this.connections = connections; this.pages = pages;
     }
-    @GetMapping("/mcp/login") public ResponseEntity<String> login(Authentication authentication, HttpServletRequest request) {
+    @GetMapping("/mcp/login") public ResponseEntity<String> login(Authentication authentication, HttpServletRequest request,
+            HttpServletResponse response) {
         var context = context(request); context.setVariable("failed", request.getParameter("error") != null);
         context.setVariable("authenticated", authentication != null && authentication.isAuthenticated()
                 && authentication.getAuthorities().stream().anyMatch(authority -> "MCP_BROWSER".equals(authority.getAuthority())
                     || HumanApprovalAuthenticationProvider.AUTHORITY.equals(authority.getAuthority())));
-        return html("login", context);
+        return html("login", context, response);
     }
     @GetMapping("/mcp/consent") public ResponseEntity<String> consent(Authentication authentication, HttpServletRequest request,
             HttpServletResponse response,
             @RequestParam String client_id, @RequestParam String state) {
         var consent = consents.page(authentication, client_id, state);
         var context = context(request); context.setVariable("consent", consent);
-        var page = html("consent", context);
         // Replace the boundary default; two CSP headers would intersect and still block the callback.
         response.setHeader("Content-Security-Policy", McpOAuthBoundaryFilter.consentContentPolicy(consent.registeredRedirect()));
-        return page;
+        return html("consent", context, response);
     }
     @PostMapping("/mcp/consent") public ResponseEntity<?> decide(Authentication authentication,
             HttpServletRequest request, HttpServletResponse response,
@@ -67,13 +67,14 @@ public class McpOAuthBrowserController {
             response.setHeader("Referrer-Policy", "no-referrer");
             var context = new Context(UiLocale.from(request));
             context.setVariable("callback", target.toASCIIString());
-            return html("gemini-handoff", context);
+            return html("gemini-handoff", context, response);
         }
         return ResponseEntity.status(303).location(target).header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }
-    @GetMapping("/mcp/connections") public ResponseEntity<String> connections(Authentication authentication, HttpServletRequest request) {
+    @GetMapping("/mcp/connections") public ResponseEntity<String> connections(Authentication authentication, HttpServletRequest request,
+            HttpServletResponse response) {
         var context = context(request); context.setVariable("connections", connections.list(authentication));
-        return html("connections", context);
+        return html("connections", context, response);
     }
     @PostMapping("/mcp/connections/{id}/revoke") public ResponseEntity<Void> revoke(Authentication authentication,
             HttpServletRequest request, @PathVariable UUID id) {
@@ -86,8 +87,14 @@ public class McpOAuthBrowserController {
         CsrfToken csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName()); csrf.getToken(); // Resolve the deferred token before rendering.
         context.setVariable("csrf", csrf); context.setVariable("base", request.getContextPath()); return context;
     }
-    private ResponseEntity<String> html(String template, Context context) {
+    private ResponseEntity<String> html(String template, Context context, HttpServletResponse response) {
+        String body = pages.process(template, context);
+        // Keep the single route-specific policy; authorize only the static stylesheet by hash.
+        String policy = response.getHeader("Content-Security-Policy");
+        if (policy != null) {
+            response.setHeader("Content-Security-Policy", policy + McpOAuthBoundaryFilter.BROWSER_STYLE_POLICY);
+        }
         return ResponseEntity.ok().contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
-                .header(HttpHeaders.CACHE_CONTROL, "no-store").body(pages.process(template, context));
+                .header(HttpHeaders.CACHE_CONTROL, "no-store").body(body);
     }
 }
