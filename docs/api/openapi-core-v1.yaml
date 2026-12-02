@@ -214,6 +214,8 @@ paths:
     $ref: './openapi-sync-devices-v1.yaml#/paths/~1sync~1devices'
   /sync/devices/{id}/revoke:
     $ref: './openapi-sync-devices-v1.yaml#/paths/~1sync~1devices~1{id}~1revoke'
+  /sync/session-events:
+    $ref: './openapi-sync-session-events-v1.yaml#/paths/~1sync~1session-events'
   /farms/{farmId}/subscription/orders:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders'
   /farms/{farmId}/subscription/upgrade-quotes:
@@ -306,6 +308,8 @@ paths:
     $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1profile'
   /farms/{farmId}/workers/{membershipId}/invitation:
     $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1invitation'
+  /farms/{farmId}/workers/{membershipId}/sync-history:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1sync-history'
   /auth/worker-invitations/accept:
     $ref: './openapi-farm-workers-v1.yaml#/paths/~1auth~1worker-invitations~1accept'
   /sale-plans:
@@ -3391,15 +3395,16 @@ components:
         description: {type: [string, 'null']}
         attention:
           type: array
-          description: Active cattle in the barn with a MODERATE or SEVERE record in the window, worst first, then by code.
+          description: Active cattle in the barn with a MODERATE/SEVERE record or pending illness readings in the window, worst first, then by code.
           items:
             type: object
-            required: [cattleId, code, severity, slotNo]
+            required: [cattleId, code, severity, slotNo, awaiting]
             properties:
               cattleId: {type: string, format: uuid}
               code: {type: string}
               severity: {type: string, enum: [MODERATE, SEVERE]}
               slotNo: {type: [integer, 'null'], description: Null in group housing.}
+              awaiting: {type: boolean, description: True while the cow's open case or pending illness readings still await owner decision.}
         caseCount: {type: integer, format: int64, description: Every health record in the window (MILD too) for cattle now in the barn.}
         severeCaseCount: {type: integer, format: int64}
         averageWeightKg: {type: [number, 'null'], description: Mean of each animal's latest weigh-in, else its intake weight.}

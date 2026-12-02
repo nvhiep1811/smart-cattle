@@ -109,7 +109,14 @@ public final class AcceptanceDtos {
     /** A task in the owner's review queue: the work, who did it, its spec and its review history. */
     public record ReviewItem(UUID workTaskId, String title, UUID assignedMembershipId, String assigneeName,
             LocalDateTime scheduledAt, LocalDateTime dueAt, LocalDateTime startedAt, String status, Spec spec,
-            List<ReviewEvent> events, List<Check> checks, boolean suspect) {}
+            List<ReviewEvent> events, List<Check> checks, boolean suspect, String description) {
+        public ReviewItem(UUID workTaskId, String title, UUID assignedMembershipId, String assigneeName,
+                LocalDateTime scheduledAt, LocalDateTime dueAt, LocalDateTime startedAt, String status, Spec spec,
+                List<ReviewEvent> events, List<Check> checks, boolean suspect) {
+            this(workTaskId, title, assignedMembershipId, assigneeName, scheduledAt, dueAt, startedAt, status, spec,
+                    events, checks, suspect, null);
+        }
+    }
 
     /**
      * One thing the server checked when the work was handed in (owner only; the worker never sees them).
@@ -235,7 +242,8 @@ public final class AcceptanceDtos {
 
     /** One line of the points book: why, for which work and cow, on which day; a reversal names the line it undoes. */
     public record PointLine(UUID id, String kind, int points, String reason, UUID workTaskId, String taskTitle,
-            String cattleCode, java.time.LocalDate day, Instant at, UUID reversesId) {}
+            String cattleCode, java.time.LocalDate day, Instant at, UUID reversesId,
+            LocalDateTime dueAt, LocalDateTime handedInAt, String taskStatus, String taskDescription) {}
 
     /** The scan handed in with a Quét da AI work: state PENDING (with the owner), ACCEPTED (in the record) or REJECTED. */
     /** side, pinX, pinY: where the scan was taken, pinned on the photo of that side; null for scans before sets. */

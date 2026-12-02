@@ -344,6 +344,13 @@ public class AcceptanceRepository {
                 r.getString(4) == null ? null : read(r, "submitted", SUBMITTED), r.getTimestamp(5).toInstant()), farm, task);
     }
 
+    /** True when the task was created by a worker's own self-report ("Làm rồi gửi duyệt"). */
+    public boolean isSelfReport(UUID farm, UUID task) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM work_task_review_events WHERE farm_id=? AND work_task_id=? AND event='SELF_REPORT')",
+                Boolean.class, farm, task));
+    }
+
     /** A task's hand-ins and decisions, oldest first, each with who made it as the farm calls them. */
     public List<AcceptanceDtos.HistoryRow> history(UUID farm, UUID task) {
         return jdbc.query("""
@@ -373,7 +380,7 @@ public class AcceptanceRepository {
         args.addAll(states);
         if (include != null) args.add(include);
         List<ReviewItem> rows = jdbc.query("""
-                SELECT s.*, t.title, t.assigned_membership_id, t.scheduled_at, t.due_at, t.started_at, t.status,
+                SELECT s.*, t.title, t.description, t.assigned_membership_id, t.scheduled_at, t.due_at, t.started_at, t.status,
                        COALESCE(NULLIF(m.farm_display_name,''), NULLIF(u.display_name,''), u.username) AS assignee_name
                 FROM work_task_specs s
                 JOIN work_tasks t ON t.farm_id=s.farm_id AND t.id=s.work_task_id
@@ -387,11 +394,12 @@ public class AcceptanceRepository {
                 r.getObject("assigned_membership_id", UUID.class), r.getString("assignee_name"),
                 r.getObject("scheduled_at", LocalDateTime.class), r.getObject("due_at", LocalDateTime.class),
                 r.getObject("started_at", LocalDateTime.class), r.getString("status"), spec.mapRow(r, n), List.of(),
-                r.getString("checks") == null ? List.of() : read(r, "checks", CHECKS), r.getBoolean("suspect")),
+                r.getString("checks") == null ? List.of() : read(r, "checks", CHECKS), r.getBoolean("suspect"),
+                r.getString("description")),
                 args.toArray());
         return rows.stream().map(i -> new ReviewItem(i.workTaskId(), i.title(), i.assignedMembershipId(), i.assigneeName(),
                 i.scheduledAt(), i.dueAt(), i.startedAt(), i.status(), i.spec(), events(farm, i.workTaskId()), i.checks(),
-                i.suspect())).toList();
+                i.suspect(), i.description())).toList();
     }
 
     /** The live (not cancelled) tasks handed out from the plan items of these lots on a date, by lot and slot. */

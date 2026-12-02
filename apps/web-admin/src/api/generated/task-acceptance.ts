@@ -1388,7 +1388,8 @@ export interface components {
         | 'HELD_REVERSED'
         | 'LATE_URGENT'
         | 'LATE_NORMAL'
-        | 'LATE_EXCUSED';
+        | 'LATE_EXCUSED'
+        | 'OTHER_WORK_OK';
       points: number;
       reason: string;
       /** Format: uuid */
@@ -1401,6 +1402,20 @@ export interface components {
       at: string;
       /** Format: uuid */
       reversesId?: string | null;
+      /**
+       * Format: date-time
+       * @description Effective deadline of the task (redo deadline if returned
+       */
+      dueAt?: string | null;
+      /**
+       * Format: date-time
+       * @description When the worker handed in the task
+       */
+      handedInAt?: string | null;
+      /** @description Current lifecycle status of the work task */
+      taskStatus?: string | null;
+      /** @description Task location/context description (e.g. barn and herd summary) */
+      taskDescription?: string | null;
     };
     Readings: {
       /** Format: uuid */
@@ -1732,6 +1747,8 @@ export interface components {
       /** Format: uuid */
       workTaskId: string;
       title?: string | null;
+      /** @description Worker note or task description */
+      description?: string | null;
       /** Format: uuid */
       assignedMembershipId: string;
       assigneeName?: string | null;
@@ -3038,6 +3055,8 @@ export interface operations {
     parameters: {
       query?: {
         state?: ('SUBMITTED' | 'RETURNED' | 'ACCEPTED')[];
+        /** @description A task opened from a link: listed first when it is in these states, so the 50-row list never cuts it off. */
+        include?: string;
       };
       header: {
         /** @description Selected farm only; server validates membership before creating TenantContext. */

@@ -54,6 +54,14 @@ class WorkerPointsRepository {
                 (r, n) -> r.getObject(1, UUID.class), farm, task, kind).stream().findFirst();
     }
 
+    /** Count how many point lines of a given kind a worker has already received on a local day. */
+    int countKindOnDay(UUID farm, UUID member, String kind, LocalDate day) {
+        Integer count = jdbc.queryForObject(
+                "SELECT count(*) FROM worker_points WHERE farm_id=? AND membership_id=? AND kind=? AND local_date=?",
+                Integer.class, farm, member, kind, day);
+        return count == null ? 0 : count;
+    }
+
     /**
      * A month's book: every active member who is not an owner (with no line, a zero), and anyone with a line; one
      * member only when asked.
@@ -72,9 +80,10 @@ class WorkerPointsRepository {
         Map<UUID, List<PointLine>> lines = new LinkedHashMap<>();
         jdbc.query("""
                 SELECT p.membership_id, p.id, p.kind, p.points, p.reason, p.work_task_id, t.title, c.code, p.local_date,
-                       p.created_at, p.reverses_id
+                       p.created_at, p.reverses_id, COALESCE(s.redo_due_at, t.due_at), s.handed_in_at, t.status, t.description
                 FROM worker_points p
                 JOIN work_tasks t ON t.farm_id=p.farm_id AND t.id=p.work_task_id
+                LEFT JOIN work_task_specs s ON s.farm_id=t.farm_id AND s.work_task_id=t.id
                 LEFT JOIN cattle c ON c.farm_id=p.farm_id AND c.id=p.cattle_id
                 WHERE p.farm_id=? AND p.local_date>=? AND p.local_date<? AND (p.membership_id=? OR ?::uuid IS NULL)
                 ORDER BY p.created_at DESC, p.id
@@ -82,7 +91,8 @@ class WorkerPointsRepository {
                     lines.computeIfAbsent(r.getObject(1, UUID.class), k -> new ArrayList<>()).add(new PointLine(
                             r.getObject(2, UUID.class), r.getString(3), r.getInt(4), r.getString(5), r.getObject(6, UUID.class),
                             r.getString(7), r.getString(8), r.getObject(9, LocalDate.class), r.getTimestamp(10).toInstant(),
-                            r.getObject(11, UUID.class)));
+                            r.getObject(11, UUID.class), r.getObject(12, LocalDateTime.class),
+                            r.getObject(13, LocalDateTime.class), r.getString(14), r.getString(15)));
                 }, farm, from, to, only, only);
         return names.entrySet().stream().map(e -> {
             List<PointLine> mine = lines.getOrDefault(e.getKey(), List.of());

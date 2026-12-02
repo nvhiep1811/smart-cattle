@@ -30,7 +30,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class WorkerPointsService {
     static final String READINGS_OK = "READINGS_OK", URGENT_CONFIRMED = "URGENT_CONFIRMED",
             RECHECK_CONFIRMED = "RECHECK_CONFIRMED", HELD_WRONG = "HELD_WRONG", HELD_REVERSED = "HELD_REVERSED",
-            LATE_URGENT = "LATE_URGENT", LATE_NORMAL = "LATE_NORMAL", LATE_EXCUSED = "LATE_EXCUSED";
+            LATE_URGENT = "LATE_URGENT", LATE_NORMAL = "LATE_NORMAL", LATE_EXCUSED = "LATE_EXCUSED",
+            OTHER_WORK_OK = "OTHER_WORK_OK";
+    /** Maximum rewarded self-reported "Việc khác" approvals per worker per local day (anti-farming cap). */
+    static final int OTHER_WORK_DAILY_CAP = 3;
     private static final Map<String, String> EXCUSES = Map.of("WEATHER", "Mưa bão", "CALVING", "Bò đẻ",
             "EMERGENCY", "Cấp cứu", "EARLIER_WORK", "Việc trước kéo dài", "BUYER_LATE", "Khách chưa tới",
             "OFFLINE_ON_TIME", "Làm đúng hạn, gửi muộn do mất sóng");
@@ -48,6 +51,17 @@ public class WorkerPointsService {
     @Transactional(propagation = Propagation.MANDATORY)
     Optional<UUID> add(UUID farm, UUID member, UUID task, UUID cattle, String kind, int points, String reason, LocalDate day) {
         return member == null ? Optional.empty() : book.add(farm, member, task, cattle, kind, points, reason, day, null);
+    }
+
+    /**
+     * Awards +1 point when the owner approves a worker's self-reported "Việc khác", capped at 3 per worker per day.
+     * Caller holds the farm lock so the daily cap check and insert run atomically.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    Optional<UUID> awardOtherWork(UUID farm, UUID member, UUID task, UUID cattle, LocalDate day) {
+        if (member == null || day == null) return Optional.empty();
+        if (book.countKindOnDay(farm, member, OTHER_WORK_OK, day) >= OTHER_WORK_DAILY_CAP) return Optional.empty();
+        return book.add(farm, member, task, cattle, OTHER_WORK_OK, 1, "Chủ trại duyệt việc khác", day, null);
     }
 
     /** Undoes an earlier line of the work (a held reading the re-check proved right): a new line of the opposite sign. */

@@ -250,6 +250,13 @@ public class TaskReviewService {
         if (spec.taskType().equals(StockReceipts.TYPE)) stockReceipts.accepted(farm, task, spec, doneAt, owner);
         // Readings held for review enter the cow's record, as the worker's.
         if (heldReadings(spec)) readings.accepted(farm, task, by);
+        // Self-reported "Việc khác" accepted by the owner awards +1 point (capped at 3/worker/day).
+        if ("other".equals(spec.taskType()) && repo.isSelfReport(farm, task)) {
+            UUID assignee = repo.task(farm, task).map(AcceptanceRepository.TaskRef::assignee).orElse(null);
+            var cows = targets.list(farm, task);
+            UUID cattleId = cows.size() == 1 ? cows.getFirst().cattleId() : null;
+            points.awardOtherWork(farm, assignee, task, cattleId, (doneAt != null ? doneAt : clock.now()).toLocalDate());
+        }
         treatmentPlans.accepted(farm, task, spec, doneAt);
     }
 }

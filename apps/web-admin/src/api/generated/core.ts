@@ -1707,6 +1707,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/sync/session-events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Subscribe to real-time farm session revocation events (SSE)
+     * @description Owner/worker only (platform administrators rejected with 403). Streams SSE comments for heartbeats (`: connected`, `: ping`) and emits `event: session_revoked` when the active farm session is revoked, then closes the stream. Connections rotate cleanly after 5 minutes. Limit 30 requests/minute per client IP.
+     */
+    get: operations['subscribeSyncSessionEvents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/farms/{farmId}/subscription/orders': {
     parameters: {
       query?: never;
@@ -2721,6 +2741,26 @@ export interface paths {
      * @description Needs an email (400 otherwise; use an activation code). Replaces a pending code too. Previous invitation token becomes invalid; the new single-use link expires after 24 hours. Resending an unexpired reserved invitation is capacity-neutral; after expiry a new reservation requires an available worker seat in ENFORCE (409 SUBSCRIPTION_LIMIT_EXCEEDED; unresolved policy is 503 SUBSCRIPTION_POLICY_UNAVAILABLE). Expired reservations release capacity without waiting for cleanup.
      */
     post: operations['resendFarmWorkerInvitation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/workers/{membershipId}/sync-history': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Recent field-device sync activity and bound devices of a worker (FARM_OWNER only)
+     * @description Returns the worker's latest device sync timestamp, bound devices, and up to 50 recent sync activity events within the 30-day retention window. Limit 60 requests per minute per client IP.
+     */
+    get: operations['getFarmWorkerSyncHistory'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -7010,7 +7050,7 @@ export interface components {
        * @constant
        */
       acceptedTerms: true;
-      /** @description Optional. Any country sends E.164 (+<country code><number>); a VN farm may also send its local mobile form (0xxxxxxxxx or 84xxxxxxxxx). Spaces, dots, dashes and brackets are ignored; stored as E.164. */
+      /** @description Optional. Any country sends E.164 (+<country code><number>, 7–15 digits); a VN farm may also send its local form (0xxxxxxxxx or 84xxxxxxxxx). A +84 number must be a Vietnamese mobile (3/5/7/8/9 + 8 digits) or landline (2 + 9 digits). Spaces, dots, dashes and brackets are ignored; stored as E.164 (common.phone.PhoneNumbers). */
       phone?: string | null;
       /**
        * @description Optional herd size band used for plan guidance, never as a limit.
@@ -7670,7 +7710,7 @@ export interface components {
       /** Format: int64 */
       occupancy: number;
       description: string | null;
-      /** @description Active cattle in the barn with a MODERATE or SEVERE record in the window, worst first, then by code. */
+      /** @description Active cattle in the barn with a MODERATE/SEVERE record or pending illness readings in the window, worst first, then by code. */
       attention: {
         /** Format: uuid */
         cattleId: string;
@@ -7679,6 +7719,8 @@ export interface components {
         severity: 'MODERATE' | 'SEVERE';
         /** @description Null in group housing. */
         slotNo: number | null;
+        /** @description True while the cow's open case or pending illness readings still await owner decision. */
+        awaiting: boolean;
       }[];
       /**
        * Format: int64
@@ -10283,6 +10325,18 @@ export interface components {
       /** Format: date-time */
       expiresAt: string | null;
       autoRenew: boolean;
+      /** @description Contracted VND price paid for the active term (fallback to current catalog price on legacy rows). */
+      contractedPriceVnd: number | null;
+      /**
+       * Format: int32
+       * @description Contracted billing period in months for the active term.
+       */
+      contractedBillingPeriodMonths: number | null;
+      /**
+       * Format: date-time
+       * @description Earliest instant when RENEW is allowed for this active paid term; null for open-ended/free plans.
+       */
+      renewalOpensAt: string | null;
     };
     'components-schemas-Error': {
       /** @constant */
@@ -10501,10 +10555,13 @@ export interface components {
     };
     WorkerProfileInput: {
       displayName?: string;
-      /** @description Spaces, dots and dashes are ignored; 9-15 digits, optional + */
+      /** @description Vietnamese mobile 0[35789] + 8 digits, also typed as +84 / 84 / with spaces, dots, dashes or brackets; stored and returned as 0xxxxxxxxx and used as the login when no username is given (common.phone.PhoneNumbers). Otherwise 400 "Invalid phone number". */
       phone?: string;
       gender?: components['schemas']['Gender'];
-      /** Format: date */
+      /**
+       * Format: date
+       * @description At least 15 years before startDate (else today) and not before 1900-01-01 (Bộ luật Lao động 2019), else 400.
+       */
       birthDate?: string;
       employmentType?: components['schemas']['EmploymentType'];
       /** Format: date */
@@ -10514,6 +10571,7 @@ export interface components {
       barnIds?: string[];
       emergencyName?: string;
       emergencyRelation?: string;
+      /** @description Vietnamese mobile or landline (02x + 8 digits), typed as for phone; stored as 0xxxxxxxxx / 02xxxxxxxxx. Required together with emergencyName (each without the other is 400). */
       emergencyPhone?: string;
     };
     /** @description Any profile key turns the request into a full profile replace (see the operation). */
@@ -10522,10 +10580,14 @@ export interface components {
       farmDisplayName: string | null;
       /** Format: int64 */
       expectedVersion: number;
+      /** @description Vietnamese mobile 0[35789] + 8 digits, also typed as +84 / 84 / with spaces, dots, dashes or brackets; stored and returned as 0xxxxxxxxx and used as the login when no username is given (common.phone.PhoneNumbers). Otherwise 400 "Invalid phone number". */
       phone?: string | null;
       /** @enum {string|null} */
       gender?: 'MALE' | 'FEMALE' | 'OTHER' | null;
-      /** Format: date */
+      /**
+       * Format: date
+       * @description At least 15 years before startDate (else today) and not before 1900-01-01 (Bộ luật Lao động 2019), else 400.
+       */
       birthDate?: string | null;
       /** @enum {string|null} */
       employmentType?: 'PERMANENT' | 'SEASONAL' | 'PROBATION' | null;
@@ -10536,7 +10598,41 @@ export interface components {
       barnIds?: string[] | null;
       emergencyName?: string | null;
       emergencyRelation?: string | null;
+      /** @description Vietnamese mobile or landline (02x + 8 digits), typed as for phone; stored as 0xxxxxxxxx / 02xxxxxxxxx. Required together with emergencyName (each without the other is 400). */
       emergencyPhone?: string | null;
+    };
+    WorkerDevice: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      platform: 'ANDROID' | 'IOS';
+      appVersion: string;
+      /** @enum {string} */
+      status: 'ACTIVE' | 'REVOKED';
+      /** Format: date-time */
+      lastSyncAt?: string | null;
+    };
+    /** @enum {string} */
+    WorkerSyncEventKind:
+      'INITIAL_SYNC' | 'APP_OPEN' | 'ONLINE_RECOVERY' | 'OUTBOX_FLUSH' | 'MANUAL_REFRESH';
+    WorkerSyncEvent: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      deviceId: string;
+      eventKind: components['schemas']['WorkerSyncEventKind'];
+      /** @enum {string} */
+      platform: 'ANDROID' | 'IOS';
+      appVersion: string;
+      itemsSent: number;
+      /** Format: date-time */
+      occurredAt: string;
+    };
+    WorkerSyncHistory: {
+      /** Format: date-time */
+      lastSyncAt?: string | null;
+      devices: components['schemas']['WorkerDevice'][];
+      events: components['schemas']['WorkerSyncEvent'][];
     };
     'openapi-sale-plans-v1_components-schemas-Envelope': {
       success: boolean;
@@ -17960,6 +18056,14 @@ export interface operations {
           deviceId: string;
           /** @description Opaque server-issued cursor. Never parse or manufacture it. */
           cursor: string;
+          /**
+           * @description Optional activity context explaining why the device synchronized. Defaults to APP_OPEN when omitted.
+           * @enum {string}
+           */
+          trigger?:
+            'INITIAL_SYNC' | 'APP_OPEN' | 'ONLINE_RECOVERY' | 'OUTBOX_FLUSH' | 'MANUAL_REFRESH';
+          /** @description Optional count of queued field records uploaded right before this acknowledgement. */
+          itemsSent?: number;
         };
       };
     };
@@ -18220,6 +18324,49 @@ export interface operations {
         content?: never;
       };
       /** @description Device unknown or not owned in the selected active membership */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Rate limit exceeded */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  subscribeSyncSessionEvents: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Active text/event-stream connection */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'text/event-stream': string;
+        };
+      };
+      /** @description Missing or invalid authentication */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Forbidden, inactive membership, or FARM_REAUTHENTICATION_REQUIRED */
       403: {
         headers: {
           [name: string]: unknown;
@@ -20596,6 +20743,40 @@ export interface operations {
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
       503: components['responses']['ExternalUnavailable'];
+    };
+  };
+  getFarmWorkerSyncHistory: {
+    parameters: {
+      query?: {
+        limit?: number;
+      };
+      header: {
+        /** @description Must equal path farmId; does not grant membership. */
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Worker sync history */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['WorkerSyncHistory'];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      429: components['responses']['TooManyRequests'];
     };
   };
   acceptFarmWorkerInvitation: {

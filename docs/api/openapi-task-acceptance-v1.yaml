@@ -1665,7 +1665,7 @@ components:
       required: [id, kind, points, reason, workTaskId, taskTitle, day, at]
       properties:
         id: {type: string, format: uuid}
-        kind: {type: string, enum: [READINGS_OK, URGENT_CONFIRMED, RECHECK_CONFIRMED, HELD_WRONG, HELD_REVERSED, LATE_URGENT, LATE_NORMAL, LATE_EXCUSED]}
+        kind: {type: string, enum: [READINGS_OK, URGENT_CONFIRMED, RECHECK_CONFIRMED, HELD_WRONG, HELD_REVERSED, LATE_URGENT, LATE_NORMAL, LATE_EXCUSED, OTHER_WORK_OK]}
         points: {type: integer, minimum: -2, maximum: 2}
         reason: {type: string}
         workTaskId: {type: string, format: uuid}
@@ -1674,6 +1674,10 @@ components:
         day: {type: string, format: date}
         at: {type: string, format: date-time}
         reversesId: {type: [string, 'null'], format: uuid}
+        dueAt: {type: [string, 'null'], format: date-time, description: Effective deadline of the task (redo deadline if returned, else dueAt)}
+        handedInAt: {type: [string, 'null'], format: date-time, description: When the worker handed in the task, or null if not yet handed in}
+        taskStatus: {type: [string, 'null'], description: Current lifecycle status of the work task}
+        taskDescription: {type: [string, 'null'], description: Task location/context description (e.g. barn and herd summary)}
     Readings:
       type: object
       required: [cattleId, cattleCode, signs, signLabels, otherSigns, state]
@@ -1934,6 +1938,7 @@ components:
       properties:
         workTaskId: {type: string, format: uuid}
         title: {type: [string, 'null']}
+        description: {type: [string, 'null'], description: Worker note or task description, shown prominently on self-reported work.}
         assignedMembershipId: {type: string, format: uuid}
         assigneeName: {type: [string, 'null']}
         scheduledAt: {type: string}

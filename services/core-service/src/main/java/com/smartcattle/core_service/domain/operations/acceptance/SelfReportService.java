@@ -29,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class SelfReportService {
     static final Set<String> TYPES = Set.of("water", "clean", "bath", "hoof", "exam", "sanit", "stockcount", "other");
     private static final Duration LOOK_BACK = Duration.ofHours(24);
+    /** Tolerate minor device clock drift ahead of server time when the worker taps "Vừa xong". */
+    private static final Duration CLOCK_SKEW = Duration.ofMinutes(5);
     private final FarmCommandGuard guard;
     private final TenantContext tenant;
     private final AcceptanceRepository repo;
@@ -43,14 +45,15 @@ public class SelfReportService {
                 throw new AppException(ErrorCode.INVALID_INPUT, "This work is asked for first, not reported as done");
             Type type = AcceptanceService.typeOf(r.taskType());
             var now = clock.now();
-            if (r.doneAt().isAfter(now) || r.doneAt().isBefore(now.minus(LOOK_BACK)))
+            if (r.doneAt().isAfter(now.plus(CLOCK_SKEW)) || r.doneAt().isBefore(now.minus(LOOK_BACK)))
                 throw new AppException(ErrorCode.INVALID_INPUT, "doneAt must be within the last 24 hours");
+            var effectiveDoneAt = r.doneAt().isAfter(now) ? now : r.doneAt();
             String title = r.title() == null || r.title().isBlank() ? type.name() : r.title().strip();
             String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
 
             UUID task = UUID.randomUUID();
             repo.insertSelfReport(farm, task, actor, tenant.getMembershipId(), title, note,
-                    r.doneAt().minusMinutes(r.durationMinutes()), r.doneAt());
+                    effectiveDoneAt.minusMinutes(r.durationMinutes()), effectiveDoneAt);
             // The owner always looks at work nobody gave: an automatic type is reviewed at least lightly.
             String level = "auto".equals(type.reviewLevel()) ? "light" : type.reviewLevel();
             Spec spec = repo.put(farm, task, type.key(), level, type.evidence());
