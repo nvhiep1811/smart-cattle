@@ -11,6 +11,7 @@ import com.smartcattle.core_service.integration.mcp.McpRequestRateLimiter;
 import com.smartcattle.core_service.integration.mcp.McpTrafficProperties;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
@@ -98,6 +99,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
     @Autowired ApplicationContext application;
     @Autowired StringRedisTemplate redis;
     @Autowired RegisteredClientRepository registeredClients;
+    @Autowired MeterRegistry meters;
     static Clock mcpTestClock() { return MCP_CLOCK; }
     private static final class OffsetClock extends Clock {
         private volatile Duration offset = Duration.ZERO;
@@ -347,6 +349,63 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("invalid_grant"));
         perform(refreshRequest(current, REFRESH_CLIENT)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_grant"));
+    }
+
+    @Test void refreshDiagnosticsDistinguishInactivityFromUserRevocation() throws Exception {
+        membershipInAllowedFarm();
+        var browser = login();
+        var inactive = exchangeRefreshClient(browser, "mcp.read offline_access");
+        var revoked = exchangeRefreshClient(browser, "mcp.read offline_access");
+        var binding = codec.decode(revoked.path("access_token").asString());
+        double idleBefore = refreshEvents("rejected", "idle_expired");
+        double revokedBefore = refreshEvents("rejected", "grant_revoked");
+
+        perform(post("/mcp/connections/" + binding.grantId() + "/revoke").session(browser.session())
+                .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().is3xxRedirection());
+        perform(refreshRequest(revoked.path("refresh_token").asString(), REFRESH_CLIENT))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("invalid_grant"))
+                .andExpect(jsonPath("$.error_description").doesNotExist());
+        try {
+            MCP_CLOCK.offset = Duration.ofHours(1).plusMinutes(1);
+            perform(refreshRequest(inactive.path("refresh_token").asString(), REFRESH_CLIENT))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("invalid_grant"))
+                    .andExpect(jsonPath("$.error_description").doesNotExist());
+        } finally {
+            MCP_CLOCK.offset = Duration.ZERO;
+        }
+
+        assertThat(refreshEvents("rejected", "grant_revoked")).isEqualTo(revokedBefore + 1);
+        assertThat(refreshEvents("rejected", "idle_expired")).isEqualTo(idleBefore + 1);
+    }
+
+    @Test void refreshDiagnosticsReportCommittedReplayWithoutLoggingBindingData(CapturedOutput output) throws Exception {
+        membershipInAllowedFarm();
+        var first = exchangeRefreshClient(login(), "mcp.read offline_access");
+        String original = first.path("refresh_token").asString();
+        var binding = codec.decode(first.path("access_token").asString());
+        double rotatedBefore = refreshEvents("rotated", "ok");
+        double replayBefore = refreshEvents("rejected", "replay");
+        String successor = refresh(original, null).path("refresh_token").asString();
+        perform(refreshRequest(original, REFRESH_CLIENT)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_grant"))
+                .andExpect(jsonPath("$.error_description").doesNotExist());
+        perform(refreshRequest(successor, REFRESH_CLIENT)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_grant"));
+
+        assertThat(refreshEvents("rotated", "ok")).isEqualTo(rotatedBefore + 1);
+        assertThat(refreshEvents("rejected", "replay")).isEqualTo(replayBefore + 1);
+        var replayLogs = output.getAll().lines().filter(line -> line.contains("MCP OAuth refresh outcome=rejected reason=replay")).toList();
+        assertThat(replayLogs).singleElement().satisfies(line -> {
+            assertThat(line).doesNotContain(original, successor, first.path("access_token").asString(), REFRESH_CLIENT,
+                    binding.grantId().toString(), actor.user().toString(), ALLOWED_FARM.toString(), RESOURCE);
+        });
+        assertThat(meters.find("mcp.oauth.refresh.requests").meters()).allSatisfy(meter ->
+                assertThat(meter.getId().getTags()).extracting(tag -> tag.getKey()).containsExactlyInAnyOrder("outcome", "reason"));
+    }
+
+    private double refreshEvents(String outcome, String reason) {
+        var counter = meters.find("mcp.oauth.refresh.requests").tags("outcome", outcome, "reason", reason).counter();
+        return counter == null ? 0 : counter.count();
     }
 
     @Test void userRevocationAndMembershipCutoffBlockRefresh() throws Exception {

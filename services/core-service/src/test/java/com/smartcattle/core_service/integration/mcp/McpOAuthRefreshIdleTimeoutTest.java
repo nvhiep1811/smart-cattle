@@ -5,6 +5,7 @@ import com.smartcattle.core_service.domain.mcp.repository.McpGrantRepository;
 import com.smartcattle.core_service.domain.mcp.repository.McpRefreshTokenRepository;
 import com.smartcattle.core_service.domain.mcp.repository.McpRefreshTokenRepository.Stored;
 import com.smartcattle.core_service.domain.mcp.service.McpGrantAccessService;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -104,7 +105,7 @@ class McpOAuthRefreshIdleTimeoutTest {
         var transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         return new McpOAuthRefreshTokens(tokens, grants, mock(McpGrantAccessService.class), properties(timeout),
-                Clock.fixed(NOW, ZoneOffset.UTC), transactions);
+                Clock.fixed(NOW, ZoneOffset.UTC), transactions, new SimpleMeterRegistry());
     }
 
     private static McpOAuthProperties properties(String timeout) {
