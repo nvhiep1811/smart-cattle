@@ -23,8 +23,12 @@ public final class PlatformActivityViews {
      * read from the membership history; Super Admins are left out everywhere.
      */
     public record ActivityStats(LocalDate from, LocalDate to, long activeAccounts, Channels channels,
-                                List<Day> days, List<HourCell> hours, Funnel funnel, Storage storage, Email email,
-                                List<TopFarm> topFarms) { }
+                                List<Day> days, List<HourCell> hours, Funnel funnel, Funnel allTimeFunnel,
+                                List<StalledAccount> stalledInWindow, List<StalledAccount> stalledAll,
+                                Storage storage, Email email, List<TopFarm> topFarms) { }
+
+    /** An account that entered the signup-to-paid funnel and has not yet converted to a paid plan. */
+    public record StalledAccount(UUID userId, String label, String stage, Instant sinceAt) { }
 
     /** Accounts active in the window by the channels they used. */
     public record Channels(long webOnly, long appOnly, long both) { }

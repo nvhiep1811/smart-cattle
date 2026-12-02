@@ -9,6 +9,7 @@ import com.smartcattle.core_service.domain.subscription.repository.PaymentSettle
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyState;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementTermRepository;
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -87,7 +88,8 @@ public class SubscriptionEntitlementService {
         // time. Start a full paid term now, never replace a different paid term.
         expire(active, now);
         Instant expiry = plusMonths(now, months);
-        UUID subscription = insertActive(settlement.farmId(), settlement.planId(), now, expiry);
+        UUID subscription = insertActive(settlement.farmId(), settlement.planId(), now, expiry,
+                settlement.offer().price(), months);
         appendPolicy(settlement, subscription, now, expiry);
         return true;
     }
@@ -99,7 +101,8 @@ public class SubscriptionEntitlementService {
         if (active != null)
             expire(active, now);
         Instant expiry = plusMonths(now, months);
-        UUID subscription = insertActive(settlement.farmId(), settlement.planId(), now, expiry);
+        UUID subscription = insertActive(settlement.farmId(), settlement.planId(), now, expiry,
+                settlement.offer().price(), months);
         appendPolicy(settlement, subscription, now, expiry);
     }
 
@@ -111,7 +114,7 @@ public class SubscriptionEntitlementService {
         // Only the persisted, still-current expired basis may recover; never replace another paid term.
         Instant renewalStart = active.expiresAt().isAfter(now) ? active.expiresAt() : now;
         Instant renewedExpiry = plusMonths(renewalStart, months);
-        queries.extendActive(Timestamp.from(renewedExpiry), active.id());
+        queries.extendActive(Timestamp.from(renewedExpiry), active.id(), settlement.offer().price(), months);
 
         Duration extension = Duration.between(active.expiresAt(), renewedExpiry);
         terms.shiftScheduled(settlement.farmId(), extension);
@@ -143,9 +146,11 @@ public class SubscriptionEntitlementService {
         queries.expireActive(Timestamp.from(expiresAt), active.id());
     }
 
-    private UUID insertActive(UUID farmId, UUID planId, Instant startedAt, Instant expiresAt) {
+    private UUID insertActive(UUID farmId, UUID planId, Instant startedAt, Instant expiresAt,
+            BigDecimal contractedPriceVnd, Integer billingPeriodMonths) {
         UUID id = UUID.randomUUID();
-        queries.insertActive(id, farmId, planId, Timestamp.from(startedAt), Timestamp.from(expiresAt));
+        queries.insertActive(id, farmId, planId, Timestamp.from(startedAt), Timestamp.from(expiresAt),
+                contractedPriceVnd, billingPeriodMonths);
         return id;
     }
 

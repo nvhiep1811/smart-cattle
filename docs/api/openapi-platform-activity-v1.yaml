@@ -296,7 +296,7 @@ components:
         hours: {type: integer, minimum: 1, maximum: 16777215, description: 'Bit h set = active in hour h (0-23), business time.'}
     ActivityStats:
       type: object
-      required: [from, to, activeAccounts, channels, days, hours, funnel, storage, email, topFarms]
+      required: [from, to, activeAccounts, channels, days, hours, funnel, allTimeFunnel, stalledInWindow, stalledAll, storage, email, topFarms]
       properties:
         from: {type: string, format: date}
         to: {type: string, format: date}
@@ -332,16 +332,19 @@ components:
               hour: {type: integer, minimum: 0, maximum: 23}
               accounts: {type: integer, format: int64}
         funnel:
-          type: object
-          description: Accounts created in the window, by provenance.
-          required: [signedUp, verified, ownFarm, paid, provisioned, unknownOrigin]
-          properties:
-            signedUp: {type: integer, format: int64, description: Registered themselves.}
-            verified: {type: integer, format: int64, description: Of signedUp, confirmed their email.}
-            ownFarm: {type: integer, format: int64, description: Of signedUp, founded a farm.}
-            paid: {type: integer, format: int64, description: Of signedUp, founded a farm with an applied plan payment.}
-            provisioned: {type: integer, format: int64, description: Created by a farm owner for a worker.}
-            unknownOrigin: {type: integer, format: int64, description: Older than provenance records.}
+          $ref: '#/components/schemas/FunnelCounts'
+        allTimeFunnel:
+          $ref: '#/components/schemas/FunnelCounts'
+        stalledInWindow:
+          type: array
+          maxItems: 3
+          description: Up to 3 accounts created in the window that have not yet converted to a paid plan.
+          items: {$ref: '#/components/schemas/StalledAccount'}
+        stalledAll:
+          type: array
+          maxItems: 3
+          description: Up to 3 all-time accounts in the funnel that have not yet converted to a paid plan.
+          items: {$ref: '#/components/schemas/StalledAccount'}
         storage:
           type: object
           description: Files stored now; addedBytes = uploaded in the window and still stored.
@@ -369,6 +372,24 @@ components:
               name: {type: string}
               agentUsed: {type: integer, format: int64}
               visionUsed: {type: integer, format: int64}
+    FunnelCounts:
+      type: object
+      required: [signedUp, verified, ownFarm, paid, provisioned, unknownOrigin]
+      properties:
+        signedUp: {type: integer, format: int64, description: Self-registered (and pre-provenance founders in all-time scope).}
+        verified: {type: integer, format: int64, description: Of signedUp, confirmed their email.}
+        ownFarm: {type: integer, format: int64, description: Of signedUp, founded a farm.}
+        paid: {type: integer, format: int64, description: Of signedUp, founded a farm with an applied plan payment.}
+        provisioned: {type: integer, format: int64, description: Created by a farm owner for a worker.}
+        unknownOrigin: {type: integer, format: int64, description: Older than provenance records.}
+    StalledAccount:
+      type: object
+      required: [userId, label, stage, sinceAt]
+      properties:
+        userId: {type: string, format: uuid}
+        label: {type: string, description: Farm name when stage is FREE_FARM, otherwise display name or email/username.}
+        stage: {type: string, enum: [UNVERIFIED, NO_FARM, FREE_FARM]}
+        sinceAt: {type: string, format: date-time}
     FarmUsage:
       type: object
       required: [periodStart, periodEnd, agentUsed, visionUsed, storedBytes, storedFiles, activeMembers7d, members]

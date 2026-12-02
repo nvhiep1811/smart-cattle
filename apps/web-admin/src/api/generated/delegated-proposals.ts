@@ -361,7 +361,7 @@ export interface components {
         'application/json': components['schemas']['Envelope'];
       };
     };
-    /** @description Escaped HTML; Cache-Control no-store, Referrer-Policy no-referrer, framing denied; no credentials in links */
+    /** @description Escaped HTML; Cache-Control no-store, Referrer-Policy same-origin, framing denied; no credentials in links */
     Html: {
       headers: {
         [name: string]: unknown;
@@ -370,7 +370,7 @@ export interface components {
         'text/html': string;
       };
     };
-    /** @description Native HTML/form denial, no business execution; no-store and no-referrer */
+    /** @description Native HTML/form denial, no business execution; no-store and same-origin referrer policy */
     HtmlError: {
       headers: {
         [name: string]: unknown;

@@ -234,39 +234,12 @@ export interface components {
         /** Format: int64 */
         accounts: number;
       }[];
-      /** @description Accounts created in the window, by provenance. */
-      funnel: {
-        /**
-         * Format: int64
-         * @description Registered themselves.
-         */
-        signedUp: number;
-        /**
-         * Format: int64
-         * @description Of signedUp
-         */
-        verified: number;
-        /**
-         * Format: int64
-         * @description Of signedUp
-         */
-        ownFarm: number;
-        /**
-         * Format: int64
-         * @description Of signedUp
-         */
-        paid: number;
-        /**
-         * Format: int64
-         * @description Created by a farm owner for a worker.
-         */
-        provisioned: number;
-        /**
-         * Format: int64
-         * @description Older than provenance records.
-         */
-        unknownOrigin: number;
-      };
+      funnel: components['schemas']['FunnelCounts'];
+      allTimeFunnel: components['schemas']['FunnelCounts'];
+      /** @description Up to 3 accounts created in the window that have not yet converted to a paid plan. */
+      stalledInWindow: components['schemas']['StalledAccount'][];
+      /** @description Up to 3 all-time accounts in the funnel that have not yet converted to a paid plan. */
+      stalledAll: components['schemas']['StalledAccount'][];
       /** @description Files stored now; addedBytes = uploaded in the window and still stored. */
       storage: {
         /** Format: int64 */
@@ -293,6 +266,48 @@ export interface components {
         /** Format: int64 */
         visionUsed: number;
       }[];
+    };
+    FunnelCounts: {
+      /**
+       * Format: int64
+       * @description Self-registered (and pre-provenance founders in all-time scope).
+       */
+      signedUp: number;
+      /**
+       * Format: int64
+       * @description Of signedUp
+       */
+      verified: number;
+      /**
+       * Format: int64
+       * @description Of signedUp
+       */
+      ownFarm: number;
+      /**
+       * Format: int64
+       * @description Of signedUp
+       */
+      paid: number;
+      /**
+       * Format: int64
+       * @description Created by a farm owner for a worker.
+       */
+      provisioned: number;
+      /**
+       * Format: int64
+       * @description Older than provenance records.
+       */
+      unknownOrigin: number;
+    };
+    StalledAccount: {
+      /** Format: uuid */
+      userId: string;
+      /** @description Farm name when stage is FREE_FARM */
+      label: string;
+      /** @enum {string} */
+      stage: 'UNVERIFIED' | 'NO_FARM' | 'FREE_FARM';
+      /** Format: date-time */
+      sinceAt: string;
     };
     FarmUsage: {
       /** Format: date-time */

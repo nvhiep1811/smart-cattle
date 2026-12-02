@@ -33,6 +33,8 @@ public class SubscriptionOrderService {
     private final PlanPolicyRepository policies;
     @Value("${app.subscription.orders.preparation-minutes:15}")
     private int preparationMinutes;
+    @Value("${app.subscription.renewal.window-days:7}")
+    private int renewalWindowDays = 7;
 
     @Transactional
     public SubscriptionOrderDto prepare(UUID farm, String key, PrepareSubscriptionOrderRequest request) {
@@ -87,6 +89,16 @@ public class SubscriptionOrderService {
                 boolean same = basis.planId().equals(offer.id());
                 if ((request.operation() == Operation.RENEW) != same) {
                     throw new AppException(ErrorCode.SUBSCRIPTION_STATE_CHANGED, "Operation does not match selected plan");
+                }
+                if (!cancellations.scheduledChanges(farm).isEmpty()) {
+                    throw new AppException(ErrorCode.SUBSCRIPTION_STATE_CHANGED, "A purchased plan change is already scheduled");
+                }
+                if (request.operation() == Operation.RENEW && renewalWindowDays >= 0) {
+                    Instant renewalOpensAt = basis.expiresAt().minus(renewalWindowDays, ChronoUnit.DAYS);
+                    if (now.isBefore(renewalOpensAt)) {
+                        throw new AppException(ErrorCode.SUBSCRIPTION_STATE_CHANGED,
+                                "Renewal opens " + renewalWindowDays + " days before the current term expires");
+                    }
                 }
             }
         }

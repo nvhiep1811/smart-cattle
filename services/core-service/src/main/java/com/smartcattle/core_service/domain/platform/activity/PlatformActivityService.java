@@ -44,6 +44,7 @@ public class PlatformActivityService {
         Instant end = time.startOf(to);
         return new ActivityStats(from, to, repository.activeAccounts(from, to), repository.channels(from, to),
                 repository.days(from, to), repository.hours(from, to), repository.funnel(start, end),
+                repository.allTimeFunnel(), repository.stalledInWindow(start, end), repository.stalledAll(),
                 repository.storage(start, end), repository.email(start, end), repository.topFarms(start, end));
     }
 

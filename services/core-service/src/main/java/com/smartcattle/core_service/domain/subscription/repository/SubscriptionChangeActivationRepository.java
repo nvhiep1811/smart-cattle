@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.subscription.repository;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -45,11 +46,17 @@ public class SubscriptionChangeActivationRepository {
 
     public List<Change> findChange(UUID changeId) {
         return jdbc.query("""
-                SELECT id,farm_id,service_plan_id,effective_at,expires_at,status
-                FROM farm_subscription_changes WHERE id=?
+                SELECT c.id, c.farm_id, c.service_plan_id, c.effective_at, c.expires_at, c.status,
+                       (o.offer ->> 'price')::numeric(14,2) AS contracted_price_vnd,
+                       (o.offer ->> 'billingPeriodMonths')::int AS contracted_billing_period_months
+                FROM farm_subscription_changes c
+                LEFT JOIN subscription_orders o ON o.id = c.source_order_id
+                WHERE c.id=?
                 """, (rs, row) -> new Change(rs.getObject("id", UUID.class), rs.getObject("farm_id", UUID.class),
                 rs.getObject("service_plan_id", UUID.class), rs.getTimestamp("effective_at").toInstant(),
-                rs.getTimestamp("expires_at").toInstant(), rs.getString("status")), changeId);
+                rs.getTimestamp("expires_at").toInstant(), rs.getString("status"),
+                rs.getBigDecimal("contracted_price_vnd"),
+                rs.getObject("contracted_billing_period_months", Integer.class)), changeId);
     }
 
     public void lockFarm(UUID farmId) {
@@ -59,7 +66,8 @@ public class SubscriptionChangeActivationRepository {
     public List<Change> lockChange(Change change) {
         return jdbc.query("SELECT status,effective_at,expires_at FROM farm_subscription_changes WHERE id=? FOR UPDATE",
                 (rs, row) -> new Change(change.id(), change.farmId(), change.planId(), rs.getTimestamp("effective_at").toInstant(),
-                        rs.getTimestamp("expires_at").toInstant(), rs.getString("status")), change.id());
+                        rs.getTimestamp("expires_at").toInstant(), rs.getString("status"),
+                        change.contractedPriceVnd(), change.contractedBillingPeriodMonths()), change.id());
     }
 
     public List<Active> lockActive(UUID farmId) {
@@ -74,8 +82,17 @@ public class SubscriptionChangeActivationRepository {
     }
 
     public int extendActive(Timestamp expiresAt, UUID id) {
-        return jdbc.update("UPDATE farm_subscriptions SET expires_at=? WHERE id=? AND status='ACTIVE'",
-                        expiresAt, id);
+        return extendActive(expiresAt, id, null, null);
+    }
+
+    public int extendActive(Timestamp expiresAt, UUID id, BigDecimal contractedPriceVnd, Integer billingPeriodMonths) {
+        return jdbc.update("""
+                UPDATE farm_subscriptions
+                SET expires_at=?,
+                    contracted_price_vnd=COALESCE(?, contracted_price_vnd),
+                    contracted_billing_period_months=COALESCE(?, contracted_billing_period_months)
+                WHERE id=? AND status='ACTIVE'
+                """, expiresAt, contractedPriceVnd, billingPeriodMonths, id);
     }
 
     public int expireActive(Timestamp expiresAt, UUID id) {
@@ -84,11 +101,16 @@ public class SubscriptionChangeActivationRepository {
     }
 
     public int insertActive(UUID id, UUID farmId, UUID planId, Timestamp effectiveAt, Timestamp expiresAt) {
+        return insertActive(id, farmId, planId, effectiveAt, expiresAt, null, null);
+    }
+
+    public int insertActive(UUID id, UUID farmId, UUID planId, Timestamp effectiveAt, Timestamp expiresAt,
+            BigDecimal contractedPriceVnd, Integer billingPeriodMonths) {
         return jdbc.update("""
-                INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at,auto_renew)
-                VALUES (?,?,?,'ACTIVE',?,?,FALSE)
-                """, id, farmId, planId, effectiveAt,
-                expiresAt);
+                INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at,auto_renew,
+                    contracted_price_vnd,contracted_billing_period_months)
+                VALUES (?,?,?,'ACTIVE',?,?,FALSE,?,?)
+                """, id, farmId, planId, effectiveAt, expiresAt, contractedPriceVnd, billingPeriodMonths);
     }
 
     public int markApplied(Timestamp appliedAt, UUID id) {
@@ -96,7 +118,12 @@ public class SubscriptionChangeActivationRepository {
                 appliedAt, id);
     }
 
-    public record Change(UUID id, UUID farmId, UUID planId, Instant effectiveAt, Instant expiresAt, String status) { }
+    public record Change(UUID id, UUID farmId, UUID planId, Instant effectiveAt, Instant expiresAt, String status,
+            BigDecimal contractedPriceVnd, Integer contractedBillingPeriodMonths) {
+        public Change(UUID id, UUID farmId, UUID planId, Instant effectiveAt, Instant expiresAt, String status) {
+            this(id, farmId, planId, effectiveAt, expiresAt, status, null, null);
+        }
+    }
 
     public record DueChange(UUID id, UUID farmId, Instant effectiveAt) { }
 

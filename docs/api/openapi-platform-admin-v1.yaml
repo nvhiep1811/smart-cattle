@@ -18,8 +18,8 @@ paths:
       description: >-
         SUPER_ADMIN only. Live counts of farms (all, ACTIVE, SUSPENDED, created in the window), accounts (all, created
         in the window, owners and workers with an ACTIVE membership, disabled), paying farms (ACTIVE unexpired
-        subscription on a plan priced above zero) and free farms (the rest), MRR (sum of price / billing period of
-        those subscriptions), farms per plan, pending and reconciliation-required orders, and the gross VND of APPLIED
+        subscription on a plan priced above zero) and free farms (the rest), MRR (sum of contracted price / billing
+        period captured at settlement, never inflated retroactively by catalog repricing), farms per plan, pending and reconciliation-required orders, and the gross VND of APPLIED
         subscription settlements per Vietnam calendar month across [from, to). Not net accounting revenue; no farm
         sales or operational data.
       parameters:
@@ -308,7 +308,7 @@ components:
         version: {type: integer, format: int64}
     PlatformOverview:
       type: object
-      required: [from, to, totalFarms, newFarms, activeFarms, suspendedFarms, totalAccounts, newAccounts, ownerAccounts, workerAccounts, disabledAccounts, payingFarms, freeFarms, mrrVnd, revenueVnd, revenueByMonth, farmsByPlan, pendingOrders, reconciliationOrders]
+      required: [from, to, totalFarms, newFarms, activeFarms, suspendedFarms, totalAccounts, newAccounts, ownerAccounts, workerAccounts, disabledAccounts, customerAccounts, newCustomerAccounts, customerOwnerAccounts, customerWorkerAccounts, unassignedAccounts, disabledCustomerAccounts, payingFarms, freeFarms, mrrVnd, revenueVnd, ytdRevenueVnd, ytdPaidCount, prevMonthMtdRevenueVnd, revenueByMonth, farmsByPlan, pendingOrders, reconciliationOrders]
       properties:
         from: {type: string, format: date}
         to: {type: string, format: date}
@@ -321,19 +321,29 @@ components:
         ownerAccounts: {type: integer, format: int64}
         workerAccounts: {type: integer, format: int64}
         disabledAccounts: {type: integer, format: int64}
+        customerAccounts: {type: integer, format: int64, description: Non-admin user accounts (platform_role IS NULL). Equals customerOwnerAccounts + customerWorkerAccounts + unassignedAccounts.}
+        newCustomerAccounts: {type: integer, format: int64, description: Non-admin user accounts created in the window.}
+        customerOwnerAccounts: {type: integer, format: int64, description: Customer accounts with an active FARM_OWNER membership.}
+        customerWorkerAccounts: {type: integer, format: int64, description: Customer accounts with an active FIELD_WORKER membership and no active FARM_OWNER membership.}
+        unassignedAccounts: {type: integer, format: int64, description: Customer accounts with no active farm membership.}
+        disabledCustomerAccounts: {type: integer, format: int64, description: Disabled non-admin user accounts.}
         payingFarms: {type: integer, format: int64}
         freeFarms: {type: integer, format: int64}
-        mrrVnd: {type: integer, format: int64}
+        mrrVnd: {type: integer, format: int64, description: Monthly recurring revenue summed from contracted prices of active paid subscriptions.}
         revenueVnd: {type: integer, format: int64, description: Gross VND of APPLIED settlements in the window.}
+        ytdRevenueVnd: {type: integer, format: int64, description: Gross VND of APPLIED settlements in the current Vietnam calendar year.}
+        ytdPaidCount: {type: integer, format: int64, description: Number of APPLIED VND settlements in the current Vietnam calendar year.}
+        prevMonthMtdRevenueVnd: {type: integer, format: int64, description: Gross VND of APPLIED settlements over the same elapsed duration at the start of the previous Vietnam calendar month.}
         revenueByMonth:
           type: array
           description: Every Vietnam month of the window in order, zero when nothing was applied.
           items:
             type: object
-            required: [month, amountVnd]
+            required: [month, amountVnd, paidCount]
             properties:
               month: {type: string, description: yyyy-MM}
               amountVnd: {type: integer, format: int64}
+              paidCount: {type: integer, format: int64}
         farmsByPlan:
           type: array
           items:

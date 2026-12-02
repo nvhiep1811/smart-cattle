@@ -7,6 +7,7 @@ import com.smartcattle.core_service.domain.platform.activity.PlatformActivityVie
 import com.smartcattle.core_service.domain.platform.activity.PlatformActivityViews.FarmUsage;
 import com.smartcattle.core_service.domain.platform.activity.PlatformActivityViews.Funnel;
 import com.smartcattle.core_service.domain.platform.activity.PlatformActivityViews.HourCell;
+import com.smartcattle.core_service.domain.platform.activity.PlatformActivityViews.StalledAccount;
 import com.smartcattle.core_service.domain.platform.activity.PlatformActivityViews.Storage;
 import com.smartcattle.core_service.domain.platform.activity.PlatformActivityViews.TopFarm;
 import java.sql.Timestamp;
@@ -121,6 +122,107 @@ class PlatformActivityRepository {
                 """, (rs, i) -> new Funnel(rs.getLong("signed_up"), rs.getLong("verified"), rs.getLong("own_farm"),
                 rs.getLong("paid"), rs.getLong("provisioned"), rs.getLong("unknown_origin")),
                 Timestamp.from(from), Timestamp.from(to));
+    }
+
+    /** All-time funnel across self-registered users and pre-provenance farm founders (excludes SUPER_ADMIN and invited workers). */
+    Funnel allTimeFunnel() {
+        return jdbc.queryForObject("""
+                WITH base AS (
+                  SELECT u.id, u.email_verified, o.source,
+                         EXISTS (SELECT 1 FROM platform_events e WHERE e.kind='FARM_CREATED' AND e.user_id=u.id) AS founded
+                  FROM users u LEFT JOIN account_provisioning_origins o ON o.user_id=u.id
+                  WHERE u.platform_role IS NULL
+                ),
+                cohort AS (
+                  SELECT * FROM base WHERE source='REGISTRATION' OR (source IS NULL AND founded)
+                )
+                SELECT count(*) AS signed_up,
+                  count(*) FILTER (WHERE email_verified) AS verified,
+                  count(*) FILTER (WHERE founded) AS own_farm,
+                  count(*) FILTER (WHERE founded AND EXISTS (
+                      SELECT 1 FROM platform_events e
+                      JOIN subscription_payment_settlements s ON s.farm_id=e.farm_id AND s.status='APPLIED'
+                      WHERE e.kind='FARM_CREATED' AND e.user_id=cohort.id)) AS paid,
+                  (SELECT count(*) FROM base WHERE source='WORKER_INVITATION') AS provisioned,
+                  (SELECT count(*) FROM base WHERE source IS NULL AND NOT founded) AS unknown_origin
+                FROM cohort
+                """, (rs, i) -> new Funnel(rs.getLong("signed_up"), rs.getLong("verified"), rs.getLong("own_farm"),
+                rs.getLong("paid"), rs.getLong("provisioned"), rs.getLong("unknown_origin")));
+    }
+
+    /** Up to 3 accounts that have not yet paid, prioritized closest to conversion (FREE_FARM -> NO_FARM -> UNVERIFIED). */
+    List<StalledAccount> stalledInWindow(Instant from, Instant to) {
+        return jdbc.query("""
+                WITH cohort AS (
+                  SELECT u.id, u.display_name, u.email, u.username, u.email_verified, u.created_at,
+                         (SELECT e.farm_id FROM platform_events e
+                          WHERE e.kind='FARM_CREATED' AND e.user_id=u.id ORDER BY e.at DESC LIMIT 1) AS latest_farm_id,
+                         (SELECT e.at FROM platform_events e
+                          WHERE e.kind='FARM_CREATED' AND e.user_id=u.id ORDER BY e.at DESC LIMIT 1) AS founded_at,
+                         EXISTS (SELECT 1 FROM platform_events e
+                                 JOIN subscription_payment_settlements s ON s.farm_id=e.farm_id AND s.status='APPLIED'
+                                 WHERE e.kind='FARM_CREATED' AND e.user_id=u.id) AS paid
+                  FROM users u JOIN account_provisioning_origins o ON o.user_id=u.id
+                  WHERE u.platform_role IS NULL AND o.source='REGISTRATION'
+                    AND u.created_at>=? AND u.created_at<?
+                )
+                SELECT c.id AS user_id,
+                       CASE
+                         WHEN c.latest_farm_id IS NOT NULL THEN coalesce(f.name, nullif(c.display_name, ''), c.email, c.username)
+                         ELSE coalesce(nullif(c.display_name, ''), c.email, c.username)
+                       END AS label,
+                       CASE
+                         WHEN c.latest_farm_id IS NOT NULL THEN 'FREE_FARM'
+                         WHEN c.email_verified THEN 'NO_FARM'
+                         ELSE 'UNVERIFIED'
+                       END AS stage,
+                       coalesce(c.founded_at, c.created_at) AS since_at
+                FROM cohort c LEFT JOIN farms f ON f.id=c.latest_farm_id
+                WHERE NOT c.paid
+                ORDER BY CASE WHEN c.latest_farm_id IS NOT NULL THEN 0 WHEN c.email_verified THEN 1 ELSE 2 END,
+                         coalesce(c.founded_at, c.created_at) DESC
+                LIMIT 3
+                """, (rs, i) -> new StalledAccount(rs.getObject("user_id", UUID.class), rs.getString("label"),
+                rs.getString("stage"), rs.getTimestamp("since_at").toInstant()),
+                Timestamp.from(from), Timestamp.from(to));
+    }
+
+    /** Up to 3 all-time accounts that have not yet paid, prioritized closest to conversion. */
+    List<StalledAccount> stalledAll() {
+        return jdbc.query("""
+                WITH base AS (
+                  SELECT u.id, u.display_name, u.email, u.username, u.email_verified, u.created_at, o.source,
+                         (SELECT e.farm_id FROM platform_events e
+                          WHERE e.kind='FARM_CREATED' AND e.user_id=u.id ORDER BY e.at DESC LIMIT 1) AS latest_farm_id,
+                         (SELECT e.at FROM platform_events e
+                          WHERE e.kind='FARM_CREATED' AND e.user_id=u.id ORDER BY e.at DESC LIMIT 1) AS founded_at,
+                         EXISTS (SELECT 1 FROM platform_events e
+                                 JOIN subscription_payment_settlements s ON s.farm_id=e.farm_id AND s.status='APPLIED'
+                                 WHERE e.kind='FARM_CREATED' AND e.user_id=u.id) AS paid
+                  FROM users u LEFT JOIN account_provisioning_origins o ON o.user_id=u.id
+                  WHERE u.platform_role IS NULL
+                ),
+                cohort AS (
+                  SELECT * FROM base WHERE source='REGISTRATION' OR (source IS NULL AND latest_farm_id IS NOT NULL)
+                )
+                SELECT c.id AS user_id,
+                       CASE
+                         WHEN c.latest_farm_id IS NOT NULL THEN coalesce(f.name, nullif(c.display_name, ''), c.email, c.username)
+                         ELSE coalesce(nullif(c.display_name, ''), c.email, c.username)
+                       END AS label,
+                       CASE
+                         WHEN c.latest_farm_id IS NOT NULL THEN 'FREE_FARM'
+                         WHEN c.email_verified THEN 'NO_FARM'
+                         ELSE 'UNVERIFIED'
+                       END AS stage,
+                       coalesce(c.founded_at, c.created_at) AS since_at
+                FROM cohort c LEFT JOIN farms f ON f.id=c.latest_farm_id
+                WHERE NOT c.paid
+                ORDER BY CASE WHEN c.latest_farm_id IS NOT NULL THEN 0 WHEN c.email_verified THEN 1 ELSE 2 END,
+                         coalesce(c.founded_at, c.created_at) DESC
+                LIMIT 3
+                """, (rs, i) -> new StalledAccount(rs.getObject("user_id", UUID.class), rs.getString("label"),
+                rs.getString("stage"), rs.getTimestamp("since_at").toInstant()));
     }
 
     Storage storage(Instant from, Instant to) {

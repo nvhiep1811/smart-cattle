@@ -52,4 +52,14 @@ public class SubscriptionEmailRepository {
     public String planName(UUID plan) {
         return jdbc.queryForObject("SELECT name FROM service_plans WHERE id=?", String.class, plan);
     }
+
+    public record PlanOffer(String name, java.math.BigDecimal price, Integer billingPeriodMonths, String status) { }
+
+    public PlanOffer planOffer(UUID plan) {
+        return jdbc.query("""
+                SELECT name, price, billing_period_months, status FROM service_plans WHERE id=?
+                """, (rs, row) -> new PlanOffer(rs.getString("name"), rs.getBigDecimal("price"),
+                rs.getObject("billing_period_months", Integer.class), rs.getString("status")), plan)
+                .stream().findFirst().orElse(null);
+    }
 }

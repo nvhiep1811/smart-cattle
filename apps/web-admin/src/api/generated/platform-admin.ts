@@ -13,7 +13,7 @@ export interface paths {
     };
     /**
      * Platform overview for the console dashboard
-     * @description SUPER_ADMIN only. Live counts of farms (all, ACTIVE, SUSPENDED, created in the window), accounts (all, created in the window, owners and workers with an ACTIVE membership, disabled), paying farms (ACTIVE unexpired subscription on a plan priced above zero) and free farms (the rest), MRR (sum of price / billing period of those subscriptions), farms per plan, pending and reconciliation-required orders, and the gross VND of APPLIED subscription settlements per Vietnam calendar month across [from, to). Not net accounting revenue; no farm sales or operational data.
+     * @description SUPER_ADMIN only. Live counts of farms (all, ACTIVE, SUSPENDED, created in the window), accounts (all, created in the window, owners and workers with an ACTIVE membership, disabled), paying farms (ACTIVE unexpired subscription on a plan priced above zero) and free farms (the rest), MRR (sum of contracted price / billing period captured at settlement, never inflated retroactively by catalog repricing), farms per plan, pending and reconciliation-required orders, and the gross VND of APPLIED subscription settlements per Vietnam calendar month across [from, to). Not net accounting revenue; no farm sales or operational data.
      */
     get: operations['getPlatformOverview'];
     put?: never;
@@ -253,23 +253,73 @@ export interface components {
       workerAccounts: number;
       /** Format: int64 */
       disabledAccounts: number;
+      /**
+       * Format: int64
+       * @description Non-admin user accounts (platform_role IS NULL). Equals customerOwnerAccounts + customerWorkerAccounts + unassignedAccounts.
+       */
+      customerAccounts: number;
+      /**
+       * Format: int64
+       * @description Non-admin user accounts created in the window.
+       */
+      newCustomerAccounts: number;
+      /**
+       * Format: int64
+       * @description Customer accounts with an active FARM_OWNER membership.
+       */
+      customerOwnerAccounts: number;
+      /**
+       * Format: int64
+       * @description Customer accounts with an active FIELD_WORKER membership and no active FARM_OWNER membership.
+       */
+      customerWorkerAccounts: number;
+      /**
+       * Format: int64
+       * @description Customer accounts with no active farm membership.
+       */
+      unassignedAccounts: number;
+      /**
+       * Format: int64
+       * @description Disabled non-admin user accounts.
+       */
+      disabledCustomerAccounts: number;
       /** Format: int64 */
       payingFarms: number;
       /** Format: int64 */
       freeFarms: number;
-      /** Format: int64 */
+      /**
+       * Format: int64
+       * @description Monthly recurring revenue summed from contracted prices of active paid subscriptions.
+       */
       mrrVnd: number;
       /**
        * Format: int64
        * @description Gross VND of APPLIED settlements in the window.
        */
       revenueVnd: number;
+      /**
+       * Format: int64
+       * @description Gross VND of APPLIED settlements in the current Vietnam calendar year.
+       */
+      ytdRevenueVnd: number;
+      /**
+       * Format: int64
+       * @description Number of APPLIED VND settlements in the current Vietnam calendar year.
+       */
+      ytdPaidCount: number;
+      /**
+       * Format: int64
+       * @description Gross VND of APPLIED settlements over the same elapsed duration at the start of the previous Vietnam calendar month.
+       */
+      prevMonthMtdRevenueVnd: number;
       /** @description Every Vietnam month of the window in order, zero when nothing was applied. */
       revenueByMonth: {
         /** @description yyyy-MM */
         month: string;
         /** Format: int64 */
         amountVnd: number;
+        /** Format: int64 */
+        paidCount: number;
       }[];
       farmsByPlan: {
         planCode: string;

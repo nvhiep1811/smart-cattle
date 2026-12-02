@@ -297,6 +297,13 @@ class PlatformActivityIntegrationTest {
         assertThat(funnel.path("paid").asLong()).isZero();
         assertThat(funnel.path("provisioned").asLong()).isEqualTo(1);
         assertThat(funnel.path("unknownOrigin").asLong()).isZero();
+        JsonNode allTimeFunnel = stats.path("allTimeFunnel");
+        assertThat(allTimeFunnel.path("signedUp").asLong()).isGreaterThanOrEqualTo(2);
+        assertThat(allTimeFunnel.path("ownFarm").asLong()).isGreaterThanOrEqualTo(1);
+        JsonNode stalled = stats.path("stalledInWindow");
+        assertThat(stalled.size()).isEqualTo(2);
+        assertThat(stalled.get(0).path("stage").asString()).isEqualTo("FREE_FARM");
+        assertThat(stalled.get(1).path("stage").asString()).isEqualTo("UNVERIFIED");
         // Exact to the window: the 27 February operation is outside it although its month overlaps the window.
         assertThat(stats.path("topFarms").get(0).path("agentUsed").asLong()).isEqualTo(2);
         assertThat(stats.path("topFarms").get(0).path("visionUsed").asLong()).isEqualTo(1);
