@@ -57,6 +57,14 @@ Prepare these operator-owned inputs before dispatching `promote` with `mcp_produ
 8. After deploy, manually test each intended client with PKCE and new consent, read access for both allowed farms under their respective user memberships, refresh after access-token expiry, and one proposal/approval lifecycle. Record only SHA/run ID, farm labels (not IDs if evidence is shared), client names, and outcomes; never record tokens, keys, or payloads. The CI ingress probe does not authenticate a client or prove that a user can reach a farm.
 9. To disable MCP, dispatch a reviewed `promote` or `rollback` with `mcp_production` unchecked. To retain MCP during a later deployment, explicitly check it again and keep the protected files/allowlist valid. A production rollback to an older bundle lacking the MCP overlay must be performed with the checkbox off.
 
+For the production pilot, after the release supports the option and staging
+refresh has passed, set `app.mcp.oauth.refresh-idle-timeout: P1D` and
+`app.mcp.access.grant-ttl: P7D` under the corresponding existing sections of the
+protected `operator.yaml`. Apply via the reviewed release process so Core reloads
+the file; do not put the setting in the Compose overlay. Without an override,
+the defaults remain one hour idle and one day absolute. The new absolute limit
+applies only to new grants; neither setting extends a deadline already saved.
+
 ### Production SSH preflight
 
 - Tag the production server `tag:smartcattle-prod`. Bind a separate GitHub OIDC credential to the repository's `production` environment subject and only `tag:smartcattle-prod-ci` with Auth Keys Write. Allow that runner tag to reach the production server tag on TCP 22 only. No staging runner access to production and no broad grant covering those devices.
