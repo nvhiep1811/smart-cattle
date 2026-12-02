@@ -311,8 +311,15 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         String page = perform(get("/approvals/mcp/{id}", id).session(login().session())).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-        assertThat(page.substring(0, page.indexOf("<details>"))).contains("Fixture East &lt;Farm&gt;")
+        assertThat(outsideTechnicalDetails(page)).contains("Fixture East &lt;Farm&gt;")
                 .doesNotContain("Fixture West Farm", actor.farm().toString());
+    }
+
+    private static String outsideTechnicalDetails(String page) {
+        // The disclosure may carry styling attributes; assert on everything outside it.
+        var details = Pattern.compile("<details(?=[\\s>])[^>]*>.*?</details\\s*>", Pattern.DOTALL).matcher(page);
+        assertThat(details.find()).as("technical details disclosure is present").isTrue();
+        return page.substring(0, details.start()) + page.substring(details.end());
     }
 
     @Test void approvalAllowsTheRenderedStyleWithoutAllowingArbitraryInlineStyles() throws Exception {
@@ -376,7 +383,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
 
         String page = perform(get("/approvals/mcp/{id}", id).session(browser.session()).header("Accept-Language", "en"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(page.substring(0, page.indexOf("<details>")))
+        assertThat(outsideTechnicalDetails(page))
                 .contains("Name not verified; see technical details", "Fixture feed", "2.5 kg")
                 .doesNotContain(barn.toString(), "Fixture barn");
         assertThat(page).contains(barn.toString()).doesNotContain("/approve\" method=");
@@ -416,7 +423,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         var readToken = nativeToken(browser, "mcp.read");
         String workPreview = perform(get("/approvals/mcp/{id}", proposalIds.get("work_task")).session(browser.session()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(workPreview.substring(0, workPreview.indexOf("<details>")))
+        assertThat(outsideTechnicalDetails(workPreview))
                 .contains("Fixture &lt;Owner&gt;").doesNotContain("Fixture <Owner>", member.toString());
         Map<String, String> readPrefixes = Map.of("work_task", "work", "feeding_schedule", "feeding_schedule",
                 "vaccination_schedule", "vaccination_schedule", "care_schedule", "care_schedule",
@@ -818,8 +825,9 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
                 String.class, actor.farm(), cattle);
         var preview = perform(get("/approvals/mcp/{id}", id).session(browser.session()).header("Accept-Language", "vi"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(preview).contains("Tạo lịch chăm sóc", cattleCode, "30 phút", "Chi tiết kỹ thuật", "<details>");
-        assertThat(preview.substring(0, preview.indexOf("<details>"))).doesNotContain(cattle.toString(), "care_schedule.create");
+        assertThat(preview).contains("Chi tiết kỹ thuật");
+        assertThat(outsideTechnicalDetails(preview)).contains("Tạo lịch chăm sóc", cattleCode, "30 phút")
+                .doesNotContain(cattle.toString(), "care_schedule.create");
 
         approve(browser, id);
         var completed = rpc(token, "tools/call", Map.of("name", "proposal_get_status",
