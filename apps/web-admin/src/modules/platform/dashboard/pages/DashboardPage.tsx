@@ -1,6 +1,7 @@
 import { useLingui } from '@lingui/react/macro';
 import React, { useMemo, useRef, useState } from 'react';
-import { CircleCheck, Hourglass, Minus, Plus, RotateCcw, Sprout } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ChevronRight, CircleCheck, Hourglass, Minus, Plus, RotateCcw, Sprout } from 'lucide-react';
 import { useOverview, useRegions } from '@/hooks/queries/admin/useDashboard';
 import { formatNumber, formatVnd } from '@/utils/format';
 import { PlatformGlobe, type GlobeCountry, type GlobeHandle } from '../components/PlatformGlobe';
@@ -19,6 +20,19 @@ const AMBER = 'text-[#fbbf24]';
 /** Plan colours, validated for this surface with the dataviz palette script. */
 const PLAN_COLORS = ['#16a34a', '#0284c7', '#d97706', '#8b5cf6', '#ec4899'];
 
+const compactVnd = (n: number, billionSuffix: string): string => {
+  if (n >= 1_000_000_000) {
+    return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(n / 1_000_000_000)}${billionSuffix}`;
+  }
+  if (n >= 1_000_000) {
+    return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(n / 1_000_000)}tr`;
+  }
+  if (n >= 1_000) {
+    return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(n / 1_000)}k`;
+  }
+  return `${n}`;
+};
+
 export const DashboardPage: React.FC = () => {
   const { t } = useLingui();
   const { from, to } = useMemo(() => periodRange('last6Months'), []);
@@ -27,6 +41,7 @@ export const DashboardPage: React.FC = () => {
   const slot = useRef<HTMLDivElement>(null);
   const globe = useRef<GlobeHandle>(null);
   const [picked, setPicked] = useState<string>();
+  const [hoveredMonth, setHoveredMonth] = useState<number | null>(null);
 
   const o = overview.data;
   const regions = world.data;
@@ -48,14 +63,18 @@ export const DashboardPage: React.FC = () => {
   const thisMonth = months[months.length - 1];
   const lastMonth = months[months.length - 2];
   const month = thisMonth ? Number(thisMonth.month.slice(5, 7)) : null;
-  const change =
-    thisMonth && lastMonth && lastMonth.amountVnd > 0
-      ? Math.round(((thisMonth.amountVnd - lastMonth.amountVnd) / lastMonth.amountVnd) * 100)
+  const prevMonthNum = lastMonth ? Number(lastMonth.month.slice(5, 7)) : null;
+  const mtdDelta =
+    thisMonth && o && o.prevMonthMtdRevenueVnd > 0
+      ? Math.round(
+          ((thisMonth.amountVnd - o.prevMonthMtdRevenueVnd) / o.prevMonthMtdRevenueVnd) * 100,
+        )
       : null;
-  const year = thisMonth?.month.slice(0, 4);
-  const yearTotal = months
-    .filter((m) => m.month.startsWith(year ?? ''))
-    .reduce((sum, m) => sum + m.amountVnd, 0);
+  const yearText = thisMonth?.month.slice(0, 4) ?? String(new Date().getFullYear());
+  const ytdPaidCountText = formatNumber(o?.ytdPaidCount ?? 0);
+  const payingFarmsText = formatNumber(o?.payingFarms ?? 0);
+  const lastMonthAmountText = lastMonth ? formatVnd(lastMonth.amountVnd) : '';
+
   const payRate = o && o.totalFarms ? Math.round((o.payingFarms / o.totalFarms) * 100) : 0;
   const worldFarms = (regions?.items ?? []).reduce((n, c) => n + c.totalFarms, 0);
   const domesticFarms = regions?.items.find((c) => c.code === 'VN')?.totalFarms ?? 0;
@@ -64,15 +83,32 @@ export const DashboardPage: React.FC = () => {
   const planTotal = plans.reduce((sum, p) => sum + p.farms, 0) || 1;
   const planTop = Math.max(1, ...plans.map((p) => p.farms));
 
-  // Revenue by month as an area: points across 280×96.
-  const top = Math.max(1, ...months.map((m) => m.amountVnd));
-  const pts = months.map((m, i) => [
-    months.length > 1 ? (i * 280) / (months.length - 1) : 140,
-    92 - (m.amountVnd / top) * 80,
-  ]);
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+  // Monthly revenue bar chart state & totals.
+  const barTop = Math.max(1, ...months.map((m) => m.amountVnd));
+  const totalWindowPaidCount = months.reduce((sum, m) => sum + m.paidCount, 0);
+  const focusedMonth = hoveredMonth !== null ? months[hoveredMonth] : null;
+  const focusedMonthNum = focusedMonth ? Number(focusedMonth.month.slice(5, 7)) : null;
+  const focusedMonthYear = focusedMonth ? focusedMonth.month.slice(0, 4) : '';
+  const activeChartAmount = focusedMonth ? focusedMonth.amountVnd : (o?.revenueVnd ?? 0);
+  const activeChartTxText = formatNumber(
+    focusedMonth ? focusedMonth.paidCount : totalWindowPaidCount,
+  );
+
+  // Customer account breakdown (excludes SUPER_ADMIN; always sums to 100%).
+  const customerTotal = o?.customerAccounts ?? 0;
+  const customerBase = Math.max(1, customerTotal);
+  const ownerCount = o?.customerOwnerAccounts ?? 0;
+  const workerCount = o?.customerWorkerAccounts ?? 0;
+  const unassignedCount = o?.unassignedAccounts ?? 0;
+  const newCustomerCount = o?.newCustomerAccounts ?? 0;
+  const newCustomerText = formatNumber(newCustomerCount);
+  const disabledCustomerCount = o?.disabledCustomerAccounts ?? 0;
+  const disabledCustomerText = formatNumber(disabledCustomerCount);
+
   const monthName = month ?? '';
-  const changeText = change === null ? null : `${change >= 0 ? '▲' : '▼'} ${Math.abs(change)}%`;
+  const mtdDeltaAbs = mtdDelta !== null ? Math.abs(mtdDelta) : 0;
+  const mtdArrow = mtdDelta !== null && mtdDelta >= 0 ? '▲' : '▼';
+  const prevMonthLabel = prevMonthNum ?? '';
 
   return (
     // The globe needs 600 px; on a shorter window this page scrolls inside itself, never the console frame.
@@ -96,43 +132,61 @@ export const DashboardPage: React.FC = () => {
         />
 
         <div className="pointer-events-none absolute inset-0 grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-4 p-4 md:pl-[calc(1rem+var(--platform-pill-inset,0px))] lg:grid-cols-[232px_minmax(0,1fr)_248px] xl:grid-cols-[280px_minmax(0,1fr)_300px]">
-          {/* top: the month's revenue in the middle */}
+          {/* top: cash collected this month, calendar-year total, and monthly recurring rate */}
           <div className="hidden lg:block" />
           <div className="flex justify-center">
             <div className={`${GLASS} flex max-w-full items-center gap-5 px-5 py-3 xl:px-6`}>
-              <span className="flex flex-col">
-                <span className="flex items-center gap-2 text-[12px] text-ink-muted">
-                  {t`Doanh thu tháng ${monthName}`}
-                </span>
-                <span className="flex items-baseline gap-2.5">
-                  <b className="whitespace-nowrap text-[26px] font-extrabold leading-[34px] tracking-[-0.03em] text-white xl:text-[32px] xl:leading-[38px]">
+              <div className="flex flex-col">
+                <span className="text-[12px] text-ink-muted">{t`Đã thu tháng ${monthName}`}</span>
+                <span className="mt-0.5 flex items-baseline gap-2.5">
+                  <b className="whitespace-nowrap text-[26px] font-extrabold leading-[32px] tracking-[-0.03em] text-white xl:text-[30px] xl:leading-[36px]">
                     {thisMonth ? formatVnd(thisMonth.amountVnd) : '—'}
                   </b>
-                  {changeText && (
+                  {mtdDelta !== null ? (
                     <span
-                      className={`rounded-md px-2 text-[12px] font-bold leading-[22px] ${change! >= 0 ? `bg-[#4ade80]/14 ${GREEN}` : 'bg-danger/20 text-danger'}`}
+                      className={`whitespace-nowrap rounded-md px-2 text-[11.5px] font-bold leading-[22px] ${mtdDelta >= 0 ? `bg-[#4ade80]/14 ${GREEN}` : 'bg-danger/20 text-danger'}`}
                     >
-                      {changeText}
+                      {t`${mtdArrow} ${mtdDeltaAbs}% cùng kỳ T${prevMonthLabel}`}
                     </span>
+                  ) : (
+                    lastMonth && (
+                      <span className="whitespace-nowrap rounded-md bg-white/8 px-2 text-[11.5px] font-semibold leading-[22px] text-[#cfe3da]">
+                        {t`T${prevMonthLabel}: ${lastMonthAmountText}`}
+                      </span>
+                    )
                   )}
                 </span>
-              </span>
-              <span aria-hidden className="hidden h-10 w-px bg-white/10 sm:block" />
-              <span className="hidden flex-col gap-0.5 sm:flex">
-                <span className="text-[12px] text-ink-muted">{t`Năm ${year ?? ''}`}</span>
-                <b className="whitespace-nowrap text-[16px] text-white">{formatVnd(yearTotal)}</b>
-              </span>
-              <span className="hidden flex-col gap-0.5 sm:flex">
-                <span className="text-[12px] text-ink-muted">{t`Định kỳ mỗi tháng`}</span>
-                <b className="whitespace-nowrap text-[16px] text-white">
+              </div>
+              <span aria-hidden className="hidden h-11 w-px bg-white/10 sm:block" />
+              <Link
+                to="/payments"
+                className="group hidden flex-col gap-0.5 rounded-lg px-1.5 py-0.5 no-underline transition-colors hover:bg-white/6 focus-visible:outline-2 focus-visible:outline-[#4ade80] sm:flex"
+              >
+                <span className="text-[12px] text-ink-muted">{t`Đã thu ${yearText}`}</span>
+                <b className="whitespace-nowrap text-[16px] leading-5 text-white">
+                  {o ? formatVnd(o.ytdRevenueVnd) : '—'}
+                </b>
+                <span className="text-[11px] text-ink-muted group-hover:text-[#cfe3da]">
+                  {t`${ytdPaidCountText} giao dịch`}
+                </span>
+              </Link>
+              <span aria-hidden className="hidden h-11 w-px bg-white/10 sm:block" />
+              <div className="hidden flex-col gap-0.5 sm:flex">
+                <span className="whitespace-nowrap text-[12px] text-ink-muted">
+                  {t`Định kỳ / tháng (MRR)`}
+                </span>
+                <b className="whitespace-nowrap text-[16px] leading-5 text-white">
                   {o ? formatVnd(o.mrrVnd) : '—'}
                 </b>
-              </span>
+                <span className="whitespace-nowrap text-[11px] text-ink-muted">
+                  {t`${payingFarmsText} trại trả phí`}
+                </span>
+              </div>
             </div>
           </div>
           <div className="hidden lg:block" />
 
-          {/* left: farms */}
+          {/* left: farms & customer accounts */}
           <div className="hidden min-h-0 flex-col gap-4 lg:flex">
             <section className={`${GLASS} px-5 py-4`}>
               <span className="text-[13px] text-ink-muted">{t`Trang trại`}</span>
@@ -182,21 +236,72 @@ export const DashboardPage: React.FC = () => {
                 </div>
               ))}
             </section>
-            <section
-              className={`${GLASS} flex min-h-0 flex-1 flex-col justify-center gap-4 px-5 py-4`}
-            >
-              <span className="text-[12px] font-bold tracking-[.14em] text-[#cfe3da]">{t`TÀI KHOẢN`}</span>
-              <span className="flex flex-col gap-0.5">
-                <span className="text-[12.5px] text-ink-muted">{t`Tổng số tài khoản`}</span>
-                <b className="text-[30px] text-white">{o ? formatNumber(o.totalAccounts) : '—'}</b>
-              </span>
-              <span className="h-px bg-white/8" />
-              <span className="flex flex-col gap-0.5">
-                <span className="text-[12.5px] text-ink-muted">{t`Chủ trại · nhân viên`}</span>
-                <b className="text-[22px] text-white">
-                  {o ? `${formatNumber(o.ownerAccounts)} · ${formatNumber(o.workerAccounts)}` : '—'}
+            <section className={`${GLASS} flex min-h-0 flex-1 flex-col justify-center gap-3 px-5 py-4`}>
+              <div className="flex items-center justify-between gap-2">
+                <Link
+                  to="/users"
+                  className="inline-flex items-center gap-1 text-[11.5px] font-bold tracking-[.12em] text-[#cfe3da] no-underline hover:text-white focus-visible:outline-2 focus-visible:outline-[#4ade80]"
+                >
+                  {t`TÀI KHOẢN KHÁCH`}
+                  <ChevronRight className="h-3.5 w-3.5 text-ink-muted" aria-hidden />
+                </Link>
+                {newCustomerCount > 0 && (
+                  <span className={`text-[11.5px] font-semibold ${GREEN}`}>
+                    {t`+${newCustomerText} mới`}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <b className="text-[32px] font-extrabold leading-9 text-white">
+                  {o ? formatNumber(customerTotal) : '—'}
                 </b>
-              </span>
+                {disabledCustomerCount > 0 && (
+                  <Link
+                    to="/users?f=locked"
+                    className="rounded-md bg-danger/20 px-2 py-0.5 text-[11.5px] font-bold text-danger no-underline hover:bg-danger/30"
+                  >
+                    {t`${disabledCustomerText} khoá`}
+                  </Link>
+                )}
+              </div>
+              <div
+                aria-hidden
+                className="flex h-1.5 w-full overflow-hidden rounded-full bg-white/8"
+              >
+                {ownerCount > 0 && (
+                  <span
+                    className="h-full bg-[#4ade80]"
+                    style={{ width: `${(ownerCount / customerBase) * 100}%` }}
+                  />
+                )}
+                {workerCount > 0 && (
+                  <span
+                    className="h-full bg-[#f59e0b]"
+                    style={{ width: `${(workerCount / customerBase) * 100}%` }}
+                  />
+                )}
+                {unassignedCount > 0 && (
+                  <span
+                    className="h-full bg-[#60a5fa]"
+                    style={{ width: `${(unassignedCount / customerBase) * 100}%` }}
+                  />
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5 border-t border-white/8 pt-2.5 text-[12.5px]">
+                {[
+                  { dot: 'bg-[#4ade80]', label: t`Chủ trại`, value: ownerCount },
+                  { dot: 'bg-[#f59e0b]', label: t`Nhân viên`, value: workerCount },
+                  { dot: 'bg-[#60a5fa]', label: t`Chưa thuộc trại`, value: unassignedCount },
+                ].map((item) => (
+                  <div key={item.label} className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-[#cfe3da]">
+                      <span aria-hidden className={`h-2 w-2 rounded-full ${item.dot}`} />
+                      {item.label}
+                    </span>
+                    <b className="text-[14px] text-white">{o ? formatNumber(item.value) : '—'}</b>
+                  </div>
+                ))}
+              </div>
             </section>
           </div>
 
@@ -300,45 +405,93 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
 
-          {/* right: revenue by month, farms by plan */}
+          {/* right: monthly cash revenue bars, farms by plan */}
           <div className="hidden min-h-0 flex-col gap-4 lg:flex">
-            <section className={`${GLASS} px-5 pt-4 pb-3`}>
-              <span className="text-[13px] text-ink-muted">{t`Doanh thu theo tháng`}</span>
-              <b className="mt-1 block text-[26px] text-white">
-                {thisMonth ? formatVnd(thisMonth.amountVnd) : '—'}
-              </b>
-              <div className="relative mt-2 h-24">
-                <svg
-                  width="100%"
-                  height="96"
-                  viewBox="0 0 280 96"
-                  preserveAspectRatio="none"
-                  aria-hidden
-                >
-                  <defs>
-                    <linearGradient id="dash-rev" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0" stopColor="#4ade80" stopOpacity=".35" />
-                      <stop offset="1" stopColor="#4ade80" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  {line && <path d={`${line} L280 96 L0 96 Z`} fill="url(#dash-rev)" />}
-                  {line && (
-                    <path
-                      d={line}
-                      fill="none"
-                      stroke="#4ade80"
-                      strokeWidth="2"
-                      strokeLinejoin="round"
-                      strokeLinecap="round"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  )}
-                </svg>
+            <section
+              className={`${GLASS} px-5 pt-4 pb-3.5`}
+              onMouseLeave={() => setHoveredMonth(null)}
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[12.5px] text-ink-muted">
+                  {focusedMonthNum !== null
+                    ? t`Tháng ${focusedMonthNum}/${focusedMonthYear}`
+                    : t`Thực thu 6 tháng`}
+                </span>
+                <span className="text-[11.5px] text-ink-muted">
+                  {t`${activeChartTxText} giao dịch`}
+                </span>
               </div>
-              <div className="mt-1 flex justify-between text-[11px] text-ink-muted">
-                {months.map((m) => (
-                  <span key={m.month}>{`${m.month.slice(5, 7)}/${m.month.slice(2, 4)}`}</span>
-                ))}
+              <b className="mt-0.5 block text-[24px] font-extrabold leading-8 text-white">
+                {o ? formatVnd(activeChartAmount) : '—'}
+              </b>
+              <div className="mt-3 flex h-[104px] items-end gap-2">
+                {months.map((m, i) => {
+                  const isCurrent = i === months.length - 1;
+                  const isFocused = hoveredMonth === i;
+                  const mNum = Number(m.month.slice(5, 7));
+                  const mFull = formatVnd(m.amountVnd);
+                  const mCount = m.paidCount;
+                  const barPct = m.amountVnd > 0 ? Math.max(16, (m.amountVnd / barTop) * 100) : 0;
+                  return (
+                    <button
+                      key={m.month}
+                      type="button"
+                      aria-label={t`Tháng ${mNum}: ${mFull}, ${mCount} giao dịch`}
+                      onMouseEnter={() => setHoveredMonth(i)}
+                      onFocus={() => setHoveredMonth(i)}
+                      onBlur={() => setHoveredMonth((prev) => (prev === i ? null : prev))}
+                      className="group flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center justify-end gap-1.5 border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-[#4ade80]"
+                    >
+                      <span
+                        className={`h-3.5 text-[10.5px] font-semibold leading-none tabular-nums ${
+                          m.amountVnd > 0
+                            ? isFocused
+                              ? 'text-white'
+                              : 'text-[#86efac]'
+                            : 'text-transparent'
+                        }`}
+                      >
+                        {m.amountVnd > 0 ? compactVnd(m.amountVnd, t`tỷ`) : '0'}
+                      </span>
+                      <div className="flex w-full flex-1 items-end justify-center">
+                        {m.amountVnd > 0 ? (
+                          <span
+                            className={`block w-full max-w-[26px] rounded-t-[6px] rounded-b-[2px] bg-[linear-gradient(180deg,#4ade80,#16a34a)] transition-all duration-150 ${
+                              isFocused
+                                ? 'brightness-115 shadow-[0_0_12px_rgba(74,222,128,.45)]'
+                                : 'opacity-85 group-hover:opacity-100'
+                            }`}
+                            style={{ height: `${barPct}%` }}
+                          />
+                        ) : isCurrent ? (
+                          <span
+                            className={`block h-4 w-full max-w-[26px] rounded-t-[6px] rounded-b-[2px] border border-dashed transition-colors ${
+                              isFocused
+                                ? 'border-[#4ade80] bg-[#4ade80]/18'
+                                : 'border-[#4ade80]/45 bg-[#4ade80]/8'
+                            }`}
+                          />
+                        ) : (
+                          <span
+                            className={`block h-[3px] w-full max-w-[26px] rounded-full transition-colors ${
+                              isFocused ? 'bg-white/45' : 'bg-white/15'
+                            }`}
+                          />
+                        )}
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1 text-[11px] leading-none tabular-nums ${
+                          isFocused || isCurrent ? 'font-bold text-white' : 'text-ink-muted'
+                        }`}
+                      >
+                        {`T${mNum}`}
+                        {isCurrent && (
+                          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#4ade80]" />
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </section>
             <section className={`${GLASS} flex min-h-0 flex-1 flex-col px-5 py-4`}>

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  evaluateNewPassword,
   evaluatePasswordChange,
+  evaluatePasswordStrength,
   PASSWORD_MAX_UTF8_BYTES,
   utf8ByteLength,
 } from '../passwordRules.ts';
@@ -46,4 +48,23 @@ test('rejects confirmation mismatch or missing current password', () => {
     false,
   );
   assert.equal(evaluatePasswordChange('', 'NewPass456!', 'NewPass456!').hasCurrent, false);
+});
+
+test('evaluateNewPassword rejects whitespace-only passwords and enforces byte ceiling', () => {
+  assert.equal(evaluateNewPassword('        ', '        ').valid, false);
+  assert.equal(evaluateNewPassword('NewPass123', 'NewPass123').valid, true);
+  const over72 = String.fromCodePoint(0x1ec7).repeat(25);
+  assert.equal(evaluateNewPassword(over72, over72).withinByteLimit, false);
+  assert.equal(evaluateNewPassword(over72, over72).valid, false);
+});
+
+test('evaluatePasswordStrength classifies weak, fair, good, and strong gently', () => {
+  assert.equal(evaluatePasswordStrength('12345678').hint, 'common');
+  assert.equal(
+    evaluatePasswordStrength('farmer1234', { username: 'farmer' }).hint,
+    'contains_account',
+  );
+  assert.equal(evaluatePasswordStrength('trangtrai').level, 'fair');
+  assert.equal(evaluatePasswordStrength('trangtrai99').level, 'good');
+  assert.equal(evaluatePasswordStrength('con bo sua an sang').level, 'strong');
 });

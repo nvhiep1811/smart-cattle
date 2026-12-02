@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import type { BarnAttention, SlotCattle } from '@/api/tenant/barns';
 import type { Cattle, ProductionBatch } from '@/api/tenant/herd';
 import type { LotMoney } from '@/hooks/queries/tenant/useLots';
+import { countOverdueLots } from './lotKpiState';
 
 const DAY = 86_400_000;
 
@@ -37,16 +38,22 @@ export const lotCode = (name: string) => {
   ).toUpperCase();
 };
 
-/** Whole VND as the board writes it: "2,77 tỷ", "25,9 tr", "720 nghìn"; signed when asked. */
-export const money = (value: number, signed = false) => {
+/** Whole VND split into numeric figure and short unit for KPI displays ("170,8" + "tr", "0" + "đ"). */
+export const moneyParts = (value: number, signed = false): { value: string; unit: string } => {
   const abs = Math.abs(value);
   const sign = value < 0 ? '−' : signed && value > 0 ? '+' : '';
   const fmt = (n: number, digits: number) =>
     n.toLocaleString('vi-VN', { maximumFractionDigits: digits });
-  if (abs >= 1e9) return t`${sign}${fmt(abs / 1e9, 2)} tỷ`;
-  if (abs >= 1e6) return `${sign}${fmt(abs / 1e6, 1)} tr`;
-  if (abs >= 1e3) return t`${sign}${fmt(abs / 1e3, 0)} nghìn`;
-  return t`${sign}${fmt(abs, 0)} đ`;
+  if (abs >= 1e9) return { value: `${sign}${fmt(abs / 1e9, 2)}`, unit: t`tỷ` };
+  if (abs >= 1e6) return { value: `${sign}${fmt(abs / 1e6, 1)}`, unit: 'tr' };
+  if (abs >= 1e3) return { value: `${sign}${fmt(abs / 1e3, 0)}`, unit: t`nghìn` };
+  return { value: `${sign}${fmt(abs, 0)}`, unit: t`đ` };
+};
+
+/** Whole VND as the board writes it: "2,77 tỷ", "25,9 tr", "720 nghìn"; signed when asked. */
+export const money = (value: number, signed = false) => {
+  const parts = moneyParts(value, signed);
+  return `${parts.value} ${parts.unit}`;
 };
 
 /** Gains measured over less than a week are noise, so they wait for the next weigh-in. */
@@ -71,6 +78,7 @@ export interface LotRow {
   adg: number | null;
   /** Active animals with a MODERATE / SEVERE record in the overview window. */
   cases: number;
+  awaitingCases: number;
   /** The barns its active cattle stand in. */
   barnIds: string[];
 }
@@ -88,7 +96,7 @@ const mean = (values: number[]) =>
 
 /** One row per lot, newest start first. */
 export const lotRows = ({ lots, cattle, weighed, attention }: LotInputs, today: string) => {
-  const flagged = new Set(attention.map((a) => a.cattleId));
+  const flagged = new Map(attention.map((a) => [a.cattleId, a]));
   return [...lots]
     .sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''))
     .map((lot): LotRow => {
@@ -124,6 +132,7 @@ export const lotRows = ({ lots, cattle, weighed, attention }: LotInputs, today: 
         gainKg: mean(latest.flatMap((l) => (l.gain == null ? [] : [l.gain]))),
         adg: mean(latest.flatMap((l) => (l.adg == null ? [] : [l.adg]))),
         cases: active.filter((c) => flagged.has(c.id)).length,
+        awaitingCases: active.filter((c) => flagged.get(c.id)?.awaiting).length,
         barnIds: [...new Set(active.flatMap((c) => (c.barnId ? [c.barnId] : [])))],
       };
     });
@@ -140,6 +149,7 @@ export const reportWindow = (lot: ProductionBatch, today: string) => {
 
 export interface LotTotals {
   activeLots: number;
+  overdueLots: number;
   heads: number;
   /** Head-weighted mean of the lots' daily gains. */
   adg: number | null;
@@ -158,6 +168,7 @@ export const lotTotals = (rows: LotRow[], money: Map<string, LotMoney> | null): 
   const done = rows.filter((r) => r.done);
   return {
     activeLots: active.length,
+    overdueLots: countOverdueLots(rows),
     heads: active.reduce((n, r) => n + r.heads, 0),
     adg: weight === 0 ? null : gained.reduce((n, r) => n + (r.adg ?? 0) * r.heads, 0) / weight,
     spent:

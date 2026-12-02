@@ -1,5 +1,6 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { ApiError } from '@/api/http';
 import { getAccountOnboarding } from '@/api/tenant/farms';
 import {
   getActiveSubscription,
@@ -44,7 +45,13 @@ const loadFarmBilling = async (farmId: string): Promise<FarmBilling> => {
     listSubscriptionOrders(farmId),
   ]);
   // Entitlements carry the access state every row needs; the rest only add detail.
+  // Entitlements carry the access state every row needs; active subscription 404 is expected while unpaid/expired,
+  // but any non-404 error must surface instead of silently rendering a paid farm as "no plan".
   if (entitlements.status === 'rejected') throw entitlements.reason;
+  if (active.status === 'rejected') {
+    const err = active.reason;
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+  }
   return {
     farmId,
     active: settled(active),

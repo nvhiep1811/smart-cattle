@@ -213,9 +213,9 @@ export const SubscriptionPage: React.FC = () => {
     const farmName = r.farm.name;
     const planName = active.planName;
     const ok = await ask({
-      title: t`Dừng gia hạn ${farmName}?`,
-      body: t`Gói ${planName} vẫn dùng đến ${day} rồi dừng. Không hoàn tiền phần đã trả.`,
-      confirm: t`Dừng gia hạn`,
+      title: t`Hẹn ngừng gói ${farmName}?`,
+      body: t`Gói ${planName} vẫn dùng đến ${day} rồi ngừng. Không hoàn tiền phần đã trả.`,
+      confirm: t`Hẹn ngừng cuối kỳ`,
       danger: true,
     });
     if (!ok) return;
@@ -340,6 +340,7 @@ export const SubscriptionPage: React.FC = () => {
               farmName={picked.farm.name}
               billing={picked.billing}
               plans={catalog}
+              now={now}
               onOrder={(order) => setOpen({ kind: 'checkout', farmId: order.farmId, order })}
               onEndOfTerm={() => void stopRenewal(picked)}
             />

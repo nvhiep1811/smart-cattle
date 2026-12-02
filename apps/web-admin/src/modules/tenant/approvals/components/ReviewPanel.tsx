@@ -135,6 +135,8 @@ export const ReviewPanel: React.FC<{
   // Cân & giao bò: decided as the ticket's delivery (its own block and foot), never a plain Đạt.
   const sale = spec.taskType === 'sell';
   const stockIn = spec.taskType === 'stockin';
+  const otherSelfWork =
+    spec.taskType === 'other' && item.events.some((e) => (e.event as string) === 'SELF_REPORT');
   // What makes the cow look sick (server's SICK check): said on the status card, in red.
   const sick = item.checks.find((c) => c.key === 'SICK')?.detail ?? null;
   // Urgent readings carry the worker's choice: sent at once (Đạt / Bác) or held with a reason (Đồng ý / Không đồng ý).
@@ -424,7 +426,9 @@ export const ReviewPanel: React.FC<{
                     ? t`Đồng ý`
                     : intake && head
                       ? t`Đạt · nhập ${head} con`
-                      : t`Đạt`}
+                      : otherSelfWork
+                        ? t`Đạt · +1 điểm`
+                        : t`Đạt`}
               </button>
             </span>
           )}

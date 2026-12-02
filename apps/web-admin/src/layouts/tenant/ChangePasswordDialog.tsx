@@ -11,7 +11,7 @@ import { TextField } from '@/components/ui/TextField';
 import { useAuth } from '@/hooks/useAuth';
 import {
   evaluatePasswordChange,
-  PASSWORD_MAX_UTF8_BYTES,
+  evaluatePasswordStrength,
   PASSWORD_MIN_LENGTH,
 } from '@/utils/passwordRules';
 
@@ -76,6 +76,9 @@ export const ChangePasswordDialog: React.FC<{ onClose: () => void }> = ({ onClos
   const [currentError, setCurrentError] = useState<string | null>(null);
 
   const checks = evaluatePasswordChange(currentPassword, newPassword, confirmPassword);
+  const strength = newPassword
+    ? evaluatePasswordStrength(newPassword, { username: apiUser?.username })
+    : null;
   const overBytes = !checks.withinByteLimit;
   const sameAsCurrent = newPassword !== '' && !checks.differsFromCurrent;
   const mismatch = confirmPassword !== '' && !checks.matchesConfirm;
@@ -98,7 +101,7 @@ export const ChangePasswordDialog: React.FC<{ onClose: () => void }> = ({ onClos
     },
     onError: (err) => {
       if (err instanceof ApiError && err.code === 'INVALID_OLD_PASSWORD') {
-        const msg = t`Mật khẩu hiện tại không đúng.`;
+        const msg = t`Mật khẩu hiện tại chưa đúng. Vui lòng kiểm tra lại.`;
         setCurrentError(msg);
         setError(msg);
         requestAnimationFrame(() => {
@@ -109,14 +112,14 @@ export const ChangePasswordDialog: React.FC<{ onClose: () => void }> = ({ onClos
         return;
       }
       if (err instanceof ApiError && err.status === 429) {
-        setError(t`Bạn thử quá nhiều lần. Đợi tối đa 15 phút hoặc dùng Quên mật khẩu.`);
+        setError(t`Bạn nhập sai quá nhiều lần. Vui lòng đợi 15 phút hoặc chọn Quên mật khẩu.`);
         return;
       }
       if (err instanceof ApiError && err.code === 'INVALID_INPUT') {
-        setError(t`Mật khẩu mới chưa hợp lệ hoặc trùng mật khẩu hiện tại.`);
+        setError(t`Mật khẩu mới cần ít nhất 8 ký tự, không quá dài và khác mật khẩu đang dùng.`);
         return;
       }
-      setError(t`Không đổi được mật khẩu. Kiểm tra kết nối rồi thử lại.`);
+      setError(t`Chưa kết nối được. Kiểm tra lại mạng rồi thử lại nhé.`);
     },
   });
 
@@ -210,9 +213,9 @@ export const ChangePasswordDialog: React.FC<{ onClose: () => void }> = ({ onClos
           value={newPassword}
           error={
             overBytes
-              ? t`Mật khẩu vượt quá ${PASSWORD_MAX_UTF8_BYTES} byte UTF-8.`
+              ? t`Mật khẩu quá dài, vui lòng rút ngắn bớt.`
               : sameAsCurrent
-                ? t`Mật khẩu mới phải khác mật khẩu hiện tại.`
+                ? t`Mật khẩu mới cần khác mật khẩu đang dùng.`
                 : undefined
           }
           onChange={(e) => {
@@ -242,6 +245,57 @@ export const ChangePasswordDialog: React.FC<{ onClose: () => void }> = ({ onClos
           }}
         />
 
+        {strength && (
+          <div className="flex flex-col gap-1.5" aria-live="polite">
+            <div className="flex items-center gap-1.5">
+              {[1, 2, 3, 4].map((bar) => (
+                <span
+                  key={bar}
+                  className={`h-1 flex-1 rounded-full transition-colors ${
+                    bar <= strength.score
+                      ? strength.level === 'weak'
+                        ? 'bg-danger'
+                        : strength.level === 'fair'
+                          ? 'bg-amber-600'
+                          : 'bg-brand'
+                      : 'bg-line'
+                  }`}
+                />
+              ))}
+              <span
+                className={`ml-1 text-xs font-semibold ${
+                  strength.level === 'weak'
+                    ? 'text-danger'
+                    : strength.level === 'fair'
+                      ? 'text-amber-700'
+                      : 'text-brand-ink'
+                }`}
+              >
+                {strength.level === 'weak'
+                  ? t`Yếu`
+                  : strength.level === 'fair'
+                    ? t`Trung bình`
+                    : strength.level === 'good'
+                      ? t`Khá tốt`
+                      : t`An toàn`}
+              </span>
+            </div>
+            <p className="m-0 text-xs text-ink-muted">
+              {strength.hint === 'short'
+                ? t`Cần ít nhất 8 ký tự.`
+                : strength.hint === 'contains_account'
+                  ? t`Không nên dùng trùng số điện thoại hoặc tên đăng nhập.`
+                  : strength.hint === 'common'
+                    ? t`Mật khẩu này dễ đoán, nên đổi sang cụm từ dễ nhớ hơn.`
+                    : strength.hint === 'simple'
+                      ? t`Nên dùng từ 12 ký tự hoặc thêm chữ số để an toàn hơn.`
+                      : strength.hint === 'good'
+                        ? t`Mật khẩu dễ nhớ và đủ an toàn.`
+                        : t`Mật khẩu rất an toàn.`}
+            </p>
+          </div>
+        )}
+
         <ul className="m-0 flex list-none flex-col gap-1.5 rounded-xl bg-surface-sunken/70 px-3.5 py-2.5">
           <Rule ok={checks.longEnough}>{t`Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`}</Rule>
           <Rule ok={checks.differsFromCurrent} warn={sameAsCurrent}>
@@ -252,7 +306,7 @@ export const ChangePasswordDialog: React.FC<{ onClose: () => void }> = ({ onClos
           </Rule>
           {overBytes && (
             <Rule ok={false} warn>
-              {t`Tối đa ${PASSWORD_MAX_UTF8_BYTES} byte UTF-8`}
+              {t`Mật khẩu quá dài, vui lòng rút ngắn bớt.`}
             </Rule>
           )}
         </ul>

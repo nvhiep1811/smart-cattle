@@ -1,5 +1,10 @@
 import { t } from '@lingui/core/macro';
-import type { OrderOperation, ServicePlan, SubscriptionOrder } from '@/api/tenant/subscription';
+import type {
+  ActiveSubscription,
+  OrderOperation,
+  ServicePlan,
+  SubscriptionOrder,
+} from '@/api/tenant/subscription';
 import type { PriceItem } from '@/components/domain/PriceCard';
 import type { FarmBilling } from '@/hooks/queries/tenant/useFarmsBilling';
 import { formatDate, formatNumber } from '@/utils/format';
@@ -209,15 +214,29 @@ export const suggestedPlan = (
   return above.find(fits) ?? above[0];
 };
 
-/** Monthly cost of the paid plans in force across the farms. */
-export const monthlyTotal = (rows: { plan: ServicePlan | undefined }[]) =>
-  rows.reduce(
-    (sum, r) =>
-      isPaid(r.plan) && r.plan?.billingPeriodMonths
-        ? sum + r.plan.price / r.plan.billingPeriodMonths
-        : sum,
-    0,
-  );
+/** Whether RENEW is currently open for this active paid term (server-authoritative renewalOpensAt, 7-day fallback). */
+export const canRenewNow = (
+  active: Pick<ActiveSubscription, 'expiresAt' | 'renewalOpensAt'> | null | undefined,
+  now: number,
+  hasScheduledChange = false,
+): boolean => {
+  if (!active?.expiresAt || hasScheduledChange) return false;
+  const opensAt = active.renewalOpensAt
+    ? new Date(active.renewalOpensAt).getTime()
+    : new Date(active.expiresAt).getTime() - 7 * DAY_MS;
+  return now >= opensAt;
+};
+
+/** Monthly cost of the paid plans in force across the farms, using each farm's contracted price. */
+export const monthlyTotal = (
+  rows: { billing?: FarmBilling | undefined; plan: ServicePlan | undefined }[],
+) =>
+  rows.reduce((sum, r) => {
+    const active = r.billing?.active;
+    const price = active?.contractedPriceVnd ?? r.plan?.price ?? 0;
+    const months = active?.contractedBillingPeriodMonths ?? r.plan?.billingPeriodMonths ?? 0;
+    return price > 0 && months > 0 ? sum + price / months : sum;
+  }, 0);
 
 /** What the button on a plan's card does for this farm. */
 export type PlanChoice =
@@ -229,26 +248,41 @@ export const planChoice = (
   p: ServicePlan,
   b: FarmBilling | undefined,
   plans: ServicePlan[],
+  now = Date.now(),
 ): PlanChoice => {
-  const activeId = b?.active?.planId;
+  const active = b?.active;
+  const activeId = active?.planId;
   const current = plans.find((x) => x.id === activeId);
   const pending = b?.entitlements.accessState === 'PENDING_PAYMENT';
   const stopping = b?.lifecycle?.cancellation?.status === 'SCHEDULED';
+  const hasChange = (b?.lifecycle?.scheduledChanges.length ?? 0) > 0;
   const isCurrent = p.id === activeId;
   const name = p.name;
   if (!isPaid(p)) {
     if (pending) return { kind: 'none', label: t`Chỉ trại dùng suất miễn phí` };
     if (isCurrent) return { kind: 'none', label: t`Gói hiện tại` };
-    if (stopping) return { kind: 'none', label: t`Đã hẹn dừng cuối kỳ` };
-    return { kind: 'free', label: t`Dừng gia hạn cuối kỳ` };
+    if (stopping) return { kind: 'none', label: t`Đã hẹn ngừng cuối kỳ` };
+    if (hasChange) return { kind: 'none', label: t`Đã hẹn đổi gói cuối kỳ` };
+    return { kind: 'free', label: t`Hẹn ngừng gói cuối kỳ` };
   }
   if (!p.purchasable) return { kind: 'none', label: t`Chưa mở bán` };
   if (b?.openOrders.some(isOpenOrder)) {
     return { kind: 'none', label: t`Đang có đơn chờ thanh toán` };
   }
-  if (isCurrent) return { kind: 'order', operation: 'RENEW', label: t`Gia hạn ${name}` };
+  if (isCurrent) {
+    if (hasChange) return { kind: 'none', label: t`Đã hẹn đổi gói cuối kỳ` };
+    if (!canRenewNow(active, now, hasChange)) {
+      const openDay = formatDate(active?.renewalOpensAt ?? active?.expiresAt);
+      return {
+        kind: 'none',
+        label: openDay !== '—' ? t`Mở gia hạn từ ${openDay}` : t`Gói hiện tại`,
+      };
+    }
+    return { kind: 'order', operation: 'RENEW', label: t`Gia hạn ${name}` };
+  }
   if (!isPaid(current) || pending)
     return { kind: 'order', operation: 'PURCHASE', label: t`Chọn ${name}` };
+  if (hasChange) return { kind: 'none', label: t`Đã hẹn đổi gói cuối kỳ` };
   return {
     kind: 'order',
     operation: 'CHANGE',

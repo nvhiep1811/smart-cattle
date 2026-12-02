@@ -20,11 +20,20 @@ import {
 import { nameOf } from '../staffLabels';
 import { OffboardDialog } from './OffboardDialog';
 import { ActivationDialog, ConfirmDialog, ResetCodeDialog } from './StaffDialogs';
+import { SyncHistoryDialog } from './SyncHistoryDialog';
 import { WorkerFormDialog } from './WorkerFormDialog';
 import type { MenuItem } from './WorkerRowMenu';
 
 export type WorkerAction =
-  'edit' | 'activate' | 'resetPassword' | 'offboard' | 'suspend' | 'restore' | 'rehire' | 'signout';
+  | 'edit'
+  | 'activate'
+  | 'resetPassword'
+  | 'offboard'
+  | 'suspend'
+  | 'restore'
+  | 'rehire'
+  | 'signout'
+  | 'syncHistory';
 
 /**
  * One place for every worker action: the "…" menu items and the dialog each one opens. `onDone` hears what a
@@ -170,6 +179,15 @@ export const useWorkerActions = (onOffboarded?: () => void, onDone?: (text: stri
               await signOut.mutateAsync(w.id);
               onDone?.(t`Đã đăng xuất ${name} khỏi điện thoại.`);
             }}
+            onClose={close}
+          />
+        );
+        break;
+      case 'syncHistory':
+        node = (
+          <SyncHistoryDialog
+            worker={w}
+            onSignOut={() => open('signout', w)}
             onClose={close}
           />
         );

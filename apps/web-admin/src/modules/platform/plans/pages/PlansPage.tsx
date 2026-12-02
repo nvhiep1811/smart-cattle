@@ -1,13 +1,13 @@
 import { useLingui } from '@lingui/react/macro';
 import React, { useMemo, useState } from 'react';
-import { CreditCard, FilePen, Plus, Store } from 'lucide-react';
+import { CreditCard, FilePen, Plus, Settings, Store } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import type { AdminPlan } from '@/api/admin/servicePlans';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { BoardLayout } from '@/components/ui/BoardLayout';
-import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterMenu } from '@/components/ui/FilterMenu';
-import { GlassToolbar } from '@/components/ui/GlassToolbar';
+import { GlassToolbar, glassRoundClass } from '@/components/ui/GlassToolbar';
 import { useAdminPlans, useRefreshAdminPlans } from '@/hooks/queries/admin/useAdminPlans';
 import { CarePanelHeader } from '@/modules/tenant/lots/components/CareDayPanel';
 import { PriceShelf } from '@/components/domain/PriceShelf';
@@ -88,14 +88,20 @@ export const PlansPage: React.FC = () => {
               />
             }
             actions={
-              <Button
-                variant="brand"
-                size="compact"
-                icon={<Plus className="h-4 w-4" aria-hidden />}
-                onClick={() => setOpen({ kind: 'create' })}
-              >
-                {t`Tạo gói`}
-              </Button>
+              <ActionMenu
+                label={t`Thiết lập gói dịch vụ`}
+                icon={Settings}
+                triggerClassName={glassRoundClass}
+                items={[
+                  {
+                    key: 'create',
+                    label: t`Tạo gói`,
+                    icon: Plus,
+                    onSelect: () => setOpen({ kind: 'create' }),
+                    primary: true,
+                  },
+                ]}
+              />
             }
           />
         }

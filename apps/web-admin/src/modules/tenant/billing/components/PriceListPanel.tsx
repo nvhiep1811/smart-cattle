@@ -27,11 +27,12 @@ export const PriceListPanel: React.FC<{
   farmName: string;
   billing: FarmBilling | undefined;
   plans: ServicePlan[];
+  now: number;
   /** An order was prepared (or an existing open order was resumed); the page opens its checkout. */
   onOrder: (order: SubscriptionOrder) => void;
   /** The Free card on a paid farm: stop renewal at the end of the term. */
   onEndOfTerm: () => void;
-}> = ({ farmId, farmName, billing, plans, onOrder, onEndOfTerm }) => {
+}> = ({ farmId, farmName, billing, plans, now, onOrder, onEndOfTerm }) => {
   const { t } = useLingui();
   const refresh = useRefreshBilling();
   const activeId = billing?.active?.planId;
@@ -68,7 +69,7 @@ export const PriceListPanel: React.FC<{
 
   const actionOf = (id: string): CardAction => {
     const plan = shown.find((p) => p.id === id)!;
-    const choice = planChoice(plan, billing, plans);
+    const choice = planChoice(plan, billing, plans, now);
     if (choice.kind === 'none') return { label: choice.label, disabled: true, onClick: () => {} };
     const busy = prepare.isPending && prepare.variables?.plan.id === id;
     return {

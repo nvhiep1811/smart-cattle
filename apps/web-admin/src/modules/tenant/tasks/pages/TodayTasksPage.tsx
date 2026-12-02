@@ -15,6 +15,7 @@ import {
   Layers,
   ListChecks,
   Plus,
+  Settings,
   ShieldAlert,
   Sparkles,
   Stethoscope,
@@ -23,6 +24,7 @@ import {
 import { ApiError } from '@/api/http';
 import type { TaskCatalog } from '@/api/tenant/taskAcceptance';
 import type { WorkTask } from '@/api/tenant/workTasks';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { Button } from '@/components/ui/Button';
 import {
   brandHeaderClass,
@@ -839,30 +841,40 @@ const TodayTasksPage: React.FC = () => {
                 <ChevronRight className="h-4 w-4" aria-hidden />
               </button>
             </span>
-            {owner && ready.length > 0 && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="compact"
-                disabled={!!bulk}
-                onClick={() => void handOutAll(ready)}
-                icon={<Sparkles className="h-4 w-4" aria-hidden />}
+            {owner && bulk && (
+              <span
+                role="status"
+                className="px-1 text-[13px] font-semibold text-ink-muted tabular-nums"
               >
-                {bulk
-                  ? t`Đang giao ${bulk.done}/${bulk.of}`
-                  : t`Giao hết theo gợi ý · ${ready.length}`}
-              </Button>
+                {t`Đang giao ${bulk.done}/${bulk.of}`}
+              </span>
             )}
             {owner && (
-              <Button
-                type="button"
-                variant="brand"
-                size="compact"
-                onClick={() => setGiving({})}
-                icon={<Plus className="h-4 w-4" strokeWidth={2.4} aria-hidden />}
-              >
-                <Trans>Giao việc mới</Trans>
-              </Button>
+              <ActionMenu
+                label={t`Thiết lập việc hôm nay`}
+                icon={Settings}
+                triggerClassName={glassRoundClass}
+                items={[
+                  {
+                    key: 'add',
+                    label: t`Giao việc mới`,
+                    icon: Plus,
+                    onSelect: () => setGiving({}),
+                    primary: true,
+                  },
+                  ...(ready.length > 0
+                    ? [
+                        {
+                          key: 'bulk',
+                          label: t`Giao hết theo gợi ý · ${ready.length}`,
+                          icon: Sparkles,
+                          disabled: !!bulk,
+                          onSelect: () => void handOutAll(ready),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
             )}
           </>
         }
@@ -1016,6 +1028,18 @@ const TodayTasksPage: React.FC = () => {
                       icon={<CalendarDays className="h-6 w-6" />}
                       title={t`Ngày này không có việc theo lịch`}
                       description={t`Việc hằng ngày của lô (Lịch chăm sóc) và của bò đang điều trị (phác đồ trong Sổ bệnh) hiện ở đây.`}
+                      action={
+                        owner ? (
+                          <Button
+                            variant="brand"
+                            size="compact"
+                            onClick={() => setGiving({})}
+                            icon={<Plus className="h-4 w-4" aria-hidden />}
+                          >
+                            {t`Giao việc mới`}
+                          </Button>
+                        ) : undefined
+                      }
                     />
                   </div>
                 ) : entries.length === 0 ? (

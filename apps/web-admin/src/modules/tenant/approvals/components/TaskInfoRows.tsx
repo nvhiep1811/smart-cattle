@@ -27,6 +27,12 @@ export const TaskInfoRows: React.FC<{
   const { t } = useLingui();
   const review = item.spec.review;
   const self = isSelfMade(item);
+  const selfNote = self
+    ? (item.description?.trim() ||
+        item.events.find((e) => (e.event as string) === 'SELF_REPORT')?.note?.trim() ||
+        item.events.find((e) => (e.event as string) === 'HAND_IN')?.note?.trim() ||
+        null)
+    : null;
   const when = self ? null : punctuality(item);
   // The phone had no signal: the hand-in reached the server well after the work was done.
   const sentLaterText = sentLater(review);
@@ -50,6 +56,11 @@ export const TaskInfoRows: React.FC<{
         <IosRow label={t`Giờ giao`}>
           {whenOf(item.scheduledAt, today)}
           {item.dueAt ? ` – ${clockOf(item.dueAt)}` : ''}
+        </IosRow>
+      )}
+      {selfNote && (
+        <IosRow label={t`Nội dung`}>
+          <span className="whitespace-pre-wrap text-right font-medium text-ink">{selfNote}</span>
         </IosRow>
       )}
       <IosRow label={t`Bắt đầu`}>{whenOf(item.startedAt, today)}</IosRow>

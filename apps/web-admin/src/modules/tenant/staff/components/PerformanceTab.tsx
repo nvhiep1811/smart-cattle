@@ -8,6 +8,7 @@ import {
   SearchCheck,
   ShieldAlert,
   ShieldX,
+  Sparkles,
   Ticket,
   TimerOff,
   Undo2,
@@ -42,6 +43,7 @@ const useKinds = () => {
     LATE_URGENT: { icon: Clock, label: t`Trễ việc khẩn` },
     LATE_NORMAL: { icon: Clock, label: t`Trễ việc` },
     LATE_EXCUSED: { icon: TimerOff, label: t`Miễn tính trễ` },
+    OTHER_WORK_OK: { icon: Sparkles, label: t`Việc khác được duyệt` },
   } as Record<string, { icon: React.ElementType; label: string }>;
 };
 

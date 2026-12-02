@@ -250,6 +250,15 @@ export const HealthBookPage: React.FC = () => {
       isLoading={current.isLoading}
       error={current.error}
       onRetry={() => void current.refetch()}
+      isEmpty={!current.isLoading && shown.length === 0}
+      empty={{
+        icon: <Stethoscope />,
+        title: tab === 'WAITING' ? t`Không có ca chờ quyết` : t`Không có ca nào`,
+        description:
+          tab === 'WAITING'
+            ? t`Khi nhân viên báo bò bất thường, ca mới hiện ở đây và trên chuông.`
+            : t`Danh sách trống với bộ lọc hiện tại.`,
+      }}
       listLabel={t`Danh sách ca bệnh`}
       list={
         <>

@@ -9,18 +9,21 @@ import {
   Layers,
   LogOut,
   Plus,
+  Settings,
   Tag,
   TriangleAlert,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { EarTag, EarTagStatus } from '@/api/tenant/earTags';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { Button } from '@/components/ui/Button';
 import { glassBackdropClass, panelClass } from '@/components/ui/classes';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog } from '@/components/ui/Dialog';
 import { EarTagIcon } from '@/components/domain/EarTagIcon';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterMenu, type FilterOption } from '@/components/ui/FilterMenu';
-import { GlassToolbar } from '@/components/ui/GlassToolbar';
+import { GlassToolbar, glassRoundClass } from '@/components/ui/GlassToolbar';
 import { QueryState } from '@/components/ui/QueryState';
 import {
   useAddEarTags,
@@ -107,16 +110,6 @@ const EarTagsPage: React.FC = () => {
 
   const counts = stock.data?.counts ?? {};
   const free = counts.FREE ?? 0;
-  const addButton = owner && (
-    <button
-      type="button"
-      onClick={() => setAdding(true)}
-      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border-0 bg-brand px-3.5 text-[14px] font-bold text-on-brand hover:bg-brand-hover"
-    >
-      <Plus className="h-4 w-4" aria-hidden />
-      <Trans>Thêm thẻ</Trans>
-    </button>
-  );
   const needle = query.trim().toLocaleUpperCase('vi');
   const shown = useMemo(
     () =>
@@ -187,7 +180,7 @@ const EarTagsPage: React.FC = () => {
         aria-hidden
         className={`${glassBackdropClass} pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px]`}
       />
-      <InventoryTabs actions={addButton} />
+      <InventoryTabs />
       <GlassToolbar
         label={t`Công cụ mã tai`}
         query={query}
@@ -206,19 +199,53 @@ const EarTagsPage: React.FC = () => {
             options={options}
           />
         }
+        actions={
+          owner && (
+            <ActionMenu
+              label={t`Thiết lập mã tai`}
+              icon={Settings}
+              triggerClassName={glassRoundClass}
+              items={[
+                {
+                  key: 'add',
+                  label: t`Thêm thẻ`,
+                  icon: Plus,
+                  onSelect: () => setAdding(true),
+                  primary: true,
+                },
+              ]}
+            />
+          )
+        }
       />
-      <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">
-        <div className={`${panelClass} flex min-h-0 flex-1 flex-col overflow-hidden bg-surface`}>
-          <CarePanelHeader
-            tile={<span className="text-[17px] tabular-nums">{free}</span>}
-            title={t`Thẻ tai trống`}
-            sub={sub}
-          />
-          <QueryState
-            isLoading={stock.isLoading}
-            error={stock.error}
-            onRetry={() => void stock.refetch()}
-          >
+      <QueryState
+        isLoading={stock.isLoading}
+        error={stock.error}
+        onRetry={() => void stock.refetch()}
+        isEmpty={!!stock.data && stock.data.items.length === 0}
+        empty={{
+          icon: <EarTagIcon className="h-7 w-7" />,
+          title: t`Kho chưa có thẻ tai`,
+          description: t`Thêm dải thẻ vừa mua để lúc nhập bò chọn thẻ trống.`,
+          action: owner ? (
+            <Button
+              variant="brand"
+              size="compact"
+              onClick={() => setAdding(true)}
+              icon={<Plus className="h-4 w-4" aria-hidden />}
+            >
+              {t`Thêm thẻ`}
+            </Button>
+          ) : undefined,
+        }}
+      >
+        <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">
+          <div className={`${panelClass} flex min-h-0 flex-1 flex-col overflow-hidden bg-surface`}>
+            <CarePanelHeader
+              tile={<span className="text-[17px] tabular-nums">{free}</span>}
+              title={t`Thẻ tai trống`}
+              sub={sub}
+            />
             <div className="min-h-0 flex-1 overflow-auto">
               <div className="min-w-[850px]">
                 <div
@@ -366,23 +393,16 @@ const EarTagsPage: React.FC = () => {
                 <div className="p-8">
                   <EmptyState
                     icon={<EarTagIcon className="h-6 w-6" />}
-                    title={
-                      stock.data?.items.length ? t`Không có thẻ nào khớp` : t`Kho chưa có thẻ tai`
-                    }
-                    description={
-                      stock.data?.items.length
-                        ? t`Thử mã khác, hoặc bỏ bộ lọc.`
-                        : t`Thêm dải thẻ vừa mua để lúc nhập bò chọn thẻ trống.`
-                    }
-                    action={stock.data?.items.length ? undefined : addButton}
+                    title={t`Không có thẻ nào khớp`}
+                    description={t`Thử mã khác, hoặc bỏ bộ lọc.`}
                   />
                 </div>
               )}
               </div>
             </div>
-          </QueryState>
+          </div>
         </div>
-      </div>
+      </QueryState>
 
       {adding && <AddTagsDialog onClose={() => setAdding(false)} />}
       {losing && (

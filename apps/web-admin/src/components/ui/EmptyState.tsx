@@ -28,7 +28,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       <span className="absolute inset-0 rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--color-brand)_12%,transparent),transparent)]" />
       <span className="absolute inset-0 rounded-full border border-[color-mix(in_srgb,var(--color-line)_70%,transparent)]" />
       <span className="absolute inset-[22px] rounded-full border border-line" />
-      <span className="relative flex h-16 w-16 items-center justify-center rounded-[20px] bg-surface text-brand-ink shadow-[0_0_0_1px_var(--color-line),0_10px_24px_-12px_rgba(6,60,40,.35)] [&_svg]:h-7 [&_svg]:w-7">
+      <span className="relative flex h-16 w-16 items-center justify-center rounded-[20px] bg-[linear-gradient(145deg,rgba(255,255,255,0.9),rgba(0,135,90,0.12))] text-[#00875a] ring-1 ring-inset ring-white/85 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_12px_28px_-10px_rgba(0,135,90,0.28),0_2px_6px_rgba(15,23,42,0.06)] dark:bg-[linear-gradient(145deg,rgba(16,185,129,0.22),rgba(16,185,129,0.07))] dark:text-[#34d399] dark:ring-white/15 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_-10px_rgba(0,0,0,0.6)] [&_svg]:h-7 [&_svg]:w-7">
         {icon ?? <Inbox strokeWidth={1.75} />}
       </span>
     </div>

@@ -13,11 +13,25 @@ export const BoardLayout: React.FC<{
   isLoading: boolean;
   error: unknown;
   onRetry: () => void;
+  isEmpty?: boolean;
+  empty?: { title: string; description?: string; action?: React.ReactNode; icon?: React.ReactNode };
   listLabel: string;
   list: React.ReactNode;
   asideLabel: string;
   aside: React.ReactNode;
-}> = ({ title, toolbar, isLoading, error, onRetry, listLabel, list, asideLabel, aside }) => (
+}> = ({
+  title,
+  toolbar,
+  isLoading,
+  error,
+  onRetry,
+  isEmpty,
+  empty,
+  listLabel,
+  list,
+  asideLabel,
+  aside,
+}) => (
   <section aria-label={title} className="relative isolate flex h-full min-h-0 flex-col bg-ground">
     <h1 className="sr-only">{title}</h1>
     <div
@@ -25,7 +39,13 @@ export const BoardLayout: React.FC<{
       className={`${glassBackdropClass} pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px]`}
     />
     {toolbar}
-    <QueryState isLoading={isLoading} error={error} onRetry={onRetry}>
+    <QueryState
+      isLoading={isLoading}
+      error={error}
+      onRetry={onRetry}
+      isEmpty={isEmpty}
+      empty={empty}
+    >
       <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 max-lg:auto-rows-max max-lg:overflow-y-auto md:pl-[calc(1rem+var(--platform-pill-inset,0px))] lg:grid-cols-[minmax(0,1fr)_clamp(340px,32vw,420px)]">
         <section
           aria-label={listLabel}

@@ -2,13 +2,23 @@ import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Hourglass, Leaf, Plus, RefreshCw, RefreshCwOff, UserRound, Users } from 'lucide-react';
+import {
+  Hourglass,
+  Leaf,
+  Plus,
+  RefreshCw,
+  RefreshCwOff,
+  Settings,
+  UserRound,
+  Users,
+} from 'lucide-react';
 import type { EmploymentType, Worker } from '@/api/tenant/workers';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { Button } from '@/components/ui/Button';
 import { glassBackdropClass, panelClass } from '@/components/ui/classes';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterMenu } from '@/components/ui/FilterMenu';
-import { GlassToolbar } from '@/components/ui/GlassToolbar';
+import { GlassToolbar, glassRoundClass } from '@/components/ui/GlassToolbar';
 import { QueryState } from '@/components/ui/QueryState';
 import { useWorkers } from '@/hooks/queries/tenant/useWorkers';
 import { useFarmSession } from '@/hooks/useFarmSession';
@@ -36,7 +46,7 @@ import {
 // selected person: avatar in the middle, the facts that matter for their state and the chain of next actions.
 
 const GRID =
-  'md:grid-cols-[minmax(0,1.6fr)_76px_minmax(0,1fr)_128px] 2xl:grid-cols-[minmax(0,1.6fr)_84px_minmax(0,1fr)_140px_104px]';
+  'md:grid-cols-[minmax(0,1.25fr)_minmax(80px,0.55fr)_minmax(120px,0.85fr)_136px] 2xl:grid-cols-[minmax(0,1.15fr)_minmax(84px,0.5fr)_minmax(124px,0.8fr)_136px_minmax(152px,auto)]';
 
 const normalize = (text: string) =>
   text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
@@ -51,23 +61,46 @@ const attentionText = (a: Attention) =>
   a.kind === 'ENDING'
     ? t`Thời vụ còn ${a.days} ngày`
     : a.kind === 'STALE'
-      ? t`Không đồng bộ ${a.days} ngày`
+      ? t`Chưa cập nhật ${a.days} ngày`
       : t`Lời mời đã hết hạn`;
 
-const SyncCell: React.FC<{ worker: Worker }> = ({ worker }) => {
+const SyncCell: React.FC<{ worker: Worker; onOpenHistory: () => void }> = ({
+  worker,
+  onOpenHistory,
+}) => {
   const { t } = useLingui();
-  if (worker.state === 'LEFT' || !worker.lastSyncAt)
+  if (worker.state === 'LEFT' && !worker.lastSyncAt)
     return <span className="text-sm text-ink-muted">—</span>;
   const days = daysSinceSync(worker) ?? 0;
-  const stale = days >= STALE_SYNC_DAYS && worker.state === 'ACTIVE';
+  const stale = !!worker.lastSyncAt && days >= STALE_SYNC_DAYS && worker.state === 'ACTIVE';
   const Icon = stale ? RefreshCwOff : RefreshCw;
+  const label = !worker.lastSyncAt
+    ? t`Chưa cập nhật`
+    : stale
+      ? t`${days} ngày`
+      : formatInboxTime(worker.lastSyncAt);
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold tabular-nums ${stale ? 'text-[#c2410c] dark:text-[#fdba74]' : 'text-ink'}`}
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpenHistory();
+      }}
+      title={t`Xem lịch sử cập nhật trên điện thoại`}
+      className={`inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 -mx-2 text-sm font-semibold tabular-nums transition-colors hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-focus ${
+        stale
+          ? 'text-[#c2410c] dark:text-[#fdba74]'
+          : worker.lastSyncAt
+            ? 'text-ink'
+            : 'font-medium text-ink-muted'
+      }`}
     >
-      <Icon className={`h-4 w-4 ${stale ? '' : 'text-ink-muted'}`} aria-hidden />
-      {stale ? t`${days} ngày` : formatInboxTime(worker.lastSyncAt)}
-    </span>
+      <Icon
+        className={`h-3.5 w-3.5 shrink-0 ${stale ? '' : 'text-ink-muted'}`}
+        aria-hidden
+      />
+      <span className="whitespace-nowrap">{label}</span>
+    </button>
   );
 };
 
@@ -177,15 +210,20 @@ export const StaffManagementPage: React.FC = () => {
           />
         }
         actions={
-          <Button
-            type="button"
-            onClick={() => setAdding(true)}
-            variant="brand"
-            size="compact"
-            icon={<Plus className="h-[18px] w-[18px]" aria-hidden />}
-          >
-            <Trans>Thêm nhân viên</Trans>
-          </Button>
+          <ActionMenu
+            label={t`Thiết lập nhân viên`}
+            icon={Settings}
+            triggerClassName={glassRoundClass}
+            items={[
+              {
+                key: 'add',
+                label: t`Thêm nhân viên`,
+                icon: Plus,
+                onSelect: () => setAdding(true),
+                primary: true,
+              },
+            ]}
+          />
         }
       />
 
@@ -198,6 +236,16 @@ export const StaffManagementPage: React.FC = () => {
           icon: <Users />,
           title: t`Chưa có nhân viên`,
           description: t`Thêm nhân viên, đưa mã QR để họ tự đặt mật khẩu trên app.`,
+          action: (
+            <Button
+              variant="brand"
+              size="compact"
+              onClick={() => setAdding(true)}
+              icon={<Plus className="h-4 w-4" aria-hidden />}
+            >
+              {t`Thêm nhân viên`}
+            </Button>
+          ),
         }}
       >
         <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 max-lg:auto-rows-max max-lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_clamp(320px,30vw,380px)]">
@@ -244,8 +292,12 @@ export const StaffManagementPage: React.FC = () => {
               <span role="columnheader" className="truncate">
                 <Trans>Trạng thái</Trans>
               </span>
-              <span role="columnheader" className="hidden truncate 2xl:block">
-                <Trans>Đồng bộ</Trans>
+              <span
+                role="columnheader"
+                title={t`Lần cuối máy nhân viên gửi và nhận dữ liệu với trang trại. Bấm để xem lịch sử.`}
+                className="hidden truncate 2xl:block"
+              >
+                <Trans>Cập nhật máy</Trans>
               </span>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
@@ -311,7 +363,10 @@ export const StaffManagementPage: React.FC = () => {
                           <StatePill state={w.state} />
                         </span>
                         <span className="hidden 2xl:block">
-                          <SyncCell worker={w} />
+                          <SyncCell
+                            worker={w}
+                            onOpenHistory={() => actions.open('syncHistory', w)}
+                          />
                         </span>
                       </li>
                     );

@@ -252,6 +252,25 @@ export const ApprovalCenterPage: React.FC = () => {
       isLoading={current.isLoading}
       error={current.error}
       onRetry={() => void current.refetch()}
+      isEmpty={
+        !current.isLoading &&
+        (tab === 'REQUESTS' ? !query.trim() && requestList.length === 0 : shown.length === 0)
+      }
+      empty={{
+        icon: <ClipboardCheck />,
+        title:
+          tab === 'REQUESTS'
+            ? t`Chưa có yêu cầu nào`
+            : tab === 'SUBMITTED'
+              ? t`Đã duyệt hết`
+              : t`Không có việc nào`,
+        description:
+          tab === 'REQUESTS'
+            ? t`Nhân viên xin chuyển bò, cách ly hay vật tư từ app sẽ hiện ở đây.`
+            : tab === 'SUBMITTED'
+              ? t`Khi nhân viên nộp kết quả, việc hiện ở đây và trên chuông.`
+              : t`Danh sách trống với bộ lọc hiện tại.`,
+      }}
       listLabel={tab === 'REQUESTS' ? t`Yêu cầu từ hiện trường` : t`Hàng chờ duyệt`}
       list={
         tab === 'REQUESTS' ? (

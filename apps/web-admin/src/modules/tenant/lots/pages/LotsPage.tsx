@@ -1,7 +1,8 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { CalendarCheck, CalendarClock, CalendarRange, Layers, Plus, Wrench } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarRange, Layers, Plus, Settings } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { Button } from '@/components/ui/Button';
 import { glassBackdropClass } from '@/components/ui/classes';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterMenu } from '@/components/ui/FilterMenu';
@@ -93,6 +94,22 @@ const LotsPage: React.FC = () => {
         isLoading={board.isLoading}
         error={board.error}
         onRetry={() => void board.refetch()}
+        isEmpty={!!board.data && rows.length === 0}
+        empty={{
+          icon: <CalendarRange />,
+          title: t`Chưa có lô nuôi nào`,
+          description: t`Tạo lô đầu tiên để theo dõi ngày nuôi, tăng trọng và chi phí.`,
+          action: owner ? (
+            <Button
+              variant="brand"
+              size="compact"
+              onClick={() => setCreating(true)}
+              icon={<Plus className="h-4 w-4" aria-hidden />}
+            >
+              {t`Nhập lô mới`}
+            </Button>
+          ) : undefined,
+        }}
       >
         {/* One scroller: the numbers scroll away, the toolbar sticks above the lots. */}
         <div
@@ -134,8 +151,8 @@ const LotsPage: React.FC = () => {
             actions={
               owner && (
                 <ActionMenu
-                  label={t`Công cụ lô`}
-                  icon={Wrench}
+                  label={t`Thiết lập lô`}
+                  icon={Settings}
                   triggerClassName={glassRoundClass}
                   items={[
                     {

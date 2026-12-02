@@ -18,7 +18,7 @@ import {
 import { ApiError } from '@/api/http';
 import type { FatteningSummary, FcrLateChange, OpenFeedTask } from '@/api/tenant/reports';
 import { ActionFooter } from '@/components/ui/ActionFooter';
-import { glassControlClass } from '@/components/ui/classes';
+import { buttonClasses, glassControlClass } from '@/components/ui/classes';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterMenu } from '@/components/ui/FilterMenu';
@@ -224,6 +224,20 @@ export const ReportsAnalyticsPage: React.FC = () => {
       isLoading={board.isLoading}
       error={board.error}
       onRetry={() => void board.refetch()}
+      isEmpty={!!board.data && !row}
+      empty={{
+        icon: <TrendingUp />,
+        title: t`Chưa có lô nào`,
+        description: t`Nhập một lô và cân bò để xem tăng trọng và FCR.`,
+        action: (
+          <Link
+            to="/app/lots"
+            className={`${buttonClasses({ variant: 'brand', size: 'compact' })} no-underline`}
+          >
+            {t`Mở danh sách lô`}
+          </Link>
+        ),
+      }}
       toolbar={
         row && win ? (
           <>

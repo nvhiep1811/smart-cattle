@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { CalendarRange, Check } from 'lucide-react';
+import { CalendarRange, Check, ChevronRight } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ActivityStats } from '@/api/admin/activity';
@@ -121,13 +121,13 @@ export const TrafficBoard: React.FC = () => {
         error={stats.error}
         onRetry={() => void stats.refetch()}
       >
-        {stats.data && <Traffic stats={stats.data} />}
+        {stats.data && <Traffic stats={stats.data} span={span} />}
       </QueryState>
     </div>
   );
 };
 
-const Traffic: React.FC<{ stats: ActivityStats }> = ({ stats }) => {
+const Traffic: React.FC<{ stats: ActivityStats; span: Span }> = ({ stats, span }) => {
   const { t } = useLingui();
   const { channels: c, funnel: f, storage, email } = stats;
   const { webOnly, appOnly, both } = c;
@@ -179,7 +179,13 @@ const Traffic: React.FC<{ stats: ActivityStats }> = ({ stats }) => {
       <DailyChart days={stats.days} />
       <div className="grid min-h-0 gap-4 xl:grid-cols-3">
         <HourGrid cells={stats.hours} />
-        <Funnel funnel={f} />
+        <Funnel
+          span={span}
+          windowFunnel={f}
+          allTimeFunnel={stats.allTimeFunnel}
+          stalledInWindow={stats.stalledInWindow}
+          stalledAll={stats.stalledAll}
+        />
         <TopFarms farms={stats.topFarms} />
       </div>
     </div>
@@ -349,39 +355,132 @@ const HourGrid: React.FC<{ cells: ActivityStats['hours'] }> = ({ cells }) => {
   );
 };
 
-const Funnel: React.FC<{ funnel: ActivityStats['funnel'] }> = ({ funnel: f }) => {
+const Funnel: React.FC<{
+  span: Span;
+  windowFunnel: ActivityStats['funnel'];
+  allTimeFunnel: ActivityStats['allTimeFunnel'];
+  stalledInWindow: ActivityStats['stalledInWindow'];
+  stalledAll: ActivityStats['stalledAll'];
+}> = ({ span, windowFunnel, allTimeFunnel, stalledInWindow, stalledAll }) => {
   const { t } = useLingui();
+  const [scope, setScope] = useState<'all' | 'window'>('all');
+  const [nowMs] = useState(() => Date.now());
+  const f = scope === 'all' ? allTimeFunnel : windowFunnel;
+  const stalled = scope === 'all' ? stalledAll : stalledInWindow;
+  const dropUnverified = Math.max(0, f.signedUp - f.verified);
+  const dropNoFarm = Math.max(0, f.verified - f.ownFarm);
+  const dropUnpaid = Math.max(0, f.ownFarm - f.paid);
   const steps = [
-    [t`Đăng ký`, f.signedUp],
-    [t`Xác minh email`, f.verified],
-    [t`Lập trại`, f.ownFarm],
-    [t`Trả phí gói`, f.paid],
-  ] as const;
+    { label: t`1. Tự đăng ký`, count: f.signedUp, dropText: '' },
+    {
+      label: t`2. Xác minh email`,
+      count: f.verified,
+      dropText: dropUnverified > 0 ? t`−${dropUnverified} chưa xác minh` : '',
+    },
+    {
+      label: t`3. Lập trại`,
+      count: f.ownFarm,
+      dropText: dropNoFarm > 0 ? t`−${dropNoFarm} chưa lập trại` : '',
+    },
+    {
+      label: t`4. Trả phí gói`,
+      count: f.paid,
+      dropText: dropUnpaid > 0 ? t`−${dropUnpaid} chưa nâng cấp` : '',
+    },
+  ];
   const base = Math.max(1, f.signedUp);
+  const stageText = (stage: 'UNVERIFIED' | 'NO_FARM' | 'FREE_FARM') => {
+    if (stage === 'FREE_FARM') return t`Chưa nâng cấp`;
+    if (stage === 'NO_FARM') return t`Chưa lập trại`;
+    return t`Chưa xác minh`;
+  };
+  const waitAge = (iso: string) => {
+    const days = Math.max(0, Math.floor((nowMs - new Date(iso).getTime()) / 86_400_000));
+    return days === 0 ? t`Hôm nay` : t`${days} ngày`;
+  };
+
   return (
     <Card
-      title={t`Từ đăng ký tới trả phí`}
-      aside={<span className="text-[12.5px] text-ink-muted">{t`người tự đăng ký trong kỳ`}</span>}
+      title={t`Chuyển đổi trả phí`}
+      aside={
+        <div
+          role="tablist"
+          aria-label={t`Phạm vi phễu chuyển đổi`}
+          className="inline-flex rounded-full bg-surface-sunken p-0.5 text-[11.5px] font-semibold"
+        >
+          {(
+            [
+              ['all', t`Toàn bộ`],
+              ['window', t`${span} ngày`],
+            ] as const
+          ).map(([key, label]) => {
+            const on = scope === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setScope(key)}
+                className={`cursor-pointer rounded-full border-0 px-2.5 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-focus ${
+                  on ? 'bg-surface font-bold text-ink shadow-xs' : 'bg-transparent text-ink-muted hover:text-ink'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      }
     >
-      <div className="mt-3 flex flex-1 flex-col justify-around gap-3">
-        {steps.map(([label, n]) => (
-          <div key={label} className="flex flex-col gap-1.5">
-            <span className="flex justify-between text-[13px]">
-              <span className="font-semibold text-ink">{label}</span>
-              <span className="tabular-nums text-ink-muted">
-                <b className="text-ink">{formatNumber(n)}</b> ·{' '}
-                {f.signedUp ? Math.round((n / base) * 100) : 0}%
+      <div className="mt-3 flex flex-1 flex-col justify-around gap-2.5">
+        {steps.map((step) => (
+          <div key={step.label} className="flex flex-col gap-1">
+            <span className="flex items-baseline justify-between gap-2 text-[12.5px]">
+              <span className="font-semibold text-ink">{step.label}</span>
+              <span className="flex items-baseline gap-2 tabular-nums text-ink-muted">
+                {step.dropText && (
+                  <span className="text-[11.5px] font-semibold text-[#b45309] dark:text-[#fbbf24]">
+                    {step.dropText}
+                  </span>
+                )}
+                <span>
+                  <b className="text-ink">{formatNumber(step.count)}</b> ·{' '}
+                  {f.signedUp ? Math.round((step.count / base) * 100) : 0}%
+                </span>
               </span>
             </span>
-            <span className="h-3 rounded-[4px] bg-surface-sunken">
+            <span className="h-2.5 rounded-[4px] bg-surface-sunken">
               <span
-                className="block h-3 rounded-[4px] bg-brand"
-                style={{ width: `${(n / base) * 100}%` }}
+                className="block h-2.5 rounded-[4px] bg-brand transition-all duration-200"
+                style={{ width: `${(step.count / base) * 100}%` }}
               />
             </span>
           </div>
         ))}
       </div>
+      {stalled.length > 0 && (
+        <div className="mt-3 flex flex-col gap-1 border-t border-line pt-2.5">
+          {stalled.map((item) => (
+            <Link
+              key={item.userId}
+              to={`/users/${item.userId}`}
+              className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-[12px] no-underline transition-colors hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              <span
+                aria-hidden
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#d97706] dark:bg-[#fbbf24]"
+              />
+              <span className="min-w-0 flex-1 truncate font-semibold text-ink">{item.label}</span>
+              <span className="shrink-0 text-[11.5px] font-medium text-[#b45309] dark:text-[#fbbf24]">
+                {stageText(item.stage)}
+              </span>
+              <span className="shrink-0 tabular-nums text-ink-muted">{waitAge(item.sinceAt)}</span>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden />
+            </Link>
+          ))}
+        </div>
+      )}
     </Card>
   );
 };

@@ -37,6 +37,8 @@ export const LotBoardFrame: React.FC<{
   isLoading: boolean;
   error: unknown;
   onRetry: () => void;
+  isEmpty?: boolean;
+  empty?: { title: string; description?: string; action?: React.ReactNode; icon?: React.ReactNode };
   mainLabel: string;
   main: React.ReactNode;
   asideLabel: string;
@@ -48,6 +50,8 @@ export const LotBoardFrame: React.FC<{
   isLoading,
   error,
   onRetry,
+  isEmpty,
+  empty,
   mainLabel,
   main,
   asideLabel,
@@ -63,7 +67,13 @@ export const LotBoardFrame: React.FC<{
         className={`${glassBackdropClass} pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px]`}
       />
       <LotTabs />
-      <QueryState isLoading={isLoading} error={error} onRetry={onRetry}>
+      <QueryState
+        isLoading={isLoading}
+        error={error}
+        onRetry={onRetry}
+        isEmpty={isEmpty}
+        empty={empty}
+      >
         {toolbar && (
           <div className="shrink-0 px-4 pt-3">
             <div

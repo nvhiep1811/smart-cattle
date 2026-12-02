@@ -225,16 +225,22 @@ export const TenantDashboardPage: React.FC = () => {
                 ) : (
                   t`không con nào cần xem`
                 )}
-                {t`, và tháng này đang`}{' '}
-                <b
-                  className="font-semibold"
-                  style={{ color: diff < 0 ? 'var(--ov-rose)' : 'var(--ov-lime)' }}
-                >
-                  {diff < 0
-                    ? t`âm ${millions(format, -diff)} triệu`
-                    : t`dương ${millions(format, diff)} triệu`}
-                </b>
-                .
+                {summary.data && summary.data.revenue === 0 && summary.data.expenses === 0 ? (
+                  t`, và chưa có thu chi tháng này.`
+                ) : (
+                  <>
+                    {t`, và tháng này đang`}{' '}
+                    <b
+                      className="font-semibold"
+                      style={{ color: diff < 0 ? 'var(--ov-rose)' : 'var(--ov-lime)' }}
+                    >
+                      {diff < 0
+                        ? t`âm ${millions(format, -diff)} triệu`
+                        : t`dương ${millions(format, diff)} triệu`}
+                    </b>
+                    .
+                  </>
+                )}
               </>
             )}
           </p>
@@ -256,7 +262,11 @@ export const TenantDashboardPage: React.FC = () => {
             <Stat value={waiting == null ? '…' : String(waiting)} label={t`chờ bạn`} />
             <Stat
               value={
-                stockLeft === undefined ? '…' : stockLeft === null ? '—' : t`${stockLeft} ngày`
+                stockLeft === undefined
+                  ? '…'
+                  : stockLeft === null
+                    ? t`0 ngày`
+                    : t`${stockLeft} ngày`
               }
               label={t`kho còn`}
               warn={stockLeft != null && stockLeft <= 7}

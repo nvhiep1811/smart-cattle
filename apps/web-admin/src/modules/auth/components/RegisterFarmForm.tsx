@@ -9,6 +9,7 @@ import { useLanguage } from '../../../hooks/useLanguage';
 import { ArrowRight, Check, Eye, EyeOff, MailCheck } from 'lucide-react';
 import { CodeChip, SearchSelect, type SearchOption, type SearchSection } from './SearchSelect';
 import { toE164Phone } from '@/utils/phone';
+import { evaluateNewPassword } from '@/utils/passwordRules';
 import { countries, dialOf, guessCountry, isE164, toE164 } from '../geo/countries';
 
 /**
@@ -112,6 +113,15 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
     // A +84 number must also be a Vietnamese mobile or landline (utils/phone, as the server checks).
     if (e164 && (!isE164(e164) || (e164.startsWith('+84') && !toE164Phone(e164, false)))) {
       setError(t`Số điện thoại chưa đúng. Chọn mã vùng rồi nhập số, ví dụ 0912 345 678.`);
+      return;
+    }
+    const passwordChecks = evaluateNewPassword(password, password);
+    if (!passwordChecks.longEnough) {
+      setError(t`Mật khẩu cần ít nhất 8 ký tự (không chỉ gồm khoảng trắng).`);
+      return;
+    }
+    if (!passwordChecks.withinByteLimit) {
+      setError(t`Mật khẩu quá dài, vui lòng rút ngắn bớt.`);
       return;
     }
     setIsLoading(true);
