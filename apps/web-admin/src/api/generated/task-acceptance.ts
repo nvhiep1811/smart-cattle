@@ -443,7 +443,7 @@ export interface paths {
     put?: never;
     /**
      * The assignee hands a started task in for the owner's review
-     * @description Only the assignee, only while IN_PROGRESS, and only when every required item is in (cam steps count once a scanned photo is bound; vid is not counted yet). Evidence then locks. The server then checks the work (see Check; feedings for now). An auto-reviewed task with every check PASS is accepted at once and completes at the hand-in time; any other waits as SUBMITTED. A FAIL makes it suspect and the owners get a HIGH "Nghi vấn" notification instead of the usual one. An accepted feeding leaves its open bags in the barn for the next meal. Handing in again while SUBMITTED or ACCEPTED returns the spec unchanged. A field worker can no longer finish a task that has a spec with /complete. A feeding whose bags poured differ from rationBags needs a note (why); without one it is 400. The owner reads the note with the RATION check. An accepted feeding is written to the lot's daily feed log at its hand-in time (bags poured x bag kg in the feed's unit), which draws the store down.
+     * @description Only the assignee, only while IN_PROGRESS, and only when every required item is in (cam steps count once a scanned photo is bound; vid is not counted yet). Evidence then locks. The server then checks the work (see Check; feedings for now). An auto-reviewed task with every check PASS is accepted at once and completes at the hand-in time; any other waits as SUBMITTED. A FAIL makes it suspect and the owners get a HIGH "Nghi vấn" notification instead of the usual one. An accepted feeding leaves its open bags in the barn for the next meal. Handing in again while SUBMITTED or ACCEPTED returns the spec unchanged. A field worker can no longer finish a task that has a spec with /complete. A feeding whose bags poured differ from rationBags needs a note (why); without one it is 400. The owner reads the note with the RATION check. An accepted feeding is written to the lot's daily feed log at the time the work was done (bags poured x bag kg in the feed's unit), which draws the store down. When the work was done (review.doneAt) is doneAt corrected by the phone's clock skew (X-Device-Time), accepted when not in the future, at most 72 h old and not 12 h before the planned start, else the server's time (doneAtSource SERVER); it is never earlier than the task's last photo. Feed logs, moves, culls, stock receipts, treatments, dose withdrawal and lateness follow it; handedInAt stays the time the server received the hand-in. Done after its due time it is charged late; done in time, a lateness the overdue scan charged while the hand-in waited for signal is excused (OFFLINE_ON_TIME). A feeding done more than 3 h from its meal gets a TIMING WARN.
      */
     post: operations['handInWorkTask'];
     delete?: never;
@@ -661,6 +661,57 @@ export interface paths {
      * @description One handover (spec docs/superpowers/specs/2026-11-29-ban-giao-lo-design.md), once per Idempotency-Key: the same key and body answer the same handover again. Rows from the date on are replaced, earlier ones end the day before. The lot's work from the date on is sorted task by task: not started and not late goes to the new keepers (the primary, or the other when the primary is busy then) = MOVED; started, handed in or returned stays = KEPT_STARTED; late and not started stays unless overdue=MOVE = KEPT_OVERDUE (moved late work is excused for its new keeper); work the owner gave someone else stays = KEPT_ASSIGNED; nobody of the new keepers free then = LEFT_BUSY (stays, for the owner); only who works along changed = SHARED. The next week is handed out after.
      */
     put: operations['setLotKeepers'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/phases': {
+    parameters: {
+      query: {
+        /** @description Task ids, comma-separated, at most 200 */
+        ids: string;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Each task's one phase and lateness at the server's time (spec 2026-11-29-trang-thai-viec-design)
+     * @description The owner reads any task of the farm, a worker only the tasks given to them or shared with them (others are left out). phase: UPCOMING, DUE (not started, its time come), IN_PROGRESS, BLOCKED, SUBMITTED, RETURNED, DONE, CANCELLED. lateness.kind: OVERDUE (charged, or still open past its end: the only lateness that costs points), START_LATE (started late, or not started past its start; never charged), NONE. startsAt/dueAt and serverTime let a client move work on by the clock while offline.
+     */
+    get: operations['getTaskPhases'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/history': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * The task's hand-ins and decisions, newest first
+     * @description The owner reads any task of the farm, a worker only work given to them or shared with them (another's is 404). attempt numbers the hand-ins (1, 2…); a decision carries the attempt it decided. A HAND_IN keeps what was handed in.
+     */
+    get: operations['getTaskHistory'];
+    put?: never;
     post?: never;
     delete?: never;
     options?: never;
@@ -1337,7 +1388,8 @@ export interface components {
         | 'HELD_REVERSED'
         | 'LATE_URGENT'
         | 'LATE_NORMAL'
-        | 'LATE_EXCUSED';
+        | 'LATE_EXCUSED'
+        | 'OTHER_WORK_OK';
       points: number;
       reason: string;
       /** Format: uuid */
@@ -1350,6 +1402,20 @@ export interface components {
       at: string;
       /** Format: uuid */
       reversesId?: string | null;
+      /**
+       * Format: date-time
+       * @description Effective deadline of the task (redo deadline if returned
+       */
+      dueAt?: string | null;
+      /**
+       * Format: date-time
+       * @description When the worker handed in the task
+       */
+      handedInAt?: string | null;
+      /** @description Current lifecycle status of the work task */
+      taskStatus?: string | null;
+      /** @description Task location/context description (e.g. barn and herd summary) */
+      taskDescription?: string | null;
     };
     Readings: {
       /** Format: uuid */
@@ -1598,11 +1664,26 @@ export interface components {
       /** Format: date-time */
       blockedAt?: string | null;
       /**
-       * @description The owner excused the work's lateness (POST /work-tasks/{id}/late-excuse).
+       * @description The work's lateness was excused: by the owner (POST /work-tasks/{id}/late-excuse), a buyer who did not come (BUYER_LATE), or work done in time whose hand-in reached the server later (OFFLINE_ON_TIME).
        * @enum {string|null}
        */
-      lateExcuseReason?: 'WEATHER' | 'CALVING' | 'EMERGENCY' | 'EARLIER_WORK' | 'OTHER' | null;
+      lateExcuseReason?:
+        | 'WEATHER'
+        | 'CALVING'
+        | 'EMERGENCY'
+        | 'EARLIER_WORK'
+        | 'OTHER'
+        | 'BUYER_LATE'
+        | 'OFFLINE_ON_TIME'
+        | null;
       lateExcuseNote?: string | null;
+      /** @description Local business date-time the work was done (see hand-in) */
+      doneAt?: string | null;
+      /**
+       * @description DEVICE: the phone time, corrected; SERVER: the server's time
+       * @enum {string|null}
+       */
+      doneAtSource?: 'DEVICE' | 'SERVER' | null;
     };
     LateExcuseRequest: {
       /** @enum {string} */
@@ -1618,6 +1699,11 @@ export interface components {
     PhotoRequest: {
       index: number;
       attachmentIds: string[];
+      /**
+       * Format: date-time
+       * @description When the photos were taken, by the phone clock; corrected by X-Device-Time
+       */
+      takenAt?: string | null;
     };
     StepPhotos: {
       index: number;
@@ -1646,10 +1732,23 @@ export interface components {
       /** Format: date-time */
       at: string;
     };
+    HistoryEntry: {
+      /** @enum {string} */
+      event: 'HAND_IN' | 'AUTO_ACCEPT' | 'ACCEPT' | 'ACCEPT_ANYWAY' | 'RETURN';
+      attempt: number;
+      /** @description Who */
+      actorName?: string | null;
+      note?: string | null;
+      submitted?: components['schemas']['Submitted'][] | null;
+      /** Format: date-time */
+      at: string;
+    };
     ReviewItem: {
       /** Format: uuid */
       workTaskId: string;
       title?: string | null;
+      /** @description Worker note or task description */
+      description?: string | null;
       /** Format: uuid */
       assignedMembershipId: string;
       assigneeName?: string | null;
@@ -2686,6 +2785,8 @@ export interface operations {
       header: {
         /** @description Selected farm only; server validates membership before creating TenantContext. */
         'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description The phone's clock as it sends the request (ISO-8601 instant), to correct doneAt. */
+        'X-Device-Time'?: string;
       };
       path: {
         id: string;
@@ -2697,6 +2798,11 @@ export interface operations {
         'application/json': {
           /** @description Why a feeding was poured off its ration */
           note?: string | null;
+          /**
+           * Format: date-time
+           * @description When Nộp was pressed, by the phone clock (ISO-8601 instant); kept while offline
+           */
+          doneAt?: string | null;
         };
       };
     };
@@ -2949,6 +3055,8 @@ export interface operations {
     parameters: {
       query?: {
         state?: ('SUBMITTED' | 'RETURNED' | 'ACCEPTED')[];
+        /** @description A task opened from a link: listed first when it is in these states, so the 50-row list never cuts it off. */
+        include?: string;
       };
       header: {
         /** @description Selected farm only; server validates membership before creating TenantContext. */
@@ -3135,6 +3243,102 @@ export interface operations {
       };
       /** @description KEEPER_TAKEN (one of them keeps another running lot), KEEPERS_CHANGED (basedOn is not the lot's keepers any more), CONFLICT (a finished lot) */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getTaskPhases: {
+    parameters: {
+      query: {
+        /** @description Task ids, comma-separated, at most 200 */
+        ids: string;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The phases */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: {
+              /** @description Local business date-time */
+              serverTime: string;
+              items: {
+                /** Format: uuid */
+                taskId: string;
+                /** @enum {string} */
+                phase:
+                  | 'UPCOMING'
+                  | 'DUE'
+                  | 'IN_PROGRESS'
+                  | 'BLOCKED'
+                  | 'SUBMITTED'
+                  | 'RETURNED'
+                  | 'DONE'
+                  | 'CANCELLED';
+                startsAt?: string | null;
+                /** @description The end it is judged by (the redo deadline of work sent back) */
+                dueAt?: string | null;
+                lateness: {
+                  /** @enum {string} */
+                  kind: 'NONE' | 'START_LATE' | 'OVERDUE';
+                  minutes: number;
+                  charged: boolean;
+                  excused: boolean;
+                };
+              }[];
+            };
+          };
+        };
+      };
+      /** @description No ids */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getTaskHistory: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The history */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['HistoryEntry'][];
+          };
+        };
+      };
+      /** @description No such task */
+      404: {
         headers: {
           [name: string]: unknown;
         };

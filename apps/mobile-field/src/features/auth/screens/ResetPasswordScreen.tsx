@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -15,14 +14,14 @@ import {
 } from 'react-native';
 import { ApiError } from '@/api/errors';
 import { requestPasswordReset, resetPassword } from '@/api/auth.api';
-import { BackButton, PrimaryButton } from '@/components/ui';
+import { BackButton, KeyboardAwareView, PrimaryButton } from '@/components/ui';
+import { useKeyboardOpen } from '@/hooks/useKeyboardOverlap';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import { errorFeedback } from '@/utils/motion';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
-import { Rule } from '../components/PasswordRule';
+import { PasswordStrengthMeter, Rule } from '../components/PasswordRule';
+import { evaluateNewPassword, PASSWORD_MIN_LENGTH } from '../utils/passwordRules';
 
-const MIN = 8;
-const MAX = 72;
 const CODE_LENGTH = 12;
 
 /** Shown in groups of four like the owner's screen: "K7QM-4XPA-9RTW". */
@@ -60,7 +59,8 @@ export function ResetPasswordScreen() {
   const router = useRouter();
   const d = useDesign();
   const { u } = d;
-  const scrollRef = useKeyboardScroll();
+  const { scrollRef, onScroll } = useKeyboardScroll();
+  const keyboardOpen = useKeyboardOpen();
   const [mode, setMode] = useState<'code' | 'email'>('code');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -74,9 +74,10 @@ export function ResetPasswordScreen() {
   const confirmRef = useRef<TextInputInstance>(null);
 
   const codeReady = code.replace(/-/g, '').length === CODE_LENGTH;
-  const longEnough = password.length >= MIN && password.length <= MAX;
-  const matches = password.length > 0 && password === confirm;
-  const canReset = codeReady && longEnough && matches && !busy;
+  const checks = evaluateNewPassword(password, confirm);
+  const overLimit = !checks.withinByteLimit;
+  const mismatch = confirm.length > 0 && !checks.matchesConfirm;
+  const canReset = codeReady && checks.valid && !busy;
 
   const submitCode = async () => {
     if (!canReset) return;
@@ -119,20 +120,23 @@ export function ResetPasswordScreen() {
     width: '100%' as const,
     fontFamily: Platform.select({ ios: 'System', android: 'sans-serif', default: undefined }),
     fontWeight: '400' as const,
-    fontSize: u(20),
+    fontSize: u(19),
     letterSpacing: 0,
     color: colors.ink,
-    paddingVertical: 0,
+    paddingVertical: u(4),
+    includeFontPadding: false,
+    textAlignVertical: 'center' as const,
   };
   const row = {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    height: Math.max(52, u(66)),
+    minHeight: Math.max(54, u(64)),
+    paddingVertical: u(6),
     paddingLeft: u(20),
     paddingRight: u(8),
   };
   const divider = { borderBottomWidth: 1, borderBottomColor: 'rgba(0,112,74,0.14)' };
-  const art = u(340);
+  const art = u(320);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/login'));
 
   const title =
@@ -151,10 +155,7 @@ export function ResetPasswordScreen() {
           : 'Nhập email hoặc số điện thoại đăng nhập. Liên kết đặt lại được gửi tới email của tài khoản (nếu có).';
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.ground }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <Image
         source={require('@/assets/images/onboarding/cow-sketch-soft.png')}
@@ -163,22 +164,25 @@ export function ResetPasswordScreen() {
         style={{
           position: 'absolute',
           right: -u(96),
-          top: d.top(20),
+          top: d.safeTop + u(8),
           width: art,
           height: art,
-          opacity: 0.6,
+          opacity: keyboardOpen ? 0.25 : 0.6,
         }}
       />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{
           flexGrow: 1,
-          justifyContent: 'flex-end',
-          paddingHorizontal: u(28),
-          paddingTop: d.top(110),
-          paddingBottom: d.bottom(36),
+          justifyContent: keyboardOpen ? 'flex-start' : 'flex-end',
+          paddingHorizontal: u(24),
+          paddingTop: d.safeTop + u(58),
+          paddingBottom: keyboardOpen ? u(20) : d.bottom(36),
         }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
       >
         <Text
           accessibilityRole="header"
@@ -229,6 +233,7 @@ export function ResetPasswordScreen() {
                         autoComplete="one-time-code"
                         textContentType="oneTimeCode"
                         returnKeyType="next"
+                        submitBehavior="submit"
                         onSubmitEditing={() => passwordRef.current?.focus()}
                         selectionColor={colors.amber}
                         maxFontSizeMultiplier={MAX_SCALE}
@@ -251,8 +256,8 @@ export function ResetPasswordScreen() {
                         secureTextEntry={!shown}
                         autoComplete="new-password"
                         textContentType="newPassword"
-                        maxLength={MAX}
                         returnKeyType="next"
+                        submitBehavior="submit"
                         onSubmitEditing={() => confirmRef.current?.focus()}
                         selectionColor={colors.amber}
                         maxFontSizeMultiplier={MAX_SCALE}
@@ -292,7 +297,6 @@ export function ResetPasswordScreen() {
                         secureTextEntry={!shown}
                         autoComplete="new-password"
                         textContentType="newPassword"
-                        maxLength={MAX}
                         returnKeyType="go"
                         onSubmitEditing={submitCode}
                         selectionColor={colors.amber}
@@ -332,9 +336,15 @@ export function ResetPasswordScreen() {
         )}
 
         {!done && mode === 'code' && (
-          <View style={{ marginTop: u(16), marginHorizontal: u(4), gap: u(9) }}>
-            <Rule d={d} ok={longEnough} label={`Từ ${MIN} ký tự trở lên`} />
-            <Rule d={d} ok={matches} label="Hai lần nhập giống nhau" />
+          <View style={{ marginTop: u(16), marginHorizontal: u(4), gap: u(10) }}>
+            <PasswordStrengthMeter d={d} password={password} />
+            <View style={{ gap: u(8) }}>
+              <Rule d={d} ok={checks.longEnough} label={`Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`} />
+              {overLimit && (
+                <Rule d={d} ok={false} warn label="Mật khẩu quá dài, vui lòng rút ngắn bớt." />
+              )}
+              <Rule d={d} ok={checks.matchesConfirm} warn={mismatch} label="Hai lần nhập giống nhau" />
+            </View>
           </View>
         )}
 
@@ -359,7 +369,7 @@ export function ResetPasswordScreen() {
             label="Đặt mật khẩu mới"
             onPress={submitCode}
             loading={busy}
-            disabled={!codeReady || !longEnough || !matches}
+            disabled={!codeReady || !checks.valid}
             style={{ marginTop: u(22) }}
           />
         ) : (
@@ -395,6 +405,6 @@ export function ResetPasswordScreen() {
         )}
       </ScrollView>
       <BackButton onPress={back} />
-    </KeyboardAvoidingView>
+    </KeyboardAwareView>
   );
 }

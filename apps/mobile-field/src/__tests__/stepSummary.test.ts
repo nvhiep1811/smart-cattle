@@ -47,3 +47,53 @@ test('other work keeps its steps in order with their own names', () => {
     [['Thẻ tai', '2 thẻ'], ['Số lô thuốc', 'LMLM-2611'], ['Ảnh tiêm', 0]],
   );
 });
+
+test('resolves server download paths from submitted attachment ids for TaskHistory viewing', () => {
+  const serverFiles = new Map([
+    [0, [{ id: 'a1', downloadPath: '/api/v1/attachments/a1/content' }]],
+    [
+      3,
+      [
+        { id: 'b1', downloadPath: '/api/v1/attachments/b1/content' },
+        { id: 'b2', downloadPath: '/api/v1/attachments/b2/content' },
+        { id: 'b3', downloadPath: '/api/v1/attachments/b3/content' },
+      ],
+    ],
+  ]);
+
+  // Attempt 1 submitted a1 on step 0 and b1, b2 on step 3 (b3 was added later in Attempt 2).
+  const lines = stepSummary(
+    {
+      ...feed,
+      submitted: [
+        { index: 0, value: ['a1'] },
+        { index: 1, value: 'EMPTY' },
+        { index: 2, value: 5 },
+        { index: 3, value: ['b1', 'b2'] },
+      ],
+    },
+    {},
+    serverFiles,
+  );
+
+  assert.deepEqual(lines[1].serverPaths, ['/api/v1/attachments/a1/content']);
+  assert.equal(lines[1].count, 1);
+  assert.deepEqual(lines[3].serverPaths, [
+    '/api/v1/attachments/b1/content',
+    '/api/v1/attachments/b2/content',
+  ]);
+  assert.equal(lines[3].count, 2);
+});
+
+test('falls back to step server files when submitted photo array has legacy non-id entries', () => {
+  const serverFiles = new Map([
+    [0, [{ id: 'a1', downloadPath: '/api/v1/attachments/a1/content' }]],
+  ]);
+  const lines = stepSummary(
+    { ...feed, submitted: [{ index: 0, value: ['legacy-marker'] }] },
+    {},
+    serverFiles,
+  );
+  assert.deepEqual(lines[1].serverPaths, ['/api/v1/attachments/a1/content']);
+  assert.equal(lines[1].count, 1);
+});

@@ -11,16 +11,16 @@ export const LotBoardPanels: React.FC<{
   asideLabel: string;
   aside: React.ReactNode;
 }> = ({ mainLabel, main, asideLabel, aside }) => (
-  <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 pt-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+  <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 pt-4 max-lg:auto-rows-max max-lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_clamp(300px,30vw,360px)]">
     <section
       aria-label={mainLabel}
-      className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface`}
+      className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface max-lg:min-h-[360px]`}
     >
       {main}
     </section>
     <aside
       aria-label={asideLabel}
-      className={`${panelClass} flex min-h-0 flex-col bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]`}
+      className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]`}
     >
       {aside}
     </aside>
@@ -37,6 +37,8 @@ export const LotBoardFrame: React.FC<{
   isLoading: boolean;
   error: unknown;
   onRetry: () => void;
+  isEmpty?: boolean;
+  empty?: { title: string; description?: string; action?: React.ReactNode; icon?: React.ReactNode };
   mainLabel: string;
   main: React.ReactNode;
   asideLabel: string;
@@ -48,6 +50,8 @@ export const LotBoardFrame: React.FC<{
   isLoading,
   error,
   onRetry,
+  isEmpty,
+  empty,
   mainLabel,
   main,
   asideLabel,
@@ -63,7 +67,13 @@ export const LotBoardFrame: React.FC<{
         className={`${glassBackdropClass} pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px]`}
       />
       <LotTabs />
-      <QueryState isLoading={isLoading} error={error} onRetry={onRetry}>
+      <QueryState
+        isLoading={isLoading}
+        error={error}
+        onRetry={onRetry}
+        isEmpty={isEmpty}
+        empty={empty}
+      >
         {toolbar && (
           <div className="shrink-0 px-4 pt-3">
             <div

@@ -2,6 +2,7 @@ import { Trans } from '@lingui/react/macro';
 import React from 'react';
 import type { BarnAttention } from '@/api/tenant/barns';
 import cowImg from '@/assets/barn-cow.png';
+import { glowRipple } from '@/components/ui/waitingGlow';
 import { toneOf, type PlanCow, type Tone } from '../barnLabels';
 
 /** Above this many places, or this many places per row, cells shrink to dots. */
@@ -23,7 +24,7 @@ interface BarnPlanProps {
   cows?: PlanCow[];
 }
 
-type Cell = { tone: Tone; color: [string, string]; tip?: string } | null;
+type Cell = { tone: Tone; color: [string, string]; tip?: string; awaiting?: boolean } | null;
 
 const CowCell: React.FC<{ cell: NonNullable<Cell>; compact: boolean }> = ({ cell, compact }) => (
   <span
@@ -33,13 +34,13 @@ const CowCell: React.FC<{ cell: NonNullable<Cell>; compact: boolean }> = ({ cell
       compact
         ? 'h-3 rounded-full border-[color-mix(in_srgb,var(--c)_55%,transparent)] bg-[var(--c)]'
         : 'h-[30px] rounded-md border-[color-mix(in_srgb,var(--c)_55%,transparent)] bg-[color-mix(in_srgb,var(--c)_20%,transparent)]'
-    } ${cell.tone === 'severe' ? 'shadow-[0_0_0_1.5px_#e11d48]' : ''}`}
+    } ${cell.awaiting || cell.tone === 'severe' ? 'shadow-[0_0_0_1.5px_#e11d48]' : ''}`}
   >
-    {cell.tone !== 'ok' && (
+    {(cell.tone !== 'ok' || cell.awaiting) && (
       <span
         aria-hidden
-        className={`absolute right-[3px] top-[3px] h-[7px] w-[7px] rounded-full shadow-[0_0_0_1.5px_var(--color-surface)] ${
-          cell.tone === 'severe' ? 'bg-[#e11d48]' : 'bg-[#f59e0b]'
+        className={`absolute right-[3px] top-[3px] h-[7px] w-[7px] rounded-full bg-[#e11d48] shadow-[0_0_0_1.5px_var(--color-surface)] ${
+          cell.awaiting ? glowRipple : ''
         }`}
       />
     )}
@@ -79,7 +80,7 @@ export const BarnPlan: React.FC<BarnPlanProps> = ({
   let cols: number;
   if (cows) {
     cells = [
-      ...cows.map((c) => ({ tone: c.tone, color: c.color, tip: c.tip })),
+      ...cows.map((c) => ({ tone: c.tone, color: c.color, tip: c.tip, awaiting: c.awaiting })),
       ...Array.from({ length: Math.max(0, capacity - cows.length) }, () => null),
     ];
     cols = Math.ceil(cells.length / (cells.length > CELL_LIMIT ? 4 : 2));
@@ -88,11 +89,18 @@ export const BarnPlan: React.FC<BarnPlanProps> = ({
     const flaggedAt = new Map(attention.filter((a) => a.slotNo != null).map((a) => [a.slotNo, a]));
     cells = Array.from({ length: capacity }, (_, i) => {
       const flagged = flaggedAt.get(i + 1);
-      return taken.has(i + 1) ? { tone: toneOf(flagged), color: BRAND, tip: flagged?.code } : null;
+      return taken.has(i + 1)
+        ? { tone: toneOf(flagged), color: BRAND, tip: flagged?.code, awaiting: flagged?.awaiting }
+        : null;
     });
     cols = slotsPerRow;
   } else {
-    const flagged: Cell[] = attention.map((a) => ({ tone: toneOf(a), color: BRAND, tip: a.code }));
+    const flagged: Cell[] = attention.map((a) => ({
+      tone: toneOf(a),
+      color: BRAND,
+      tip: a.code,
+      awaiting: a.awaiting,
+    }));
     cells = [
       ...flagged,
       ...Array.from({ length: Math.max(0, occupancy - flagged.length) }, () => ({

@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowDownUp, ClipboardList, Coins, Minus, Plus } from 'lucide-react';
 import type { LotEconomics } from '@/api/tenant/lotEconomics';
-import { glassControlClass } from '@/components/ui/classes';
+import { buttonClasses, glassControlClass } from '@/components/ui/classes';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterMenu } from '@/components/ui/FilterMenu';
 import { GroupedListbox, type ListGroup } from '@/components/ui/GroupedListbox';
@@ -38,7 +38,7 @@ import { lotKpis } from '../lotKpis';
 type Sort = 'low' | 'high' | 'code';
 
 const GRID =
-  'md:grid-cols-[minmax(130px,1.1fr)_minmax(0,1fr)_minmax(0,1.1fr)_80px_minmax(0,1fr)_120px]';
+  'md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.95fr)_minmax(0,1.05fr)_68px_minmax(0,0.95fr)_98px]';
 const UP = 'text-[#15803d] dark:text-[#4ade80]';
 const DOWN = 'text-danger';
 const STATE: Record<CowRow['state'], string> = {
@@ -159,6 +159,20 @@ const LotProfitPage: React.FC = () => {
       isLoading={board.isLoading || economics.isLoading}
       error={board.error ?? economics.error}
       onRetry={() => void Promise.all([board.refetch(), economics.refetch()])}
+      isEmpty={!!board.data && !lot}
+      empty={{
+        icon: <Coins />,
+        title: t`Chưa có lô nào`,
+        description: t`Nhập một lô để xem lãi theo từng con.`,
+        action: (
+          <Link
+            to="/app/lots"
+            className={`${buttonClasses({ variant: 'brand', size: 'compact' })} no-underline`}
+          >
+            {t`Mở danh sách lô`}
+          </Link>
+        ),
+      }}
       toolbar={
         lot ? (
           <>

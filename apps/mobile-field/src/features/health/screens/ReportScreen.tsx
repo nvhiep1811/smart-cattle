@@ -19,7 +19,6 @@ import { useMemo, useState } from 'react';
 import { Image } from 'expo-image';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -34,6 +33,9 @@ import {
   Group,
   GroupRow,
   GroupTitle,
+  KEYBOARD_DONE_ID,
+  KeyboardAwareScrollView,
+  KeyboardAwareView,
   ScreenHeader,
   TextField,
   type TileTone,
@@ -297,6 +299,8 @@ export function ReportScreen({
         value={value}
         onChangeText={onChange}
         keyboardType="decimal-pad"
+        returnKeyType="done"
+        inputAccessoryViewID={Platform.OS === 'ios' ? KEYBOARD_DONE_ID : undefined}
         maxLength={6}
         placeholder="—"
         placeholderTextColor={colors.faint}
@@ -431,16 +435,10 @@ export function ReportScreen({
   );
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.ground }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <ScreenHeader title="Báo bất thường" subtitle={barn ? `${code} · ${barn}` : code} back />
-      <ScrollView
-        contentContainerStyle={{ padding: u(20), gap: u(22) }}
-        keyboardShouldPersistTaps="handled"
-      >
+      <KeyboardAwareScrollView contentContainerStyle={{ padding: u(20), gap: u(22) }}>
         {symptoms}
         {photoStrip}
         {measures}
@@ -487,7 +485,7 @@ export function ReportScreen({
             </Group>
           </View>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <FooterBar
         label={sent ? (shots.length > 0 ? 'Gửi ảnh' : 'Gửi lại') : save ? 'Lưu' : 'Gửi ngay'}
@@ -526,6 +524,6 @@ export function ReportScreen({
         onAdd={(label) => setExtra((now) => [...now, label])}
         onClose={() => setPicking(false)}
       />
-    </KeyboardAvoidingView>
+    </KeyboardAwareView>
   );
 }

@@ -320,6 +320,7 @@ export interface components {
         | 'NON_POSITIVE_GAIN'
         | 'INCOMPATIBLE_FEED_UNIT'
         | 'INCOMPLETE_SCHEDULE_OCCURRENCES'
+        | 'FEED_TASKS_OPEN'
       )[];
       boundaries: components['schemas']['WeightBoundary'][];
     };

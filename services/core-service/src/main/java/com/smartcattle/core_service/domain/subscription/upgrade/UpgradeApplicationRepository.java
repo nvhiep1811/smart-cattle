@@ -87,7 +87,8 @@ class UpgradeApplicationRepository {
                 });
         Instant oldEnd = timing.startsAt().isAfter(active.startedAt()) ? timing.startsAt() : active.startedAt().plus(1,ChronoUnit.MICROS);
         if (subscriptions.expireActive(Timestamp.from(oldEnd),active.id())!=1) throw conflict();
-        subscriptions.insertActive(subscription,farm,quote.targetPlanId(),at,Timestamp.from(timing.endsAt()));
+        subscriptions.insertActive(subscription,farm,quote.targetPlanId(),at,Timestamp.from(timing.endsAt()),
+                frozen.offer().price(), frozen.offer().billingPeriodMonths());
         terms.append(farm,subscription,order,frozen.policy(),timing.startsAt(),timing.endsAt());
         UUID term = jdbc.queryForObject("SELECT id FROM farm_entitlement_terms WHERE farm_id=? AND source_order_id=?", UUID.class,farm,order);
         long cashPaid=cash==null?0:cash.amount();

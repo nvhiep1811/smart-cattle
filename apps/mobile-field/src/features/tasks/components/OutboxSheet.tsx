@@ -30,6 +30,9 @@ export function OutboxSheet({
   const [sending, setSending] = useState(false);
   const what: Record<OutboxKind, string> = {
     'task-start': t`Bắt đầu việc`,
+    'step-photo': t`Gửi ảnh minh chứng`,
+    'cow-photo': t`Gửi ảnh bò`,
+    'step-evidence': t`Gửi số liệu công việc`,
     'cow-record': t`Ghi bò`,
     'hand-in': t`Nộp việc`,
     'field-request': t`Gửi yêu cầu`,

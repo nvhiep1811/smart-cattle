@@ -1,7 +1,7 @@
 import type { PhaseItem } from '@smartcattle/task-core';
 import { useLingui, Trans } from '@lingui/react/macro';
-import React from 'react';
-import { Check, Plus, Users } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, Plus, Users } from 'lucide-react';
 import type { PlanDayItem, TaskCatalog } from '@/api/tenant/taskAcceptance';
 import type { WorkTask } from '@/api/tenant/workTasks';
 import { DAY_END, clock, statusOf, windowOf, type Person } from '../dayModel';
@@ -11,7 +11,9 @@ import { PersonMark } from './TeamFreePanel';
 
 const HOUR = 64;
 const MIN_H = 66;
-const COL = 'minmax(220px, 1fr)';
+const COL_MIN = 220;
+const COL = `minmax(${COL_MIN}px, 1fr)`;
+const INTERACTIVE_SEL = 'button, a, input, textarea, select, details, summary, [role="menuitem"]';
 const pad = (n: number) => String(n).padStart(2, '0');
 /** "3g", "0g55", "1g30" as on the design's column heads. */
 const gio = (m: number) => `${Math.floor(m / 60)}g${m % 60 ? pad(m % 60) : ''}`;
@@ -97,7 +99,66 @@ export const PeopleBoard: React.FC<{
   const height = ((end - top0) / 60) * HOUR + MIN_H;
   const y = (m: number) => ((m - top0) / 60) * HOUR;
   const win = windowOf(nowMin);
-  const grid = { gridTemplateColumns: `60px ${COL} repeat(${people.length}, ${COL})` };
+  const grid = { gridTemplateColumns: `60px ${COL} repeat(${cols.length}, ${COL})` };
+  const boardMinWidth = 60 + (cols.length + 1) * COL_MIN;
+
+  // Horizontal scroll affordance: track overflow for ‹ › arrows and allow click-drag panning with a mouse.
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ x: number; left: number; active: boolean } | null>(null);
+  const [scrollX, setScrollX] = useState({ left: false, right: false });
+  const [dragging, setDragging] = useState(false);
+
+  const syncScrollX = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 4;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setScrollX((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+  }, []);
+
+  useEffect(() => {
+    syncScrollX();
+    const el = scrollerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(syncScrollX);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [syncScrollX, cols.length]);
+
+  const scrollByCols = (dir: -1 | 1) => {
+    scrollerRef.current?.scrollBy({ left: dir * COL_MIN * 2, behavior: 'smooth' });
+  };
+
+  const onMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const el = scrollerRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 4) return;
+    if ((e.target as HTMLElement | null)?.closest(INTERACTIVE_SEL)) return;
+    dragRef.current = { x: e.clientX, left: el.scrollLeft, active: false };
+    const onMove = (ev: MouseEvent) => {
+      const state = dragRef.current;
+      if (!state || !scrollerRef.current) return;
+      const dx = ev.clientX - state.x;
+      if (!state.active && Math.abs(dx) > 4) {
+        state.active = true;
+        setDragging(true);
+      }
+      if (state.active) {
+        ev.preventDefault();
+        scrollerRef.current.scrollLeft = state.left - dx;
+      }
+    };
+    const onUp = () => {
+      dragRef.current = null;
+      setDragging(false);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  const canScrollX = scrollX.left || scrollX.right;
 
   const openBlocks = flow(
     open.map((i) => {
@@ -153,11 +214,43 @@ export const PeopleBoard: React.FC<{
   );
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
-      <div className="min-w-full" style={{ width: 'max-content' }}>
-        {/* Column heads stay on top while the day scrolls. */}
-        <div className="sticky top-0 z-20 grid border-b border-line bg-surface" style={grid}>
-          <span />
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-2xl">
+      {scrollX.left && (
+        <button
+          type="button"
+          aria-label={t`Trước`}
+          onClick={() => scrollByCols(-1)}
+          className="absolute left-[68px] top-4 z-30 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-line bg-surface/95 text-ink shadow-md backdrop-blur-sm transition-colors hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden />
+        </button>
+      )}
+      {scrollX.right && (
+        <button
+          type="button"
+          aria-label={t`Sau`}
+          onClick={() => scrollByCols(1)}
+          className="absolute right-3 top-4 z-30 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-line bg-surface/95 text-ink shadow-md backdrop-blur-sm transition-colors hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden />
+        </button>
+      )}
+      <div
+        ref={scrollerRef}
+        onScroll={syncScrollX}
+        onMouseDown={onMouseDown}
+        className={`min-h-0 flex-1 overflow-auto ${
+          canScrollX ? (dragging ? 'cursor-grabbing select-none' : 'cursor-grab') : ''
+        }`}
+      >
+        <div style={{ width: '100%', minWidth: boardMinWidth }}>
+          {/* Column heads stay on top while the day scrolls; time gutter stays pinned on the left. */}
+          <div className="sticky top-0 z-20 grid border-b border-line bg-surface" style={grid}>
+            <span
+              className={`sticky left-0 z-30 bg-surface ${
+                scrollX.left ? 'shadow-[inset_-1px_0_0_var(--color-line)]' : ''
+              }`}
+            />
           <div className="flex flex-col gap-1.5 border-l border-line bg-[color-mix(in_srgb,#ff9500_6%,var(--color-surface))] px-3 py-2.5">
             <span className="flex items-center gap-2.5">
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface-sunken text-ink-muted">
@@ -213,8 +306,12 @@ export const PeopleBoard: React.FC<{
         </div>
 
         <div className="relative grid" style={{ ...grid, height }}>
-          {/* Hour labels and lines. */}
-          <div className="relative">
+          {/* Hour labels stay pinned on the left when scrolling horizontally across columns. */}
+          <div
+            className={`sticky left-0 z-10 bg-surface ${
+              scrollX.left ? 'shadow-[inset_-1px_0_0_var(--color-line)]' : ''
+            }`}
+          >
             {hours.map((h) => (
               <span
                 key={h}
@@ -224,6 +321,14 @@ export const PeopleBoard: React.FC<{
                 {clock(h)}
               </span>
             ))}
+            {nowMin != null && nowMin >= top0 && nowMin <= end && (
+              <span
+                className="pointer-events-none absolute left-1 z-20 -translate-y-1/2 rounded-full bg-[#d70015] px-1.5 text-[11px] font-bold leading-5 text-white tabular-nums"
+                style={{ top: y(nowMin) + 8 }}
+              >
+                {clock(nowMin)}
+              </span>
+            )}
           </div>
           {[null, ...cols].map((p) => (
             <div
@@ -260,15 +365,13 @@ export const PeopleBoard: React.FC<{
           ))}
           {nowMin != null && nowMin >= top0 && nowMin <= end && (
             <div
-              className="pointer-events-none absolute inset-x-0 z-10"
+              className="pointer-events-none absolute inset-x-0 z-[5]"
               style={{ top: y(nowMin) + 8 }}
             >
-              <span className="absolute -top-2.5 left-1 rounded-full bg-[#d70015] px-1.5 text-[11px] font-bold leading-5 text-white tabular-nums">
-                {clock(nowMin)}
-              </span>
               <span className="absolute left-[60px] right-0 h-0.5 -translate-y-1/2 bg-[#d70015]" />
             </div>
           )}
+        </div>
         </div>
       </div>
     </div>

@@ -43,9 +43,16 @@ public class TaskPhotoService {
     private final AttachmentBindings bindings;
     private final TaskTargetRepository targets;
     private final com.smartcattle.core_service.domain.operations.shared.OperationsClock clock;
+    private final DoneTime doneTime;
 
     @Transactional
     public Spec bind(UUID farm, UUID task, PhotoRequest r) {
+        return bind(farm, task, r, null);
+    }
+
+    /** As bind, with the phone's clock as it sent ({@link DoneTime#DEVICE_TIME_HEADER}) to correct r.takenAt. */
+    @Transactional
+    public Spec bind(UUID farm, UUID task, PhotoRequest r, String deviceTime) {
         UUID actor = guard.lock(farm, false);
         var ref = repo.task(farm, task).orElseThrow(this::notFound);
         if (!ref.doneBy(tenant.getMembershipId())) throw notFound();
@@ -59,6 +66,8 @@ public class TaskPhotoService {
         if (spec.taskType().equals(ReadingReviewService.TYPE) && r.index() == 0)
             throw new AppException(ErrorCode.INVALID_INPUT, "A readings' skin photos go with the readings");
         UUID set = repo.evidenceSet(farm, task, r.index(), actor);
+        var takenAt = doneTime.corrected(r.takenAt(), deviceTime);
+        if (takenAt != null) repo.evidenceTakenAt(farm, set, takenAt);
         bindings.bind(new Caller(actor, farm, AccessChannel.TENANT), new BindingTarget(farm, Purpose.WORK_TASK_EVIDENCE, task, set), r.attachmentIds());
 
         // The step's value is every photo bound to it so far.

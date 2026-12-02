@@ -40,7 +40,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.subscription.renewal.window-days=-1")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class UpgradeBasisIntegrationTest {
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();

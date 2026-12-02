@@ -30,7 +30,7 @@ const SupportPage: React.FC = () => {
   }
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[400px_minmax(0,1fr)]">
+    <div className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[clamp(300px,30vw,400px)_minmax(0,1fr)]">
       <div className={`${paneOpen ? 'hidden lg:block' : 'block'} min-h-0`}>
         <TicketListPane selectedId={ticketId} />
       </div>

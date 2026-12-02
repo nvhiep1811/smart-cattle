@@ -220,6 +220,164 @@ paths:
                   code: {type: string}
                   message: {type: string}
                   data: {type: 'null'}
+  /production-batches/{batchId}/feed-logs:
+    get:
+      operationId: getBatchFeedLogs
+      tags: [Reports]
+      summary: Owner-only list of feed logs for a production batch
+      description: >-
+        Available to the selected farm owner only. Returns the daily feed logs of the batch fed in
+        [from, to) (sorted newest-first by fedAt), ACTIVE only unless includeVoided=true, with feeder/approver
+        provenance, work task link, evidence photo count, trough state, and whether each log falls inside the
+        FCR period [fcrFrom, fcrTo) (which may end before `to`, so later feedings show as not yet counted).
+        Also returns per-feed-type active totals over the FCR period and medianUnitPrice for outlier
+        highlighting. Actor-scoped @RateLimit applies.
+      parameters:
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+        - in: path
+          name: batchId
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: from
+          required: false
+          description: Inclusive start of the listed rows (yyyy-MM-ddTHH:mm:ss); defaults to the lot start.
+          schema: {type: string, format: date-time}
+        - in: query
+          name: to
+          required: false
+          description: Exclusive end of the listed rows (yyyy-MM-ddTHH:mm:ss); defaults to now. At most 366 days after from.
+          schema: {type: string, format: date-time}
+        - in: query
+          name: fcrFrom
+          required: false
+          description: Inclusive FCR period start used to flag inFcrWindow; defaults to from.
+          schema: {type: string, format: date-time}
+        - in: query
+          name: fcrTo
+          required: false
+          description: Exclusive FCR period end used to flag inFcrWindow; defaults to to. Must be after fcrFrom.
+          schema: {type: string, format: date-time}
+        - in: query
+          name: includeVoided
+          required: false
+          description: Also list VOIDED logs (predecessors of repriced or cancelled logs), for audit.
+          schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: Lot feed log history and per-feed-type active totals.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/LotFeedLogsResponse'}
+        default:
+          description: '400 invalid window or header; 401 unauthenticated; 403 owner access denied; 404 batch missing or outside farm.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: false}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {type: 'null'}
+  /production-batches/{batchId}/fcr-closes:
+    parameters:
+      - in: header
+        name: X-Farm-Id
+        required: true
+        schema: {type: string, format: uuid}
+      - in: path
+        name: batchId
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: closeBatchFcrPeriod
+      tags: [Reports]
+      summary: Owner closes a lot's FCR period, keeping its numbers
+      description: >-
+        Farm owner only, idempotent by Idempotency-Key, actor-scoped @RateLimit. The period's FCR must be computable
+        (no reason left), else 409. Stores FCR, feed kg, gain kg and feed cost as they stand; closing the same window
+        again supersedes the earlier close. Closing never blocks later writes: GET …/fattening lists them as lateChanges.
+      parameters:
+        - {in: header, name: Idempotency-Key, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FcrCloseRequest'}
+      responses:
+        '201':
+          description: The close.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/FcrClose'}
+        '400': {description: Invalid period}
+        '403': {description: Not the farm owner}
+        '404': {description: Lot not found in this farm}
+        '409': {description: The period's FCR cannot be computed yet}
+  /production-batches/{batchId}/weigh-rounds:
+    get:
+      operationId: getBatchWeighRounds
+      tags: [Reports]
+      summary: Owner-only full-lot weigh round dates
+      description: >-
+        Available to the selected farm owner only. Returns business dates (newest-first) on which at
+        least 80% of active batch members had a recorded weight (weighing or intake weight on entry day).
+        Actor-scoped @RateLimit applies.
+      parameters:
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+        - in: path
+          name: batchId
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Full-lot weigh rounds sorted newest-first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string}
+                  message: {type: string}
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/WeighRound'}
+        default:
+          description: '400 invalid header; 401 unauthenticated; 403 owner access denied; 404 batch missing or outside farm.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: false}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {type: 'null'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -369,6 +527,49 @@ components:
         health: {$ref: '#/components/schemas/FatteningHealthSection'}
         financial: {$ref: '#/components/schemas/FatteningFinancialSection'}
         fcrBasis: {$ref: '#/components/schemas/FatteningFcrBasis'}
+        closed:
+          description: The owner's active close of exactly this period (POST …/fcr-closes); null when not closed.
+          oneOf:
+            - {$ref: '#/components/schemas/FcrClose'}
+            - {type: 'null'}
+        lateChanges:
+          type: array
+          description: Feed logs of the period booked (ADDED, REPRICED) or cancelled (VOIDED) after the close, oldest first (at most 50).
+          items: {$ref: '#/components/schemas/FcrLateChange'}
+    FcrClose:
+      type: object
+      required: [id, from, to, fcr, totalFeedKg, totalGainKg, feedCost, closedAt]
+      properties:
+        id: {type: string, format: uuid}
+        from: {type: string, description: Local business datetime without offset.}
+        to: {type: string, description: Local business datetime without offset (exclusive).}
+        fcr: {type: number}
+        totalFeedKg: {type: number}
+        totalGainKg: {type: number}
+        feedCost: {type: number}
+        note: {type: [string, 'null']}
+        closedAt: {type: string, format: date-time}
+        closedByName: {type: [string, 'null']}
+    FcrLateChange:
+      type: object
+      required: [kind, feedLogId, fedAt, at]
+      properties:
+        kind: {type: string, enum: [ADDED, REPRICED, VOIDED]}
+        feedLogId: {type: string, format: uuid}
+        fedAt: {type: string, description: Local business datetime of the feeding.}
+        quantityKg: {type: [number, 'null']}
+        costAmount: {type: [number, 'null']}
+        at: {type: string, format: date-time, description: When it was booked or cancelled.}
+        byName: {type: [string, 'null']}
+        reason: {type: [string, 'null']}
+    FcrCloseRequest:
+      type: object
+      required: [from, to]
+      additionalProperties: false
+      properties:
+        from: {type: string, description: Local business datetime (inclusive).}
+        to: {type: string, description: Local business datetime (exclusive), not after now.}
+        note: {type: [string, 'null'], maxLength: 300}
     FatteningFcrBasis:
       type: object
       description: >-
@@ -391,6 +592,105 @@ components:
             properties:
               cattleId: {type: string, format: uuid}
               side: {type: string, enum: [FROM, TO]}
+        openFeedTasks:
+          type: array
+          items: {$ref: '#/components/schemas/OpenFeedTask'}
+    OpenFeedTask:
+      type: object
+      required: [workTaskId, scheduledAt, state]
+      description: A feed task of the lot in the FCR period that is not done yet (FEED_TASKS_OPEN).
+      properties:
+        workTaskId: {type: string, format: uuid}
+        scheduledAt: {type: string, description: Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss.}
+        assigneeName: {type: [string, 'null']}
+        state:
+          type: string
+          enum: [OPEN, LATE, SUBMITTED, RETURNED, MISSING_LOG]
+          description: >-
+            LATE once its due time (else its start) has passed by business time; MISSING_LOG accepted with bags poured
+            but no active feed log.
+    LotFeedLogsResponse:
+      type: object
+      required: [batchId, from, to, fcrFrom, fcrTo, items, totals]
+      properties:
+        batchId: {type: string, format: uuid}
+        from: {type: string, format: date-time, description: Resolved start of the listed rows.}
+        to: {type: string, format: date-time, description: Resolved exclusive end of the listed rows.}
+        fcrFrom: {type: string, format: date-time, description: Resolved FCR period start.}
+        fcrTo: {type: string, format: date-time, description: Resolved exclusive FCR period end.}
+        punctuality: {$ref: '#/components/schemas/LotFeedPunctuality'}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/LotFeedLogItem'}
+        totals:
+          type: array
+          items: {$ref: '#/components/schemas/LotFeedTypeTotal'}
+    LotFeedPunctuality:
+      type: object
+      description: >-
+        The FCR period's active task feedings against their meals: on time within onTimeMinutes either way; sentLater
+        counts hand-ins received more than sentLaterMinutes after the feeding (no signal).
+      required: [onTimeMinutes, sentLaterMinutes, meals, onTime, late, early, sentLater]
+      properties:
+        onTimeMinutes: {type: integer}
+        sentLaterMinutes: {type: integer}
+        meals: {type: integer, minimum: 0}
+        onTime: {type: integer, minimum: 0}
+        late: {type: integer, minimum: 0}
+        early: {type: integer, minimum: 0}
+        sentLater: {type: integer, minimum: 0}
+    LotFeedLogItem:
+      type: object
+      required: [id, fedAt, feedTypeId, feedTypeName, unit, quantity, unitPrice, costAmount, autoApproved, photoCount, source, status, inFcrWindow]
+      properties:
+        id: {type: string, format: uuid}
+        fedAt: {type: string, format: date-time}
+        scheduledAt: {type: [string, 'null'], format: date-time, description: The work task's scheduled time (task logs).}
+        meal: {type: string, enum: [MORNING, AFTERNOON, OTHER]}
+        feedTypeId: {type: string, format: uuid}
+        feedTypeName: {type: string}
+        quantity: {type: number}
+        unit: {type: string}
+        quantityKg: {type: [number, 'null']}
+        unitPrice: {type: number, description: Unit price the log was booked at (frozen).}
+        costAmount: {type: number}
+        workTaskId: {type: [string, 'null'], format: uuid}
+        fedByName: {type: [string, 'null'], description: The worker who fed (task logs) or the author (manual logs).}
+        approvedByName: {type: [string, 'null'], description: The owner who accepted the task, else the log's author.}
+        autoApproved: {type: boolean, description: The task was accepted automatically (AUTO_ACCEPT review event).}
+        trough: {type: [string, 'null'], enum: [EMPTY, LEFT, null]}
+        photoCount: {type: integer, minimum: 0}
+        source: {type: string, enum: [TASK, MANUAL]}
+        status: {type: string, enum: [ACTIVE, VOIDED]}
+        voidReason: {type: [string, 'null']}
+        predecessorId: {type: [string, 'null'], format: uuid, description: The log this one replaced (price correction).}
+        replacementReason: {type: [string, 'null']}
+        inFcrWindow: {type: boolean, description: fcrFrom <= fedAt < fcrTo.}
+        mealAt: {type: [string, 'null'], format: date-time, description: 'The meal it was for: the plan item slot on its day, else the task start (task logs).'}
+        lateMinutes: {type: [integer, 'null'], description: Minutes fed after (+) or before (-) mealAt.}
+        receivedAt: {type: [string, 'null'], format: date-time, description: When the server received the hand-in; later than fedAt when it waited for signal.}
+    LotFeedTypeTotal:
+      type: object
+      required: [feedTypeId, feedTypeName, unit, logCount, totalQuantity, totalCost]
+      description: ACTIVE logs of one feed type inside the FCR period.
+      properties:
+        feedTypeId: {type: string, format: uuid}
+        feedTypeName: {type: string}
+        unit: {type: string}
+        logCount: {type: integer, format: int64, minimum: 0}
+        totalQuantity: {type: number}
+        totalQuantityKg: {type: [number, 'null'], description: Null when no log has a known kg conversion.}
+        totalCost: {type: number}
+        medianUnitPrice: {type: [number, 'null'], description: Median unit price of the listed ACTIVE logs, for outlier marks.}
+    WeighRound:
+      type: object
+      required: [date, weighedCount, presentCount, intakeDay]
+      description: A day on which at least 80% of the lot's animals present that day were weighed.
+      properties:
+        date: {type: string, format: date}
+        weighedCount: {type: integer, minimum: 0}
+        presentCount: {type: integer, minimum: 0}
+        intakeDay: {type: boolean, description: The lot's intake day (its first weigh-in).}
     FatteningHerdScope:
       type: object
       required: [currentActiveHeadcount, windowMemberCount, soldInWindowCount, denominatorRule]

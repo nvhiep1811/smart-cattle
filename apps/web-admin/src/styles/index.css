@@ -224,13 +224,31 @@
   }
 }
 
-/* Sổ bệnh's siren while a case waits: bright and deep red in turn, like an ambulance light. */
-@keyframes sc-siren {
+/* Medical cross emergency blink while a case or illness reading awaits owner decision. */
+@keyframes sc-medical-blink {
   0%,
   100% {
-    background-color: #ff3b30;
+    opacity: 1;
+    filter: drop-shadow(0 0 6px rgba(225, 29, 72, 0.75));
+    transform: scale(1.06);
   }
   50% {
-    background-color: #9f1239;
+    opacity: 0.35;
+    filter: drop-shadow(0 0 0 rgba(225, 29, 72, 0));
+    transform: scale(0.95);
+  }
+}
+
+@keyframes sc-medical-blink-brand {
+  0%,
+  100% {
+    opacity: 1;
+    filter: drop-shadow(0 0 8px rgba(255, 59, 48, 0.95));
+    transform: scale(1.08);
+  }
+  50% {
+    opacity: 0.35;
+    filter: drop-shadow(0 0 0 rgba(255, 59, 48, 0));
+    transform: scale(0.94);
   }
 }

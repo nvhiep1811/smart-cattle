@@ -15,7 +15,13 @@ public final class HealthDtos {
             @NotNull @Min(0) Integer withdrawalPeriodDays,@NotNull @DecimalMin("0") @Digits(integer=17,fraction=6) BigDecimal referencePrice,CatalogStatus status) {}
     public record MedicationPatch(@Size(min=1,max=150) String name,@Size(min=1,max=100) String dosageForm,
             @Size(min=1,max=40) String unit,@Size(min=1,max=2000) String basicInstructions,
-            @Min(0) Integer withdrawalPeriodDays,@DecimalMin("0") @Digits(integer=17,fraction=6) BigDecimal referencePrice,CatalogStatus status) {}
+            @Min(0) Integer withdrawalPeriodDays,@DecimalMin("0") @Digits(integer=17,fraction=6) BigDecimal referencePrice,CatalogStatus status,
+            Boolean confirmPriceJump) {
+        public MedicationPatch(String name,String dosageForm,String unit,String basicInstructions,
+                               Integer withdrawalPeriodDays,BigDecimal referencePrice,CatalogStatus status) {
+            this(name,dosageForm,unit,basicInstructions,withdrawalPeriodDays,referencePrice,status,null);
+        }
+    }
     @JsonIgnoreProperties(ignoreUnknown=true)
     public record Medication(UUID id,UUID farmId,String name,String dosageForm,String unit,String basicInstructions,
             int withdrawalPeriodDays,BigDecimal referencePrice,CatalogStatus status,Instant createdAt,Instant updatedAt) {}

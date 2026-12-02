@@ -122,6 +122,69 @@
         }
       }
     },
+    "/feed-types/{id}/reprice-logs": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "repriceFeedLogs",
+        "summary": "Correct the price of a feed type's logs",
+        "description": "Farm owner only. Every ACTIVE log of the feed type fed in [from, to) is voided and replaced by an audited log with the same task, feeder and quantity at the new price (stock unchanged); the lots' feed confirmations are invalidated. Actor-scoped @RateLimit applies.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepriceLogsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepriceLogsEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/feed-types/{id}": {
       "parameters": [
         {
@@ -2042,7 +2105,7 @@
       },
       "FeedTypePatch": {
         "type": "object",
-        "description": "Changing a referenced unit returns 409. An unused type requires explicit new referencePrice when its unit changes; omitted conversion becomes unknown. kg requires conversion 1. Historical log snapshots are immutable.",
+        "description": "Changing a referenced unit returns 409. An unused type requires explicit new referencePrice when its unit changes; omitted conversion becomes unknown. kg requires conversion 1. Historical log snapshots are immutable. Within the same unit, a referencePrice more than 3x or less than 1/3 of the previous one returns 409 PRICE_JUMP_UNCONFIRMED (a likely typo) unless confirmPriceJump is true.",
         "properties": {
           "name": {
             "type": "string",
@@ -2075,6 +2138,10 @@
               "ACTIVE",
               "INACTIVE"
             ]
+          },
+          "confirmPriceJump": {
+            "type": "boolean",
+            "description": "Confirms a > 3x / < 1/3 reference price change on purpose."
           }
         }
       },
@@ -3340,6 +3407,103 @@
               "null"
             ],
             "description": "Business-local time without offset, microsecond precision, year1..9999."
+          }
+        }
+      },
+      "RepriceLogsRequest": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "unitPrice",
+          "reason"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Exclusive; at most 366 days after from."
+          },
+          "unitPrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 1000,
+            "description": "Why the price is corrected (at least 5 characters after trimming)."
+          },
+          "productionBatchId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only this lot's logs."
+          },
+          "updateReferencePrice": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": true,
+            "description": "Also make unitPrice the feed type's reference price so later feedings are booked at it (default true)."
+          }
+        }
+      },
+      "RepriceLogsResponse": {
+        "type": "object",
+        "required": [
+          "replacedCount",
+          "oldTotalCost",
+          "newTotalCost"
+        ],
+        "properties": {
+          "replacedCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "oldTotalCost": {
+            "type": "number"
+          },
+          "newTotalCost": {
+            "type": "number"
+          }
+        }
+      },
+      "RepriceLogsEnvelope": {
+        "type": "object",
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RepriceLogsResponse"
           }
         }
       },

@@ -214,6 +214,8 @@ paths:
     $ref: './openapi-sync-devices-v1.yaml#/paths/~1sync~1devices'
   /sync/devices/{id}/revoke:
     $ref: './openapi-sync-devices-v1.yaml#/paths/~1sync~1devices~1{id}~1revoke'
+  /sync/session-events:
+    $ref: './openapi-sync-session-events-v1.yaml#/paths/~1sync~1session-events'
   /farms/{farmId}/subscription/orders:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders'
   /farms/{farmId}/subscription/upgrade-quotes:
@@ -306,6 +308,8 @@ paths:
     $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1profile'
   /farms/{farmId}/workers/{membershipId}/invitation:
     $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1invitation'
+  /farms/{farmId}/workers/{membershipId}/sync-history:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1sync-history'
   /auth/worker-invitations/accept:
     $ref: './openapi-farm-workers-v1.yaml#/paths/~1auth~1worker-invitations~1accept'
   /sale-plans:
@@ -464,6 +468,12 @@ paths:
     $ref: './openapi-inventory-v1.yaml#/paths/~1inventory~1movements'
   /production-batches/{batchId}/fattening:
     $ref: './openapi-farm-reports-v1.yaml#/paths/~1production-batches~1{batchId}~1fattening'
+  /production-batches/{batchId}/feed-logs:
+    $ref: './openapi-farm-reports-v1.yaml#/paths/~1production-batches~1{batchId}~1feed-logs'
+  /production-batches/{batchId}/weigh-rounds:
+    $ref: './openapi-farm-reports-v1.yaml#/paths/~1production-batches~1{batchId}~1weigh-rounds'
+  /production-batches/{batchId}/fcr-closes:
+    $ref: './openapi-farm-reports-v1.yaml#/paths/~1production-batches~1{batchId}~1fcr-closes'
   /stock-items/activate:
     $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1activate'
   /stock-items/{itemKind}/{itemId}/threshold:
@@ -532,6 +542,8 @@ paths:
     $ref: './openapi-operations-v1.json#/paths/~1feed-types'
   /feed-types/{id}:
     $ref: './openapi-operations-v1.json#/paths/~1feed-types~1{id}'
+  /feed-types/{id}/reprice-logs:
+    $ref: './openapi-operations-v1.json#/paths/~1feed-types~1{id}~1reprice-logs'
   /feeding-schedules:
     $ref: './openapi-operations-v1.json#/paths/~1feeding-schedules'
   /feeding-schedules/{id}:
@@ -2456,7 +2468,7 @@ components:
         phone:
           type: [string, 'null']
           maxLength: 20
-          description: Optional. Any country sends E.164 (+<country code><number>); a VN farm may also send its local mobile form (0xxxxxxxxx or 84xxxxxxxxx). Spaces, dots, dashes and brackets are ignored; stored as E.164.
+          description: Optional. Any country sends E.164 (+<country code><number>, 7–15 digits); a VN farm may also send its local form (0xxxxxxxxx or 84xxxxxxxxx). A +84 number must be a Vietnamese mobile (3/5/7/8/9 + 8 digits) or landline (2 + 9 digits). Spaces, dots, dashes and brackets are ignored; stored as E.164 (common.phone.PhoneNumbers).
         herdSize:
           type: [string, 'null']
           enum: [UNDER_50, FROM_50_TO_200, OVER_200, null]
@@ -3383,15 +3395,16 @@ components:
         description: {type: [string, 'null']}
         attention:
           type: array
-          description: Active cattle in the barn with a MODERATE or SEVERE record in the window, worst first, then by code.
+          description: Active cattle in the barn with a MODERATE/SEVERE record or pending illness readings in the window, worst first, then by code.
           items:
             type: object
-            required: [cattleId, code, severity, slotNo]
+            required: [cattleId, code, severity, slotNo, awaiting]
             properties:
               cattleId: {type: string, format: uuid}
               code: {type: string}
               severity: {type: string, enum: [MODERATE, SEVERE]}
               slotNo: {type: [integer, 'null'], description: Null in group housing.}
+              awaiting: {type: boolean, description: True while the cow's open case or pending illness readings still await owner decision.}
         caseCount: {type: integer, format: int64, description: Every health record in the window (MILD too) for cattle now in the barn.}
         severeCaseCount: {type: integer, format: int64}
         averageWeightKg: {type: [number, 'null'], description: Mean of each animal's latest weigh-in, else its intake weight.}

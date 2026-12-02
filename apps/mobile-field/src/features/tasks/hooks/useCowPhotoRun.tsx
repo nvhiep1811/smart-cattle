@@ -10,6 +10,7 @@ import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { CowCardHead } from '../components/CowCardHead';
 import { EvidenceCamera } from '../components/EvidenceCamera';
 import { PhotoSheet } from '../components/PhotoSheet';
+import { ServerPhoto } from '../components/ServerPhoto';
 import { SkipSheet, type SkipReason } from '../components/SkipSheet';
 import { StackedPhotos } from '../components/StackedPhotos';
 import { TagScanner } from '../components/TagScanner';
@@ -135,7 +136,7 @@ export function useCowPhotoRun({
         cattleId: cow,
         photos: photos.map(({ uri, width, height }) => ({ uri, width, height })),
       })
-      .then(() => targets.refetch())
+      .then((res) => (res ? targets.refetch() : undefined))
       .then(() => setSending((m) => without(m, cow)))
       .catch((e: unknown) => {
         setSending((m) => without(m, cow));
@@ -266,6 +267,7 @@ export function useCowPhotoRun({
               item={item}
               sending={pending.has(item.cattleId)}
               photos={sending[item.cattleId]?.length ?? cowPhotos.data?.get(item.code)?.length ?? 0}
+              coverPath={cowPhotos.data?.get(item.code)?.at(-1)?.downloadPath}
               onOpen={
                 !item.doneAt && canEdit
                   ? () => {
@@ -400,11 +402,13 @@ export function useCowPhotoRun({
 function CowRow({
   item,
   photos,
+  coverPath,
   sending,
   onOpen,
 }: {
   item: TaskTarget;
   photos: number;
+  coverPath?: string;
   sending: boolean;
   onOpen?: () => void;
 }) {
@@ -425,7 +429,11 @@ function CowRow({
       onPress={onOpen}
       photos={
         !item.skipped && item.doneAt && !sending ? (
-          <PhotoPile uris={[]} count={Math.max(photos, 1)} />
+          <PhotoPile
+            uris={[]}
+            cover={coverPath ? <ServerPhoto path={coverPath} /> : undefined}
+            count={Math.max(photos, 1)}
+          />
         ) : undefined
       }
     />

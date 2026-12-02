@@ -1,0 +1,58 @@
+/**
+ * Pure helpers for the 1-screen "Việc khác" (self-reported extra work) flow.
+ * Workers capture 1-3 evidence photos + write a short note, then submit in one tap.
+ */
+
+export const OTHER_WORK_MIN_NOTE = 3;
+export const OTHER_WORK_MAX_NOTE = 500;
+export const OTHER_WORK_DURATION_MINUTES = 15;
+
+export interface OtherWorkValidation {
+  valid: boolean;
+  missingPhotos: boolean;
+  missingNote: boolean;
+}
+
+export function validateOtherWork(input: {
+  photoCount: number;
+  note: string;
+}): OtherWorkValidation {
+  const missingPhotos = input.photoCount <= 0;
+  const missingNote = input.note.trim().length < OTHER_WORK_MIN_NOTE;
+  return {
+    valid: !missingPhotos && !missingNote,
+    missingPhotos,
+    missingNote,
+  };
+}
+
+export function buildOtherWorkTitle(context: { code?: string; barnName?: string }): string {
+  return ['Việc khác', context.code?.trim() || context.barnName?.trim()]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+export function formatLocalNow(now = new Date()): string {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+
+export type OtherWorkStage =
+  | { kind: 'idle' }
+  | { kind: 'creating' }
+  | { kind: 'uploading'; done: number; total: number }
+  | { kind: 'handing-in' };
+
+export function otherWorkStageLabel(stage: OtherWorkStage): string {
+  switch (stage.kind) {
+    case 'creating':
+      return 'Đang tạo phiếu…';
+    case 'uploading':
+      return `Đang gửi ảnh ${stage.done}/${stage.total}…`;
+    case 'handing-in':
+      return 'Đang gửi duyệt…';
+    default:
+      return 'Gửi duyệt';
+  }
+}

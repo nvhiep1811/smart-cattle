@@ -247,6 +247,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await endSession({ revoke: true, clearDrafts: true });
   }, [endSession]);
 
+  const completePasswordChange = useCallback(async () => {
+    await queryClient.cancelQueries();
+    await endSession({ revoke: false, clearDrafts: false });
+  }, [endSession]);
+
   const reloadUser = useCallback(async () => {
     setApiUser(await fetchCurrentUser());
   }, []);
@@ -264,9 +269,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       register,
       confirmEmail,
       logout,
+      completePasswordChange,
       reloadUser,
     };
-  }, [apiUser, isLoading, login, loginPasskey, register, confirmEmail, logout, reloadUser]);
+  }, [
+    apiUser,
+    isLoading,
+    login,
+    loginPasskey,
+    register,
+    confirmEmail,
+    logout,
+    completePasswordChange,
+    reloadUser,
+  ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

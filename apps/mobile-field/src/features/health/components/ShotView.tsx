@@ -45,6 +45,8 @@ export function ShotView({
       animationType="fade"
       onRequestClose={onClose}
       presentationStyle="fullScreen"
+      statusBarTranslucent
+      navigationBarTranslucent
     >
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         <StatusBar style="light" />
@@ -135,6 +137,7 @@ export function ShotView({
                 accessibilityRole="button"
                 accessibilityLabel={a.label}
                 onPress={a.onPress}
+                cssInterop={false}
                 style={({ pressed }) => ({
                   flex: 1,
                   minHeight: u(64),

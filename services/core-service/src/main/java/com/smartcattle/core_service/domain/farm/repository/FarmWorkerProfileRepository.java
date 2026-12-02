@@ -193,28 +193,55 @@ public class FarmWorkerProfileRepository {
         Integer vaccinations = jdbc.queryForObject("""
                 SELECT count(*) FROM vaccination_records WHERE farm_id=? AND created_by=? AND created_at>=?
                 """, Integer.class, farmId, userId, Timestamp.from(sinceInstant));
-        List<Device> devices = jdbc.query("""
-                SELECT id,platform,app_version,status,last_sync_at FROM sync_devices WHERE farm_membership_id=?
-                ORDER BY status, last_sync_at DESC NULLS LAST, created_at DESC
-                """, (rs, n) -> new Device(rs.getObject("id", UUID.class), rs.getString("platform"),
-                rs.getString("app_version"), rs.getString("status"), instant(rs, "last_sync_at")), membershipId);
+        List<Device> devices = devices(membershipId);
         return new Summary(((Number) tasks.get("completed")).intValue(), ((Number) tasks.get("assigned")).intValue(),
                 health == null ? 0 : health, vaccinations == null ? 0 : vaccinations,
                 ((Number) tasks.get("open_standalone")).intValue(), ((Number) tasks.get("open_scheduled")).intValue(),
                 devices);
     }
 
+    public List<Device> devices(UUID membershipId) {
+        return jdbc.query("""
+                SELECT id,platform,app_version,status,last_sync_at FROM sync_devices WHERE farm_membership_id=?
+                ORDER BY status, last_sync_at DESC NULLS LAST, created_at DESC
+                """, (rs, n) -> new Device(rs.getObject("id", UUID.class), rs.getString("platform"),
+                rs.getString("app_version"), rs.getString("status"), instant(rs, "last_sync_at")), membershipId);
+    }
+
     private List<WorkerView> views(UUID farmId, List<Row> rows, Instant now) {
         if (rows.isEmpty()) return List.of();
         Map<UUID, List<BarnRef>> barns = new LinkedHashMap<>();
+        UUID[] ids = uuids(rows.stream().map(Row::id).toList());
         jdbc.query("""
-                SELECT wb.membership_id, b.id, b.name FROM farm_worker_barns wb
-                JOIN barns b ON b.farm_id=wb.farm_id AND b.id=wb.barn_id
-                WHERE wb.farm_id=? AND wb.membership_id = ANY(?::uuid[]) ORDER BY b.name
+                SELECT DISTINCT membership_id, id, name
+                FROM (
+                  SELECT wb.membership_id, b.id, b.name
+                  FROM farm_worker_barns wb
+                  JOIN barns b ON b.farm_id = wb.farm_id AND b.id = wb.barn_id
+                  WHERE wb.farm_id = ? AND wb.membership_id = ANY(?::uuid[])
+                  UNION
+                  SELECT k.membership_id, b.id, b.name
+                  FROM lot_keepers k
+                  JOIN farm_memberships fm ON fm.farm_id = k.farm_id AND fm.id = k.membership_id AND fm.status = 'ACTIVE'
+                  JOIN production_batches pb ON pb.farm_id = k.farm_id AND pb.id = k.production_batch_id AND pb.status = 'ACTIVE'
+                  JOIN lot_barns lb ON lb.farm_id = pb.farm_id AND lb.production_batch_id = pb.id
+                  JOIN barns b ON b.farm_id = lb.farm_id AND b.id = lb.barn_id
+                  WHERE k.farm_id = ? AND k.membership_id = ANY(?::uuid[]) AND k.to_date IS NULL
+                  UNION
+                  SELECT k.membership_id, b.id, b.name
+                  FROM lot_keepers k
+                  JOIN farm_memberships fm ON fm.farm_id = k.farm_id AND fm.id = k.membership_id AND fm.status = 'ACTIVE'
+                  JOIN production_batches pb ON pb.farm_id = k.farm_id AND pb.id = k.production_batch_id AND pb.status = 'ACTIVE'
+                  JOIN cattle c ON c.farm_id = pb.farm_id AND c.production_batch_id = pb.id
+                    AND c.barn_id IS NOT NULL AND c.status = 'ACTIVE' AND c.deleted_at IS NULL
+                  JOIN barns b ON b.farm_id = c.farm_id AND b.id = c.barn_id
+                  WHERE k.farm_id = ? AND k.membership_id = ANY(?::uuid[]) AND k.to_date IS NULL
+                ) assigned
+                ORDER BY name
                 """, rs -> {
             barns.computeIfAbsent(rs.getObject(1, UUID.class), k -> new ArrayList<>())
                     .add(new BarnRef(rs.getObject(2, UUID.class), rs.getString(3)));
-        }, farmId, uuids(rows.stream().map(row -> row.id()).toList()));
+        }, farmId, ids, farmId, ids, farmId, ids);
         return rows.stream().map(r -> r.view(barns.getOrDefault(r.id(), List.of()), now)).toList();
     }
 

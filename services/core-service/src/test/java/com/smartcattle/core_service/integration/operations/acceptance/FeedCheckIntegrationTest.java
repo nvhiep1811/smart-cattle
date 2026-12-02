@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.integration.operations.acceptance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,13 +11,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.attachment.internal.AttachmentProcessingService;
+import com.smartcattle.core_service.domain.operations.acceptance.WorkerPointsService;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.testsupport.attachment.AttachmentProcessingFixtures;
 import com.smartcattle.core_service.testsupport.attachment.AttachmentStorageFixture;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +50,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest(properties = {"spring.flyway.default-schema=feed_check_verify",
         "spring.jpa.properties.hibernate.default_schema=feed_check_verify", "spring.datasource.hikari.schema=feed_check_verify",
         "app.attachments.enabled=true", "app.attachments.storage-max-bytes=4294967296",
-        "app.attachments.farm-storage-max-bytes=1073741824", "operations.review.random-check-rate=0"})
+        "app.attachments.farm-storage-max-bytes=1073741824", "operations.review.random-check-rate=0",
+        // Meals here are at fixed plan times while the suite runs at any hour; TIMING has its own test.
+        "operations.review.meal-window=PT24H"})
 @AutoConfigureMockMvc
 @Import({AttachmentStorageFixture.StorageConfig.class, AttachmentProcessingFixtures.ProcessingConfig.class})
 class FeedCheckIntegrationTest {
@@ -52,6 +61,7 @@ class FeedCheckIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
     @Autowired OperationsClock clock;
+    @Autowired WorkerPointsService points;
     @Autowired AttachmentProcessingService processing;
     @Autowired AttachmentStorageFixture.FakeStorage storage;
     @Autowired AttachmentProcessingFixtures.FixtureScanner scanner;
@@ -87,9 +97,12 @@ class FeedCheckIntegrationTest {
         assertThat(done.path("checks").findValuesAsText("key")).containsExactly("RATION", "PHOTO_REUSE");
         assertThat(done.path("checks").findValuesAsText("result")).containsOnly("PASS");
         // Five bags of a feed counted in bags into the lot's feed log, which draws the store down.
-        var log = jdbc.queryForMap("select quantity, production_batch_id, status from daily_feed_logs where farm_id=?", a.farm());
+        var log = jdbc.queryForMap("select quantity, production_batch_id, status, work_task_id, fed_by from daily_feed_logs where farm_id=?", a.farm());
         assertThat((BigDecimal) log.get("quantity")).isEqualByComparingTo("5");
         assertThat(log.get("production_batch_id")).isEqualTo(lot.id());
+        // Provenance (B2): the log names its task and the worker who fed, even when accepted at once.
+        assertThat(log.get("work_task_id")).isEqualTo(UUID.fromString(task));
+        assertThat(log.get("fed_by")).isEqualTo(mai.user());
     }
 
     @Test
@@ -112,8 +125,12 @@ class FeedCheckIntegrationTest {
         // Nothing in the feed log until the owner accepts.
         assertThat(jdbc.queryForObject("select count(*) from daily_feed_logs where farm_id=?", Integer.class, a.farm())).isZero();
         call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 200);
-        assertThat(jdbc.queryForObject("select quantity from daily_feed_logs where farm_id=?", BigDecimal.class, a.farm()))
-                .isEqualByComparingTo("6");
+        var log = jdbc.queryForMap("select quantity, work_task_id, fed_by, created_by from daily_feed_logs where farm_id=?", a.farm());
+        assertThat((BigDecimal) log.get("quantity")).isEqualByComparingTo("6");
+        // Provenance (B2): the worker fed, the owner approved (and so booked) it.
+        assertThat(log.get("work_task_id")).isEqualTo(UUID.fromString(task));
+        assertThat(log.get("fed_by")).isEqualTo(mai.user());
+        assertThat(log.get("created_by")).isEqualTo(a.user());
     }
 
     @Test
@@ -381,6 +398,120 @@ class FeedCheckIntegrationTest {
         evidence(who, task, 1, trough);
         evidence(who, task, 2, bags);
         bind(who, task, 3, photo(who, task, bagsColour));
+    }
+
+    // ---------------------------------------------------------------- when the work was done
+
+    @Test
+    void aHandInKeptWithoutSignalKeepsWhenTheWorkWasDoneEvenOnAPhoneWhoseClockIsOff() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        var lot = lotFedFromPlan(a, 5);
+        String task = assign(a, mai, lot.id(), "06:00");
+        start(a, task);
+        feed(mai, task, "EMPTY", 5, 0x336633, 0x88aa44);
+        // The phone runs an hour fast; by its clock Nộp was pressed an hour before it got signal (two hours ago).
+        Instant now = clock.clock().instant();
+        Instant phoneNow = now.plus(Duration.ofHours(1));
+        Instant pressed = phoneNow.minus(Duration.ofHours(2));
+        JsonNode in = call(write(post("/work-tasks/" + task + "/hand-in"), mai).header("X-Device-Time", phoneNow.toString()),
+                Map.of("doneAt", pressed.toString()), 200);
+        assertThat(in.at("/review/state").asText()).isEqualTo("ACCEPTED");
+        assertThat(in.at("/review/doneAtSource").asText()).isEqualTo("DEVICE");
+
+        var spec = jdbc.queryForMap("select done_at, done_at_source, handed_in_at, device_skew_ms from work_task_specs where work_task_id=?",
+                UUID.fromString(task));
+        LocalDateTime done = ((Timestamp) spec.get("done_at")).toLocalDateTime();
+        assertThat(done).isCloseTo(local(now.minus(Duration.ofHours(2))), within(1, ChronoUnit.MINUTES));
+        assertThat(((Timestamp) spec.get("handed_in_at")).toLocalDateTime()).isCloseTo(local(now), within(1, ChronoUnit.MINUTES));
+        assertThat((Long) spec.get("device_skew_ms")).isCloseTo(-3_600_000L, within(60_000L));
+        // The feeding is booked when it was done, not when the phone got signal.
+        var fedAt = jdbc.queryForObject("select fed_at from daily_feed_logs where farm_id=?", Timestamp.class, a.farm());
+        assertThat(fedAt.toLocalDateTime()).isEqualTo(done);
+    }
+
+    @Test
+    void aDeviceTimeBeyondTheBoundsGivesWayToTheServersTime() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        var lot = lotFedFromPlan(a, 5);
+        String task = assign(a, mai, lot.id(), "06:00");
+        start(a, task);
+        feed(mai, task, "EMPTY", 5, 0x336633, 0x88aa44);
+        Instant now = clock.clock().instant();
+        call(write(post("/work-tasks/" + task + "/hand-in"), mai).header("X-Device-Time", now.toString()),
+                Map.of("doneAt", now.minus(Duration.ofDays(5)).toString()), 200);
+        var spec = jdbc.queryForMap("select done_at, done_at_source from work_task_specs where work_task_id=?", UUID.fromString(task));
+        assertThat(spec.get("done_at_source")).isEqualTo("SERVER");
+        assertThat(((Timestamp) spec.get("done_at")).toLocalDateTime()).isCloseTo(local(now), within(1, ChronoUnit.MINUTES));
+    }
+
+    @Test
+    void workDoneInTimeButHeardOfLateIsExcusedFromTheLatenessTheScanCharged() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        var lot = lotFedFromPlan(a, 5);
+        String task = assign(a, mai, lot.id(), "06:00");
+        start(a, task);
+        LocalDateTime now = clock.now();
+        jdbc.update("update work_tasks set scheduled_at=?, planned_starts_at=?, planned_ends_at=?, due_at=? where id=?",
+                now.minusHours(6), now.minusHours(6), now.minusHours(5), now.minusHours(3), UUID.fromString(task));
+        // Past its due time and not handed in: the scan charges Trễ.
+        points.chargeLate(clock.now(), 1000);
+        assertThat(jdbc.queryForObject("select count(*) from worker_points where work_task_id=? and kind='LATE_NORMAL'",
+                Integer.class, UUID.fromString(task))).isEqualTo(1);
+        feed(mai, task, "EMPTY", 5, 0x336633, 0x88aa44);
+        // It was done four hours ago, an hour before its due time; the phone only now had signal.
+        Instant instant = clock.clock().instant();
+        call(write(post("/work-tasks/" + task + "/hand-in"), mai).header("X-Device-Time", instant.toString()),
+                Map.of("doneAt", instant.minus(Duration.ofHours(4)).toString()), 200);
+        assertThat(jdbc.queryForObject("select late_excuse_reason from work_task_specs where work_task_id=?", String.class,
+                UUID.fromString(task))).isEqualTo("OFFLINE_ON_TIME");
+        assertThat(jdbc.queryForObject("select coalesce(sum(points),0) from worker_points where work_task_id=? and kind in ('LATE_NORMAL','LATE_EXCUSED')",
+                Integer.class, UUID.fromString(task))).isZero();
+    }
+
+    @Test
+    void aFeedingDoneFarFromItsMealWaitsForTheOwnerWithTheTimesSaid() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        var lot = lotFedFromPlan(a, 5);
+        String task = assign(a, mai, lot.id(), "06:00");
+        // The meal was two days ago (beyond this suite's 24 h window): fed now, it is far from its time.
+        jdbc.update("update work_task_specs set plan_date=plan_date-2 where work_task_id=?", UUID.fromString(task));
+        start(a, task);
+        feed(mai, task, "EMPTY", 5, 0x336633, 0x88aa44);
+        JsonNode in = call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
+        assertThat(in.at("/review/state").asText()).isEqualTo("SUBMITTED");
+        JsonNode waiting = call(as(get("/work-task-reviews?state=SUBMITTED"), a), null, 200).get(0);
+        var timing = waiting.path("checks").findParents("key").stream().filter(c -> c.path("key").asText().equals("TIMING")).findFirst();
+        assertThat(timing).isPresent();
+        assertThat(timing.get().path("result").asText()).isEqualTo("WARN");
+        assertThat(timing.get().path("detail").asText()).contains("Làm lúc").contains("bữa 06:00").contains("trễ 2 ngày");
+    }
+
+    @Test
+    void anAcceptedTaskOpenedFromALinkComesFirstInTheDecidedList() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        var lot = lotFedFromPlan(a, 5);
+        String first = assign(a, mai, lot.id(), "06:00");
+        start(a, first);
+        feed(mai, first, "EMPTY", 5, 0x336633, 0x88aa44);
+        call(write(post("/work-tasks/" + first + "/hand-in"), mai), null, 200);
+        String second = assign(a, mai, lot.id(), "16:00");
+        start(a, second);
+        feed(mai, second, "EMPTY", 5, 0x446644, 0x99bb55);
+        call(write(post("/work-tasks/" + second + "/hand-in"), mai), null, 200);
+        // Latest decision first, unless a task is asked for by id (a feed log's "Xem ảnh & việc").
+        assertThat(call(as(get("/work-task-reviews?state=ACCEPTED"), a), null, 200).get(0).path("workTaskId").asText())
+                .isEqualTo(second);
+        assertThat(call(as(get("/work-task-reviews?state=ACCEPTED&include=" + first), a), null, 200).get(0)
+                .path("workTaskId").asText()).isEqualTo(first);
+    }
+
+    LocalDateTime local(Instant at) {
+        return LocalDateTime.ofInstant(at, clock.clock().getZone());
     }
 
     // ---------------------------------------------------------------- helpers

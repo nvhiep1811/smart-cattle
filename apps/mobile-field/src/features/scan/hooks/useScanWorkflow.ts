@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Linking } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
@@ -29,6 +30,8 @@ export function useScanWorkflow(
   const [cow, setCow] = useState<Cow | null>(given);
   const [picking, setPicking] = useState(!given);
   const [shot, setShot] = useState<Shot | null>(null);
+  const [capturing, setCapturing] = useState(false);
+  const captureLock = useRef(false);
   // A photo taken or chosen before the cow is known: it goes once the cow is picked.
   const [waiting, setWaiting] = useState<Shot | null>(null);
 
@@ -73,14 +76,27 @@ export function useScanWorkflow(
   };
 
   const capture = async () => {
-    tapFeedback();
-    const pic = await camera.current?.takePictureAsync({ quality: 0.9 });
-    if (pic)
-      take({ photo: { uri: pic.uri, width: pic.width, height: pic.height }, key: scanKey() });
+    if (captureLock.current) return;
+    captureLock.current = true;
+    setCapturing(true);
+    try {
+      tapFeedback();
+      const pic = await camera.current?.takePictureAsync({ quality: 0.8 });
+      if (pic)
+        take({ photo: { uri: pic.uri, width: pic.width, height: pic.height }, key: scanKey() });
+    } finally {
+      captureLock.current = false;
+      setCapturing(false);
+    }
   };
 
   const fromLibrary = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      if (perm.canAskAgain === false) void Linking.openSettings();
+      return;
+    }
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
     if (res.canceled || !res.assets[0]) return;
     const a = res.assets[0];
     take({
@@ -120,6 +136,7 @@ export function useScanWorkflow(
     setPicking,
     shot,
     setShot,
+    capturing,
     waiting,
     preview,
     toReadings,

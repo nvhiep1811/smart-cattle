@@ -3,9 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Lock, Package, ShieldAlert, Tag, Warehouse, Zap } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView,
   Platform,
-  ScrollView,
   Switch,
   Text,
   TextInput,
@@ -19,6 +17,9 @@ import {
   GroupRow,
   GroupTitle,
   IconTile,
+  KEYBOARD_DONE_ID,
+  KeyboardAwareScrollView,
+  KeyboardAwareView,
   PickerSheet,
   ScreenHeader,
   Segmented,
@@ -153,20 +154,14 @@ export function AskScreen({
   );
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.ground }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <ScreenHeader
         title={TITLE[type]}
         subtitle={supply ? fromBarnName : [code, fromBarnName].filter(Boolean).join(' · ')}
         back
       />
-      <ScrollView
-        contentContainerStyle={{ padding: u(20), gap: u(22) }}
-        keyboardShouldPersistTaps="handled"
-      >
+      <KeyboardAwareScrollView contentContainerStyle={{ padding: u(20), gap: u(22) }}>
         {supply ? (
           <View>
             <GroupTitle>VẬT TƯ</GroupTitle>
@@ -196,7 +191,11 @@ export function AskScreen({
                 >
                   SL
                 </Text>
-                {field(quantity, setQuantity, '0', { keyboardType: 'decimal-pad', maxLength: 9 })}
+                {field(quantity, setQuantity, '0', {
+                  keyboardType: 'decimal-pad',
+                  inputAccessoryViewID: Platform.OS === 'ios' ? KEYBOARD_DONE_ID : undefined,
+                  maxLength: 9,
+                })}
                 <View style={{ width: u(90) }}>
                   {field(unit, setUnit, 'Nhập đơn vị', { maxLength: 20, textAlign: 'right' })}
                 </View>
@@ -256,7 +255,7 @@ export function AskScreen({
           multiline
           placeholder="Nhập ghi chú"
         />
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <FooterBar
         label="Xin làm"
@@ -275,6 +274,6 @@ export function AskScreen({
         onPick={setToBarnId}
         onClose={() => setPicking(false)}
       />
-    </KeyboardAvoidingView>
+    </KeyboardAwareView>
   );
 }

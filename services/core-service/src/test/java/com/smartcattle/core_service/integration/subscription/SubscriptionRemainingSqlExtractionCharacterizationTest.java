@@ -154,7 +154,13 @@ class SubscriptionRemainingSqlExtractionCharacterizationTest {
         repository.extendActive(Timestamp.from(NOW), ID);
         repository.expireActive(Timestamp.from(NOW), ID);
         repository.markApplied(Timestamp.from(NOW), ORDER);
-        assertThat(jdbc.calls.get(0)).isEqualTo(new Call("UPDATE farm_subscriptions SET expires_at=? WHERE id=? AND status='ACTIVE'", List.of(Timestamp.from(NOW), ID)));
+        assertThat(jdbc.calls.get(0).sql()).contains(
+                "UPDATE farm_subscriptions",
+                "SET expires_at=?",
+                "contracted_price_vnd=COALESCE(?, contracted_price_vnd)",
+                "contracted_billing_period_months=COALESCE(?, contracted_billing_period_months)",
+                "WHERE id=? AND status='ACTIVE'");
+        assertThat(jdbc.calls.get(0).args()).isEqualTo(Arrays.asList(Timestamp.from(NOW), null, null, ID));
         assertThat(jdbc.calls.get(1)).isEqualTo(new Call("UPDATE farm_subscriptions SET status='EXPIRED',expires_at=? WHERE id=? AND status='ACTIVE'", List.of(Timestamp.from(NOW), ID)));
         assertThat(jdbc.calls.get(2)).isEqualTo(new Call("UPDATE farm_subscription_changes SET status='APPLIED',applied_at=? WHERE id=? AND status='SCHEDULED'", List.of(Timestamp.from(NOW), ORDER)));
     }

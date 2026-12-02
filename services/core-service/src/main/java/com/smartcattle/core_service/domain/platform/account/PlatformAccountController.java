@@ -26,8 +26,9 @@ public class PlatformAccountController {
     @GetMapping
     public ApiResponse<PageResponse<PlatformAccountView>> list(
             @RequestParam(required = false) String query, @RequestParam(required = false) Boolean enabled,
+            @RequestParam(required = false) Integer idleDays,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success("Platform accounts retrieved", accounts.list(query, enabled, page, size));
+        return ApiResponse.success("Platform accounts retrieved", accounts.list(query, enabled, idleDays, page, size));
     }
 
     @GetMapping("/{id}")

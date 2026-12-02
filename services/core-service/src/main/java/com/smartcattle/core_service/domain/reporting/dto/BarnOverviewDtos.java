@@ -44,9 +44,15 @@ public final class BarnOverviewDtos {
         }
     }
 
-    /** slotNo is null in group housing and for cattle without a barn. */
-    public record AttentionCattle(UUID cattleId, String code, Severity severity, Integer slotNo) {
-        public AttentionCattle(UUID cattleId, String code, Severity severity) { this(cattleId, code, severity, null); }
+    /** slotNo is null in group housing and for cattle without a barn; awaiting is true while owner decision or readings review is pending. */
+    public record AttentionCattle(UUID cattleId, String code, Severity severity, Integer slotNo, boolean awaiting) {
+        public AttentionCattle(UUID cattleId, String code, Severity severity, Integer slotNo) {
+            this(cattleId, code, severity, slotNo, false);
+        }
+
+        public AttentionCattle(UUID cattleId, String code, Severity severity) {
+            this(cattleId, code, severity, null, false);
+        }
     }
 
     public record WeeklyGain(LocalDate weekStart, BigDecimal dailyGainKg) { }

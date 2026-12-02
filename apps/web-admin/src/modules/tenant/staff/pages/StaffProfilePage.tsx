@@ -10,6 +10,7 @@ import {
   CalendarDays,
   ChevronLeft,
   ClipboardCheck,
+  Clock,
   HeartHandshake,
   IdCard,
   Lock,
@@ -289,7 +290,8 @@ const OverviewTab: React.FC<{
   onEdit: () => void;
   onOffboard: () => void;
   onSignOut: () => void;
-}> = ({ worker: w, summary, onEdit, onOffboard, onSignOut }) => {
+  onSyncHistory: () => void;
+}> = ({ worker: w, summary, onEdit, onOffboard, onSignOut, onSyncHistory }) => {
   const { t } = useLingui();
   const overview = useBarnOverview();
   const barnInfo = useMemo(
@@ -493,17 +495,31 @@ const OverviewTab: React.FC<{
                     </span>
                     <span className="flex min-w-0 flex-col">
                       <span className="text-[15px] font-bold text-ink">
-                        {d.platform === 'IOS' ? 'iPhone' : 'Android'} · app {d.appVersion}
+                        {d.platform === 'IOS' ? 'iPhone' : 'Android'} · {t`Phiên bản ${d.appVersion}`}
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-muted">
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden />
                         {d.lastSyncAt
-                          ? t`Đồng bộ ${formatInboxTime(d.lastSyncAt)}`
-                          : t`Chưa đồng bộ`}
+                          ? t`Cập nhật ${formatInboxTime(d.lastSyncAt)}`
+                          : t`Chưa cập nhật`}
                       </span>
                     </span>
                   </div>
                 ))}
+              </>
+            )}
+            <div className="flex flex-col gap-2">
+              <Button
+                type="button"
+                onClick={onSyncHistory}
+                variant="secondary"
+                size="compact"
+                className="w-full"
+              >
+                <Clock className="h-4 w-4" aria-hidden />
+                <Trans>Xem lịch sử cập nhật</Trans>
+              </Button>
+              {devices.length > 0 && (
                 <Button
                   type="button"
                   onClick={onSignOut}
@@ -512,11 +528,10 @@ const OverviewTab: React.FC<{
                   className="w-full"
                 >
                   <LogOut className="h-4 w-4" aria-hidden />
-
                   <Trans>Đăng xuất khỏi điện thoại</Trans>
                 </Button>
-              </>
-            )}
+              )}
+            </div>
           </Panel>
         )}
       </div>
@@ -716,6 +731,7 @@ export const StaffProfilePage: React.FC = () => {
                 onEdit={() => actions.open('edit', w)}
                 onOffboard={() => actions.open('offboard', w)}
                 onSignOut={() => actions.open('signout', w)}
+                onSyncHistory={() => actions.open('syncHistory', w)}
               />
             ) : tab === 'tasks' ? (
               <TasksTab worker={w} />

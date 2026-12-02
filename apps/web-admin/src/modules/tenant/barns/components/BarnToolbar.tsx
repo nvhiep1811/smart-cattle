@@ -1,6 +1,6 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import React from 'react';
-import { Layers, PauseCircle, Plus, Trash2, Wrench } from 'lucide-react';
+import { Layers, PauseCircle, Plus, Settings, Trash2 } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { glassControlClass } from '@/components/ui/classes';
 import { FilterMenu, type FilterOption } from '@/components/ui/FilterMenu';
@@ -119,8 +119,8 @@ export const BarnToolbar: React.FC<BarnToolbarProps> = ({
         ) : (
           tools && (
             <ActionMenu
-              label={t`Công cụ chuồng`}
-              icon={Wrench}
+              label={t`Thiết lập chuồng`}
+              icon={Settings}
               triggerClassName={glassRoundClass}
               items={[
                 {

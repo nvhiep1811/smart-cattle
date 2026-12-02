@@ -1,9 +1,10 @@
 import { RotateCcw } from 'lucide-react-native';
-import { Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { PhotoPile, Rows, ValueRow } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import type { SummaryLine } from '../utils/stepSummary';
+import { ServerPhoto } from './ServerPhoto';
 
 /**
  * What a hand-in held, one line a step (Lịch sử · Nộp lần n): a value, or the step's photos as one pile, every line the
@@ -12,38 +13,60 @@ import type { SummaryLine } from '../utils/stepSummary';
 export function SummaryRows({
   lines,
   onOpen,
+  onOpenPhotos,
+  photosLoading,
   tone,
 }: {
   lines: SummaryLine[];
   onOpen?: (index: number) => void;
+  /** Opens a photo step's submitted images when tapped (used in TaskHistory). */
+  onOpenPhotos?: (line: SummaryLine) => void;
+  photosLoading?: boolean;
   tone?: 'fill' | 'white';
 }) {
   return (
     <Rows tone={tone}>
-      {lines.map((l) => (
-        <ValueRow
-          key={l.index}
-          label={l.label}
-          value={l.value}
-          tone={l.tone}
-          photos={
-            l.uris ? (
-              l.count ? (
-                <PhotoPile
-                  uris={l.uris}
-                  count={l.pending ? l.pending : l.count}
-                  badgeTone={l.pending ? 'warning' : 'ink'}
-                />
-              ) : (
-                <Text maxFontSizeMultiplier={MAX_SCALE} style={{ color: colors.inkMuted }}>
-                  —
-                </Text>
-              )
-            ) : undefined
-          }
-          onPress={onOpen ? () => onOpen(l.index) : undefined}
-        />
-      ))}
+      {lines.map((l) => {
+        const topServerPath = l.serverPaths?.at(-1);
+        const canOpenPhotos =
+          !!onOpenPhotos && ((l.uris?.length ?? 0) > 0 || (l.serverPaths?.length ?? 0) > 0);
+        const onPress = onOpen
+          ? () => onOpen(l.index)
+          : canOpenPhotos
+            ? () => onOpenPhotos(l)
+            : undefined;
+        return (
+          <ValueRow
+            key={l.index}
+            label={l.label}
+            value={l.value}
+            tone={l.tone}
+            photos={
+              l.uris ? (
+                l.count ? (
+                  <PhotoPile
+                    uris={l.uris}
+                    cover={
+                      topServerPath ? (
+                        <ServerPhoto path={topServerPath} />
+                      ) : photosLoading ? (
+                        <ActivityIndicator size="small" color={colors.brand} />
+                      ) : undefined
+                    }
+                    count={l.pending ? l.pending : l.count}
+                    badgeTone={l.pending ? 'warning' : 'ink'}
+                  />
+                ) : (
+                  <Text maxFontSizeMultiplier={MAX_SCALE} style={{ color: colors.inkMuted }}>
+                    —
+                  </Text>
+                )
+              ) : undefined
+            }
+            onPress={onPress}
+          />
+        );
+      })}
     </Rows>
   );
 }

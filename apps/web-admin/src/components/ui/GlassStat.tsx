@@ -1,20 +1,23 @@
 import React from 'react';
 import { glassCardClass } from './classes';
-import { SymbolTile, type SymbolTileTone } from './SymbolTile';
+import { SymbolTile, type SymbolTileState } from './SymbolTile';
 
-/** One iOS 26 glass number widget: an iOS-style symbol and label on top, the number and its detail below. */
+/** One glass number widget: a state-reactive icon tile and label on top, the number and its detail below. */
 export const GlassStat: React.FC<{
   label: string;
   icon: React.ReactNode;
-  tone: SymbolTileTone;
+  state: SymbolTileState;
+  statusLabel?: string;
   children: React.ReactNode;
-}> = ({ label, icon, tone, children }) => (
+}> = ({ label, icon, state, statusLabel, children }) => (
   <section
     aria-label={label}
-    className={`${glassCardClass} flex min-h-[112px] min-w-0 flex-col justify-between gap-3 p-4 pl-5`}
+    className={`group ${glassCardClass} flex min-h-[112px] min-w-0 flex-col justify-between gap-3 p-4 pl-5`}
   >
     <h2 className="m-0 flex items-center gap-2 text-[13px] font-semibold leading-4 text-ink-muted">
-      <SymbolTile tone={tone}>{icon}</SymbolTile>
+      <SymbolTile state={state} title={statusLabel}>
+        {icon}
+      </SymbolTile>
       {label}
     </h2>
     {children}

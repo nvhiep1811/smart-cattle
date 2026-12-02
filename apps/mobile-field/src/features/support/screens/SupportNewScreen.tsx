@@ -17,10 +17,9 @@ import { ArrowRight, Camera, ImagePlus, MessageCircle, X } from 'lucide-react-na
 import { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
-  ScrollView,
   Text,
   View,
 } from 'react-native';
@@ -30,6 +29,8 @@ import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import {
   Card,
   ChoiceTile,
+  KeyboardAwareScrollView,
+  KeyboardAwareView,
   PrimaryButton,
   ScreenHeader,
   StepSlider,
@@ -92,10 +93,14 @@ export function SupportNewScreen() {
   const canSend = valid && !uploading && (limit?.canCreate ?? true) && !create.isPending;
 
   const addPhoto = async (source: 'camera' | 'library') => {
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.9 };
-    if (source === 'camera') {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) return;
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
+    const permission =
+      source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      if (permission.canAskAgain === false) void Linking.openSettings();
+      return;
     }
     const picked =
       source === 'camera'
@@ -155,12 +160,8 @@ export function SupportNewScreen() {
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <ScreenHeader title="Bạn cần hỗ trợ gì?" back />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1 }}
-      >
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
+      <KeyboardAwareView style={{ flex: 1 }}>
+        <KeyboardAwareScrollView
           contentContainerStyle={{
             padding: u(16),
             gap: u(16),
@@ -445,8 +446,8 @@ export function SupportNewScreen() {
                   : 'Hôm nay đã hết lượt gửi, mai bạn gửi tiếp nhé.'}
             </Text>
           ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
+      </KeyboardAwareView>
     </View>
   );
 }

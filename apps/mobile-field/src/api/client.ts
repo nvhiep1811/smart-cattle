@@ -39,13 +39,16 @@ export function setSessionEndedHandler(handler: (() => void) | null) {
   onSessionEnded = handler;
 }
 
-let onFarmForbidden: ((farmId: string) => void) | null = null;
+let onFarmForbidden: ((farmId: string, errorCode?: string) => void) | null = null;
 
 /**
- * A farm call answered 403: the owner may have disabled this worker in the farm (the account itself still signs in,
- * so the refresh keeps working). The session provider registers here to check and, if so, take the farm off the phone.
+ * A farm call answered 403: either the owner signed this device out remotely (`FARM_REAUTHENTICATION_REQUIRED`)
+ * or disabled/offboarded this worker in the farm (the global account may still refresh).
+ * The session provider registers here to sign out immediately or re-check membership.
  */
-export function setFarmForbiddenHandler(handler: ((farmId: string) => void) | null) {
+export function setFarmForbiddenHandler(
+  handler: ((farmId: string, errorCode?: string) => void) | null,
+) {
   onFarmForbidden = handler;
 }
 
@@ -82,6 +85,26 @@ const processQueue = (error: Error | null) => {
  * The refresh got no real answer (no signal, the server down or busy): the session is kept and the call fails as
  * offline, to be tried again later. Only the server refusing the refresh token ends the session.
  */
+const DEFAULT_TIMEOUT_MS = 8_000;
+const UPLOAD_TIMEOUT_MS = 45_000;
+const REFRESH_TIMEOUT_MS = 6_000;
+
+/** Wraps fetch with an AbortController deadline so rural 3G/4G packet drops never hang indefinitely. */
+const fetchWithTimeout = async (
+  input: string,
+  init: RequestInit = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+): Promise<Response> => {
+  if (init.signal) return fetch(input, init);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 class RefreshUnanswered extends Error {}
 
 const refreshAuthTokens = async (serverUrl: string): Promise<string> => {
@@ -95,11 +118,15 @@ const refreshAuthTokens = async (serverUrl: string): Promise<string> => {
     : `${serverUrl}/auth/refresh`;
   let response: Response;
   try {
-    response = await fetch(refreshEndpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-    });
+    response = await fetchWithTimeout(
+      refreshEndpoint,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      },
+      REFRESH_TIMEOUT_MS,
+    );
   } catch (err) {
     throw new RefreshUnanswered(err instanceof Error ? err.message : 'fetch failed');
   }
@@ -125,6 +152,7 @@ export const fetchWithAuth = async (
   serverUrl: string,
   endpoint: string,
   options: RequestInit = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS,
 ): Promise<Response> => {
   const token = await getStoredToken();
   const headers: Record<string, string> = {
@@ -138,7 +166,7 @@ export const fetchWithAuth = async (
   const fullUrl = endpoint.startsWith('http')
     ? endpoint
     : `${serverUrl}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
-  const response = await fetch(fullUrl, { ...options, headers });
+  const response = await fetchWithTimeout(fullUrl, { ...options, headers }, timeoutMs);
 
   if (response.status === 401 && (await getStoredRefreshToken())) {
     if (isRefreshing) {
@@ -147,7 +175,7 @@ export const fetchWithAuth = async (
       }).then(async () => {
         const updatedToken = await getStoredToken();
         headers['Authorization'] = `Bearer ${updatedToken}`;
-        return fetch(fullUrl, { ...options, headers });
+        return fetchWithTimeout(fullUrl, { ...options, headers }, timeoutMs);
       });
     }
 
@@ -169,7 +197,7 @@ export const fetchWithAuth = async (
 
     // Sent again with the new token; losing the signal here is an offline call, not the end of the session.
     headers['Authorization'] = `Bearer ${newToken}`;
-    return fetch(fullUrl, { ...options, headers });
+    return fetchWithTimeout(fullUrl, { ...options, headers }, timeoutMs);
   }
 
   return response;
@@ -251,6 +279,9 @@ export async function api<T>(
     Accept: 'application/json',
     // Server-made text (emails, catalogues) follows the person's chosen language.
     'Accept-Language': acceptLanguage(matchLocale(i18n.locale) ?? 'vi'),
+    // The phone's clock as this is sent: the server measures its skew to correct the times the app reports (a hand-in
+    // kept with no signal, a photo's taken time), never trusting the phone's clock as is.
+    'X-Device-Time': new Date().toISOString(),
     ...extra,
   };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -263,11 +294,13 @@ export async function api<T>(
     body: raw?.body ?? form ?? (body === undefined ? undefined : JSON.stringify(body)),
   };
 
+  const timeoutMs = form || raw ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
+
   let res: Response;
   try {
     res = anonymous
-      ? await fetch(`${API_URL}${path}${qs}`, init)
-      : await fetchWithAuth(API_URL, `${path}${qs}`, init);
+      ? await fetchWithTimeout(`${API_URL}${path}${qs}`, init, timeoutMs)
+      : await fetchWithAuth(API_URL, `${path}${qs}`, init, timeoutMs);
   } catch (err) {
     if (err instanceof Error && err.message.startsWith('Session expired')) {
       onSessionEnded?.();
@@ -278,8 +311,12 @@ export async function api<T>(
 
   const json = res.status === 204 ? null : await parseJsonResponse(res).catch(() => null);
   if (!res.ok) {
-    if (res.status === 403 && farmId) onFarmForbidden?.(farmId);
-    throw new ApiError(res.status, json?.code, json?.message ?? `HTTP ${res.status}`);
+    const errorCode = typeof json?.code === 'string' ? json.code : undefined;
+    const effectiveFarmId = farmId ?? extra?.['X-Farm-Id'];
+    if (res.status === 403 && (effectiveFarmId || errorCode === 'FARM_REAUTHENTICATION_REQUIRED')) {
+      onFarmForbidden?.(effectiveFarmId ?? '', errorCode);
+    }
+    throw new ApiError(res.status, errorCode, json?.message ?? `HTTP ${res.status}`);
   }
   return (json?.data ?? null) as T;
 }

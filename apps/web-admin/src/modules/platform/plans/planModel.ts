@@ -58,7 +58,7 @@ export const draftOf = (l: Limits | null): LimitDraft => ({
   aiVisionMonthly: l ? String(l.aiVisionMonthly) : '',
 });
 
-export const digits = (v: string) => v.replace(/\D/g, '').slice(0, 9);
+export const digits = (v: string) => v.replace(/\D/g, '').slice(0, 12);
 
 /** The limits a draft describes, or null while a monthly meter is still blank. */
 export const limitsFromDraft = (d: LimitDraft): Limits | null => {

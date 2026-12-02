@@ -7,6 +7,7 @@ import { useLingui } from '@lingui/react/macro';
 import { Pressable, Text, View } from 'react-native';
 import { colors, MAX_SCALE, useDesign } from '@/constants';
 import { selectionFeedback } from '@/utils/motion';
+import { emitTabScrollToTop } from '@/utils/tabScrollToTop';
 
 export interface TabBarProps extends BottomTabBarProps {
   supportBadgeCount?: number;
@@ -71,6 +72,8 @@ export function TabBar({
     'support/[id]': 'support',
     'support/history': 'support',
     'support/new': 'support',
+    'change-password': 'me',
+    points: 'me',
   };
   const { t } = useLingui();
 
@@ -95,10 +98,9 @@ export function TabBar({
         const active = here || (!!current && litFor[current] === route);
         const label = t(labelMessage);
 
-        // "Nhận diện AI" and active tabs use brand green
-        const tint = isSpecialAi || active ? colors.brand : '#6b716d';
-        const strokeWidth = active ? 2.2 : isSpecialAi ? 1.9 : 1.7;
-        // iOS tab labels: small and medium, the current one semibold.
+        // Active tab uses brand green; AI camera stands out with a soft emerald pill rather than looking "active".
+        const tint = active ? colors.brand : isSpecialAi ? colors.brandDeep : '#6b716d';
+        const strokeWidth = active ? 2.2 : isSpecialAi ? 2 : 1.7;
         const fontWeight = active || isSpecialAi ? '600' : '500';
 
         return (
@@ -107,6 +109,7 @@ export function TabBar({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             accessibilityLabel={label}
+            android_ripple={{ color: 'rgba(0,0,0,0.06)', borderless: true }}
             onPress={() => {
               selectionFeedback();
               if (!route) {
@@ -120,7 +123,11 @@ export function TabBar({
                 target: target.key,
                 canPreventDefault: true,
               });
-              if (!here && !event.defaultPrevented) navigateToTab(target.key);
+              if (here) {
+                emitTabScrollToTop(route);
+                return;
+              }
+              if (!event.defaultPrevented) navigateToTab(target.key);
             }}
             style={{
               flex: 1,
@@ -131,7 +138,7 @@ export function TabBar({
               gap: u(4),
             }}
           >
-            {/* Clean Icon Container (No rounded pill background) */}
+            {/* Icon Container — clean borderless icon aligned with every other tab */}
             <View
               style={{
                 width: u(25),

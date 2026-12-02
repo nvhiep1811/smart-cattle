@@ -1,5 +1,12 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  onlineManager,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
+import { ApiError } from '@/api/errors';
 import { useProfile } from '@/hooks/useAuth';
 import {
   getLastCheck,
@@ -11,8 +18,9 @@ import {
 } from '@/api/acceptance.api';
 import type { StepFile } from './useStepFiles';
 import type { Photo } from '@/features/scan';
+import { keepCowPhoto } from '../utils/evidencePhotos';
 import { uploadStepPhoto } from '../utils/stepPhotoUpload';
-import { localStamp, outbox, sendOrQueue } from '@/sync';
+import { isOffline, localStamp, outbox, sendOrQueue } from '@/sync';
 import type { TaskTarget } from '@/api/acceptance.api';
 
 const targetsKey = (farmId: string, id: string) => ['work-tasks', farmId, 'targets', id] as const;
@@ -54,7 +62,7 @@ export function useCowPhoto(taskId: string) {
   const { farmId } = useProfile();
   const client = useQueryClient();
   return useMutation({
-    // One photo (Tắm, Cắt móng) or several taken of the cow (Tiêm phòng): each uploaded, then bound to the cow at once.
+    // One photo (Tắm, Cắt móng) or several taken of the cow (Tiêm phòng): uploaded & bound, or queued in Outbox when offline.
     mutationFn: async ({
       cattleId,
       photo,
@@ -65,14 +73,60 @@ export function useCowPhoto(taskId: string) {
       photos?: Photo[];
     }) => {
       const all = photos ?? (photo ? [photo] : []);
+      const key = Crypto.randomUUID();
+      const targets = client.getQueryData<TaskTarget[]>(targetsKey(farmId, taskId));
+      const code = targets?.find((x) => x.cattleId === cattleId)?.code ?? '';
+
+      const enqueue = async (uploadedIds: (string | undefined)[]) => {
+        const durable = all.map((p, idx) => ({
+          localUri: keepCowPhoto(taskId, cattleId, p),
+          width: p.width,
+          height: p.height,
+          attachmentId: uploadedIds[idx],
+        }));
+        await outbox.add({
+          id: key,
+          farmId,
+          kind: 'cow-photo',
+          label: code,
+          taskId,
+          request: {
+            method: 'POST',
+            path: `/work-tasks/${taskId}/targets/${cattleId}/photos`,
+            body: {},
+          },
+          cowPhoto: { cattleId, photos: durable },
+        });
+        client.setQueryData<TaskTarget[]>(targetsKey(farmId, taskId), (rows) =>
+          rows?.map((x) =>
+            x.cattleId === cattleId ? { ...x, doneAt: localStamp(), ok: true, skipped: null } : x,
+          ),
+        );
+        return null;
+      };
+
+      await outbox.load();
+      if (!onlineManager.isOnline() || outbox.waiting(farmId)) {
+        return enqueue([]);
+      }
+
       const ids: string[] = [];
-      for (const p of all) ids.push(await uploadStepPhoto(farmId, taskId, p));
-      return photographTarget(farmId, taskId, cattleId, ids, Crypto.randomUUID());
+      try {
+        for (const p of all) ids.push(await uploadStepPhoto(farmId, taskId, p));
+        return await photographTarget(farmId, taskId, cattleId, ids, key);
+      } catch (err) {
+        if (isOffline(err) || (err instanceof ApiError && err.code === 'PHOTO_SCAN_TIMEOUT')) {
+          return enqueue(ids);
+        }
+        throw err;
+      }
     },
     onSuccess: (spec) => {
-      client.setQueryData(specKey(farmId, taskId), spec);
-      void client.invalidateQueries({ queryKey: targetsKey(farmId, taskId) });
-      void client.invalidateQueries({ queryKey: photosKey(farmId, taskId) });
+      if (spec) {
+        client.setQueryData(specKey(farmId, taskId), spec);
+        void client.invalidateQueries({ queryKey: targetsKey(farmId, taskId) });
+        void client.invalidateQueries({ queryKey: photosKey(farmId, taskId) });
+      }
     },
   });
 }

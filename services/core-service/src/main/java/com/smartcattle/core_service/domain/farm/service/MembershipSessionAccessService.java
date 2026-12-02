@@ -5,17 +5,34 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.api.AuthenticatedSessionOrigins;
 import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
 import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionRevokedEvent;
 import com.smartcattle.core_service.domain.farm.repository.MembershipSessionRepository;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-@Service @RequiredArgsConstructor
+@Service
 public class MembershipSessionAccessService implements MembershipSessionAccess {
     private final AuthenticatedSessionOrigins origins;
     private final MembershipSessionRepository sessions;
+    private final ApplicationEventPublisher events;
+
+    @Autowired
+    public MembershipSessionAccessService(AuthenticatedSessionOrigins origins,
+                                          MembershipSessionRepository sessions,
+                                          ApplicationEventPublisher events) {
+        this.origins = origins;
+        this.sessions = sessions;
+        this.events = events;
+    }
+
+    public MembershipSessionAccessService(AuthenticatedSessionOrigins origins,
+                                          MembershipSessionRepository sessions) {
+        this(origins, sessions, event -> { });
+    }
 
     @Override public void require(UUID farm, UUID actor) {
         var origin = origins.current();
@@ -45,5 +62,6 @@ public class MembershipSessionAccessService implements MembershipSessionAccess {
     public void revoke(UUID farm, UUID membership, UUID actor) {
         long latest = origins.lockLatestGeneration(actor);
         if (!sessions.revoke(farm, membership, actor, latest)) throw new AppException(ErrorCode.FORBIDDEN);
+        events.publishEvent(new MembershipSessionRevokedEvent(farm, actor));
     }
 }

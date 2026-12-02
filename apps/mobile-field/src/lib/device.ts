@@ -9,6 +9,11 @@ const INSTALLATION_KEY = 'smartcattle_installation_id';
 export async function getInstallationId(): Promise<string> {
   const stored = await getStorageItem(INSTALLATION_KEY);
   if (stored) return stored;
+  return rotateInstallationId();
+}
+
+/** Issues a fresh installation binding UUID (required by server after a remote sign-out revokes the old binding). */
+export async function rotateInstallationId(): Promise<string> {
   const id = Crypto.randomUUID();
   await setStorageItem(INSTALLATION_KEY, id);
   return id;

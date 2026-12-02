@@ -17,7 +17,21 @@ public final class FeedDtos {
     public record TypeRequest(@NotBlank @Size(max=150) String name,@NotBlank @Size(max=40) String unit,
             @Positive BigDecimal kgPerUnit,@NotNull @PositiveOrZero BigDecimal referencePrice,FeedStatus status) {}
     public record TypePatch(@Size(min=1,max=150) String name,@Size(min=1,max=40) String unit,
-            @Positive BigDecimal kgPerUnit,@PositiveOrZero BigDecimal referencePrice,FeedStatus status) {}
+            @Positive BigDecimal kgPerUnit,@PositiveOrZero BigDecimal referencePrice,FeedStatus status,
+            Boolean confirmPriceJump) {
+        public TypePatch(String name,String unit,BigDecimal kgPerUnit,BigDecimal referencePrice,FeedStatus status) {
+            this(name,unit,kgPerUnit,referencePrice,status,null);
+        }
+    }
+    public record RepriceLogsRequest(
+            @NotNull LocalDateTime from,
+            @NotNull LocalDateTime to,
+            @NotNull @PositiveOrZero @Digits(integer=14,fraction=2) BigDecimal unitPrice,
+            @NotBlank @Size(min=5,max=1000) String reason,
+            UUID productionBatchId,
+            /** Also make the new price the feed type's reference price (default true), so the next feeding uses it. */
+            Boolean updateReferencePrice) {}
+    public record RepriceLogsResponse(int replacedCount,BigDecimal oldTotalCost,BigDecimal newTotalCost) {}
     @JsonIgnoreProperties(ignoreUnknown=true)
     public record FeedType(UUID id,UUID farmId,String name,String unit,BigDecimal kgPerUnit,BigDecimal referencePrice,FeedStatus status,Instant createdAt,Instant updatedAt) {}
     public record FeedTypeOption(UUID id, String name, String unit) {}

@@ -1,16 +1,14 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useMemo } from 'react';
-import { StatusGlyph } from '@/components/ui/StatusGlyph';
-import { ActionMenu } from '@/components/ui/ActionMenu';
+import { MedicalStatusIcon } from '@/components/ui/MedicalStatusIcon';
 import {
   brandHeaderClass,
   glassChipClass,
   glassGroupClass,
   glassGroupItemClass,
-  glassIconButtonClass,
   panelClass,
 } from '@/components/ui/classes';
-import { ArrowRight, ChevronLeft, ChevronRight, Pencil, ShieldPlus } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, ShieldPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { BarnSlots } from '@/api/tenant/barns';
 import { usePendingMoves } from '@/hooks/queries/tenant/useBarns';
@@ -24,7 +22,7 @@ import {
   purposeLabel,
   type SheetCow,
 } from '../barnLabels';
-import { glowRipple, heldRipple } from '@/components/ui/waitingGlow';
+import { heldRipple } from '@/components/ui/waitingGlow';
 import { waitGlow } from '@/components/ui/waitGlow';
 
 // Columns from the design: code, lot, health bar, weight, daily gain, temperature, status.
@@ -41,9 +39,6 @@ interface BarnCattleSheetProps {
   onSelect: (cattleId: string) => void;
   /** Neighbouring barns of the overview, for ‹ › and "1/8". */
   position: { index: number; total: number; prevId?: string; nextId?: string };
-  /** Owners edit the barn setup. */
-  onEdit?: () => void;
-  /** Owners register a new animal straight into this barn. */
 }
 
 /**
@@ -59,7 +54,6 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
   selectedId,
   onSelect,
   position,
-  onEdit,
 }) => {
   const { t } = useLingui();
   // Walked to another barn, waiting for the owner's acceptance: it stays here on the record, marked with where it went.
@@ -68,7 +62,7 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
     () => new Map((pending.data ?? []).map((m) => [m.cattleId, m.toBarnName])),
     [pending.data],
   );
-  const attention = cows.filter((c) => c.tone !== 'ok').length;
+  const attention = cows.filter((c) => c.tone !== 'ok' || c.awaiting || c.cow.pending.length > 0).length;
   const free = Math.max(0, barn.capacity - barn.occupancy);
   const purpose = purposeLabel(barn.layout.purpose);
 
@@ -77,20 +71,16 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
     return cows.filter((c) => {
       if (q && !c.cow.code.toLowerCase().includes(q)) return false;
       if (filter === 'all' || !filter) return true;
-      if (filter === 'attention') return c.tone !== 'ok';
+      if (filter === 'attention') return c.tone !== 'ok' || c.awaiting || c.cow.pending.length > 0;
       if (filter.startsWith('lot:')) return c.lot.name === filter.slice(4);
       return true;
     });
   }, [cows, query, filter]);
 
-  const severe = cows.some((c) => c.tone === 'severe');
   const filtering = filter === 'attention';
   // The purpose chip only when the name does not already say it ("Chuồng A - Bò vỗ béo").
   const showPurpose =
     purpose != null && !barn.name.toLocaleLowerCase('vi').includes(purpose.toLocaleLowerCase('vi'));
-  const actions = [
-    onEdit && { key: 'edit', label: t`Sửa chuồng`, icon: Pencil, onSelect: onEdit },
-  ].filter((a) => !!a);
 
   const neighbour = (id: string | undefined, label: string, icon: React.ReactNode) =>
     id ? (
@@ -138,28 +128,27 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
         </h1>
         {showPurpose && <span className={glassChipClass}>{purpose}</span>}
         <span className="ml-auto flex shrink-0 items-center gap-2">
-          {attention > 0 && (
+          {attention > 0 ? (
             <button
               type="button"
               aria-pressed={filtering}
               aria-label={filtering ? t`Xem tất cả bò` : t`${attention} bò cần chú ý`}
               title={filtering ? t`Xem tất cả bò` : t`${attention} bò cần chú ý`}
               onClick={() => onFilterChange?.(filtering ? 'all' : 'attention')}
-              className={`${glassIconButtonClass} cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
-                filtering
-                  ? `bg-white! ${severe ? 'text-[#be123c]!' : 'text-[#b45309]!'}`
-                  : 'hover:bg-white/24'
+              className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                filtering ? 'bg-white' : 'bg-transparent hover:bg-white/15'
               }`}
             >
-              <StatusGlyph tone={severe ? 'severe' : 'moderate'} size={17} />
+              <MedicalStatusIcon
+                surface={filtering ? 'plain' : 'brand'}
+                status={
+                  cows.some((c) => c.awaiting || c.cow.pending.length > 0) ? 'urgent' : 'sick'
+                }
+                size={17}
+              />
             </button>
-          )}
-          {actions.length > 0 && (
-            <ActionMenu
-              label={t`Thao tác chuồng`}
-              items={actions}
-              triggerClassName={glassIconButtonClass}
-            />
+          ) : (
+            <MedicalStatusIcon surface="brand" status="healthy" size={17} label={t`Chuồng khoẻ mạnh`} />
           )}
         </span>
       </header>
@@ -194,7 +183,7 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
         aria-label={t`Danh sách bò`}
         className="m-0 min-h-0 flex-1 list-none overflow-y-auto bg-surface p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {shown.map(({ cow, lot, tone }) => {
+        {shown.map(({ cow, lot, tone, awaiting }) => {
           const score = cow.healthIndex.score;
           const gain = cow.healthIndex.dailyGain;
           const temp = cow.healthIndex.temperature;
@@ -276,13 +265,23 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
                 <span
                   title={STATUS_LABEL[tone]}
                   aria-label={STATUS_LABEL[tone]}
-                  className={`flex items-center justify-center text-[12.5px] font-semibold ${tone === 'ok' ? 'text-ink-muted' : 'text-[var(--c)]'}`}
+                  className="flex items-center justify-center"
                 >
-                  <span
-                    className={`inline-flex rounded-full ${cow.pending.length ? glowRipple : cow.held.length ? heldRipple : ''}`}
-                  >
-                    <StatusGlyph tone={tone} size={14} />
-                  </span>
+                  {(() => {
+                    const isUrgent = cow.pending.length > 0 || awaiting;
+                    const isHealthy = tone === 'ok' && !isUrgent;
+                    return (
+                      <span
+                        className={`inline-flex rounded-full ${isHealthy && cow.held.length ? heldRipple : ''}`}
+                      >
+                        <MedicalStatusIcon
+                          surface="plain"
+                          status={isUrgent ? 'urgent' : isHealthy ? 'healthy' : 'sick'}
+                          size={15}
+                        />
+                      </span>
+                    );
+                  })()}
                 </span>
               </button>
             </li>

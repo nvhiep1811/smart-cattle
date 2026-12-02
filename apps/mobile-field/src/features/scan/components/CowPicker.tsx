@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { Check, Search, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -13,10 +12,11 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAwareView, PrimaryButton } from '@/components/ui';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import { listCattle, type Cow } from '@/api/cattle.api';
 
-/** Bottom sheet listing the farm's active cattle; search filters by ear tag. */
+/** Bottom sheet listing the farm's active cattle; search filters by ear tag with 300ms debounce. */
 export function CowPicker({
   farmId,
   open,
@@ -33,28 +33,47 @@ export function CowPicker({
   const { u } = useDesign();
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState('');
+  const [debounced, setDebounced] = useState('');
+
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(search.trim()), 300);
+    return () => clearTimeout(id);
+  }, [search]);
+
   const cattle = useQuery({
-    queryKey: ['scan-cattle', farmId, search.trim()],
-    queryFn: () => listCattle(farmId, search),
+    queryKey: ['scan-cattle', farmId, debounced],
+    queryFn: () => listCattle(farmId, debounced),
     enabled: open,
     staleTime: 60_000,
   });
 
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <Modal
+      visible={open}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
+      <KeyboardAwareView
         style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' }}
       >
-        <Pressable accessibilityLabel="Đóng" onPress={onClose} style={{ flex: 1 }} />
+        <Pressable
+          accessibilityLabel="Đóng"
+          onPress={onClose}
+          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
+        />
         <View
+          accessibilityViewIsModal
+          onStartShouldSetResponder={() => true}
           style={{
-            maxHeight: '78%',
+            maxHeight: '82%',
             backgroundColor: '#fff',
             borderTopLeftRadius: u(24),
             borderTopRightRadius: u(24),
             paddingTop: u(10),
-            paddingBottom: insets.bottom + u(8),
+            paddingBottom: Math.max(insets.bottom, 16) + u(8),
           }}
         >
           <View
@@ -85,7 +104,7 @@ export function CowPicker({
               accessibilityRole="button"
               accessibilityLabel="Đóng"
               onPress={onClose}
-              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
             >
               <X size={u(22)} strokeWidth={2} color={colors.inkMuted} />
             </Pressable>
@@ -110,25 +129,45 @@ export function CowPicker({
               value={search}
               onChangeText={setSearch}
               placeholder="Tìm mã tai"
-              placeholderTextColor="#a1a1aa"
+              placeholderTextColor="#71717a"
               autoCapitalize="characters"
               autoCorrect={false}
               maxFontSizeMultiplier={MAX_SCALE}
-              style={{ flex: 1, fontSize: u(17), color: colors.ink, paddingVertical: 0 }}
+              style={{
+                flex: 1,
+                fontSize: u(17),
+                color: colors.ink,
+                paddingVertical: 0,
+                includeFontPadding: false,
+              }}
             />
+            {search.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Xoá từ khoá"
+                onPress={() => setSearch('')}
+                hitSlop={8}
+              >
+                <X size={u(18)} color={colors.inkMuted} />
+              </Pressable>
+            ) : null}
           </View>
 
           {cattle.isLoading ? (
             <ActivityIndicator style={{ marginVertical: u(28) }} color={colors.brand} />
           ) : cattle.isError ? (
-            <Text style={[type(u, 15, 20), { margin: u(20), color: colors.danger }]}>
-              Không tải được danh sách bò. Kéo xuống để thử lại.
-            </Text>
+            <View style={{ padding: u(20), gap: u(12) }}>
+              <Text style={[type(u, 15, 20), { color: colors.danger }]}>
+                Không tải được danh sách bò. Kiểm tra mạng rồi thử lại.
+              </Text>
+              <PrimaryButton label="Thử lại" onPress={() => void cattle.refetch()} />
+            </View>
           ) : (
             <FlatList
               data={cattle.data ?? []}
               keyExtractor={(c) => c.id}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
               refreshing={cattle.isFetching}
               onRefresh={() => void cattle.refetch()}
               ListEmptyComponent={
@@ -185,7 +224,7 @@ export function CowPicker({
             />
           )}
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAwareView>
     </Modal>
   );
 }

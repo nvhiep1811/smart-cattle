@@ -45,9 +45,25 @@ export const waited = (item: ReviewItem, nowLocal: string) => {
 };
 
 /** "Sớm 36 phút so với hạn 08:00", "Trễ 15 phút so với hạn 08:00" or "Không đặt hạn". */
+/**
+ * When the work was done: the worker's press of Nộp (the phone's time, corrected by the server), which differs from
+ * handedInAt (when the server got it) when the phone had no signal. Older hand-ins have only handedInAt.
+ */
+export const doneOf = (review: ReviewItem['spec']['review']) =>
+  review.doneAt ?? review.handedInAt ?? null;
+
+/** "4 giờ 5" when the hand-in reached the server more than 15 minutes after it was done (no signal); else null. */
+export const sentLater = (review: ReviewItem['spec']['review']) => {
+  const done = review.doneAt;
+  const received = review.handedInAt;
+  if (!done || !received) return null;
+  const m = minutesBetween(done, received);
+  return m > 15 ? span(m) : null;
+};
+
 /** How the hand-in stood against the deadline, for the "Nộp" row: "Trễ 10 giờ" / "Sớm 59 phút"; null without one. */
 export const punctuality = (item: ReviewItem) => {
-  const at = item.spec.review.handedInAt;
+  const at = doneOf(item.spec.review);
   if (!at || !item.dueAt) return null;
   const m = minutesBetween(item.dueAt, at);
   if (m <= 0) return { text: t`Sớm ${span(-m || 1)}`, late: false };
@@ -68,6 +84,9 @@ export const CHECK_LABEL: Record<string, string> = {
   },
   get RANDOM() {
     return t`Kiểm ngẫu nhiên`;
+  },
+  get TIMING() {
+    return t`Giờ làm`;
   },
   get SICK() {
     return t`Dấu hiệu bệnh`;

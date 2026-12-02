@@ -80,7 +80,7 @@ components:
         data: {type: 'null'}
     ActiveSubscription:
       type: object
-      required: [id, farmId, planId, planCode, planName, startedAt, expiresAt, autoRenew]
+      required: [id, farmId, planId, planCode, planName, startedAt, expiresAt, autoRenew, contractedPriceVnd, contractedBillingPeriodMonths, renewalOpensAt]
       properties:
         id: {type: string, format: uuid}
         farmId: {type: string, format: uuid}
@@ -90,3 +90,6 @@ components:
         startedAt: {type: string, format: date-time}
         expiresAt: {type: [string, 'null'], format: date-time}
         autoRenew: {type: boolean}
+        contractedPriceVnd: {type: [number, 'null'], description: Contracted VND price paid for the active term (fallback to current catalog price on legacy rows).}
+        contractedBillingPeriodMonths: {type: [integer, 'null'], format: int32, description: Contracted billing period in months for the active term.}
+        renewalOpensAt: {type: [string, 'null'], format: date-time, description: Earliest instant when RENEW is allowed for this active paid term; null for open-ended/free plans.}

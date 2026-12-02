@@ -38,7 +38,20 @@ Kỳ FCR chuẩn là giữa hai đợt cân cả lô. Mẫu cân tính cho **ng�
 
 FCR = tổng thức ăn (kg) / tổng tăng khối lượng (kg), dùng BigDecimal, 6 chữ số thập phân, HALF_UP. Các trường kết quả gồm `fcr`, `totalFeedKg`, `totalGainKg`, `reasons`, `boundaries`. Tổng khối lượng không đủ dữ liệu trả null thay vì tổng một phần dễ gây hiểu nhầm.
 
-Các lý do chưa đủ điều kiện: `NO_FEED_DATA`, `FEED_NOT_CONFIRMED`, `UNKNOWN_MEMBERSHIP_HISTORY`, `MEMBERSHIP_CHANGED`, `NO_CATTLE`, `MISSING_BOUNDARY_WEIGHT`, `NON_POSITIVE_GAIN`, `INCOMPATIBLE_FEED_UNIT`, `INCOMPLETE_SCHEDULE_OCCURRENCES`.
+Các lý do chưa đủ điều kiện: `NO_FEED_DATA`, `FEED_NOT_CONFIRMED`, `UNKNOWN_MEMBERSHIP_HISTORY`, `MEMBERSHIP_CHANGED`, `NO_CATTLE`, `MISSING_BOUNDARY_WEIGHT`, `NON_POSITIVE_GAIN`, `INCOMPATIBLE_FEED_UNIT`, `INCOMPLETE_SCHEDULE_OCCURRENCES`, `FEED_TASKS_OPEN`.
+
+Cập nhật 30/11/2026 (FCR & Feed Records):
+- Bổ sung kiểm tra việc cho ăn đang mở (`FEED_TASKS_OPEN`) dựa trên `work_tasks` / `work_task_specs` / `lot_feed_troughs` trong kỳ `[from, to)`, và trả danh sách chi tiết `fcrBasis.openFeedTasks` để chủ trại xử lý trực tiếp từng bữa.
+- Xác nhận đủ thức ăn áp dụng theo kiểu bao trùm kỳ (`period_from <= from AND period_to >= to`), nên một lần xác nhận phủ cả đợt nuôi dùng được cho mọi kỳ con về sau (trừ khi phát sinh chỉnh sửa bản ghi trong kỳ).
+- Bổ sung 2 endpoint owner-only cho lô: `GET /production-batches/{batchId}/feed-logs` (danh sách từng lần cho ăn kèm người cho ăn `fedByName`, người duyệt `approvedByName`, `workTaskId`, ảnh, trạng thái máng, `inFcrWindow` và `totals` với `medianUnitPrice`) và `GET /production-batches/{batchId}/weigh-rounds` (các ngày cân cả lô ≥ 80% đàn).
+- Bổ sung bảo vệ lệch giá cực đoan (`> 3×` hoặc `< ⅓` so với đơn giá cũ, trả 409 `PRICE_JUMP_UNCONFIRMED` trừ khi gửi `confirmPriceJump: true`; biến động giá thị trường thông thường trong biên độ 3× lưu mượt không hỏi lại) và endpoint sửa giá hàng loạt có kiểm toán `POST /feed-types/{id}/reprice-logs`.
+
+Cập nhật 01/12/2026 (sửa sau review):
+- Trạng thái việc cho ăn còn mở: `LATE` khi hạn (`due_at`, không có thì `scheduled_at`) đã qua so với giờ nghiệp vụ hiện tại; chưa tới hạn là `OPEN`; `SUBMITTED`/`RETURNED` giữ nguyên.
+- Việc đã duyệt mà số bao báo đổ = 0 (hoặc không có ô số) là đã xong (không tạo bản ghi theo thiết kế). `MISSING_LOG` chỉ khi báo đổ > 0 mà không có bản ghi ACTIVE.
+- Việc có `work_task_specs.production_batch_id` bị gỡ (giao lại mục kế hoạch sau khi đã duyệt) vẫn thuộc lô qua bản ghi cho ăn (`daily_feed_logs.work_task_id`) hoặc `lot_feed_troughs`.
+- `GET …/feed-logs`: `to` là cận trên thật (mặc định bây giờ); kỳ FCR truyền riêng `fcrFrom`/`fcrTo` để đánh dấu `inFcrWindow`; mặc định chỉ bản ghi ACTIVE, `includeVoided=true` để xem cả bản đã huỷ. `autoApproved` đọc từ sự kiện `AUTO_ACCEPT`.
+- `reprice-logs`: lý do tối thiểu 5 ký tự; mặc định cập nhật luôn giá tham chiếu của loại thức ăn (`updateReferencePrice`, mặc định true) trong cùng giao dịch, có audit.
 
 Các lần cho ăn theo lịch của đợt trong kỳ phải có bản ghi ACTIVE tương ứng trong kỳ. Hủy lịch chỉ loại các lần chưa đến hạn tại thời điểm hủy; các lần đã đến hạn, kể cả đúng mốc hủy, vẫn được kiểm tra. V10 lưu `cancellation_effective_at` theo giờ nghiệp vụ do máy chủ xác định. Với lịch hủy cũ không có mốc này, hệ thống không tự miễn kiểm tra các lần còn thiếu và không suy diễn thời điểm hủy từ `updated_at`. Lịch, thành viên và khối lượng được kiểm tra lại mỗi lần GET; xác nhận thức ăn không thay thế các điều kiện này.
 

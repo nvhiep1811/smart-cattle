@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { Image as ImageIcon, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Linking, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton } from '@/components/ui';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
@@ -67,7 +67,12 @@ export function PageCamera({
   };
 
   const library = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      if (perm.canAskAgain === false) void Linking.openSettings();
+      return;
+    }
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
     const a = res.canceled ? null : res.assets[0];
     if (a) onPage({ uri: a.uri, width: a.width, height: a.height });
   };
@@ -82,16 +87,20 @@ export function PageCamera({
   });
   const frameW = screen.width * FRAME;
 
+  const canOpenSettings = permission?.status === 'denied' && permission?.canAskAgain === false;
+
   return (
     <Modal
       visible={open}
       animationType="slide"
       onRequestClose={onClose}
       presentationStyle="fullScreen"
+      statusBarTranslucent
+      navigationBarTranslucent
     >
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         <StatusBar style="light" />
-        {permission?.granted ? (
+        {open && permission?.granted ? (
           <CameraView ref={camera} animateShutter style={{ position: 'absolute', inset: 0 }} />
         ) : (
           <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: u(28), gap: u(16) }}>
@@ -99,14 +108,16 @@ export function PageCamera({
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ color: '#fff', fontSize: u(17), textAlign: 'center' }}
             >
-              Cần quyền camera để chụp chứng từ.
+              {canOpenSettings
+                ? 'Quyền camera đang tắt. Mở Cài đặt để cho phép chụp chứng từ.'
+                : 'Cần quyền camera để chụp chứng từ.'}
             </Text>
-            {permission?.canAskAgain !== false && (
-              <PrimaryButton
-                label="Cho phép dùng camera"
-                onPress={() => void requestPermission()}
-              />
-            )}
+            <PrimaryButton
+              label={canOpenSettings ? 'Mở Cài đặt' : 'Cho phép dùng camera'}
+              onPress={() =>
+                canOpenSettings ? void Linking.openSettings() : void requestPermission()
+              }
+            />
           </View>
         )}
 

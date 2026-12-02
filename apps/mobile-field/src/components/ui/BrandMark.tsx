@@ -12,11 +12,11 @@ export function BrandMark({
   light?: boolean;
   entering?: ComponentProps<typeof Animated.View>['entering'];
 }) {
-  const { u, top } = useDesign();
+  const { u, safeTop } = useDesign();
   return (
     <Animated.View
       entering={entering}
-      style={{ position: 'absolute', left: u(28), top: top(62), gap: u(10) }}
+      style={{ position: 'absolute', left: u(28), top: safeTop + u(14), gap: u(10) }}
     >
       <Text
         maxFontSizeMultiplier={MAX_SCALE}

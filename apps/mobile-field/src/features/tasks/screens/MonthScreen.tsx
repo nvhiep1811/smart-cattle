@@ -1,28 +1,19 @@
 import { useLingui } from '@lingui/react/macro';
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { Check, ChevronLeft, ChevronRight, Clock, RotateCcw, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { WorkTask } from '@/api/tasks.api';
 import { useI18n } from '@/i18n';
 import { colors, MAX_SCALE, useDesign } from '@/theme';
+import { formatClock } from '@/utils/formatClock';
 import { useMonthTasks } from '../hooks/useMonthTasks';
 import { isCarried } from '../utils/carry';
 import { barnName, dayStates, monthCells, monthStats, type DayState } from '../utils/month';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const keyOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-/** "06:20" from a local business time or a UTC instant. */
-const hm = (at?: string | null) => {
-  if (!at) return '';
-  if (/Z$|[+-]\d\d:\d\d$/.test(at)) {
-    const d = new Date(at);
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }
-  return at.slice(11, 16);
-};
+const hm = (at?: string | null) => formatClock(at);
 
 type Mark = 'done' | 'wait' | 'redo' | 'late' | 'off' | 'todo';
 
@@ -33,7 +24,7 @@ type Mark = 'done' | 'wait' | 'redo' | 'late' | 'off' | 'todo';
  */
 export function MonthScreen() {
   const { t } = useLingui();
-  const { u } = useDesign();
+  const { u, contentMaxWidth } = useDesign();
   const { format } = useI18n();
   const { d } = useLocalSearchParams<{ d?: string }>();
   const today = keyOf(new Date());
@@ -121,9 +112,10 @@ export function MonthScreen() {
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={6}
+      cssInterop={false}
       style={({ pressed }) => ({
-        width: u(40),
-        height: u(36),
+        width: Math.max(44, u(40)),
+        height: Math.max(44, u(36)),
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.5 : 1,
@@ -134,8 +126,15 @@ export function MonthScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.ground }}>
-      <StatusBar style="dark" />
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: colors.ground,
+        maxWidth: contentMaxWidth,
+        width: '100%',
+        alignSelf: 'center',
+      }}
+    >
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
@@ -288,6 +287,7 @@ export function MonthScreen() {
                   key={x.id}
                   accessibilityRole="button"
                   onPress={() => router.push(`/task/${x.id}`)}
+                  cssInterop={false}
                   style={({ pressed }) => ({
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -307,7 +307,7 @@ export function MonthScreen() {
                       fontVariant: ['tabular-nums'],
                     }}
                   >
-                    {x.scheduledAt.slice(11, 16)}
+                    {formatClock(x.scheduledAt)}
                   </Text>
                   <View style={{ flex: 1, minWidth: 0, gap: u(3), paddingRight: u(12) }}>
                     <Text

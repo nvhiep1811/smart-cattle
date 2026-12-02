@@ -11,7 +11,11 @@ let refreshCache: { loaded: boolean; value: string | null } = { loaded: false, v
 
 export const getStorageItem = async (key: string): Promise<string | null> => {
   if (Platform.OS !== 'web') {
-    return await SecureStore.getItemAsync(key);
+    try {
+      return await SecureStore.getItemAsync(key);
+    } catch {
+      return null;
+    }
   }
   if (typeof localStorage !== 'undefined') {
     return localStorage.getItem(key);
@@ -23,7 +27,11 @@ export const setStorageItem = async (key: string, value: string): Promise<void> 
   if (key === TOKEN_KEY) tokenCache = { loaded: true, value };
   if (key === REFRESH_TOKEN_KEY) refreshCache = { loaded: true, value };
   if (Platform.OS !== 'web') {
-    await SecureStore.setItemAsync(key, value);
+    try {
+      await SecureStore.setItemAsync(key, value);
+    } catch {
+      // Keep in-memory token active for the current session if Android Keystore refuses writes.
+    }
   } else if (typeof localStorage !== 'undefined') {
     localStorage.setItem(key, value);
   } else {
@@ -35,7 +43,7 @@ export const removeStorageItem = async (key: string): Promise<void> => {
   if (key === TOKEN_KEY) tokenCache = { loaded: true, value: null };
   if (key === REFRESH_TOKEN_KEY) refreshCache = { loaded: true, value: null };
   if (Platform.OS !== 'web') {
-    await SecureStore.deleteItemAsync(key);
+    await SecureStore.deleteItemAsync(key).catch(() => undefined);
   } else if (typeof localStorage !== 'undefined') {
     localStorage.removeItem(key);
   } else {

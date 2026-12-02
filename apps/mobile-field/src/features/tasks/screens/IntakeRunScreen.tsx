@@ -16,7 +16,6 @@ import {
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -24,8 +23,9 @@ import {
   View,
 } from 'react-native';
 import { ApiError } from '@/api/errors';
+import { formatClock } from '@/utils/formatClock';
 import { intakeScanImageUrl, type IntakeLine } from '@/api/intake.api';
-import { FooterBar, Group, GroupRow, GroupTitle, RunHeader } from '@/components/ui';
+import { FooterBar, Group, GroupRow, GroupTitle, KeyboardAwareView, RunHeader } from '@/components/ui';
 import {
   ConditionGroup,
   emptySet,
@@ -473,7 +473,7 @@ export function IntakeRunScreen({ id }: { id: string }) {
       <StatusBar style="dark" />
       <View ref={body} style={{ flex: 1 }}>
         <RunHeader
-          caption={[t`Nhập bò`, task?.scheduledAt.slice(11, 16), sub].filter(Boolean).join(' · ')}
+          caption={[t`Nhập bò`, formatClock(task?.scheduledAt), sub].filter(Boolean).join(' · ')}
           title={task?.title ?? t`Nhập bò`}
           at={1}
           total={1}
@@ -482,12 +482,10 @@ export function IntakeRunScreen({ id }: { id: string }) {
         {progressRow}
 
         {line && d ? (
-          <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          >
+          <KeyboardAwareView style={{ flex: 1 }}>
             <ScrollView
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
               contentContainerStyle={{ paddingHorizontal: u(16), paddingBottom: u(24), gap: u(18) }}
             >
               <View>
@@ -582,7 +580,7 @@ export function IntakeRunScreen({ id }: { id: string }) {
                 </Group>
               </View>
             </ScrollView>
-          </KeyboardAvoidingView>
+          </KeyboardAwareView>
         ) : (
           <ScrollView
             contentContainerStyle={{ paddingHorizontal: u(16), paddingBottom: u(16), gap: u(12) }}

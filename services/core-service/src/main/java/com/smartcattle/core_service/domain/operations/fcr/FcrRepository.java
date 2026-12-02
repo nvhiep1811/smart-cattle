@@ -1,8 +1,9 @@
 package com.smartcattle.core_service.domain.operations.fcr;
 
 import com.smartcattle.core_service.domain.operations.fcr.FeedConfirmationDtos.Confirmation;
+import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
@@ -11,9 +12,22 @@ import java.util.ArrayList;
 import java.util.UUID;
 import static com.smartcattle.core_service.domain.operations.fcr.FcrPolicy.*;
 
-@Repository @RequiredArgsConstructor
+@Repository
 public class FcrRepository {
     private final JdbcTemplate jdbc;
+    /** Business "now": an open feed task is late once its due time (else its start) has passed. */
+    private final OperationsClock clock;
+
+    @Autowired
+    public FcrRepository(JdbcTemplate jdbc,OperationsClock clock) {
+        this.jdbc=jdbc;
+        this.clock=clock;
+    }
+
+    /** For SQL contract tests: the business zone's system clock. */
+    public FcrRepository(JdbcTemplate jdbc) {
+        this(jdbc,new OperationsClock("Asia/Ho_Chi_Minh"));
+    }
 
     public void requireBatch(UUID farm,UUID batch) {
         if(!Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from production_batches where farm_id=? and id=?)",Boolean.class,farm,batch)))
@@ -126,8 +140,69 @@ public class FcrRepository {
                 """,(r,n)->new FeedAmount(r.getBigDecimal(1)),farm,batch,from,to);
         boolean confirmed=Boolean.TRUE.equals(jdbc.queryForObject("""
                 select exists(select 1 from feed_completeness_confirmations where farm_id=? and production_batch_id=?
-                  and period_from=? and period_to=? and invalidated_at is null)
+                  and period_from<=? and period_to>=? and invalidated_at is null)
                 """,Boolean.class,farm,batch,from,to));
+        // Feed work tasks scheduled in [from, to) for this lot drive completeness automatically when present.
+        // A task belongs to the lot by its plan item; once accepted, also by what it produced (a re-handed-out plan
+        // item releases the old task's lot from its spec, but its feed log and trough keep the lot).
+        // poured = the bags reported on the task's first number step (the same step FeedChecks.report reads).
+        var feedTasks=jdbc.query("""
+                select wt.id,wt.scheduled_at,wt.due_at,wt.status,s.review_state,
+                       coalesce(u.display_name,u.username) assignee_name,
+                       exists(
+                         select 1 from daily_feed_logs l
+                         where l.farm_id=wt.farm_id and l.production_batch_id=? and l.status='ACTIVE'
+                           and (l.work_task_id=wt.id or (l.work_task_id is null and s.handed_in_at is not null and l.fed_at=s.handed_in_at))
+                       ) has_active_log,
+                       (select case when jsonb_typeof(sub->'value')='number' then (sub->>'value')::numeric end
+                          from jsonb_array_elements(coalesce(s.submitted,'[]'::jsonb)) sub
+                         where (sub->>'index')::int=(
+                           select min(e.ord)-1 from jsonb_array_elements(coalesce(s.evidence,'[]'::jsonb)) with ordinality e(v,ord)
+                            where e.v->>'kind'='num')
+                         limit 1) poured
+                from work_tasks wt
+                join work_task_specs s on s.farm_id=wt.farm_id and s.work_task_id=wt.id
+                left join farm_memberships fm on fm.farm_id=wt.farm_id and fm.id=wt.assigned_membership_id
+                left join users u on u.id=fm.user_id
+                where wt.farm_id=? and s.task_type='feed'
+                  and wt.scheduled_at>=? and wt.scheduled_at<?
+                  and (
+                    s.production_batch_id=?
+                    or (s.production_batch_id is null and (
+                      exists(select 1 from lot_feed_troughs t
+                             where t.farm_id=wt.farm_id and t.work_task_id=wt.id and t.production_batch_id=?)
+                      or exists(select 1 from daily_feed_logs l
+                             where l.farm_id=wt.farm_id and l.work_task_id=wt.id and l.production_batch_id=?)
+                    ))
+                  )
+                order by wt.scheduled_at,wt.id
+                """,(r,n)->new FeedTaskRow(
+                r.getObject("id",UUID.class),
+                r.getTimestamp("scheduled_at").toLocalDateTime(),
+                r.getTimestamp("due_at")==null?null:r.getTimestamp("due_at").toLocalDateTime(),
+                r.getString("status"),
+                r.getString("review_state"),
+                r.getString("assignee_name"),
+                r.getBoolean("has_active_log"),
+                r.getBigDecimal("poured")),
+                batch,farm,from,to,batch,batch,batch);
+        LocalDateTime now=clock.now();
+        var openTasks=new ArrayList<OpenFeedTask>();
+        for(var t:feedTasks) {
+            if("CANCELLED".equals(t.status()))continue;
+            if("ACCEPTED".equals(t.reviewState())) {
+                // Accepted with nothing poured (or no number) books no feed log by design: the feeding is complete.
+                if(t.hasActiveLog()||t.poured()==null||t.poured().signum()<=0)continue;
+                openTasks.add(new OpenFeedTask(t.id(),t.scheduledAt(),t.assigneeName(),"MISSING_LOG"));
+                continue;
+            }
+            String state;
+            if("SUBMITTED".equals(t.reviewState()))state="SUBMITTED";
+            else if("RETURNED".equals(t.reviewState()))state="RETURNED";
+            else if((t.dueAt()!=null?t.dueAt():t.scheduledAt()).isBefore(now))state="LATE";
+            else state="OPEN";
+            openTasks.add(new OpenFeedTask(t.id(),t.scheduledAt(),t.assigneeName(),state));
+        }
         // Approved current/history bounds own planned occurrences, including prior source dates.
         // Only schedules without a time rule may fall back to the legacy source clock/bounds.
         boolean missingOccurrence=Boolean.TRUE.equals(jdbc.queryForObject("""
@@ -159,12 +234,15 @@ public class FcrRepository {
                     and not exists(select 1 from daily_feed_logs l where l.farm_id=s.farm_id and l.schedule_id=s.id
                       and l.occurrence_at=expected.occurrence_at and l.status='ACTIVE' and l.fed_at>=? and l.fed_at<?))
                 """,Boolean.class,from,to,farm,batch,from,to,from,to));
-        return new Evidence(confirmed,known.getFirst(),changed,!missingOccurrence,weights,feed);
+        return new Evidence(confirmed,known.getFirst(),changed,!missingOccurrence,weights,feed,!feedTasks.isEmpty(),openTasks);
     }
 
     private static boolean within(LocalDateTime at,LocalDateTime start,LocalDateTime end) {
         return at!=null&&!at.isBefore(start)&&at.isBefore(end);
     }
+
+    private record FeedTaskRow(UUID id,LocalDateTime scheduledAt,LocalDateTime dueAt,String status,
+                               String reviewState,String assigneeName,boolean hasActiveLog,BigDecimal poured) {}
 
     private record Span(UUID cattleId,int intervals,LocalDateTime leftAt,LocalDateTime inAt,String status,boolean deleted,
                         LocalDateTime soldAt,BigDecimal saleKg,LocalDateTime exitedAt,BigDecimal inKg,BigDecimal endKg,

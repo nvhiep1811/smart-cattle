@@ -114,7 +114,7 @@ class FeedingCareIntegrationTest {
         var b=log(s[0],f,null);String key="same";
         var first=call(as(post("/daily-feed-logs"),a).header("Idempotency-Key",key),b,201);
         assertThat(call(as(post("/daily-feed-logs"),a).header("Idempotency-Key",key),b,201)).isEqualTo(first);
-        patch(a,"/feed-types/"+f,Map.of("referencePrice",99),200);
+        patch(a,"/feed-types/"+f,Map.of("referencePrice",99,"confirmPriceJump",true),200);
         var saved=call(as(get("/daily-feed-logs/"+first.path("id").asText()),w),null,200);
         assertThat(saved.path("unitPrice").decimalValue()).isEqualByComparingTo("25");
         assertThat(saved.path("quantity").decimalValue()).isEqualByComparingTo("2");

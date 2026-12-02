@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.auth.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.common.phone.PhoneNumbers;
 import com.smartcattle.core_service.domain.auth.dto.*;
 import com.smartcattle.core_service.domain.auth.entity.RefreshToken;
 import com.smartcattle.core_service.domain.auth.entity.User;
@@ -80,8 +81,20 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
         return new AuthenticatedIdentity(locked.getId(), locked.getTokenVersion(), locked.getAuthenticationGeneration());
     }
 
+    /**
+     * What a login was typed as, read the way accounts are stored: a field worker's login is their phone in national
+     * form (0912345678), so "+84 912 345 678" or "0912.345.678" reads as it — unless an account is named exactly as
+     * typed. The throttle counts the read form, so writing one number differently does not get more tries.
+     */
+    private String loginIdentifier(String typed) {
+        return PhoneNumbers.vnMobile(typed)
+                .filter(national -> !national.equals(typed))
+                .filter(national -> userRepository.findByUsernameOrEmail(typed, typed.toLowerCase(Locale.ROOT)).isEmpty())
+                .orElse(typed);
+    }
+
     private User verifyPassword(PasswordLoginRequest request) {
-        String identifier = request.getUsernameOrEmail().trim();
+        String identifier = loginIdentifier(request.getUsernameOrEmail().trim());
         passwordLoginThrottle.checkAllowed(identifier);
         User user = userRepository.findByUsernameOrEmail(identifier, identifier.toLowerCase(Locale.ROOT))
                 .orElse(null);
@@ -250,6 +263,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
     @Transactional
     public void changePassword(User user, ChangePasswordRequest request) {
         passwordLoginThrottle.checkAllowedForAccount(user.getId());
+        passwordService.validateNewPassword(request.getNewPassword());
         User currentUser = lockUserForUpdate(user.getId());
         passwordLoginThrottle.checkAllowedForAccount(currentUser.getId());
         if (!passwordService.matches(request.getOldPassword(), currentUser.getPassword())) {
@@ -273,7 +287,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
     public ForgotPasswordResponse forgotPassword(ForgotPasswordRequest request) {
         // Fail uniformly when delivery is not configured; never expose a reset secret in HTTP.
         if (!resetDelivery.available()) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
-        String identifier = request.getEmailOrUsername().trim();
+        String identifier = loginIdentifier(request.getEmailOrUsername().trim());
         User user = userRepository.findByUsernameOrEmail(identifier, identifier.toLowerCase(Locale.ROOT))
                 .orElse(null);
         if (user != null) user = lockUserForUpdate(user.getId());

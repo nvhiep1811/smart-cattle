@@ -191,16 +191,23 @@ class PlatformDirectoryIntegrationTest {
         assertThat(after.path("totalFarms").asLong() - before.path("totalFarms").asLong()).isEqualTo(1);
         assertThat(after.path("newFarms").asLong() - before.path("newFarms").asLong()).isEqualTo(1);
         assertThat(after.path("totalAccounts").asLong() - before.path("totalAccounts").asLong()).isEqualTo(1);
+        assertThat(after.path("customerAccounts").asLong() - before.path("customerAccounts").asLong()).isEqualTo(1);
+        assertThat(after.path("customerOwnerAccounts").asLong()
+                + after.path("customerWorkerAccounts").asLong()
+                + after.path("unassignedAccounts").asLong()).isEqualTo(after.path("customerAccounts").asLong());
         assertThat(after.path("ownerAccounts").asLong() - before.path("ownerAccounts").asLong()).isEqualTo(1);
         assertThat(after.path("payingFarms").asLong() - before.path("payingFarms").asLong()).isEqualTo(1);
         assertThat(after.path("freeFarms").asLong()).isEqualTo(before.path("freeFarms").asLong());
         assertThat(after.path("mrrVnd").asLong() - before.path("mrrVnd").asLong()).isEqualTo(300000);
         assertThat(after.path("revenueVnd").asLong() - before.path("revenueVnd").asLong()).isEqualTo(900000);
+        assertThat(after.path("ytdPaidCount").asLong() - before.path("ytdPaidCount").asLong()).isGreaterThanOrEqualTo(1);
         assertThat(after.path("revenueByMonth").size()).isEqualTo(2);
         JsonNode current = after.path("revenueByMonth").get(1);
         assertThat(current.path("month").asText()).isEqualTo(month.toString());
         assertThat(current.path("amountVnd").asLong() - before.path("revenueByMonth").get(1).path("amountVnd").asLong())
                 .isEqualTo(900000);
+        assertThat(current.path("paidCount").asLong() - before.path("revenueByMonth").get(1).path("paidCount").asLong())
+                .isEqualTo(1);
         boolean listed = false;
         for (JsonNode plan : after.path("farmsByPlan")) {
             if (plan.path("planName").asText().equals("Gói thư mục") && plan.path("paid").asBoolean()) listed = true;

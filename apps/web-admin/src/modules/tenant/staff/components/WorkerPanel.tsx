@@ -71,27 +71,41 @@ const Fact: React.FC<{
   sub?: React.ReactNode;
   tone?: string;
   href?: string;
-}> = ({ icon: Icon, color, label, value, sub, tone = 'text-ink', href }) => {
+  onClick?: () => void;
+}> = ({ icon: Icon, color, label, value, sub, tone = 'text-ink', href, onClick }) => {
   const body = (
     <>
       <ActionIcon color={color}>
         <Icon className="h-4 w-4" />
       </ActionIcon>
-      <span className="flex min-w-0 flex-1 flex-col">
+      <span className="flex min-w-0 flex-1 flex-col text-left">
         <span className="text-[13px] text-ink-muted">{label}</span>
         <span className={`truncate text-[15px] font-semibold ${tone}`}>{value}</span>
         {sub && <span className="truncate text-[12.5px] text-ink-muted">{sub}</span>}
       </span>
     </>
   );
-  return href ? (
-    <a href={href} className={`${actionRowClass} justify-start! gap-3 py-2.5`}>
-      {body}
-      <ChevronRight className="h-4 w-4 shrink-0 text-ink-placeholder" aria-hidden />
-    </a>
-  ) : (
-    <div className="flex min-h-[50px] items-center gap-3 px-4 py-2.5">{body}</div>
-  );
+  if (href) {
+    return (
+      <a href={href} className={`${actionRowClass} justify-start! gap-3 py-2.5`}>
+        {body}
+        <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted/70" aria-hidden />
+      </a>
+    );
+  }
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className={`${actionRowClass} w-full cursor-pointer justify-start! gap-3 py-2.5`}
+      >
+        {body}
+        <ChevronRight className="h-4 w-4 shrink-0 text-ink-placeholder" aria-hidden />
+      </button>
+    );
+  }
+  return <div className="flex min-h-[50px] items-center gap-3 px-4 py-2.5">{body}</div>;
 };
 
 /**
@@ -288,15 +302,20 @@ export const WorkerPanel: React.FC<{
             <Fact
               icon={sync != null && sync >= STALE_SYNC_DAYS ? RefreshCwOff : RefreshCw}
               color={sync != null && sync >= STALE_SYNC_DAYS ? '#c2410c' : '#0891b2'}
-              label={t`App hiện trường`}
+              label={t`Cập nhật máy`}
               value={
                 w.lastSyncAt
                   ? sync != null && sync >= STALE_SYNC_DAYS
-                    ? t`Không đồng bộ ${sync} ngày`
-                    : t`Đồng bộ ${formatInboxTime(w.lastSyncAt)}`
-                  : t`Chưa đồng bộ lần nào`
+                    ? t`Chưa cập nhật ${sync} ngày`
+                    : t`Cập nhật ${formatInboxTime(w.lastSyncAt)}`
+                  : t`Chưa cập nhật lần nào`
               }
-              sub={devices ? t`${devices} điện thoại đang đăng nhập` : undefined}
+              sub={
+                devices
+                  ? t`${devices} điện thoại đang kết nối · Xem lịch sử`
+                  : t`Bấm để xem lịch sử cập nhật`
+              }
+              onClick={() => onAction('syncHistory')}
             />
           )}
 

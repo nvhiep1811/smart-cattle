@@ -275,6 +275,8 @@ app:
       legacy-review: ${SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW:none}
     email-reminders:
       scan-delay: ${EMAIL_SUBSCRIPTION_REMINDER_SCAN_DELAY:PT30M}
+    renewal:
+      window-days: ${SUBSCRIPTION_RENEWAL_WINDOW_DAYS:7}
     changes:
       scan-delay: ${SUBSCRIPTION_CHANGES_SCAN_DELAY:PT1M}
 

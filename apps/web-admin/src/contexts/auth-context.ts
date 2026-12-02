@@ -14,6 +14,8 @@ export interface AuthContextType extends AuthState {
   /** Confirms the registration email and signs the new owner in. */
   confirmEmail: (token: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Clears local auth state after server-side password change revocation without calling /auth/logout or wiping drafts. */
+  completePasswordChange: () => Promise<void>;
   /** Re-reads the signed-in user, e.g. after creating a farm adds a membership. */
   reloadUser: () => Promise<void>;
 }

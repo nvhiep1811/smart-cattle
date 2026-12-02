@@ -1,7 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useSession } from '@/features/auth';
-import { keepQueriesOffline, noteAnswer, outbox, queryStore, watchConnectivity } from '@/sync';
+import {
+  keepQueriesOffline,
+  localStore,
+  noteAnswer,
+  outbox,
+  queryStore,
+  syncEngine,
+  watchConnectivity,
+} from '@/sync';
 
 /**
  * What the phone keeps for working with no signal, tied to who is signed in and in which farm: their screens' last
@@ -17,19 +25,27 @@ export function OfflineData() {
   const signedOut = state.status === 'signedOut';
   const clearingRef = useRef<Promise<void>>(Promise.resolve());
   const wasSignedOutRef = useRef(false);
+  const lastOwnerRef = useRef<string | null>(null);
 
   useEffect(() => watchConnectivity(), []);
 
   useEffect(() => {
     if (!signedOut) return;
     wasSignedOutRef.current = true;
+    const prevOwner = lastOwnerRef.current;
+    lastOwnerRef.current = null;
     client.clear();
-    clearingRef.current = queryStore.clear().catch(() => undefined);
+    clearingRef.current = Promise.all([
+      queryStore.clear().catch(() => undefined),
+      localStore.clear().catch(() => undefined),
+      prevOwner ? syncEngine.clearSyncState(prevOwner).catch(() => undefined) : Promise.resolve(),
+    ]).then(() => undefined);
   }, [client, signedOut]);
 
   useEffect(() => {
     outbox.setOwner(owner);
     if (!owner) return;
+    lastOwnerRef.current = owner;
     // Reaching signedIn from signedOut means a live login() just succeeded: never leave queries paused as offline.
     if (wasSignedOutRef.current) {
       wasSignedOutRef.current = false;

@@ -250,7 +250,8 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
                 new FarmWorkerAuditRepository(jdbc), invitationService(), new SubscriptionWorkerCapacity(usage, features, mock(FarmSubscriptionAccess.class)),
                 profiles, handover, mock(com.smartcattle.core_service.domain.farm.spi.WorkerLotHandover.class), sessions, clock, entities,
                 mock(FarmSubscriptionAccess.class),
-                mock(com.smartcattle.core_service.domain.auth.api.AuthWorkerPasswordResets.class));
+                mock(com.smartcattle.core_service.domain.auth.api.AuthWorkerPasswordResets.class),
+                mock(com.smartcattle.core_service.domain.farm.api.WorkerSyncHistoryAccess.class));
     }
 
     private FarmWorkerInvitationService invitationService() {

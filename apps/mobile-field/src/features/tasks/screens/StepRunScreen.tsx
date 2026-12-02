@@ -1,18 +1,25 @@
 import { StatusBar } from 'expo-status-bar';
-import { Check, MapPin } from 'lucide-react-native';
+import { Check, ChevronLeft, MapPin } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { FooterBar, RunHeader, SwipeSteps } from '@/components/ui';
+import {
+  FooterBar,
+  KEYBOARD_DONE_ID,
+  KeyboardAwareScrollView,
+  KeyboardAwareView,
+  RunHeader,
+  SwipeSteps,
+} from '@/components/ui';
+import { useAndroidBack } from '@/hooks/useAndroidBack';
 import { colors } from '@/theme/colors';
+import { formatClock } from '@/utils/formatClock';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { EvidenceCamera } from '../components/EvidenceCamera';
 import { CardHead } from '../components/CowCardHead';
@@ -72,6 +79,11 @@ export function StepRunScreen({ id }: { id: string }) {
       handIn,
     });
 
+  useAndroidBack(() => {
+    leaveOrBack();
+    return true;
+  }, Boolean(task && spec) && at > 0);
+
   if (!task || !spec) {
     return (
       <View
@@ -101,7 +113,7 @@ export function StepRunScreen({ id }: { id: string }) {
   const sending = steps.some((s) => shots(s.index).some((p) => p.state === 'sending'));
   const returned = state === 'RETURNED';
 
-  const isStepDone = (idx: number, requireSentPhotos = false): boolean => {
+  const isStepDone = (idx: number, requireReadyPhotos = false): boolean => {
     const s = steps[idx];
     if (!s || s.optional) return true;
     if (s.input === 'photo') {
@@ -109,7 +121,9 @@ export function StepRunScreen({ id }: { id: string }) {
       if (choice && validDraftValue(choice.kind, merged[choice.index]) === null) return false;
       return (
         sentCount(s.index) > 0 ||
-        shots(s.index).some((p) => (requireSentPhotos ? p.state === 'sent' : p.state !== 'failed'))
+        shots(s.index).some((p) =>
+          requireReadyPhotos ? p.state === 'sent' || p.state === 'queued' : p.state !== 'failed',
+        )
       );
     }
     return validDraftValue(s.kind, merged[s.index]) !== null;
@@ -155,13 +169,10 @@ export function StepRunScreen({ id }: { id: string }) {
   const checked = current ? merged[current.index] === true : false;
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ flex: 1, backgroundColor: colors.ground }}
-    >
+    <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <RunHeader
-        caption={[name, task.scheduledAt.slice(11, 16), place, heads].filter(Boolean).join(' · ')}
+        caption={[name, formatClock(task.scheduledAt), place, heads].filter(Boolean).join(' · ')}
         title={current?.label ?? name}
         at={at + 1}
         total={Math.max(steps.length, 1)}
@@ -179,10 +190,9 @@ export function StepRunScreen({ id }: { id: string }) {
         onPrev={() => goTo(at - 1)}
         onNext={() => goTo(at + 1)}
       >
-        <ScrollView
+        <KeyboardAwareScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ gap: u(16), paddingHorizontal: u(16), paddingBottom: u(16) }}
-          keyboardShouldPersistTaps="handled"
         >
           {/* Sent back: the owner's words lead the redo, where the worker starts again. */}
           {returned && !readOnly && at === 0 ? (
@@ -220,6 +230,7 @@ export function StepRunScreen({ id }: { id: string }) {
                   if (shot) setViewing({ step: current.index, photo: shot });
                   else if (file) setHeld({ step: current.index, file });
                 }}
+                onRetry={(uri) => void retry(current.index, uri)}
                 onShoot={() => setShooting(current.index)}
               />
               {choiceOf.has(current.index) ? (
@@ -274,6 +285,12 @@ export function StepRunScreen({ id }: { id: string }) {
               keyboardType={
                 current.input === 'number' || current.input === 'bags' ? 'decimal-pad' : 'default'
               }
+              returnKeyType={current.input === 'text' ? 'default' : 'done'}
+              inputAccessoryViewID={
+                Platform.OS === 'ios' && (current.input === 'number' || current.input === 'bags')
+                  ? KEYBOARD_DONE_ID
+                  : undefined
+              }
               placeholder={
                 current.input === 'tags'
                   ? 'Nhập thẻ tai, cách nhau dấu phẩy'
@@ -297,10 +314,37 @@ export function StepRunScreen({ id }: { id: string }) {
               }}
             />
           )}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       </SwipeSteps>
 
       <FooterBar
+        leading={
+          at > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Bước trước"
+              onPress={() => goTo(at - 1)}
+              style={{
+                height: Math.max(52, u(52)),
+                paddingHorizontal: u(14),
+                borderRadius: u(14),
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: u(4),
+                backgroundColor: colors.fill,
+              }}
+            >
+              <ChevronLeft size={u(18)} strokeWidth={2.2} color={colors.ink} />
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[iosText(u, 'subheadline', '600'), { color: colors.ink }]}
+              >
+                Trước
+              </Text>
+            </Pressable>
+          ) : undefined
+        }
         label={
           readOnly ? (last ? 'Đóng' : 'Tiếp') : !last ? 'Tiếp' : sending ? 'Đang gửi ảnh…' : 'Nộp'
         }
@@ -357,7 +401,7 @@ export function StepRunScreen({ id }: { id: string }) {
         }}
         onClose={() => setShooting(null)}
       />
-    </KeyboardAvoidingView>
+    </KeyboardAwareView>
   );
 }
 

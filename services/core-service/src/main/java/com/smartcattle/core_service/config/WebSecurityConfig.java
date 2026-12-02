@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.ApiResponse;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.config.properties.AuthCookieProperties;
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -78,6 +79,7 @@ public class WebSecurityConfig {
                             objectMapper.writeValue(response.getOutputStream(), ApiResponse.error(ErrorCode.FORBIDDEN));
                         }))
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers(HttpMethod.GET, "/service-plans", "/provinces").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/actuator/health",

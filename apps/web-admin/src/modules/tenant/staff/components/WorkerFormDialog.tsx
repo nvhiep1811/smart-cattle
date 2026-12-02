@@ -30,6 +30,7 @@ import type {
   WorkerProfileInput,
 } from '@/api/tenant/workers';
 import { useBarnOverview } from '@/hooks/queries/tenant/useBarns';
+import { vnMobile, vnPhone } from '@/utils/phone';
 import {
   useCreateWorker,
   useIssueActivationCode,
@@ -58,12 +59,17 @@ type Form = {
 
 type Errors = Partial<Record<keyof Form | 'form', string>>;
 
-const PHONE = /^\+?\d{9,15}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const digits = (phone: string) => phone.replace(/[\s.()-]/g, '');
+/** Youngest a field worker may be on their first day (Bộ luật Lao động 2019), as the server checks. */
+const MIN_WORKING_AGE = 15;
+
+/** The date `years` before an ISO date (yyyy-mm-dd), for the working-age check. */
+const yearsBefore = (iso: string, years: number) =>
+  `${String(Number(iso.slice(0, 4)) - years).padStart(4, '0')}${iso.slice(4)}`;
 
 const formOf = (w: Worker | null): Form => ({
-  name: w ? (w.displayName ?? '') : '',
+  // Editing: the farm's own name for the worker (the account's name is the worker's to change).
+  name: w ? w.farmDisplayName || w.displayName || '' : '',
   phone: w?.phone ?? '',
   email: w?.email ?? '',
   gender: w?.gender ?? null,
@@ -80,20 +86,84 @@ const formOf = (w: Worker | null): Form => ({
 const validate = (f: Form, creating: boolean): Errors => {
   const e: Errors = {};
   if (!f.name.trim()) e.name = t`Nhập họ và tên`;
-  if (!PHONE.test(digits(f.phone))) e.phone = t`Số điện thoại 9–15 chữ số`;
+  if (!vnMobile(f.phone)) e.phone = t`Số di động 10 số, đầu 03, 05, 07, 08 hoặc 09`;
   if (creating && f.email.trim() && !EMAIL.test(f.email.trim())) e.email = t`Email chưa đúng`;
-  if (f.birthDate && f.birthDate >= todayIso()) e.birthDate = t`Ngày sinh phải trước hôm nay`;
+  if (f.birthDate) {
+    // At least 15 on the first day of work (else today), born after 1900 — as the server checks.
+    const on = f.startDate || todayIso();
+    if (f.birthDate < '1900-01-01') e.birthDate = t`Ngày sinh chưa đúng`;
+    else if (f.birthDate > yearsBefore(on, MIN_WORKING_AGE))
+      e.birthDate = t`Phải đủ 15 tuổi khi vào làm`;
+  }
   if (!f.startDate) e.startDate = t`Chọn ngày vào làm`;
   if (f.employmentType !== 'PERMANENT' && !f.endDate) e.endDate = t`Chọn ngày kết thúc`;
   if (f.endDate && f.startDate && f.endDate < f.startDate) e.endDate = t`Sau ngày vào làm`;
-  if (f.emergencyPhone.trim() && !PHONE.test(digits(f.emergencyPhone)))
-    e.emergencyPhone = t`Số điện thoại 9–15 chữ số`;
+  if (f.emergencyPhone.trim() && !vnPhone(f.emergencyPhone))
+    e.emergencyPhone = t`Số di động 10 số hoặc máy bàn 11 số`;
+  // A relative is someone to call: a phone without a name, or a name without a phone, is half a contact.
+  if (f.emergencyPhone.trim() && !f.emergencyName.trim())
+    e.emergencyName = t`Nhập họ và tên người thân`;
+  if (f.emergencyName.trim() && !f.emergencyPhone.trim())
+    e.emergencyPhone = t`Nhập số điện thoại người thân`;
   return e;
 };
 
-const profileOf = (f: Form): WorkerProfileInput => ({
-  displayName: f.name.trim(),
-  phone: digits(f.phone),
+/** The fields in the order the form shows them: the summary lists what is left to fix in this order. */
+const FIELD_ORDER: (keyof Form)[] = [
+  'name',
+  'phone',
+  'email',
+  'birthDate',
+  'employmentType',
+  'startDate',
+  'endDate',
+  'barnIds',
+  'emergencyName',
+  'emergencyPhone',
+];
+
+/** Where each field's input is, to focus it from the summary. */
+const FIELD_ID: Partial<Record<keyof Form, string>> = {
+  name: 'wf-name',
+  phone: 'wf-phone',
+  email: 'wf-email',
+  birthDate: 'wf-birth',
+  startDate: 'wf-start',
+  endDate: 'wf-end',
+  barnIds: 'wf-barns',
+  emergencyName: 'wf-em-name',
+  emergencyPhone: 'wf-em-phone',
+};
+
+const fieldLabel = (key: keyof Form) =>
+  ({
+    name: t`Họ và tên`,
+    phone: t`Số điện thoại`,
+    email: 'Email',
+    gender: t`Giới tính`,
+    birthDate: t`Ngày sinh`,
+    employmentType: t`Hình thức`,
+    startDate: t`Ngày vào làm`,
+    endDate: t`Ngày kết thúc`,
+    barnIds: t`Chuồng phụ trách`,
+    emergencyName: t`Tên người thân`,
+    emergencyRelation: t`Quan hệ`,
+    emergencyPhone: t`Số người thân`,
+  })[key];
+
+/** Fields with an error, in form order. */
+const invalidFields = (errors: Errors) => FIELD_ORDER.filter((k) => !!errors[k]);
+
+const focusField = (key: keyof Form) => {
+  const el = document.getElementById(FIELD_ID[key] ?? '');
+  if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  (el as HTMLElement).focus({ preventScroll: true });
+};
+
+/** The profile keys of the PATCH (the account's name is not one of them: see farmDisplayName). */
+const profileOf = (f: Form): Omit<WorkerProfileInput, 'displayName'> => ({
+  phone: vnMobile(f.phone) ?? f.phone.trim(),
   gender: f.gender ?? undefined,
   birthDate: f.birthDate || undefined,
   employmentType: f.employmentType,
@@ -102,8 +172,65 @@ const profileOf = (f: Form): WorkerProfileInput => ({
   barnIds: f.barnIds,
   emergencyName: f.emergencyName.trim() || undefined,
   emergencyRelation: f.emergencyRelation.trim() || undefined,
-  emergencyPhone: f.emergencyPhone.trim() ? digits(f.emergencyPhone) : undefined,
+  emergencyPhone: f.emergencyPhone.trim()
+    ? (vnPhone(f.emergencyPhone) ?? f.emergencyPhone.trim())
+    : undefined,
 });
+
+/** A server field name ("phone", "profile.birthDate") to the form's field. */
+const SERVER_FIELD: Record<string, keyof Form> = {
+  displayName: 'name',
+  farmDisplayName: 'name',
+  phone: 'phone',
+  email: 'email',
+  birthDate: 'birthDate',
+  employmentType: 'employmentType',
+  startDate: 'startDate',
+  endDate: 'endDate',
+  barnIds: 'barnIds',
+  emergencyName: 'emergencyName',
+  emergencyRelation: 'emergencyRelation',
+  emergencyPhone: 'emergencyPhone',
+};
+
+/** What the server said about one field, in the form's words. */
+const serverFieldMessage = (key: keyof Form): string =>
+  key === 'birthDate'
+    ? t`Phải đủ 15 tuổi khi vào làm`
+    : key === 'phone'
+      ? t`Số di động 10 số, đầu 03, 05, 07, 08 hoặc 09`
+      : key === 'emergencyPhone'
+        ? t`Số di động 10 số hoặc máy bàn 11 số`
+        : key === 'emergencyName'
+          ? t`Nhập họ và tên người thân`
+          : key === 'endDate'
+            ? t`Sau ngày vào làm`
+            : key === 'barnIds'
+              ? t`Có chuồng không còn trong trại, chọn lại`
+              : t`Giá trị chưa đúng`;
+
+/** A 400 points at its fields: Bean Validation names them in data, the service in its message. */
+const badRequestErrors = (error: ApiError): Errors => {
+  const out: Errors = {};
+  const data = error.data;
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    for (const raw of Object.keys(data as Record<string, unknown>)) {
+      const key = SERVER_FIELD[raw.split('.').at(-1) ?? raw];
+      if (key) out[key] = serverFieldMessage(key);
+    }
+  }
+  const said = error.serverMessage ?? '';
+  // The service names the field in its message ("Invalid emergencyPhone number", "emergencyName is required…").
+  if (/emergencyName/i.test(said)) out.emergencyName = serverFieldMessage('emergencyName');
+  else if (/emergencyPhone/i.test(said)) out.emergencyPhone = serverFieldMessage('emergencyPhone');
+  else if (/phone/i.test(said) && !out.phone) out.phone = serverFieldMessage('phone');
+  if (/endDate/i.test(said)) out.endDate = serverFieldMessage('endDate');
+  if (/barn/i.test(said)) out.barnIds = serverFieldMessage('barnIds');
+  if (/birth/i.test(said)) out.birthDate = serverFieldMessage('birthDate');
+  if (Object.keys(out).length === 0)
+    out.form = t`Máy chủ chưa nhận thông tin này. Kiểm tra lại rồi lưu lại.`;
+  return out;
+};
 
 const serverErrors = (error: unknown): Errors => {
   if (!(error instanceof ApiError)) return { form: t`Không kết nối được máy chủ. Thử lại sau.` };
@@ -114,7 +241,7 @@ const serverErrors = (error: unknown): Errors => {
     return { form: t`Gói hiện tại đã dùng hết chỗ nhân viên.` };
   if (error.status === 409) return { phone: t`Số này đã dùng cho nhân viên khác` };
   if (error.status === 429) return { form: t`Thao tác quá nhanh. Đợi một phút rồi thử lại.` };
-  if (error.status === 400) return { form: t`Thông tin chưa hợp lệ. Kiểm tra lại các ô.` };
+  if (error.status === 400) return badRequestErrors(error);
   return { form: t`Không lưu được. Thử lại sau.` };
 };
 
@@ -378,15 +505,21 @@ export const WorkerFormDialog: React.FC<{
     const found = validate(form, !editing);
     if (Object.keys(found).length > 0) {
       setErrors(found);
+      const first = invalidFields(found)[0];
+      if (first) focusField(first);
       return;
     }
     try {
       if (editing) {
-        // The farm alias stays as it is; the version guards against overwriting someone else's edit.
+        // "Họ và tên" here is the farm's own name for the worker (the account's name is theirs to change): kept as
+        // no alias while it equals the account name. The version guards against overwriting someone else's edit.
+        const name = form.name.trim();
+        const alias =
+          !worker.farmDisplayName && name === (worker.displayName ?? '').trim() ? null : name;
         const saved = await update.mutateAsync({
           id: worker.id,
           body: {
-            farmDisplayName: worker.farmDisplayName ?? null,
+            farmDisplayName: alias,
             expectedVersion: worker.version,
             ...profileOf(form),
           },
@@ -395,6 +528,7 @@ export const WorkerFormDialog: React.FC<{
         (e.target as HTMLElement).closest('dialog')?.close();
       } else {
         const made = await create.mutateAsync({
+          displayName: form.name.trim(),
           ...profileOf(form),
           email: form.email.trim() || undefined,
           activation: 'CODE',
@@ -404,9 +538,16 @@ export const WorkerFormDialog: React.FC<{
         onSaved?.(made);
       }
     } catch (err) {
-      setErrors(serverErrors(err));
+      const found = serverErrors(err);
+      setErrors(found);
+      const first = invalidFields(found)[0];
+      if (first) focusField(first);
     }
   };
+
+  // What is left to fix, in the form's order; each name jumps to its field.
+  const remaining = invalidFields(errors);
+  const remainingCount = remaining.length;
 
   const choose = async (next: 'CODE' | 'EMAIL') => {
     if (!created) return;
@@ -513,10 +654,31 @@ export const WorkerFormDialog: React.FC<{
       onSubmit={(e) => void submit(e)}
       footer={
         <>
-          {errors.form && (
-            <p role="alert" className="m-0 text-sm font-semibold text-danger">
-              {errors.form}
+          {remaining.length > 0 ? (
+            <p
+              role="alert"
+              className="m-0 flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm font-semibold text-danger"
+            >
+              <span>{t`Còn ${remainingCount} chỗ cần sửa:`}</span>
+              {remaining.map((k, i) => (
+                <React.Fragment key={k}>
+                  {i > 0 && <span aria-hidden>·</span>}
+                  <button
+                    type="button"
+                    onClick={() => focusField(k)}
+                    className="cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-danger underline decoration-danger/40 underline-offset-2 hover:decoration-danger focus-visible:outline-2 focus-visible:outline-focus"
+                  >
+                    {fieldLabel(k)}
+                  </button>
+                </React.Fragment>
+              ))}
             </p>
+          ) : (
+            errors.form && (
+              <p role="alert" className="m-0 text-sm font-semibold text-danger">
+                {errors.form}
+              </p>
+            )
           )}
           <span className="flex-1" />
           <Button type="button" onClick={closeDialog} variant="secondary" size="compact">
@@ -590,7 +752,8 @@ export const WorkerFormDialog: React.FC<{
                 icon={Cake}
                 type="date"
                 value={form.birthDate}
-                max={todayIso()}
+                min="1900-01-01"
+                max={yearsBefore(form.startDate || todayIso(), MIN_WORKING_AGE)}
                 invalid={!!errors.birthDate}
                 onChange={(e) => set('birthDate', e.target.value)}
               />
@@ -644,14 +807,16 @@ export const WorkerFormDialog: React.FC<{
               </Field>
             )}
           </div>
-          <Field label={t`Chuồng phụ trách`}>
+          <Field label={t`Chuồng phụ trách`} error={errors.barnIds}>
             {barnList.length === 0 ? (
               <span className="text-sm text-ink-muted">
                 {barns.isLoading ? t`Đang tải chuồng…` : t`Trang trại chưa có chuồng.`}
               </span>
             ) : (
               <div
-                className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4"
+                id="wf-barns"
+                tabIndex={-1}
+                className="grid grid-cols-2 gap-2 rounded-xl sm:grid-cols-3 xl:grid-cols-4 focus-visible:outline-2 focus-visible:outline-focus"
                 role="group"
                 aria-label={t`Chuồng phụ trách`}
               >
@@ -717,13 +882,15 @@ export const WorkerFormDialog: React.FC<{
               </div>
             )}
           </Field>
-          <Field label={t`Người thân`} error={errors.emergencyPhone}>
+          <Field label={t`Người thân`} error={errors.emergencyName ?? errors.emergencyPhone}>
             <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_120px_minmax(0,1fr)]">
               <IconInput
+                id="wf-em-name"
                 icon={HeartHandshake}
                 aria-label={t`Tên người thân`}
                 value={form.emergencyName}
                 maxLength={150}
+                invalid={!!errors.emergencyName}
                 onChange={(e) => set('emergencyName', e.target.value)}
                 placeholder={t`Nhập họ và tên`}
               />
@@ -735,6 +902,7 @@ export const WorkerFormDialog: React.FC<{
                 placeholder={t`Nhập quan hệ`}
               />
               <IconInput
+                id="wf-em-phone"
                 icon={Phone}
                 aria-label={t`Số điện thoại người thân`}
                 inputMode="tel"

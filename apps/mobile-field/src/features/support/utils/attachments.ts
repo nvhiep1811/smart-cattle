@@ -1,7 +1,8 @@
 import * as Crypto from 'expo-crypto';
 import { ApiError } from '@/api/errors';
-import { preparePhoto } from '@/features/scan';
 import { createDraft, createUpload, getAttachment, putContent } from '@/api/support.api';
+import { compressPhoto } from '@/utils/compressPhoto';
+import { EVIDENCE_PHOTO_PRESET } from '@/utils/photoCompression';
 
 /** A photo picked on the create form, then uploaded and scanned by the server. */
 export type PendingPhoto = {
@@ -45,7 +46,7 @@ export class TicketPhotoUploader {
 
   async upload(photo: { uri: string; width: number; height: number }): Promise<string> {
     const draftId = await this.draftId();
-    const jpeg = await preparePhoto(photo);
+    const jpeg = await compressPhoto(photo, EVIDENCE_PHOTO_PRESET);
     const bytes = await (await fetch(jpeg.uri)).arrayBuffer();
     const meta = await createUpload(
       this.farmId,

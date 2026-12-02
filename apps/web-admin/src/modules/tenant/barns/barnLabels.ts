@@ -160,6 +160,7 @@ export interface PlanCow {
   tone: Tone;
   color: [string, string];
   tip: string;
+  awaiting?: boolean;
 }
 
 export interface BarnLot {
@@ -217,10 +218,12 @@ export const barnHerd = (
       [...g.cattle]
         .sort((a, b) => a.code.localeCompare(b.code))
         .map((cow) => {
-          const tone = toneOf(flagged.get(cow.id));
+          const flag = flagged.get(cow.id);
+          const tone = toneOf(flag);
           return {
             tone,
             color: g.lot.color,
+            awaiting: flag?.awaiting ?? false,
             tip: `${cow.code} · ${g.lot.name}${tone === 'severe' ? t` · bệnh nặng` : tone === 'moderate' ? t` · cần theo dõi` : ''}`,
           };
         }),
@@ -275,6 +278,7 @@ export interface SheetCow {
   cow: SlotCattle;
   lot: LotInfo;
   tone: Tone;
+  awaiting: boolean;
 }
 
 const SHEET_RANK: Record<Tone, number> = { severe: 0, moderate: 1, ok: 2 };
@@ -287,12 +291,19 @@ export const sheetCows = (
 ): SheetCow[] => {
   const flagged = new Map(summary.attention.map((a) => [a.cattleId, a]));
   return barn.cattle
-    .map((cow) => ({
-      cow,
-      lot: lotOfCow(cow.id),
-      tone: cowTone(flagged.get(cow.id), cow.healthIndex.score),
-    }))
+    .map((cow) => {
+      const flag = flagged.get(cow.id);
+      return {
+        cow,
+        lot: lotOfCow(cow.id),
+        tone: cowTone(flag, cow.healthIndex.score),
+        awaiting: flag?.awaiting ?? false,
+      };
+    })
     .sort(
-      (a, b) => SHEET_RANK[a.tone] - SHEET_RANK[b.tone] || a.cow.code.localeCompare(b.cow.code),
+      (a, b) =>
+        Number(b.awaiting) - Number(a.awaiting) ||
+        SHEET_RANK[a.tone] - SHEET_RANK[b.tone] ||
+        a.cow.code.localeCompare(b.cow.code),
     );
 };

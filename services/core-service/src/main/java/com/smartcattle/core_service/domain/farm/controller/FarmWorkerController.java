@@ -12,6 +12,7 @@ import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.OffboardReque
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ProfileRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.StatusRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.Summary;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.SyncHistory;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.VersionRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.WorkerView;
 import com.smartcattle.core_service.domain.farm.service.FarmWorkerService;
@@ -84,6 +85,16 @@ public class FarmWorkerController {
             @RequestHeader("X-Farm-Id") UUID selectedFarm) {
         checkSelector(farmId, selectedFarm);
         return ApiResponse.success("SUCCESS", "Worker summary retrieved", workers.summary(farmId, membershipId));
+    }
+
+    @GetMapping("/{membershipId}/sync-history")
+    @RateLimit(limit = 60, durationSeconds = 60, actorScoped = true, keyPrefix = "worker_sync_history:")
+    public ApiResponse<SyncHistory> syncHistory(@PathVariable UUID farmId, @PathVariable UUID membershipId,
+            @RequestHeader("X-Farm-Id") UUID selectedFarm,
+            @RequestParam(defaultValue = "30") int limit) {
+        checkSelector(farmId, selectedFarm);
+        return ApiResponse.success("SUCCESS", "Worker sync history retrieved",
+                workers.syncHistory(farmId, membershipId, limit));
     }
 
     @PatchMapping("/{membershipId}/profile")

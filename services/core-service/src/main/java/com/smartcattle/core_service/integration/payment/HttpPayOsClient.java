@@ -24,9 +24,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Flow;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import static com.smartcattle.core_service.integration.payment.PayOsClientException.Reason.DISABLED;
@@ -36,6 +39,7 @@ import static com.smartcattle.core_service.integration.payment.PayOsClientExcept
 
 /** Bounded PayOS HTTP transport used only after explicit merchant configuration. */
 public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, PayOsCancelClient, AutoCloseable {
+    private static final Logger log = LoggerFactory.getLogger(HttpPayOsClient.class);
     private static final int BODY_LIMIT = 65536;
     private static final long MAX_SAFE_INTEGER = 9007199254740991L;
     private final PayOsSettings settings;
@@ -89,15 +93,23 @@ public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, Pay
             // Covers full body delivery, not just response headers. No application-level retry.
             HttpResponse<byte[]> response = future.get(settings.timeout().toMillis(), TimeUnit.MILLISECONDS);
             if (response.statusCode() != 200 || !response.headers().firstValue("Content-Type").orElse("")
-                    .split(";", 2)[0].trim().equalsIgnoreCase("application/json")) throw unknown();
+                    .split(";", 2)[0].trim().equalsIgnoreCase("application/json")) {
+                warnOutcome("create", request.orderCode(), "http_response", response.statusCode(), null);
+                throw unknown();
+            }
             return decode(response.body(), request);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
+            warnOutcome("create", request.orderCode(), "interrupted", null, null);
             throw unknown();
         } catch (PayOsClientException known) {
             throw known;
+        } catch (TimeoutException timeout) {
+            warnOutcome("create", request.orderCode(), "timeout", null, null);
+            throw unknown();
         } catch (Exception failure) {
             // Do not leak provider bodies, credential headers, or signed URLs through exception chains.
+            warnOutcome("create", request.orderCode(), "transport_error:" + failure.getClass().getSimpleName(), null, null);
             throw unknown();
         } finally {
             if (future != null) { future.cancel(true); pending.remove(future); }
@@ -127,14 +139,22 @@ public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, Pay
             }
             HttpResponse<byte[]> response = future.get(settings.timeout().toMillis(), TimeUnit.MILLISECONDS);
             if (response.statusCode() != 200 || !response.headers().firstValue("Content-Type").orElse("")
-                    .split(";", 2)[0].trim().equalsIgnoreCase("application/json")) throw unknown();
+                    .split(";", 2)[0].trim().equalsIgnoreCase("application/json")) {
+                warnOutcome("lookup", orderCode, "http_response", response.statusCode(), null);
+                throw unknown();
+            }
             return decodeObservation(response.body(), orderCode, expectedAmount);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
+            warnOutcome("lookup", orderCode, "interrupted", null, null);
             throw unknown();
         } catch (PayOsClientException known) {
             throw known;
+        } catch (TimeoutException timeout) {
+            warnOutcome("lookup", orderCode, "timeout", null, null);
+            throw unknown();
         } catch (Exception failure) {
+            warnOutcome("lookup", orderCode, "transport_error:" + failure.getClass().getSimpleName(), null, null);
             throw unknown();
         } finally {
             if (future != null) { future.cancel(true); pending.remove(future); }
@@ -166,15 +186,27 @@ public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, Pay
                 pending.add(future);
             }
             HttpResponse<byte[]> response = future.get(settings.timeout().toMillis(), TimeUnit.MILLISECONDS);
-            if (response.statusCode() != 200) throw unknown();
+            if (response.statusCode() != 200) {
+                warnOutcome("cancel", orderCode, "http_response", response.statusCode(), null);
+                throw unknown();
+            }
             JsonNode root = json.readTree(response.body());
-            if (root == null || !"00".equals(root.path("code").asText())) throw unknown();
+            if (root == null || !"00".equals(root.path("code").asText())) {
+                warnOutcome("cancel", orderCode, "non_zero_code", response.statusCode(),
+                        root == null ? null : root.path("code").asText());
+                throw unknown();
+            }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
+            warnOutcome("cancel", orderCode, "interrupted", null, null);
             throw unknown();
         } catch (PayOsClientException known) {
             throw known;
+        } catch (TimeoutException timeout) {
+            warnOutcome("cancel", orderCode, "timeout", null, null);
+            throw unknown();
         } catch (Exception failure) {
+            warnOutcome("cancel", orderCode, "transport_error:" + failure.getClass().getSimpleName(), null, null);
             throw unknown();
         } finally {
             if (future != null) { future.cancel(true); pending.remove(future); }
@@ -184,9 +216,15 @@ public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, Pay
 
     private Observation decodeObservation(byte[] body, long orderCode, long expectedAmount) throws Exception {
         JsonNode root = json.readTree(body);
-        if (root == null || !"00".equals(root.path("code").asText())) throw unknown();
+        if (root == null || !"00".equals(root.path("code").asText())) {
+            warnOutcome("lookup", orderCode, "non_zero_code", 200, root == null ? null : root.path("code").asText());
+            throw unknown();
+        }
         JsonNode data = root.path("data");
-        if (!data.isObject() || !data.path("transactions").isArray()) throw unknown();
+        if (!data.isObject() || !data.path("transactions").isArray()) {
+            warnOutcome("lookup", orderCode, "invalid_payload", 200, "00");
+            throw unknown();
+        }
         Map<String, Object> fields = new TreeMap<>();
         var names = data.fieldNames();
         while (names.hasNext()) {
@@ -215,8 +253,14 @@ public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, Pay
         }
         String signature = root.path("signature").asText();
         if (!signature.matches("[0-9a-fA-F]{64}") || !MessageDigest.isEqual(HexFormat.of().parseHex(signature),
-                HexFormat.of().parseHex(sign(canonical(fields))))) throw unknown();
-        if (safeAmount(data, "orderCode") != orderCode || safeAmount(data, "amount") != expectedAmount) throw unknown();
+                HexFormat.of().parseHex(sign(canonical(fields))))) {
+            warnOutcome("lookup", orderCode, "signature_mismatch", 200, "00");
+            throw unknown();
+        }
+        if (safeAmount(data, "orderCode") != orderCode || safeAmount(data, "amount") != expectedAmount) {
+            warnOutcome("lookup", orderCode, "binding_mismatch", 200, "00");
+            throw unknown();
+        }
         String status = text(data, "status");
         if (!Set.of("PENDING", "CANCELLED", "UNDERPAID", "PAID", "EXPIRED", "PROCESSING", "FAILED").contains(status)) throw unknown();
         // No currency field in the GET model: bind to the persisted VND request amount upstream.
@@ -260,29 +304,47 @@ public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, Pay
 
     private PaymentLink decode(byte[] body, CreateLink request) throws Exception {
         JsonNode root = json.readTree(body);
-        if (root == null || !"00".equals(root.path("code").asText())) throw unknown();
+        if (root == null || !"00".equals(root.path("code").asText())) {
+            warnOutcome("create", request.orderCode(), "non_zero_code", 200, root == null ? null : root.path("code").asText());
+            throw unknown();
+        }
         JsonNode data = root.path("data");
-        if (!data.isObject()) throw unknown();
+        if (!data.isObject()) {
+            warnOutcome("create", request.orderCode(), "invalid_payload", 200, "00");
+            throw unknown();
+        }
         Map<String, Object> fields = new TreeMap<>();
         var names = data.fieldNames();
         while (names.hasNext()) {
             String key = names.next();
             JsonNode value = data.get(key);
             // Create-link response is scalar. Unknown nested structures require a reviewed contract update.
-            if (!(value.isTextual() || value.isIntegralNumber() || value.isNull())) throw unknown();
+            if (!(value.isTextual() || value.isIntegralNumber() || value.isNull())) {
+                warnOutcome("create", request.orderCode(), "non_scalar_field", 200, "00");
+                throw unknown();
+            }
             fields.put(key, value.isNull() ? "" : value.asText());
         }
         String signature = root.path("signature").asText();
         if (!signature.matches("[0-9a-fA-F]{64}") || !MessageDigest.isEqual(HexFormat.of().parseHex(signature),
-                HexFormat.of().parseHex(sign(canonical(fields))))) throw unknown();
+                HexFormat.of().parseHex(sign(canonical(fields))))) {
+            warnOutcome("create", request.orderCode(), "signature_mismatch", 200, "00");
+            throw unknown();
+        }
         if (!data.path("amount").isIntegralNumber() || !data.path("amount").canConvertToLong()
                 || !data.path("orderCode").isIntegralNumber() || !data.path("orderCode").canConvertToLong()
                 || data.path("amount").longValue() != request.amount() || data.path("orderCode").longValue() != request.orderCode()
-                || !"VND".equals(data.path("currency").asText()) || !"PENDING".equals(data.path("status").asText())) throw unknown();
+                || !"VND".equals(data.path("currency").asText()) || !"PENDING".equals(data.path("status").asText())) {
+            warnOutcome("create", request.orderCode(), "binding_mismatch", 200, "00");
+            throw unknown();
+        }
         String id = text(data, "paymentLinkId");
         URI checkout = URI.create(text(data, "checkoutUrl"));
         if (!secureUrl(checkout) || !"pay.payos.vn".equals(checkout.getHost())
-                || !checkout.getPath().equals("/web/" + id) || checkout.getQuery() != null) throw unknown();
+                || !checkout.getPath().equals("/web/" + id) || checkout.getQuery() != null) {
+            warnOutcome("create", request.orderCode(), "invalid_checkout_url", 200, "00");
+            throw unknown();
+        }
         return new PaymentLink(request.orderCode(), request.amount(), id, checkout, text(data, "qrCode"));
     }
 
@@ -305,7 +367,7 @@ public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, Pay
     private void validate(CreateLink request) {
         if (request == null || request.orderCode() <= 0 || request.orderCode() > MAX_SAFE_INTEGER
                 || request.amount() <= 0 || request.amount() > MAX_SAFE_INTEGER || request.description() == null
-                || !request.description().matches("[A-Za-z0-9 ]{1,9}") || request.description().isBlank()
+                || !request.description().matches("[A-Za-z0-9 ]{1,25}") || request.description().isBlank()
                 || !secureUrl(request.cancelUrl()) || !secureUrl(request.returnUrl()) || request.expiresAt() == null
                 || !request.expiresAt().isAfter(Instant.now()) || request.expiresAt().getEpochSecond() > Integer.MAX_VALUE) {
             throw new PayOsClientException(INVALID_INPUT);
@@ -329,6 +391,15 @@ public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, Pay
     }
 
     private static PayOsClientException unknown() { return new PayOsClientException(UNKNOWN_OUTCOME); }
+
+    /** Logs closed diagnostic metadata only; never credentials, headers, bodies, URLs or bank references. */
+    private static void warnOutcome(String op, long orderCode, String stage, Integer httpStatus, String payosCode) {
+        String safeCode = payosCode == null || payosCode.isBlank()
+                ? "none"
+                : payosCode.matches("[A-Za-z0-9_-]{1,16}") ? payosCode : "invalid";
+        log.warn("payOS {} unknown outcome: orderCode={}, stage={}, httpStatus={}, payosCode={}",
+                op, orderCode, stage, httpStatus == null ? "none" : httpStatus, safeCode);
+    }
 
     @Override public void close() {
         synchronized (lifecycle) {

@@ -226,8 +226,12 @@ export const getTaskReadings = (farmId: string, taskId: string) =>
   apiRequest<Readings>(`/work-tasks/${taskId}/readings`, { farmId });
 
 /** Owner only: handed-in work in these review states (waiting: longest first; accepted: latest first). */
-export const listReviews = (farmId: string, state: ReviewState) =>
-  apiRequest<ReviewItem[]>('/work-task-reviews', { farmId, query: { state } });
+export const listReviews = (farmId: string, state: ReviewState, include?: string | null) =>
+  apiRequest<ReviewItem[]>('/work-task-reviews', {
+    farmId,
+    // include: a task opened from a link comes first, so the 50-row list never cuts it off.
+    query: include ? { state, include } : { state },
+  });
 
 /** Owner only: accept (at the hand-in time), accept anyway with a note, or return with a note. */
 export const reviewTask = (

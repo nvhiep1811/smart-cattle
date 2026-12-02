@@ -27,7 +27,8 @@ export const createMedication = (farmId: string, body: MedicationRequest, idempo
 export const patchMedication = (
   farmId: string,
   id: string,
-  body: MedicationRequest,
+  /** confirmPriceJump: the owner confirmed a > 3× / < ⅓ reference price change (else 409 PRICE_JUMP_UNCONFIRMED). */
+  body: MedicationRequest & { confirmPriceJump?: boolean },
   idempotencyKey: string,
 ) =>
   apiRequest<Medication>(`/medications/${id}`, { method: 'PATCH', farmId, body, idempotencyKey });

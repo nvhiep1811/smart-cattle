@@ -188,6 +188,17 @@ export interface components {
        * @description Set once PayOS confirmed the link ended unpaid (cancelled, expired or failed); the order no longer blocks a new one.
        */
       checkoutResolvedAt?: string | null;
+      /**
+       * Format: date-time
+       * @description Set once verified payment settlement has been applied to the farm subscription and entitlements.
+       */
+      settlementAppliedAt?: string | null;
+      /**
+       * @description Current verified payment settlement state recorded in the local ledger (populated from webhook or reconciliation).
+       * @enum {string|null}
+       */
+      settlementStatus?:
+        'VERIFIED_PENDING_APPLY' | 'RETRYABLE' | 'APPLIED' | 'REQUIRES_RECONCILIATION' | null;
       /** @enum {string} */
       operation: 'PURCHASE' | 'RENEW' | 'CHANGE' | 'UPGRADE';
       offer: {
@@ -257,6 +268,11 @@ export interface components {
       /** @enum {string|null} */
       providerStatus?:
         'PENDING' | 'PROCESSING' | 'UNDERPAID' | 'PAID' | 'CANCELLED' | 'EXPIRED' | 'FAILED' | null;
+      /** @enum {string|null} */
+      settlementStatus?:
+        'VERIFIED_PENDING_APPLY' | 'RETRYABLE' | 'APPLIED' | 'REQUIRES_RECONCILIATION' | null;
+      /** Format: date-time */
+      settlementAppliedAt?: string | null;
     };
     /** @enum {string} */
     PolicyState: 'EXPLICIT' | 'LEGACY_COMPAT' | 'UNCONFIGURED';
@@ -481,7 +497,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Stale or unavailable offer, operation mismatch, conflicting key, unresolved order or purchased change awaiting activation */
+      /** @description Conflict: SUBSCRIPTION_ORDER_ALREADY_OPEN (unresolved order), SERVICE_PLAN_VERSION_MISMATCH (stale plan version), SERVICE_PLAN_NOT_PURCHASABLE (disabled/unconfigured offer), SUBSCRIPTION_STATE_CHANGED (operation/subscription mismatch or scheduled change), or CONFLICT (idempotency key payload mismatch) */
       409: {
         headers: {
           [name: string]: unknown;

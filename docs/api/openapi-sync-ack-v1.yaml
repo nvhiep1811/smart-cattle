@@ -41,6 +41,15 @@ paths:
                   type: string
                   pattern: '^[A-Za-z0-9_-]{43}$'
                   description: Opaque server-issued cursor. Never parse or manufacture it.
+                trigger:
+                  type: string
+                  enum: [INITIAL_SYNC, APP_OPEN, ONLINE_RECOVERY, OUTBOX_FLUSH, MANUAL_REFRESH]
+                  description: Optional activity context explaining why the device synchronized. Defaults to APP_OPEN when omitted.
+                itemsSent:
+                  type: integer
+                  minimum: 0
+                  maximum: 500
+                  description: Optional count of queued field records uploaded right before this acknowledgement.
       responses:
         '200':
           description: ACK recorded, including replay/lower ACK; token expiry is not extended

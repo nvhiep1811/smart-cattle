@@ -4,6 +4,7 @@ import {
   getEntitlements,
   getWorker,
   getWorkerSummary,
+  getWorkerSyncHistory,
   issueActivationCode,
   issuePasswordResetCode,
   listWorkers,
@@ -25,6 +26,8 @@ export const workerKeys = {
   all: (farmId: string) => ['tenant', 'workers', farmId] as const,
   one: (farmId: string, id: string) => ['tenant', 'workers', farmId, id] as const,
   summary: (farmId: string, id: string) => ['tenant', 'workers', farmId, id, 'summary'] as const,
+  syncHistory: (farmId: string, id: string) =>
+    ['tenant', 'workers', farmId, id, 'sync-history'] as const,
   entitlements: (farmId: string) => ['tenant', 'entitlements', farmId] as const,
 };
 
@@ -54,6 +57,15 @@ export const useWorkerSummary = (id: string) => {
     queryKey: workerKeys.summary(farmId, id),
     queryFn: () => getWorkerSummary(farmId, id),
     enabled: !!farmId && !!id,
+  });
+};
+
+export const useWorkerSyncHistory = (id: string, enabled = true, limit = 30) => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: workerKeys.syncHistory(farmId, id),
+    queryFn: () => getWorkerSyncHistory(farmId, id, limit),
+    enabled: enabled && !!farmId && !!id,
   });
 };
 

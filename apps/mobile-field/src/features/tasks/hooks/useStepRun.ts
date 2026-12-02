@@ -1,8 +1,11 @@
 import { t } from '@lingui/core/macro';
+import { onlineManager } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EvidenceValue, TaskSpec } from '@/api/acceptance.api';
 import { ApiError } from '@/api/errors';
+import { useProfile } from '@/features/auth';
+import { outbox } from '@/sync';
 import { toSend } from '../utils/stepDraft';
 import { useStepDraft } from './useStepDraft';
 
@@ -41,6 +44,7 @@ export function useStepRun({
   submit,
   handIn,
 }: UseStepRunOptions) {
+  const { farmId } = useProfile();
   const { draft, setValue, setWhy, setAt, flush, clear } = useStepDraft(
     id,
     spec,
@@ -53,7 +57,7 @@ export function useStepRun({
   const [error, setError] = useState<string | null>(null);
   const handedInRef = useRef(false);
   const lastPushedRef = useRef('');
-  const unmountRef = useRef({ readOnly, spec, flush, submit });
+  const unmountRef = useRef({ farmId, readOnly, spec, flush, submit });
 
   const [forId, setForId] = useState(id);
   if (forId !== id) {
@@ -69,21 +73,24 @@ export function useStepRun({
   }, [id]);
 
   useEffect(() => {
-    unmountRef.current = { readOnly, spec, flush, submit };
-  }, [readOnly, spec, flush, submit]);
+    unmountRef.current = { farmId, readOnly, spec, flush, submit };
+  }, [farmId, readOnly, spec, flush, submit]);
 
   // Tabs keeps `/run/[id]` mounted across navigations: flush/push on blur or unmount and reset step state for next open.
   useFocusEffect(
     useCallback(
       () => () => {
-        const { readOnly: ro, spec: sp, flush: fl, submit: sub } = unmountRef.current;
+        const { farmId: fId, readOnly: ro, spec: sp, flush: fl, submit: sub } = unmountRef.current;
         if (!ro && !handedInRef.current && sp) {
           const d = fl();
-          const items = toSend(d, sp);
-          const sig = JSON.stringify(items);
-          if (items.length > 0 && lastPushedRef.current !== sig) {
-            lastPushedRef.current = sig;
-            sub.mutateAsync(items).catch(() => undefined);
+          // Offline/queued work stays in StepDraft until hand-in queues one clean `step-evidence` right before `hand-in`.
+          if (onlineManager.isOnline() && !outbox.waiting(fId)) {
+            const items = toSend(d, sp);
+            const sig = JSON.stringify(items);
+            if (items.length > 0 && lastPushedRef.current !== sig) {
+              lastPushedRef.current = sig;
+              sub.mutateAsync(items).catch(() => undefined);
+            }
           }
         }
         setStep(null);
@@ -107,6 +114,8 @@ export function useStepRun({
   const pushSilent = () => {
     if (readOnly || !spec) return;
     const d = flush();
+    // Skip silent network pushes while offline or when outbox items are waiting; StepDraft preserves every edit locally.
+    if (!onlineManager.isOnline() || outbox.waiting(farmId)) return;
     const items = toSend(d, spec);
     if (items.length === 0) return;
     const sig = JSON.stringify(items);

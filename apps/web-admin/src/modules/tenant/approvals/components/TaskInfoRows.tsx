@@ -4,7 +4,7 @@ import type { Readings, ReviewItem } from '@/api/tenant/taskAcceptance';
 import { IosRow } from '@/components/ui/IosPanel';
 import { Avatar } from '@/modules/tenant/staff/components/StaffBits';
 import { REVIEW_LABEL } from '@/modules/tenant/tasks/taskLabels';
-import { clockOf, punctuality, whenOf } from '../reviewLabels';
+import { clockOf, doneOf, punctuality, sentLater, whenOf } from '../reviewLabels';
 import { UrgencyRows } from './ReadingsReview';
 
 /** Work nobody gave: the worker saw the need, did it and sent it on their own (a self-report, a cow's readings). */
@@ -27,7 +27,15 @@ export const TaskInfoRows: React.FC<{
   const { t } = useLingui();
   const review = item.spec.review;
   const self = isSelfMade(item);
+  const selfNote = self
+    ? (item.description?.trim() ||
+        item.events.find((e) => (e.event as string) === 'SELF_REPORT')?.note?.trim() ||
+        item.events.find((e) => (e.event as string) === 'HAND_IN')?.note?.trim() ||
+        null)
+    : null;
   const when = self ? null : punctuality(item);
+  // The phone had no signal: the hand-in reached the server well after the work was done.
+  const sentLaterText = sentLater(review);
   const name = item.assigneeName ?? t`Nhân viên`;
   return (
     <>
@@ -50,6 +58,11 @@ export const TaskInfoRows: React.FC<{
           {item.dueAt ? ` – ${clockOf(item.dueAt)}` : ''}
         </IosRow>
       )}
+      {selfNote && (
+        <IosRow label={t`Nội dung`}>
+          <span className="whitespace-pre-wrap text-right font-medium text-ink">{selfNote}</span>
+        </IosRow>
+      )}
       <IosRow label={t`Bắt đầu`}>{whenOf(item.startedAt, today)}</IosRow>
       {review.handedInAt && (
         <IosRow label={t`Nộp`}>
@@ -61,6 +74,14 @@ export const TaskInfoRows: React.FC<{
                 {when.text}
               </span>
             )}
+            {whenOf(doneOf(review), today)}
+          </span>
+        </IosRow>
+      )}
+      {sentLaterText && (
+        <IosRow label={t`Gửi lên`}>
+          <span className="inline-flex items-baseline gap-2">
+            <span className="text-[13px] font-semibold text-ink-muted">{t`mất sóng ${sentLaterText}`}</span>
             {whenOf(review.handedInAt, today)}
           </span>
         </IosRow>

@@ -12,6 +12,8 @@ export interface ActionMenuItem {
   primary?: boolean;
   /** A command that removes something, in iOS red. */
   destructive?: boolean;
+  /** Keeps the command visible when temporarily unavailable (e.g. nothing in stock to issue). */
+  disabled?: boolean;
 }
 
 interface ActionMenuProps {
@@ -48,16 +50,17 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({
         aria-label={label}
         className={`${menuPanelClass} ${align === 'right' ? 'right-0' : 'left-0'}`}
       >
-        {items.map(({ key, label: text, icon: Icon, onSelect, primary, destructive }) => (
+        {items.map(({ key, label: text, icon: Icon, onSelect, primary, destructive, disabled }) => (
           <button
             key={key}
             type="button"
             role="menuitem"
+            disabled={disabled}
             onClick={() => {
               close();
               onSelect();
             }}
-            className={`${menuItemClass} bg-transparent ${
+            className={`${menuItemClass} bg-transparent disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent ${
               destructive
                 ? 'text-[#d70015] dark:text-[#ff6961]'
                 : primary

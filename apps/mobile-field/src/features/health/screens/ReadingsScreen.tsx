@@ -4,10 +4,7 @@ import { CircleAlert, Send, ShieldAlert, Tag, Truck } from 'lucide-react-native'
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
   Text,
   View,
 } from 'react-native';
@@ -20,6 +17,8 @@ import {
   Group,
   GroupRow,
   GroupTitle,
+  KeyboardAwareScrollView,
+  KeyboardAwareView,
   PickerSheet,
   ScreenHeader,
   TextField,
@@ -331,19 +330,15 @@ function Form({
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.ground }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <ScreenHeader
         title={recheck ? 'Kiểm tra lại' : sale ? 'Cân & giao bò' : 'Cập nhật thông số'}
         subtitle={barn ? `${code} · ${barn}` : code}
         back
       />
-      <ScrollView
+      <KeyboardAwareScrollView
         contentContainerStyle={{ padding: u(16), paddingTop: u(4), gap: u(22) }}
-        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {/* Opened from a barn: which cow, changeable. */}
@@ -423,7 +418,7 @@ function Form({
             </Group>
           </Animated.View>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {separating ? (
         // Khẩn: two equal choices. Gửi once the cow is apart and photographed there; Không gửi asks why first.
@@ -499,6 +494,6 @@ function Form({
         onHold={(reason) => submit('HOLD', reason)}
         onClose={() => setHolding(0)}
       />
-    </KeyboardAvoidingView>
+    </KeyboardAwareView>
   );
 }

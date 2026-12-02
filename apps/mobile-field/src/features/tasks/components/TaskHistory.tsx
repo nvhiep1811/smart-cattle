@@ -3,7 +3,9 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CircleAlert,
   RotateCcw,
+  Sparkles,
   type LucideIcon,
 } from 'lucide-react-native';
 import { Fragment, useState } from 'react';
@@ -12,10 +14,12 @@ import type { HistoryEntry } from '@/api/acceptance.api';
 import { GroupTitle, Rows } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
+import { useStepFiles } from '../hooks/useStepFiles';
 import { stepSummary } from '../utils/stepSummary';
+import { PhotoSheet } from './PhotoSheet';
 import { SummaryRows } from './SummaryRows';
 
-type SpecLike = Parameters<typeof stepSummary>[0];
+type SpecLike = Parameters<typeof stepSummary>[0] & { workTaskId?: string };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 /** "29/11 17:36" in the phone's time. */
@@ -30,26 +34,56 @@ const LOOK: Record<HistoryEntry['event'], { icon: LucideIcon; fg: string; bg: st
   ACCEPT: { icon: Check, fg: colors.brand, bg: colors.brandSoft },
   ACCEPT_ANYWAY: { icon: Check, fg: colors.brand, bg: colors.brandSoft },
   AUTO_ACCEPT: { icon: Check, fg: colors.brand, bg: colors.brandSoft },
+  SELF_REPORT: { icon: Sparkles, fg: colors.brand, bg: colors.brandSoft },
+  BLOCKED: { icon: CircleAlert, fg: colors.danger, bg: colors.dangerSoft },
 };
 
-const what = (e: HistoryEntry) =>
-  e.event === 'HAND_IN' ? `Nộp lần ${e.attempt}` : e.event === 'RETURN' ? 'Trả lại' : 'Đạt';
+const what = (e: HistoryEntry) => {
+  switch (e.event) {
+    case 'HAND_IN':
+      return `Nộp lần ${e.attempt}`;
+    case 'RETURN':
+      return 'Trả lại';
+    case 'SELF_REPORT':
+      return 'Tự báo việc';
+    case 'BLOCKED':
+      return 'Không làm được';
+    case 'ACCEPT':
+    case 'ACCEPT_ANYWAY':
+    case 'AUTO_ACCEPT':
+      return 'Đạt';
+    default:
+      return 'Cập nhật';
+  }
+};
 
 /**
  * Lịch sử of a task (design: App hiện trường · Nộp việc, màn việc): every hand-in and decision, newest first, as a plain
  * log — what and when on the first line, who on the second, their words on their own line. A hand-in opens what was
  * handed in that time.
  */
-export function TaskHistory({ entries, spec }: { entries: HistoryEntry[]; spec?: SpecLike }) {
+export function TaskHistory({
+  entries,
+  spec,
+  taskId,
+}: {
+  entries: HistoryEntry[];
+  spec?: SpecLike;
+  taskId?: string;
+}) {
   const { u } = useDesign();
   const [open, setOpen] = useState<number | null>(null);
+  const [viewing, setViewing] = useState<{ title: string; paths: string[] } | null>(null);
+  const resolvedTaskId = taskId ?? spec?.workTaskId ?? '';
+  const hasHandIn = entries.some((e) => e.event === 'HAND_IN');
+  const files = useStepFiles(resolvedTaskId, !!resolvedTaskId && hasHandIn);
   if (entries.length === 0) return null;
   return (
     <View>
       <GroupTitle>LỊCH SỬ</GroupTitle>
       <Rows>
         {entries.map((e, i) => {
-          const look = LOOK[e.event];
+          const look = LOOK[e.event] ?? LOOK.HAND_IN;
           const Icon = look.icon;
           const canOpen = e.event === 'HAND_IN' && !!spec && !!e.submitted;
           const Chevron = open === i ? ChevronDown : ChevronRight;
@@ -139,7 +173,13 @@ export function TaskHistory({ entries, spec }: { entries: HistoryEntry[]; spec?:
                 <View style={{ paddingHorizontal: u(12), paddingBottom: u(12) }}>
                   <SummaryRows
                     tone="white"
-                    lines={stepSummary({ ...spec!, submitted: e.submitted ?? [] })}
+                    lines={stepSummary({ ...spec!, submitted: e.submitted ?? [] }, {}, files.data)}
+                    photosLoading={files.isLoading}
+                    onOpenPhotos={(line) => {
+                      if (line.serverPaths?.length) {
+                        setViewing({ title: line.label, paths: line.serverPaths });
+                      }
+                    }}
                   />
                 </View>
               ) : null}
@@ -147,6 +187,12 @@ export function TaskHistory({ entries, spec }: { entries: HistoryEntry[]; spec?:
           );
         })}
       </Rows>
+      <PhotoSheet
+        uri={null}
+        paths={viewing?.paths}
+        title={viewing?.title ?? ''}
+        onClose={() => setViewing(null)}
+      />
     </View>
   );
 }

@@ -50,6 +50,10 @@ const REASONS: Record<string, Reason> = {
     text: () => t`Bạn chưa xác nhận đã ghi đủ thức ăn của kỳ này.`,
     action: { kind: 'confirm' },
   },
+  FEED_TASKS_OPEN: {
+    text: () => t`Còn bữa cho ăn trong kỳ chưa hoàn tất hoặc chưa duyệt.`,
+    action: { kind: 'link', to: '/app/tasks', label: () => t`Xem việc` },
+  },
   INCOMPLETE_SCHEDULE_OCCURRENCES: {
     text: () => t`Có lần cho ăn theo lịch chưa được ghi.`,
     action: { kind: 'link', to: '/app/tasks', label: () => t`Việc hôm nay` },

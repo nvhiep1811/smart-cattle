@@ -84,7 +84,8 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     /**
-     * @description Structured output of ten *.propose_create wrappers and proposal.get_status.
+     * @description Structured output of ten *_propose_create wrappers and proposal_get_status.
+     *     toolName identifies the stored command; it is not the callable MCP tool name.
      *     The original eight retain SELF/OWNER. growth_record and cattle_movement accept SELF only;
      *     growth allows current Owner/Worker, movement requires Owner. No client-supplied execution basis.
      *     Scope is client/user/farm/tool/idempotency key; UUID key plus arguments is the catalog wrapper.
@@ -113,10 +114,18 @@ export interface components {
         | 'vaccination_record.create'
         | 'growth_record.create'
         | 'cattle_movement.create';
-      /** @enum {string} */
+      /**
+       * @description Legacy confirmation status; not the final outcome. Use lifecycleStatus for display.
+       * @enum {string}
+       */
       status: 'PENDING' | 'CONFIRMED_PENDING_EXECUTION' | 'REJECTED' | 'EXPIRED';
       /** @enum {string} */
       executionStatus: 'NOT_EXECUTED' | 'SUCCEEDED' | 'EXPIRED';
+      /**
+       * @description Effective outcome derived from confirmation and execution; prefer this for user-facing status.
+       * @enum {string}
+       */
+      lifecycleStatus: 'PENDING' | 'AWAITING_EXECUTION' | 'EXECUTED' | 'REJECTED' | 'EXPIRED';
       /**
        * Format: uri
        * @description Trusted HTTPS /approvals/mcp (SELF) or /approvals/delegated (OWNER) plus opaque UUID, no credentials/query/fragment/Host derivation
@@ -184,7 +193,7 @@ export interface operations {
       200: {
         headers: {
           'Cache-Control'?: 'no-store';
-          'Referrer-Policy'?: 'no-referrer';
+          'Referrer-Policy'?: 'same-origin';
           'X-Frame-Options'?: 'DENY';
           'Content-Security-Policy'?: string;
           [name: string]: unknown;

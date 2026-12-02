@@ -26,6 +26,10 @@ export const listSubscriptionOrders = (farmId: string) =>
     query: { size: 20 },
   });
 
+/** Read one local order without calling PayOS; reflects webhook settlement and background reconciliation. */
+export const getSubscriptionOrder = (farmId: string, orderId: string) =>
+  apiRequest<SubscriptionOrder>(`/farms/${farmId}/subscription/orders/${orderId}`, { farmId });
+
 export const prepareSubscriptionOrder = (
   farmId: string,
   body: { planId: string; expectedPlanVersion: number; operation: OrderOperation },

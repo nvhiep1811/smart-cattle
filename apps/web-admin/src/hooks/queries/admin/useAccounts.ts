@@ -13,12 +13,13 @@ import {
   listAccounts,
   type AccountStatusChange,
 } from '@/api/admin/users';
+import { activityKeys } from './useActivity';
 import { farmKeys } from './useFarms';
 
 export const accountKeys = {
   all: ['admin', 'accounts'] as const,
-  list: (query: string, enabled: boolean | undefined) =>
-    [...accountKeys.all, 'list', query, enabled ?? 'all'] as const,
+  list: (query: string, enabled: boolean | undefined, idleDays?: number) =>
+    [...accountKeys.all, 'list', query, enabled ?? 'all', idleDays ?? 0] as const,
   detail: (id: string) => [...accountKeys.all, 'detail', id] as const,
   farms: (id: string) => [...accountKeys.all, 'farms', id] as const,
 };
@@ -29,11 +30,14 @@ const directoryKeys = {
   history: (id: string) => [...farmKeys.all, 'history', id] as const,
 };
 
-/** Accounts matching a name, username or email, newest first (the first 50). */
-export const useAccounts = (query: string, enabled: boolean | undefined) =>
+/**
+ * Accounts whose name, username or email contains the query (marks and case ignored), newest first (the first 50);
+ * `idleDays` keeps only those never active or not active in that many days.
+ */
+export const useAccounts = (query: string, enabled: boolean | undefined, idleDays?: number) =>
   useQuery({
-    queryKey: accountKeys.list(query, enabled),
-    queryFn: () => listAccounts({ query, enabled, size: 50 }),
+    queryKey: accountKeys.list(query, enabled, idleDays),
+    queryFn: () => listAccounts({ query, enabled, idleDays, size: 50 }),
   });
 
 export const useAccount = (id: string | undefined) =>
@@ -51,13 +55,14 @@ export const useAccountFarms = (id: string | undefined) =>
     enabled: !!id,
   });
 
-/** Lock or unlock an account; the lists, the account and its farms read again. */
+/** Lock or unlock an account; the lists, the account, its farms, the network and the log read again. */
 export const useChangeAccountStatus = (id: string) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: AccountStatusChange) => changeAccountStatus(id, body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: accountKeys.all });
+      void queryClient.invalidateQueries({ queryKey: activityKeys.all });
       void queryClient.invalidateQueries({ queryKey: farmKeys.all });
     },
   });
@@ -78,7 +83,7 @@ export const useFarmStatusHistory = (id: string | undefined) =>
     enabled: !!id,
   });
 
-/** Suspend or reactivate a farm; farm lists, its history and account farm lists read again. */
+/** Suspend or reactivate a farm; farm lists, its history, account farm lists, the network and the log read again. */
 export const useChangeFarmStatus = (id: string) => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -86,6 +91,7 @@ export const useChangeFarmStatus = (id: string) => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: farmKeys.all });
       void queryClient.invalidateQueries({ queryKey: accountKeys.all });
+      void queryClient.invalidateQueries({ queryKey: activityKeys.all });
     },
   });
 };

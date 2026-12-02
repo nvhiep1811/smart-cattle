@@ -339,6 +339,15 @@ export interface components {
        * @default false
        */
       includeActionSuggestion: boolean | null;
+      /** @description Optional active-screen resource UUIDs (cattleId, barnId, taskId). Server-verified for multi-tenant BOLA and worker assignment before any AI call is admitted. */
+      screenContext?: {
+        /** Format: uuid */
+        cattleId?: string | null;
+        /** Format: uuid */
+        barnId?: string | null;
+        /** Format: uuid */
+        taskId?: string | null;
+      } | null;
     };
     ActionDraftRequest:
       | {

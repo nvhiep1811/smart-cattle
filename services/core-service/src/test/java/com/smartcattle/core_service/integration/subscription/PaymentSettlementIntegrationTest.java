@@ -641,6 +641,8 @@ class PaymentSettlementIntegrationTest {
         assertThatThrownBy(() -> orders.prepare(farm, UUID.randomUUID().toString(),
                 new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE))).isInstanceOf(AppException.class);
         assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        jdbc.update("UPDATE farm_subscriptions SET expires_at=? WHERE farm_id=? AND status='ACTIVE'",
+                Timestamp.from(Instant.now().plus(Duration.ofDays(3))), farm);
         assertThat(orders.prepare(farm, UUID.randomUUID().toString(),
                 new PrepareSubscriptionOrderRequest(plan, 0L, Operation.RENEW)).operation()).isEqualTo(Operation.RENEW);
     }
@@ -658,6 +660,9 @@ class PaymentSettlementIntegrationTest {
                     secondPlan, "EXPIRY_NEXT_" + secondPlan);
             EntitlementTestFixtures.configure(jdbc, secondPlan);
             selected = secondPlan;
+        } else {
+            jdbc.update("UPDATE farm_subscriptions SET expires_at=? WHERE id=?",
+                    Timestamp.from(Instant.now().plus(Duration.ofDays(3))), basis);
         }
         order = prepareAndDispatch(Operation.valueOf(operation), selected);
         var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-expiry-paid", 10000, true, "00"));
@@ -689,11 +694,17 @@ class PaymentSettlementIntegrationTest {
         secondPlan = UUID.randomUUID();
         jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Queued',10000,'VND',1,'ACTIVE')",
                 secondPlan, "LATE_QUEUE_" + secondPlan);
+        if ("RENEW".equals(operation)) {
+            Timestamp nearExpiry = Timestamp.from(Instant.now().plus(Duration.ofDays(3)));
+            jdbc.update("UPDATE farm_subscriptions SET expires_at=? WHERE id=?", nearExpiry, basis);
+            jdbc.update("UPDATE farm_entitlement_terms SET expires_at=? WHERE subscription_id=?", nearExpiry, basis);
+        }
+        UUID lateOrder = prepareDispatchAndCancelUnpaid(Operation.valueOf(operation), "RENEW".equals(operation) ? plan : secondPlan);
         UUID queuedOrder = prepareAndDispatch(Operation.CHANGE, secondPlan);
         order = queuedOrder;
         var queued = settlements.accept("test-channel", event(providerCode(), "bank-ref-queued-first", 10000, true, "00"));
         settlements.apply(queued.eventId());
-        order = prepareAndDispatch(Operation.valueOf(operation), "RENEW".equals(operation) ? plan : secondPlan);
+        order = lateOrder;
         var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-queued-late", 10000, true, "00"));
         Instant elapsed = Instant.now().truncatedTo(ChronoUnit.MICROS).minus(Duration.ofMinutes(1));
         Instant queuedEnd = elapsed.plus(Duration.ofDays(30));
@@ -735,6 +746,8 @@ class PaymentSettlementIntegrationTest {
         var accepted = settlements.accept("test-channel", payment);
         assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
 
+        jdbc.update("UPDATE farm_subscriptions SET expires_at=? WHERE farm_id=? AND status='ACTIVE'",
+                Timestamp.from(Instant.now().plus(Duration.ofDays(3))), farm);
         var next = orders.prepare(farm, UUID.randomUUID().toString(),
                 new PrepareSubscriptionOrderRequest(plan, 0L, Operation.RENEW));
         assertThat(next.operation()).isEqualTo(Operation.RENEW);
@@ -906,12 +919,14 @@ class PaymentSettlementIntegrationTest {
         var purchase = settlements.accept("test-channel", event(providerCode(), "bank-ref-queue-purchase", 10000, true, "00"));
         settlements.apply(purchase.eventId());
 
-        order = prepareAndDispatch(Operation.CHANGE, secondPlan);
+        UUID firstOrder = prepareDispatchAndCancelUnpaid(Operation.CHANGE, secondPlan);
+        UUID secondOrder = prepareAndDispatch(Operation.CHANGE, secondPlan);
+
+        order = firstOrder;
         var first = settlements.accept("test-channel", event(providerCode(), "bank-ref-queue-first", 20000, true, "00"));
         settlements.apply(first.eventId());
-        UUID firstOrder = order;
 
-        order = prepareAndDispatch(Operation.CHANGE, secondPlan);
+        order = secondOrder;
         var second = settlements.accept("test-channel", event(providerCode(), "bank-ref-queue-second", 20000, true, "00"));
         settlements.apply(second.eventId());
 
@@ -1125,6 +1140,19 @@ class PaymentSettlementIntegrationTest {
                 URI.create("https://app.example/return"));
         ledger.complete(intent, new PaymentLink(intent.request().orderCode(), intent.request().amount(),
                 "pay-link", URI.create("https://pay.payos.vn/web/pay-link"), "qr"));
+        return prepared;
+    }
+
+    private UUID prepareDispatchAndCancelUnpaid(Operation operation, UUID selectedPlan) {
+        EntitlementTestFixtures.configure(jdbc, selectedPlan);
+        UUID prepared = orders.prepare(farm, UUID.randomUUID().toString(),
+                new PrepareSubscriptionOrderRequest(selectedPlan, 0L, operation)).id();
+        var intent = ledger.begin(farm, prepared, "test-channel", URI.create("https://app.example/cancel"),
+                URI.create("https://app.example/return"));
+        ledger.complete(intent, new PaymentLink(intent.request().orderCode(), intent.request().amount(),
+                "pay-link", URI.create("https://pay.payos.vn/web/pay-link"), "qr"));
+        ledger.recordObservation(intent, new Observation(intent.request().orderCode(), intent.request().amount(),
+                "pay-link", "CANCELLED", 0, intent.request().amount(), null));
         return prepared;
     }
 

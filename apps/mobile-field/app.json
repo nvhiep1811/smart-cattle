@@ -7,6 +7,16 @@
     "icon": "./assets/images/smartcattle-app-icon.png",
     "scheme": "smartcattle",
     "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "vn.id.smartcattle.mobilefield",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSFaceIDUsageDescription": "SmartCattle dùng Face ID để đăng nhập nhanh và bảo vệ tài khoản của bạn.",
+        "NSPhotoLibraryUsageDescription": "SmartCattle cần quyền thư viện ảnh để chọn ảnh chụp bò và minh chứng gửi chủ trại.",
+        "NSPhotoLibraryAddUsageDescription": "SmartCattle cần quyền lưu ảnh minh chứng vào thư viện khi cần."
+      }
+    },
     "android": {
       "package": "vn.id.smartcattle.mobilefield",
       "googleServicesFile": "./google-services.json",
@@ -14,6 +24,8 @@
         "foregroundImage": "./assets/images/smartcattle-adaptive-foreground.png",
         "backgroundColor": "#f7f7f4"
       },
+      "allowBackup": false,
+      "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -25,7 +37,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#f7f7f4",
+          "backgroundColor": "#ffffff",
           "image": "./assets/images/smartcattle-splash-mark.png",
           "imageWidth": 120
         }
@@ -39,6 +51,19 @@
           "cameraPermission": "SmartCattle dùng camera để quét mã QR kích hoạt và chụp ảnh bò.",
           "microphonePermission": false,
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SmartCattle cần quyền thư viện ảnh để chọn ảnh chụp bò và minh chứng.",
+          "cameraPermission": "SmartCattle dùng camera để chụp ảnh minh chứng tại chuồng."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "SmartCattle dùng Face ID để đăng nhập nhanh an toàn."
         }
       ],
       "expo-image",

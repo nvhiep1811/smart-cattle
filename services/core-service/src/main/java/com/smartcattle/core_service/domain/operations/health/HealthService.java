@@ -40,8 +40,15 @@ public class HealthService {
         return guard.execute(farm,true,"PATCH","/medications/"+id,key,r,Medication.class,()->{
             var old=repo.getMedication(farm,id);
             String unit=text(r.unit(),old.unit());
-            if(!unit.equals(old.unit())) {
+            boolean unitChanged=!unit.equals(old.unit());
+            if(unitChanged) {
                 available(!stock.isTracked(farm,StockItemKind.MEDICATION,id),"Tracked medication cannot change unit");
+            }
+            if(!unitChanged && r.referencePrice()!=null && old.referencePrice()!=null && old.referencePrice().signum()>0
+                    && !Boolean.TRUE.equals(r.confirmPriceJump())) {
+                if(com.smartcattle.core_service.domain.operations.shared.PriceJump.beyond(old.referencePrice(),r.referencePrice()))
+                    throw com.smartcattle.core_service.domain.operations.shared.PriceJump.unconfirmed(
+                            old.referencePrice(),r.referencePrice(),"previous price");
             }
             repo.updateMedication(farm,id,new MedicationWrite(text(r.name(),old.name()),text(r.dosageForm(),old.dosageForm()),unit,text(r.basicInstructions(),old.basicInstructions()),r.withdrawalPeriodDays()==null?old.withdrawalPeriodDays():r.withdrawalPeriodDays(),r.referencePrice()==null?old.referencePrice():r.referencePrice(),r.status()==null?old.status():r.status()));
             repo.audit(farm,guard.authorize(farm,true),"UPDATE",MEDICATION,id,null);return repo.getMedication(farm,id);

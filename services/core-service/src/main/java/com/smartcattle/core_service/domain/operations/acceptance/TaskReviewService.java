@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
  * owner accepts it, accepts it anyway with a reason, or returns it with a reason for a redo. An accepted task
  * completes at the time it was handed in. Photos count once bound to their step; videos are not counted yet.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TaskReviewService {
@@ -53,9 +55,19 @@ public class TaskReviewService {
     private final com.smartcattle.core_service.domain.operations.health.MedicationDoseRepository doses;
     private final SaleRun saleRun;
     private final WorkerPointsService points;
+    private final DoneTime doneTime;
 
     @Transactional
     public Spec handIn(UUID farm, UUID task, String note) {
+        return handIn(farm, task, note, null, null);
+    }
+
+    /**
+     * @param doneAt     when the worker pressed Nộp, by the phone's clock (null: now) — kept while the phone had no signal
+     * @param deviceTime the phone's clock as it sent this ({@link DoneTime#DEVICE_TIME_HEADER}), for the skew
+     */
+    @Transactional
+    public Spec handIn(UUID farm, UUID task, String note, java.time.Instant doneAt, String deviceTime) {
         UUID actor = guard.lock(farm, false);
         var ref = repo.task(farm, task).orElseThrow(this::notFound);
         if (!ref.doneBy(tenant.getMembershipId())) throw notFound();
@@ -64,8 +76,21 @@ public class TaskReviewService {
         // A second press, or a retry after a lost answer, changes nothing.
         if (state.equals("SUBMITTED") || state.equals("ACCEPTED")) return feedChecks.withRation(farm, spec);
         if (!ref.status().equals("IN_PROGRESS")) throw new AppException(ErrorCode.CONFLICT, "Start the work before handing it in");
-        // Handed in after its end: charged now, as the scan would have (it does not look at handed-in work).
-        points.chargeIfLateAt(farm, task, clock.now());
+        // When the work was done — not when this request got through: a hand-in kept with no signal arrives later.
+        var times = repo.times(farm, task);
+        var received = clock.now();
+        DoneTime.Done done = doneTime.resolve(doneAt, deviceTime, times.plannedStart());
+        // No credible phone time: the work is taken as done the moment the server received it (one instant for both).
+        if (!done.fromDevice()) done = new DoneTime.Done(received, DoneTime.SERVER, done.skewMs(), done.refused());
+        // Nộp is pressed after the photos: never earlier than the last one taken.
+        var lastPhoto = done.fromDevice() ? repo.lastPhotoTakenAt(farm, task) : null;
+        if (lastPhoto != null && done.at().isBefore(lastPhoto))
+            done = new DoneTime.Done(lastPhoto, done.source(), done.skewMs(), null);
+        if (done.refused() != null)
+            log.info("Device time of hand-in {} refused ({}); server time used", task, done.refused());
+        // Done after its end: charged as the scan would have (it does not look at handed-in work). Done in time but only
+        // heard of now: a lateness the scan wrote meanwhile is excused.
+        points.settleLateness(farm, task, done.at(), times.due());
         // Work done cow by cow (Cập nhật thông số of some cows or a lot, Kiểm tra đàn): each cow its own check; a cow's
         // own readings ticket goes the readings' way.
         boolean byCow = TaskTargetService.byCow(spec) && !readings.isTicket(farm, task);
@@ -85,7 +110,7 @@ public class TaskReviewService {
         if (feed && why == null && feedChecks.offRation(farm, task, spec))
             throw new AppException(ErrorCode.INVALID_INPUT, "Say why the bags poured differ from the ration");
 
-        var at = clock.now();
+        var at = done.at();
         repo.event(farm, task, "HAND_IN", actor, why, spec.submitted());
         // The cows were given the drug when the work was done: their withdrawal starts now, whatever the owner decides.
         if (com.smartcattle.core_service.domain.operations.health.MedicationDoseRepository.DOSED.contains(spec.taskType()))
@@ -93,6 +118,14 @@ public class TaskReviewService {
         // The server's checks: a warning keeps the work for the owner; a failure makes it suspect.
         List<Check> checks = feed ? feedChecks.check(farm, task, spec, why)
                 : spec.taskType().equals(StockReceipts.TYPE) ? stockReceipts.check(farm, task, spec) : List.of();
+        // A meal fed far from its time waits for the owner instead of passing on its own.
+        if (feed) {
+            var timing = feedChecks.timing(farm, task, at);
+            if (timing.isPresent()) {
+                checks = new java.util.ArrayList<>(checks);
+                checks.add(timing.get());
+            }
+        }
         // Cows not found when the herd was looked over, or not bathed / trimmed: the owner sees them.
         if (spec.taskType().equals(TaskTargetService.HERDCHECK) || TaskTargetService.photoByCow(spec)
                 || spec.taskType().equals(TaskTargetService.SALE)) {
@@ -111,9 +144,9 @@ public class TaskReviewService {
             lifecycle.completeAccepted(farm, task, actor, at);
             settle(farm, task, spec, at, actor, actor);
             repo.event(farm, task, "AUTO_ACCEPT", null, null, null);
-            return feedChecks.withRation(farm, repo.handIn(farm, task, actor, at, "ACCEPTED"));
+            return feedChecks.withRation(farm, repo.handIn(farm, task, actor, received, done, "ACCEPTED"));
         }
-        Spec result = repo.handIn(farm, task, actor, at, "SUBMITTED");
+        Spec result = repo.handIn(farm, task, actor, received, done, "SUBMITTED");
         lifecycle.announce(farm, task, actor);
         if (failed.isEmpty()) notifications.handedIn(farm, task, actor);
         else notifications.suspect(farm, task, String.join(". ", failed.stream().map(Check::detail).toList()));
@@ -148,8 +181,8 @@ public class TaskReviewService {
             notifications.returned(farm, task);
             return feedChecks.withRation(farm, back);
         }
-        lifecycle.completeAccepted(farm, task, actor, spec.review().handedInAt());
-        settle(farm, task, spec, spec.review().handedInAt(), spec.review().handedInBy(), actor);
+        lifecycle.completeAccepted(farm, task, actor, spec.review().workDoneAt());
+        settle(farm, task, spec, spec.review().workDoneAt(), spec.review().handedInBy(), actor);
         return feedChecks.withRation(farm, repo.decide(farm, task, "ACCEPTED", r.decision(), note, actor, null));
     }
 
@@ -174,9 +207,15 @@ public class TaskReviewService {
     /** Owner: the queue of one or more review states, the longest waiting first. */
     @Transactional(readOnly = true)
     public List<ReviewItem> queue(UUID farm, List<String> states) {
+        return queue(farm, states, null);
+    }
+
+    /** As queue; {@code include} (a task opened from a link) comes first when it is in these states, so never cut off. */
+    @Transactional(readOnly = true)
+    public List<ReviewItem> queue(UUID farm, List<String> states, UUID include) {
         guard.authorize(farm, true);
         if (states.isEmpty() || !STATES.containsAll(states)) throw new AppException(ErrorCode.INVALID_INPUT, "Unknown review state");
-        return repo.queue(farm, states);
+        return repo.queue(farm, states, include);
     }
 
     /** Required items still missing among those the assignee can turn in (typed values and bound photos). */
@@ -198,19 +237,26 @@ public class TaskReviewService {
      * Accepted work leaves its traces: a feeding goes into the lot's feed log at the time it was handed in (which
      * draws the store down) and its open bags stay in the barn for the next meal.
      */
-    private void settle(UUID farm, UUID task, Spec spec, java.time.LocalDateTime handedInAt, UUID by, UUID owner) {
-        if (spec.taskType().equals("feed")) feedChecks.settle(farm, task, spec, handedInAt);
-        // A move counts once accepted: a case's cow walked back, else the task's named cows, at the time handed in.
-        if (spec.taskType().equals("move") && !caseReturns.accepted(farm, task, handedInAt, by) && spec.toBarnId() != null)
+    private void settle(UUID farm, UUID task, Spec spec, java.time.LocalDateTime doneAt, UUID by, UUID owner) {
+        if (spec.taskType().equals("feed")) feedChecks.settle(farm, task, spec, doneAt, by);
+        // A move counts once accepted: a case's cow walked back, else the task's named cows, at the time the work was done.
+        if (spec.taskType().equals("move") && !caseReturns.accepted(farm, task, doneAt, by) && spec.toBarnId() != null)
             for (var cow : targets.list(farm, task))
-                relocation.relocate(farm, cow.cattleId(), spec.toBarnId(), by, handedInAt, "Theo việc được duyệt");
-        if (spec.taskType().equals("move")) fieldRequests.moveAccepted(farm, task, handedInAt, owner);
-        if (spec.taskType().equals("cull")) caseCulls.accepted(farm, task, handedInAt, owner);
+                relocation.relocate(farm, cow.cattleId(), spec.toBarnId(), by, doneAt, "Theo việc được duyệt");
+        if (spec.taskType().equals("move")) fieldRequests.moveAccepted(farm, task, doneAt, owner);
+        if (spec.taskType().equals("cull")) caseCulls.accepted(farm, task, doneAt, owner);
         if (spec.taskType().equals("intake")) intakes.accepted(farm, task, owner);
         // Goods received: the counted quantity into the store at the ordered price.
-        if (spec.taskType().equals(StockReceipts.TYPE)) stockReceipts.accepted(farm, task, spec, handedInAt, owner);
+        if (spec.taskType().equals(StockReceipts.TYPE)) stockReceipts.accepted(farm, task, spec, doneAt, owner);
         // Readings held for review enter the cow's record, as the worker's.
         if (heldReadings(spec)) readings.accepted(farm, task, by);
-        treatmentPlans.accepted(farm, task, spec, handedInAt);
+        // Self-reported "Việc khác" accepted by the owner awards +1 point (capped at 3/worker/day).
+        if ("other".equals(spec.taskType()) && repo.isSelfReport(farm, task)) {
+            UUID assignee = repo.task(farm, task).map(AcceptanceRepository.TaskRef::assignee).orElse(null);
+            var cows = targets.list(farm, task);
+            UUID cattleId = cows.size() == 1 ? cows.getFirst().cattleId() : null;
+            points.awardOtherWork(farm, assignee, task, cattleId, (doneAt != null ? doneAt : clock.now()).toLocalDate());
+        }
+        treatmentPlans.accepted(farm, task, spec, doneAt);
     }
 }

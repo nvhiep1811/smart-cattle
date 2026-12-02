@@ -5,7 +5,7 @@ import { CalendarDays, Layers } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CardStat } from '@/components/ui/CardStat';
 import { brandHeaderClass, glassIconButtonClass, panelClass } from '@/components/ui/classes';
-import { StatusGlyph } from '@/components/ui/StatusGlyph';
+import { MedicalStatusIcon } from '@/components/ui/MedicalStatusIcon';
 import { Tooltip } from '@/components/ui/Tooltip';
 import type { LotMoney } from '@/hooks/queries/tenant/useLots';
 import { GAIN_TARGET, decimal, type LotInfo } from '@/modules/tenant/barns/barnLabels';
@@ -91,11 +91,19 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, barnName, report, o
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-2">
-          {row.cases > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white py-0.5 pl-[5px] pr-[9px] text-[11px] font-bold leading-4 text-[#be123c]">
-              <StatusGlyph tone="severe" size={14} />
-              {row.cases} <Trans>ca bệnh</Trans>
-            </span>
+          {!done && (
+            <MedicalStatusIcon
+              surface="brand"
+              status={row.awaitingCases > 0 ? 'urgent' : row.cases > 0 ? 'sick' : 'healthy'}
+              size={16}
+              label={
+                row.awaitingCases > 0
+                  ? t`${row.awaitingCases} ca chờ duyệt`
+                  : row.cases > 0
+                    ? t`${row.cases} ca đang theo dõi`
+                    : t`Lô khoẻ mạnh`
+              }
+            />
           )}
           {/* What the lot's plan is short of in the stock, with filled-in receipts (owner only). */}
           {owner && lot.id && !done && <PlanShortageMenu lotId={lot.id} />}

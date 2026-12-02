@@ -72,7 +72,7 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Active farm owner access required}
         '404': {description: Service plan not found}
-        '409': {description: 'Stale or unavailable offer, operation mismatch, conflicting key, unresolved order or purchased change awaiting activation'}
+        '409': {description: 'Conflict: SUBSCRIPTION_ORDER_ALREADY_OPEN (unresolved order), SERVICE_PLAN_VERSION_MISMATCH (stale plan version), SERVICE_PLAN_NOT_PURCHASABLE (disabled/unconfigured offer), SUBSCRIPTION_STATE_CHANGED (operation/subscription mismatch or scheduled change), or CONFLICT (idempotency key payload mismatch)'}
   /farms/{farmId}/subscription/orders/{orderId}:
     parameters:
       - $ref: '#/components/parameters/Farm'
@@ -239,6 +239,14 @@ components:
           type: [string, 'null']
           format: date-time
           description: Set once PayOS confirmed the link ended unpaid (cancelled, expired or failed); the order no longer blocks a new one.
+        settlementAppliedAt:
+          type: [string, 'null']
+          format: date-time
+          description: Set once verified payment settlement has been applied to the farm subscription and entitlements.
+        settlementStatus:
+          type: [string, 'null']
+          enum: [VERIFIED_PENDING_APPLY, RETRYABLE, APPLIED, REQUIRES_RECONCILIATION, null]
+          description: Current verified payment settlement state recorded in the local ledger (populated from webhook or reconciliation).
         operation: {type: string, enum: [PURCHASE, RENEW, CHANGE, UPGRADE]}
         offer:
           type: object
@@ -290,3 +298,9 @@ components:
         providerStatus:
           type: [string, 'null']
           enum: [PENDING, PROCESSING, UNDERPAID, PAID, CANCELLED, EXPIRED, FAILED, null]
+        settlementStatus:
+          type: [string, 'null']
+          enum: [VERIFIED_PENDING_APPLY, RETRYABLE, APPLIED, REQUIRES_RECONCILIATION, null]
+        settlementAppliedAt:
+          type: [string, 'null']
+          format: date-time

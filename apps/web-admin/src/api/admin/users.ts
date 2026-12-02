@@ -10,12 +10,19 @@ export type AccountStatusChange = NonNullable<
 >['content']['application/json'];
 
 export const listAccounts = (
-  params: { query?: string; enabled?: boolean; page?: number; size?: number } = {},
+  params: {
+    query?: string;
+    enabled?: boolean;
+    idleDays?: number;
+    page?: number;
+    size?: number;
+  } = {},
 ) =>
   apiRequest<PageResponse<PlatformAccount>>('/admin/users', {
     query: {
       query: params.query || undefined,
       enabled: params.enabled,
+      idleDays: params.idleDays,
       page: params.page ?? 0,
       size: params.size ?? 50,
     },

@@ -55,7 +55,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
-@SpringBootTest(properties = "app.subscription.upgrades.enabled=true")
+@SpringBootTest(properties = {"app.subscription.upgrades.enabled=true", "app.subscription.renewal.window-days=-1"})
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class UpgradeQuoteIntegrationTest {

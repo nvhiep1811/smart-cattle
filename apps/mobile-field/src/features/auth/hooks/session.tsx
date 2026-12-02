@@ -1,4 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
+import { API_URL } from '@/config';
 import {
   clearAuthSession,
   getStorageItem,
@@ -8,24 +11,35 @@ import {
   setAuthSession,
   setStorageItem,
 } from '@/lib/auth/token-storage';
-import { setFarmForbiddenHandler, setSessionEndedHandler } from '@/api/client';
-import { getInstallationId } from '@/lib/device';
+import { ensureFreshSession, setFarmForbiddenHandler, setSessionEndedHandler } from '@/api/client';
+import { getInstallationId, rotateInstallationId } from '@/lib/device';
 import { forgetImages } from '@/lib/protectedImages';
 import { revokeThisPhone } from '@/lib/push';
 import { withTimeout } from '@/lib/timeout';
 import { getMe, login, logout } from '@/api/auth.api';
-import { noteAnswer } from '@/sync';
+import { noteAnswer, subscribeSessionEvents } from '@/sync';
+import { forgetBiometricLogin } from '../utils/biometric';
+import { decideFarmForbiddenAction } from '../utils/remoteSignOut';
 import { toProfile, type Profile } from './profile';
+
+export type SignedOutReason = 'manual' | 'remote' | 'passwordChanged';
 
 type State =
   | { status: 'loading' }
-  | { status: 'signedOut'; endedRemotely: boolean }
+  | {
+      status: 'signedOut';
+      endedRemotely: boolean;
+      reason?: SignedOutReason;
+      prefillAccount?: string;
+    }
   | { status: 'signedIn'; profile: Profile };
 
 type Session = {
   state: State;
   signIn: (username: string, password: string) => Promise<Profile>;
   signOut: () => Promise<void>;
+  /** Clears local session after POST /auth/change-password without calling /auth/logout (server already bumped tokenVersion). */
+  completePasswordChange: (prefillAccount?: string) => Promise<void>;
 };
 
 const PROFILE_KEY = 'smartcattle_profile';
@@ -33,6 +47,7 @@ const PROFILE_KEY = 'smartcattle_profile';
 const SessionContext = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const [state, setState] = useState<State>({ status: 'loading' });
 
   // A stored token and profile are enough to open the app offline; the API refreshes or ends it later.
@@ -62,38 +77,91 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setSessionEndedHandler(() => {
       void removeStorageItem(PROFILE_KEY);
       forgetImages();
+      queryClient.clear();
       setState({ status: 'signedOut', endedRemotely: true });
     });
     return () => setSessionEndedHandler(null);
-  }, []);
+  }, [queryClient]);
 
-  // A 403 from the farm: ask the server whether this person still works there (one check at a time). Disabled in
-  // the farm → the session ends on this phone and the farm's data leaves it, as the server already ended it there.
+  // A 403 from the farm: `FARM_REAUTHENTICATION_REQUIRED` means the owner signed this device out remotely
+  // (membership remains ACTIVE so they can re-login with fresh credentials) -> sign out immediately.
+  // Any other 403 checks `getMe()` to see if the worker was disabled/offboarded from this farm.
   const farmId = state.status === 'signedIn' ? state.profile.farmId : null;
   useEffect(() => {
     if (!farmId) return;
     let checking = false;
-    setFarmForbiddenHandler((forbidden) => {
-      if (checking || forbidden !== farmId) return;
+    const endSessionRemotely = async () => {
+      await queryClient.cancelQueries().catch(() => undefined);
+      await forgetBiometricLogin().catch(() => undefined);
+      await rotateInstallationId().catch(() => undefined);
+      await clearAuthSession().catch(() => undefined);
+      await removeStorageItem(PROFILE_KEY).catch(() => undefined);
+      forgetImages();
+      queryClient.clear();
+      setState({ status: 'signedOut', endedRemotely: true, reason: 'remote' });
+    };
+    const handleFarmForbidden = (forbidden: string, errorCode?: string) => {
+      if (checking) return;
+      const decision = decideFarmForbiddenAction({
+        activeFarmId: farmId,
+        forbiddenFarmId: forbidden,
+        errorCode,
+      });
+      if (decision === 'ignore') return;
       checking = true;
+      if (decision === 'signOutNow') {
+        void endSessionRemotely().finally(() => {
+          checking = false;
+        });
+        return;
+      }
       void getMe()
         .then(async (me) => {
           const still = me.memberships.some(
             (m) => m.farmId === farmId && m.status === 'ACTIVE' && m.farmStatus === 'ACTIVE',
           );
           if (still) return;
-          await clearAuthSession().catch(() => undefined);
-          await removeStorageItem(PROFILE_KEY).catch(() => undefined);
-          forgetImages();
-          setState({ status: 'signedOut', endedRemotely: true });
+          await endSessionRemotely();
         })
         .catch(() => undefined) // no answer: checked again on the next 403
         .finally(() => {
           checking = false;
         });
-    });
-    return () => setFarmForbiddenHandler(null);
-  }, [farmId]);
+    };
+    setFarmForbiddenHandler(handleFarmForbidden);
+
+    // Foreground real-time SSE channel: kicks the phone to /login within ~100-300ms when the owner
+    // signs out, suspends, or offboards the worker. Automatically closes in background / offline.
+    let stopStream: (() => void) | null = null;
+    const syncStream = () => {
+      const shouldConnect = AppState.currentState === 'active' && onlineManager.isOnline();
+      if (shouldConnect && !stopStream) {
+        stopStream = subscribeSessionEvents({
+          url: `${API_URL}/sync/session-events`,
+          farmId,
+          getToken: getStoredToken,
+          ensureFreshSession,
+          onRevoked: () => {
+            handleFarmForbidden(farmId, 'FARM_REAUTHENTICATION_REQUIRED');
+          },
+          onForbidden: handleFarmForbidden,
+        });
+      } else if (!shouldConnect && stopStream) {
+        stopStream();
+        stopStream = null;
+      }
+    };
+    syncStream();
+    const appSub = AppState.addEventListener('change', syncStream);
+    const onlineSub = onlineManager.subscribe(syncStream);
+
+    return () => {
+      setFarmForbiddenHandler(null);
+      appSub.remove();
+      onlineSub();
+      stopStream?.();
+    };
+  }, [farmId, queryClient]);
 
   const signIn = useCallback(async (username: string, password: string) => {
     const res = await login(username, password, await getInstallationId());
@@ -121,13 +189,35 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     } finally {
       await clearAuthSession().catch(() => undefined);
       await removeStorageItem(PROFILE_KEY).catch(() => undefined);
-      // The farm's photos kept on this phone go with the person.
+      // The farm's photos and query cache kept on this phone go with the person.
       forgetImages();
-      setState({ status: 'signedOut', endedRemotely: false });
+      queryClient.clear();
+      setState({ status: 'signedOut', endedRemotely: false, reason: 'manual' });
     }
-  }, []);
+  }, [queryClient]);
 
-  const value = useMemo(() => ({ state, signIn, signOut }), [state, signIn, signOut]);
+  const completePasswordChange = useCallback(
+    async (prefillAccount?: string) => {
+      await queryClient.cancelQueries().catch(() => undefined);
+      await forgetBiometricLogin().catch(() => undefined);
+      await clearAuthSession().catch(() => undefined);
+      await removeStorageItem(PROFILE_KEY).catch(() => undefined);
+      forgetImages();
+      queryClient.clear();
+      setState({
+        status: 'signedOut',
+        endedRemotely: false,
+        reason: 'passwordChanged',
+        prefillAccount,
+      });
+    },
+    [queryClient],
+  );
+
+  const value = useMemo(
+    () => ({ state, signIn, signOut, completePasswordChange }),
+    [state, signIn, signOut, completePasswordChange],
+  );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

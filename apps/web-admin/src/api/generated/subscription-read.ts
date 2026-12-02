@@ -53,6 +53,18 @@ export interface components {
       /** Format: date-time */
       expiresAt: string | null;
       autoRenew: boolean;
+      /** @description Contracted VND price paid for the active term (fallback to current catalog price on legacy rows). */
+      contractedPriceVnd: number | null;
+      /**
+       * Format: int32
+       * @description Contracted billing period in months for the active term.
+       */
+      contractedBillingPeriodMonths: number | null;
+      /**
+       * Format: date-time
+       * @description Earliest instant when RENEW is allowed for this active paid term; null for open-ended/free plans.
+       */
+      renewalOpensAt: string | null;
     };
   };
   responses: {

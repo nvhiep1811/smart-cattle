@@ -59,6 +59,14 @@ export interface operations {
           deviceId: string;
           /** @description Opaque server-issued cursor. Never parse or manufacture it. */
           cursor: string;
+          /**
+           * @description Optional activity context explaining why the device synchronized. Defaults to APP_OPEN when omitted.
+           * @enum {string}
+           */
+          trigger?:
+            'INITIAL_SYNC' | 'APP_OPEN' | 'ONLINE_RECOVERY' | 'OUTBOX_FLUSH' | 'MANUAL_REFRESH';
+          /** @description Optional count of queued field records uploaded right before this acknowledgement. */
+          itemsSent?: number;
         };
       };
     };

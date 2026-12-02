@@ -104,6 +104,13 @@ export const resetPassword = (resetToken: string, newPassword: string) =>
     anonymous: true,
   });
 
+/** Changes the signed-in user's password; server revokes all sessions and clears auth cookies. */
+export const changePassword = (oldPassword: string, newPassword: string) =>
+  apiRequest<null>('/auth/change-password', {
+    method: 'POST',
+    body: { oldPassword, newPassword },
+  });
+
 /** A worker sets their own password from the emailed invitation; they sign in separately afterwards. */
 export const acceptWorkerInvitation = (token: string, password: string) =>
   apiRequest<null>('/auth/worker-invitations/accept', {

@@ -4,15 +4,17 @@ import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Layers, Loader2, Search, X } from 'lucide-react';
 import type { CowEconomics } from '@/api/tenant/lotEconomics';
-import { glassBackdropClass, panelClass } from '@/components/ui/classes';
+import { buttonClasses, glassBackdropClass, panelClass } from '@/components/ui/classes';
 import { HistoryLog } from '@/components/domain/HistoryLog';
 import { WorkPhotoSet } from '@/components/domain/WorkPhotoSet';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { GlassToolbar } from '@/components/ui/GlassToolbar';
 import { GroupedListbox } from '@/components/ui/GroupedListbox';
-import { PanelPager } from '@/components/ui/PanelPager';
+import { MedicalStatusIcon } from '@/components/ui/MedicalStatusIcon';
 import { QueryState } from '@/components/ui/QueryState';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
+import { Tooltip } from '@/components/ui/Tooltip';
+import { useHealthCases } from '@/hooks/queries/tenant/useHealthCases';
 import { useCowLog, useLotBoard, useLotEconomics, useLotLog } from '@/hooks/queries/tenant/useLots';
 import { usePeekCow } from '@/hooks/queries/tenant/usePeekCow';
 import { useCattleTwin } from '@/hooks/queries/tenant/useCattleTwin';
@@ -52,6 +54,7 @@ const isoToday = () => {
 };
 const dmy = (d: string | null | undefined) =>
   d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—';
+const dm = (d: string | null | undefined) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '—');
 
 export const CattleListPage: React.FC = () => {
   const { t } = useLingui();
@@ -69,7 +72,6 @@ export const CattleListPage: React.FC = () => {
     (r) => !needle || `${r.lot.name ?? ''} ${r.code}`.toLocaleLowerCase('vi').includes(needle),
   );
   const picked = shown.find((r) => r.lot.id === params.get('lot')) ?? shown[0] ?? null;
-  const at = picked ? shown.indexOf(picked) : -1;
   const set = (next: Record<string, string | null>) => {
     const p = new URLSearchParams(params);
     for (const [k, v] of Object.entries(next)) {
@@ -131,11 +133,34 @@ export const CattleListPage: React.FC = () => {
         isLoading={board.isLoading}
         error={board.error}
         onRetry={() => void board.refetch()}
+        isEmpty={!!board.data && shown.length === 0}
+        empty={{
+          icon: <Layers />,
+          title: needle
+            ? t`Không có lô nào khớp`
+            : tab === 'sold'
+              ? t`Chưa có lô nào bán xong`
+              : t`Chưa có lô đang nuôi`,
+          description: needle
+            ? t`Thử từ khoá khác hoặc xoá ô tìm kiếm.`
+            : tab === 'sold'
+              ? t`Lô tự chuyển sang đây khi con cuối cùng được bán hoặc loại.`
+              : t`Mở lô nuôi đầu tiên để theo dõi hồ sơ từng con và lịch sử tăng trọng.`,
+          action:
+            !needle && rows.length === 0 ? (
+              <Link
+                to="/app/lots"
+                className={`${buttonClasses({ variant: 'brand', size: 'compact' })} no-underline`}
+              >
+                {t`Mở danh sách lô`}
+              </Link>
+            ) : undefined,
+        }}
       >
-        <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 max-lg:auto-rows-max max-lg:overflow-y-auto lg:grid-cols-[clamp(240px,24vw,320px)_minmax(0,1fr)]">
           <aside
             aria-label={t`Các lô`}
-            className={`${panelClass} flex min-h-0 flex-col bg-surface`}
+            className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface max-lg:max-h-[360px]`}
           >
             <CarePanelHeader
               tile={<span className="text-[17px] tabular-nums">{shown.length}</span>}
@@ -190,14 +215,23 @@ export const CattleListPage: React.FC = () => {
                       </span>
                     </span>
                   </span>
-                  <span className="flex flex-col items-end text-[13px] tabular-nums">
+                  <span className="flex flex-col items-end gap-1 text-[13px] tabular-nums">
                     <span className="font-semibold text-ink">
                       {r.done ? t`Đã bán` : r.length ? `${r.day}/${r.length}` : t`ngày ${r.day}`}
                     </span>
-                    {r.cases > 0 && (
-                      <span className="font-semibold text-warning">
-                        {r.cases} <Trans>ốm</Trans>
-                      </span>
+                    {!r.done && (
+                      <MedicalStatusIcon
+                        surface="plain"
+                        status={r.awaitingCases > 0 ? 'urgent' : r.cases > 0 ? 'sick' : 'healthy'}
+                        size={14}
+                        label={
+                          r.awaitingCases > 0
+                            ? t`${r.awaitingCases} ca chờ duyệt`
+                            : r.cases > 0
+                              ? t`${r.cases} ca đang theo dõi`
+                              : t`Lô khoẻ mạnh`
+                        }
+                      />
                     )}
                   </span>
                 </>
@@ -212,9 +246,6 @@ export const CattleListPage: React.FC = () => {
               <LotRecord
                 key={picked.lot.id}
                 row={picked}
-                position={`${at + 1}/${shown.length}`}
-                onPrev={at > 0 ? () => pick(shown[at - 1]) : undefined}
-                onNext={at < shown.length - 1 ? () => pick(shown[at + 1]) : undefined}
                 cowId={params.get('cow')}
                 onCow={(id) => set({ cow: id })}
                 onCloseCow={() => set({ cow: null })}
@@ -237,14 +268,17 @@ export const CattleListPage: React.FC = () => {
 
 const LotRecord: React.FC<{
   row: LotRow;
-  position: string;
-  onPrev?: () => void;
-  onNext?: () => void;
   cowId: string | null;
   onCow: (id: string) => void;
   onCloseCow: () => void;
-}> = ({ row, position, onPrev, onNext, cowId, onCow, onCloseCow }) => {
+}> = ({ row, cowId, onCow, onCloseCow }) => {
   const { t } = useLingui();
+  const { role } = useFarmSession();
+  const openCases = useHealthCases('OPEN', role === 'FARM_OWNER').data;
+  const openCaseByCow = useMemo(
+    () => new Map((openCases ?? []).map((c) => [c.cattleId, c])),
+    [openCases],
+  );
   const peek = usePeekCow();
   const lotId = row.lot.id!;
   const economics = useLotEconomics(lotId, true);
@@ -263,25 +297,49 @@ const LotRecord: React.FC<{
     const v = list.map(f).filter((x): x is number => x != null);
     return v.length ? v.reduce((t, x) => t + x, 0) / v.length : null;
   };
-  const facts: [string, string, string][] = [
-    [t`Số con`, t`${cows.length} con`, t`${live.length} đang ở lô`],
-    [
-      t`Cân vào → hiện tại`,
-      `${kgOf(mean(cows, (c) => c.intakeWeightKg))} → ${kgOf(mean(live, (c) => c.lastWeightKg))} kg`,
-      t`tăng ${(mean(cows, (c) => c.adgKgPerDay) ?? 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} kg/ngày`,
-    ],
-    [
-      t`Lần ốm`,
-      t`${cows.reduce((t, c) => t + c.healthCases, 0)} lần`,
-      t`${cows.filter((c) => c.healthCases > 0).length} con từng ốm`,
-    ],
-    [
-      t`Đã bán`,
-      sold.length ? t`${sold.length} con` : t`chưa bán`,
-      sold.length
+  const intakeDate = row.lot.startDate;
+  const latestWeighedOn =
+    (live.length ? live : cows)
+      .map((c) => c.lastWeighedOn)
+      .filter((d): d is string => !!d)
+      .sort()
+      .at(-1) ?? null;
+  const hasNewWeigh = !!latestWeighedOn && latestWeighedOn !== intakeDate;
+  const weightLabel = hasNewWeigh
+    ? t`Cân TB (${dm(intakeDate)} → ${dm(latestWeighedOn)})`
+    : t`Cân TB (${dm(intakeDate)} → nay)`;
+  const weightTip = hasNewWeigh
+    ? t`Ngày nhập lô: ${dmy(intakeDate)} · Cân gần nhất: ${dmy(latestWeighedOn)}`
+    : t`Ngày nhập lô: ${dmy(intakeDate)} · Chưa có lần cân mới`;
+
+  const facts: { key: string; label: string; value: string; sub: string; tip?: string }[] = [
+    {
+      key: 'count',
+      label: t`Số lượng`,
+      value: t`${cows.length} con`,
+      sub: t`${live.length} đang ở lô`,
+    },
+    {
+      key: 'weight',
+      label: weightLabel,
+      value: `${kgOf(mean(cows, (c) => c.intakeWeightKg))} → ${kgOf(mean(live, (c) => c.lastWeightKg))} kg`,
+      sub: t`tăng ${(mean(cows, (c) => c.adgKgPerDay) ?? 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} kg/ngày`,
+      tip: weightTip,
+    },
+    {
+      key: 'health',
+      label: t`Ca bệnh`,
+      value: t`${cows.reduce((sum, c) => sum + c.healthCases, 0)} ca`,
+      sub: t`${cows.filter((c) => c.healthCases > 0).length} con từng mắc`,
+    },
+    {
+      key: 'sold',
+      label: t`Xuất bán`,
+      value: sold.length ? t`${sold.length} con` : t`Chưa bán`,
+      sub: sold.length
         ? t`${moneyOf(soldKg ? soldAmount / soldKg : 0)}đ/kg · ${kgOf(soldKg / sold.length)} kg`
         : '—',
-    ],
+    },
   ];
 
   return (
@@ -290,42 +348,44 @@ const LotRecord: React.FC<{
         tile={<span className="text-[14px]">{row.code}</span>}
         title={row.lot.name ?? t`Lô`}
         sub={`${t`nhập ${dmy(row.lot.startDate)}`}${row.lot.expectedEndDate ? t` · xuất dự kiến ${dmy(row.lot.expectedEndDate)}` : ''} · ${row.done ? t`đã bán` : t`ngày ${row.day}` + (row.length ? `/${row.length}` : '')}`}
-        actions={
-          <PanelPager
-            position={position}
-            prevLabel={t`Lô trước`}
-            nextLabel={t`Lô sau`}
-            onPrev={onPrev}
-            onNext={onNext}
-          />
-        }
       />
       <div className="grid shrink-0 grid-cols-2 border-b border-line sm:grid-cols-4">
-        {facts.map(([k, v, sub], i) => (
+        {facts.map(({ key, label, value, sub, tip }, i) => (
           <div
-            key={k}
+            key={key}
             className={`flex min-w-0 flex-col gap-0.5 px-5 py-3 ${i ? 'sm:border-l sm:border-line' : ''}`}
           >
-            <span className="text-[12.5px] text-ink-muted">{k}</span>
+            {tip ? (
+              <Tooltip label={tip} side="bottom">
+                <span
+                  tabIndex={0}
+                  className="w-fit max-w-full cursor-help truncate text-[12.5px] text-ink-muted underline decoration-dotted decoration-ink-muted/50 underline-offset-4 outline-none focus-visible:text-ink"
+                >
+                  {label}
+                </span>
+              </Tooltip>
+            ) : (
+              <span className="truncate text-[12.5px] text-ink-muted">{label}</span>
+            )}
             <strong className="truncate text-[18px] font-extrabold text-ink tabular-nums">
-              {v}
+              {value}
             </strong>
             <span className="truncate text-[12px] text-ink-muted tabular-nums">{sub}</span>
           </div>
         ))}
       </div>
-      <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-line px-5">
+      <div className="flex min-h-[52px] shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-line px-5 py-1.5">
         <SegmentedTabs
           label="Xem"
           value={view}
           onChange={setView}
           tabs={[
-            { key: 'log' as View, label: t`Lịch sử lô` },
-            { key: 'cows' as View, label: t`Các con`, count: cows.length },
+            { key: 'log' as View, label: t`Lịch sử` },
+            { key: 'cows' as View, label: t`Số lượng`, count: cows.length },
           ]}
         />
         {view === 'cows' && (
-          <label className="flex h-10 w-[220px] items-center gap-2 rounded-[11px] bg-surface-sunken px-3 text-ink-muted">
+          <label className="flex h-10 min-w-[150px] max-w-[220px] flex-1 items-center gap-2 rounded-[11px] bg-surface-sunken px-3 text-ink-muted">
             <Search className="h-4 w-4 shrink-0" aria-hidden />
             <span className="sr-only">
               <Trans>Tìm mã bò</Trans>
@@ -353,7 +413,7 @@ const LotRecord: React.FC<{
           />
         </div>
       ) : (
-        <div className={`grid min-h-0 flex-1 ${cowId ? 'xl:grid-cols-[minmax(0,1fr)_420px]' : ''}`}>
+        <div className={`grid min-h-0 flex-1 ${cowId ? '2xl:grid-cols-[minmax(0,1fr)_380px]' : ''}`}>
           <div className="flex min-h-0 min-w-0 flex-col">
             {economics.isLoading ? (
               <div className="flex min-h-24 items-center justify-center">
@@ -366,7 +426,7 @@ const LotRecord: React.FC<{
                   role="row"
                   className={`hidden h-12 shrink-0 items-center gap-4 border-b border-line px-5 text-xs font-bold uppercase tracking-[0.08em] whitespace-nowrap text-ink-muted md:grid ${COWS}`}
                 >
-                  {[t`Bò`, t`Vào lô`, t`Nay`, t`Chênh`, t`Tình trạng`].map((c) => (
+                  {[t`Mã bò`, t`Cân nhập`, t`Cân hiện tại`, t`Tăng trọng`, t`Tình trạng`].map((c) => (
                     <span key={c} role="columnheader" className="truncate">
                       {c}
                     </span>
@@ -412,6 +472,15 @@ const LotRecord: React.FC<{
                     const gain =
                       now != null && c.intakeWeightKg != null ? now - c.intakeWeightKg : null;
                     const state = cowState(c);
+                    const openCase = openCaseByCow.get(c.cattleId);
+                    const isLiveInLot = c.status === 'ACTIVE' && !c.leftOn;
+                    const medicalStatus = openCase
+                      ? openCase.status === 'SUSPECTED' ||
+                        openCase.status === 'REVIEW' ||
+                        openCase.awaiting
+                        ? ('urgent' as const)
+                        : ('sick' as const)
+                      : ('healthy' as const);
                     const perDay = c.adgKgPerDay?.toLocaleString('vi-VN');
                     return (
                       <>
@@ -455,21 +524,38 @@ const LotRecord: React.FC<{
                           )}
                         </span>
                         <span className="flex min-w-0 flex-col items-end md:items-start">
-                          <span
-                            className="inline-flex items-center gap-1.5 text-[14px] font-semibold"
-                            style={{ color: state.color }}
-                          >
-                            <span
-                              aria-hidden
-                              className="h-2 w-2 shrink-0 rounded-full"
-                              style={{ background: state.color }}
+                          {isLiveInLot ? (
+                            <MedicalStatusIcon
+                              surface="plain"
+                              status={medicalStatus}
+                              size={16}
+                              label={
+                                medicalStatus === 'urgent'
+                                  ? t`Có báo gấp chờ duyệt`
+                                  : medicalStatus === 'sick'
+                                    ? t`Đang có ca bệnh`
+                                    : t`Khoẻ`
+                              }
                             />
-                            {state.label}
-                          </span>
-                          {state.sub && (
-                            <span className="truncate text-[12.5px] text-ink-muted tabular-nums">
-                              {state.sub}
-                            </span>
+                          ) : (
+                            <>
+                              <span
+                                className="inline-flex items-center gap-1.5 text-[14px] font-semibold"
+                                style={{ color: state.color }}
+                              >
+                                <span
+                                  aria-hidden
+                                  className="h-2 w-2 shrink-0 rounded-full"
+                                  style={{ background: state.color }}
+                                />
+                                {state.label}
+                              </span>
+                              {state.sub && (
+                                <span className="truncate text-[12.5px] text-ink-muted tabular-nums">
+                                  {state.sub}
+                                </span>
+                              )}
+                            </>
                           )}
                         </span>
                       </>
@@ -518,7 +604,7 @@ const CowLog: React.FC<{ cattleId: string; cow: CowEconomics | null; onClose: ()
   return (
     <aside
       aria-label={t`Nhật ký con bò`}
-      className="flex min-h-0 flex-col border-t border-line bg-[color-mix(in_srgb,var(--color-surface-sunken)_45%,var(--color-surface))] xl:border-l xl:border-t-0"
+      className="flex min-h-0 flex-col border-t border-line bg-[color-mix(in_srgb,var(--color-surface-sunken)_45%,var(--color-surface))] 2xl:border-l 2xl:border-t-0"
     >
       <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line pl-5 pr-3">
         <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
@@ -556,7 +642,6 @@ const CowLog: React.FC<{ cattleId: string; cow: CowEconomics | null; onClose: ()
 
 const deg = (n: number | null | undefined) =>
   n == null ? '—' : `${n.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}°`;
-const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /**
  * The cow's skin at intake or now: the photo set of that intake or check (up to five photos, AI and plain), which

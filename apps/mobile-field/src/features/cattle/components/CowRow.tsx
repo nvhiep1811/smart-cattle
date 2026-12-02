@@ -71,6 +71,7 @@ export function CowRow({
         .filter(Boolean)
         .join(', ')}
       onPress={onPress}
+      android_ripple={{ color: 'rgba(0,0,0,0.06)' }}
       // NativeWind wraps every Pressable on native and drops a function style; opt out.
       cssInterop={false}
       style={({ pressed }) => ({

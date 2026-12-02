@@ -118,6 +118,185 @@ function PortalLink({
   );
 }
 
+const NAV_SECTIONS = ['overview', 'solutions', 'technology', 'field-app', 'pricing'] as const;
+type NavSection = (typeof NAV_SECTIONS)[number];
+
+/** Tracks the active section without re-rendering the landing page body; locks briefly on click to avoid flicker. */
+function useActiveSection() {
+  const [active, setActive] = useState<NavSection>('overview');
+  const lockUntilRef = useRef(0);
+
+  const select = (id: NavSection) => {
+    lockUntilRef.current = Date.now() + 750;
+    setActive(id);
+  };
+
+  useEffect(() => {
+    let raf = 0;
+    const read = () => {
+      raf = 0;
+      if (Date.now() < lockUntilRef.current) return;
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80) {
+        setActive((prev) => (prev === 'pricing' ? prev : 'pricing'));
+        return;
+      }
+      let current: NavSection = 'overview';
+      for (const id of NAV_SECTIONS) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= 160) current = id;
+      }
+      setActive((prev) => (prev === current ? prev : current));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(read);
+    };
+    const onHash = () => {
+      const hash = window.location.hash.replace('#', '') as NavSection;
+      if (NAV_SECTIONS.includes(hash)) select(hash);
+    };
+    read();
+    onHash();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('hashchange', onHash);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('hashchange', onHash);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  return { active, select };
+}
+
+/** Desktop nav with constant font-weight (zero horizontal shift) and a single GPU sliding underline bar. */
+function DesktopNav({ isDark, scrolled }: { isDark: boolean; scrolled: boolean }) {
+  const { t } = useLingui();
+  const { active, select } = useActiveSection();
+  const navRef = useRef<HTMLElement>(null);
+  const linkRefs = useRef<Partial<Record<NavSection, HTMLAnchorElement | null>>>({});
+  const [bar, setBar] = useState<{ left: number; width: number } | null>(null);
+
+  const items: { id: NavSection; label: string }[] = [
+    { id: 'overview', label: t`Trang chủ` },
+    { id: 'solutions', label: t`Giải pháp` },
+    { id: 'technology', label: t`Công nghệ AI` },
+    { id: 'field-app', label: t`App thực địa` },
+    { id: 'pricing', label: t`Bảng giá` },
+  ];
+
+  useEffect(() => {
+    const measure = () => {
+      const el = linkRefs.current[active];
+      if (!el) return;
+      setBar({ left: el.offsetLeft, width: el.offsetWidth });
+    };
+    measure();
+    window.addEventListener('resize', measure, { passive: true });
+    return () => window.removeEventListener('resize', measure);
+  }, [active, t]);
+
+  return (
+    <nav
+      ref={navRef}
+      aria-label={t`Điều hướng`}
+      className="relative hidden min-w-0 flex-1 items-center justify-center gap-6 text-[13.5px] font-semibold lg:gap-7 xl:flex 2xl:gap-9"
+    >
+      {items.map((item) => {
+        const isActive = active === item.id;
+        return (
+          <a
+            key={item.id}
+            ref={(el) => {
+              linkRefs.current[item.id] = el;
+            }}
+            href={`#${item.id}`}
+            aria-current={isActive ? 'page' : undefined}
+            onClick={() => select(item.id)}
+            className={`relative whitespace-nowrap py-2 transition-colors duration-200 ${
+              isActive
+                ? isDark
+                  ? 'text-mkt-lime'
+                  : scrolled
+                    ? 'text-mkt-green'
+                    : 'text-neutral-950'
+                : isDark
+                  ? 'text-white/70 hover:text-white'
+                  : scrolled
+                    ? 'text-neutral-600 hover:text-neutral-950'
+                    : 'text-neutral-900/75 hover:text-neutral-950'
+            }`}
+          >
+            {item.label}
+          </a>
+        );
+      })}
+      {bar && (
+        <span
+          aria-hidden="true"
+          style={{
+            width: bar.width,
+            transform: `translate3d(${bar.left}px, 0, 0)`,
+          }}
+          className={`pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-full transition-[transform,width,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+            isDark ? 'bg-mkt-lime' : scrolled ? 'bg-mkt-green' : 'bg-neutral-950'
+          }`}
+        />
+      )}
+    </nav>
+  );
+}
+
+function MobileNavLinks({ isDark, onClose }: { isDark: boolean; onClose: () => void }) {
+  const { t } = useLingui();
+  const { active, select } = useActiveSection();
+  const items: { id: NavSection; label: string }[] = [
+    { id: 'overview', label: t`Trang chủ` },
+    { id: 'solutions', label: t`Giải pháp` },
+    { id: 'technology', label: t`Công nghệ AI` },
+    { id: 'field-app', label: t`App thực địa` },
+    { id: 'pricing', label: t`Bảng giá` },
+  ];
+  return (
+    <div className="space-y-0.5">
+      {items.map((item) => {
+        const isActive = active === item.id;
+        return (
+          <a
+            key={item.id}
+            href={`#${item.id}`}
+            aria-current={isActive ? 'page' : undefined}
+            onClick={() => {
+              select(item.id);
+              onClose();
+            }}
+            className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 font-semibold transition-colors ${
+              isActive
+                ? isDark
+                  ? 'text-mkt-lime'
+                  : 'text-mkt-green'
+                : isDark
+                  ? 'text-white/80 hover:bg-white/5 hover:text-white'
+                  : 'text-neutral-700 hover:bg-black/5 hover:text-neutral-950'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`h-4 w-[2.5px] rounded-full transition-opacity ${
+                isActive
+                  ? isDark
+                    ? 'bg-mkt-lime opacity-100'
+                    : 'bg-mkt-green opacity-100'
+                  : 'opacity-0'
+              }`}
+            />
+            {item.label}
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function SmartCattleLanding() {
   const { t } = useLingui();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -409,47 +588,8 @@ export default function SmartCattleLanding() {
             </span>
           </a>
 
-          {/* Navigation Links (Apple Style Clean Typography & Smooth Transitions) */}
-          <nav
-            className={`hidden min-w-0 flex-1 items-center justify-center gap-4 text-[13px] font-medium transition-colors lg:gap-5 xl:flex 2xl:gap-7 ${
-              isDark ? 'text-neutral-300' : 'text-neutral-800 font-semibold'
-            }`}
-          >
-            <a
-              href="#overview"
-              className={`whitespace-nowrap rounded-full px-3 py-1 transition-all duration-300 ${
-                isDark
-                  ? 'text-mkt-lime bg-white/5 font-semibold'
-                  : 'text-mkt-green bg-emerald-500/10 font-bold'
-              }`}
-            >
-              {t`Trang chủ`}
-            </a>
-            <a
-              href="#solutions"
-              className={`whitespace-nowrap px-2 py-1 transition-colors ${isDark ? 'hover:text-mkt-lime' : 'hover:text-mkt-green'}`}
-            >
-              {t`Giải pháp`}
-            </a>
-            <a
-              href="#technology"
-              className={`whitespace-nowrap px-2 py-1 transition-colors ${isDark ? 'hover:text-mkt-lime' : 'hover:text-mkt-green'}`}
-            >
-              {t`Công nghệ AI`}
-            </a>
-            <a
-              href="#field-app"
-              className={`whitespace-nowrap px-2 py-1 transition-colors ${isDark ? 'hover:text-mkt-lime' : 'hover:text-mkt-green'}`}
-            >
-              {t`App thực địa`}
-            </a>
-            <a
-              href="#pricing"
-              className={`whitespace-nowrap px-2 py-1 transition-colors ${isDark ? 'hover:text-mkt-lime' : 'hover:text-mkt-green'}`}
-            >
-              {t`Bảng giá`}
-            </a>
-          </nav>
+          {/* Navigation Links (Smooth GPU sliding underline, zero pill) */}
+          <DesktopNav isDark={isDark} scrolled={scrolled} />
 
           {/* Right Actions: Theme Toggle + Login + CTA */}
           <div className="hidden shrink-0 items-center gap-2 xl:flex 2xl:gap-3">
@@ -528,43 +668,7 @@ export default function SmartCattleLanding() {
             >
               {t`Điều hướng`}
             </div>
-            <div className="space-y-1">
-              <a
-                href="#overview"
-                onClick={() => setMobileOpen(false)}
-                className={`block rounded-2xl px-3.5 py-3 font-semibold transition-colors ${isDark ? 'bg-white/10 text-white' : 'bg-emerald-500/10 text-emerald-800'}`}
-              >
-                {t`Trang chủ`}
-              </a>
-              <a
-                href="#solutions"
-                onClick={() => setMobileOpen(false)}
-                className="block rounded-2xl px-3.5 py-3 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-              >
-                {t`Giải pháp`}
-              </a>
-              <a
-                href="#technology"
-                onClick={() => setMobileOpen(false)}
-                className="block rounded-2xl px-3.5 py-3 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-              >
-                {t`Công nghệ AI`}
-              </a>
-              <a
-                href="#field-app"
-                onClick={() => setMobileOpen(false)}
-                className="block rounded-2xl px-3.5 py-3 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-              >
-                {t`App thực địa`}
-              </a>
-              <a
-                href="#pricing"
-                onClick={() => setMobileOpen(false)}
-                className="block rounded-2xl px-3.5 py-3 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-              >
-                {t`Bảng giá`}
-              </a>
-            </div>
+            <MobileNavLinks isDark={isDark} onClose={() => setMobileOpen(false)} />
             <div
               className={`mt-2 flex flex-col gap-2 border-t px-1 pt-3 sm:flex-row sm:items-center sm:justify-between ${isDark ? 'border-white/10' : 'border-black/10'}`}
             >

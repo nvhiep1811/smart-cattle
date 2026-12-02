@@ -73,9 +73,62 @@ public class FeedService {
                 valid(conversion==null||conversion.compareTo(BigDecimal.ONE)==0,"kgPerUnit for kg must be 1");
                 conversion=BigDecimal.ONE;
             }
+            // A new unit has a new price by definition; within the same unit a > 3× move is most likely a typo.
+            if(!unitChanged && !Boolean.TRUE.equals(r.confirmPriceJump()) && PriceJump.beyond(old.referencePrice(),r.referencePrice()))
+                throw PriceJump.unconfirmed(old.referencePrice(),r.referencePrice(),"previous price");
             repo.updateFeedType(farm,id,new FeedTypeWrite(name,unit,conversion,r.referencePrice()==null?old.referencePrice():r.referencePrice(),r.status()==null?old.status():r.status()));
             UUID actor=guard.authorize(farm,true);repo.audit(farm,actor,"UPDATE",FEED_TYPE,id,null);
             var row=repo.getFeedType(farm,id);sync.feedType(actor,row);return row;
+        });
+    }
+
+    /**
+     * Owner-only audited batch price correction for active feed logs of a feed type in [from, to).
+     * Voids each affected log and creates an immutable replacement preserving work_task_id, fed_by, and quantity
+     * (physical stock does not change).
+     */
+    @Transactional public RepriceLogsResponse repriceLogs(UUID farm,UUID feedTypeId,String key,RepriceLogsRequest r) {
+        return guard.execute(farm,true,"POST","/feed-types/"+feedTypeId+"/reprice-logs",key,r,RepriceLogsResponse.class,()->{
+            UUID actor=guard.authorize(farm,true);
+            var type=repo.getFeedType(farm,feedTypeId);
+            valid(r.from()!=null && r.to()!=null && r.from().isBefore(r.to())
+                    && Duration.between(r.from(),r.to()).compareTo(Duration.ofDays(366))<=0,
+                    "Reprice period must be [from, to) and at most 366 days");
+            String reason=r.reason().strip();
+            valid(reason.length()>=5,"Reason must say why the price is corrected (at least 5 characters)");
+            // The catalog price is what the next feeding is booked at: correcting old logs alone repeats the typo.
+            if(!Boolean.FALSE.equals(r.updateReferencePrice())
+                    && (type.referencePrice()==null || type.referencePrice().compareTo(r.unitPrice())!=0)) {
+                repo.updateFeedType(farm,feedTypeId,new FeedTypeWrite(type.name(),type.unit(),type.kgPerUnit(),r.unitPrice(),type.status()));
+                repo.audit(farm,actor,"UPDATE",FEED_TYPE,feedTypeId,"Reference price "+type.referencePrice()+" -> "+r.unitPrice()+": "+reason);
+                sync.feedType(actor,repo.getFeedType(farm,feedTypeId));
+            }
+            var candidates=feeds.activeLogsForReprice(farm,feedTypeId,r.from(),r.to(),r.productionBatchId());
+            int replaced=0;
+            BigDecimal oldTotal=BigDecimal.ZERO;
+            BigDecimal newTotal=BigDecimal.ZERO;
+            Map<UUID,LocalDateTime> invalidatedBatches=new LinkedHashMap<>();
+            for(var c:candidates) {
+                if(c.unitPrice()!=null && c.unitPrice().compareTo(r.unitPrice())==0)continue;
+                UUID newId=UUID.randomUUID();
+                repo.voidFeedLog(farm,c.id(),actor,reason);
+                feeds.insertPriceReplacement(farm,c.id(),newId,actor,r.unitPrice(),reason);
+                repo.audit(farm,actor,"REPRICE",FEED_LOG,newId,"Repriced "+c.id()+" from "+c.unitPrice()+" to "+r.unitPrice()+": "+reason);
+                expenses.feed(farm,c.id(),actor);
+                expenses.feed(farm,newId,actor);
+                sync.feedLog(actor,repo.getFeedLog(farm,c.id()));
+                sync.feedLog(actor,repo.getFeedLog(farm,newId));
+                if(c.productionBatchId()!=null) {
+                    invalidatedBatches.merge(c.productionBatchId(),c.fedAt(),(a,b)->a.isBefore(b)?a:b);
+                }
+                replaced++;
+                oldTotal=oldTotal.add(c.costAmount()==null?BigDecimal.ZERO:c.costAmount());
+                newTotal=newTotal.add(c.quantity().multiply(r.unitPrice()).setScale(2,java.math.RoundingMode.HALF_UP));
+            }
+            for(var entry:invalidatedBatches.entrySet()) {
+                confirmations.invalidate(farm,entry.getKey(),entry.getValue());
+            }
+            return new RepriceLogsResponse(replaced,oldTotal,newTotal);
         });
     }
     private FeedType activeType(UUID farm,UUID id) {var f=repo.getFeedType(farm,id);available(f.status()==FeedStatus.ACTIVE,"Feed type inactive");return f;}
@@ -135,6 +188,15 @@ public class FeedService {
         });
     }
     @Transactional public FeedLog createLog(UUID farm,String key,LogRequest r) {
+        return createLogWithProvenance(farm,key,r,null,null);
+    }
+
+    /** Creates a feed log produced by an accepted feed work task, recording task link and actual feeder. */
+    @Transactional public FeedLog createTaskLog(UUID farm,String key,LogRequest r,UUID workTaskId,UUID fedBy) {
+        return createLogWithProvenance(farm,key,r,workTaskId,fedBy);
+    }
+
+    private FeedLog createLogWithProvenance(UUID farm,String key,LogRequest r,UUID workTaskId,UUID fedBy) {
         return guard.execute(farm,false,"POST","/daily-feed-logs",key,r,FeedLog.class,()->{
             policy.scope(farm,r.barnId(),r.productionBatchId(),false);policy.actual(r.fedAt());var type=activeType(farm,r.feedTypeId());
             FeedSchedule schedule=null;
@@ -143,7 +205,8 @@ public class FeedService {
                 validateScheduledLog(farm,schedule,r);
             } else valid(r.occurrenceAt()==null,"Direct record has no scheduled occurrence");
             UUID id=UUID.randomUUID(),actor=guard.authorize(farm,false);
-            repo.insertFeedLog(farm,id,actor,new FeedLogWrite(r.barnId(),r.productionBatchId(),r.feedTypeId(),r.scheduleId(),r.occurrenceAt(),r.fedAt(),r.actualQuantity(),type.unit(),type.referencePrice(),type.kgPerUnit()==null?null:r.actualQuantity().multiply(type.kgPerUnit()),r.actualQuantity().multiply(type.referencePrice()),r.note()));
+            UUID actualFeeder=fedBy!=null?fedBy:actor;
+            repo.insertFeedLog(farm,id,actor,new FeedLogWrite(r.barnId(),r.productionBatchId(),r.feedTypeId(),r.scheduleId(),r.occurrenceAt(),r.fedAt(),r.actualQuantity(),type.unit(),type.referencePrice(),type.kgPerUnit()==null?null:r.actualQuantity().multiply(type.kgPerUnit()),r.actualQuantity().multiply(type.referencePrice()),r.note(),workTaskId,actualFeeder));
             stock.recordFeedIssue(farm,r.feedTypeId(),r.actualQuantity(),id,actor);
             repo.audit(farm,actor,"CREATE",FEED_LOG,id,null);
             if(schedule!=null) {

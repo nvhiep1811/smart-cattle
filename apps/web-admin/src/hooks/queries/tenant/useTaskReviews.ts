@@ -57,11 +57,13 @@ export const useWorkerPointsMonths = (months: string[]) => {
 const useFarmId = () => useFarmSession().currentFarmId ?? '';
 
 /** One review queue; waiting work is checked every 15 s so a fresh hand-in (urgent readings above all) shows up. */
-export const useReviews = (state: ReviewState, enabled = true) => {
+export const useReviews = (state: ReviewState, enabled = true, include?: string | null) => {
   const farmId = useFarmId();
   return useQuery({
-    queryKey: reviewKeys.list(farmId, state),
-    queryFn: () => listReviews(farmId, state),
+    queryKey: include
+      ? [...reviewKeys.list(farmId, state), include]
+      : reviewKeys.list(farmId, state),
+    queryFn: () => listReviews(farmId, state, include),
     enabled: !!farmId && enabled,
     refetchInterval: state === 'SUBMITTED' ? 15_000 : false,
   });

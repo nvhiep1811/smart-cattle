@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  buildOtherWorkTitle,
+  formatLocalNow,
+  otherWorkStageLabel,
+  validateOtherWork,
+} from '../features/act/utils/otherWork.ts';
+
+test('validateOtherWork requires at least 1 photo and a meaningful note', () => {
+  assert.deepEqual(validateOtherWork({ photoCount: 0, note: '' }), {
+    valid: false,
+    missingPhotos: true,
+    missingNote: true,
+  });
+  assert.deepEqual(validateOtherWork({ photoCount: 1, note: 'ab' }), {
+    valid: false,
+    missingPhotos: false,
+    missingNote: true,
+  });
+  assert.deepEqual(validateOtherWork({ photoCount: 0, note: 'Sửa van nước chuồng A' }), {
+    valid: false,
+    missingPhotos: true,
+    missingNote: false,
+  });
+  assert.deepEqual(validateOtherWork({ photoCount: 2, note: 'Sửa van nước chuồng A' }), {
+    valid: true,
+    missingPhotos: false,
+    missingNote: false,
+  });
+});
+
+test('buildOtherWorkTitle prefers cow code, falls back to barn name, else plain title', () => {
+  assert.equal(buildOtherWorkTitle({ code: 'BL-009', barnName: 'Chuồng A' }), 'Việc khác · BL-009');
+  assert.equal(buildOtherWorkTitle({ barnName: 'Chuồng A' }), 'Việc khác · Chuồng A');
+  assert.equal(buildOtherWorkTitle({}), 'Việc khác');
+});
+
+test('formatLocalNow formats local ISO timestamp with seconds', () => {
+  const sample = new Date(2026, 11, 1, 8, 5, 9);
+  assert.equal(formatLocalNow(sample), '2026-12-01T08:05:09');
+});
+
+test('otherWorkStageLabel maps each submission stage to clear Vietnamese copy', () => {
+  assert.equal(otherWorkStageLabel({ kind: 'idle' }), 'Gửi duyệt');
+  assert.equal(otherWorkStageLabel({ kind: 'creating' }), 'Đang tạo phiếu…');
+  assert.equal(otherWorkStageLabel({ kind: 'uploading', done: 1, total: 2 }), 'Đang gửi ảnh 1/2…');
+  assert.equal(otherWorkStageLabel({ kind: 'handing-in' }), 'Đang gửi duyệt…');
+});
