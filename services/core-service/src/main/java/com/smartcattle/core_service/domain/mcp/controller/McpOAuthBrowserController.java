@@ -52,12 +52,24 @@ public class McpOAuthBrowserController {
         response.setHeader("Content-Security-Policy", McpOAuthBoundaryFilter.consentContentPolicy(consent.registeredRedirect()));
         return page;
     }
-    @PostMapping("/mcp/consent") public ResponseEntity<Void> decide(Authentication authentication,
+    @PostMapping("/mcp/consent") public ResponseEntity<?> decide(Authentication authentication,
+            HttpServletRequest request, HttpServletResponse response,
             @RequestParam String client_id, @RequestParam String state,
             @RequestParam(required = false) UUID farmId, @RequestParam String decision) {
         if (!"approve".equals(decision) && !"reject".equals(decision)) return ResponseEntity.badRequest().build();
-        String target = consents.decide(authentication, client_id, state, farmId, "approve".equals(decision));
-        return ResponseEntity.status(303).location(URI.create(target)).header(HttpHeaders.CACHE_CONTROL, "no-store").build();
+        URI target = URI.create(consents.decide(authentication, client_id, state, farmId, "approve".equals(decision)));
+        if ("https".equalsIgnoreCase(target.getScheme())
+                && "oauth-redirect.googleusercontent.com".equalsIgnoreCase(target.getHost())
+                && (target.getPort() == -1 || target.getPort() == 443)
+                && target.getRawPath().startsWith("/r/user_bound_custom-mcp-")) {
+            // End the form's redirect chain before Google's relay starts a new navigation.
+            // The destination comes from the validated OAuth decision, never from a form parameter.
+            response.setHeader("Referrer-Policy", "no-referrer");
+            var context = new Context(UiLocale.from(request));
+            context.setVariable("callback", target.toASCIIString());
+            return html("gemini-handoff", context);
+        }
+        return ResponseEntity.status(303).location(target).header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }
     @GetMapping("/mcp/connections") public ResponseEntity<String> connections(Authentication authentication, HttpServletRequest request) {
         var context = context(request); context.setVariable("connections", connections.list(authentication));
