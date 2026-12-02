@@ -19,22 +19,25 @@ const DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?)?$/;
 
 /** The cow mascot, as the assistant's round face. */
 export function Mascot({ size }: { size: number }) {
+  const insetSize = Math.round(size * 0.82);
   return (
     <View
       style={{
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: colors.forest,
+        backgroundColor: colors.surface,
+        borderWidth: 1.5,
+        borderColor: colors.brand,
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
       }}
     >
       <Image
-        source={require('@/assets/images/onboarding/cow-sketch.png')}
-        contentFit="cover"
-        style={{ width: size, height: size }}
+        source={require('@/assets/images/onboarding/cow-head.png')}
+        contentFit="contain"
+        style={{ width: insetSize, height: insetSize }}
       />
     </View>
   );

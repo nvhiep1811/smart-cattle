@@ -448,7 +448,7 @@ export function SmartMascotBubble({
               width: mascotSize,
               height: mascotSize,
               borderRadius: mascotSize / 2,
-              backgroundColor: '#0c4a34',
+              backgroundColor: colors.surface,
               alignItems: 'center',
               justifyContent: 'center',
               shadowColor: '#000000',
@@ -456,20 +456,19 @@ export function SmartMascotBubble({
               shadowRadius: u(10),
               shadowOffset: { width: 0, height: u(4) },
               elevation: 6,
-              borderWidth: 2.5,
-              borderColor: '#ffffff',
+              borderWidth: 2,
+              borderColor: colors.brand,
               overflow: 'visible',
             },
             mascotAnimatedStyle,
           ]}
         >
           <Image
-            source={require('@/assets/images/onboarding/cow-sketch.png')}
-            contentFit="cover"
+            source={require('@/assets/images/onboarding/cow-head.png')}
+            contentFit="contain"
             style={{
-              width: mascotSize - u(6),
-              height: mascotSize - u(6),
-              borderRadius: (mascotSize - u(6)) / 2,
+              width: mascotSize - u(10),
+              height: mascotSize - u(10),
             }}
           />
 
