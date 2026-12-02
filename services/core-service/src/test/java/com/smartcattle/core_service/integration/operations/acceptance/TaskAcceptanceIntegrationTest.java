@@ -950,6 +950,7 @@ class TaskAcceptanceIntegrationTest {
     JsonNode photo(Actor who, String line, String angle, String key, int expected) throws Exception {
         var image = new MockMultipartFile("image", "skin.png", "image/png", new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 2});
         var r = multipart(line + "/photos").file(image).param("angle", angle);
+        r.with(req -> { req.setRemoteAddr(who.farm().toString()); return req; });
         r.header("Authorization", "Bearer " + who.token()).header("X-Farm-Id", who.farm()).header("Idempotency-Key", key);
         return json.readTree(mvc.perform(r).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString()).path("data");
     }
@@ -1338,6 +1339,7 @@ class TaskAcceptanceIntegrationTest {
     JsonNode closeUp(Actor who, String line, int expected) throws Exception {
         var image = new MockMultipartFile("image", "skin.png", "image/png", new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1});
         var r = multipart(line + "/scans").file(image);
+        r.with(req -> { req.setRemoteAddr(who.farm().toString()); return req; });
         r.header("Authorization", "Bearer " + who.token()).header("X-Farm-Id", who.farm()).header("Idempotency-Key", UUID.randomUUID());
         return json.readTree(mvc.perform(r).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString()).path("data");
     }
@@ -3338,6 +3340,7 @@ class TaskAcceptanceIntegrationTest {
     JsonNode sidePhoto(Actor by, UUID cow, String angle, int expected) throws Exception {
         var image = new MockMultipartFile("image", "side.png", "image/png", new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 3});
         var r = multipart("/work-tasks/readings/side-photos").file(image).param("cattleId", cow.toString()).param("angle", angle);
+        r.with(req -> { req.setRemoteAddr(by.farm().toString()); return req; });
         r.header("Authorization", "Bearer " + by.token()).header("X-Farm-Id", by.farm()).header("Idempotency-Key", UUID.randomUUID());
         return json.readTree(mvc.perform(r).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString()).path("data");
     }
@@ -3547,7 +3550,8 @@ class TaskAcceptanceIntegrationTest {
     }
 
     MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder r, Actor a) {
-        return r.header("Authorization", "Bearer " + a.token()).header("X-Farm-Id", a.farm());
+        return r.with(req -> { req.setRemoteAddr(a.farm().toString()); return req; })
+                .header("Authorization", "Bearer " + a.token()).header("X-Farm-Id", a.farm());
     }
 
     MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder r, Actor a) {

@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.domain.agent.dialogue.AgentConversationRepository;
-import com.smartcattle.core_service.domain.agent.dialogue.AgentReadPresentation;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.AgentTurn;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
@@ -127,8 +126,7 @@ class AgentConversationKindIntegrationTest {
                 "SELECT reply_locale, presentation_version, suggested_action FROM agent_messages WHERE id=?",
                 UUID.fromString(current.path("id").asText()));
         assertThat(storedMeta.get("reply_locale")).isEqualTo("en");
-        assertThat(((Number) storedMeta.get("presentation_version")).intValue())
-                .isEqualTo(AgentReadPresentation.COMPOSED_VERSION);
+        assertThat(((Number) storedMeta.get("presentation_version")).intValue()).isEqualTo(1);
         assertThat(storedMeta.get("suggested_action")).isNull();
     }
 
