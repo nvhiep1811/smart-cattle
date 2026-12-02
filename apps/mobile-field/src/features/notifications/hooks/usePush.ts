@@ -5,11 +5,13 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
+import { markNoticeRead } from '@/api/notifications.api';
 import { eventDestination } from '@/api/push.api';
 import { PUSH_ENVIRONMENT } from '@/config';
 import { useProfile } from '@/hooks/useAuth';
 import { registerThisPhone } from '@/lib/push';
-import { pushRoute } from '../utils/notice';
+import { createPushTokenTracker, type PushTokenTracker } from '@/lib/pushInstallation';
+import { openTappedPush } from '../utils/notice';
 
 // A push that arrives while the app is open still shows, like one from the lock screen.
 Notifications.setNotificationHandler({
@@ -32,13 +34,16 @@ const projectId = (): string | undefined =>
  * build without an Expo project; a server with push turned off simply refuses, and nothing changes.
  */
 export function usePushNotifications() {
-  const { farmId, locale } = useProfile();
+  const { userId, farmId, locale } = useProfile();
   const client = useQueryClient();
   const opened = useRef<string | null>(null);
+  const trackerRef = useRef<PushTokenTracker | null>(null);
+  const expoTokenRef = useRef<{ projectId: string; expoToken: string } | null>(null);
 
   useEffect(() => {
     const project = projectId();
     if (Platform.OS === 'web' || !Device.isDevice || !project) return;
+    const tracker = (trackerRef.current ??= createPushTokenTracker());
     const register = (pushToken: string) =>
       registerThisPhone(
         {
@@ -49,26 +54,54 @@ export function usePushNotifications() {
           pushToken,
         },
         farmId,
+        userId,
       ).catch(() => undefined);
     let live = true;
+    const renewed = Notifications.addPushTokenListener((devicePushToken) => {
+      if (!live || !tracker.shouldHandleListenerToken(devicePushToken)) return;
+      // Pass devicePushToken explicitly so getExpoPushTokenAsync does not call getDevicePushTokenAsync()
+      // again and emit another onDevicePushToken event (which otherwise loops indefinitely).
+      void Notifications.getExpoPushTokenAsync({ projectId: project, devicePushToken })
+        .then((t) => {
+          if (!live) return;
+          expoTokenRef.current = { projectId: project, expoToken: t.data };
+          return register(t.data);
+        })
+        .catch(() => undefined);
+    });
     void (async () => {
       let { status } = await Notifications.getPermissionsAsync();
       if (status !== 'granted') ({ status } = await Notifications.requestPermissionsAsync());
       if (status !== 'granted' || !live) return;
-      const token = await Notifications.getExpoPushTokenAsync({ projectId: project });
-      if (live) await register(token.data);
+
+      const cached = expoTokenRef.current;
+      if (cached && cached.projectId === project) {
+        await register(cached.expoToken);
+        return;
+      }
+
+      tracker.beginInitialFetch();
+      try {
+        const deviceToken = await Notifications.getDevicePushTokenAsync();
+        if (!live) return;
+        tracker.markInitialToken(deviceToken);
+        const token = await Notifications.getExpoPushTokenAsync({
+          projectId: project,
+          devicePushToken: deviceToken,
+        });
+        if (!live) return;
+        expoTokenRef.current = { projectId: project, expoToken: token.data };
+        await register(token.data);
+      } finally {
+        if (live) tracker.endInitialFetch();
+      }
     })().catch(() => undefined);
-    const renewed = Notifications.addPushTokenListener(
-      () =>
-        void Notifications.getExpoPushTokenAsync({ projectId: project })
-          .then((t) => register(t.data))
-          .catch(() => undefined),
-    );
     return () => {
       live = false;
+      tracker.endInitialFetch();
       renewed.remove();
     };
-  }, [locale, farmId]);
+  }, [userId, farmId, locale]);
 
   useEffect(() => {
     const arrived = Notifications.addNotificationReceivedListener(
@@ -82,13 +115,15 @@ export function usePushNotifications() {
     const eventId = tapped?.notification.request.content.data?.eventId;
     if (typeof eventId !== 'string' || opened.current === eventId) return;
     opened.current = eventId;
-    void client.invalidateQueries({ queryKey: ['notices', farmId] });
-    eventDestination(eventId)
-      .then((to) => router.push(pushRoute(to, farmId)))
-      .catch(() => router.push({ pathname: '/bell', params: {} }))
-      .finally(
-        () => void Notifications.clearLastNotificationResponseAsync().catch(() => undefined),
-      );
+    void openTappedPush(eventId, farmId, {
+      resolveDestination: eventDestination,
+      navigate: (route) => router.push(route),
+      markRead: markNoticeRead,
+      invalidateNotices: (targetFarmId) =>
+        client.invalidateQueries({ queryKey: ['notices', targetFarmId] }),
+    }).finally(
+      () => void Notifications.clearLastNotificationResponseAsync().catch(() => undefined),
+    );
   }, [tapped, client, farmId]);
 }
 

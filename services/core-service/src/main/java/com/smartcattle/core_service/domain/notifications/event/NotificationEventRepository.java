@@ -84,6 +84,15 @@ public class NotificationEventRepository {
                 event.code().type() == Type.SCHEDULE ? Timestamp.valueOf(LocalDateTime.parse(event.revision())) : null);
     }
 
+    /** Companion IN_APP inbox row ID for a canonical event, if the IN_APP channel created one. */
+    public Optional<UUID> inboxNotificationId(UUID sourceEventId, UUID recipientUserId, UUID farmId) {
+        return jdbc.query("""
+                SELECT id FROM notifications
+                WHERE source_event_id = ? AND recipient_user_id = ? AND farm_id = ?
+                """, (row, index) -> row.getObject(1, UUID.class), sourceEventId, recipientUserId, farmId)
+                .stream().findFirst();
+    }
+
     public void delivery(UUID id, UUID farm, Channel channel, boolean eligible, Instant at) {
         jdbc.update("""
                 INSERT INTO notification_deliveries(id,event_id,farm_id,channel,state,next_attempt_at,created_at,updated_at)

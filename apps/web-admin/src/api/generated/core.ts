@@ -24,10 +24,13 @@ export interface paths {
      *     signing in again. Missing, foreign, expired and no-longer-authorized events
      *     all return 404 without routing metadata. New events after farm signout still
      *     require a login generation strictly newer than that farm's cutoff.
-     *     Returns only an allowlisted destination kind, event, farm and resource IDs;
+     *     Returns only an allowlisted destination kind, event, farm, resource IDs and
+     *     optional companion IN_APP notification ID (null when only PUSH was sent);
      *     never a caller-controlled URL, private description or bearer link. The FE
      *     selects the farm and loads the actual resource through its independently
-     *     authorized API. A resolved hint is not a read receipt or future access grant.
+     *     authorized API. A resolved hint is not a read receipt or future access grant;
+     *     when inboxNotificationId is present, clients may mark it read via
+     *     PATCH /notifications/{id}/read after opening the destination.
      *     This read operation does not enable PUSH and is independent of registry's flag.
      */
     get: operations['resolveNotificationEventDestination'];
@@ -7932,6 +7935,11 @@ export interface components {
         | 'STOCK_ITEM';
       /** Format: uuid */
       resourceId: string;
+      /**
+       * Format: uuid
+       * @description Companion IN_APP inbox row ID for read receipts via PATCH /notifications/{id}/read; null when no inbox row exists.
+       */
+      inboxNotificationId?: string | null;
     };
     Error: {
       code: string;
@@ -8976,6 +8984,15 @@ export interface components {
        * @default false
        */
       includeActionSuggestion: boolean | null;
+      /** @description Optional active-screen resource UUIDs (cattleId, barnId, taskId). Server-verified for multi-tenant BOLA and worker assignment before any AI call is admitted. */
+      screenContext?: {
+        /** Format: uuid */
+        cattleId?: string | null;
+        /** Format: uuid */
+        barnId?: string | null;
+        /** Format: uuid */
+        taskId?: string | null;
+      } | null;
     };
     MessageEnvelope: components['schemas']['schemas-Envelope'] & {
       data?: components['schemas']['Message'];
@@ -13849,7 +13866,7 @@ export interface components {
         };
       };
     };
-    /** @description Escaped HTML; Cache-Control no-store, Referrer-Policy no-referrer, framing denied; no credentials in links */
+    /** @description Escaped HTML; Cache-Control no-store, Referrer-Policy same-origin, framing denied; no credentials in links */
     Html: {
       headers: {
         [name: string]: unknown;
@@ -13858,7 +13875,7 @@ export interface components {
         'text/html': string;
       };
     };
-    /** @description Native HTML/form denial, no business execution; no-store and no-referrer */
+    /** @description Native HTML/form denial, no business execution; no-store and same-origin referrer policy */
     HtmlError: {
       headers: {
         [name: string]: unknown;
@@ -26127,7 +26144,7 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
-      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
+      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), PLAN_TASK_DAY_FIXED (work of a lot or treatment plan moved off its plan day: only its time within that day moves), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
       409: {
         headers: {
           [name: string]: unknown;

@@ -28,10 +28,13 @@ paths:
         signing in again. Missing, foreign, expired and no-longer-authorized events
         all return 404 without routing metadata. New events after farm signout still
         require a login generation strictly newer than that farm's cutoff.
-        Returns only an allowlisted destination kind, event, farm and resource IDs;
+        Returns only an allowlisted destination kind, event, farm, resource IDs and
+        optional companion IN_APP notification ID (null when only PUSH was sent);
         never a caller-controlled URL, private description or bearer link. The FE
         selects the farm and loads the actual resource through its independently
-        authorized API. A resolved hint is not a read receipt or future access grant.
+        authorized API. A resolved hint is not a read receipt or future access grant;
+        when inboxNotificationId is present, clients may mark it read via
+        PATCH /notifications/{id}/read after opening the destination.
         This read operation does not enable PUSH and is independent of registry's flag.
       responses:
         '200':
@@ -152,6 +155,10 @@ components:
           type: string
           enum: [WORK_TASK, HEALTH_RECORD, SUPPORT_TICKET, FIELD_REQUEST, DELEGATED_PROPOSAL, VACCINATION_SESSION, CARE_SCHEDULE, FEEDING_SCHEDULE, VACCINATION_SCHEDULE, STOCK_ITEM]
         resourceId: {type: string, format: uuid}
+        inboxNotificationId:
+          type: ['string', 'null']
+          format: uuid
+          description: Companion IN_APP inbox row ID for read receipts via PATCH /notifications/{id}/read; null when no inbox row exists.
     Register:
       type: object
       required: [projectId, environment, platform, locale, pushToken, expectedGeneration]
