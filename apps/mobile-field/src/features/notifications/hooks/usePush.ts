@@ -113,9 +113,12 @@ export function usePushNotifications() {
   }, [userId, farmId, locale]);
 
   useEffect(() => {
-    const arrived = Notifications.addNotificationReceivedListener(
-      () => void client.invalidateQueries({ queryKey: ['notices', farmId] }),
-    );
+    const arrived = Notifications.addNotificationReceivedListener(() => {
+      void client.invalidateQueries({ queryKey: ['notices', farmId] });
+      void client.invalidateQueries({ queryKey: ['work-tasks', farmId] });
+      void client.invalidateQueries({ queryKey: ['support', farmId] });
+      void client.invalidateQueries({ queryKey: ['field-requests', farmId] });
+    });
     return () => arrived.remove();
   }, [client, farmId]);
 
@@ -130,6 +133,7 @@ export function usePushNotifications() {
       markRead: markNoticeRead,
       invalidateNotices: (targetFarmId) =>
         client.invalidateQueries({ queryKey: ['notices', targetFarmId] }),
+      invalidateTarget: (queryKey) => client.invalidateQueries({ queryKey }),
     }).finally(
       () => void Notifications.clearLastNotificationResponseAsync().catch(() => undefined),
     );

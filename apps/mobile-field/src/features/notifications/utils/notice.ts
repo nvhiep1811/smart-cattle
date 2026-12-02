@@ -71,17 +71,29 @@ export function shouldMarkPushRead(to: PushDestination, farmId: string): string 
   return to.inboxNotificationId;
 }
 
+export type PushTargetQueryKey = readonly ['work-tasks' | 'support' | 'field-requests', string];
+
+/** Query key prefix of the active-farm screen opened by a tapped push, so stale caches refresh on open. */
+export function pushTargetQueryKey(to: PushDestination, farmId: string): PushTargetQueryKey | null {
+  if (to.farmId !== farmId) return null;
+  if (to.destination === 'WORK_TASK') return ['work-tasks', farmId];
+  if (to.destination === 'SUPPORT_TICKET') return ['support', farmId];
+  if (to.destination === 'FIELD_REQUEST') return ['field-requests', farmId];
+  return null;
+}
+
 export interface PushTapDeps {
   resolveDestination: (eventId: string) => Promise<PushDestination>;
   navigate: (route: PushRoute) => void;
   markRead: (farmId: string, noticeId: string) => Promise<unknown>;
   invalidateNotices: (farmId: string) => Promise<unknown> | void;
+  invalidateTarget?: (queryKey: PushTargetQueryKey) => Promise<unknown> | void;
   fallbackRoute?: PushRoute;
 }
 
 /**
  * Resolve a tapped push event, open its destination immediately, mark any companion IN_APP notice read,
- * and refresh notice queries after the read receipt completes so the bell badge decrements promptly.
+ * and refresh both the target resource and notice queries so screens and bell badge stay current.
  */
 export async function openTappedPush(
   eventId: string,
@@ -98,6 +110,11 @@ export async function openTappedPush(
   }
 
   deps.navigate(pushRoute(to, farmId));
+
+  const targetKey = pushTargetQueryKey(to, farmId);
+  if (targetKey && deps.invalidateTarget) {
+    await Promise.resolve(deps.invalidateTarget(targetKey)).catch(() => undefined);
+  }
 
   const noticeId = shouldMarkPushRead(to, farmId);
   if (noticeId) {

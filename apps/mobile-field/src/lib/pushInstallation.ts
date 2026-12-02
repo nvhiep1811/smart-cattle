@@ -202,6 +202,18 @@ export async function revokeSyncedRegistration<TPrefs extends Preferences>(
   });
 }
 
+/**
+ * Clears cached sync state on remote session revocation or fresh login so the next sync rebinds
+ * the active installation secret to the new server login generation.
+ */
+export async function clearSyncedRegistrationState<TPrefs extends Preferences>(
+  deps: Pick<SyncDeps<TPrefs>, 'installation' | 'saveSyncState'>,
+): Promise<void> {
+  await runExclusive(deps.installation, async () => {
+    await deps.saveSyncState(null);
+  });
+}
+
 export interface DevicePushTokenPayload {
   type: string;
   data: unknown;
