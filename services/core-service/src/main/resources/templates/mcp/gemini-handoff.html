@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="vi" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title th:text="#{mcp.gemini.handoff.title}">Quay về Gemini · SmartCattle</title>
+</head>
+<body>
+<main>
+    <h1 th:text="#{mcp.gemini.handoff.heading}">Quay về Gemini</h1>
+    <p th:text="#{mcp.gemini.handoff.instructions}">SmartCattle đã ghi nhận lựa chọn của bạn. Tiếp tục về Gemini để hoàn tất.</p>
+    <a rel="noreferrer" th:href="${callback}" th:text="#{mcp.gemini.handoff.continue}">Tiếp tục về Gemini</a>
+</main>
+</body>
+</html>
