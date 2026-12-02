@@ -12,7 +12,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Set;
@@ -32,7 +31,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @ConditionalOnProperty(name = "app.mcp.enabled", havingValue = "true")
 public class McpOAuthRefreshTokens {
-    private static final Duration IDLE_TIMEOUT = Duration.ofHours(1);
     private static final int TOKEN_BYTES = 32;
     private final SecureRandom random = new SecureRandom();
     private final McpRefreshTokenRepository tokens;
@@ -94,7 +92,7 @@ public class McpOAuthRefreshTokens {
     }
 
     private OAuth2RefreshToken newToken(Grant grant, Instant now) {
-        Instant idleExpiry = now.plus(IDLE_TIMEOUT);
+        Instant idleExpiry = now.plus(properties.refreshIdleTimeout());
         Instant deadline = idleExpiry.isBefore(grant.expiresAt()) ? idleExpiry : grant.expiresAt();
         if (!deadline.isAfter(now)) throw invalidGrant();
         byte[] bytes = new byte[TOKEN_BYTES];

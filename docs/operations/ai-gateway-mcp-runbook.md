@@ -61,8 +61,12 @@ Core's connections page allows a signed-in user to revoke their own grant with C
 
 Refresh requires fresh `offline_access` consent for an opted-in client. It
 keeps the original farm, client, resource, business scopes and grant deadline
-(24 hours by default). Access tokens are issued for at most five minutes;
-the refresh credential has a one-hour idle timeout. Reuse of a consumed
+(24 hours by default). Access tokens are issued for at most five minutes.
+`app.mcp.oauth.refresh-idle-timeout` defaults to `PT1H` and accepts `PT15M`
+through `P30D`. The idle window starts when the refresh credential is issued or
+rotated, not when a tool is called, and can never extend the original grant.
+The new setting applies to future issuance and rotations; stored deadlines
+do not change, and expired credentials require fresh consent. Reuse of a consumed
 credential revokes that grant, even if a connector retried after a lost
 response. Reconnect instead of replaying it. For an incident, turn off the
 client's opt-in and explicitly revoke affected grants before re-enabling it
