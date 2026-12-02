@@ -6,7 +6,38 @@ import type { KeyValueStorage } from '../storage/types';
  * applied once by the server (it replays its receipt), so nothing is ever written twice.
  */
 
-export type OutboxKind = 'task-start' | 'cow-record' | 'hand-in' | 'field-request';
+export type OutboxKind =
+  | 'task-start'
+  | 'step-photo'
+  | 'cow-photo'
+  | 'step-evidence'
+  | 'cow-record'
+  | 'hand-in'
+  | 'field-request';
+
+export type OutboxPhotoPayload = {
+  /** Durable local file URI inside Paths.document/evidence/<taskId>/... */
+  localUri: string;
+  /** 0-based evidence step index on the task spec. */
+  step: number;
+  width: number;
+  height: number;
+  /** Original ISO timestamp when the worker tapped shutter. */
+  takenAt: string;
+  /** Checkpointed once upload+scan completes so a retry after network drop only binds. */
+  attachmentId?: string;
+};
+
+export type OutboxCowPhotoPayload = {
+  cattleId: string;
+  /** Durable local file copies inside Paths.document/evidence/<taskId>/... */
+  photos: {
+    localUri: string;
+    width: number;
+    height: number;
+    attachmentId?: string;
+  }[];
+};
 
 export type OutboxRequest = {
   method: 'POST' | 'PATCH' | 'PUT';
@@ -22,6 +53,10 @@ export type OutboxItem = {
   /** What the worker did, as the waiting list shows it ("Kiểm tra đàn · SC-27003"). */
   label: string;
   request: OutboxRequest;
+  /** Present on `step-photo` items: local file + original capture time + optional uploaded attachmentId. */
+  photo?: OutboxPhotoPayload;
+  /** Present on `cow-photo` items: cow id + durable local photo copies with per-file attachmentId checkpoints. */
+  cowPhoto?: OutboxCowPhotoPayload;
   /** The work it belongs to, to refresh its screens once sent. */
   taskId?: string;
   /** Who did it, in which farm ("account:farm"): sent only under that person's own session in that farm. */
@@ -127,6 +162,44 @@ export class Outbox {
   async discard(id: string) {
     await this.load();
     this.list = this.list.filter((i) => i.id !== id);
+    await this.save();
+  }
+
+  /** Removes a pending offline `step-photo` when the worker deletes or retakes it before upload. */
+  async discardByPhotoUri(taskId: string, localUri: string) {
+    await this.load();
+    const before = this.list.length;
+    this.list = this.list.filter(
+      (i) => !(i.kind === 'step-photo' && i.taskId === taskId && i.photo?.localUri === localUri),
+    );
+    if (this.list.length !== before) await this.save();
+  }
+
+  /** Checkpoints a scanned attachmentId onto a queued `step-photo` so retries bind without re-uploading bytes. */
+  async updatePhotoAttachment(id: string, attachmentId: string) {
+    await this.load();
+    this.list = this.list.map((i) =>
+      i.id === id && i.photo ? { ...i, photo: { ...i.photo, attachmentId } } : i,
+    );
+    await this.save();
+  }
+
+  /** Checkpoints a scanned attachmentId onto one file of a queued `cow-photo` item. */
+  async updateCowPhotoAttachment(id: string, localUri: string, attachmentId: string) {
+    await this.load();
+    this.list = this.list.map((i) =>
+      i.id === id && i.cowPhoto
+        ? {
+            ...i,
+            cowPhoto: {
+              ...i.cowPhoto,
+              photos: i.cowPhoto.photos.map((p) =>
+                p.localUri === localUri ? { ...p, attachmentId } : p,
+              ),
+            },
+          }
+        : i,
+    );
     await this.save();
   }
 

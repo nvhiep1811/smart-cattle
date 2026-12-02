@@ -13,4 +13,5 @@ export { LoginScreen } from './screens/LoginScreen';
 export { ActivateScreen } from './screens/ActivateScreen';
 export { SetPasswordScreen } from './screens/SetPasswordScreen';
 export { ResetPasswordScreen } from './screens/ResetPasswordScreen';
+export { ChangePasswordScreen } from './screens/ChangePasswordScreen';
 export { ReadyScreen } from './screens/ReadyScreen';

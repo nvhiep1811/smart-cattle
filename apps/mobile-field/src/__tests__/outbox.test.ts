@@ -189,4 +189,118 @@ describe('work done with no signal', () => {
     await back.load();
     assert.deepEqual(back.items().map((i) => i.id), ['c1', 'old']);
   });
+
+  it('queues offline step-photo, step-evidence, and hand-in in strict FIFO order and checkpoints attachmentId', async () => {
+    const storage = memory();
+    const box = owned(new Outbox(storage));
+    const takenAt = '2026-12-01T14:00:00.000Z';
+    const doneAt = '2026-12-01T14:02:00.000Z';
+
+    await box.add({
+      id: 'p1',
+      farmId: 'farm',
+      kind: 'step-photo',
+      label: 'Cho ăn chiều',
+      taskId: 't1',
+      request: { method: 'POST', path: '/work-tasks/t1/steps/0/photos', body: {} },
+      photo: { localUri: 'file:///evidence/t1/0-1.jpg', step: 0, width: 1200, height: 900, takenAt },
+    });
+    await box.add({
+      id: 'e1',
+      farmId: 'farm',
+      kind: 'step-evidence',
+      label: 'Cho ăn chiều',
+      taskId: 't1',
+      request: { method: 'POST', path: '/work-tasks/t1/evidence', body: { items: [{ index: 1, value: 4 }] } },
+    });
+    await box.add({
+      id: 'h1',
+      farmId: 'farm',
+      kind: 'hand-in',
+      label: 'Cho ăn chiều',
+      taskId: 't1',
+      request: { method: 'POST', path: '/work-tasks/t1/hand-in', body: { note: null, doneAt } },
+    });
+
+    // Simulate upload+scan succeeding then network dropping before bind -> checkpoint attachmentId survives restart.
+    await box.updatePhotoAttachment('p1', 'att-999');
+    const reopened = owned(new Outbox(storage));
+    await reopened.load();
+    assert.equal(reopened.items()[0]?.photo?.attachmentId, 'att-999');
+
+    const order: string[] = [];
+    const res = await reopened.flush(async (i) => {
+      order.push(`${i.kind}:${i.id}`);
+    }, String);
+    assert.deepEqual(order, ['step-photo:p1', 'step-evidence:e1', 'hand-in:h1']);
+    assert.deepEqual(res, { sent: 3, failed: 0, offline: false });
+  });
+
+  it('discards a queued step-photo when worker deletes or retakes it while still offline', async () => {
+    const storage = memory();
+    const box = owned(new Outbox(storage));
+    await box.add({
+      id: 'p1',
+      farmId: 'farm',
+      kind: 'step-photo',
+      label: 'Máng nước',
+      taskId: 't1',
+      request: { method: 'POST', path: '/work-tasks/t1/steps/0/photos', body: {} },
+      photo: {
+        localUri: 'file:///evidence/t1/0-old.jpg',
+        step: 0,
+        width: 800,
+        height: 600,
+        takenAt: '2026-12-01T14:00:00.000Z',
+      },
+    });
+    await box.add({
+      id: 'p2',
+      farmId: 'farm',
+      kind: 'step-photo',
+      label: 'Máng nước',
+      taskId: 't1',
+      request: { method: 'POST', path: '/work-tasks/t1/steps/0/photos', body: {} },
+      photo: {
+        localUri: 'file:///evidence/t1/0-new.jpg',
+        step: 0,
+        width: 800,
+        height: 600,
+        takenAt: '2026-12-01T14:01:00.000Z',
+      },
+    });
+
+    await box.discardByPhotoUri('t1', 'file:///evidence/t1/0-old.jpg');
+    assert.deepEqual(
+      box.items().map((i) => i.id),
+      ['p2'],
+    );
+  });
+
+  it('checkpoints individual files of a queued cow-photo item across restarts', async () => {
+    const storage = memory();
+    const box = owned(new Outbox(storage));
+    await box.add({
+      id: 'cp1',
+      farmId: 'farm',
+      kind: 'cow-photo',
+      label: 'BL-001',
+      taskId: 't2',
+      request: { method: 'POST', path: '/work-tasks/t2/targets/c1/photos', body: {} },
+      cowPhoto: {
+        cattleId: 'c1',
+        photos: [
+          { localUri: 'file:///evidence/t2/cow-c1-1.jpg', width: 800, height: 600 },
+          { localUri: 'file:///evidence/t2/cow-c1-2.jpg', width: 800, height: 600 },
+        ],
+      },
+    });
+    await box.updateCowPhotoAttachment('cp1', 'file:///evidence/t2/cow-c1-1.jpg', 'att-c1-1');
+
+    const reopened = owned(new Outbox(storage));
+    await reopened.load();
+    const photos = reopened.items()[0]?.cowPhoto?.photos ?? [];
+    assert.equal(photos[0]?.attachmentId, 'att-c1-1');
+    assert.equal(photos[1]?.attachmentId, undefined);
+  });
 });

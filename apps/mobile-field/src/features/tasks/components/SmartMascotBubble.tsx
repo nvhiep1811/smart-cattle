@@ -40,6 +40,9 @@ import {
 const SNAP_SPRING = { damping: 24, stiffness: 260, mass: 0.85 } as const;
 const PRESS_SPRING = { damping: 20, stiffness: 320, mass: 0.7 } as const;
 const BUBBLE_TIMING = { duration: 180 } as const;
+/** iPhone AssistiveTouch idle translucency: unobtrusive at rest, full opacity immediately on touch. */
+const IDLE_DIM_OPACITY = 0.42;
+const IDLE_DIM_DELAY_MS = 2800;
 
 let memoryDock: MascotDock | null = null;
 
@@ -90,8 +93,8 @@ export function SmartMascotBubble({
   onPressBubble,
 }: SmartMascotBubbleProps) {
   const { u } = useDesign();
-  const mascotSize = u(58);
-  const marginX = u(14);
+  const mascotSize = u(56);
+  const marginX = u(8);
   const marginTop = insetTop + u(12);
   const marginBottom = insetBottom + u(12);
   const bubbleGap = u(10);
@@ -102,6 +105,7 @@ export function SmartMascotBubble({
     fromDrag: false,
   }));
   const [dragging, setDragging] = useState(false);
+  const [idleTick, setIdleTick] = useState(0);
   const [dismissedMessage, setDismissedMessage] = useState<string | null>(null);
 
   const lastBoundsRef = useRef({ minX: 0, maxX: 0, minY: 0, maxY: 0 });
@@ -114,6 +118,7 @@ export function SmartMascotBubble({
   const ready = useSharedValue(0);
   const settled = useSharedValue(1);
   const visibility = useSharedValue(visible ? 1 : 0);
+  const idleOpacity = useSharedValue(1);
   const bubbleOpacity = useSharedValue(0);
   const bubbleShift = useSharedValue(0);
 
@@ -124,6 +129,17 @@ export function SmartMascotBubble({
   useEffect(() => {
     visibility.set(withTiming(visible ? 1 : 0, { duration: 130 }));
   }, [visible, visibility]);
+
+  // iPhone AssistiveTouch behavior: stay crisp while active/dragging/speaking, dim to translucent when idle.
+  useEffect(() => {
+    if (!visible) return;
+    idleOpacity.set(withTiming(1, { duration: 150 }));
+    if (dragging || bubbleVisible) return;
+    const timer = setTimeout(() => {
+      idleOpacity.set(withTiming(IDLE_DIM_OPACITY, { duration: 420 }));
+    }, IDLE_DIM_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [visible, dragging, bubbleVisible, idleTick, idleOpacity]);
 
   useEffect(() => {
     return subscribeMascotCollapse(() => {
@@ -247,11 +263,13 @@ export function SmartMascotBubble({
   );
 
   const handleTapMascot = useCallback(() => {
+    setIdleTick((n) => n + 1);
     if (message) setDismissedMessage(message);
     onPressMascot?.();
   }, [message, onPressMascot]);
 
   const handlePressBubble = useCallback(() => {
+    setIdleTick((n) => n + 1);
     if (message) setDismissedMessage(message);
     (onPressBubble ?? onPressMascot)?.();
   }, [message, onPressBubble, onPressMascot]);
@@ -260,6 +278,10 @@ export function SmartMascotBubble({
     const pan = Gesture.Pan()
       .enabled(visible)
       .minDistance(6)
+      .onBegin(() => {
+        'worklet';
+        idleOpacity.set(withTiming(1, { duration: 120 }));
+      })
       .onStart(() => {
         'worklet';
         settled.set(0);
@@ -300,6 +322,10 @@ export function SmartMascotBubble({
     const tap = Gesture.Tap()
       .enabled(visible)
       .maxDistance(8)
+      .onBegin(() => {
+        'worklet';
+        idleOpacity.set(withTiming(1, { duration: 120 }));
+      })
       .onEnd((_e, success) => {
         'worklet';
         if (success) scheduleOnRN(handleTapMascot);
@@ -309,6 +335,7 @@ export function SmartMascotBubble({
   }, [
     boundsSV,
     handleTapMascot,
+    idleOpacity,
     onDragBegin,
     onDragCommit,
     posX,
@@ -323,7 +350,7 @@ export function SmartMascotBubble({
   const mascotAnimatedStyle = useAnimatedStyle(() => {
     const v = visibility.get();
     return {
-      opacity: ready.get() * v,
+      opacity: ready.get() * v * idleOpacity.get(),
       transform: [
         { translateX: posX.get() },
         { translateY: posY.get() },
@@ -472,7 +499,6 @@ export function SmartMascotBubble({
               borderRadius: (mascotSize - u(6)) / 2,
             }}
           />
-
           {badgeCount > 0 && (
             <View
               pointerEvents="none"

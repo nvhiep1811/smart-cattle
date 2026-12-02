@@ -157,6 +157,8 @@ function PaperView({
       animationType="slide"
       onRequestClose={onClose}
       presentationStyle="fullScreen"
+      statusBarTranslucent
+      navigationBarTranslucent
     >
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         <View

@@ -19,12 +19,32 @@ export {
 } from './snapshot/localStore';
 export { useFirstSync, type Counts } from './snapshot/useFirstSync';
 export {
+  createSyncEngine,
+  type SyncCounts,
+  type SyncProgress,
+  type SyncResult,
+  type SyncStatusSnapshot,
+} from './snapshot/syncEngine';
+export {
+  syncEngine,
+  requestFarmSync,
+  setFarmSyncHandler,
+  useSyncStatus,
+} from './snapshot/syncRuntime';
+export {
   registerDevice,
   startSnapshot,
   readSnapshotPage,
+  readChangesPage,
+  acknowledgeSync,
+  type AckResponse,
+  type ChangesPage,
   type EntityType,
   type SnapshotItem,
   type SnapshotPage,
+  type SyncChangeItem,
+  type SyncDevice,
+  type SyncEventKind,
 } from './snapshot/api';
 
 export {
@@ -33,8 +53,10 @@ export {
   isOffline,
   isRetryable,
   localStamp,
+  type OutboxCowPhotoPayload,
   type OutboxItem,
   type OutboxKind,
+  type OutboxPhotoPayload,
   type FlushResult,
 } from './outbox/outbox';
 export { outbox, flushOutbox, setOutboxFlusher } from './outbox/outboxStore';
@@ -45,7 +67,14 @@ export { keepQueriesOffline, keptOffline, toStored } from './cache/offlineCache'
 export {
   noteAnswer,
   noteFailure,
+  probeNow,
   retryRead,
   useOnline,
   watchConnectivity,
 } from './network/connectivity';
+export {
+  parseSseChunk,
+  subscribeSessionEvents,
+  type SessionEventsOptions,
+  type SseEvent,
+} from './network/sessionEvents';

@@ -1,12 +1,21 @@
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
+import { bindStepPhotos, photographTarget } from '@/api/acceptance.api';
 import { api, ApiError, ensureFreshSession } from '@/api/client';
 import { useSession } from '@/features/auth';
 import {
+  clearTaskEvidence,
+  markStepPhotoFailed,
+  markStepPhotoSent,
+  uploadStepPhoto,
+} from '@/features/tasks';
+import {
+  isRetryable,
   noteAnswer,
   noteFailure,
   outbox,
+  requestFarmSync,
   setOutboxFlusher,
   useOutbox,
   type OutboxItem,
@@ -14,19 +23,68 @@ import {
 
 const EVERY_MS = 15_000;
 
-const send = (item: OutboxItem) =>
-  api(item.request.path, {
-    method: item.request.method,
-    body: item.request.body,
-    farmId: item.farmId,
-    headers: { 'Idempotency-Key': item.id },
-  }).then(
-    () => noteAnswer(),
-    (e: unknown) => {
-      noteFailure(e);
-      throw e;
-    },
-  );
+const send = async (item: OutboxItem) => {
+  try {
+    if (item.kind === 'step-photo' && item.photo && item.taskId) {
+      const { localUri, step, width, height, takenAt } = item.photo;
+      let attachmentId = item.photo.attachmentId;
+      if (!attachmentId) {
+        attachmentId = await uploadStepPhoto(item.farmId, item.taskId, {
+          uri: localUri,
+          width,
+          height,
+        });
+        await outbox.updatePhotoAttachment(item.id, attachmentId);
+      }
+      await bindStepPhotos(item.farmId, item.taskId, step, [attachmentId], item.id, takenAt);
+      markStepPhotoSent(item.taskId, step, localUri, attachmentId);
+      noteAnswer();
+      return;
+    }
+
+    if (item.kind === 'cow-photo' && item.cowPhoto && item.taskId) {
+      const attachmentIds: string[] = [];
+      for (const p of item.cowPhoto.photos) {
+        let attachmentId = p.attachmentId;
+        if (!attachmentId) {
+          attachmentId = await uploadStepPhoto(item.farmId, item.taskId, {
+            uri: p.localUri,
+            width: p.width,
+            height: p.height,
+          });
+          await outbox.updateCowPhotoAttachment(item.id, p.localUri, attachmentId);
+        }
+        attachmentIds.push(attachmentId);
+      }
+      await photographTarget(
+        item.farmId,
+        item.taskId,
+        item.cowPhoto.cattleId,
+        attachmentIds,
+        item.id,
+      );
+      noteAnswer();
+      return;
+    }
+
+    await api(item.request.path, {
+      method: item.request.method,
+      body: item.request.body,
+      farmId: item.farmId,
+      headers: { 'Idempotency-Key': item.id },
+    });
+    if (item.kind === 'hand-in' && item.taskId) {
+      clearTaskEvidence(item.taskId);
+    }
+    noteAnswer();
+  } catch (e: unknown) {
+    if (item.kind === 'step-photo' && item.photo && item.taskId && !isRetryable(e)) {
+      markStepPhotoFailed(item.taskId, item.photo.step, item.photo.localUri);
+    }
+    noteFailure(e);
+    throw e;
+  }
+};
 
 const describe = (e: unknown) =>
   e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e);
@@ -52,6 +110,9 @@ export function OutboxRunner() {
       return; // no answer: tried again later; session ended: the work stays for the same person
     }
     const result = await outbox.flush(send, describe);
+    if (result.sent > 0) {
+      void requestFarmSync('OUTBOX_FLUSH', result.sent);
+    }
     if (result.sent > 0 || result.failed > 0) void client.invalidateQueries();
   }, [client, farmId]);
 

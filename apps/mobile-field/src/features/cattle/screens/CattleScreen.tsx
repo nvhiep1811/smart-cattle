@@ -1,21 +1,22 @@
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { ChevronDown, Plus, Search, ShieldPlus, Tag } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, Plus, Search, ShieldPlus, Tag, X } from 'lucide-react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { IconCircleButton, PickerSheet, Segmented } from '@/components/ui';
+import { PickerSheet, Segmented, SkeletonListCard } from '@/components/ui';
 import { stateLabel, useCowStates } from '@/features/health';
+import { useSafeRefresh } from '@/hooks/useSafeRefresh';
 import { setActiveBarnContext } from '@/lib/assistantContext';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
+import { subscribeTabScrollToTop } from '@/utils/tabScrollToTop';
 import { BarnCard } from '../components/BarnCard';
 import { CowRow } from '../components/CowRow';
 import { StartSheet } from '../components/StartSheet';
@@ -32,14 +33,24 @@ const today = () => {
  * there, the card shows how full it is and its average weight, and its cows follow, those needing a look first.
  */
 export function CattleScreen() {
-  const { u } = useDesign();
+  const { u, contentMaxWidth } = useDesign();
   const herd = useBarnHerd();
   const states = useCowStates();
+  const listRef = useRef<FlatList<(typeof rows)[number]>>(null);
+  const { refreshing, refresh } = useSafeRefresh(() => herd.refetch(), { label: 'Herd refresh' });
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'look'>('all');
   const [picking, setPicking] = useState(false);
   const [starting, setStarting] = useState(false);
   const day = today();
+
+  useEffect(
+    () =>
+      subscribeTabScrollToTop('herd', () => {
+        listRef.current?.scrollToOffset({ offset: 0, animated: true });
+      }),
+    [],
+  );
 
   const rows = useMemo(() => {
     const cows = (herd.barn?.cattle ?? []).map((c) => {
@@ -85,29 +96,6 @@ export function CattleScreen() {
           look={look}
         />
       )}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: u(8),
-          height: Math.max(44, u(44)),
-          paddingHorizontal: u(12),
-          borderRadius: u(12),
-          backgroundColor: colors.fill,
-        }}
-      >
-        <Search size={u(17)} strokeWidth={2} color={colors.inkMuted} />
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Tìm mã tai"
-          placeholderTextColor={colors.faint}
-          accessibilityLabel="Tìm theo mã thẻ tai"
-          autoCapitalize="characters"
-          maxFontSizeMultiplier={MAX_SCALE}
-          style={{ flex: 1, fontSize: u(17), color: colors.ink, padding: 0 }}
-        />
-      </View>
       {look > 0 && (
         <Segmented
           label="Lọc bò"
@@ -123,8 +111,15 @@ export function CattleScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.ground }}>
-      <StatusBar style="dark" />
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: colors.ground,
+        maxWidth: contentMaxWidth,
+        width: '100%',
+        alignSelf: 'center',
+      }}
+    >
       {/* The barn is the page's large title; the app's top bar is above it. */}
       <View style={{ paddingTop: u(14), paddingHorizontal: u(16), paddingBottom: u(12) }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(12) }}>
@@ -151,12 +146,28 @@ export function CattleScreen() {
             <ChevronDown size={u(22)} strokeWidth={2} color={colors.ink} />
           </Pressable>
           {herd.barnId && (
-            <IconCircleButton
-              icon={Plus}
-              variant="primary"
-              label={`Làm việc ở ${barnName}`}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Ghi việc ở ${barnName}`}
               onPress={() => setStarting(true)}
-            />
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: u(6),
+                minHeight: 44,
+                paddingHorizontal: u(14),
+                borderRadius: 999,
+                backgroundColor: colors.brandDeep,
+              }}
+            >
+              <Plus size={u(17)} strokeWidth={2.4} color="#ffffff" />
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{ fontSize: u(14), fontWeight: '600', color: '#ffffff' }}
+              >
+                Ghi việc
+              </Text>
+            </Pressable>
           )}
         </View>
         {/* A barn not for isolation holding a cow kept apart says so, until the cow leaves or its case closes. */}
@@ -173,31 +184,123 @@ export function CattleScreen() {
         ) : null}
       </View>
 
+      {/* Sticky search bar kept outside FlatList so typing never drops keyboard focus on Android. */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: u(8),
+          height: Math.max(46, u(44)),
+          marginHorizontal: u(16),
+          marginBottom: u(10),
+          paddingHorizontal: u(12),
+          borderRadius: u(12),
+          backgroundColor: colors.fill,
+        }}
+      >
+        <Search size={u(17)} strokeWidth={2} color={colors.inkMuted} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Tìm mã tai"
+          placeholderTextColor="#71717a"
+          accessibilityLabel="Tìm theo mã thẻ tai"
+          autoCapitalize="characters"
+          returnKeyType="search"
+          maxFontSizeMultiplier={MAX_SCALE}
+          style={{
+            flex: 1,
+            fontSize: u(17),
+            color: colors.ink,
+            padding: 0,
+            includeFontPadding: false,
+          }}
+        />
+        {search.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Xoá tìm kiếm"
+            hitSlop={8}
+            onPress={() => setSearch('')}
+            style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <X size={u(16)} strokeWidth={2} color={colors.inkMuted} />
+          </Pressable>
+        ) : null}
+      </View>
+
       {herd.isLoading ? (
-        <ActivityIndicator size="large" color={colors.brand} style={{ marginTop: u(48) }} />
+        <View style={{ paddingHorizontal: u(16), paddingTop: u(4) }}>
+          <SkeletonListCard rows={5} />
+        </View>
       ) : (
         <FlatList
+          ref={listRef}
           data={shown}
           keyExtractor={(c) => c.id}
           ListHeaderComponent={header}
           contentContainerStyle={{ paddingHorizontal: u(16), paddingBottom: u(24) }}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          directionalLockEnabled
+          windowSize={5}
+          maxToRenderPerBatch={10}
+          initialNumToRender={12}
+          removeClippedSubviews={Platform.OS === 'android'}
           refreshControl={
-            <RefreshControl refreshing={herd.isRefetching} onRefresh={() => void herd.refetch()} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void refresh()}
+              tintColor={colors.brand}
+            />
           }
           ListEmptyComponent={
-            <View style={{ alignItems: 'center', marginTop: u(40), gap: u(8) }}>
+            <View style={{ alignItems: 'center', marginTop: u(40), gap: u(12) }}>
               <Tag size={u(36)} strokeWidth={1.8} color={colors.faint} />
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={{ fontSize: u(15), fontWeight: '400', color: colors.inkMuted }}
               >
                 {herd.isError
-                  ? 'Chưa tải được. Kéo xuống để thử lại.'
+                  ? 'Chưa tải được danh sách bò.'
                   : q
                     ? 'Không có con nào khớp'
                     : 'Chuồng này chưa có bò'}
               </Text>
+              {herd.isError ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void refresh()}
+                  style={{
+                    minHeight: 44,
+                    paddingHorizontal: u(18),
+                    borderRadius: u(12),
+                    backgroundColor: colors.brandDeep,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: u(15), fontWeight: '600', color: '#fff' }}>Thử lại</Text>
+                </Pressable>
+              ) : q || filter !== 'all' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setSearch('');
+                    setFilter('all');
+                  }}
+                  style={{
+                    minHeight: 44,
+                    paddingHorizontal: u(16),
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: u(14), fontWeight: '600', color: colors.brandDeep }}>
+                    Xoá bộ lọc
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
           }
           renderItem={({ item }) => (

@@ -89,3 +89,10 @@ export const resetPassword = (resetToken: string, newPassword: string) =>
     anonymous: true,
     body: { resetToken, newPassword },
   });
+
+/** Changes the signed-in user's password; server revokes all sessions so the worker signs in again. */
+export const changePassword = (oldPassword: string, newPassword: string) =>
+  api<null>('/auth/change-password', {
+    method: 'POST',
+    body: { oldPassword, newPassword },
+  });

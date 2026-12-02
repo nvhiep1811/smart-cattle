@@ -1,7 +1,17 @@
-import { StatusBar } from 'expo-status-bar';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef } from 'react';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  type ScrollViewInstance,
+  Text,
+  View,
+} from 'react-native';
 import { LogOut } from 'lucide-react-native';
 import { colors, useDesign } from '@/constants';
+import { useSafeRefresh } from '@/hooks';
+import { subscribeTabScrollToTop } from '@/utils/tabScrollToTop';
 import { useProfileActions } from '../hooks/useProfileActions';
 import { ProfileHeaderCard } from '../components/ProfileHeaderCard';
 import { ProfileShiftSummary } from '../components/ProfileShiftSummary';
@@ -9,21 +19,47 @@ import { ProfileSettingsMenu } from '../components/ProfileSettingsMenu';
 import { ProfilePoints } from '../components/ProfilePoints';
 
 export function ProfileScreen() {
-  const { u } = useDesign();
+  const { u, contentMaxWidth } = useDesign();
   const { profile, initials, locale, toggleLocale, handleSignOut } = useProfileActions();
+  const queryClient = useQueryClient();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+
+  const farmId = profile?.farmId;
+  const refreshProfile = useCallback(async () => {
+    if (!farmId) return;
+    await queryClient.refetchQueries({
+      queryKey: ['worker-points', farmId],
+      type: 'active',
+    });
+  }, [farmId, queryClient]);
+  const { refreshing, refresh } = useSafeRefresh(refreshProfile, {
+    label: 'Profile points refresh',
+  });
+
+  useEffect(
+    () =>
+      subscribeTabScrollToTop('me', () => {
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
+      }),
+    [],
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
-      <StatusBar style="dark" />
-
       <ScrollView
+        ref={scrollRef}
+        directionalLockEnabled
         contentContainerStyle={{
           padding: u(16),
           paddingTop: u(14),
           paddingBottom: u(24),
           gap: u(16),
+          maxWidth: contentMaxWidth,
+          width: '100%',
+          alignSelf: 'center',
         }}
         showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
         {/* 1. Worker Identity Card */}
         <ProfileHeaderCard profile={profile} initials={initials} />

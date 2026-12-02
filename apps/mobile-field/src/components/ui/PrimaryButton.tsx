@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -36,6 +37,7 @@ export function PrimaryButton({
 }: Props) {
   const { u } = useDesign();
   const scale = useSharedValue(1);
+  const lastTapRef = useRef(0);
   const off = disabled || loading;
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
@@ -53,6 +55,9 @@ export function PrimaryButton({
         onPressOut?.(e);
       }}
       onPress={(e) => {
+        const now = Date.now();
+        if (now - lastTapRef.current < 350) return;
+        lastTapRef.current = now;
         tapFeedback();
         onPress?.(e);
       }}

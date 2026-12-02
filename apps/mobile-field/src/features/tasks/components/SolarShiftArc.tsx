@@ -1,7 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { CheckCircle2 } from 'lucide-react-native';
-import { GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -212,6 +219,8 @@ export function SolarShiftArc({
 
   const [shiftMode, setShiftMode] = useState<ShiftMode>(initialMode);
   const initialPage = initialMode === 'NIGHT' ? 1 : 0;
+  const pagerRef = useRef<ScrollViewInstance>(null);
+  const didInitPageRef = useRef(false);
 
   // Real-time clock minutes, updates once every 30 seconds
   const [liveMinutes, setLiveMinutes] = useState<number>(() => {
@@ -265,6 +274,7 @@ export function SolarShiftArc({
 
   const handleSelectDot = useCallback(
     (id: string) => {
+      selectionFeedback();
       const nextId = selectedDotId === id ? null : id;
       setSelectedDotId(nextId);
       if (nextId) {
@@ -350,28 +360,6 @@ export function SolarShiftArc({
     currentTimeStr !== 'realtime' ? timeStringToMinutes(currentTimeStr) : liveMinutes;
   const workStatusView = workStatus ? workStatus(nowMinutes) : null;
 
-  const handleTouchArc = (evt: GestureResponderEvent) => {
-    const { locationX, locationY } = evt.nativeEvent;
-    const svgX = (locationX / cardWidth) * 370;
-    const svgY = (locationY / u(215)) * 215;
-
-    let nearestItem: TimelineShiftItem | null = null;
-    let minDist = Infinity;
-
-    for (const item of currentItems) {
-      const split = splitBezier(MASTER_ARC_P0, MASTER_ARC_P1, MASTER_ARC_P2, MASTER_ARC_P3, item.t);
-      const dist = Math.hypot(split.point.x - svgX, split.point.y - svgY);
-      if (dist < minDist) {
-        minDist = dist;
-        nearestItem = item;
-      }
-    }
-
-    if (nearestItem && minDist < 58) {
-      handleSelectDot(nearestItem.id);
-    }
-  };
-
   // Shared ring for both domes: one arc per task of the day, in time order, each its own status.
   const total = currentItems.length;
   const completed = currentItems.filter((i) => i.isCompleted).length;
@@ -431,13 +419,22 @@ export function SolarShiftArc({
 
       {/* 2. Native iOS Horizontal Paging ScrollView (120Hz ProMotion Hardware Paging) */}
       <ScrollView
+        ref={pagerRef}
         horizontal
         pagingEnabled
+        directionalLockEnabled
         showsHorizontalScrollIndicator={false}
-        bounces
+        bounces={false}
         nestedScrollEnabled
         decelerationRate="fast"
-        contentOffset={{ x: initialPage * cardWidth, y: 0 }}
+        onLayout={() => {
+          if (!didInitPageRef.current) {
+            didInitPageRef.current = true;
+            if (initialPage > 0) {
+              pagerRef.current?.scrollTo({ x: initialPage * cardWidth, y: 0, animated: false });
+            }
+          }
+        }}
         onMomentumScrollEnd={(e) => {
           const page = Math.round(e.nativeEvent.contentOffset.x / cardWidth);
           const newMode = page === 0 ? 'DAY' : 'NIGHT';
@@ -481,8 +478,6 @@ export function SolarShiftArc({
 
           {/* Day Solar Arc & Celestial Layer */}
           <View
-            onTouchStart={handleTouchArc}
-            onTouchMove={handleTouchArc}
             style={{
               position: 'absolute',
               top: u(8),
@@ -744,8 +739,6 @@ export function SolarShiftArc({
 
           {/* Evening Arc & Celestial Layer */}
           <View
-            onTouchStart={handleTouchArc}
-            onTouchMove={handleTouchArc}
             style={{
               position: 'absolute',
               top: u(8),

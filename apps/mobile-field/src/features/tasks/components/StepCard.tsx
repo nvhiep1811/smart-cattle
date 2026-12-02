@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { Camera, Check, Lock, RotateCw, Video } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { KEYBOARD_DONE_ID } from '@/components/ui';
 import type { EvidenceValue } from '@/api/acceptance.api';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
@@ -356,6 +357,10 @@ export function StepCard({
               onChangeText={setText}
               multiline={step.input === 'text'}
               keyboardType={step.input === 'number' ? 'decimal-pad' : 'default'}
+              returnKeyType={step.input === 'text' ? 'default' : 'done'}
+              inputAccessoryViewID={
+                Platform.OS === 'ios' && step.input === 'number' ? KEYBOARD_DONE_ID : undefined
+              }
               placeholder={
                 step.input === 'tags'
                   ? 'Nhập mã tai, cách nhau dấu phẩy'

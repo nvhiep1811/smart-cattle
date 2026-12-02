@@ -17,6 +17,7 @@ import { ApiError } from '@/api/errors';
 import type { TaskTarget } from '@/api/acceptance.api';
 import { FooterBar, Rows, RunHeader, Segmented, ValueRow, type ValueTone } from '@/components/ui';
 import { colors } from '@/theme/colors';
+import { formatClock } from '@/utils/formatClock';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { CowCardHead } from '../components/CowCardHead';
 import { LastSkinStrip } from '../components/LastSkinStrip';
@@ -256,7 +257,7 @@ export function CheckRunScreen({
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <RunHeader
-        caption={[kindName, task.scheduledAt.slice(11, 16), place].filter(Boolean).join(' · ')}
+        caption={[kindName, formatClock(task.scheduledAt), place].filter(Boolean).join(' · ')}
         title={kindName}
         at={1}
         total={1}

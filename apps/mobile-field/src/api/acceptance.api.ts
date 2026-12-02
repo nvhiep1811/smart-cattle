@@ -317,7 +317,7 @@ export const listPendingMoves = (farmId: string) =>
 
 /** One hand-in or decision on a task, newest first; `attempt` numbers the hand-ins (Nộp lần 1, 2…). */
 export interface HistoryEntry {
-  event: 'HAND_IN' | 'AUTO_ACCEPT' | 'ACCEPT' | 'ACCEPT_ANYWAY' | 'RETURN';
+  event: 'HAND_IN' | 'AUTO_ACCEPT' | 'ACCEPT' | 'ACCEPT_ANYWAY' | 'RETURN' | 'SELF_REPORT' | 'BLOCKED';
   attempt: number;
   actorName?: string | null;
   note?: string | null;

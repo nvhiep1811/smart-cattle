@@ -24,7 +24,6 @@ import {
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   RefreshControl,
@@ -36,7 +35,7 @@ import {
 import { colors } from '@/theme/colors';
 import { useProfile } from '@/features/auth';
 import { MAX_SCALE, useDesign } from '@/theme';
-import { EmptyState, ScreenHeader } from '@/components/ui';
+import { EmptyState, KeyboardAwareView, ScreenHeader } from '@/components/ui';
 import { CircularStepTimeline, type MilestoneStep } from '../components/CircularStepTimeline';
 import { RateSheet } from '../components/ResolveSheets';
 import { useMessages, useReopen, useReply, useTicket } from '../hooks';
@@ -270,12 +269,10 @@ export function SupportTicketScreen({ id }: { id: string }) {
         ].join(' · '),
       )}
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1 }}
-      >
+      <KeyboardAwareView style={{ flex: 1 }}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           contentContainerStyle={{
             padding: u(16),
             paddingBottom: u(80),
@@ -779,14 +776,14 @@ export function SupportTicketScreen({ id }: { id: string }) {
                 placeholder={
                   reopeningMode ? 'Nhập lý do' : 'Nhập tin nhắn'
                 }
-                placeholderTextColor="#a7ada9"
+                placeholderTextColor="#71717a"
                 value={draft}
                 onChangeText={setDraft}
                 multiline
                 maxLength={2000}
                 style={{
                   flex: 1,
-                  minHeight: u(42),
+                  minHeight: Math.max(44, u(42)),
                   maxHeight: u(100),
                   paddingHorizontal: u(14),
                   paddingVertical: u(10),
@@ -796,6 +793,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                   borderColor: '#dfe3e0',
                   fontSize: u(15),
                   color: '#111412',
+                  includeFontPadding: false,
                 }}
               />
               <Pressable
@@ -804,9 +802,9 @@ export function SupportTicketScreen({ id }: { id: string }) {
                 disabled={!draft.trim() || replyMutation.isPending || reopenMutation.isPending}
                 onPress={handleSendReply}
                 style={{
-                  width: u(42),
-                  height: u(42),
-                  borderRadius: u(21),
+                  width: Math.max(44, u(42)),
+                  height: Math.max(44, u(42)),
+                  borderRadius: Math.max(22, u(21)),
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: draft.trim() ? colors.brand : '#e6e8e6',
@@ -817,7 +815,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
             </View>
           </View>
         )}
-      </KeyboardAvoidingView>
+      </KeyboardAwareView>
 
       {/* Rating Sheet Modal (Exact match with SupportTicket.dc.html) */}
       <RateSheet

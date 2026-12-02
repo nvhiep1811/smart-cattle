@@ -1,18 +1,20 @@
 import { ApiError } from '@/api/errors';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatClock } from '@/utils/formatClock';
+import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useProfile } from '@/features/auth';
 import {
   completeWorkTask,
   getWorkTask,
-  listWorkTasks,
   startWorkTask,
   updateTaskProgress,
   type WorkTask,
 } from '@/api/tasks.api';
 import { getFarm, getWorkSchedule } from '@/api/farm.api';
 import {
+  CARRY_DAYS,
+  fetchCarryTasksBundle,
   fetchDayTasksBundle,
   listAllTaskSpecs,
   toLocalDayKey,
@@ -26,7 +28,6 @@ import {
   getTaskTypes,
   handInTask,
   listTaskSpecs,
-  listWorkLinks,
   reportBlocked,
   type BlockedReason,
   submitEvidence,
@@ -47,59 +48,6 @@ import { toWorkSchedule, type WorkSchedule } from '../utils/workClock';
 import type { ActiveShiftTask, DailyTaskItem } from '../types';
 import { isOffline, localStamp, outbox, retryRead, sendOrQueue } from '@/sync';
 import type { QueryClient } from '@tanstack/react-query';
-
-/** Fetches open carry-over tasks from the past week and seeds their specs in parallel. */
-async function fetchCarryTasksBundle(
-  queryClient: QueryClient,
-  farmId: string,
-  membershipId: string | undefined,
-  todayKey: string,
-  sinceStart: string,
-  todayStart: string,
-): Promise<WorkTask[]> {
-  const pages = await Promise.all(
-    (['PLANNED', 'IN_PROGRESS'] as const).map((status) =>
-      listWorkTasks(farmId, {
-        assignedMembershipId: membershipId,
-        status,
-        from: sinceStart,
-        to: todayStart,
-        size: 50,
-      }),
-    ),
-  );
-  const open = pages.flatMap((p) => p.items);
-  if (open.length === 0) {
-    queryClient.setQueryData(keys.carrySpecs(farmId, membershipId, todayKey), [], {
-      updatedAt: Date.now(),
-    });
-    return [];
-  }
-  const openIds = [...new Set(open.map((t) => t.id))];
-  const [links, freshSpecs] = await Promise.all([
-    listWorkLinks(farmId, openIds).catch(() => []),
-    listAllTaskSpecs(farmId, openIds).catch(() => null),
-  ]);
-  const parts = new Set(links.filter((l) => l.partOfTaskId).map((l) => l.workTaskId));
-  const kept = (parts.size ? open.filter((t) => !parts.has(t.id)) : open).sort((a, b) =>
-    a.scheduledAt.localeCompare(b.scheduledAt),
-  );
-  const keptSet = new Set(kept.map((t) => t.id));
-  const stamp = Date.now();
-  if (freshSpecs) {
-    const keptSpecs = freshSpecs.filter((sp) => keptSet.has(sp.workTaskId));
-    queryClient.setQueryData(keys.carrySpecs(farmId, membershipId, todayKey), keptSpecs, {
-      updatedAt: stamp,
-    });
-    for (const sp of keptSpecs) {
-      const existing = queryClient.getQueryState(keys.spec(farmId, sp.workTaskId));
-      if (!existing || existing.dataUpdatedAt < stamp) {
-        queryClient.setQueryData(keys.spec(farmId, sp.workTaskId), sp, { updatedAt: stamp });
-      }
-    }
-  }
-  return kept;
-}
 
 /**
  * Work started with no signal: every cached copy of the task shows it under way until the start reaches the server
@@ -156,9 +104,6 @@ function markHandedIn(client: QueryClient, farmId: string, taskId: string) {
 }
 type TaskSpecLike = { review?: Record<string, unknown> } & Record<string, unknown>;
 
-/** How far back the week strip marks days with work still open. */
-const CARRY_DAYS = 7;
-
 /** Extract barn badge from task title or description (e.g. "Chuồng A" -> "A") */
 function extractBarn(text?: string | null): string | undefined {
   if (!text) return undefined;
@@ -214,10 +159,28 @@ export function useTaskRun(id: string) {
     staleTime: 0,
   });
   const submit = useMutation({
-    mutationFn: (items: { index: number; value: EvidenceValue }[]) =>
-      submitEvidence(farmId, id, items, Crypto.randomUUID()),
+    mutationFn: async (items: { index: number; value: EvidenceValue }[]) => {
+      const key = Crypto.randomUUID();
+      const sent = await sendOrQueue(
+        outbox,
+        {
+          id: key,
+          farmId,
+          kind: 'step-evidence',
+          label: task?.title ?? '',
+          taskId: id,
+          request: {
+            method: 'POST',
+            path: `/work-tasks/${id}/evidence`,
+            body: { items },
+          },
+        },
+        () => submitEvidence(farmId, id, items, key),
+      );
+      return sent.queued ? null : sent.value;
+    },
     onSuccess: (next) => {
-      queryClient.setQueryData(keys.spec(farmId, id), next);
+      if (next) queryClient.setQueryData(keys.spec(farmId, id), next);
       void queryClient.invalidateQueries({ queryKey: keys.all(farmId) });
     },
   });
@@ -266,23 +229,57 @@ export function useTaskRun(id: string) {
       void queryClient.invalidateQueries({ queryKey: keys.all(farmId) });
     },
   });
-  // A photo of a step: uploaded and scanned once, then bound to the step (sending again after a failure only binds).
+  // A photo of a step: uploaded and scanned once, then bound to the step; offline photos queue in Outbox (FIFO).
   const sendPhoto = useCallback<SendPhoto>(
     async (step, photo, uploaded) => {
-      const attachmentId = photo.attachmentId ?? (await uploadStepPhoto(farmId, id, photo));
-      uploaded(attachmentId);
-      const next = await bindStepPhotos(
-        farmId,
-        id,
-        step,
-        [attachmentId],
-        Crypto.randomUUID(),
-        photo.takenAt,
-      );
-      queryClient.setQueryData(keys.spec(farmId, id), next);
-      void queryClient.invalidateQueries({ queryKey: ['work-tasks', farmId, 'step-files', id] });
+      const key = Crypto.randomUUID();
+      const enqueue = async (attachmentId?: string): Promise<'queued'> => {
+        await outbox.add({
+          id: key,
+          farmId,
+          kind: 'step-photo',
+          label: task?.title ?? '',
+          taskId: id,
+          request: {
+            method: 'POST',
+            path: `/work-tasks/${id}/evidence-files`,
+            body: {},
+          },
+          photo: {
+            localUri: photo.uri,
+            step,
+            width: photo.width,
+            height: photo.height,
+            takenAt: photo.takenAt,
+            attachmentId,
+          },
+        });
+        return 'queued';
+      };
+
+      await outbox.load();
+      if (!onlineManager.isOnline() || outbox.waiting(farmId)) {
+        return enqueue(photo.attachmentId);
+      }
+
+      let attachmentId = photo.attachmentId;
+      try {
+        if (!attachmentId) {
+          attachmentId = await uploadStepPhoto(farmId, id, photo);
+          uploaded(attachmentId);
+        }
+        const next = await bindStepPhotos(farmId, id, step, [attachmentId], key, photo.takenAt);
+        queryClient.setQueryData(keys.spec(farmId, id), next);
+        void queryClient.invalidateQueries({ queryKey: ['work-tasks', farmId, 'step-files', id] });
+        return 'sent';
+      } catch (err) {
+        if (isOffline(err) || (err instanceof ApiError && err.code === 'PHOTO_SCAN_TIMEOUT')) {
+          return enqueue(attachmentId);
+        }
+        throw err;
+      }
     },
-    [farmId, id, queryClient],
+    [farmId, id, queryClient, task?.title],
   );
   const unsendPhoto = useCallback(
     async (attachmentId: string) => {
@@ -355,9 +352,9 @@ export function useWorkTasks(targetDate?: Date) {
     queryKey: keys.today(farmId, membershipId, dayKey),
     queryFn: () => fetchDayTasksBundle(queryClient, farmId, membershipId, dayKey, dayStart, dayEnd),
     enabled: !!farmId && !!membershipId,
-    staleTime: 10_000,
-    retry: (failures, e) => (isOffline(e) ? retryRead(failures, e) : failures < 2),
-    refetchInterval: isToday ? 10_000 : false,
+    staleTime: 20_000,
+    retry: retryRead,
+    refetchInterval: isToday ? 30_000 : false,
   });
 
   const rawTasks = useMemo(() => query.data ?? [], [query.data]);
@@ -487,8 +484,8 @@ export function useWorkTasks(targetDate?: Date) {
         ? `Chuồng ${barn}`
         : 'Theo kế hoạch trang trại';
 
-    const timeStr = target.scheduledAt ? target.scheduledAt.slice(11, 16) : '08:00';
-    const dueStr = target.dueAt ? target.dueAt.slice(11, 16) : '10:00';
+    const timeStr = formatClock(target.scheduledAt, '08:00');
+    const dueStr = formatClock(target.dueAt, '10:00');
     // Nothing started yet: the card shows the next task and its time, not "ĐANG LÀM 0%".
     const notStarted = target.status === 'PLANNED';
 
@@ -527,7 +524,7 @@ export function useWorkTasks(targetDate?: Date) {
     return rawTasks
       .filter((t) => t.status !== 'CANCELLED')
       .map((t) => {
-        const timeStr = t.scheduledAt ? t.scheduledAt.slice(11, 16) : '08:00';
+        const timeStr = formatClock(t.scheduledAt, '08:00');
         const parts = timeStr.split(':');
         const h = parseInt(parts[0], 10) || 8;
         const m = parseInt(parts[1], 10) || 0;
@@ -585,7 +582,7 @@ export function useWorkTasks(targetDate?: Date) {
         const late = view ? view.late : guessed;
         if (__DEV__ && view && view.late !== guessed)
           console.info('[phase-shadow]', t.title, { guessed, server: view.late });
-        const timeStr = t.scheduledAt ? t.scheduledAt.slice(11, 16) : '08:00';
+        const timeStr = formatClock(t.scheduledAt, '08:00');
         const parts = timeStr.split(':');
         const h = parseInt(parts[0], 10) || 8;
         const m = parseInt(parts[1], 10) || 0;
@@ -629,7 +626,7 @@ export function useWorkTasks(targetDate?: Date) {
         )
         .map((t) => {
           const at = t.completedAt ?? t.startedAt ?? t.scheduledAt;
-          const timeStr = at ? at.slice(11, 16) : '';
+          const timeStr = formatClock(at);
           const look = describeTask(t.sourceType, specOf.get(t.id), catalog.data);
           return {
             id: t.id,

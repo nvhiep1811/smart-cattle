@@ -1,5 +1,6 @@
 import { Scale, Thermometer } from 'lucide-react-native';
-import { Text, TextInput, View } from 'react-native';
+import { Platform, Text, TextInput, View } from 'react-native';
+import { KEYBOARD_DONE_ID } from '@/components/ui';
 import { Group, GroupRow, GroupTitle, type TileTone } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
@@ -62,9 +63,10 @@ export function MeasureGroup({
         onChangeText={onChange}
         editable={!disabled}
         keyboardType="decimal-pad"
+        inputAccessoryViewID={Platform.OS === 'ios' ? KEYBOARD_DONE_ID : undefined}
         maxLength={6}
         placeholder="—"
-        placeholderTextColor={colors.faint}
+        placeholderTextColor={colors.inkMuted}
         accessibilityLabel={a11y}
         maxFontSizeMultiplier={MAX_SCALE}
         style={{
@@ -75,6 +77,7 @@ export function MeasureGroup({
           fontWeight: '600',
           color,
           padding: 0,
+          includeFontPadding: false,
         }}
       />
       <Text

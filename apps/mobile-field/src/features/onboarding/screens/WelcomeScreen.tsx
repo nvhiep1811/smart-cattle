@@ -18,9 +18,8 @@ export function WelcomeScreen() {
     // Replayed from sign-in: the worker already has an account, so return there.
     if (replay) return router.dismissTo('/login');
     await markOnboarded();
-    // Sign-in sits under activation, so "back" from activation lands on sign-in, not the slides.
-    router.replace('/login');
-    router.push('/activate');
+    // Single-step replace avoids native stack transition race; ActivateScreen falls back to /login on back.
+    router.replace('/activate');
   };
 
   return (

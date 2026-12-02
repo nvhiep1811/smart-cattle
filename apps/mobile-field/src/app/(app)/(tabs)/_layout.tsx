@@ -1,10 +1,12 @@
 import { usePathname } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { TabBar } from '@/components';
 import { AssistantSheet } from '@/features/assistant';
 import { useAwaitingCount } from '@/features/support';
+import { useKeyboardOpen } from '@/hooks/useKeyboardOverlap';
 import {
   resolveRouteScreenContext,
   useAssistantScreenSnapshot,
@@ -29,12 +31,15 @@ export default function TabsLayout() {
   const pathname = usePathname();
   const reminder = useMascotReminder();
   const screenSnap = useAssistantScreenSnapshot();
+  const keyboardOpen = useKeyboardOpen();
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(0);
   const [tabBarHeight, setTabBarHeight] = useState(0);
+  const isFullScreenCamera = pathname === '/scan' || pathname.startsWith('/scan/');
 
   const openAssistant = useCallback(() => setAssistantOpen(true), []);
   const closeAssistant = useCallback(() => setAssistantOpen(false), []);
+
   const onHeaderLayout = useCallback((e: LayoutChangeEvent) => {
     const h = Math.round(e.nativeEvent.layout.height);
     setHeaderHeight((prev) => (prev === h ? prev : h));
@@ -44,16 +49,18 @@ export default function TabsLayout() {
     setTabBarHeight((prev) => (prev === h ? prev : h));
   }, []);
 
-  const mascotVisible = mascotVisibleForPath(pathname);
+  const mascotVisible = !keyboardOpen && !isFullScreenCamera && mascotVisibleForPath(pathname);
   const bubbleAllowed = mascotBubbleAllowedForPath(pathname);
   const screenContext = resolveRouteScreenContext(pathname, screenSnap);
   const greeting = reminder.message || DEFAULT_GREETING;
 
   return (
     <View style={{ flex: 1 }}>
+      {/* Single route-aware StatusBar for all signed-in screens: light over full-screen camera, dark elsewhere. */}
+      <StatusBar style={isFullScreenCamera ? 'light' : 'dark'} />
       <Tabs
         screenOptions={{
-          headerShown: true,
+          headerShown: !isFullScreenCamera,
           header: () => (
             <View onLayout={onHeaderLayout}>
               <AppTopBar />
@@ -61,11 +68,13 @@ export default function TabsLayout() {
           ),
         }}
         backBehavior="history"
-        tabBar={(props) => (
-          <View onLayout={onTabBarLayout}>
-            <TabBar {...props} supportBadgeCount={awaitingCount} />
-          </View>
-        )}
+        tabBar={(props) =>
+          isFullScreenCamera || keyboardOpen ? null : (
+            <View onLayout={onTabBarLayout}>
+              <TabBar {...props} supportBadgeCount={awaitingCount} />
+            </View>
+          )
+        }
       >
         <Tabs.Screen name="home" />
         <Tabs.Screen name="herd" />
@@ -90,8 +99,10 @@ export default function TabsLayout() {
         <Tabs.Screen name="support/[id]" />
         <Tabs.Screen name="support/history" />
         <Tabs.Screen name="support/new" />
-        {/* Nhận diện AI. */}
+        {/* Nhận diện AI, Đổi mật khẩu & Chi tiết điểm. */}
         <Tabs.Screen name="scan" />
+        <Tabs.Screen name="change-password" />
+        <Tabs.Screen name="points" />
       </Tabs>
 
       <SmartMascotBubble

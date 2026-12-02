@@ -1,12 +1,20 @@
 import { awaitingMember, supportErrorText, type TicketSummary } from '@smartcattle/support-core';
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { LifeBuoy, Plus, RotateCcw } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  type ScrollViewInstance,
+  Text,
+  View,
+} from 'react-native';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme';
-import { EmptyState, IconCircleButton, ScreenHeader } from '@/components/ui';
+import { EmptyState, IconCircleButton, ScreenHeader, SkeletonListCard } from '@/components/ui';
+import { useSafeRefresh } from '@/hooks/useSafeRefresh';
+import { subscribeTabScrollToTop } from '@/utils/tabScrollToTop';
 import { useTickets } from '../hooks';
 import { RateSheet, ReopenSheet } from '../components/ResolveSheets';
 import { TicketCard } from '../components/TicketCard';
@@ -26,11 +34,23 @@ interface TabConfig {
  * and ticket cards with quick resolution & SC response snippets.
  */
 export function SupportListScreen() {
-  const { u } = useDesign();
+  const { u, contentMaxWidth } = useDesign();
   const tickets = useTickets();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const { refreshing, refresh } = useSafeRefresh(() => tickets.refetch(), {
+    label: 'Support refresh',
+  });
   const [tab, setTab] = useState<Tab>('all');
   const [rate, setRate] = useState<TicketSummary | null>(null);
   const [reopen, setReopen] = useState<TicketSummary | null>(null);
+
+  useEffect(
+    () =>
+      subscribeTabScrollToTop('support', () => {
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
+      }),
+    [],
+  );
 
   // Real backend tickets from query
   const rawTickets = useMemo(() => {
@@ -53,9 +73,15 @@ export function SupportListScreen() {
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
-      <StatusBar style="dark" />
-
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: '#ffffff',
+        maxWidth: contentMaxWidth,
+        width: '100%',
+        alignSelf: 'center',
+      }}
+    >
       <ScreenHeader
         title="Hỗ trợ"
         actions={
@@ -99,17 +125,14 @@ export function SupportListScreen() {
               accessibilityLabel={`${d.label}, ${d.count} phiếu`}
               onPress={() => setTab(d.id)}
               style={{
-                // Size each tab to its label: "Cần xác nhận" needs more room than "Tất cả", so equal
-                // thirds would cut it to "Cần xác n…" on a 390-wide phone.
-                flexGrow: 1,
-                flexShrink: 1,
-                flexBasis: 'auto',
+                flex: 1,
+                minWidth: 0,
                 minHeight: u(38),
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: u(6),
-                paddingHorizontal: u(6),
+                gap: u(4),
+                paddingHorizontal: u(4),
                 borderRadius: u(10),
                 backgroundColor: isSelected ? '#ffffff' : 'transparent',
                 shadowColor: '#111412',
@@ -121,9 +144,12 @@ export function SupportListScreen() {
             >
               <Text
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.82}
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={{
-                  fontSize: u(13),
+                  flexShrink: 1,
+                  fontSize: u(12.5),
                   fontWeight: isSelected ? '600' : '500',
                   color: isSelected ? '#111412' : '#6b716d',
                 }}
@@ -133,16 +159,18 @@ export function SupportListScreen() {
 
               <View
                 style={{
-                  minWidth: u(18),
-                  height: u(18),
-                  paddingHorizontal: u(5),
-                  borderRadius: u(9),
+                  flexShrink: 0,
+                  minWidth: u(17),
+                  height: u(17),
+                  paddingHorizontal: u(4),
+                  borderRadius: u(8.5),
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: isSelected ? colors.brand : '#dfe3e0',
                 }}
               >
                 <Text
+                  maxFontSizeMultiplier={MAX_SCALE}
                   style={{
                     fontSize: u(11),
                     fontWeight: '600',
@@ -160,22 +188,26 @@ export function SupportListScreen() {
 
       {/* Ticket Cards Scrollable List */}
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={{
           paddingHorizontal: u(16),
           paddingTop: u(14),
           paddingBottom: u(24),
           gap: u(12),
         }}
+        directionalLockEnabled
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={tickets.isRefetching}
-            onRefresh={() => void tickets.refetch()}
+            refreshing={refreshing}
+            onRefresh={() => void refresh()}
             tintColor={colors.brand}
           />
         }
       >
-        {tickets.isError && (!rawTickets || rawTickets.length === 0) ? (
+        {tickets.isLoading ? (
+          <SkeletonListCard rows={4} />
+        ) : tickets.isError && (!rawTickets || rawTickets.length === 0) ? (
           <EmptyState
             icon={LifeBuoy}
             title="Chưa tải được yêu cầu"

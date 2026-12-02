@@ -1,18 +1,29 @@
 import { useLingui } from '@lingui/react/macro';
+import { onlineManager } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { ChevronLeft } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
+  Pressable,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { FooterBar, Rows, RunHeader, SwipeSteps } from '@/components/ui';
+import {
+  FooterBar,
+  KeyboardAwareScrollView,
+  KeyboardAwareView,
+  Rows,
+  RunHeader,
+  SwipeSteps,
+} from '@/components/ui';
+import { useProfile } from '@/features/auth';
+import { useAndroidBack } from '@/hooks/useAndroidBack';
+import { outbox } from '@/sync';
 import { colors } from '@/theme/colors';
+import { formatClock } from '@/utils/formatClock';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { PhotoSheet } from '../components/PhotoSheet';
 import { MAX_PHOTOS, StackedPhotos } from '../components/StackedPhotos';
@@ -32,12 +43,13 @@ import { taskFacts } from '../utils/taskFacts';
 export function VaccRunScreen({ id }: { id: string }) {
   const { t } = useLingui();
   const { u } = useDesign();
+  const { farmId } = useProfile();
   const { task, spec, submit, handIn, sendPhoto, unsendPhoto } = useTaskRun(id);
   const labels = useStepPhotos(id, sendPhoto, unsendPhoto);
   const files = useStepFiles(id, !!spec);
   const state = spec?.review?.state;
   const readOnly = state === 'SUBMITTED' || state === 'ACCEPTED' || task?.status === 'COMPLETED';
-  const { draft, setValue } = useStepDraft(id, spec, task?.status, readOnly);
+  const { draft, setValue, clear } = useStepDraft(id, spec, task?.status, readOnly);
   const place = task && spec ? taskFacts(task.description, task.title, spec.taskType).place : null;
   const cows = useCowPhotoRun({
     id,
@@ -62,6 +74,11 @@ export function VaccRunScreen({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
+  useAndroidBack(() => {
+    setStep(0);
+    return true;
+  }, Boolean(task && spec && !cows.isLoading) && step === 1);
+
   if (!task || !spec || cows.isLoading) {
     return (
       <View
@@ -84,7 +101,8 @@ export function VaccRunScreen({ id }: { id: string }) {
   const labelsOnServer = Array.isArray(sent.get(labelAt))
     ? (sent.get(labelAt) as unknown[]).length
     : 0;
-  const labelDone = labelsOnServer > 0 || labelShots.some((p) => p.state === 'sent');
+  const labelDone =
+    labelsOnServer > 0 || labelShots.some((p) => p.state === 'sent' || p.state === 'queued');
   const sendingLabel = labelShots.some((p) => p.state === 'sending');
   const batch =
     (draft?.values[batchAt] as string | undefined) ??
@@ -97,7 +115,7 @@ export function VaccRunScreen({ id }: { id: string }) {
   const at: 0 | 1 = step ?? entry ?? opened;
   const caption = [
     task.title?.split(' · ')[0] ?? t`Tiêm phòng`,
-    task.scheduledAt.slice(11, 16),
+    formatClock(task.scheduledAt),
     place,
     t`${cows.total} con`,
   ]
@@ -115,7 +133,7 @@ export function VaccRunScreen({ id }: { id: string }) {
     if (target === at || (target === 1 && !canCows)) return;
     setError(null);
     setStep(target);
-    if (target === 1)
+    if (target === 1 && onlineManager.isOnline() && !outbox.waiting(farmId))
       sendBatch().catch(() => setError(t`Chưa lưu được số lô. Kiểm tra mạng, Nộp sẽ gửi lại.`));
   };
   const finish = async () => {
@@ -124,6 +142,7 @@ export function VaccRunScreen({ id }: { id: string }) {
     try {
       await sendBatch();
       await handIn(null);
+      clear();
       back();
     } catch {
       setError(t`Chưa nộp được. Kiểm tra mạng rồi thử lại.`);
@@ -133,10 +152,7 @@ export function VaccRunScreen({ id }: { id: string }) {
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ flex: 1, backgroundColor: colors.ground }}
-    >
+    <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <RunHeader
         caption={caption}
@@ -156,10 +172,9 @@ export function VaccRunScreen({ id }: { id: string }) {
         onNext={() => go(1)}
       >
         {at === 0 ? (
-          <ScrollView
+          <KeyboardAwareScrollView
             style={{ flex: 1 }}
             contentContainerStyle={{ gap: u(16), paddingHorizontal: u(16), paddingBottom: u(16) }}
-            keyboardShouldPersistTaps="handled"
           >
             <StackedPhotos
               photos={labelShots}
@@ -177,6 +192,7 @@ export function VaccRunScreen({ id }: { id: string }) {
                 if (shot) setViewing(shot);
                 else if (file) setHeld(file);
               }}
+              onRetry={(uri) => labels.retry(labelAt, uri)}
               onShoot={() => setShooting(true)}
             />
             <Rows>
@@ -202,6 +218,7 @@ export function VaccRunScreen({ id }: { id: string }) {
                   placeholder={t`Nhập số lô`}
                   placeholderTextColor={colors.faint}
                   autoCapitalize="characters"
+                  returnKeyType="done"
                   accessibilityLabel={t`Số lô thuốc`}
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={[
@@ -211,7 +228,7 @@ export function VaccRunScreen({ id }: { id: string }) {
                 />
               </View>
             </Rows>
-          </ScrollView>
+          </KeyboardAwareScrollView>
         ) : (
           cows.body
         )}
@@ -222,9 +239,62 @@ export function VaccRunScreen({ id }: { id: string }) {
       ) : cows.footer ? (
         cows.footer
       ) : readOnly ? (
-        <FooterBar label={t`Đóng`} onPress={back} />
+        <FooterBar
+          leading={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t`Bước trước`}
+              onPress={() => go(0)}
+              style={{
+                height: Math.max(52, u(52)),
+                paddingHorizontal: u(14),
+                borderRadius: u(14),
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: u(4),
+                backgroundColor: colors.fill,
+              }}
+            >
+              <ChevronLeft size={u(18)} strokeWidth={2.2} color={colors.ink} />
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[iosText(u, 'subheadline', '600'), { color: colors.ink }]}
+              >
+                {t`Trước`}
+              </Text>
+            </Pressable>
+          }
+          label={t`Đóng`}
+          onPress={back}
+        />
       ) : (
         <FooterBar
+          leading={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t`Bước trước`}
+              onPress={() => go(0)}
+              style={{
+                height: Math.max(52, u(52)),
+                paddingHorizontal: u(14),
+                borderRadius: u(14),
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: u(4),
+                backgroundColor: colors.fill,
+              }}
+            >
+              <ChevronLeft size={u(18)} strokeWidth={2.2} color={colors.ink} />
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[iosText(u, 'subheadline', '600'), { color: colors.ink }]}
+              >
+                {t`Trước`}
+              </Text>
+            </Pressable>
+          }
           label={cows.anySending ? t`Đang gửi ảnh…` : t`Nộp`}
           onPress={() => void finish()}
           disabled={cows.total === 0 || !labelDone || !batchOk || cows.anySending}
@@ -275,6 +345,6 @@ export function VaccRunScreen({ id }: { id: string }) {
             : undefined
         }
       />
-    </KeyboardAvoidingView>
+    </KeyboardAwareView>
   );
 }

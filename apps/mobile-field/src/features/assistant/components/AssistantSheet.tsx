@@ -13,10 +13,18 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react-native';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type RefObject,
+} from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -24,6 +32,7 @@ import {
   Text,
   View,
   useWindowDimensions,
+  type LayoutChangeEvent,
 } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -38,6 +47,9 @@ import type { AgentMessage } from '@/api/agent.api';
 import { listActiveCattle, listCattle, type Cow } from '@/api/cattle.api';
 import { listBarns } from '@/api/farm.api';
 import { useProfile } from '@/hooks/useAuth';
+import { useAndroidBack } from '@/hooks/useAndroidBack';
+import { useKeyboardOverlap } from '@/hooks/useKeyboardOverlap';
+import { computeSheetBounds } from '@/utils/keyboardOverlap';
 import { TagScanner } from '@/features/tasks';
 import { useOnline } from '@/sync';
 import { colors } from '@/theme/colors';
@@ -62,8 +74,17 @@ const SPRING = { damping: 26, stiffness: 260, mass: 0.9 } as const;
 
 function useSheetMotion(half: number, full: number, onClosed: () => void) {
   const height = useSharedValue(half);
+  const maxHeightSV = useSharedValue(full);
   const slide = useSharedValue(half);
   const start = useSharedValue(half);
+  const expandedRef = useRef(false);
+
+  // Sync live ceiling whenever keyboard opens/closes so the sheet shrinks cleanly below the status bar.
+  useEffect(() => {
+    maxHeightSV.set(full);
+    const target = expandedRef.current ? full : Math.min(height.get(), full);
+    height.set(withTiming(target, { duration: 160 }));
+  }, [full, height, maxHeightSV]);
 
   const close = useCallback(() => {
     slide.set(
@@ -74,38 +95,44 @@ function useSheetMotion(half: number, full: number, onClosed: () => void) {
   }, [height, slide, onClosed]);
 
   const open = useCallback(() => {
+    expandedRef.current = false;
     height.set(half);
     slide.set(half);
     slide.set(withSpring(0, SPRING));
   }, [height, slide, half]);
 
   const expand = useCallback(() => {
-    height.set(withSpring(full, SPRING));
+    expandedRef.current = true;
+    height.set(withTiming(full, { duration: 180 }));
   }, [height, full]);
 
   const toggle = useCallback(() => {
-    height.set(withSpring(height.get() > (half + full) / 2 ? half : full, SPRING));
+    const nextExpanded = height.get() <= (half + full) / 2;
+    expandedRef.current = nextExpanded;
+    height.set(withSpring(nextExpanded ? full : half, SPRING));
   }, [height, half, full]);
 
   const pan = usePanGesture({
     activeOffsetY: [-6, 6],
     onBegin: () => {
       'worklet';
-      start.set(height.get() - slide.get());
+      start.set(Math.min(height.get(), maxHeightSV.get()) - slide.get());
     },
     onUpdate: (e) => {
       'worklet';
+      const ceiling = maxHeightSV.get();
       const next = start.get() - e.translationY;
       if (next >= half) {
-        height.set(Math.min(full, next));
+        height.set(Math.min(ceiling, next));
         slide.set(0);
       } else {
-        height.set(half);
-        slide.set(half - Math.max(0, next));
+        height.set(Math.min(half, ceiling));
+        slide.set(Math.min(half, ceiling) - Math.max(0, next));
       }
     },
     onDeactivate: (e) => {
       'worklet';
+      const ceiling = maxHeightSV.get();
       if (slide.get() > 0) {
         if (slide.get() > 90 || e.velocityY > 900) {
           slide.set(
@@ -116,13 +143,13 @@ function useSheetMotion(half: number, full: number, onClosed: () => void) {
         } else slide.set(withSpring(0, SPRING));
         return;
       }
-      const up = e.velocityY < -600 || (e.velocityY < 600 && height.get() > (half + full) / 2);
-      height.set(withSpring(up ? full : half, SPRING));
+      const up = e.velocityY < -600 || (e.velocityY < 600 && height.get() > (half + ceiling) / 2);
+      height.set(withSpring(up ? ceiling : Math.min(half, ceiling), SPRING));
     },
   });
 
   const panel = useAnimatedStyle(() => ({
-    height: height.get(),
+    height: Math.min(height.get(), maxHeightSV.get()),
     transform: [{ translateY: slide.get() }],
   }));
   const scrim = useAnimatedStyle(() => ({
@@ -600,79 +627,62 @@ function Sheet({
   greeting,
   screenContext,
   openTasks,
+  onOpenScanner,
+  overrideContext,
+  onClearContext,
   onClosed,
+  composerRef,
 }: {
   greeting: string;
   screenContext?: AssistantScreenContext | null;
   openTasks?: readonly TodayTaskHint[];
+  onOpenScanner: () => void;
+  overrideContext: AssistantScreenContext | null | undefined;
+  onClearContext: () => void;
   onClosed: () => void;
+  composerRef: RefObject<ComposerHandle | null>;
 }) {
   const { t } = useLingui();
   const { u } = useDesign();
   const insets = useSafeAreaInsets();
   const { height: screen } = useWindowDimensions();
-  const { farmId } = useProfile();
   const online = useOnline();
   const a = useAssistant(true);
-  const composer = useRef<ComposerHandle>(null);
-
-  const [overrideContext, setOverrideContext] = useState<AssistantScreenContext | null | undefined>(
-    undefined,
-  );
-  const [scannerOpen, setScannerOpen] = useState(false);
-
-  const cattleQuery = useQuery({
-    queryKey: ['assistant-active-cattle', farmId],
-    queryFn: () => listActiveCattle(farmId),
-    enabled: Boolean(farmId) && online,
-    staleTime: 60_000,
-  });
-  const barnsQuery = useQuery({
-    queryKey: ['cattle-barns', farmId],
-    queryFn: () => listBarns(farmId),
-    enabled: Boolean(farmId) && online,
-    staleTime: 60_000,
-  });
-
-  const barnNameById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const barn of barnsQuery.data ?? []) {
-      map.set(barn.id, barn.name);
-    }
-    return map;
-  }, [barnsQuery.data]);
-
-  const { farmCodes, cattleMetaByCode, cattleByCode } = useMemo(() => {
-    const rows = cattleQuery.data;
-    if (!rows) {
-      return {
-        farmCodes: undefined as string[] | undefined,
-        cattleMetaByCode: undefined as Record<string, string> | undefined,
-        cattleByCode: new Map<string, Cow>(),
-      };
-    }
-    const codes: string[] = [];
-    const meta: Record<string, string> = {};
-    const byCode = new Map<string, Cow>();
-    for (const cow of rows) {
-      codes.push(cow.code);
-      byCode.set(cow.code.toLowerCase(), cow);
-      const parts = [cow.barnId ? barnNameById.get(cow.barnId) : null, cow.breed].filter(
-        (v): v is string => Boolean(v && v.trim()),
-      );
-      if (parts.length > 0) meta[cow.code] = parts.join(' · ');
-    }
-    return { farmCodes: codes, cattleMetaByCode: meta, cattleByCode: byCode };
-  }, [cattleQuery.data, barnNameById]);
+  const composer = composerRef;
 
   const activeContext = overrideContext === undefined ? (screenContext ?? null) : overrideContext;
 
-  const half = Math.round(screen * 0.62);
-  const full = screen - Math.max(insets.top, 20) - 8;
+  const { containerRef, onLayout: onKeyboardLayout, overlap, keyboardOpen } = useKeyboardOverlap();
+  const [containerHeight, setContainerHeight] = useState(0);
+  const handleContainerLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      onKeyboardLayout(e);
+      const h = Math.round(e.nativeEvent.layout.height);
+      if (h > 0) setContainerHeight((prev) => (prev === h ? prev : h));
+    },
+    [onKeyboardLayout],
+  );
+
+  const safeTop = Math.max(insets.top, Platform.OS === 'android' ? 28 : 20);
+  const { half, full } = computeSheetBounds({
+    screenHeight: screen,
+    containerHeight,
+    keyboardOverlap: overlap,
+    safeTop,
+    topGap: u(8),
+  });
   const motion = useSheetMotion(half, full, onClosed);
   const { open, close, expand } = motion;
 
+  useAndroidBack(() => {
+    close();
+    return true;
+  }, true);
+
+  const didOpenRef = useRef(false);
   useEffect(() => {
+    if (didOpenRef.current) return;
+    didOpenRef.current = true;
     open();
   }, [open]);
 
@@ -710,7 +720,7 @@ function Sheet({
       composer.current?.prefill(failed.content);
       dismiss();
     },
-    [dismiss],
+    [composer, dismiss],
   );
   const handleNavigate = useCallback(
     (dest: { pathname: string; params?: Record<string, string> }) => {
@@ -719,49 +729,17 @@ function Sheet({
     },
     [close],
   );
-  const handleTagFound = useCallback(
-    (code: string) => {
-      setScannerOpen(false);
-      const cached = cattleByCode.get(code.trim().toLowerCase());
-      if (cached) {
-        setOverrideContext({
-          cattleId: cached.id,
-          cattleCode: cached.code,
-          barnId: cached.barnId,
-          barnName: cached.barnId ? (barnNameById.get(cached.barnId) ?? null) : null,
-        });
-        return;
-      }
-      if (!farmId || !online) {
-        composer.current?.prefill(`${code} `);
-        return;
-      }
-      void listCattle(farmId, code)
-        .then((cows) => {
-          const hit =
-            cows.find((c) => c.code.toLowerCase() === code.trim().toLowerCase()) ?? cows[0];
-          if (hit) {
-            setOverrideContext({
-              cattleId: hit.id,
-              cattleCode: hit.code,
-              barnId: hit.barnId,
-              barnName: hit.barnId ? (barnNameById.get(hit.barnId) ?? null) : null,
-            });
-          } else {
-            composer.current?.prefill(`${code} `);
-          }
-        })
-        .catch(() => {
-          composer.current?.prefill(`${code} `);
-        });
-    },
-    [farmId, online, cattleByCode, barnNameById],
-  );
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={{ flex: 1, justifyContent: 'flex-end' }}
+    <View
+      ref={containerRef}
+      onLayout={handleContainerLayout}
+      style={{
+        flex: 1,
+        justifyContent: 'flex-end',
+        paddingTop: safeTop + u(8),
+        paddingBottom: overlap,
+      }}
     >
       <Animated.View
         style={[
@@ -787,6 +765,7 @@ function Sheet({
         accessibilityViewIsModal
         style={[
           {
+            maxHeight: full,
             borderTopLeftRadius: u(24),
             borderTopRightRadius: u(24),
             backgroundColor: colors.ground,
@@ -802,7 +781,7 @@ function Sheet({
               hasTurns={a.messages.length > 0 || a.handoffs.length > 0}
               context={activeContext}
               onNewConversation={a.resetConversation}
-              onClearContext={() => setOverrideContext(null)}
+              onClearContext={onClearContext}
               onToggle={motion.toggle}
               onClose={close}
             />
@@ -828,29 +807,20 @@ function Sheet({
           ref={composer}
           online={online}
           sending={a.sending}
-          bottom={Math.max(insets.bottom, 12) + u(4)}
+          bottom={keyboardOpen ? u(8) : Math.max(insets.bottom, 12) + u(4)}
           onSend={handleSend}
-          onScanTag={() => setScannerOpen(true)}
+          onScanTag={onOpenScanner}
           onFocusInput={expand}
         />
       </Animated.View>
-      <TagScanner
-        open={scannerOpen}
-        codes={farmCodes}
-        fuzzy
-        loadingCodes={cattleQuery.isLoading}
-        metaByCode={cattleMetaByCode}
-        missLabel={(code) => `Thẻ ${code} không có trong trang trại`}
-        onFound={handleTagFound}
-        onClose={() => setScannerOpen(false)}
-      />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
 /**
  * The worker's assistant: read-only farm lookup & grounded advice with BOLA-verified screen context, plus
  * audited handoff cards that open the real review-gated mobile workflows without direct AI DB writes.
+ * TagScanner is mounted as a sibling Modal (never nested inside AssistantSheet's Modal) so iOS UIKit never freezes.
  */
 export const AssistantSheet = memo(function AssistantSheet({
   open,
@@ -865,24 +835,132 @@ export const AssistantSheet = memo(function AssistantSheet({
   screenContext?: AssistantScreenContext | null;
   openTasks?: readonly TodayTaskHint[];
 }) {
+  const { farmId } = useProfile();
+  const online = useOnline();
+  const composerRef = useRef<ComposerHandle>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [overrideContext, setOverrideContext] = useState<AssistantScreenContext | null | undefined>(
+    undefined,
+  );
+
+  const cattleQuery = useQuery({
+    queryKey: ['assistant-active-cattle', farmId],
+    queryFn: () => listActiveCattle(farmId),
+    enabled: Boolean(farmId) && online && (open || scannerOpen),
+    staleTime: 60_000,
+  });
+  const barnsQuery = useQuery({
+    queryKey: ['cattle-barns', farmId],
+    queryFn: () => listBarns(farmId),
+    enabled: Boolean(farmId) && online && (open || scannerOpen),
+    staleTime: 60_000,
+  });
+
+  const barnNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const barn of barnsQuery.data ?? []) {
+      map.set(barn.id, barn.name);
+    }
+    return map;
+  }, [barnsQuery.data]);
+
+  const { farmCodes, cattleMetaByCode, cattleByCode } = useMemo(() => {
+    const rows = cattleQuery.data;
+    if (!rows) {
+      return {
+        farmCodes: undefined as string[] | undefined,
+        cattleMetaByCode: undefined as Record<string, string> | undefined,
+        cattleByCode: new Map<string, Cow>(),
+      };
+    }
+    const codes: string[] = [];
+    const meta: Record<string, string> = {};
+    const byCode = new Map<string, Cow>();
+    for (const cow of rows) {
+      codes.push(cow.code);
+      byCode.set(cow.code.toLowerCase(), cow);
+      const parts = [cow.barnId ? barnNameById.get(cow.barnId) : null, cow.breed].filter(
+        (v): v is string => Boolean(v && v.trim()),
+      );
+      if (parts.length > 0) meta[cow.code] = parts.join(' · ');
+    }
+    return { farmCodes: codes, cattleMetaByCode: meta, cattleByCode: byCode };
+  }, [cattleQuery.data, barnNameById]);
+
+  const handleTagFound = useCallback(
+    (code: string) => {
+      setScannerOpen(false);
+      const cached = cattleByCode.get(code.trim().toLowerCase());
+      if (cached) {
+        setOverrideContext({
+          cattleId: cached.id,
+          cattleCode: cached.code,
+          barnId: cached.barnId,
+          barnName: cached.barnId ? (barnNameById.get(cached.barnId) ?? null) : null,
+        });
+        return;
+      }
+      if (!farmId || !online) {
+        setTimeout(() => composerRef.current?.prefill(`${code} `), 120);
+        return;
+      }
+      void listCattle(farmId, code)
+        .then((cows) => {
+          const hit =
+            cows.find((c) => c.code.toLowerCase() === code.trim().toLowerCase()) ?? cows[0];
+          if (hit) {
+            setOverrideContext({
+              cattleId: hit.id,
+              cattleCode: hit.code,
+              barnId: hit.barnId,
+              barnName: hit.barnId ? (barnNameById.get(hit.barnId) ?? null) : null,
+            });
+          } else {
+            composerRef.current?.prefill(`${code} `);
+          }
+        })
+        .catch(() => {
+          composerRef.current?.prefill(`${code} `);
+        });
+    },
+    [farmId, online, cattleByCode, barnNameById],
+  );
+
   return (
-    <Modal
-      visible={open}
-      transparent
-      animationType="none"
-      onRequestClose={onClose}
-      statusBarTranslucent
-    >
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        {open && (
-          <Sheet
-            greeting={greeting}
-            screenContext={screenContext}
-            openTasks={openTasks}
-            onClosed={onClose}
-          />
-        )}
-      </GestureHandlerRootView>
-    </Modal>
+    <>
+      <Modal
+        visible={open && !scannerOpen}
+        transparent
+        animationType="none"
+        onRequestClose={onClose}
+        statusBarTranslucent
+        navigationBarTranslucent
+      >
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          {open && !scannerOpen && (
+            <Sheet
+              greeting={greeting}
+              screenContext={screenContext}
+              openTasks={openTasks}
+              overrideContext={overrideContext}
+              onClearContext={() => setOverrideContext(null)}
+              onOpenScanner={() => setScannerOpen(true)}
+              onClosed={onClose}
+              composerRef={composerRef}
+            />
+          )}
+        </GestureHandlerRootView>
+      </Modal>
+      <TagScanner
+        open={scannerOpen}
+        codes={farmCodes}
+        fuzzy
+        loadingCodes={cattleQuery.isLoading}
+        metaByCode={cattleMetaByCode}
+        missLabel={(code) => `Thẻ ${code} không có trong trang trại`}
+        onFound={handleTagFound}
+        onClose={() => setScannerOpen(false)}
+      />
+    </>
   );
 });

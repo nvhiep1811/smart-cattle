@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 import {
   MutationCache,
   QueryCache,
@@ -6,14 +7,19 @@ import {
   QueryClientProvider,
   useQueryClient,
 } from '@tanstack/react-query';
+import * as SystemUI from 'expo-system-ui';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 import { authApi } from '@/api';
+import { KeyboardDoneBar } from '@/components/ui';
+import { colors } from '@/constants/colors';
 import { SessionProvider, useSession } from '@/features/auth';
 import { I18nProvider } from '@/i18n';
 import { noteAnswer, noteFailure, retryRead } from '@/sync';
+import { LaunchTransitionProvider } from './LaunchTransition';
 import { OfflineData } from './OfflineData';
 import { OutboxRunner } from './OutboxRunner';
+import { SyncRunner } from './SyncRunner';
 
 interface AppProvidersProps {
   children: ReactNode;
@@ -61,14 +67,25 @@ export function AppProviders({ children }: AppProvidersProps) {
       }),
   );
 
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    void SystemUI.setBackgroundColorAsync(colors.ground).catch(() => undefined);
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <QueryClientProvider client={queryClient}>
           <SessionProvider>
             <OfflineData />
             <OutboxRunner />
-            <SessionLanguage>{children}</SessionLanguage>
+            <SyncRunner />
+            <SessionLanguage>
+              <LaunchTransitionProvider>
+                {children}
+                <KeyboardDoneBar />
+              </LaunchTransitionProvider>
+            </SessionLanguage>
           </SessionProvider>
         </QueryClientProvider>
       </SafeAreaProvider>

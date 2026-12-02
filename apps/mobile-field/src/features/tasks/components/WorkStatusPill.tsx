@@ -32,36 +32,8 @@ export function WorkStatusPill({ status }: { status: WorkStatusView }) {
   const glyph = status.kind === 'working' ? null : ICON[status.kind];
   const Icon = glyph?.icon;
 
-  return (
-    <GlassView
-      glassEffectStyle="regular"
-      colorScheme="dark"
-      tintColor="rgba(0, 0, 0, 0.35)"
-      pointerEvents="none"
-      accessibilityLabel={status.detail ? `${status.title}, ${status.detail}` : status.title}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: u(7),
-        height: u(30),
-        paddingLeft: u(10),
-        paddingRight: u(13),
-        borderRadius: u(15),
-        overflow: 'hidden',
-        ...(glass
-          ? null
-          : {
-              backgroundColor: 'rgba(12, 14, 13, 0.72)',
-              borderWidth: 0.5,
-              borderColor: 'rgba(255, 255, 255, 0.22)',
-            }),
-        shadowColor: '#000000',
-        shadowOpacity: 0.22,
-        shadowRadius: u(10),
-        shadowOffset: { width: 0, height: u(4) },
-        elevation: 3,
-      }}
-    >
+  const content = (
+    <>
       {Icon ? (
         <Icon size={u(15)} color={glyph.color} strokeWidth={2.2} />
       ) : (
@@ -102,6 +74,53 @@ export function WorkStatusPill({ status }: { status: WorkStatusView }) {
           {status.detail}
         </Text>
       ) : null}
+    </>
+  );
+
+  const baseStyle = {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: u(7),
+    height: u(30),
+    paddingLeft: u(10),
+    paddingRight: u(13),
+    borderRadius: u(15),
+    overflow: 'hidden' as const,
+    shadowColor: '#000000',
+    shadowOpacity: 0.22,
+    shadowRadius: u(10),
+    shadowOffset: { width: 0, height: u(4) },
+  };
+
+  if (!glass) {
+    return (
+      <View
+        pointerEvents="none"
+        accessibilityLabel={status.detail ? `${status.title}, ${status.detail}` : status.title}
+        style={[
+          baseStyle,
+          {
+            backgroundColor: 'rgba(12, 14, 13, 0.78)',
+            borderWidth: 0.5,
+            borderColor: 'rgba(255, 255, 255, 0.22)',
+          },
+        ]}
+      >
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <GlassView
+      glassEffectStyle="regular"
+      colorScheme="dark"
+      tintColor="rgba(0, 0, 0, 0.35)"
+      pointerEvents="none"
+      accessibilityLabel={status.detail ? `${status.title}, ${status.detail}` : status.title}
+      style={baseStyle}
+    >
+      {content}
     </GlassView>
   );
 }

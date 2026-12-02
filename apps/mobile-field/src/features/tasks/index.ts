@@ -18,7 +18,15 @@ export { TagScanner } from './components/TagScanner';
 export { useMascotReminder } from './utils/mascotBridge';
 export { mascotBubbleAllowedForPath, mascotVisibleForPath } from './utils/mascotDock';
 export { EvidenceCamera } from './components/EvidenceCamera';
+export { PhotoSheet } from './components/PhotoSheet';
+export { MAX_PHOTOS, StackedPhotos } from './components/StackedPhotos';
 export { uploadStepPhoto } from './utils/stepPhotoUpload';
+export {
+  clearTaskEvidence,
+  keepCowPhoto,
+  markStepPhotoFailed,
+  markStepPhotoSent,
+} from './utils/evidencePhotos';
 export type {
   DailyTaskItem,
   ActiveShiftTask,

@@ -1,13 +1,12 @@
 import { useLingui } from '@lingui/react/macro';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { StatusBar } from 'expo-status-bar';
-import { ChevronRight, X } from 'lucide-react-native';
+import { ChevronRight, X, Zap, ZapOff } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
+  Linking,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -15,7 +14,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PrimaryButton } from '@/components/ui';
+import { KeyboardAwareView, PrimaryButton } from '@/components/ui';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { findTags, matchTag, readTagCode, searchFarmTags } from '../utils/intakeRun';
 
@@ -53,6 +52,7 @@ export function TagScanner({
   const { u } = useDesign();
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
+  const [torch, setTorch] = useState(false);
   const [miss, setMiss] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   // One read is acted on: the camera keeps reporting the same tag while it is in view.
@@ -83,6 +83,8 @@ export function TagScanner({
     fontWeight: weight,
   });
 
+  const canOpenSettings = permission?.status === 'denied' && permission?.canAskAgain === false;
+
   return (
     <Modal
       visible={open}
@@ -92,17 +94,20 @@ export function TagScanner({
         seen.current = null;
         setMiss(null);
         setTyped('');
+        setTorch(false);
       }}
       presentationStyle="fullScreen"
+      statusBarTranslucent
+      navigationBarTranslucent
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      <KeyboardAwareView
         style={{ flex: 1, backgroundColor: '#000', justifyContent: 'flex-end' }}
       >
         <StatusBar style="light" />
-        {permission?.granted ? (
+        {open && permission?.granted ? (
           <CameraView
             style={{ position: 'absolute', inset: 0 }}
+            enableTorch={torch}
             barcodeScannerSettings={{
               barcodeTypes: [
                 'qr',
@@ -121,40 +126,64 @@ export function TagScanner({
         ) : (
           <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: u(28), gap: u(16) }}>
             <Text maxFontSizeMultiplier={MAX_SCALE} style={[text(17), { textAlign: 'center' }]}>
-              {t`Cần quyền camera để quét thẻ tai.`}
+              {canOpenSettings
+                ? t`Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc gõ mã thẻ tai bên dưới.`
+                : t`Cần quyền camera để quét thẻ tai.`}
             </Text>
-            {permission?.canAskAgain !== false && (
-              <PrimaryButton
-                label={t`Cho phép dùng camera`}
-                onPress={() => void requestPermission()}
-              />
-            )}
+            <PrimaryButton
+              label={canOpenSettings ? t`Mở Cài đặt` : t`Cho phép dùng camera`}
+              onPress={() =>
+                canOpenSettings ? void Linking.openSettings() : void requestPermission()
+              }
+            />
           </View>
         )}
 
         <View
           style={{
             position: 'absolute',
-            top: insets.top + u(8),
+            top: Math.max(insets.top, 24) + u(8),
             left: u(16),
             right: u(16),
             flexDirection: 'row',
             alignItems: 'center',
-            gap: u(12),
+            gap: u(10),
           }}
         >
           <Text maxFontSizeMultiplier={MAX_SCALE} style={[text(18, '800'), { flex: 1 }]}>
             {t`Quét thẻ tai`}
           </Text>
+          {open && permission?.granted && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={torch ? t`Tắt đèn pin` : t`Bật đèn pin`}
+              onPress={() => setTorch((v) => !v)}
+              hitSlop={8}
+              style={{
+                width: Math.max(44, u(40)),
+                height: Math.max(44, u(40)),
+                borderRadius: Math.max(22, u(20)),
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: 'rgba(0,0,0,0.45)',
+              }}
+            >
+              {torch ? (
+                <Zap size={u(20)} color="#facc15" fill="#facc15" />
+              ) : (
+                <ZapOff size={u(20)} color="#fff" />
+              )}
+            </Pressable>
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t`Đóng camera`}
             onPress={onClose}
             hitSlop={10}
             style={{
-              width: u(40),
-              height: u(40),
-              borderRadius: u(20),
+              width: Math.max(44, u(40)),
+              height: Math.max(44, u(40)),
+              borderRadius: Math.max(22, u(20)),
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: 'rgba(0,0,0,0.45)',
@@ -272,6 +301,7 @@ export function TagScanner({
                       accessibilityRole="button"
                       accessibilityLabel={own ? t`Dùng mã ${code}` : t`Mở bò ${code}`}
                       onPress={() => choose(code)}
+                      cssInterop={false}
                       style={({ pressed }) => ({
                         width: '100%',
                         flexDirection: 'row',
@@ -320,7 +350,7 @@ export function TagScanner({
             )
           ) : null}
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAwareView>
     </Modal>
   );
 }

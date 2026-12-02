@@ -1,6 +1,8 @@
-import { Camera, Check } from 'lucide-react-native';
+import { useLingui } from '@lingui/react/macro';
+import { Image } from 'expo-image';
+import { Camera, Check, CloudUpload, RotateCw } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import type { StepFile } from '../hooks/useStepFiles';
@@ -11,7 +13,7 @@ export const MAX_PHOTOS = 3;
 
 export interface StackPhoto {
   uri: string;
-  state?: 'sending' | 'sent' | 'failed';
+  state?: 'sending' | 'queued' | 'sent' | 'failed';
 }
 
 /**
@@ -25,12 +27,14 @@ export function StackedPhotos({
   server = [],
   stamp,
   empty,
+  hideEmptyLabel,
   readOnly,
   merge,
   max = MAX_PHOTOS,
   height = 220,
   onShoot,
   onOpen,
+  onRetry,
 }: {
   /** Photos on this phone, oldest first (the newest shows in front). */
   photos: StackPhoto[];
@@ -38,8 +42,10 @@ export function StackedPhotos({
   server?: readonly StepFile[];
   /** The line on the front photo ("BL-001 · 08:06"). */
   stamp?: string;
-  /** The empty card's words ("Chụp BL-001"). */
+  /** The empty card's words ("Chụp BL-001"), also used as the accessibility label. */
   empty: string;
+  /** Render only the camera icon in the empty card while keeping `empty` for accessibility. */
+  hideEmptyLabel?: boolean;
   readOnly?: boolean;
   /** The server's photos and this phone's new ones in one pile (a cow's photos sent, then more taken). */
   merge?: boolean;
@@ -49,7 +55,10 @@ export function StackedPhotos({
   onShoot: () => void;
   /** The front photo, seen large (to take off or take again): this phone's, or the server's. */
   onOpen?: (front: { photo?: StackPhoto; file?: StepFile }) => void;
+  /** Inline one-tap retry for a failed local upload. */
+  onRetry?: (uri: string) => void;
 }) {
+  const { t } = useLingui();
   const { u } = useDesign();
   // Oldest first: the server's (when kept with this phone's, or when this phone has none), then this phone's.
   const all: (StackPhoto | StepFile)[] =
@@ -79,12 +88,14 @@ export function StackedPhotos({
         }}
       >
         <Camera size={u(26)} strokeWidth={1.8} color={colors.ink} />
-        <Text
-          maxFontSizeMultiplier={MAX_SCALE}
-          style={[iosText(u, 'subheadline', '600'), { color: colors.ink }]}
-        >
-          {empty}
-        </Text>
+        {!hideEmptyLabel && (
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE}
+            style={[iosText(u, 'subheadline', '600'), { color: colors.ink }]}
+          >
+            {empty}
+          </Text>
+        )}
       </Pressable>
     );
   }
@@ -136,7 +147,7 @@ export function StackedPhotos({
           <Image
             source={{ uri: (shown as StackPhoto).uri }}
             style={{ width: '100%', height: '100%' }}
-            resizeMode="cover"
+            contentFit="cover"
           />
         ) : (
           <ServerPhoto path={(shown as StepFile).downloadPath} />
@@ -167,33 +178,105 @@ export function StackedPhotos({
         </Pressable>
       )}
       {badge ? (
-        <View
-          style={{
-            position: 'absolute',
-            right: u(12),
-            top: behind * peek + u(12),
-            width: u(24),
-            height: u(24),
-            borderRadius: u(12),
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor:
-              state === 'sent' ? colors.brand : state === 'failed' ? colors.danger : '#fff',
-          }}
-        >
-          {state === 'sending' ? (
-            <ActivityIndicator size="small" color={colors.brand} />
-          ) : state === 'failed' ? (
+        state === 'failed' && local && onRetry ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Thử gửi lại ảnh"
+            hitSlop={8}
+            onPress={() => onRetry((shown as StackPhoto).uri)}
+            style={{
+              position: 'absolute',
+              right: u(12),
+              top: behind * peek + u(12),
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: u(4),
+              paddingHorizontal: u(10),
+              minHeight: u(28),
+              borderRadius: u(14),
+              backgroundColor: colors.danger,
+            }}
+          >
+            <RotateCw size={u(13)} strokeWidth={2.4} color="#fff" />
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
-              style={{ fontSize: u(13), fontWeight: '700', color: '#fff' }}
+              style={{ fontSize: u(12), fontWeight: '700', color: '#fff' }}
             >
-              !
+              Thử lại
             </Text>
-          ) : (
-            <Check size={u(14)} strokeWidth={3.2} color="#fff" />
-          )}
-        </View>
+          </Pressable>
+        ) : state === 'queued' ? (
+          <View
+            style={{
+              position: 'absolute',
+              right: u(12),
+              top: behind * peek + u(12),
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: u(5),
+              paddingHorizontal: u(10),
+              minHeight: u(28),
+              borderRadius: u(14),
+              backgroundColor: '#b45309',
+            }}
+          >
+            <CloudUpload size={u(13)} strokeWidth={2.3} color="#ffffff" />
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={{ fontSize: u(12), fontWeight: '600', color: '#ffffff' }}
+            >
+              {t`Chờ mạng`}
+            </Text>
+          </View>
+        ) : state === 'sending' ? (
+          <View
+            style={{
+              position: 'absolute',
+              right: u(12),
+              top: behind * peek + u(12),
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: u(6),
+              paddingHorizontal: u(10),
+              minHeight: u(28),
+              borderRadius: u(14),
+              backgroundColor: 'rgba(17, 20, 18, 0.78)',
+            }}
+          >
+            <ActivityIndicator size="small" color="#ffffff" />
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={{ fontSize: u(12), fontWeight: '600', color: '#ffffff' }}
+            >
+              Đang gửi {photos.filter((p) => p.state === 'sent').length}/{photos.length}
+            </Text>
+          </View>
+        ) : (
+          <View
+            style={{
+              position: 'absolute',
+              right: u(12),
+              top: behind * peek + u(12),
+              width: u(24),
+              height: u(24),
+              borderRadius: u(12),
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: state === 'sent' ? colors.brand : colors.danger,
+            }}
+          >
+            {state === 'failed' ? (
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{ fontSize: u(13), fontWeight: '700', color: '#fff' }}
+              >
+                !
+              </Text>
+            ) : (
+              <Check size={u(14)} strokeWidth={3.2} color="#fff" />
+            )}
+          </View>
+        )
       ) : null}
       {stamp ? (
         <View

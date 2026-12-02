@@ -1,18 +1,26 @@
+import { useLingui } from '@lingui/react/macro';
 import { StatusBar } from 'expo-status-bar';
+import { ChevronLeft, CloudUpload } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { FooterBar, RunHeader, SwipeSteps } from '@/components/ui';
+import {
+  FooterBar,
+  KeyboardAwareScrollView,
+  KeyboardAwareView,
+  RunHeader,
+  SwipeSteps,
+} from '@/components/ui';
+import { useAndroidBack } from '@/hooks/useAndroidBack';
 import { colors } from '@/theme/colors';
+import { formatClock } from '@/utils/formatClock';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { EvidenceCamera } from '../components/EvidenceCamera';
 import { PhotoSheet } from '../components/PhotoSheet';
@@ -46,6 +54,7 @@ const clockOf = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
  * kept locally in a draft and pushed on step transitions/blur; swiping turns pages without ever submitting.
  */
 export function FeedRunScreen({ id }: { id: string }) {
+  const { t } = useLingui();
   const { u } = useDesign();
   const { task, spec, submit, handIn, sendPhoto, unsendPhoto } = useTaskRun(id);
   const { photos, add, retry, remove } = useStepPhotos(id, sendPhoto, unsendPhoto);
@@ -103,6 +112,11 @@ export function FeedRunScreen({ id }: { id: string }) {
     handIn,
   });
 
+  useAndroidBack(() => {
+    leaveOrBack();
+    return true;
+  }, Boolean(task && spec) && at > 0);
+
   if (!task || !spec) {
     return (
       <View
@@ -130,17 +144,19 @@ export function FeedRunScreen({ id }: { id: string }) {
   const off = suggested != null && poured !== suggested;
   const shotsOf = (index: number): StepPhoto[] => photos[index] ?? [];
   const troughShot = shotsOf(troughPhoto).at(-1);
-  const troughSent = sent.has(troughPhoto) || troughShot?.state === 'sent';
+  const troughReady =
+    sent.has(troughPhoto) || troughShot?.state === 'sent' || troughShot?.state === 'queued';
   const bagShots = shotsOf(bagsPhoto);
-  const bagsSent = sent.has(bagsPhoto) || bagShots.some((p) => p.state === 'sent');
+  const bagsReady =
+    sent.has(bagsPhoto) || bagShots.some((p) => p.state === 'sent' || p.state === 'queued');
   const returned = spec.review?.state === 'RETURNED';
 
-  const troughTaken = troughSent || (!!troughShot && troughShot.state !== 'failed');
+  const troughTaken = troughReady || (!!troughShot && troughShot.state !== 'failed');
   const sending = troughShot?.state === 'sending' || bagShots.some((p) => p.state === 'sending');
   const step0Done = troughTaken && !!chosen;
   const step1Valid = poured >= 0 && (!off || why.trim() !== '');
   const step1Done = step1Valid && merged[bagsAt] !== undefined;
-  const ready = at === 0 ? step0Done : at === 1 ? step1Valid : bagsSent && troughSent && !sending;
+  const ready = at === 0 ? step0Done : at === 1 ? step1Valid : bagsReady && troughReady && !sending;
 
   const moveStep = (target: number) => {
     goTo(target, () => {
@@ -206,13 +222,10 @@ export function FeedRunScreen({ id }: { id: string }) {
   );
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ flex: 1, backgroundColor: colors.ground }}
-    >
+    <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <RunHeader
-        caption={['Cho ăn', task.scheduledAt.slice(11, 16), place, heads ? `${heads} con` : null]
+        caption={['Cho ăn', formatClock(task.scheduledAt), place, heads ? `${heads} con` : null]
           .filter(Boolean)
           .join(' · ')}
         title={TITLES[at]}
@@ -255,7 +268,7 @@ export function FeedRunScreen({ id }: { id: string }) {
                 justifyContent: 'center',
               }}
             >
-              {troughShot || troughSent ? (
+              {troughShot || troughReady ? (
                 <>
                   {troughShot ? (
                     <Pressable
@@ -286,6 +299,30 @@ export function FeedRunScreen({ id }: { id: string }) {
                       ) : null}
                     </View>
                   )}
+                  {troughShot?.state === 'queued' ? (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: u(12),
+                        left: u(12),
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: u(5),
+                        paddingHorizontal: u(10),
+                        minHeight: u(28),
+                        borderRadius: u(14),
+                        backgroundColor: '#b45309',
+                      }}
+                    >
+                      <CloudUpload size={u(13)} strokeWidth={2.3} color="#ffffff" />
+                      <Text
+                        maxFontSizeMultiplier={MAX_SCALE}
+                        style={{ fontSize: u(12), fontWeight: '600', color: '#ffffff' }}
+                      >
+                        {t`Chờ mạng`}
+                      </Text>
+                    </View>
+                  ) : null}
                   {readOnly ? null : (
                     <Pressable
                       accessibilityRole="button"
@@ -425,14 +462,15 @@ export function FeedRunScreen({ id }: { id: string }) {
         )}
 
         {at === 1 && (
-          <View
-            style={{
-              flex: 1,
+          <KeyboardAwareScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{
+              flexGrow: 1,
               alignItems: 'center',
               justifyContent: 'center',
               gap: u(18),
               paddingHorizontal: u(16),
-              paddingBottom: u(16),
+              paddingVertical: u(16),
             }}
           >
             <Text
@@ -480,7 +518,7 @@ export function FeedRunScreen({ id }: { id: string }) {
               {round('Thêm 1 bao', '+', () => setValue(bagsAt, poured + 1, at), readOnly)}
             </View>
             {/* The note's room is kept, so the bags do not jump when it shows. */}
-            <View style={{ alignSelf: 'stretch', height: u(48) }}>
+            <View style={{ alignSelf: 'stretch', minHeight: u(48) }}>
               {off && (
                 <TextInput
                   value={why}
@@ -488,21 +526,25 @@ export function FeedRunScreen({ id }: { id: string }) {
                   editable={!readOnly}
                   placeholder="Nhập lý do"
                   placeholderTextColor={colors.inkMuted}
+                  returnKeyType="done"
                   maxLength={300}
                   accessibilityLabel="Ghi chú cho chủ trại"
                   style={{
                     alignSelf: 'stretch',
-                    height: u(48),
+                    minHeight: u(48),
                     borderRadius: u(12),
                     paddingHorizontal: u(14),
+                    paddingVertical: u(10),
                     backgroundColor: colors.fill,
                     fontSize: u(15),
                     color: colors.ink,
+                    includeFontPadding: false,
+                    textAlignVertical: 'center',
                   }}
                 />
               )}
             </View>
-          </View>
+          </KeyboardAwareScrollView>
         )}
 
         {at === 2 && (
@@ -525,6 +567,7 @@ export function FeedRunScreen({ id }: { id: string }) {
                 if (shot) setViewing({ step: bagsPhoto, photo: shot });
                 else if (file) setHeld({ step: bagsPhoto, file });
               }}
+              onRetry={(uri) => retry(bagsPhoto, uri)}
               onShoot={() => setShooting(bagsPhoto)}
             />
           </ScrollView>
@@ -532,6 +575,33 @@ export function FeedRunScreen({ id }: { id: string }) {
       </SwipeSteps>
 
       <FooterBar
+        leading={
+          at > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Bước trước"
+              onPress={() => moveStep(at - 1)}
+              style={{
+                height: Math.max(52, u(52)),
+                paddingHorizontal: u(14),
+                borderRadius: u(14),
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: u(4),
+                backgroundColor: colors.fill,
+              }}
+            >
+              <ChevronLeft size={u(18)} strokeWidth={2.2} color={colors.ink} />
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[iosText(u, 'subheadline', '600'), { color: colors.ink }]}
+              >
+                Trước
+              </Text>
+            </Pressable>
+          ) : undefined
+        }
         label={
           readOnly
             ? at < LAST
@@ -596,6 +666,6 @@ export function FeedRunScreen({ id }: { id: string }) {
         }}
         onClose={() => setShooting(null)}
       />
-    </KeyboardAvoidingView>
+    </KeyboardAwareView>
   );
 }

@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Camera, Clock, Hash, Send } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Switch, TextInput, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Platform, Switch, Text, TextInput, View } from 'react-native';
 import { ApiError } from '@/api/errors';
 import type { EvidenceValue } from '@/api/acceptance.api';
 import {
@@ -10,13 +10,30 @@ import {
   Group,
   GroupRow,
   GroupTitle,
+  KEYBOARD_DONE_ID,
+  KeyboardAwareScrollView,
+  KeyboardAwareView,
   ScreenHeader,
   Segmented,
   TextField,
 } from '@/components/ui';
+import { EvidenceCamera, MAX_PHOTOS, PhotoSheet, StackedPhotos } from '@/features/tasks';
 import { colors } from '@/theme/colors';
-import { MAX_SCALE, useDesign } from '@/theme/responsive';
-import { useSelfReport, useTaskCatalog } from '../hooks/useSelfReport';
+import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
+import {
+  useSelfReport,
+  useSubmitOtherWork,
+  useTaskCatalog,
+  type OtherWorkCheckpoint,
+  type OtherWorkDraftPhoto,
+} from '../hooks/useSelfReport';
+import {
+  buildOtherWorkTitle,
+  OTHER_WORK_MAX_NOTE,
+  otherWorkStageLabel,
+  validateOtherWork,
+  type OtherWorkStage,
+} from '../utils/otherWork';
 
 const AGO = [
   { key: '0', label: 'Vừa xong' },
@@ -51,10 +68,170 @@ type Props = {
 };
 
 /**
- * Gửi duyệt (canvas SelfDone): work the worker did on their own. When, how long, the typed proof and a note; photos
- * are added on the next screen. The owner accepts or returns it like work they gave.
+ * Gửi duyệt (canvas SelfDone): work the worker did on their own.
+ * - "Việc khác" (`other`): dedicated 1-screen capture + note -> submit immediately for owner approval (+1 pt, cap 3/day).
+ * - Other catalog types (`clean`, `water`, `bath`, `hoof`, `sanit`…): time, typed proof, then straight to `/run/[id]` if photos are needed.
  */
-export function SelfDoneScreen({ taskType, title, cattleId, code, barnName }: Props) {
+export function SelfDoneScreen(props: Props) {
+  if (props.taskType === 'other') {
+    return <OtherWorkScreen {...props} />;
+  }
+  return <CatalogSelfDoneScreen {...props} />;
+}
+
+function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
+  const { u } = useDesign();
+  const submitOther = useSubmitOtherWork();
+  const [photos, setPhotos] = useState<OtherWorkDraftPhoto[]>([]);
+  const [note, setNote] = useState('');
+  const [shooting, setShooting] = useState(false);
+  const [viewing, setViewing] = useState<OtherWorkDraftPhoto | null>(null);
+  const [stage, setStage] = useState<OtherWorkStage>({ kind: 'idle' });
+  const [error, setError] = useState<string | null>(null);
+  const checkpointRef = useRef<OtherWorkCheckpoint>({
+    taskId: null,
+    uploadedByUri: new Map(),
+  });
+
+  const validation = validateOtherWork({ photoCount: photos.length, note });
+  const place = code ? `${code}${barnName ? ` · ${barnName}` : ''}` : barnName || 'Tại trại';
+
+  const handleSubmit = () => {
+    if (!validation.valid || submitOther.isPending) return;
+    setError(null);
+    submitOther.mutate(
+      {
+        title: buildOtherWorkTitle({ code, barnName }),
+        note,
+        photos,
+        cattleIds: cattleId ? [cattleId] : undefined,
+        checkpoint: checkpointRef.current,
+        onStage: setStage,
+      },
+      {
+        onSuccess: (spec) => {
+          setStage({ kind: 'idle' });
+          router.replace({ pathname: '/task/[id]', params: { id: spec.workTaskId } });
+        },
+        onError: (e) => {
+          setStage({ kind: 'idle' });
+          if (e instanceof ApiError && e.status === 422) {
+            setError('Ảnh minh chứng chưa hợp lệ. Vui lòng chụp lại rồi gửi.');
+          } else if (e instanceof ApiError && e.status === 400) {
+            setError('Thông tin chưa hợp lệ. Kiểm tra lại ghi chú và thử lại.');
+          } else {
+            setError('Chưa gửi được. Kiểm tra mạng rồi bấm Gửi duyệt lại.');
+          }
+        },
+      },
+    );
+  };
+
+  const removePhoto = (uri: string) => {
+    setPhotos((prev) => prev.filter((p) => p.uri !== uri));
+    checkpointRef.current.uploadedByUri.delete(uri);
+  };
+
+  return (
+    <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
+      <StatusBar style="dark" />
+      <ScreenHeader
+        title={title || 'Việc khác'}
+        subtitle={code ? `${code}${barnName ? ` · ${barnName}` : ''}` : barnName}
+        back
+      />
+      <KeyboardAwareScrollView contentContainerStyle={{ padding: u(20), gap: u(20) }}>
+        <View style={{ gap: u(8) }}>
+          <GroupTitle
+            right={
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[
+                  iosText(u, 'footnote', '600'),
+                  { color: colors.inkMuted, fontVariant: ['tabular-nums'] },
+                ]}
+              >
+                {photos.length}/{MAX_PHOTOS}
+              </Text>
+            }
+          >
+            ẢNH MINH CHỨNG
+          </GroupTitle>
+          <StackedPhotos
+            photos={photos.map((p) => ({ uri: p.uri }))}
+            height={210}
+            max={MAX_PHOTOS}
+            empty="Chụp ảnh minh chứng"
+            hideEmptyLabel
+            stamp={
+              photos.length
+                ? `${place} · ${new Date(photos.at(-1)!.takenAt).toTimeString().slice(0, 5)}`
+                : undefined
+            }
+            onShoot={() => setShooting(true)}
+            onOpen={({ photo }) => {
+              const found = photo && photos.find((p) => p.uri === photo.uri);
+              if (found) setViewing(found);
+            }}
+          />
+        </View>
+
+        <TextField
+          label="Ghi chú"
+          value={note}
+          onChangeText={(text) => {
+            setNote(text);
+            if (error) setError(null);
+          }}
+          maxLength={OTHER_WORK_MAX_NOTE}
+          multiline
+          placeholder="VD: Thay van nước máng Chuồng A, quét vôi cửa chuồng..."
+        />
+      </KeyboardAwareScrollView>
+
+      <FooterBar
+        label={submitOther.isPending ? otherWorkStageLabel(stage) : 'Gửi duyệt'}
+        icon={Send}
+        tone="brand"
+        onPress={handleSubmit}
+        disabled={!validation.valid}
+        loading={submitOther.isPending}
+        note={error}
+      />
+
+      <EvidenceCamera
+        open={shooting}
+        title="Chụp ảnh minh chứng"
+        place={place}
+        onShot={(shot) => {
+          setPhotos((prev) => [
+            ...prev.slice(0, MAX_PHOTOS - 1),
+            { ...shot, takenAt: new Date().toISOString() },
+          ]);
+          if (error) setError(null);
+        }}
+        onClose={() => setShooting(false)}
+      />
+
+      <PhotoSheet
+        uri={viewing?.uri ?? null}
+        title="Ảnh minh chứng"
+        onClose={() => setViewing(null)}
+        onDelete={viewing ? () => removePhoto(viewing.uri) : undefined}
+        onRetake={
+          viewing
+            ? () => {
+                removePhoto(viewing.uri);
+                setTimeout(() => setShooting(true), 350);
+              }
+            : undefined
+        }
+      />
+    </KeyboardAwareView>
+  );
+}
+
+function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Props) {
   const { u } = useDesign();
   const catalog = useTaskCatalog();
   const send = useSelfReport();
@@ -94,7 +271,10 @@ export function SelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
       },
       {
         onSuccess: (spec) =>
-          router.replace({ pathname: '/task/[id]', params: { id: spec.workTaskId } }),
+          router.replace({
+            pathname: !photos && !missing ? '/task/[id]' : '/run/[id]',
+            params: { id: spec.workTaskId },
+          }),
         onError: (e) =>
           setError(
             e instanceof ApiError && e.status === 400
@@ -106,16 +286,10 @@ export function SelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.ground }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <ScreenHeader title={title} subtitle={code ? `${code} · ${barnName ?? ''}` : barnName} back />
-      <ScrollView
-        contentContainerStyle={{ padding: u(20), gap: u(22) }}
-        keyboardShouldPersistTaps="handled"
-      >
+      <KeyboardAwareScrollView contentContainerStyle={{ padding: u(20), gap: u(22) }}>
         <View style={{ gap: u(10) }}>
           <GroupTitle right={<Clock size={u(15)} strokeWidth={2} color={colors.inkMuted} />}>
             XONG LÚC
@@ -177,8 +351,11 @@ export function SelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
                           });
                         }}
                         keyboardType={e.kind === 'num' ? 'number-pad' : 'default'}
+                        inputAccessoryViewID={
+                          Platform.OS === 'ios' && e.kind === 'num' ? KEYBOARD_DONE_ID : undefined
+                        }
                         placeholder="—"
-                        placeholderTextColor={colors.faint}
+                        placeholderTextColor={colors.inkMuted}
                         accessibilityLabel={e.label}
                         maxLength={e.kind === 'num' ? 6 : 200}
                         maxFontSizeMultiplier={MAX_SCALE}
@@ -217,7 +394,7 @@ export function SelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
           multiline
           placeholder="Nhập ghi chú"
         />
-      </ScrollView>
+      </KeyboardAwareScrollView>
       <FooterBar
         label="Gửi duyệt"
         icon={Send}
@@ -227,6 +404,6 @@ export function SelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
         loading={send.isPending}
         note={error}
       />
-    </KeyboardAvoidingView>
+    </KeyboardAwareView>
   );
 }

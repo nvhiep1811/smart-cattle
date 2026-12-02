@@ -42,11 +42,14 @@ export function Rows({ children, tone = 'fill' }: { children: ReactNode; tone?: 
 /** Photos as one straight pile: the top one in front, up to two edges behind it, the count on its corner. */
 export function PhotoPile({
   uris,
+  cover,
   count,
   badgeTone = 'ink',
 }: {
-  /** The photos to show, newest last; an empty uri draws a grey card (sent, not on this phone). */
+  /** The photos to show, newest last; an empty uri draws a grey card unless `cover` is supplied. */
   uris: readonly string[];
+  /** Custom front thumbnail (e.g. an authenticated ServerPhoto) when no local uri is on this phone. */
+  cover?: ReactNode;
   /** How many there are, when more than the uris given. */
   count?: number;
   badgeTone?: 'ink' | 'warning';
@@ -76,6 +79,8 @@ export function PhotoPile({
       >
         {top ? (
           <Image source={{ uri: top }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        ) : cover ? (
+          cover
         ) : (
           <ImageIcon size={u(15)} strokeWidth={1.8} color={colors.inkMuted} />
         )}

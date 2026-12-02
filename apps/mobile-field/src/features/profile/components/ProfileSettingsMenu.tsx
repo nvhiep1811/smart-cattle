@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { ChevronRight, Globe, KeyRound, Smartphone } from 'lucide-react-native';
+import { ChevronRight, Globe, KeyRound } from 'lucide-react-native';
 import { colors, useDesign } from '@/constants';
 
 interface ProfileSettingsMenuProps {
@@ -52,39 +52,18 @@ export const ProfileSettingsMenu = memo(function ProfileSettingsMenu({
       {/* Change password */}
       <Pressable
         accessibilityRole="button"
-        onPress={() => router.push('/set-password')}
+        onPress={() => router.push('/change-password')}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           paddingVertical: u(14),
           paddingHorizontal: u(16),
-          borderBottomWidth: 1,
-          borderBottomColor: '#f1f3f1',
           gap: u(12),
         }}
       >
         <KeyRound size={u(20)} color={colors.brand} />
         <Text style={{ flex: 1, fontSize: u(15), fontWeight: '400', color: '#111412' }}>
           Đổi mật khẩu
-        </Text>
-        <ChevronRight size={u(18)} color="#9ca3af" />
-      </Pressable>
-
-      {/* Device console / Dev */}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/dev')}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingVertical: u(14),
-          paddingHorizontal: u(16),
-          gap: u(12),
-        }}
-      >
-        <Smartphone size={u(20)} color={colors.brand} />
-        <Text style={{ flex: 1, fontSize: u(15), fontWeight: '400', color: '#111412' }}>
-          Thông tin thiết bị & Logs
         </Text>
         <ChevronRight size={u(18)} color="#9ca3af" />
       </Pressable>

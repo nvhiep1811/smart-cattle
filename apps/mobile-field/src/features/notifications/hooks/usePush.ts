@@ -52,6 +52,15 @@ export function usePushNotifications() {
       ).catch(() => undefined);
     let live = true;
     void (async () => {
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('default', {
+          name: 'Thông báo SmartCattle',
+          // Android NotificationManager.IMPORTANCE_HIGH = 4 (heads-up banner + sound).
+          importance: 4,
+          vibrationPattern: [0, 250, 250, 250],
+          lightColor: '#00875a',
+        }).catch(() => undefined);
+      }
       let { status } = await Notifications.getPermissionsAsync();
       if (status !== 'granted') ({ status } = await Notifications.requestPermissionsAsync());
       if (status !== 'granted' || !live) return;

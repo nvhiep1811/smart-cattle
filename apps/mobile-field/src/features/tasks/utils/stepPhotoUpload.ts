@@ -1,6 +1,11 @@
 import * as Crypto from 'expo-crypto';
+import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
+import { ApiError } from '@/api/errors';
 import { createUpload, getAttachment, putContent } from '@/api/support.api';
 import { preparePhoto, type Photo } from '@/features/scan';
+import { compressPhoto } from '@/utils/compressPhoto';
+import { EVIDENCE_PHOTO_PRESET, needsEvidenceCompression } from '@/utils/photoCompression';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -15,7 +20,15 @@ async function uploadPhoto(
   purpose: 'WORK_TASK_EVIDENCE' | 'LOT_DOCUMENT',
   fileName: string,
 ): Promise<string> {
-  const jpeg = await preparePhoto(photo);
+  if (Platform.OS !== 'web' && photo.uri.startsWith('file://') && !new File(photo.uri).exists) {
+    throw new ApiError(410, 'LOCAL_FILE_MISSING', 'Ảnh tạm trên máy không còn, cần chụp lại.');
+  }
+  const jpeg =
+    purpose === 'LOT_DOCUMENT'
+      ? await preparePhoto(photo)
+      : needsEvidenceCompression(photo, EVIDENCE_PHOTO_PRESET.maxEdge)
+        ? await compressPhoto(photo, EVIDENCE_PHOTO_PRESET)
+        : photo;
   const bytes = await (await fetch(jpeg.uri)).arrayBuffer();
   const meta = await createUpload(
     farmId,
@@ -35,10 +48,10 @@ async function uploadPhoto(
     const status = await getAttachment(farmId, meta.statusPath);
     if (status.state === 'READY' || status.state === 'BOUND') return meta.id;
     if (status.state === 'REJECTED' || status.state === 'DELETED')
-      throw new Error('Photo rejected');
+      throw new ApiError(422, 'PHOTO_REJECTED', 'Ảnh không hợp lệ, cần chụp lại.');
     await wait(delay);
   }
-  throw new Error('Photo scan timed out');
+  throw new ApiError(504, 'PHOTO_SCAN_TIMEOUT', 'Kiểm tra ảnh quá thời gian chờ.');
 }
 
 /** One step photo of my task, to bind to the step. */

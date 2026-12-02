@@ -11,6 +11,7 @@ interface UpcomingTaskListProps {
   historyLabel?: string;
   /** Said when there is nothing; the list is left out when this is null and there is nothing. */
   emptyText?: string | null;
+  onRetry?: () => void;
   onSelectTask?: (task: DailyTaskItem) => void;
   onViewHistory?: () => void;
 }
@@ -26,6 +27,7 @@ export function UpcomingTaskList({
   title = 'Tiếp theo',
   historyLabel,
   emptyText = 'Chưa có công việc kế tiếp trong ca trực này',
+  onRetry,
   onSelectTask,
   onViewHistory,
 }: UpcomingTaskListProps) {
@@ -99,7 +101,7 @@ export function UpcomingTaskList({
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
             style={{
-              fontSize: u(13),
+              fontSize: u(14),
               fontWeight: '400',
               color: colors.inkMuted,
               textAlign: 'center',
@@ -107,6 +109,23 @@ export function UpcomingTaskList({
           >
             {emptyText}
           </Text>
+          {onRetry ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onRetry}
+              style={{
+                marginTop: u(10),
+                minHeight: 40,
+                paddingHorizontal: u(18),
+                borderRadius: u(12),
+                backgroundColor: colors.brandDeep,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ fontSize: u(14), fontWeight: '600', color: '#fff' }}>Thử lại</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : (
         <View>
@@ -116,6 +135,7 @@ export function UpcomingTaskList({
                 key={task.id}
                 accessibilityRole="button"
                 accessibilityLabel={`${task.timeStr}: ${task.title}`}
+                android_ripple={{ color: 'rgba(0,0,0,0.06)' }}
                 hitSlop={4}
                 onPress={() => onSelectTask?.(task)}
                 style={{
