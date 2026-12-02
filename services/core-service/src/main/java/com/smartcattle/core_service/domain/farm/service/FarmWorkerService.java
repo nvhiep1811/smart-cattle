@@ -10,14 +10,18 @@ import com.smartcattle.core_service.domain.auth.dto.UpdateProfileRequest;
 import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.auth.api.AuthWorkerAccounts;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.farm.api.WorkerSyncHistoryAccess;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.Activation;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ActivationCode;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.PasswordResetCode;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.CreateRequest;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.Device;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.OffboardRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ProfileRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.StatusRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.Summary;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.SyncEventView;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.SyncHistory;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.VersionRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.WorkerProfile;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.WorkerView;
@@ -68,6 +72,7 @@ public class FarmWorkerService {
     private final EntityManager entities;
     private final FarmSubscriptionAccess lifecycle;
     private final AuthWorkerPasswordResets resets;
+    private final WorkerSyncHistoryAccess syncHistory;
 
     public PageResponse<WorkerView> list(UUID farmId, int page, int size) {
         access.require(farmId, true);
@@ -84,6 +89,22 @@ public class FarmWorkerService {
         access.require(farmId, true);
         FarmMembership membership = requireWorker(farmId, membershipId);
         return profiles.summary(farmId, membershipId, membership.getUser().getId(), clock.now());
+    }
+
+    public SyncHistory syncHistory(UUID farmId, UUID membershipId, int limit) {
+        access.require(farmId, true);
+        requireWorker(farmId, membershipId);
+        var devices = profiles.devices(membershipId);
+        var lastSyncAt = devices.stream()
+                .map(Device::lastSyncAt)
+                .filter(Objects::nonNull)
+                .max(Instant::compareTo)
+                .orElse(null);
+        var events = syncHistory.recentEvents(farmId, membershipId, Math.clamp(limit, 1, 50)).stream()
+                .map(e -> new SyncEventView(e.id(), e.deviceId(), e.eventKind(), e.platform(),
+                        e.appVersion(), e.itemsSent(), e.occurredAt()))
+                .toList();
+        return new SyncHistory(lastSyncAt, devices, events);
     }
 
     @Transactional

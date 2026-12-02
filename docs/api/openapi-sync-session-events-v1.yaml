@@ -1,0 +1,41 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Sync Session Events (SSE)
+  version: 1.0.0
+  description: >-
+    Lightweight one-way Server-Sent Events stream for active farm members on mobile field devices.
+    Emits `session_revoked` immediately after an owner signs out, suspends, or offboards the worker.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /sync/session-events:
+    get:
+      operationId: subscribeSyncSessionEvents
+      summary: Subscribe to real-time farm session revocation events (SSE)
+      description: >-
+        Owner/worker only (platform administrators rejected with 403). Streams SSE comments for
+        heartbeats (`: connected`, `: ping`) and emits `event: session_revoked` when the active
+        farm session is revoked, then closes the stream. Connections rotate cleanly after 5 minutes.
+        Limit 30 requests/minute per client IP.
+      parameters:
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Active text/event-stream connection
+          content:
+            text/event-stream:
+              schema: {type: string}
+        '401':
+          description: Missing or invalid authentication
+        '403':
+          description: Forbidden, inactive membership, or FARM_REAUTHENTICATION_REQUIRED
+        '429':
+          description: Rate limit exceeded
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}

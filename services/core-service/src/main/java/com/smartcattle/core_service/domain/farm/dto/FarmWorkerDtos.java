@@ -223,6 +223,11 @@ public final class FarmWorkerDtos {
 
     public record Device(UUID id, String platform, String appVersion, String status, Instant lastSyncAt) { }
 
+    public record SyncEventView(UUID id, UUID deviceId, String eventKind, String platform,
+                                String appVersion, int itemsSent, Instant occurredAt) { }
+
+    public record SyncHistory(Instant lastSyncAt, List<Device> devices, List<SyncEventView> events) { }
+
     /** Last 7 days of field work, plus what offboarding would have to hand over. */
     public record Summary(int tasksCompleted, int tasksAssigned, int healthRecords, int vaccinations,
                           int openStandaloneTasks, int openScheduledTasks, List<Device> devices) { }

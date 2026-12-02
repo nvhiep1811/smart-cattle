@@ -49,6 +49,14 @@ public class SyncRetentionRepository {
                 """, farmId, Timestamp.from(now));
     }
 
+    public int deleteExpiredDeviceEvents(UUID farmId, Instant cutoff) {
+        return jdbc.update("""
+                DELETE FROM sync_device_events WHERE id IN (
+                    SELECT id FROM sync_device_events WHERE farm_id=? AND occurred_at<?
+                    ORDER BY occurred_at,id LIMIT 1000)
+                """, farmId, Timestamp.from(cutoff));
+    }
+
     public long protectedWatermark(UUID farmId, Instant now, long watermark) {
         return jdbc.queryForObject("""
                 SELECT least(?,coalesce(min(watermark),?)) FROM sync_snapshots
