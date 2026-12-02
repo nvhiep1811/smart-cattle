@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import re
 import secrets
 import sys
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -26,7 +27,7 @@ def run_browser_flow(browser, settings, callback, tag):
         "code_challenge_method": "S256",
     })
 
-    with browser.new_context() as context:
+    with browser.new_context(locale="vi-VN") as context:
         # The callback is a fixture, so nothing is sent to an external service.
         context.route(lambda url: url.startswith(callback + "?"), lambda route: route.fulfill(
             status=200, content_type="text/plain", body="Fixture callback received"))
@@ -60,6 +61,25 @@ def run_browser_flow(browser, settings, callback, tag):
         assert parsed.get("state") == [state] and len(parsed.get("code", [])) == 1, "callback-parameters"
         assert not request.header_value("referer"), "callback-no-cross-origin-referer"
         expect(page.get_by_text("Fixture callback received", exact=True)).to_be_visible()
+        if tag == "HTTPS":
+            page.set_viewport_size({"width": 375, "height": 760})
+            connections = page.goto(issuer + "/mcp/connections")
+            assert connections and connections.status == 200, "connections-page"
+            expect(page.get_by_role("heading", name="Kết nối AI của bạn")).to_be_visible()
+            card = page.locator("section.panel").first
+            expect(card.get_by_text("Đọc dữ liệu trong phạm vi quyền hiện có của bạn", exact=True)).to_be_visible()
+            expect(card.get_by_text("Hết hạn (UTC):", exact=True)).to_be_visible()
+            expect(card.locator("time")).to_have_text(re.compile(r"\d{2}/\d{2}/\d{4} \d{2}:\d{2}"))
+            icon = page.locator("link[rel=icon]")
+            assert icon.evaluate("""async link => {
+                const img = new Image();
+                img.src = link.href;
+                await img.decode();
+                return img.naturalWidth === 32 && img.naturalHeight === 32;
+            }"""), "Png favicon decodes under the real browser CSP"
+            page.keyboard.press("Tab")
+            expect(card.get_by_role("button", name="Thu hồi kết nối này")).to_be_focused()
+            assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth"), "connections mobile width"
         assert not policy_errors, "browser-csp"
         metadata = page.goto(issuer + "/.well-known/oauth-protected-resource")
         assert metadata and metadata.status == 200, "protected-resource-metadata"

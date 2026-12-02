@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="vi" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title th:text="#{approval.title}">Phê duyệt đề xuất SmartCattle</title>
-<style th:replace="~{browser-style :: style}"></style></head>
+<link th:replace="~{presentation :: favicon}"><style th:replace="~{browser-style :: style}"></style></head>
 <body><main class="wide"><h1 th:text="#{approval.heading}">Phê duyệt đề xuất</h1><p class="page-intro muted" th:text="#{approval.intro}">Liên kết này chỉ để tìm đề xuất, không cấp quyền. Chỉ người tạo đề xuất còn đủ quyền mới có thể phê duyệt.</p>
 <section class="panel" aria-labelledby="preview"><h2 id="preview" th:text="${page.title}"></h2>
 <dl class="review-fields"><dt th:text="#{approval.review.farm}">Trang trại</dt><dd id="preview-farm" th:text="${page.farmName}"></dd>
 <dt th:text="#{approval.state}">Trạng thái</dt><dd th:text="${#messages.msgOrNull('approval.status.' + page.proposal.lifecycleStatus)} ?: ${page.proposal.lifecycleStatus}"></dd>
-<dt th:text="#{approval.deadline}">Hạn phê duyệt</dt><dd th:text="${page.deadline}"></dd>
+<dt th:text="#{approval.deadline}">Hạn phê duyệt</dt><dd><time th:datetime="${page.proposal.expiresAt}" th:text="${page.deadline}"></time></dd>
 <th:block th:each="row : ${page.previewRows}"><dt th:text="${row.label}"></dt><dd class="preview-value" th:text="${row.value}"></dd></th:block></dl></section>
 <details class="technical-details"><summary th:text="#{approval.details}">Chi tiết kỹ thuật</summary>
 <dl class="review-fields"><dt th:text="#{approval.operation}">Thao tác</dt><dd th:text="${page.proposal.toolName}"></dd><dt th:text="#{approval.creator}">Người tạo (ID)</dt><dd th:text="${page.creatorId}"></dd>
 <dt th:text="#{approval.farm}">Trang trại (ID)</dt><dd th:text="${page.farmId}"></dd><dt th:text="#{approval.client}">Ứng dụng khởi tạo</dt><dd th:text="${page.clientId}"></dd>
 <dt th:text="#{approval.subject}">Đối tượng</dt><dd><span th:text="${page.proposal.preview.kind}"></span>: <span th:text="${page.proposal.preview.id}"></span></dd>
-<dt th:text="#{approval.expires}">Hạn phê duyệt (UTC)</dt><dd th:text="${page.proposal.expiresAt}"></dd><dt th:text="#{approval.state}">Trạng thái</dt><dd th:text="${#messages.msgOrNull('approval.status.' + page.proposal.status)} ?: ${page.proposal.status}"></dd><dt th:text="#{approval.execution}">Thực thi</dt><dd th:text="${#messages.msgOrNull('approval.status.' + page.proposal.executionStatus)} ?: ${page.proposal.executionStatus}"></dd></dl>
+<dt th:text="#{approval.state}">Trạng thái</dt><dd th:text="${#messages.msgOrNull('approval.status.' + page.proposal.status)} ?: ${page.proposal.status}"></dd><dt th:text="#{approval.execution}">Thực thi</dt><dd th:text="${#messages.msgOrNull('approval.status.' + page.proposal.executionStatus)} ?: ${page.proposal.executionStatus}"></dd></dl>
 <dl class="review-fields"><th:block th:each="change : ${page.changes}" th:if="${change.value != null &amp;&amp; !#strings.isEmpty(change.value.toString())}"><dt th:text="${change.key}"></dt><dd><pre th:text="${change.value}"></pre></dd></th:block></dl>
 <p th:if="${page.proposal.result != null}"><span th:text="#{approval.result}">Kết quả:</span> <span th:text="${page.proposal.result.resourceType}"></span> / <span th:text="${page.proposal.result.resourceId}"></span></p>
 </details>
