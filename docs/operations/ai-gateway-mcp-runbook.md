@@ -77,6 +77,35 @@ endpoint. Enable it only on a client set whose members all opt in to refresh;
 Core rejects an incompatible configuration at startup. It does not change
 the resource challenge, granted business scopes, consent or tool authorization.
 
+For unexpected reconnects, `mcp.oauth.refresh.requests` counts decisions that
+reach Core's refresh rotation service. It is not an HTTP request total: malformed
+forms, early client rejections and unexpected infrastructure failures are not
+counted here. The only labels are `outcome` and `reason`. Use `idle_expired` to
+check the configured idle window, `grant_expired` for the absolute deadline, and
+`grant_revoked` or `access_denied` to check the grant and current permissions.
+A replay emits one warning after the affected grant is revoked; ask the user to
+reconnect and check whether the connector retried after a lost response. Other
+decisions can be inspected temporarily at DEBUG for
+`com.smartcattle.core_service.integration.mcp.McpOAuthRefreshTokens`. Neither
+signal contains credentials or identifiers. Keep Nginx MCP access logs off and
+do not expose a new public metrics or logging endpoint.
+
+On the VPS, after this release is running, use your existing Docker operator
+access to summarize only the normalized messages (not the complete Core log):
+
+```bash
+docker logs --since 15m smartcattle-core 2>&1 |
+  grep -oE 'MCP OAuth refresh outcome=(rotated|rejected) reason=[a-z_]+' |
+  sort | uniq -c
+```
+
+At normal log levels this shows replay warnings only. For a short diagnostic
+window, set only `logging.level.com.smartcattle.core_service.integration.mcp.McpOAuthRefreshTokens`
+to `DEBUG` in the protected operator configuration. Apply and remove the override
+through the reviewed release process. An empty result means no matching message
+was visible in the retained log window; it does not prove that no connector
+attempted renewal. Keep the SDK, HTTP and gateway access log settings unchanged.
+
 For an operator incident, remove the affected client's registration/farm admission, revoke affected grants or disable MCP in the reviewed release process. Preserve audit/history. Do not paste bearer tokens, codes, cookies, signing keys or tool results into logs or tickets.
 
 ## Signing-key rotation
