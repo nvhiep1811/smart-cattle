@@ -73,7 +73,10 @@ public class McpOAuthBrowserController {
     }
     @GetMapping("/mcp/connections") public ResponseEntity<String> connections(Authentication authentication, HttpServletRequest request,
             HttpServletResponse response) {
-        var context = context(request); context.setVariable("connections", connections.list(authentication));
+        var context = context(request);
+        var listing = connections.list(authentication);
+        context.setVariable("connections", listing.connections());
+        context.setVariable("asOf", listing.asOf());
         return html("connections", context, response);
     }
     @PostMapping("/mcp/connections/{id}/revoke") public ResponseEntity<Void> revoke(Authentication authentication,
@@ -89,10 +92,11 @@ public class McpOAuthBrowserController {
     }
     private ResponseEntity<String> html(String template, Context context, HttpServletResponse response) {
         String body = pages.process(template, context);
-        // Keep the single route-specific policy; authorize only the static stylesheet by hash.
+        // Keep the single route-specific policy and allow only the fixed style hash and embedded images.
         String policy = response.getHeader("Content-Security-Policy");
         if (policy != null) {
-            response.setHeader("Content-Security-Policy", policy + McpOAuthBoundaryFilter.BROWSER_STYLE_POLICY);
+            response.setHeader("Content-Security-Policy",
+                    policy + McpOAuthBoundaryFilter.BROWSER_STYLE_POLICY + McpOAuthBoundaryFilter.BROWSER_IMAGE_POLICY);
         }
         return ResponseEntity.ok().contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
                 .header(HttpHeaders.CACHE_CONTROL, "no-store").body(body);

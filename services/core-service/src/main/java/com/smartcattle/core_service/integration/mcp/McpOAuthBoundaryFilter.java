@@ -36,6 +36,8 @@ public class McpOAuthBoundaryFilter extends OncePerRequestFilter {
     private static final String CONTENT_POLICY_END = "; object-src 'none'";
     // Authorize only the LF-normalized static <style> in templates/mcp/browser-style.html.
     public static final String BROWSER_STYLE_POLICY = "; style-src 'sha256-5CDsWroYZ3PVwCnA45UY7J8wzUJAQPNsqe5xavLDUIw='";
+    // Browser pages embed the local PNG favicon; no network image source is permitted.
+    public static final String BROWSER_IMAGE_POLICY = "; img-src data:";
     private final McpOAuthProperties properties;
     public McpOAuthBoundaryFilter(McpOAuthProperties properties) { this.properties = properties; }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -87,7 +89,7 @@ public class McpOAuthBoundaryFilter extends OncePerRequestFilter {
         } else chain.doFilter(request, response);
     }
     public static String approvalContentPolicy() {
-        return CONTENT_POLICY + CONTENT_POLICY_END + BROWSER_STYLE_POLICY;
+        return CONTENT_POLICY + CONTENT_POLICY_END + BROWSER_STYLE_POLICY + BROWSER_IMAGE_POLICY;
     }
 
     /** Browser form redirects may only go to the origin of an already validated, pending OAuth callback. */

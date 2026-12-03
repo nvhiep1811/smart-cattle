@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title th:text="#{mcp.login.title}">Đăng nhập SmartCattle</title><style th:replace="~{browser-style :: style}"></style></head>
+<html lang="vi" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title th:text="#{mcp.login.title}">Đăng nhập SmartCattle</title><link th:replace="~{presentation :: favicon}"><style th:replace="~{browser-style :: style}"></style></head>
 <body><main><h1 th:text="#{mcp.login.title}">Đăng nhập SmartCattle</h1><p class="page-intro muted" th:text="#{mcp.login.intro}">Đăng nhập để chọn trang trại và cấp quyền cho ứng dụng AI. Tài khoản và mật khẩu là tài khoản SmartCattle hiện có.</p>
 <p th:if="${failed}" role="alert" th:text="#{mcp.login.error}">Chưa thể đăng nhập. Vui lòng kiểm tra thông tin hoặc thử lại sau.</p>
 <p th:if="${authenticated}" role="status" th:text="#{mcp.login.authenticated}">Bạn đã đăng nhập. Hãy quay lại ứng dụng AI để tiếp tục kết nối.</p>
