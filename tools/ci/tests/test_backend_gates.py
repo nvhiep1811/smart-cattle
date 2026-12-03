@@ -1,6 +1,8 @@
 """Safety and execution contracts for the backend gate runner (stdlib only)."""
 
 import importlib.util
+from contextlib import redirect_stdout
+import io
 import json
 import os
 from pathlib import Path
@@ -9,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 
@@ -410,6 +413,120 @@ class BackendGatesTest(unittest.TestCase):
                              capture_output=True, text=True)
         self.assertEqual(dry.returncode, 0, dry.stderr)
         self.assertIn('shard-2/4', dry.stdout)
+
+    def _run_lane_with_maven_fixture(self, compile_results, test_exit=0, fresh=False):
+        # Run the real lane and its report verifier; only Maven is simulated.
+        fake_maven = """
+import json, os, shutil, sys
+from pathlib import Path
+
+calls = Path('calls.txt')
+previous = calls.read_text().splitlines() if calls.exists() else []
+goal = sys.argv[-1]
+with calls.open('a') as output:
+    print(goal, file=output)
+if sys.argv[1:] in (['clean', 'test-compile'], ['test-compile']):
+    clean = 'clean' in sys.argv
+    fresh = os.environ['FRESH_TARGET'] == 'true'
+    if clean and fresh:
+        print(os.environ['CLEAN_PLUGIN_UNAVAILABLE'], file=sys.stderr)
+        sys.exit(1)
+    code, text = json.loads(os.environ['COMPILE_RESULTS'])[previous.count('test-compile')]
+    print(text)
+    if not code:
+        if clean:
+            Path('target/test-classes/com/smartcattle/core_service/domain/StaleTest.class').unlink()
+        shutil.copytree('fixture-classes', 'target/test-classes', dirs_exist_ok=True)
+    sys.exit(code)
+if goal != 'test' or not any(arg.startswith('-Dsurefire.includesFile=') for arg in sys.argv):
+    sys.exit(99)
+code = int(os.environ['TEST_EXIT'])
+if code:
+    print(json.loads(os.environ['COMPILE_RESULTS'])[0][1], file=sys.stderr)
+suite = 'com.smartcattle.core_service.domain.FastTest'
+reports = Path('target/surefire-reports')
+reports.mkdir(parents=True)
+(reports / f'TEST-{suite}.xml').write_text(
+    f'<testsuite name="{suite}" tests="1" errors="0" failures="{int(bool(code))}"/>')
+sys.exit(code)
+"""
+        with tempfile.TemporaryDirectory(prefix='sc-maven-retry-') as tmp:
+            core = Path(tmp)
+            tc = core / 'fixture-classes'
+            self._write_synthetic_classfile(tc, 'com/smartcattle/core_service/domain/FastTest.class')
+            self._write_synthetic_classfile(
+                tc, 'com/smartcattle/core_service/integration/FarmIntegrationTest.class')
+            if not fresh:
+                self._write_synthetic_classfile(
+                    core / 'target/test-classes', 'com/smartcattle/core_service/domain/StaleTest.class')
+            env = {
+                **self.runner.test_environment(os.environ),
+                'COMPILE_RESULTS': json.dumps(compile_results), 'TEST_EXIT': str(test_exit),
+                'FRESH_TARGET': 'true' if fresh else 'false',
+                'CLEAN_PLUGIN_UNAVAILABLE': self.CENTRAL_RATE_LIMIT,
+            }
+            output = io.StringIO()
+            with (patch.object(self.runner, 'core_maven_command', return_value=[sys.executable, '-c', fake_maven]),
+                  patch('time.sleep'), redirect_stdout(output)):
+                result = self.runner.run_core_lane(core, env, 'fast', integration_shards=1, git_sha='fixture-sha')
+            report = core / 'target/ci-sharding/receipt-fast.json'
+            return (result, (core / 'calls.txt').read_text().splitlines(),
+                    json.loads(report.read_text(encoding='utf-8')) if report.is_file() else None, output.getvalue())
+
+    CENTRAL_RATE_LIMIT = (
+        '\x1b[31m[ERROR]\x1b[0m Plugin org.apache.maven.plugins:maven-clean-plugin:3.5.0 '
+        'could not be resolved:\norg.apache.maven.plugins:maven-clean-plugin:pom:3.5.0 (absent): '
+        'Could not transfer artifact org.apache.maven.plugins:maven-clean-plugin:pom:3.5.0 '
+        'from/to central (https://repo.maven.apache.org/maven2): status\n'
+        'code: 429, reason phrase: Too Many Requests (429)'
+    )
+
+    def test_fresh_core_lane_runs_surefire_when_clean_plugin_is_unavailable(self):
+        result, calls, receipt, _ = self._run_lane_with_maven_fixture(
+            [(0, '[INFO] BUILD SUCCESS')], fresh=True)
+        self.assertEqual(result, 0)
+        self.assertEqual(calls, ['test-compile', 'test'])
+        self.assertTrue(receipt['verified_complete'])
+
+    def test_core_lane_with_prior_output_cleans_stale_classes_before_surefire(self):
+        result, calls, receipt, _ = self._run_lane_with_maven_fixture([(0, '[INFO] BUILD SUCCESS')])
+        self.assertEqual(result, 0)
+        self.assertEqual(calls, ['test-compile', 'test'])
+        self.assertTrue(receipt['verified_complete'])
+        self.assertEqual(receipt['actual_fqcns'], ['com.smartcattle.core_service.domain.FastTest'])
+
+    def test_core_lane_recovers_from_maven_central_compile_rate_limit(self):
+        result, calls, receipt, output = self._run_lane_with_maven_fixture(
+            [(1, self.CENTRAL_RATE_LIMIT), (0, '[INFO] BUILD SUCCESS')])
+        self.assertEqual(result, 0)
+        self.assertEqual(calls, ['test-compile', 'test-compile', 'test'])
+        self.assertTrue(receipt['verified_complete'])
+        self.assertEqual(receipt['git_sha'], 'fixture-sha')
+        self.assertIn('Too Many Requests (429)', output)
+
+    def test_core_lane_caps_repeated_maven_central_compile_rate_limits(self):
+        result, calls, receipt, _ = self._run_lane_with_maven_fixture([(17, self.CENTRAL_RATE_LIMIT)] * 3)
+        self.assertEqual(result, 17)
+        self.assertEqual(calls, ['test-compile'] * 3)
+        self.assertIsNone(receipt)
+
+    def test_core_lane_does_not_retry_other_errors_or_a_noncentral_rate_limit(self):
+        for message in (
+            '[ERROR] Compilation failed at source line 429',
+            self.CENTRAL_RATE_LIMIT.replace('429', '403'),
+            self.CENTRAL_RATE_LIMIT.replace('repo.maven.apache.org', 'mirror.invalid'),
+        ):
+            with self.subTest(message=message):
+                result, calls, receipt, _ = self._run_lane_with_maven_fixture([(6, message)])
+                self.assertEqual(result, 6)
+                self.assertEqual(calls, ['test-compile'])
+                self.assertIsNone(receipt)
+
+    def test_core_lane_does_not_retry_surefire_even_if_it_prints_a_rate_limit(self):
+        result, calls, receipt, _ = self._run_lane_with_maven_fixture([(0, self.CENTRAL_RATE_LIMIT)], test_exit=7)
+        self.assertEqual(result, 7)
+        self.assertEqual(calls, ['test-compile', 'test'])
+        self.assertFalse(receipt['verified_complete'])
 
     def test_manifest_partition_and_cross_lane_evidence_verification(self):
         classes = [
