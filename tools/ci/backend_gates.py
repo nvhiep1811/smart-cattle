@@ -11,6 +11,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 
 
@@ -471,6 +472,35 @@ def verify_core_evidence(evidence_dir, integration_shards=4, require_git_sha=Non
     }
 
 
+_MAVEN_COLOR = re.compile(r'\x1b\[[0-9;]*m')
+_CENTRAL_RATE_LIMIT = re.compile(
+    r'Could not transfer artifact\b[^\r\n]*?\s+'
+    r'from/to central \(https://repo\.maven\.apache\.org/maven2/?\):\s*status\s+code:\s*429\b'
+)
+
+
+def _compile_core_lane(compile_cmd, core, environment):
+    # Retry dependency resolution only, never the subsequent Surefire invocation.
+    for delay in (15, 45, None):
+        rate_limited = False
+        tail = ''
+        with subprocess.Popen(
+            compile_cmd, cwd=core, env=environment, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, encoding='utf-8', errors='replace',
+        ) as process:
+            for line in process.stdout:
+                print(line, end='', flush=True)
+                if not rate_limited:
+                    tail = (tail + _MAVEN_COLOR.sub('', line))[-4096:]
+                    if '429' in line:
+                        rate_limited = bool(_CENTRAL_RATE_LIMIT.search(tail))
+            exit_code = process.wait()
+        if exit_code == 0 or not rate_limited or delay is None:
+            return exit_code
+        print(f'Gate: Maven Central returned HTTP 429; retrying clean test-compile in {delay}s', flush=True)
+        time.sleep(delay)
+
+
 def run_core_lane(core_dir, environment, lane, integration_shards=4, git_sha=None):
     """Compile cleanly, partition compiled classes, execute Surefire with includesFile, and verify XML reports."""
     core = Path(core_dir)
@@ -482,9 +512,9 @@ def run_core_lane(core_dir, environment, lane, integration_shards=4, git_sha=Non
 
     compile_cmd = maven + ['clean', 'test-compile']
     print(f'Gate: Clean test-compile core-service for lane {lane}', flush=True)
-    compile_res = subprocess.run(compile_cmd, cwd=core, env=environment, check=False)
-    if compile_res.returncode:
-        return compile_res.returncode
+    compile_exit = _compile_core_lane(compile_cmd, core, environment)
+    if compile_exit:
+        return compile_exit
 
     prepared = prepare_lane_manifest(
         target / 'test-classes', ci_dir, lane, integration_shards=integration_shards
