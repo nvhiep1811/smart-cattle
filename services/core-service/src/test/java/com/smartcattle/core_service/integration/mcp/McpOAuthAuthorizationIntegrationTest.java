@@ -1,5 +1,8 @@
 package com.smartcattle.core_service.integration.mcp;
 
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.nimbusds.jwt.SignedJWT;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase.Actor;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
@@ -19,18 +22,28 @@ import com.smartcattle.core_service.common.exception.AppException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AccessTokenAuthenticationToken;
+import org.springframework.security.oauth2.server.authorization.context.AuthorizationServerContext;
+import org.springframework.security.oauth2.server.authorization.context.AuthorizationServerContextHolder;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
+import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
+import org.springframework.security.oauth2.server.authorization.token.JwtGenerator;
+import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import tools.jackson.databind.JsonNode;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -50,6 +63,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
+import java.net.URI;
 import java.time.Instant;
 import java.time.Clock;
 import java.time.Duration;
@@ -92,6 +106,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
     private static Path keyFile;
     private static final OffsetClock MCP_CLOCK = new OffsetClock();
     @TestBean(name = "mcpUtcClock", methodName = "mcpTestClock") Clock mcpClock;
+    @Autowired OAuth2TokenCustomizer<JwtEncodingContext> mcpTokenClaims;
     @Autowired McpTokenCodec codec;
     @Autowired McpGrantAccessService grants;
     @Autowired OAuth2AuthorizationService authorizations;
@@ -286,6 +301,63 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         assertThat(rpc(next.path("access_token").asString(), "tools/list", Map.of()).has("result")).isTrue();
         assertThat(codec.decode(refresh(replacement, null).path("access_token").asString()).scopes())
                 .containsExactlyInAnyOrder("mcp.read", "mcp.propose");
+    }
+
+    @Test void persistedRefreshCredentialRenewsTheSameGrantWithTheReplacementSigningKey(@TempDir Path temp)
+            throws Exception {
+        membershipInAllowedFarm();
+        var issued = exchangeRefreshClient(login(), "mcp.read offline_access");
+        String originalAccess = issued.path("access_token").asString();
+        String originalRefresh = issued.path("refresh_token").asString();
+        var originalBinding = codec.decode(originalAccess);
+        var originalGrant = grants.authorize(originalBinding);
+
+        var generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        var pem = temp.resolve("replacement.pem");
+        Files.writeString(pem, "-----BEGIN PRIVATE KEY-----\n" + Base64.getEncoder()
+                .encodeToString(generator.generateKeyPair().getPrivate().getEncoded()) + "\n-----END PRIVATE KEY-----\n");
+        var replacementKey = McpSigningKeys.load(pem, "rotation-fixture-key");
+        var replacementCodec = new McpTokenCodec(replacementKey.toRSAPublicKey(),
+                URI.create(ISSUER), URI.create(RESOURCE), MCP_CLOCK);
+        assertThatThrownBy(() -> replacementCodec.decode(originalAccess)).isInstanceOfSatisfying(AppException.class,
+                error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+
+        // Recreate the signer and refresh provider; reuse the persisted grants and refresh digests.
+        var jwt = new JwtGenerator(new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(replacementKey))));
+        jwt.setJwtCustomizer(mcpTokenClaims);
+        jwt.setClock(MCP_CLOCK);
+        var endpoint = new McpOAuthRefreshEndpoint(registeredClients,
+                application.getBean(McpOAuthRefreshTokens.class), jwt, true);
+        var settings = application.getBean(AuthorizationServerSettings.class);
+        var prior = AuthorizationServerContextHolder.getContext();
+        OAuth2AccessTokenAuthenticationToken renewed;
+        try {
+            AuthorizationServerContextHolder.setContext(new AuthorizationServerContext() {
+                @Override public String getIssuer() { return settings.getIssuer(); }
+                @Override public AuthorizationServerSettings getAuthorizationServerSettings() { return settings; }
+            });
+            var form = refreshRequest(originalRefresh, REFRESH_CLIENT).param("resource", RESOURCE)
+                    .buildRequest(new MockServletContext());
+            renewed = (OAuth2AccessTokenAuthenticationToken) endpoint.authenticate(endpoint.convert(form));
+        } finally {
+            if (prior == null) AuthorizationServerContextHolder.resetContext();
+            else AuthorizationServerContextHolder.setContext(prior);
+        }
+
+        assertThat(renewed.getRefreshToken()).isNotNull();
+        assertThat(originalRefresh.equals(renewed.getRefreshToken().getTokenValue())).isFalse();
+        String renewedAccess = renewed.getAccessToken().getTokenValue();
+        assertThat(SignedJWT.parse(renewedAccess).getHeader().getKeyID()).isEqualTo("rotation-fixture-key");
+        assertThatThrownBy(() -> codec.decode(renewedAccess)).isInstanceOf(AppException.class);
+        var renewedBinding = replacementCodec.decode(renewedAccess);
+        assertThat(renewedBinding.grantId()).isEqualTo(originalBinding.grantId());
+        assertThat(renewedBinding.subject()).isEqualTo(originalBinding.subject());
+        assertThat(renewedBinding.clientId()).isEqualTo(REFRESH_CLIENT);
+        assertThat(renewedBinding.scopes()).containsExactly("mcp.read");
+        var renewedGrant = grants.authorize(renewedBinding);
+        assertThat(renewedGrant.context().farmId()).isEqualTo(ALLOWED_FARM);
+        assertThat(renewedGrant.grantExpiresAt()).isEqualTo(originalGrant.grantExpiresAt());
     }
 
     @Test void concurrentRefreshRevokesTheGrantAfterOneRotationAndLeavesAnIndependentGrantLive() throws Exception {

@@ -81,12 +81,17 @@ For an operator incident, remove the affected client's registration/farm admissi
 
 ## Signing-key rotation
 
-The current configuration accepts one signing key/key ID. It does not provide an overlapping multi-key rotation window. Provision a replacement protected key and schedule the restart; outstanding access tokens signed by the previous key will fail validation. A still-eligible refresh credential is independent of the signing key and can obtain a new access token. For a compromise, explicitly revoke affected grants if renewal must also stop. Record only key IDs and timing; never use the application's JWT key for MCP.
+The current configuration accepts one signing key/key ID. It does not provide an overlapping multi-key rotation window. Provision a replacement protected key and schedule Core recreation; outstanding access tokens signed by the previous key will fail validation. A still-eligible refresh credential is independent of the signing key and can obtain a new access token. For a compromise, explicitly revoke affected grants if renewal must also stop. Record only key IDs and timing; never use the application's JWT key for MCP.
+
+Follow the [signing-key rotation checklist](mcp-signing-key-rotation.md) for
+protected file replacement, Core recreation, verification and rollback.
 
 Native authorization rows expired for more than 24 hours are removed in bounded batches; durable grants and business audit are retained. This retention is not a key-compromise remediation procedure.
 Refresh credentials are persisted only as digests. Consumed digests remain
 detectable through the original grant deadline, independent of native
 authorization-row retention, and are then removed in bounded batches.
+See [OAuth storage and cleanup](mcp-oauth-storage.md) for the native text
+fields, backup boundaries and a counts-only diagnostic.
 
 ## Multiple Core replicas
 
