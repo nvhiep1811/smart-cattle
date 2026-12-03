@@ -497,21 +497,32 @@ def _compile_core_lane(compile_cmd, core, environment):
             exit_code = process.wait()
         if exit_code == 0 or not rate_limited or delay is None:
             return exit_code
-        print(f'Gate: Maven Central returned HTTP 429; retrying clean test-compile in {delay}s', flush=True)
+        print(f'Gate: Maven Central returned HTTP 429; retrying Core test compilation in {delay}s', flush=True)
         time.sleep(delay)
+
+
+def _core_lane_compile_goals(core):
+    # Core's build outputs all live below target. A fresh checkout needs no
+    # clean lifecycle (and no clean plugin download). lstat also sees symlinks.
+    try:
+        (core / 'target').lstat()
+    except FileNotFoundError:
+        return ['test-compile']
+    return ['clean', 'test-compile']
 
 
 def run_core_lane(core_dir, environment, lane, integration_shards=4, git_sha=None):
     """Compile cleanly, partition compiled classes, execute Surefire with includesFile, and verify XML reports."""
     core = Path(core_dir)
     target = core / 'target'
+    compile_goals = _core_lane_compile_goals(core)
     shutil.rmtree(target / 'surefire-reports', ignore_errors=True)
     ci_dir = target / 'ci-sharding'
     shutil.rmtree(ci_dir, ignore_errors=True)
     maven = core_maven_command(core)
 
-    compile_cmd = maven + ['clean', 'test-compile']
-    print(f'Gate: Clean test-compile core-service for lane {lane}', flush=True)
+    compile_cmd = maven + compile_goals
+    print(f'Gate: {" ".join(compile_goals)} core-service for lane {lane}', flush=True)
     compile_exit = _compile_core_lane(compile_cmd, core, environment)
     if compile_exit:
         return compile_exit
@@ -602,12 +613,12 @@ def plan(gate, root, shard_index=None, shard_count=4):
         add('Core executable and standalone attachment-validator artifacts',
             maven + ['-DskipTests', 'package'], core)
     if gate == 'core-fast':
-        add('Core fast lane (clean test-compile, non-integration compiled classes with Surefire includesFile)',
-            maven + ['clean', 'test-compile', '&&', 'surefire(manifest-fast, -DfailIfNoTests=true)'], core)
+        add('Core fast lane (non-integration compiled classes with Surefire includesFile)',
+            maven + _core_lane_compile_goals(core) + ['&&', 'surefire(manifest-fast, -DfailIfNoTests=true)'], core)
     if gate == 'core-shard':
         lane = f'shard-{shard_index}'
-        add(f'Core integration {lane}/{shard_count} (clean test-compile, compiled classes with Surefire includesFile)',
-            maven + ['clean', 'test-compile', '&&', f'surefire(manifest-{lane}, -DfailIfNoTests=true)'], core)
+        add(f'Core integration {lane}/{shard_count} (compiled classes with Surefire includesFile)',
+            maven + _core_lane_compile_goals(core) + ['&&', f'surefire(manifest-{lane}, -DfailIfNoTests=true)'], core)
     if gate == 'core-package':
         add('Core executable and standalone attachment-validator artifacts',
             maven + ['-DskipTests', 'package'], core)

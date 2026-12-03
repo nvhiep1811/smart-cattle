@@ -414,10 +414,10 @@ class BackendGatesTest(unittest.TestCase):
         self.assertEqual(dry.returncode, 0, dry.stderr)
         self.assertIn('shard-2/4', dry.stdout)
 
-    def _run_lane_with_maven_fixture(self, compile_results, test_exit=0):
+    def _run_lane_with_maven_fixture(self, compile_results, test_exit=0, fresh=False):
         # Run the real lane and its report verifier; only Maven is simulated.
         fake_maven = """
-import json, os, sys
+import json, os, shutil, sys
 from pathlib import Path
 
 calls = Path('calls.txt')
@@ -425,9 +425,18 @@ previous = calls.read_text().splitlines() if calls.exists() else []
 goal = sys.argv[-1]
 with calls.open('a') as output:
     print(goal, file=output)
-if sys.argv[1:] == ['clean', 'test-compile']:
+if sys.argv[1:] in (['clean', 'test-compile'], ['test-compile']):
+    clean = 'clean' in sys.argv
+    fresh = os.environ['FRESH_TARGET'] == 'true'
+    if clean and fresh:
+        print(os.environ['CLEAN_PLUGIN_UNAVAILABLE'], file=sys.stderr)
+        sys.exit(1)
     code, text = json.loads(os.environ['COMPILE_RESULTS'])[previous.count('test-compile')]
     print(text)
+    if not code:
+        if clean:
+            Path('target/test-classes/com/smartcattle/core_service/domain/StaleTest.class').unlink()
+        shutil.copytree('fixture-classes', 'target/test-classes', dirs_exist_ok=True)
     sys.exit(code)
 if goal != 'test' or not any(arg.startswith('-Dsurefire.includesFile=') for arg in sys.argv):
     sys.exit(99)
@@ -443,11 +452,19 @@ sys.exit(code)
 """
         with tempfile.TemporaryDirectory(prefix='sc-maven-retry-') as tmp:
             core = Path(tmp)
-            tc = core / 'target/test-classes'
+            tc = core / 'fixture-classes'
             self._write_synthetic_classfile(tc, 'com/smartcattle/core_service/domain/FastTest.class')
             self._write_synthetic_classfile(
                 tc, 'com/smartcattle/core_service/integration/FarmIntegrationTest.class')
-            env = {**os.environ, 'COMPILE_RESULTS': json.dumps(compile_results), 'TEST_EXIT': str(test_exit)}
+            if not fresh:
+                self._write_synthetic_classfile(
+                    core / 'target/test-classes', 'com/smartcattle/core_service/domain/StaleTest.class')
+            env = {
+                **self.runner.test_environment(os.environ),
+                'COMPILE_RESULTS': json.dumps(compile_results), 'TEST_EXIT': str(test_exit),
+                'FRESH_TARGET': 'true' if fresh else 'false',
+                'CLEAN_PLUGIN_UNAVAILABLE': self.CENTRAL_RATE_LIMIT,
+            }
             output = io.StringIO()
             with (patch.object(self.runner, 'core_maven_command', return_value=[sys.executable, '-c', fake_maven]),
                   patch('time.sleep'), redirect_stdout(output)):
@@ -463,6 +480,20 @@ sys.exit(code)
         'from/to central (https://repo.maven.apache.org/maven2): status\n'
         'code: 429, reason phrase: Too Many Requests (429)'
     )
+
+    def test_fresh_core_lane_runs_surefire_when_clean_plugin_is_unavailable(self):
+        result, calls, receipt, _ = self._run_lane_with_maven_fixture(
+            [(0, '[INFO] BUILD SUCCESS')], fresh=True)
+        self.assertEqual(result, 0)
+        self.assertEqual(calls, ['test-compile', 'test'])
+        self.assertTrue(receipt['verified_complete'])
+
+    def test_core_lane_with_prior_output_cleans_stale_classes_before_surefire(self):
+        result, calls, receipt, _ = self._run_lane_with_maven_fixture([(0, '[INFO] BUILD SUCCESS')])
+        self.assertEqual(result, 0)
+        self.assertEqual(calls, ['test-compile', 'test'])
+        self.assertTrue(receipt['verified_complete'])
+        self.assertEqual(receipt['actual_fqcns'], ['com.smartcattle.core_service.domain.FastTest'])
 
     def test_core_lane_recovers_from_maven_central_compile_rate_limit(self):
         result, calls, receipt, output = self._run_lane_with_maven_fixture(
