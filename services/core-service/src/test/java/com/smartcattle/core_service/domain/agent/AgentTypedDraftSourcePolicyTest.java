@@ -37,6 +37,18 @@ class AgentTypedDraftSourcePolicyTest {
     }
 
     @Test
+    void acceptsTheSameWorkDraftRegardlessOfLeadingZeroInUserHours() throws Exception {
+        var proposed = candidate("Kiểm tra chuồng", MEMBER,
+                "2026-10-03T08:30:00", "2026-10-03T09:30:00");
+        String prefix = "Giao việc Kiểm tra chuồng cho " + MEMBER;
+        String shortHours = prefix + " bắt đầu 2026-10-03 8:30, hạn 2026-10-03 9:30, bận đến 2026-10-03 9:30";
+        String paddedHours = prefix + " bắt đầu 2026-10-03 08:30, hạn 2026-10-03 09:30, bận đến 2026-10-03 09:30";
+
+        assertThat(policy.validateTyped(shortHours, proposed).candidate())
+                .isEqualTo(policy.validateTyped(paddedHours, proposed).candidate());
+    }
+
+    @Test
     void absentOrModelInventedWorkFieldsRequestClarification() throws Exception {
         String source = "Tạo việc Kiểm tra chuồng cho " + MEMBER
                 + " từ 2026-10-03 08:30 đến 2026-10-03 09:30";

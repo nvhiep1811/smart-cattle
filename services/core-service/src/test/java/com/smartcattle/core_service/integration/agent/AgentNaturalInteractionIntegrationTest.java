@@ -1,0 +1,212 @@
+package com.smartcattle.core_service.integration.agent;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
+import com.smartcattle.core_service.domain.agent.api.AgentIntent;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.MissingField;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.NoAction;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.ProposeTyped;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.Reason;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.proposal.DelegatedProposalTestDatabase;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+/** Exercises real route, evidence, domain and storage; only the provider boundary is stubbed. */
+class AgentNaturalInteractionIntegrationTest extends DelegatedProposalTestDatabase {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    private static final ZoneId FARM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final String ASSIGNEE = "Lô Văn A";
+    private static final String TITLE = "Dọn máng ăn";
+
+    @Autowired ObjectMapper providerJson;
+
+    @DynamicPropertySource
+    static void ownedSchema(DynamicPropertyRegistry registry) {
+        SCHEMA.bind(registry);
+    }
+
+    @AfterAll
+    static void cleanup(@Autowired JdbcTemplate jdbc) {
+        SCHEMA.drop(jdbc);
+    }
+
+    @Test
+    void equivalentHourSpellingsAndPhrasingProduceTheSamePendingProposalFields() throws Exception {
+        Worker worker = namedWorker();
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        String iso = date.toString();
+        String vn = "%02d/%02d/%d".formatted(date.getDayOfMonth(), date.getMonthValue(), date.getYear());
+        when(drafts.plan(anyString())).thenReturn(workCandidate(worker, date, 5, 45));
+
+        for (String text : List.of(
+                "Giao việc Dọn máng ăn cho @Lô Văn A, bắt đầu " + iso + " 5:00, hạn " + iso + " 8:00, bận đến " + iso + " 5:45",
+                "Nhờ @Lô Văn A dọn máng ăn, bắt đầu " + vn + " lúc 05:00, hạn " + vn + " lúc 08:00, bận đến " + vn + " lúc 05:45")) {
+            conversation = createConversationFixture();
+            assertWorkProposal(draft(key(), text, 201).path("data"), worker, date, 5, 45);
+        }
+        assertThat(workCount()).isZero();
+    }
+
+    @Test
+    void correctingOnlyTheFinishKeepsTheOtherFieldsAndExecutionReplayCreatesOneTask() throws Exception {
+        Worker worker = namedWorker();
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        String text = "Giao việc Dọn máng ăn cho @Lô Văn A, bắt đầu " + date + " 5:00, hạn "
+                + date + " 8:00, bận đến " + date + " 6:00";
+        when(drafts.plan(anyString())).thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.BUSY_UNTIL));
+        JsonNode clarification = call(as(post("/agent/conversations/{id}/action-drafts", conversation), actor)
+                        .header("Idempotency-Key", key()).header(HttpHeaders.ACCEPT_LANGUAGE, "vi"),
+                Map.of("content", text), 201).path("data");
+        assertThat(clarification.path("kind").asString()).isEqualTo("CLARIFICATION");
+        assertThat(clarification.path("message").asString())
+                .contains("giờ kết thúc dự kiến").doesNotContain("người nhận", "giờ bắt đầu", "busyUntil");
+
+        when(drafts.plan(anyString())).thenReturn(workCandidate(worker, date, 6, 45));
+        String correction = "À, đổi giờ kết thúc sang 6h45";
+        String retryKey = key();
+        JsonNode answer = draft(retryKey, correction, 201).path("data");
+        assertWorkProposal(answer, worker, date, 6, 45);
+        String proposalId = answer.at("/proposal/proposalId").asString();
+        assertThat(draft(retryKey, correction, 201).at("/data/proposal/proposalId").asString()).isEqualTo(proposalId);
+        assertThat(counter("used")).isEqualTo(2L);
+        assertThat(workCount()).isZero();
+
+        call(as(post("/agent/action-proposals/{id}/confirm", proposalId), actor), null, 200);
+        assertThat(workCount()).isZero();
+        JsonNode executed = call(as(post("/agent/action-proposals/{id}/execute", proposalId), actor), null, 200).path("data");
+        assertThat(executed.path("executionStatus").asString()).isEqualTo("SUCCEEDED");
+        assertThat(executed.at("/executionResult/resourceType").asString()).isEqualTo("WORK_TASK");
+        String taskId = executed.at("/executionResult/resourceId").asString();
+        assertThat(call(as(post("/agent/action-proposals/{id}/execute", proposalId), actor), null, 200)
+                .at("/data/executionResult/resourceId").asString()).isEqualTo(taskId);
+
+        JsonNode actual = call(as(get("/work-tasks/{id}", taskId), actor), null, 200).path("data");
+        assertThat(actual.path("title").asString()).isEqualTo(TITLE);
+        assertThat(actual.path("assignedMembershipId").asString()).isEqualTo(worker.membership().toString());
+        assertThat(time(actual, "scheduledAt")).isEqualTo(date.atTime(5, 0));
+        assertThat(time(actual, "dueAt")).isEqualTo(date.atTime(8, 0));
+        assertThat(time(actual, "plannedEndsAt")).isEqualTo(date.atTime(6, 45));
+        assertThat(workCount()).isEqualTo(1L);
+    }
+
+    @Test
+    void askingForHerdCountReturnsTypedDataAndLookingUpAssignedWorkDoesNotDraft() throws Exception {
+        cattle();
+        cattle();
+        AgentIntent herd = new AgentIntent(ReplyKind.READ, "herd.report", null, null, null, null, null, null);
+        for (String text : List.of("Đàn bò hiện có bao nhiêu con?", "Trại mình đang nuôi mấy con bò vậy?")) {
+            when(planner.plan(eq(text), anyList())).thenReturn(herd);
+            JsonNode answer = message(key(), text, 201).path("data");
+            assertThat(answer.path("kind").asString()).isEqualTo("READ");
+            assertThat(answer.path("toolName").asString()).isEqualTo("herd.report");
+            assertThat(answer.at("/data/activeCattleCount").isNumber()).isTrue();
+            assertThat(answer.at("/data/activeCattleCount").asInt()).isEqualTo(2);
+        }
+
+        String lookup = "Đã giao việc gì sáng nay?";
+        when(planner.plan(eq(lookup), anyList())).thenReturn(
+                new AgentIntent(ReplyKind.READ, "work.list", null, null, null, null, null, null));
+        JsonNode answer = message(key(), lookup, 201).path("data");
+        assertThat(answer.path("kind").asString()).isEqualTo("READ");
+        assertThat(answer.path("toolName").asString()).isEqualTo("work.list");
+        assertThat(answer.at("/data/items").isArray()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=?",
+                Long.class, actor.farm())).isZero();
+        assertThat(workCount()).isZero();
+    }
+
+    @Test
+    void aReadAfterDraftingUsesTheSameConversationWithoutCreatingAnotherProposal() throws Exception {
+        Worker worker = namedWorker();
+        cattle();
+        cattle();
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        String request = "Nhờ thành viên " + worker.membership() + " dọn máng ăn, bắt đầu " + date
+                + " 05:00, hạn " + date + " 08:00, bận đến " + date + " 5:45";
+        when(drafts.plan(anyString())).thenReturn(workCandidate(worker, date, 5, 45));
+
+        JsonNode drafted = draft(key(), request, 201).path("data");
+        assertWorkProposal(drafted, worker, date, 5, 45);
+        String proposalId = drafted.at("/proposal/proposalId").asString();
+        assertThat(proposalId).isNotBlank();
+
+        String lookup = "Đàn bò hiện có bao nhiêu con?";
+        when(planner.plan(eq(lookup), anyList())).thenReturn(
+                new AgentIntent(ReplyKind.READ, "herd.report", null, null, null, null, null, null));
+        JsonNode read = message(key(), lookup, 201).path("data");
+        assertThat(read.path("kind").asString()).isEqualTo("READ");
+        assertThat(read.path("toolName").asString()).isEqualTo("herd.report");
+        assertThat(read.at("/data/activeCattleCount").isIntegralNumber()).isTrue();
+        assertThat(read.at("/data/activeCattleCount").asInt()).isEqualTo(2);
+
+        JsonNode history = call(as(get("/agent/conversations/{id}", conversation), actor), null, 200)
+                .at("/data/messages");
+        assertThat(history.isArray()).isTrue();
+        assertThat(history.size()).isEqualTo(4);
+        assertThat(history.get(2).path("content").asString()).isEqualTo(lookup);
+        assertThat(history.get(3).path("id").asString()).isEqualTo(read.path("id").asString());
+        assertThat(jdbc.queryForList("SELECT id FROM agent_action_proposals WHERE farm_id=?",
+                UUID.class, actor.farm())).containsExactly(UUID.fromString(proposalId));
+        assertThat(workCount()).isZero();
+    }
+
+    private Worker namedWorker() throws Exception {
+        Worker worker = worker();
+        jdbc.update("UPDATE farm_memberships SET farm_display_name=? WHERE farm_id=? AND id=?",
+                ASSIGNEE, actor.farm(), worker.membership());
+        return worker;
+    }
+
+    private ProposeTyped workCandidate(Worker worker, LocalDate date, int hours, int minutes) {
+        return new ProposeTyped("work_task.create", providerJson.valueToTree(Map.of(
+                "title", TITLE,
+                "assignedMembershipId", worker.membership().toString(),
+                "scheduledAt", date.atTime(5, 0).toString(),
+                "dueAt", date.atTime(8, 0).toString(),
+                "busyUntil", date.atTime(hours, minutes).toString(),
+                "priority", "NORMAL")));
+    }
+
+    private static void assertWorkProposal(JsonNode answer, Worker worker, LocalDate date, int hour, int minute) {
+        assertThat(answer.path("kind").asString()).as("route outcome: %s", answer.path("message")).isEqualTo("PROPOSAL");
+        JsonNode proposal = answer.path("proposal");
+        assertThat(proposal.path("toolName").asString()).isEqualTo("work_task.create");
+        assertThat(proposal.path("confirmationStatus").asString()).isEqualTo("PENDING");
+        assertThat(proposal.path("executionStatus").asString()).isEqualTo("NOT_EXECUTED");
+        JsonNode changes = proposal.path("proposedChanges");
+        assertThat(changes.path("title").asString()).isEqualTo(TITLE);
+        assertThat(changes.path("assignedMembershipId").asString()).isEqualTo(worker.membership().toString());
+        assertThat(time(changes, "scheduledAt")).isEqualTo(date.atTime(5, 0));
+        assertThat(time(changes, "dueAt")).isEqualTo(date.atTime(8, 0));
+        assertThat(time(changes, "busyUntil")).isEqualTo(date.atTime(hour, minute));
+    }
+
+    private static LocalDateTime time(JsonNode object, String key) {
+        return LocalDateTime.parse(object.path(key).asString());
+    }
+
+    private long workCount() {
+        return jdbc.queryForObject("SELECT count(*) FROM work_tasks WHERE farm_id=?", Long.class, actor.farm());
+    }
+}

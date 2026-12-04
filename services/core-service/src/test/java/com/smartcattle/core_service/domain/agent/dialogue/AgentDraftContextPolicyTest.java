@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -341,6 +342,57 @@ class AgentDraftContextPolicyTest {
         assertThatThrownBy(() -> policy.validateTyped("ngày 24/11/2026",
                 new ProposeTyped("work_task.create", mapper.valueToTree(body)), bareDateOnly))
                 .isInstanceOf(AgentDraftSourcePolicy.Rejected.class);
+    }
+
+    @Test
+    void correctingOnlyTheWorkFinishKeepsTheConfirmedStartAndDeadline() {
+        UUID member = UUID.randomUUID();
+        String original = "Giao việc Dọn máng ăn cho " + member
+                + ", bắt đầu 2026-11-24 05:00, hạn 2026-11-24 08:00, bận đến 2026-11-24 06:00";
+        var body = Map.of("title", "Dọn máng ăn", "assignedMembershipId", member.toString(),
+                "scheduledAt", "2026-11-24T05:00:00", "dueAt", "2026-11-24T08:00:00",
+                "busyUntil", "2026-11-24T06:45:00", "priority", "NORMAL");
+        var prior = List.of(new AgentDraftContext.TurnEntry(original, ANCHOR_NOW.minusMinutes(1), ZONE.getId()));
+
+        for (String correction : List.of("À, đổi giờ kết thúc sang 6h45", "Sửa giờ kết thúc thành 2026-11-24 6:45")) {
+            var context = baseContext(true, prior, correction, List.of(), List.of(), List.of(), List.of(), List.of());
+            var draft = policy.validateTyped(correction, new ProposeTyped("work_task.create", mapper.valueToTree(body)), context);
+            assertThat(draft.candidate().path("scheduledAt").asText()).isEqualTo("2026-11-24T05:00:00");
+            assertThat(draft.candidate().path("dueAt").asText()).isEqualTo("2026-11-24T08:00:00");
+            assertThat(draft.candidate().path("busyUntil").asText()).isEqualTo("2026-11-24T06:45:00");
+
+            var staleBody = new HashMap<>(body);
+            staleBody.put("busyUntil", "2026-11-24T06:00:00");
+            assertThatThrownBy(() -> policy.validateTyped(correction,
+                    new ProposeTyped("work_task.create", mapper.valueToTree(staleBody)), context))
+                    .isInstanceOf(AgentDraftSourcePolicy.Rejected.class);
+        }
+
+        for (String ambiguous : List.of("Đổi giờ kết thúc sang 6h45 hoặc 7h", "Đổi giờ kết thúc sang 6:45+07:00")) {
+            var context = baseContext(true, prior, ambiguous, List.of(), List.of(), List.of(), List.of(), List.of());
+            assertThatThrownBy(() -> policy.validateTyped(ambiguous,
+                    new ProposeTyped("work_task.create", mapper.valueToTree(body)), context))
+                    .isInstanceOf(AgentDraftSourcePolicy.Rejected.class);
+        }
+    }
+
+    @Test
+    void workWithAConfirmedStartAndDeadlineButNoFinishAsksOnlyForTheFinish() {
+        UUID member = UUID.randomUUID();
+        String request = "Giao việc Dọn máng ăn cho " + member + ", bắt đầu 2026-11-24 05:00, hạn 2026-11-24 08:00";
+        var fields = new HashMap<>(Map.of(
+                "title", "Dọn máng ăn", "assignedMembershipId", member.toString(),
+                "scheduledAt", "2026-11-24T05:00:00", "dueAt", "2026-11-24T08:00:00",
+                "busyUntil", "2026-11-24T08:00:00", "priority", "NORMAL"));
+        var withInventedFinish = new ProposeTyped("work_task.create", mapper.valueToTree(fields));
+        fields.remove("busyUntil");
+        var withoutFinish = new ProposeTyped("work_task.create", mapper.valueToTree(fields));
+
+        for (var candidate : List.of(withInventedFinish, withoutFinish)) {
+            assertThatThrownBy(() -> policy.validateTyped(request, candidate))
+                    .isInstanceOfSatisfying(AgentDraftSourcePolicy.Rejected.class, error ->
+                            assertThat(error.missingField()).isEqualTo(AgentActionDraftChoice.MissingField.BUSY_UNTIL));
+        }
     }
 
     @Test
