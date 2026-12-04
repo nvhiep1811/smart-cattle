@@ -1,7 +1,54 @@
 /**
- * Pure failure classification, explicit cattle-code extraction, and farm-grounded suggestion rules
+ * Pure submission routing, failure classification, cattle-code extraction, and suggestion rules
  * for the farm assistant. Kept free of UI/i18n macro imports so Node's test runner verifies every rule directly.
  */
+
+type AgentSendMode = 'ask' | 'act';
+
+const WORK_ASSIGNMENT_REQUEST =
+  /^(?:(?:hãy|nhờ bạn|giúp tôi|vui lòng|làm ơn|please)\s+)?(?:giao\s+(?:(?:việc|cho|anh|chị|cô|chú|bác|bạn)(?=[\s:]|$)|@)|assign(?=[\s:]|$))/iu;
+const ASSIGNMENT_QUESTION =
+  /[?？]|(?<![\p{L}\p{N}_])(?:(?:việc|cho)\s+(?:gì|nào|ai)|(?:lúc|khi)\s+nào|bao\s+nhiêu|mấy|what|which|who|whether)(?![\p{L}\p{N}_])|(?:^|\s)(?:chưa|không)[.!]*$/iu;
+const TIMED_MENTION_START = /[,;]\s*bắt\s+đầu\s*:?\s*(?=\d)/iu;
+const TIMED_MENTION_END =
+  /[,;]\s*(?:hạn(?:\s+hoàn\s+thành)?|bận\s+đến|kết\s+thúc(?:\s+dự\s+kiến)?)\s*:?\s*(?=\d)/iu;
+const MENTION_LOOKUP_OR_NEGATION =
+  /(?<![\p{L}\p{N}_])(?:xem|tra\s+cứu|cho\s+biết|kiểm\s+tra\s+lịch|hỏi|đừng|không)(?![\p{L}\p{N}_])/iu;
+const WORK_FINISH_CORRECTION =
+  /^(?:(?:à|không|no|actually),\s*)?(?:(?:đổi|sửa)\s+(?:giờ\s+)?kết\s+thúc(?:\s+dự\s+kiến)?\s+(?:sang|thành)|change\s+(?:the\s+)?(?:planned\s+)?(?:end|finish)(?:\s+time)?\s+to)\s+(?:[01]?\d|2[0-3])[:h][0-5]\d\s*[.!]?$/iu;
+
+/** Conservative web shortcut: only redirect an obvious assignment to draft, not a lookup. */
+export const resolveAgentSendMode = (
+  content: string,
+  asked: AgentSendMode,
+  awaitingDraftFinish = false,
+): AgentSendMode => {
+  if (asked === 'act') return asked;
+  const text = content.trim().normalize('NFC');
+  if (ASSIGNMENT_QUESTION.test(text)) return 'ask';
+  if (awaitingDraftFinish && WORK_FINISH_CORRECTION.test(text)) return 'act';
+  if (WORK_ASSIGNMENT_REQUEST.test(text)) return 'act';
+
+  // “Nhờ @tên …” can also be a lookup. Only auto-route this form when it has
+  // a scheduled start and a deadline/finish; the server still validates their values.
+  if (!/^nhờ\s+@[\p{L}\p{N}]/iu.test(text)) return 'ask';
+  const start = TIMED_MENTION_START.exec(text);
+  return start &&
+    TIMED_MENTION_END.test(text.slice(start.index + start[0].length)) &&
+    !MENTION_LOOKUP_OR_NEGATION.test(text.slice(0, start.index))
+    ? 'act'
+    : 'ask';
+};
+
+const HERD_COUNTS = ['activeCattleCount', 'soldCattleCount', 'exitedCattleCount', 'totalCattleCount'] as const;
+
+export const herdReadFacts = (data: Record<string, unknown>) => ({
+  counts: HERD_COUNTS.flatMap((key) => {
+    const value = data[key];
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? [{ key, value }] : [];
+  }),
+  truncated: data.byBarnTruncated === true || data.byProductionBatchTruncated === true,
+});
 
 export type AgentFailureKind =
   | 'not_found_resource'

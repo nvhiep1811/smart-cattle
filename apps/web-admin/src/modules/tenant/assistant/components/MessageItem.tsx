@@ -137,14 +137,35 @@ export const AssistantMessage: React.FC<{
   );
 };
 
-/** Records the assistant looked up: a short list (title, a few facts, occupancy) or one record's facts. */
+const ReadRows = ({ rows }: { rows: ReturnType<typeof readView>['rows'] }) => (
+  <dl className="m-0">
+    {rows.map((row) => (
+      <div
+        key={row.label}
+        className="grid grid-cols-[minmax(110px,34%)_minmax(0,1fr)] gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
+      >
+        <dt className="text-[13.5px] text-ink-muted">{row.label}</dt>
+        <dd className="m-0 break-words text-[14px] font-semibold text-ink">{row.value}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+const ReadNotes = ({ notes }: { notes?: string[] }) =>
+  !!notes?.length && (
+    <ul className="mt-2 list-disc space-y-1 ps-5 text-[13.5px] text-ink-muted">
+      {notes.map((note) => <li key={note}>{note}</li>)}
+    </ul>
+  );
+
+/** Records the assistant looked up: a short list, a record, or a grouped report. */
 const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string }> = ({
   message,
   names,
   label,
 }) => {
   const view = readView(message, names);
-  const empty = view.items.length === 0 && view.rows.length === 0;
+  const empty = view.items.length === 0 && view.rows.length === 0 && !view.sections?.length;
   return (
     <AssistantTurn label={view.count ? `${label} · ${view.count}` : label} icon={Eye}>
       {/* The answer in the user's words, its values placed by the server from the data below. */}
@@ -178,21 +199,25 @@ const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string 
                 </li>
               ))}
             </ul>
-          ) : (
-            <dl className="m-0">
-              {view.rows.map((r) => (
-                <div
-                  key={r.label}
-                  className="grid grid-cols-[minmax(110px,34%)_1fr] gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
-                >
-                  <dt className="text-[13.5px] text-ink-muted">{r.label}</dt>
-                  <dd className="m-0 break-words text-[14px] font-semibold text-ink">{r.value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          ) : view.rows.length > 0 && <ReadRows rows={view.rows} />}
+          {view.sections?.map(({ title, rows, notes }, index) => (
+            <section
+              key={title}
+              className={index > 0 || view.rows.length > 0 ? 'border-t border-line' : undefined}
+            >
+              <h3 className="px-4 pt-3 text-[14px] font-semibold text-ink">{title}</h3>
+              <ReadRows rows={rows} />
+              {!!notes?.length && <div className="px-4 pb-3"><ReadNotes notes={notes} /></div>}
+            </section>
+          ))}
         </div>
       )}
+      {view.truncated && (
+        <p className="mt-2 text-[13.5px] text-ink-muted">
+          <Trans>Chi tiết theo chuồng hoặc lô chưa đầy đủ.</Trans>
+        </p>
+      )}
+      <ReadNotes notes={view.notes} />
     </AssistantTurn>
   );
 };

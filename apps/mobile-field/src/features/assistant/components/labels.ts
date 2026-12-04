@@ -1,7 +1,7 @@
 import { msg } from '@lingui/core/macro';
 import type { MessageDescriptor } from '@lingui/core';
 import type { MessageKind, ToolName } from '@/api/agent.api';
-import type { ProposalField } from '../utils/agentView';
+import type { FcrReason, ProposalField } from '../utils/agentView';
 
 /** What each record proposal writes, as its card's title. */
 export const TOOL_TITLE: Partial<Record<ToolName, MessageDescriptor>> = {
@@ -40,6 +40,13 @@ export const FIELD_LABEL: Record<ProposalField['field'], MessageDescriptor> = {
 
 /** Names of fields in read answers; anything else is shown with its key spelled out. */
 export const FACT_LABEL: Record<string, MessageDescriptor> = {
+  fcr: msg`Hệ số chuyển đổi thức ăn (FCR)`,
+  totalFeedKg: msg`Thức ăn đã ghi`,
+  totalGainKg: msg`Tăng trọng`,
+  activeCattleCount: msg`Đang nuôi`,
+  soldCattleCount: msg`Đã bán`,
+  exitedCattleCount: msg`Đã kết thúc nuôi`,
+  totalCattleCount: msg`Tổng hồ sơ bò`,
   code: msg`Mã`,
   cattleCode: msg`Mã bò`,
   name: msg`Tên`,
@@ -76,6 +83,20 @@ export const FACT_LABEL: Record<string, MessageDescriptor> = {
   note: msg`Ghi chú`,
   description: msg`Mô tả`,
   progressPercent: msg`Tiến độ`,
+};
+
+/** Explanations for the operational FCR already calculated by Core. */
+export const FCR_REASON_LABEL: Record<FcrReason, MessageDescriptor> = {
+  NO_FEED_DATA: msg`Chưa có lần cho ăn nào được ghi cho lô trong kỳ.`,
+  FEED_NOT_CONFIRMED: msg`Chưa xác nhận đã ghi đủ thức ăn của kỳ này.`,
+  FEED_TASKS_OPEN: msg`Còn bữa cho ăn trong kỳ chưa hoàn tất hoặc chưa duyệt.`,
+  INCOMPLETE_SCHEDULE_OCCURRENCES: msg`Có lần cho ăn theo lịch chưa được ghi.`,
+  INCOMPATIBLE_FEED_UNIT: msg`Có thức ăn chưa quy đổi được ra kg.`,
+  MISSING_BOUNDARY_WEIGHT: msg`Thiếu số cân của từng con đúng mốc đầu và cuối kỳ.`,
+  MEMBERSHIP_CHANGED: msg`Có bò vào hoặc ra khỏi lô trong kỳ; chọn kỳ sau lần nhập hay bán cuối.`,
+  UNKNOWN_MEMBERSHIP_HISTORY: msg`Kỳ bắt đầu trước khi hệ thống ghi lịch sử lô; chọn kỳ ngắn hơn.`,
+  NO_CATTLE: msg`Lô không có bò trong kỳ.`,
+  NON_POSITIVE_GAIN: msg`Tổng tăng trọng trong kỳ không dương.`,
 };
 
 /** Server enums as words. */

@@ -36,12 +36,13 @@ import { useBarnHerd, useBarnOverview } from '@/hooks/queries/tenant/useBarns';
 import { useInventory } from '@/hooks/queries/tenant/useInventory';
 import { useWorkers } from '@/hooks/queries/tenant/useWorkers';
 import { nameOf } from '@/modules/tenant/staff/staffLabels';
-import { dayGroups, dayGroup, withAnswer, type Names } from '../agentLabels';
+import { dayGroups, dayGroup, missingOf, withAnswer, type Names } from '../agentLabels';
 import {
   buildSuggestionSpecs,
   classifyAgentFailure,
   extractExplicitCattleCodes,
   matchCattleCodeInList,
+  resolveAgentSendMode,
   type AgentFailure,
   type SuggestionSpec,
 } from '../assistantFeedback';
@@ -432,10 +433,9 @@ const AssistantPage: React.FC = () => {
     setFocusKey((k) => k + 1);
   };
 
-  const submit = async (content: string, asked: SendMode) => {
-    // Giving work is a request whichever tab it was typed in.
-    const how: SendMode = asked === 'ask' && /giao (việc|cho)/iu.test(content) ? 'act' : asked;
-    if (how !== mode) setMode(how);
+  const submit = async (content: string, asked: SendMode, awaitingDraftFinish = false) => {
+    // Route this turn only. Do not persist an inferred route as the user's selected mode.
+    const how = resolveAgentSendMode(content, asked, awaitingDraftFinish);
     const body =
       how === 'act'
         ? toServer(content.trim(), [...mentions, ...people])
@@ -496,6 +496,13 @@ const AssistantPage: React.FC = () => {
   // so sending the concise answer directly avoids stacking repeated dates/times across turns.
   const lastUser = [...messages].reverse().find((m) => m.role === 'USER');
   const last = messages.at(-1);
+  const awaitingDraftFinish =
+    !!lastUser &&
+    last?.role === 'ASSISTANT' &&
+    !last.kind &&
+    !paired.has(last.id) &&
+    !pendingHere &&
+    missingOf(last.content) === 'busyUntil';
   const answer =
     last && last.role === 'ASSISTANT' && lastUser && !pendingHere
       ? (addition: string) =>
@@ -636,7 +643,7 @@ const AssistantPage: React.FC = () => {
       onChange={setText}
       mode={mode}
       onMode={setMode}
-      onSend={() => void submit(text, mode)}
+      onSend={() => void submit(text, mode, awaitingDraftFinish)}
       busy={busy}
       suggestions={suggestions}
       people={people}
