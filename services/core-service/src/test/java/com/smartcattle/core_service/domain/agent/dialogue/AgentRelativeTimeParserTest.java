@@ -15,6 +15,26 @@ class AgentRelativeTimeParserTest {
     private static final LocalDateTime ANCHOR = LocalDateTime.of(2026, 11, 14, 10, 15);
 
     @Test
+    void pairsSingleDigitHoursWithTheirDatesAndPreservesFinishAndDeadlineCues() {
+        var parsed = AgentRelativeTimeParser.parse(
+                "Bắt đầu 2026-12-04 5:00, hạn 2026-12-04 5:45, bận đến ngày 04/12/2026 lúc 6:45:00", ANCHOR);
+
+        assertEquals(3, parsed.dateTimes().size());
+        assertEquals(LocalDateTime.of(2026, 12, 4, 5, 0), parsed.dateTimes().get(0).dateTime());
+        assertEquals(LocalDateTime.of(2026, 12, 4, 5, 45), parsed.dateTimes().get(1).dateTime());
+        assertFalse(parsed.dateTimes().get(1).finishCue());
+        assertEquals(LocalDateTime.of(2026, 12, 4, 6, 45), parsed.dateTimes().get(2).dateTime());
+        assertTrue(parsed.dateTimes().get(2).finishCue());
+        assertTrue(parsed.times().get(2).hasSeconds());
+    }
+
+    @Test
+    void doesNotRecognizeInvalidOrOffsetSingleDigitHoursAsLocalDateTimes() {
+        assertTrue(AgentRelativeTimeParser.parse("bận đến 2026-12-04 5:60", ANCHOR).dateTimes().isEmpty());
+        assertTrue(AgentRelativeTimeParser.parse("bận đến 2026-12-04T5:45+07:00", ANCHOR).dateTimes().isEmpty());
+    }
+
+    @Test
     void parsesVietnameseRelativeDatesAndClockFormatsAnchoredToClock() {
         var today = AgentRelativeTimeParser.parse("cho bò ăn hôm nay lúc 14:30", ANCHOR);
         assertFalse(today.ambiguous());

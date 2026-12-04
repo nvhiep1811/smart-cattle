@@ -1,6 +1,9 @@
 import { i18n } from '@lingui/core';
 import { t as tr } from '@lingui/core/macro';
+import { detectLocale, formatters } from '@smartcattle/i18n';
 import type { AgentMessage, AiMode, Proposal } from '@/api/tenant/agent';
+import { knownFcrReasonText } from '../reports/reportModel';
+import { herdReadFacts } from './assistantFeedback';
 import {
   busyUntilAnswer,
   dateAnswer,
@@ -88,6 +91,9 @@ const READ_TITLES: Record<string, string> = {
   },
   get 'fcr.summary'() {
     return tr`Xem hiệu quả thức ăn`;
+  },
+  get 'fattening.summary'() {
+    return tr`Xem tổng hợp lô nuôi`;
   },
   get 'feeding.log.get'() {
     return tr`Xem ghi cho ăn`;
@@ -387,6 +393,18 @@ export const proposalHeadline = (p: Proposal, names: Names) => {
 /* ----- Read answers: the tool's own result, shown as a short list or a few facts. ----- */
 
 const FIELD_LABELS: Record<string, string> = {
+  get activeCattleCount() {
+    return tr`Đang nuôi`;
+  },
+  get soldCattleCount() {
+    return tr`Đã bán`;
+  },
+  get exitedCattleCount() {
+    return tr`Đã kết thúc nuôi`;
+  },
+  get totalCattleCount() {
+    return tr`Tổng hồ sơ bò`;
+  },
   get cattleCode() {
     return tr`Mã bò`;
   },
@@ -681,12 +699,137 @@ export interface ReadView {
   items: { key: string; title: string; sub: string; extra: string | null }[];
   /** A one-record or summary answer. */
   rows: Row[];
+  truncated?: boolean;
+  notes?: string[];
+  sections?: { title: string; rows: Row[]; notes?: string[] }[];
 }
+
+const fcrReadView = (data: Record<string, unknown>): ReadView => {
+  const number = new Intl.NumberFormat(i18n.locale || 'vi', { maximumFractionDigits: 6 });
+  const ratio = data.fcr;
+  const hasRatio = typeof ratio === 'number' && Number.isFinite(ratio) && ratio >= 0;
+  const rows: Row[] = [
+    {
+      label: tr`Hệ số chuyển đổi thức ăn (FCR)`,
+      value: hasRatio ? number.format(ratio) : tr`Chưa tính được`,
+    },
+  ];
+  const weights = [
+    { value: data.totalFeedKg, label: tr`Thức ăn đã ghi` },
+    { value: data.totalGainKg, label: tr`Tăng trọng` },
+  ];
+  for (const { value, label } of weights) {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      rows.push({ label, value: `${number.format(value)} kg` });
+    }
+  }
+  const reasons: unknown[] = Array.isArray(data.reasons) ? data.reasons : [];
+  const notes: string[] = [];
+  if (!hasRatio) {
+    for (const code of new Set(reasons)) {
+      if (typeof code !== 'string') continue;
+      const reason = knownFcrReasonText(code);
+      if (reason) notes.push(reason);
+    }
+  }
+  return { count: null, items: [], rows, notes };
+};
+
+const summaryObject = (value: unknown): Record<string, unknown> | null =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+
+const batchReadView = (data: Record<string, unknown>): ReadView => {
+  const fmt = formatters(detectLocale(i18n.locale));
+  const sections: NonNullable<ReadView['sections']> = [];
+  const rows: Row[] = [];
+  const name = str(data.batchName)?.trim();
+  if (name) rows.push({ label: tr`Tên lô`, value: name });
+
+  // Core returns local business clocks and dates. UTC is only a formatting carrier, not a conversion.
+  const addDate = (list: Row[], label: string, value: unknown, dateOnly: boolean) => {
+    if (typeof value !== 'string') return;
+    const valid = dateOnly ? /^\d{4}-\d{2}-\d{2}$/.test(value) : DATE.test(value) && value.includes('T') && !value.endsWith('Z');
+    if (!valid) return;
+    const date = new Date(dateOnly ? `${value}T00:00:00Z` : `${value}Z`);
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value.slice(0, 10)) return;
+    list.push({ label, value: fmt.date(date, dateOnly ? 'date' : 'dateTime', 'UTC') });
+  };
+  addDate(rows, tr`Bắt đầu kỳ`, data.from, false);
+  addDate(rows, tr`Kết thúc kỳ (không tính mốc này)`, data.to, false);
+
+  const addCount = (list: Row[], label: string, value: unknown, head = false) => {
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) return;
+    const display = fmt.number(value);
+    list.push({ label, value: head ? tr`${display} con` : display });
+  };
+  const herd = summaryObject(data.herd);
+  const herdRows: Row[] = [];
+  addCount(herdRows, tr`Đang nuôi hiện tại`, herd?.currentActiveHeadcount, true);
+  addCount(herdRows, tr`Có mặt trong kỳ`, herd?.windowMemberCount, true);
+  addCount(herdRows, tr`Đã bán trong kỳ`, herd?.soldInWindowCount, true);
+  if (herdRows.length) sections.push({ title: tr`Đàn bò`, rows: herdRows });
+
+  const fcr = summaryObject(data.fcr);
+  if (fcr) {
+    const report = fcrReadView(fcr);
+    sections.push({ title: tr`Hiệu quả thức ăn`, rows: report.rows, notes: report.notes });
+  }
+
+  const feeding = summaryObject(data.feeding);
+  const feedingRows: Row[] = [];
+  addCount(feedingRows, tr`Số lần cho ăn đã ghi`, feeding?.activeLogCount);
+  addCount(feedingRows, tr`Số lần chưa quy đổi sang kg`, feeding?.unconvertedLogCount);
+  if (feedingRows.length) sections.push({ title: tr`Nhật ký cho ăn`, rows: feedingRows });
+
+  const health = summaryObject(data.health);
+  const healthRows: Row[] = [];
+  addCount(healthRows, tr`Số ghi nhận sức khỏe`, health?.observationCount);
+  addCount(healthRows, tr`Số ghi nhận mức nặng`, health?.severeObservationCount);
+  addCount(healthRows, tr`Số lần điều trị`, health?.treatmentCount);
+  if (healthRows.length) sections.push({ title: tr`Sức khỏe`, rows: healthRows });
+
+  const finance = summaryObject(data.financial);
+  // The scoped report currently emits VND. Do not guess the currency of a legacy or malformed result.
+  if (finance?.currency === 'VND') {
+    const financeRows: Row[] = [];
+    addDate(financeRows, tr`Bắt đầu kỳ thu–chi`, finance.financialFromDate, true);
+    addDate(financeRows, tr`Kết thúc kỳ thu–chi (không tính mốc này)`, finance.financialToDate, true);
+    const moneyRows = [
+      { label: tr`Doanh thu đã xác định`, value: finance.revenue },
+      { label: tr`Chi phí đã xác định`, value: finance.identifiedExpenses },
+      { label: tr`Chênh lệch thu–chi đã xác định`, value: finance.periodDifference },
+    ].flatMap(({ label, value }) =>
+      typeof value === 'number' && Number.isFinite(value) ? [{ label, value: fmt.money(value) }] : [],
+    );
+    if (moneyRows.length) {
+      sections.push({
+        title: tr`Thu–chi của lô`,
+        rows: [...financeRows, ...moneyRows],
+        notes: [tr`Chênh lệch này chỉ tính các khoản đã xác định cho lô, không phải lợi nhuận.`],
+      });
+    }
+  }
+  return { count: null, items: [], rows, sections };
+};
 
 /** Turns a read tool's stored result into lines a farmer reads; ids become names, enums words. */
 export const readView = (m: AgentMessage, names: Names): ReadView => {
   const data = (m.data ?? null) as Record<string, unknown> | null;
   if (!data) return { count: null, items: [], rows: [] };
+  if (m.toolName === 'herd.report') {
+    const { counts, truncated } = herdReadFacts(data);
+    const number = new Intl.NumberFormat(i18n.locale || 'vi');
+    return {
+      count: null,
+      items: [],
+      truncated,
+      rows: counts.map(({ key, value }) => ({ label: FIELD_LABELS[key], value: tr`${number.format(value)} con` })),
+    };
+  }
+  if (m.toolName === 'fcr.summary') return fcrReadView(data);
+  if (m.toolName === 'fattening.summary') return batchReadView(data);
   if (Array.isArray(data.items)) {
     const list = data.items as Record<string, unknown>[];
     const total =

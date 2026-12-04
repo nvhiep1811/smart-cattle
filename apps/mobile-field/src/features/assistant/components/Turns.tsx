@@ -1,4 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
+import { detectLocale, formatters } from '@smartcattle/i18n';
 import { Image } from 'expo-image';
 import { ChevronRight, ShieldAlert } from 'lucide-react-native';
 import type { ReactNode } from 'react';
@@ -13,7 +14,7 @@ import {
   readListDestination,
   type ReadDestination,
 } from '../utils/fieldHandoff';
-import { ENUM_LABEL, FACT_LABEL, KIND_LABEL } from './labels';
+import { ENUM_LABEL, FACT_LABEL, FCR_REASON_LABEL, KIND_LABEL } from './labels';
 
 const DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?)?$/;
 
@@ -152,6 +153,9 @@ function ReadAnswer({
   const { u } = useDesign();
   const fact = useFact();
   const view = readView(message);
+  const isHerdReport = message.toolName === 'herd.report';
+  const isFcrReport = message.toolName === 'fcr.summary';
+  const format = formatters(detectLocale(i18n.locale));
   const raw = (message.data ?? null) as Record<string, unknown> | null;
   const rawItems = Array.isArray(raw?.items) ? (raw.items as Record<string, unknown>[]) : [];
   const singleDest = !rawItems.length ? readItemLink(message.toolName, raw) : null;
@@ -159,8 +163,8 @@ function ReadAnswer({
   const label =
     view.total != null
       ? `${i18n._(KIND_LABEL.READ)} · ${t`${view.total} kết quả`}`
-      : i18n._(KIND_LABEL.READ);
-  if (view.items.length === 0 && view.facts.length === 0)
+      : isFcrReport ? t`Xem hiệu quả thức ăn` : i18n._(KIND_LABEL.READ);
+  if (view.items.length === 0 && view.facts.length === 0 && !view.fcrUnavailable)
     return (
       <AssistantTurn label={label}>
         <AssistantText text={t`Không có dữ liệu nào khớp.`} />
@@ -174,12 +178,21 @@ function ReadAnswer({
           sub: (item.title ? item.facts : item.facts.slice(1)).map(fact.value).join(' · '),
           dest: readItemLink(message.toolName, rawItems[i]),
         }))
-      : view.facts.map((f) => ({
+      : [
+        ...(view.fcrUnavailable
+          ? [{ key: 'fcr', title: fact.label('fcr'), sub: t`Chưa tính được`, dest: null }]
+          : []),
+        ...view.facts.map((f) => ({
           key: f.key,
           title: fact.label(f.key),
-          sub: fact.value(f),
-          dest: null as ReadDestination | null,
-        }));
+          sub: isHerdReport && typeof f.value === 'number'
+            ? t`${format.number(f.value)} con`
+            : isFcrReport && typeof f.value === 'number'
+              ? `${format.number(f.value, { maximumFractionDigits: 6 })}${f.key === 'fcr' ? '' : ' kg'}`
+            : fact.value(f),
+          dest: null,
+        })),
+      ];
   const list = view.items.length > 0;
   const hiddenCount = list && view.total != null ? Math.max(0, view.total - view.items.length) : 0;
   const listDest = hiddenCount > 0 ? readListDestination(message.toolName) : null;
@@ -202,7 +215,7 @@ function ReadAnswer({
             <>
               <View style={{ flex: 1, minWidth: 0, gap: list ? u(2) : u(12), flexDirection: list ? 'column' : 'row' }}>
                 <Text
-                  numberOfLines={1}
+                  numberOfLines={isFcrReport ? undefined : isHerdReport ? 2 : 1}
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={[
                     list ? iosText(u, 'subheadline', '600') : iosText(u, 'subheadline'),
@@ -257,6 +270,22 @@ function ReadAnswer({
           );
         })}
 
+        {view.truncated && (
+          <Text
+            style={[iosText(u, 'footnote'), { color: colors.inkMuted, paddingHorizontal: u(14), paddingVertical: u(9) }]}
+          >
+            {t`Chi tiết theo chuồng hoặc lô chưa đầy đủ.`}
+          </Text>
+        )}
+        {!!view.fcrReasons?.length && (
+          <View style={{ gap: u(4), paddingHorizontal: u(14), paddingVertical: u(9) }}>
+            {view.fcrReasons.map((reason) => (
+              <Text key={reason} style={[iosText(u, 'footnote'), { color: colors.inkMuted }]}>
+                {i18n._(FCR_REASON_LABEL[reason])}
+              </Text>
+            ))}
+          </View>
+        )}
         {hiddenCount > 0 &&
           (listDest && onNavigate ? (
             <Pressable

@@ -55,6 +55,11 @@ record AgentDraftContext(
             "(?<![\\p{L}\\p{N}_])(?:không\\s*,|không\\s+phải|đổi\\s+(?:sang|thành|lại)|thay\\s+(?:bằng|sang)|sửa\\s+(?:thành|lại)|chuyển\\s+sang|"
                     + "no\\s*,|instead|change\\s+to|replace\\s+with|rather\\s+than|actually)(?![\\p{L}\\p{N}_])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern WORK_FINISH_CORRECTION = Pattern.compile(
+            "^(?:(?:à|không|no|actually),\\s*)?(?:(?:đổi|sửa)\\s+(?:giờ\\s+)?kết\\s+thúc"
+                    + "(?:\\s+dự\\s+kiến)?\\s+(?:sang|thành)|change\\s+(?:the\\s+)?"
+                    + "(?:planned\\s+)?(?:end|finish)(?:\\s+time)?\\s+to)\\s+(.+?)\\s*[.!]?$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern CATTLE_PRONOUN = Pattern.compile(
             "(?<![\\p{L}\\p{N}_])(?:nó|con\\s+bò\\s+(?:đó|này|ấy|kia)|con\\s+(?:đó|này|ấy|kia)|that\\s+(?:cow|animal|calf|bull)|this\\s+(?:cow|animal)|it)(?![\\p{L}\\p{N}_])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -199,6 +204,14 @@ record AgentDraftContext(
     }
 
     ResolvedTimeline resolveTemporalTimeline() {
+        return resolveTemporalTimeline(false);
+    }
+
+    ResolvedTimeline resolveWorkTemporalTimeline() {
+        return resolveTemporalTimeline(true);
+    }
+
+    private ResolvedTimeline resolveTemporalTimeline(boolean workDraft) {
         List<TurnEntry> timeline = timelineTurns();
         List<DateMention> dates = new ArrayList<>();
         List<TimeMention> times = new ArrayList<>();
@@ -206,8 +219,18 @@ record AgentDraftContext(
         Set<String> dayParts = new LinkedHashSet<>();
         boolean ambiguous = false;
         boolean contradiction = false;
+        boolean unresolvedFinishEdit = false;
 
         for (TurnEntry turn : timeline) {
+            if (workDraft && turn.text() != null) {
+                Matcher finishEdit = WORK_FINISH_CORRECTION.matcher(turn.text().strip());
+                if (finishEdit.matches()) {
+                    // A single field edit must not clear the start and deadline as a full correction would.
+                    unresolvedFinishEdit = ambiguous || contradiction
+                            || !replaceWorkFinish(finishEdit.group(1), turn.anchorAt(), dates, times, dateTimes);
+                    continue;
+                }
+            }
             ParsedTurnTime parsed = AgentRelativeTimeParser.parse(turn.text(), turn.anchorAt());
             boolean hasCorrection = turn.text() != null && CORRECTION_CUE.matcher(turn.text()).find();
             if (hasCorrection && !parsed.ambiguous()) {
@@ -261,7 +284,42 @@ record AgentDraftContext(
             contradiction = true;
         }
         return new ResolvedTimeline(List.copyOf(dates), List.copyOf(times), List.copyOf(dateTimes),
-                ambiguous || contradiction, isMultiTurn());
+                ambiguous || contradiction || unresolvedFinishEdit, isMultiTurn());
+    }
+
+    /** Replace only a uniquely grounded explicit finish in an already paired timeline. */
+    private static boolean replaceWorkFinish(String value, LocalDateTime anchor,
+                                             List<DateMention> dates, List<TimeMention> times,
+                                             List<DateTimeMention> dateTimes) {
+        if (dates.size() != dateTimes.size() || times.size() != dateTimes.size()) return false;
+        int index = -1;
+        for (int i = 0; i < dateTimes.size(); i++) {
+            if (!dateTimes.get(i).finishCue()) continue;
+            if (index != -1) return false;
+            index = i;
+        }
+        if (index == -1) return false;
+
+        ParsedTurnTime edit = AgentRelativeTimeParser.parse(value, anchor);
+        if (edit.ambiguous() || edit.contradiction() || edit.times().size() != 1) return false;
+        TimeMention clock = edit.times().getFirst();
+        if (clock.start() != 0 || clock.end() != value.length()) return false;
+
+        LocalDateTime previous = dateTimes.get(index).dateTime();
+        LocalDateTime replacement;
+        if (edit.dateTimes().size() == 1 && edit.dates().size() == 1) {
+            replacement = edit.dateTimes().getFirst().dateTime();
+            dates.set(index, edit.dates().getFirst());
+        } else if (edit.dateTimes().isEmpty() && edit.dates().isEmpty()) {
+            replacement = LocalDateTime.of(previous.toLocalDate(), clock.time());
+        } else {
+            return false;
+        }
+        times.set(index, new TimeMention(clock.time(), clock.start(), clock.end(), clock.hasSeconds(),
+                clock.dayPart(), true, false, clock.prefixWindow(), clock.raw()));
+        dateTimes.set(index, new DateTimeMention(replacement, clock.start(), clock.end(),
+                !edit.dateTimes().isEmpty(), true, false, clock.prefixWindow()));
+        return true;
     }
 
     record ResolvedTimeline(

@@ -5,8 +5,68 @@ import {
   buildSuggestionSpecs,
   classifyAgentFailure,
   extractExplicitCattleCodes,
+  herdReadFacts,
   matchCattleCodeInList,
+  resolveAgentSendMode,
 } from '../assistantFeedback.ts';
+
+test('herd report facts preserve zero, lead with active cattle, and omit internal flags', () => {
+  assert.deepEqual(herdReadFacts({
+    totalCattleCount: 5, exitedCattleCount: 3, activeCattleCount: 0, soldCattleCount: 2,
+    byBarnGroupCount: 1, byProductionBatchTruncated: true,
+  }), {
+    counts: [
+      { key: 'activeCattleCount', value: 0 },
+      { key: 'soldCattleCount', value: 2 },
+      { key: 'exitedCattleCount', value: 3 },
+      { key: 'totalCattleCount', value: 5 },
+    ],
+    truncated: true,
+  });
+  assert.deepEqual(herdReadFacts({ activeCattleCount: null, soldCattleCount: '0' }).counts, []);
+});
+
+test('questions about assigning work stay read-only even when they contain assignment words', () => {
+  for (const question of [
+    'Hôm nay tôi đã giao việc gì cho anh A?',
+    'Cho tôi xem việc đã giao cho anh A hôm nay',
+    'Giao việc nào cho anh A hôm nay',
+    'Đừng giao việc mới cho anh A',
+    'Assign which task to Alex today?',
+    'Nhờ @Lô Văn A kiểm tra lịch bắt đầu 05:00, hạn 08:00',
+    'Nhờ @Lô Văn A cho biết lịch bắt đầu 05:00, hạn 08:00',
+    'Nhờ @Lô Văn A dọn máng ăn',
+    'Nhờ @Lô Văn A đừng dọn máng ăn, bắt đầu 05:00, hạn 08:00',
+  ]) {
+    assert.equal(resolveAgentSendMode(question, 'ask'), 'ask', question);
+  }
+});
+
+test('explicit assignment requests in Ask open the existing proposal route', () => {
+  for (const request of [
+    'Giao việc dọn máng cho anh A',
+    'Giao việc: dọn máng cho anh A',
+    'Giao anh A dọn máng lúc 6h45',
+    'Giúp tôi giao cho anh A việc dọn máng',
+    'Please assign Alex to clean the trough',
+    'Nhờ @Lô Văn A dọn máng ăn, bắt đầu 2026-12-04 05:00, hạn 2026-12-04 08:00, bận đến 2026-12-04 05:45',
+  ]) {
+    assert.equal(resolveAgentSendMode(request, 'ask'), 'act', request);
+  }
+});
+
+test('the explicit proposal mode remains selected for a short draft clarification', () => {
+  assert.equal(resolveAgentSendMode('À, đổi giờ kết thúc sang 6h45', 'act'), 'act');
+  assert.equal(resolveAgentSendMode('À, đổi giờ kết thúc sang 6h45', 'ask'), 'ask');
+});
+
+test('a finish correction follows a targeted clarification without redirecting a new lookup', () => {
+  const correction = 'À, đổi giờ kết thúc sang 6h45';
+  assert.equal(resolveAgentSendMode(correction, 'ask', true), 'act');
+  assert.equal(resolveAgentSendMode(correction, 'ask', false), 'ask');
+  assert.equal(resolveAgentSendMode('Đàn bò hiện có bao nhiêu con?', 'ask', true), 'ask');
+  assert.equal(resolveAgentSendMode('Đổi giờ kết thúc sang 6:45 hay 7:45?', 'ask', true), 'ask');
+});
 
 test('classifyAgentFailure never blames the network for 4xx/404/quota errors and disables retry on deterministic failures', () => {
   const notFound = classifyAgentFailure(

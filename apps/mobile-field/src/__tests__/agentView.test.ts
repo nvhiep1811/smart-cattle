@@ -40,6 +40,72 @@ const msg = (over: Partial<AgentMessage>): AgentMessage => ({
 const at = (iso: string) => new Date(iso).getTime();
 
 describe("the worker's assistant", () => {
+  it('shows the herd count before history and treats group limits as a note, not a metric', () => {
+    const view = readView(msg({ kind: 'READ', toolName: 'herd.report', data: {
+      byProductionBatchGroupCount: 8,
+      exitedCattleCount: 3,
+      byProductionBatchTruncated: true,
+      soldCattleCount: 2,
+      totalCattleCount: 5,
+      byBarnTruncated: false,
+      activeCattleCount: 0,
+      byBarnGroupCount: 1,
+    } }));
+    assert.deepEqual(view.facts, [
+      { key: 'activeCattleCount', value: 0 },
+      { key: 'soldCattleCount', value: 2 },
+      { key: 'exitedCattleCount', value: 3 },
+      { key: 'totalCattleCount', value: 5 },
+    ]);
+    assert.equal(view.truncated, true);
+  });
+
+  it('does not invent a zero when the herd count is missing or invalid', () => {
+    for (const activeCattleCount of [null, undefined, '0', -1, 1.5]) {
+      const view = readView(msg({ kind: 'READ', toolName: 'herd.report', data: {
+        activeCattleCount, byBarnGroupCount: 0, byBarnTruncated: false,
+      } }));
+      assert.deepEqual(view.facts, []);
+    }
+  });
+
+  it('shows the ratio before feed and gain without treating internal data as a report metric', () => {
+    const view = readView(msg({ kind: 'READ', toolName: 'fcr.summary', data: {
+      totalGainKg: 50,
+      totalFeedKg: 260,
+      fcr: 5.2,
+      reasons: [],
+      currency: 'VND',
+      recordedFeedCost: 99,
+    } }));
+    assert.deepEqual(view.facts, [
+      { key: 'fcr', value: 5.2 },
+      { key: 'totalFeedKg', value: 260 },
+      { key: 'totalGainKg', value: 50 },
+    ]);
+    assert.equal(view.fcrUnavailable, false);
+  });
+
+  it('distinguishes unavailable FCR from zero and keeps only known missing-data reasons', () => {
+    const view = readView(msg({ kind: 'READ', toolName: 'fcr.summary', data: {
+      fcr: null,
+      totalFeedKg: 0,
+      totalGainKg: -5,
+      reasons: ['NO_FEED_DATA', 'NO_FEED_DATA', 'UNRECOGNIZED', 'MISSING_BOUNDARY_WEIGHT'],
+    } }));
+    assert.equal(view.fcrUnavailable, true);
+    assert.deepEqual(view.facts, [{ key: 'totalFeedKg', value: 0 }, { key: 'totalGainKg', value: -5 }]);
+    assert.deepEqual(view.fcrReasons, ['NO_FEED_DATA', 'MISSING_BOUNDARY_WEIGHT']);
+  });
+
+  it('does not coerce strings and non-finite values into FCR metrics', () => {
+    const view = readView(msg({ kind: 'READ', toolName: 'fcr.summary', data: {
+      fcr: '0', totalFeedKg: Infinity, totalGainKg: null,
+    } }));
+    assert.equal(view.fcrUnavailable, true);
+    assert.deepEqual(view.facts, []);
+  });
+
   it('tells where a record stands, the clock deciding when the server has not said yet', () => {
     const now = at('2026-11-23T08:05:00Z');
     assert.equal(proposalState(proposal(), now), 'pending');

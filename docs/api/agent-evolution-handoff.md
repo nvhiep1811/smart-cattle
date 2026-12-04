@@ -48,3 +48,23 @@ This document summarizes the contracts, runtime flags, invariants, and verificat
   - Validates `tools/ai-evaluation/agent-cases.json` (C2 snapshot SHA-256 & row fidelity, prompt isolation between `dev` and `frozen_acceptance`, stratum minimums).
   - Fails missing case observations (`missing_observation`) by default unless `--allow-partial` / `allow_partial=True` is explicitly supplied.
   - Supports structured `expected_data` field/path assertions alongside token/forbidden-field checks and separates `provider_availability`, `model_evaluated`, `completeness`, and `acceptance_ready` metrics from `split:dev` / `split:frozen_acceptance` / `split:c2_baseline`.
+
+### Legacy CoArena smoke (three cases, four Agent turns)
+
+CoArena is optional and is not the current Agent acceptance path. Use the [native Gemini smoke evidence and staging checklist](../superpowers/plans/2026-12-04-agent-natural-interaction.md) for the current route. The legacy harness still supports offline preflight and replay scoring.
+
+From the repository root, run the preflight without credentials or network access:
+
+```powershell
+python -B tools/ai-evaluation/smoke.py
+```
+
+The smoke checks a typed herd count of 64 in the synthetic farm, a lookup for unassigned work, and a two-turn draft that must ask for clarification rather than guess. It does not confirm or execute a proposal. Four refers to Agent turns, not a guarantee of four upstream requests. This subset does not validate general paraphrase handling, the `5:45`/`05:45` pair with a live model, the native Gemini SDK, or overall acceptance.
+
+After approving the CoArena endpoint and quota, use a dedicated `COARENA_API_KEY` in the same terminal, with Maven dependencies cached and disposable loopback services (`smartcattle_test` on `15432` or `55432`, Redis on `16379` DB 15). Set `SMARTCATTLE_TEST_DB_USERNAME` and `SMARTCATTLE_TEST_DB_PASSWORD` only if the test instance does not use the CI fixture credentials. Never paste a provider key into chat or put it in a file, command argument or environment for production.
+
+```powershell
+python -B tools/ai-evaluation/smoke.py --run --isolated-services --postgres-port 15432 --model gemini-3-8-flash
+```
+
+The model ID above is the historical harness ID; confirm it in the test account before running. The runner creates a fresh result directory under Core's `target/ai-evaluation`. It fails on missing cases, provider errors or mismatches. It always reports `acceptance_ready: false`; a green smoke does not certify the full suite. Use `--results` with its `observations.json` to score again without calling the provider.

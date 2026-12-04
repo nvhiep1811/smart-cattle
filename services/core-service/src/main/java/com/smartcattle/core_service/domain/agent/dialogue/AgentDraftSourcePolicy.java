@@ -191,7 +191,7 @@ public class AgentDraftSourcePolicy {
         String assigned = typedText(candidate, "assignedMembershipId", 36, true);
         String startText = typedText(candidate, "scheduledAt", 40, true);
         String dueText = typedText(candidate, "dueAt", 40, true);
-        String busyText = typedText(candidate, "busyUntil", 40, true);
+        String busyText = typedText(candidate, "busyUntil", 40, false);
         String priorityText = typedText(candidate, "priority", 16, true);
         if (!evidence.toLowerCase(Locale.ROOT).contains(title.toLowerCase(Locale.ROOT))
                 || description != null && !evidence.toLowerCase(Locale.ROOT)
@@ -201,14 +201,19 @@ public class AgentDraftSourcePolicy {
             if (!context.supportsEntityUuid(assigned)) throw invalid();
             LocalDateTime start = LocalDateTime.parse(startText);
             LocalDateTime due = LocalDateTime.parse(dueText);
-            LocalDateTime busy = LocalDateTime.parse(busyText);
-            if (!busy.isAfter(start) || Duration.between(start, busy).compareTo(Duration.ofDays(1)) > 0) throw invalid();
             if (!start.isAfter(context.anchorNow()) || due.isBefore(start)
                     || Priority.valueOf(priorityText) != resolveSourcePriority(context)) throw invalid();
-            ResolvedTimeline timeline = context.resolveTemporalTimeline();
+            ResolvedTimeline timeline = context.resolveWorkTemporalTimeline();
             if (timeline.ambiguousOrContradictory()) throw invalid();
             List<LocalDateTime> dates = timeline.resolvedDateTimes();
             Set<LocalDateTime> uniqueDates = new java.util.LinkedHashSet<>(dates);
+            if (uniqueDates.size() <= 2 && uniqueDates.contains(start) && uniqueDates.contains(due)
+                    && uniqueDates.stream().noneMatch(timeline::isGroundedFinish)) {
+                throw missing(MissingField.BUSY_UNTIL);
+            }
+            if (busyText == null) throw invalid();
+            LocalDateTime busy = LocalDateTime.parse(busyText);
+            if (!busy.isAfter(start) || Duration.between(start, busy).compareTo(Duration.ofDays(1)) > 0) throw invalid();
             int expectedCount = busy.equals(due) ? 2 : 3;
             if ((!context.isMultiTurn() && dates.size() > 3) || uniqueDates.size() != expectedCount || !uniqueDates.contains(start)
                     || !uniqueDates.contains(due) || !uniqueDates.contains(busy) || !timeline.isGroundedFinish(busy)) {

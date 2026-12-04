@@ -121,6 +121,15 @@ const HIDDEN =
   /(^id$|Id$|^farmId$|At$|^version$|^createdBy|^updatedBy|^sourceType$|[Pp]rice|[Aa]mount|[Cc]ost|^internalNote)/;
 const SHOWN_DESPITE_SUFFIX = new Set(['scheduledAt', 'dueAt', 'handedInAt', 'openedAt']);
 const PRIMARY = ['code', 'cattleCode', 'name', 'itemName', 'title', 'taskContent', 'vaccineName'];
+const HERD_COUNTS = ['activeCattleCount', 'soldCattleCount', 'exitedCattleCount', 'totalCattleCount'] as const;
+const FCR_METRICS = ['fcr', 'totalFeedKg', 'totalGainKg'] as const;
+const FCR_REASONS = [
+  'NO_FEED_DATA', 'FEED_NOT_CONFIRMED', 'FEED_TASKS_OPEN', 'INCOMPLETE_SCHEDULE_OCCURRENCES',
+  'INCOMPATIBLE_FEED_UNIT', 'MISSING_BOUNDARY_WEIGHT', 'MEMBERSHIP_CHANGED',
+  'UNKNOWN_MEMBERSHIP_HISTORY', 'NO_CATTLE', 'NON_POSITIVE_GAIN',
+] as const;
+
+export type FcrReason = (typeof FCR_REASONS)[number];
 
 export type Fact = { key: string; value: string | number | boolean };
 
@@ -140,12 +149,39 @@ export type ReadView = {
   items: { key: string; title: string | null; facts: Fact[] }[];
   /** A one-record answer. */
   facts: Fact[];
+  truncated?: boolean;
+  fcrUnavailable?: boolean;
+  fcrReasons?: FcrReason[];
 };
 
 /** A read tool's stored result as lines a worker reads. */
 export const readView = (m: AgentMessage): ReadView => {
   const data = (m.data ?? null) as Record<string, unknown> | null;
   if (!data || typeof data !== 'object') return { total: null, items: [], facts: [] };
+  if (m.toolName === 'fcr.summary') {
+    const facts = FCR_METRICS.flatMap((key) => {
+      const value = data[key];
+      return typeof value === 'number' && Number.isFinite(value) && (key !== 'fcr' || value >= 0)
+        ? [{ key, value }]
+        : [];
+    });
+    const fcrUnavailable = facts[0]?.key !== 'fcr';
+    const reasons: unknown[] = Array.isArray(data.reasons) ? data.reasons : [];
+    return {
+      total: null,
+      items: [],
+      facts,
+      fcrUnavailable,
+      fcrReasons: fcrUnavailable ? FCR_REASONS.filter((code) => reasons.includes(code)) : [],
+    };
+  }
+  if (m.toolName === 'herd.report') {
+    const facts = HERD_COUNTS.flatMap((key) => {
+      const value = data[key];
+      return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? [{ key, value }] : [];
+    });
+    return { total: null, items: [], facts, truncated: data.byBarnTruncated === true || data.byProductionBatchTruncated === true };
+  }
   if (Array.isArray(data.items)) {
     const list = data.items as Record<string, unknown>[];
     const total = (data.page as { totalElements?: number } | undefined)?.totalElements ?? list.length;

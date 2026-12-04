@@ -8,13 +8,15 @@ msgstr ""
 "Language: vi\n"
 
 #. placeholder {0}: cows.total
+#. placeholder {0}: format.number(f.value)
+#: src/features/assistant/components/Turns.tsx:189
 #: src/features/tasks/screens/PhotoRunScreen.tsx:74
 #: src/features/tasks/screens/VaccRunScreen.tsx:120
 msgid "{0} con"
 msgstr "{0} con"
 
 #. placeholder {0}: view.total
-#: src/features/assistant/components/Turns.tsx:158
+#: src/features/assistant/components/Turns.tsx:165
 msgid "{0} kết quả"
 msgstr "{0} kết quả"
 
@@ -210,7 +212,7 @@ msgstr "Bật đèn pin"
 msgid "Bị trừ"
 msgstr "Bị trừ"
 
-#: src/features/assistant/components/labels.ts:98
+#: src/features/assistant/components/labels.ts:119
 msgid "Bình thường"
 msgstr "Bình thường"
 
@@ -323,7 +325,7 @@ msgstr "Cách ly · {0}"
 msgid "Cách tính điểm"
 msgstr "Cách tính điểm"
 
-#: src/features/assistant/components/labels.ts:86
+#: src/features/assistant/components/labels.ts:107
 msgid "Cái"
 msgstr "Cái"
 
@@ -352,16 +354,16 @@ msgstr "Cần có mạng để hỏi trợ lý."
 msgid "cần để ý"
 msgstr "cần để ý"
 
-#: src/features/assistant/components/labels.ts:54
+#: src/features/assistant/components/labels.ts:61
 msgid "Cân hiện tại"
 msgstr "Cân hiện tại"
 
-#: src/features/assistant/components/labels.ts:53
+#: src/features/assistant/components/labels.ts:60
 msgid "Cân lúc nhập"
 msgstr "Cân lúc nhập"
 
 #: src/features/assistant/components/labels.ts:37
-#: src/features/assistant/components/labels.ts:55
+#: src/features/assistant/components/labels.ts:62
 msgid "Cân nặng"
 msgstr "Cân nặng"
 
@@ -373,7 +375,7 @@ msgstr "Cần quyền camera để quét thẻ tai."
 msgid "Cần thêm thông tin"
 msgstr "Cần thêm thông tin"
 
-#: src/features/assistant/components/labels.ts:99
+#: src/features/assistant/components/labels.ts:120
 msgid "Cao"
 msgstr "Cao"
 
@@ -401,13 +403,17 @@ msgstr "Câu hỏi quá dài"
 msgid "Câu này chưa hợp lệ. Kiểm tra lại nội dung rồi sửa câu hỏi."
 msgstr "Câu này chưa hợp lệ. Kiểm tra lại nội dung rồi sửa câu hỏi."
 
-#: src/features/assistant/components/labels.ts:69
+#: src/features/assistant/components/labels.ts:76
 msgid "Chẩn đoán"
 msgstr "Chẩn đoán"
 
 #: src/features/profile/screens/PointsDetailScreen.tsx:69
 msgid "Chi tiết điểm"
 msgstr "Chi tiết điểm"
+
+#: src/features/assistant/components/Turns.tsx:277
+msgid "Chi tiết theo chuồng hoặc lô chưa đầy đủ."
+msgstr "Chi tiết theo chuồng hoặc lô chưa đầy đủ."
 
 #: src/features/tasks/screens/CheckRunScreen.tsx:544
 msgid "Chờ duyệt"
@@ -450,6 +456,10 @@ msgstr "Chưa có điểm cộng"
 msgid "Chưa có ghi nhận điểm trong tháng này"
 msgstr "Chưa có ghi nhận điểm trong tháng này"
 
+#: src/features/assistant/components/labels.ts:90
+msgid "Chưa có lần cho ăn nào được ghi cho lô trong kỳ."
+msgstr "Chưa có lần cho ăn nào được ghi cho lô trong kỳ."
+
 #: src/features/tasks/screens/CheckRunScreen.tsx:211
 msgid "Chưa có lần kiểm tra nào trong hồ sơ"
 msgstr "Chưa có lần kiểm tra nào trong hồ sơ"
@@ -482,7 +492,7 @@ msgstr "Chưa ghi được. Thử lại sau ít phút."
 msgid "Chưa ghi gì"
 msgstr "Chưa ghi gì"
 
-#: src/features/assistant/components/labels.ts:92
+#: src/features/assistant/components/labels.ts:113
 #: src/features/tasks/screens/MonthScreen.tsx:96
 msgid "Chưa làm"
 msgstr "Chưa làm"
@@ -533,6 +543,14 @@ msgstr "Chưa tải được lịch hôm nay."
 msgid "Chưa tải được lịch hôm nay. Kéo xuống để thử lại."
 msgstr "Chưa tải được lịch hôm nay. Kéo xuống để thử lại."
 
+#: src/features/assistant/components/Turns.tsx:183
+msgid "Chưa tính được"
+msgstr "Chưa tính được"
+
+#: src/features/assistant/components/labels.ts:91
+msgid "Chưa xác nhận đã ghi đủ thức ăn của kỳ này."
+msgstr "Chưa xác nhận đã ghi đủ thức ăn của kỳ này."
+
 #: src/features/tasks/components/PaperSheet.tsx:170
 msgid "Chứng từ mới"
 msgstr "Chứng từ mới"
@@ -542,7 +560,7 @@ msgid "Chứng từ mua"
 msgstr "Chứng từ mua"
 
 #: src/features/assistant/components/labels.ts:26
-#: src/features/assistant/components/labels.ts:60
+#: src/features/assistant/components/labels.ts:67
 msgid "Chuồng"
 msgstr "Chuồng"
 
@@ -582,9 +600,13 @@ msgstr "Chụp trang"
 msgid "CN"
 msgstr "CN"
 
-#: src/features/assistant/components/Turns.tsx:124
+#: src/features/assistant/components/Turns.tsx:128
 msgid "Có"
 msgstr "Có"
+
+#: src/features/assistant/components/labels.ts:96
+msgid "Có bò vào hoặc ra khỏi lô trong kỳ; chọn kỳ sau lần nhập hay bán cuối."
+msgstr "Có bò vào hoặc ra khỏi lô trong kỳ; chọn kỳ sau lần nhập hay bán cuối."
 
 #: src/features/tasks/screens/CheckRunScreen.tsx:333
 msgid "Có dấu hiệu"
@@ -594,9 +616,17 @@ msgstr "Có dấu hiệu"
 msgid "Có dấu hiệu · chờ duyệt"
 msgstr "Có dấu hiệu · chờ duyệt"
 
+#: src/features/assistant/components/labels.ts:93
+msgid "Có lần cho ăn theo lịch chưa được ghi."
+msgstr "Có lần cho ăn theo lịch chưa được ghi."
+
 #: src/features/assistant/components/labels.ts:20
 msgid "Có lỗi"
 msgstr "Có lỗi"
+
+#: src/features/assistant/components/labels.ts:94
+msgid "Có thức ăn chưa quy đổi được ra kg."
+msgstr "Có thức ăn chưa quy đổi được ra kg."
 
 #: src/features/health/components/ConditionGroup.tsx:94
 msgid "Có tín hiệu bệnh"
@@ -641,6 +671,10 @@ msgstr "Còn {left} để quyết định"
 msgid "còn {time}"
 msgstr "còn {time}"
 
+#: src/features/assistant/components/labels.ts:92
+msgid "Còn bữa cho ăn trong kỳ chưa hoàn tất hoặc chưa duyệt."
+msgstr "Còn bữa cho ăn trong kỳ chưa hoàn tất hoặc chưa duyệt."
+
 #: src/features/tasks/components/IntakeParts.tsx:264
 msgid "con chưa có số"
 msgstr "con chưa có số"
@@ -676,6 +710,10 @@ msgstr "Cộng +{0}"
 msgid "Công việc"
 msgstr "Công việc"
 
+#: src/features/assistant/components/labels.ts:47
+msgid "Đã bán"
+msgstr "Đã bán"
+
 #: src/features/assistant/components/ProposalCard.tsx:112
 msgid "Đã bỏ, không ghi gì"
 msgstr "Đã bỏ, không ghi gì"
@@ -700,7 +738,7 @@ msgstr "Đã hết giờ làm"
 msgid "Đã hoàn điểm"
 msgstr "Đã hoàn điểm"
 
-#: src/features/assistant/components/labels.ts:95
+#: src/features/assistant/components/labels.ts:116
 #: src/features/tasks/screens/MonthScreen.tsx:74
 msgid "Đã huỷ"
 msgstr "Đã huỷ"
@@ -709,6 +747,10 @@ msgstr "Đã huỷ"
 #: src/features/tasks/screens/MonthScreen.tsx:74
 msgid "Đã huỷ · {0}"
 msgstr "Đã huỷ · {0}"
+
+#: src/features/assistant/components/labels.ts:48
+msgid "Đã kết thúc nuôi"
+msgstr "Đã kết thúc nuôi"
 
 #: src/features/tasks/screens/IntakeRunScreen.tsx:371
 msgid "Đã nhập"
@@ -740,11 +782,11 @@ msgstr "đã xong"
 msgid "Đã xong"
 msgstr "Đã xong"
 
-#: src/features/assistant/components/labels.ts:96
+#: src/features/assistant/components/labels.ts:117
 msgid "Đang chờ"
 msgstr "Đang chờ"
 
-#: src/features/assistant/components/labels.ts:91
+#: src/features/assistant/components/labels.ts:112
 msgid "Đang điều trị"
 msgstr "Đang điều trị"
 
@@ -757,7 +799,7 @@ msgstr "Đang gửi"
 msgid "Đang gửi ảnh…"
 msgstr "Đang gửi ảnh…"
 
-#: src/features/assistant/components/labels.ts:93
+#: src/features/assistant/components/labels.ts:114
 #: src/features/tasks/screens/MonthScreen.tsx:96
 msgid "Đang làm"
 msgstr "Đang làm"
@@ -770,8 +812,9 @@ msgstr "Đang làm · đã nộp"
 msgid "đang nhập"
 msgstr "đang nhập"
 
-#: src/features/assistant/components/labels.ts:50
-#: src/features/assistant/components/labels.ts:83
+#: src/features/assistant/components/labels.ts:46
+#: src/features/assistant/components/labels.ts:57
+#: src/features/assistant/components/labels.ts:104
 msgid "Đang nuôi"
 msgstr "Đang nuôi"
 
@@ -856,7 +899,7 @@ msgstr "Đưa mã trên thẻ tai vào khung"
 msgid "Đưa nhãn lọ vào khung"
 msgstr "Đưa nhãn lọ vào khung"
 
-#: src/features/assistant/components/labels.ts:85
+#: src/features/assistant/components/labels.ts:106
 msgid "Đực"
 msgstr "Đực"
 
@@ -879,7 +922,7 @@ msgstr "Gắn số thẻ"
 msgid "Gắn thẻ kho {freeCode}"
 msgstr "Gắn thẻ kho {freeCode}"
 
-#: src/features/assistant/components/labels.ts:100
+#: src/features/assistant/components/labels.ts:121
 msgid "Gấp"
 msgstr "Gấp"
 
@@ -900,7 +943,7 @@ msgid "Ghi cho ăn"
 msgstr "Ghi cho ăn"
 
 #: src/features/assistant/components/labels.ts:35
-#: src/features/assistant/components/labels.ts:76
+#: src/features/assistant/components/labels.ts:83
 msgid "Ghi chú"
 msgstr "Ghi chú"
 
@@ -916,11 +959,11 @@ msgstr "Ghi lại"
 msgid "Ghi tiêm"
 msgstr "Ghi tiêm"
 
-#: src/features/assistant/components/labels.ts:47
+#: src/features/assistant/components/labels.ts:54
 msgid "Giới tính"
 msgstr "Giới tính"
 
-#: src/features/assistant/components/labels.ts:46
+#: src/features/assistant/components/labels.ts:53
 msgid "Giống"
 msgstr "Giống"
 
@@ -980,9 +1023,13 @@ msgstr "Gửi số liệu công việc"
 msgid "Gửi yêu cầu"
 msgstr "Gửi yêu cầu"
 
-#: src/features/assistant/components/labels.ts:64
+#: src/features/assistant/components/labels.ts:71
 msgid "Hạn"
 msgstr "Hạn"
+
+#: src/features/assistant/components/labels.ts:43
+msgid "Hệ số chuyển đổi thức ăn (FCR)"
+msgstr "Hệ số chuyển đổi thức ăn (FCR)"
 
 #: src/features/assistant/components/ProposalCard.tsx:114
 msgid "Hết hạn, không ghi gì"
@@ -1029,7 +1076,7 @@ msgstr "Hội thoại này không còn tồn tại. Mở hội thoại mới đ�
 msgid "Hợp đồng"
 msgstr "Hợp đồng"
 
-#: src/features/assistant/components/labels.ts:72
+#: src/features/assistant/components/labels.ts:79
 msgid "Kế hoạch"
 msgstr "Kế hoạch"
 
@@ -1053,18 +1100,18 @@ msgstr "Khác"
 msgid "Kho hết thẻ trống"
 msgstr "Kho hết thẻ trống"
 
-#: src/features/assistant/components/labels.ts:87
+#: src/features/assistant/components/labels.ts:108
 #: src/features/health/components/ConditionGroup.tsx:61
 #: src/features/health/components/ConditionGroup.tsx:87
 #: src/features/tasks/components/IntakeParts.tsx:260
 msgid "Khoẻ"
 msgstr "Khoẻ"
 
-#: src/features/assistant/components/Turns.tsx:124
+#: src/features/assistant/components/Turns.tsx:128
 msgid "Không"
 msgstr "Không"
 
-#: src/features/assistant/components/Turns.tsx:163
+#: src/features/assistant/components/Turns.tsx:170
 msgid "Không có dữ liệu nào khớp."
 msgstr "Không có dữ liệu nào khớp."
 
@@ -1163,6 +1210,10 @@ msgstr "Kiểm tra mạng rồi lưu lại."
 msgid "Kiểm tra mạng rồi thử lại."
 msgstr "Kiểm tra mạng rồi thử lại."
 
+#: src/features/assistant/components/labels.ts:97
+msgid "Kỳ bắt đầu trước khi hệ thống ghi lịch sử lô; chọn kỳ ngắn hơn."
+msgstr "Kỳ bắt đầu trước khi hệ thống ghi lịch sử lô; chọn kỳ ngắn hơn."
+
 #: src/features/tasks/screens/CheckRunScreen.tsx:110
 msgid "Lạc sang chuồng khác"
 msgstr "Lạc sang chuồng khác"
@@ -1206,13 +1257,17 @@ msgid "Lịch tiêm tuần này"
 msgstr "Lịch tiêm tuần này"
 
 #: src/features/assistant/components/labels.ts:32
-#: src/features/assistant/components/labels.ts:68
+#: src/features/assistant/components/labels.ts:75
 msgid "Liều"
 msgstr "Liều"
 
 #: src/features/assistant/components/labels.ts:27
 msgid "Lô"
 msgstr "Lô"
+
+#: src/features/assistant/components/labels.ts:98
+msgid "Lô không có bò trong kỳ."
+msgstr "Lô không có bò trong kỳ."
 
 #: src/features/tasks/components/IntakeParts.tsx:433
 msgid "lô mới"
@@ -1231,7 +1286,7 @@ msgid "Lọc danh sách điểm"
 msgstr "Lọc danh sách điểm"
 
 #: src/features/assistant/components/labels.ts:38
-#: src/features/assistant/components/labels.ts:63
+#: src/features/assistant/components/labels.ts:70
 msgid "Lúc"
 msgstr "Lúc"
 
@@ -1263,11 +1318,11 @@ msgstr "Lưu tài liệu · {0} trang"
 msgid "Lý do khác"
 msgstr "Lý do khác"
 
-#: src/features/assistant/components/labels.ts:43
+#: src/features/assistant/components/labels.ts:50
 msgid "Mã"
 msgstr "Mã"
 
-#: src/features/assistant/components/labels.ts:44
+#: src/features/assistant/components/labels.ts:51
 msgid "Mã bò"
 msgstr "Mã bò"
 
@@ -1307,7 +1362,7 @@ msgstr "Mở Cài đặt"
 msgid "Mở rộng trợ lý"
 msgstr "Mở rộng trợ lý"
 
-#: src/features/assistant/components/labels.ts:77
+#: src/features/assistant/components/labels.ts:84
 msgid "Mô tả"
 msgstr "Mô tả"
 
@@ -1316,31 +1371,31 @@ msgid "Mọi điểm cộng, điểm trừ và hoàn điểm sẽ hiển thị �
 msgstr "Mọi điểm cộng, điểm trừ và hoàn điểm sẽ hiển thị đầy đủ tại đây."
 
 #. placeholder {0}: i + 1
-#: src/features/assistant/components/Turns.tsx:170
+#: src/features/assistant/components/Turns.tsx:177
 msgid "Mục {0}"
 msgstr "Mục {0}"
 
-#: src/features/assistant/components/labels.ts:75
+#: src/features/assistant/components/labels.ts:82
 msgid "Mức độ"
 msgstr "Mức độ"
 
-#: src/features/assistant/components/labels.ts:103
+#: src/features/assistant/components/labels.ts:124
 msgid "Nặng"
 msgstr "Nặng"
 
-#: src/features/assistant/components/labels.ts:65
+#: src/features/assistant/components/labels.ts:72
 msgid "Ngày"
 msgstr "Ngày"
 
-#: src/features/assistant/components/labels.ts:52
+#: src/features/assistant/components/labels.ts:59
 msgid "Ngày nhập"
 msgstr "Ngày nhập"
 
-#: src/features/assistant/components/labels.ts:51
+#: src/features/assistant/components/labels.ts:58
 msgid "Ngày sinh"
 msgstr "Ngày sinh"
 
-#: src/features/assistant/components/labels.ts:89
+#: src/features/assistant/components/labels.ts:110
 msgid "Nghi bệnh"
 msgstr "Nghi bệnh"
 
@@ -1353,7 +1408,7 @@ msgstr "Nghi LSD"
 msgid "Nghi viêm da nổi cục"
 msgstr "Nghi viêm da nổi cục"
 
-#: src/features/assistant/components/labels.ts:84
+#: src/features/assistant/components/labels.ts:105
 msgid "Ngưng"
 msgstr "Ngưng"
 
@@ -1400,7 +1455,7 @@ msgstr "Nhập số lô"
 msgid "Nhập số thẻ"
 msgstr "Nhập số thẻ"
 
-#: src/features/assistant/components/labels.ts:101
+#: src/features/assistant/components/labels.ts:122
 msgid "Nhẹ"
 msgstr "Nhẹ"
 
@@ -1409,7 +1464,7 @@ msgstr "Nhẹ"
 msgid "Nhiệt"
 msgstr "Nhiệt"
 
-#: src/features/assistant/components/labels.ts:74
+#: src/features/assistant/components/labels.ts:81
 msgid "Nhiệt độ gần nhất"
 msgstr "Nhiệt độ gần nhất"
 
@@ -1435,7 +1490,7 @@ msgstr "Nộp lại cho chủ trại"
 msgid "Nộp việc"
 msgstr "Nộp việc"
 
-#: src/features/assistant/components/labels.ts:88
+#: src/features/assistant/components/labels.ts:109
 msgid "Ốm"
 msgstr "Ốm"
 
@@ -1518,7 +1573,7 @@ msgstr "Số liệu chưa hợp lệ, kiểm tra lại."
 msgid "Số lô thuốc"
 msgstr "Số lô thuốc"
 
-#: src/features/assistant/components/labels.ts:71
+#: src/features/assistant/components/labels.ts:78
 msgid "Số lượng"
 msgstr "Số lượng"
 
@@ -1551,15 +1606,15 @@ msgstr "Sửa câu"
 msgid "Sửa số thẻ"
 msgstr "Sửa số thẻ"
 
-#: src/features/assistant/components/labels.ts:49
+#: src/features/assistant/components/labels.ts:56
 msgid "Sức chứa"
 msgstr "Sức chứa"
 
-#: src/features/assistant/components/labels.ts:56
+#: src/features/assistant/components/labels.ts:63
 msgid "Sức khoẻ"
 msgstr "Sức khoẻ"
 
-#: src/features/assistant/components/labels.ts:57
+#: src/features/assistant/components/labels.ts:64
 msgid "Sức khoẻ lúc nhập"
 msgstr "Sức khoẻ lúc nhập"
 
@@ -1600,6 +1655,10 @@ msgstr "Tại trại"
 msgid "Tắm bò"
 msgstr "Tắm bò"
 
+#: src/features/assistant/components/labels.ts:45
+msgid "Tăng trọng"
+msgstr "Tăng trọng"
+
 #: src/features/profile/screens/PointsDetailScreen.tsx:221
 msgid "Tất cả"
 msgstr "Tất cả"
@@ -1608,7 +1667,7 @@ msgstr "Tất cả"
 msgid "Tắt đèn pin"
 msgstr "Tắt đèn pin"
 
-#: src/features/assistant/components/labels.ts:45
+#: src/features/assistant/components/labels.ts:52
 msgid "Tên"
 msgstr "Tên"
 
@@ -1628,7 +1687,7 @@ msgstr "Tháng sau"
 msgid "Tháng trước"
 msgstr "Tháng trước"
 
-#: src/features/assistant/components/labels.ts:97
+#: src/features/assistant/components/labels.ts:118
 msgid "Thấp"
 msgstr "Thấp"
 
@@ -1670,7 +1729,7 @@ msgstr "Thêm chứng từ"
 msgid "Thêm dấu hiệu"
 msgstr "Thêm dấu hiệu"
 
-#: src/features/assistant/components/labels.ts:90
+#: src/features/assistant/components/labels.ts:111
 msgid "Theo dõi"
 msgstr "Theo dõi"
 
@@ -1678,15 +1737,23 @@ msgstr "Theo dõi"
 msgid "thiếu ảnh da"
 msgstr "thiếu ảnh da"
 
+#: src/features/assistant/components/labels.ts:95
+msgid "Thiếu số cân của từng con đúng mốc đầu và cuối kỳ."
+msgstr "Thiếu số cân của từng con đúng mốc đầu và cuối kỳ."
+
 #: src/features/assistant/components/labels.ts:28
 msgid "Thức ăn"
 msgstr "Thức ăn"
+
+#: src/features/assistant/components/labels.ts:44
+msgid "Thức ăn đã ghi"
+msgstr "Thức ăn đã ghi"
 
 #: src/features/assistant/components/ProposalCard.tsx:68
 msgid "Thức ăn trong kho"
 msgstr "Thức ăn trong kho"
 
-#: src/features/assistant/components/labels.ts:73
+#: src/features/assistant/components/labels.ts:80
 msgid "Thực tế"
 msgstr "Thực tế"
 
@@ -1698,7 +1765,7 @@ msgstr "Tiêm phòng"
 msgid "Tiêm từng con"
 msgstr "Tiêm từng con"
 
-#: src/features/assistant/components/labels.ts:78
+#: src/features/assistant/components/labels.ts:85
 msgid "Tiến độ"
 msgstr "Tiến độ"
 
@@ -1736,6 +1803,14 @@ msgstr "Tới giờ làm"
 msgid "Tổng điểm"
 msgstr "Tổng điểm"
 
+#: src/features/assistant/components/labels.ts:49
+msgid "Tổng hồ sơ bò"
+msgstr "Tổng hồ sơ bò"
+
+#: src/features/assistant/components/labels.ts:99
+msgid "Tổng tăng trọng trong kỳ không dương."
+msgstr "Tổng tăng trọng trong kỳ không dương."
+
 #: src/features/assistant/components/labels.ts:16
 msgid "Tra cứu"
 msgstr "Tra cứu"
@@ -1766,7 +1841,7 @@ msgstr "Trang {0}"
 msgid "Trang này sẽ không vào tài liệu."
 msgstr "Trang này sẽ không vào tài liệu."
 
-#: src/features/assistant/components/labels.ts:48
+#: src/features/assistant/components/labels.ts:55
 msgid "Trạng thái"
 msgstr "Trạng thái"
 
@@ -1779,7 +1854,7 @@ msgstr "Trễ hạn · chưa làm"
 msgid "Trễ hạn · đang làm"
 msgstr "Trễ hạn · đang làm"
 
-#: src/features/assistant/components/labels.ts:70
+#: src/features/assistant/components/labels.ts:77
 msgid "Triệu chứng"
 msgstr "Triệu chứng"
 
@@ -1826,8 +1901,8 @@ msgstr "Trừ {0}"
 msgid "Trước"
 msgstr "Trước"
 
-#: src/features/assistant/components/labels.ts:58
-#: src/features/assistant/components/labels.ts:59
+#: src/features/assistant/components/labels.ts:65
+#: src/features/assistant/components/labels.ts:66
 msgid "Tuổi (tháng)"
 msgstr "Tuổi (tháng)"
 
@@ -1835,19 +1910,19 @@ msgstr "Tuổi (tháng)"
 msgid "Tuỳ chọn · hoá đơn, hợp đồng, kiểm dịch"
 msgstr "Tuỳ chọn · hoá đơn, hợp đồng, kiểm dịch"
 
-#: src/features/assistant/components/labels.ts:66
+#: src/features/assistant/components/labels.ts:73
 msgid "Ưu tiên"
 msgstr "Ưu tiên"
 
 #: src/features/assistant/components/labels.ts:31
-#: src/features/assistant/components/labels.ts:67
+#: src/features/assistant/components/labels.ts:74
 msgid "Vắc-xin"
 msgstr "Vắc-xin"
 
 #: src/components/ui/TabBar.tsx:33
 #: src/features/assistant/components/labels.ts:29
-#: src/features/assistant/components/labels.ts:61
-#: src/features/assistant/components/labels.ts:62
+#: src/features/assistant/components/labels.ts:68
+#: src/features/assistant/components/labels.ts:69
 msgid "Việc"
 msgstr "Việc"
 
@@ -1864,7 +1939,7 @@ msgstr "Việc khác"
 msgid "Việc này chưa có danh sách bò"
 msgstr "Việc này chưa có danh sách bò"
 
-#: src/features/assistant/components/labels.ts:102
+#: src/features/assistant/components/labels.ts:123
 msgid "Vừa"
 msgstr "Vừa"
 
@@ -1897,6 +1972,10 @@ msgstr "Xem chi tiết"
 msgid "Xem chi tiết điểm tháng {monthNum}"
 msgstr "Xem chi tiết điểm tháng {monthNum}"
 
+#: src/features/assistant/components/Turns.tsx:166
+msgid "Xem hiệu quả thức ăn"
+msgstr "Xem hiệu quả thức ăn"
+
 #: src/features/tasks/screens/CheckRunScreen.tsx:427
 #: src/features/tasks/screens/PhotoRunScreen.tsx:95
 msgid "Xem việc"
@@ -1904,7 +1983,7 @@ msgstr "Xem việc"
 
 #: src/components/ui/KeyboardDoneBar.tsx:33
 #: src/components/ui/KeyboardDoneBar.tsx:44
-#: src/features/assistant/components/labels.ts:94
+#: src/features/assistant/components/labels.ts:115
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:244
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:291
 #: src/features/tasks/screens/CheckRunScreen.tsx:370

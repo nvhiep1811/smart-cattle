@@ -25,9 +25,9 @@ final class AgentRelativeTimeParser {
     private static final DateTimeFormatter VN_DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/uuuu")
             .withResolverStyle(ResolverStyle.STRICT);
     private static final Pattern ISO_DT = Pattern.compile(
-            "(?<![0-9])([0-9]{4}-[0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9:.+Z-])");
+            "(?<![0-9])([0-9]{4}-[0-9]{2}-[0-9]{2})[ T]([0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9:.+Z-])");
     private static final Pattern VN_DT = Pattern.compile(
-            "(?<![0-9])([0-9]{2}/[0-9]{2}/[0-9]{4})\\s+(?:lúc\\s+)?([0-9]{2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9:.+Z-])",
+            "(?<![0-9])([0-9]{2}/[0-9]{2}/[0-9]{4})\\s+(?:lúc\\s+)?([0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9:.+Z-])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern ISO_DATE = Pattern.compile(
             "(?<![A-Za-z0-9])([0-9]{4}-[0-9]{2}-[0-9]{2})(?![A-Za-z0-9])");
@@ -283,7 +283,8 @@ final class AgentRelativeTimeParser {
         while (m.find()) {
             if (overlaps(claimed, m.start(), m.end())) continue;
             LocalDate date = parseStrictDate(m.group(1), iso);
-            LocalTime time = parseStrictTime(m.group(2));
+            String rawTime = m.group(2);
+            LocalTime time = parseStrictTime(rawTime);
             if (date == null || time == null) continue;
             LocalDateTime dt = LocalDateTime.of(date, time);
             String before = text.substring(Math.max(0, m.start() - 32), m.start());
@@ -291,7 +292,8 @@ final class AgentRelativeTimeParser {
             boolean rangeCue = !DEADLINE_LABEL.matcher(before).find() && RANGE_FINISH.matcher(before).find();
             dateTimes.add(new DateTimeMention(dt, m.start(), m.end(), true, finishCue, rangeCue, before));
             dates.add(new DateMention(date, m.start(), m.end(), true, null, m.group(1)));
-            times.add(new TimeMention(time, m.start(), m.end(), m.group(2).length() == 8, null, finishCue, rangeCue, before, m.group(2)));
+            boolean hasSeconds = rawTime.indexOf(':') != rawTime.lastIndexOf(':');
+            times.add(new TimeMention(time, m.start(), m.end(), hasSeconds, null, finishCue, rangeCue, before, rawTime));
             claimed.add(new int[]{m.start(), m.end()});
         }
     }
@@ -306,7 +308,7 @@ final class AgentRelativeTimeParser {
 
     private static LocalTime parseStrictTime(String raw) {
         try {
-            return LocalTime.parse(raw);
+            return LocalTime.parse(raw.charAt(1) == ':' ? "0" + raw : raw);
         } catch (DateTimeParseException invalid) {
             return null;
         }
