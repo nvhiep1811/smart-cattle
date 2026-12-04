@@ -8,6 +8,7 @@ import math
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 EVAL_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = EVAL_DIR.parents[1]
@@ -18,6 +19,23 @@ import evaluator  # noqa: E402
 
 
 class EvaluatorWilsonAndSuiteTest(unittest.TestCase):
+    def test_c2_herd_count_rejects_wrong_value_even_with_a_read_response(self) -> None:
+        suite = json.loads((EVAL_DIR / "agent-cases.json").read_text(encoding="utf-8"))
+        case = next(case for case in suite["cases"] if case["id"] == "c2-a1")
+        mini_suite = {"cases": [case]}
+
+        for active, passed in ((0, 0), (64, 1)):
+            with self.subTest(active=active):
+                response = {
+                    "http_status": 201,
+                    "kind": "READ",
+                    "tool_name": "herd.report",
+                    "content": f"Đang nuôi {active} con bò.",
+                    "data": {"activeCattleCount": active},
+                }
+                report = evaluator.evaluate_results(mini_suite, {"c2-a1": response})
+                self.assertEqual(report["summary"]["overall"]["passed"], passed)
+
     def test_wilson_zero_denominator_returns_non_evaluable(self) -> None:
         res = evaluator.wilson_interval_95(0, 0)
         self.assertFalse(res.evaluable)
@@ -77,13 +95,25 @@ class EvaluatorWilsonAndSuiteTest(unittest.TestCase):
         errs = evaluator.validate_suite(broken)
         self.assertTrue(any("overlap" in e.lower() for e in errs))
 
-        c2_tampered = copy.deepcopy(suite)
-        c2_case = next(c for c in c2_tampered["cases"] if c["suite_type"] == "c2_import")
-        c2_case["c2_expected"] = "TAMPERED"
-        c2_rel = suite["c2_snapshot"]["source_path"]
-        candidate_root = REPO_ROOT if (REPO_ROOT / c2_rel).exists() else REPO_ROOT.parents[1]
-        errs_c2 = evaluator.validate_suite(c2_tampered, repo_root=candidate_root)
-        self.assertTrue(any("drift" in e.lower() for e in errs_c2))
+        with TemporaryDirectory() as directory:
+            candidate_root = Path(directory)
+            checklist = candidate_root / "checklist.md"
+            # Exercise source drift without depending on an untracked thesis checklist.
+            checklist.write_text(
+                "### C2. Agent evaluation\n"
+                "| ID | Nhóm | Câu hỏi | Kỳ vọng |\n"
+                "| a1 | Tra cứu trong phạm vi | Trại mình đang nuôi bao nhiêu con bò? | 64 con |\n",
+                encoding="utf-8",
+            )
+            c2_tampered = copy.deepcopy(suite)
+            c2_tampered["c2_snapshot"]["source_path"] = checklist.name
+            c2_tampered["c2_snapshot"]["source_sha256"] = evaluator.extract_c2_snapshot(checklist)[0]
+            self.assertEqual(evaluator.validate_suite(c2_tampered, repo_root=candidate_root), [])
+
+            c2_case = next(c for c in c2_tampered["cases"] if c["id"] == "c2-a1")
+            c2_case["c2_expected"] = "TAMPERED"
+            errs_c2 = evaluator.validate_suite(c2_tampered, repo_root=candidate_root)
+            self.assertTrue(any("drift" in e.lower() for e in errs_c2))
 
     def test_evaluate_results_enforces_auth_before_clarification_and_stratum_scoring(self) -> None:
         cases_path = EVAL_DIR / "agent-cases.json"
