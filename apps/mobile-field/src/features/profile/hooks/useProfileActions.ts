@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react';
 import { Alert, Platform } from 'react-native';
 import { useProfile, useSession } from '@/hooks/useAuth';
 import { useI18n } from '@/i18n';
-import { useLaunchTransition } from '@/providers';
 import { outbox } from '@/sync';
 import { calculateInitials } from '../utils/profileHelpers';
 
@@ -10,16 +9,9 @@ export function useProfileActions() {
   const { signOut } = useSession();
   const profile = useProfile();
   const { locale, toggleLocale: rawToggleLocale } = useI18n();
-  const { runTransition } = useLaunchTransition();
 
-  const toggleLocale = useCallback(() => {
-    void runTransition(
-      async () => {
-        rawToggleLocale();
-      },
-      { minVisibleMs: 320, maxHoldMs: 500 },
-    );
-  }, [rawToggleLocale, runTransition]);
+  // The words change in place: no launch splash over a language switch.
+  const toggleLocale = rawToggleLocale;
 
   const handleSignOut = useCallback(() => {
     const pendingCount = outbox.items(profile.farmId).length;
