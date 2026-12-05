@@ -201,7 +201,7 @@ msgstr ""
 msgid "Bắt đầu việc"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:159
+#: src/features/tasks/components/TagScanner.tsx:154
 msgid "Bật đèn pin"
 msgstr ""
 
@@ -365,7 +365,7 @@ msgstr ""
 msgid "Cân nặng"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:131
+#: src/features/tasks/components/TagScanner.tsx:130
 msgid "Cần quyền camera để quét thẻ tai."
 msgstr ""
 
@@ -422,7 +422,7 @@ msgstr ""
 msgid "Chờ mạng"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:134
+#: src/components/ui/CameraPermission.tsx:53
 msgid "Cho phép dùng camera"
 msgstr ""
 
@@ -812,7 +812,7 @@ msgstr ""
 msgid "Độ tin cậy {shown} phần trăm"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:235
+#: src/features/tasks/components/TagScanner.tsx:232
 msgid "Đọc mã QR hoặc mã vạch in trên thẻ"
 msgstr ""
 
@@ -840,7 +840,7 @@ msgstr ""
 msgid "Đóng"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:180
+#: src/features/tasks/components/TagScanner.tsx:175
 msgid "Đóng camera"
 msgstr ""
 
@@ -848,7 +848,7 @@ msgstr ""
 msgid "Đóng trợ lý"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:229
+#: src/features/tasks/components/TagScanner.tsx:226
 msgid "Đưa mã trên thẻ tai vào khung"
 msgstr ""
 
@@ -860,8 +860,8 @@ msgstr ""
 msgid "Đực"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:302
-#: src/features/tasks/components/TagScanner.tsx:324
+#: src/features/tasks/components/TagScanner.tsx:299
+#: src/features/tasks/components/TagScanner.tsx:321
 msgid "Dùng mã {code}"
 msgstr ""
 
@@ -935,7 +935,7 @@ msgstr ""
 msgid "Giữ lại"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:248
+#: src/features/tasks/components/TagScanner.tsx:245
 msgid "Gõ số thẻ tai"
 msgstr ""
 
@@ -1077,7 +1077,7 @@ msgid "Không có quyền"
 msgstr ""
 
 #. placeholder {0}: typed.trim()
-#: src/features/tasks/components/TagScanner.tsx:347
+#: src/features/tasks/components/TagScanner.tsx:344
 msgid "Không có thẻ nào khớp {0}"
 msgstr ""
 
@@ -1279,7 +1279,7 @@ msgstr ""
 msgid "Mã bò khớp nhiều bản ghi khác nhau. Nhập chính xác mã bò rồi sửa câu hỏi."
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:348
+#: src/features/tasks/components/TagScanner.tsx:345
 msgid "Mã thẻ chỉ gồm chữ, số và dấu -"
 msgstr ""
 
@@ -1295,11 +1295,11 @@ msgstr ""
 msgid "Máy chủ gặp lỗi khi xử lý yêu cầu. Thử lại sau ít phút."
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:302
+#: src/features/tasks/components/TagScanner.tsx:299
 msgid "Mở bò {code}"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:134
+#: src/components/ui/CameraPermission.tsx:53
 msgid "Mở Cài đặt"
 msgstr ""
 
@@ -1388,7 +1388,7 @@ msgstr ""
 msgid "Nhập lý do cho chủ trại"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:243
+#: src/features/tasks/components/TagScanner.tsx:240
 msgid "Nhập mã thẻ"
 msgstr ""
 
@@ -1396,7 +1396,7 @@ msgstr ""
 msgid "Nhập số lô"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:243
+#: src/features/tasks/components/TagScanner.tsx:240
 msgid "Nhập số thẻ"
 msgstr ""
 
@@ -1473,7 +1473,7 @@ msgstr ""
 msgid "Quét số trên thẻ"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:154
+#: src/features/tasks/components/TagScanner.tsx:149
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:305
 #: src/features/tasks/screens/CheckRunScreen.tsx:241
 #: src/features/tasks/screens/IntakeRunScreen.tsx:412
@@ -1484,7 +1484,7 @@ msgstr ""
 msgid "Quét thẻ trên tai"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:130
+#: src/features/tasks/components/TagScanner.tsx:129
 msgid "Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc gõ mã thẻ tai bên dưới."
 msgstr ""
 
@@ -1604,7 +1604,7 @@ msgstr ""
 msgid "Tất cả"
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:159
+#: src/features/tasks/components/TagScanner.tsx:154
 msgid "Tắt đèn pin"
 msgstr ""
 
@@ -1641,7 +1641,7 @@ msgstr ""
 msgid "Thẻ {code} không có trong việc này."
 msgstr ""
 
-#: src/features/tasks/components/TagScanner.tsx:228
+#: src/features/tasks/components/TagScanner.tsx:225
 msgid "Thẻ {miss} không có trong phiếu này"
 msgstr ""
 

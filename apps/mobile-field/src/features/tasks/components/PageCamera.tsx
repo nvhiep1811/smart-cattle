@@ -6,7 +6,7 @@ import { Image as ImageIcon, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Linking, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PrimaryButton } from '@/components/ui';
+import { CameraPermission } from '@/components/ui';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 
 export type PagePhoto = { uri: string; width: number; height: number };
@@ -103,39 +103,34 @@ export function PageCamera({
         {open && permission?.granted ? (
           <CameraView ref={camera} animateShutter style={{ position: 'absolute', inset: 0 }} />
         ) : (
-          <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: u(28), gap: u(16) }}>
-            <Text
-              maxFontSizeMultiplier={MAX_SCALE}
-              style={{ color: '#fff', fontSize: u(17), textAlign: 'center' }}
-            >
-              {canOpenSettings
+          <CameraPermission
+            message={
+              canOpenSettings
                 ? 'Quyền camera đang tắt. Mở Cài đặt để cho phép chụp chứng từ.'
-                : 'Cần quyền camera để chụp chứng từ.'}
-            </Text>
-            <PrimaryButton
-              label={canOpenSettings ? 'Mở Cài đặt' : 'Cho phép dùng camera'}
-              onPress={() =>
-                canOpenSettings ? void Linking.openSettings() : void requestPermission()
-              }
-            />
-          </View>
+                : 'Cần quyền camera để chụp chứng từ.'
+            }
+            canOpenSettings={canOpenSettings}
+            onAllow={() => void requestPermission()}
+          />
         )}
 
-        {/* The page: A4 upright, in the middle. */}
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            left: (screen.width - frameW) / 2,
-            top: (screen.height - frameW * A4) / 2,
-            width: frameW,
-            height: frameW * A4,
-          }}
-        >
-          {(['tl', 'tr', 'bl', 'br'] as const).map((p) => (
-            <View key={p} style={corner(p)} />
-          ))}
-        </View>
+        {/* The page: A4 upright, in the middle (only over a running camera). */}
+        {open && permission?.granted && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: (screen.width - frameW) / 2,
+              top: (screen.height - frameW * A4) / 2,
+              width: frameW,
+              height: frameW * A4,
+            }}
+          >
+            {(['tl', 'tr', 'bl', 'br'] as const).map((p) => (
+              <View key={p} style={corner(p)} />
+            ))}
+          </View>
+        )}
 
         <View
           style={{

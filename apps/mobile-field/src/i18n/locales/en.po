@@ -195,7 +195,7 @@ msgstr "Start"
 msgid "Bắt đầu việc"
 msgstr "Start task"
 
-#: src/features/tasks/components/TagScanner.tsx:159
+#: src/features/tasks/components/TagScanner.tsx:154
 msgid "Bật đèn pin"
 msgstr "Turn on flashlight"
 
@@ -359,7 +359,7 @@ msgstr "Weight on arrival"
 msgid "Cân nặng"
 msgstr "Weight"
 
-#: src/features/tasks/components/TagScanner.tsx:131
+#: src/features/tasks/components/TagScanner.tsx:130
 msgid "Cần quyền camera để quét thẻ tai."
 msgstr "The camera is needed to scan ear tags."
 
@@ -416,7 +416,7 @@ msgstr "Waiting to send"
 msgid "Chờ mạng"
 msgstr "Waiting for signal"
 
-#: src/features/tasks/components/TagScanner.tsx:134
+#: src/components/ui/CameraPermission.tsx:53
 msgid "Cho phép dùng camera"
 msgstr "Allow the camera"
 
@@ -806,7 +806,7 @@ msgstr "Month {monthNum} points"
 msgid "Độ tin cậy {shown} phần trăm"
 msgstr "Confidence {shown} percent"
 
-#: src/features/tasks/components/TagScanner.tsx:235
+#: src/features/tasks/components/TagScanner.tsx:232
 msgid "Đọc mã QR hoặc mã vạch in trên thẻ"
 msgstr "Reads the QR code or barcode printed on the tag"
 
@@ -834,7 +834,7 @@ msgstr "Change tag"
 msgid "Đóng"
 msgstr "Close"
 
-#: src/features/tasks/components/TagScanner.tsx:180
+#: src/features/tasks/components/TagScanner.tsx:175
 msgid "Đóng camera"
 msgstr "Close the camera"
 
@@ -842,7 +842,7 @@ msgstr "Close the camera"
 msgid "Đóng trợ lý"
 msgstr "Close assistant"
 
-#: src/features/tasks/components/TagScanner.tsx:229
+#: src/features/tasks/components/TagScanner.tsx:226
 msgid "Đưa mã trên thẻ tai vào khung"
 msgstr "Put the code on the ear tag inside the frame"
 
@@ -854,8 +854,8 @@ msgstr "Fit the vial label in the frame"
 msgid "Đực"
 msgstr "Male"
 
-#: src/features/tasks/components/TagScanner.tsx:302
-#: src/features/tasks/components/TagScanner.tsx:324
+#: src/features/tasks/components/TagScanner.tsx:299
+#: src/features/tasks/components/TagScanner.tsx:321
 msgid "Dùng mã {code}"
 msgstr "Use {code}"
 
@@ -929,7 +929,7 @@ msgstr "Keep"
 msgid "Giữ lại"
 msgstr "Kept back"
 
-#: src/features/tasks/components/TagScanner.tsx:248
+#: src/features/tasks/components/TagScanner.tsx:245
 msgid "Gõ số thẻ tai"
 msgstr "Type the ear tag number"
 
@@ -1071,7 +1071,7 @@ msgid "Không có quyền"
 msgstr "Access denied"
 
 #. placeholder {0}: typed.trim()
-#: src/features/tasks/components/TagScanner.tsx:347
+#: src/features/tasks/components/TagScanner.tsx:344
 msgid "Không có thẻ nào khớp {0}"
 msgstr "No tag matches {0}"
 
@@ -1273,7 +1273,7 @@ msgstr "Ambiguous cattle code"
 msgid "Mã bò khớp nhiều bản ghi khác nhau. Nhập chính xác mã bò rồi sửa câu hỏi."
 msgstr "The cattle code matches multiple records. Enter the exact cattle code and edit your question."
 
-#: src/features/tasks/components/TagScanner.tsx:348
+#: src/features/tasks/components/TagScanner.tsx:345
 msgid "Mã thẻ chỉ gồm chữ, số và dấu -"
 msgstr "A tag code has only letters, digits and -"
 
@@ -1289,11 +1289,11 @@ msgstr "Server error"
 msgid "Máy chủ gặp lỗi khi xử lý yêu cầu. Thử lại sau ít phút."
 msgstr "The server ran into an error while processing your request. Try again in a few minutes."
 
-#: src/features/tasks/components/TagScanner.tsx:302
+#: src/features/tasks/components/TagScanner.tsx:299
 msgid "Mở bò {code}"
 msgstr "Open cow {code}"
 
-#: src/features/tasks/components/TagScanner.tsx:134
+#: src/components/ui/CameraPermission.tsx:53
 msgid "Mở Cài đặt"
 msgstr "Open Settings"
 
@@ -1382,7 +1382,7 @@ msgstr "Enter a reason"
 msgid "Nhập lý do cho chủ trại"
 msgstr "Enter the reason for the owner"
 
-#: src/features/tasks/components/TagScanner.tsx:243
+#: src/features/tasks/components/TagScanner.tsx:240
 msgid "Nhập mã thẻ"
 msgstr "Enter tag code"
 
@@ -1390,7 +1390,7 @@ msgstr "Enter tag code"
 msgid "Nhập số lô"
 msgstr "Enter batch number"
 
-#: src/features/tasks/components/TagScanner.tsx:243
+#: src/features/tasks/components/TagScanner.tsx:240
 msgid "Nhập số thẻ"
 msgstr "Enter tag number"
 
@@ -1467,7 +1467,7 @@ msgstr "Back"
 msgid "Quét số trên thẻ"
 msgstr "Scan the number on the tag"
 
-#: src/features/tasks/components/TagScanner.tsx:154
+#: src/features/tasks/components/TagScanner.tsx:149
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:305
 #: src/features/tasks/screens/CheckRunScreen.tsx:241
 #: src/features/tasks/screens/IntakeRunScreen.tsx:412
@@ -1478,7 +1478,7 @@ msgstr "Scan an ear tag"
 msgid "Quét thẻ trên tai"
 msgstr "Scan the tag on the ear"
 
-#: src/features/tasks/components/TagScanner.tsx:130
+#: src/features/tasks/components/TagScanner.tsx:129
 msgid "Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc gõ mã thẻ tai bên dưới."
 msgstr "Camera access is off. Open Settings to allow it, or type the ear tag below."
 
@@ -1598,7 +1598,7 @@ msgstr "Bathing"
 msgid "Tất cả"
 msgstr "All"
 
-#: src/features/tasks/components/TagScanner.tsx:159
+#: src/features/tasks/components/TagScanner.tsx:154
 msgid "Tắt đèn pin"
 msgstr "Turn off flashlight"
 
@@ -1635,7 +1635,7 @@ msgstr "Raised nodules seen on the skin. Have a vet look at the cow."
 msgid "Thẻ {code} không có trong việc này."
 msgstr "Tag {code} is not on this work."
 
-#: src/features/tasks/components/TagScanner.tsx:228
+#: src/features/tasks/components/TagScanner.tsx:225
 msgid "Thẻ {miss} không có trong phiếu này"
 msgstr "Tag {miss} is not in this intake"
 

@@ -2,9 +2,9 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { StatusBar } from 'expo-status-bar';
 import { X, Zap, ZapOff } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PrimaryButton } from '@/components/ui';
+import { CameraPermission } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { compressEvidencePhoto } from '@/utils/compressPhoto';
@@ -100,19 +100,15 @@ export function EvidenceCamera({
             style={{ position: 'absolute', inset: 0 }}
           />
         ) : (
-          <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: u(28), gap: u(16) }}>
-            <Text maxFontSizeMultiplier={MAX_SCALE} style={[text(17), { textAlign: 'center' }]}>
-              {canOpenSettings
+          <CameraPermission
+            message={
+              canOpenSettings
                 ? 'Quyền camera đang tắt. Mở Cài đặt để cho phép chụp ảnh bằng chứng.'
-                : 'Cần quyền camera để chụp bằng chứng tại chỗ.'}
-            </Text>
-            <PrimaryButton
-              label={canOpenSettings ? 'Mở Cài đặt' : 'Cho phép dùng camera'}
-              onPress={() =>
-                canOpenSettings ? void Linking.openSettings() : void requestPermission()
-              }
-            />
-          </View>
+                : 'Cần quyền camera để chụp bằng chứng tại chỗ.'
+            }
+            canOpenSettings={canOpenSettings}
+            onAllow={() => void requestPermission()}
+          />
         )}
 
         {flashing ? (
@@ -187,20 +183,22 @@ export function EvidenceCamera({
           </Pressable>
         </View>
 
-        {/* Guide frame: keep the subject inside. */}
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            left: u(28),
-            right: u(28),
-            top: '24%',
-            bottom: '30%',
-            borderRadius: u(18),
-            borderWidth: 2,
-            borderColor: 'rgba(255,255,255,0.85)',
-          }}
-        />
+        {/* Guide frame: keep the subject inside (only over a running camera). */}
+        {open && permission?.granted && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: u(28),
+              right: u(28),
+              top: '24%',
+              bottom: '30%',
+              borderRadius: u(18),
+              borderWidth: 2,
+              borderColor: 'rgba(255,255,255,0.85)',
+            }}
+          />
+        )}
 
         <View
           style={{
