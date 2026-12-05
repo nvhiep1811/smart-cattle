@@ -224,6 +224,8 @@ export interface PushTokenTracker {
   endInitialFetch: () => void;
   markInitialToken: (token: DevicePushTokenPayload) => void;
   shouldHandleListenerToken: (token: DevicePushTokenPayload) => boolean;
+  /** Call when handling a listener token failed, so the next event for the same token is handled again. */
+  releaseListenerToken: (token: DevicePushTokenPayload) => void;
 }
 
 /** Normalizes a native DevicePushToken payload into a stable comparison key without holding raw token types. */
@@ -260,6 +262,9 @@ export function createPushTokenTracker(): PushTokenTracker {
       if (initialInFlight || key === lastKey) return false;
       lastKey = key;
       return true;
+    },
+    releaseListenerToken: (token: DevicePushTokenPayload) => {
+      if (lastKey === serializeDevicePushToken(token)) lastKey = null;
     },
   };
 }

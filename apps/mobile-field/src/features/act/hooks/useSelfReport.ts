@@ -47,6 +47,8 @@ export interface OtherWorkDraftPhoto {
 
 export interface OtherWorkCheckpoint {
   taskId: string | null;
+  /** Reused on retry: the server may have created the task although its response never arrived. */
+  createKey?: string;
   uploadedByUri: Map<string, string>;
 }
 
@@ -90,7 +92,7 @@ export function useSubmitOtherWork() {
             items: [],
             cattleIds: cattleIds?.length ? cattleIds : undefined,
           },
-          Crypto.randomUUID(),
+          (checkpoint.createKey ??= Crypto.randomUUID()),
         );
         taskId = spec.workTaskId;
         checkpoint.taskId = taskId;

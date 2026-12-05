@@ -82,7 +82,7 @@ compose() {
     esac
     # Shell variables have precedence over --env-file in Compose. The image set must come from the bundle.
     timeout --kill-after=15 "$((DEPLOY_TIMEOUT_SECONDS + 60))" \
-        env -u CORE_RELEASE_IMAGE -u VISION_RELEASE_IMAGE -u GATEWAY_RELEASE_IMAGE -u GATEWAY_IMAGE_TAG -u MCP_TLS_KEY_STORE_PASSWORD \
+        env -u CORE_RELEASE_IMAGE -u VISION_RELEASE_IMAGE -u GATEWAY_RELEASE_IMAGE -u GATEWAY_IMAGE_TAG -u MCP_TLS_KEY_STORE_PASSWORD -u APP_MCP_ACCESS_ALLOWED_FARMS \
         docker compose \
         --project-directory "$bundle/infrastructure/docker" \
         --env-file "$ENV_PROD" --env-file "$bundle/release.env" \
