@@ -50,7 +50,7 @@ Phản mục tiêu (làm đúng kỹ thuật mà vẫn là thất bại):
 | Cách | Mô tả | Đánh đổi | Chọn |
 |---|---|---|---|
 | A. Chủ trại tự tạo tài khoản nhân viên rồi giao cho mình | Không sửa code | Bị tính điểm, chiếm suất, tự duyệt mình, báo cáo lẫn người | Không |
-| **B. "Tự nhập" trong khung Nhập bò trên web** | Chủ gõ bảng từng con, bò vào ngay | Không có ảnh da lúc nhập → giao "Cập nhật thông số" sau | **Chọn** (chủ dự án đồng ý) |
+| **B. "Tự nhập" trên web (modal từ thẻ chuồng)** | Chủ gõ bảng từng con, bò vào ngay | Không có ảnh da lúc nhập → giao "Cập nhật thông số" sau | **Chọn** (chủ dự án đồng ý) |
 | C. Cho chủ trại đăng nhập app hiện trường để làm việc giao cho mình | Có camera, quét AI | Sửa đăng nhập app, quyền nhận việc, điểm, tự duyệt; app vốn chỉ cho nhân viên | Không |
 
 Nhận nhiều chuyến:
@@ -71,73 +71,67 @@ Nhập nhiều dòng:
 
 ### 5.0 Ai thấy gì, làm gì (đọc mục này trước)
 
-Có **ba phía**, không trộn lẫn:
+**Hai lối, hai việc, không trùng nhau:**
 
-| | **Chủ trại · Giao cho nhân viên** | **Chủ trại · Tự nhập** | **Nhân viên (app hiện trường)** |
+| Lối vào | Để làm gì | Màn |
+|---|---|---|
+| **Việc hôm nay → Giao việc → loại "Nhập bò"** (đã có) | **Giao** cho nhân viên nhập | Khung giao việc hiện có (`NewTaskSheet`), không thêm lựa chọn Tự nhập |
+| **Nút Nhập bò trên thẻ chuồng** (mới) | Chủ trại **tự nhập** theo giấy bên bán | Modal Tự nhập mới, không có người làm/giờ/duyệt |
+
+Ba phía:
+
+| | **Chủ trại · Giao** (Việc hôm nay) | **Chủ trại · Tự nhập** (thẻ chuồng) | **Nhân viên** (app hiện trường) |
 |---|---|---|---|
-| Ai ghi từng con | Nhân viên, tại chuồng | Chủ trại, nhìn giấy bên bán | Chính họ (chỉ khi được giao) |
-| Chủ trại điền gì | Giống, phương pháp, tuổi, giới tính, số con, giá mỗi con, nguồn, chuồng, **thẻ từng con**, người làm, giờ | Như cột bên trái **trừ người làm/giờ**, cộng **bảng từng con**: thẻ, cân, nhiệt, tình trạng | — |
+| Ai ghi từng con | Nhân viên, tại chuồng | Chủ trại, nhìn giấy bên bán | Chính họ (khi được giao) |
+| Chủ trại điền gì | Như hôm nay: giống, phương pháp, tuổi, giới tính, số con, giá, nguồn, chuồng, thẻ, người làm, giờ | Giống, phương pháp, tuổi, giới tính, giá, nguồn, chuồng, cộng **bảng từng con**: thẻ, cân, nhiệt, tình trạng | — |
 | Ảnh | Nhân viên chụp da AI + ảnh giấy trên app (như hôm nay) | **Không có ảnh bò.** Chỉ gắn file giấy qua biểu tượng file | Như hôm nay |
-| Duyệt | Chủ trại duyệt Đạt / Không đạt (mỗi chuyến, từ đợt 1c) | **Không có bước duyệt** | Nộp cho chủ trại |
+| Duyệt | Chủ trại duyệt Đạt / Không đạt trong Duyệt việc | **Không có bước duyệt** | Nộp cho chủ trại |
 | Bò vào đàn lúc nào | Khi chủ trại bấm Đạt | Khi chủ trại bấm Lưu | — |
-| Sau đó | — | Hỏi "Giao cập nhật thông số cho cả lô" (quét da) | Nhận việc "Cập nhật thông số" như mọi khi |
+| Sau đó | — | Hỏi "Giao cập nhật thông số cho cả lô" (mở khung giao việc có sẵn) | Nhận việc "Cập nhật thông số" như mọi khi |
 
 **Đợt nào đổi gì:**
 
-| Đợt | Chủ trại · Giao | Chủ trại · Tự nhập | Nhân viên |
+| Đợt | Chủ trại · Giao (Việc hôm nay) | Chủ trại · Tự nhập (thẻ chuồng) | Nhân viên |
 |---|---|---|---|
-| **1a** | Nút trên thẻ chuồng; thiếu chỗ + tạo chuồng mới; thẻ chọn theo từng con | (chưa có) | **Không đổi gì.** Dòng nào chủ trại chọn "thẻ mang sẵn, chưa biết số" thì app vẫn bắt đọc thẻ như hôm nay |
-| **1b** | Thêm lựa chọn Giao / Tự nhập ở đầu khung; biểu tượng file | **Có**: bảng từng con (gõ, dán, CSV), Lưu, hỏi giao cập nhật thông số | **Không đổi gì** (chỉ nhận thêm việc "Cập nhật thông số" vốn đã có) |
-| **1c** | Duyệt **theo chuyến**; thẻ chuồng hiện chỗ đang giữ; lịch sử chuyến + Kết thúc phiếu | **Lưu theo chuyến**, dòng chưa về để xám | **Đổi**: nộp được khi mới ghi xong các con của chuyến vừa về, không cần đủ cả phiếu; phiếu vẫn mở cho chuyến sau |
+| **1a** | Thiếu chỗ + tạo chuồng mới; thẻ chọn theo từng con | Nút trên thẻ chuồng + modal Tự nhập: thông tin chung, bảng từng con (gõ tay), thiếu chỗ, Lưu | **Không đổi gì.** Dòng "thẻ mang sẵn, chưa biết số" thì app vẫn bắt đọc thẻ như hôm nay |
+| **1b** | Biểu tượng file (giấy mua) | Dán từ bảng tính, CSV + file mẫu; biểu tượng file; hỏi giao cập nhật thông số | **Không đổi gì** |
+| **1c** | Duyệt **theo chuyến**; thẻ chuồng hiện chỗ đang giữ; lịch sử chuyến + Kết thúc phiếu | **Lưu theo chuyến**, dòng chưa về để xám | **Đổi**: nộp được khi xong các con của chuyến vừa về; phiếu vẫn mở cho chuyến sau |
 | **1d** | Trang con bò: "Ghi thông số" (không ảnh) | như cột trái | **Không đổi gì** |
 
-Màn chủ trại lúc **Giao** (đợt 1a–1b):
+Khung **Giao** ở Việc hôm nay: giữ nguyên bố cục hiện có, chỉ thêm khối thiếu chỗ dưới hàng Chuồng (5.3) và "Đổi từng con ›" ở hàng Thẻ tai (5.4).
+
+Modal **Tự nhập** mở từ thẻ chuồng:
 
 ```
 ┌ Nhập bò · Chuồng A ───────────────────────── [📎] [✕] ┐
-│ (•) Giao cho nhân viên   ( ) Tự nhập                    │
 │ Giống [Brahman lai ▾]   Phương pháp [Vỗ béo 90 ngày ▾]  │
-│ Tuổi [18] tháng  Giới tính [Đực ▾]  Số con [ 50 ]       │
+│ Tuổi [18] tháng  Giới tính [Đực ▾]                       │
 │ Giá mỗi con [10.800.000] đ   Nguồn [Nhập tên bên bán]    │
-│ Chuồng  A · còn 30 → thiếu 20  ○ C (20)  ○ Tạo chuồng mới│
-│ Thẻ tai  50 thẻ · kho VN-0101 → VN-0150   [Đổi từng con ›]│
-│ Người làm [Chọn người ▾]   Lúc [06/12 08:00]             │
-│                                   [ Giao việc nhập bò ] │
-└─────────────────────────────────────────────────────────┘
-```
-
-Màn chủ trại lúc **Tự nhập** (đợt 1b):
-
-```
-┌ Nhập bò · Chuồng A ───────────────────────── [📎] [✕] ┐
-│ ( ) Giao cho nhân viên   (•) Tự nhập  [⇩ File mẫu][⇧ CSV]│
-│ Giống · Phương pháp · Tuổi · Giới tính · Số con · Giá ·  │
-│ Nguồn · Chuồng (như trên, không có Người làm/Lúc)        │
+│ Chuồng  A · còn 30 · bảng 50 → thiếu 20                  │
+│         ○ C (20)   ○ Tạo chuồng mới [Chuồng E] [20]      │
+│                                   [⇩ File mẫu] [⇧ CSV]   │
 │ #  Thẻ tai        Cân (kg)  Nhiệt (°C)  Tình trạng       │
 │ 1  [VN-0101 ▾]    [ 412 ]   [  —  ]     [Khoẻ ▾]         │
 │ 2  [Nhập mã thẻ]  [ 398 ]   [  —  ]     [Khoẻ ▾]         │
-│ …                                                        │
+│ …  [+ Thêm dòng]                                         │
 │ Còn 0 chỗ cần sửa              [ Lưu · nhập 50 con ]     │
 └─────────────────────────────────────────────────────────┘
 ```
 
-Màn **nhân viên**: giữ nguyên màn nhập bò hiện có (`IntakeRunScreen`) ở 1a, 1b, 1d. Đợt 1c chỉ thêm: thanh "Chuyến 1 · 25/50", nút "Nộp chuyến này" khi các con của chuyến đã ghi xong, và các con chưa về để xám.
+Số con = số dòng của bảng (không có ô Số con riêng).
+
+Màn **nhân viên**: giữ nguyên màn nhập bò hiện có (`IntakeRunScreen`) ở 1a, 1b, 1d. Đợt 1c chỉ thêm: thanh "Chuyến 1 · 25/50", nút "Nộp chuyến này" khi các con của chuyến đã ghi xong, các con chưa về để xám.
 
 ### 5.1 Lối vào
 
-- **Nút "Nhập bò" trên dải xanh mỗi thẻ chuồng** (trang Chuồng, `BarnCard`): biểu tượng trắng trơn cạnh nút Thiết lập ⚙, `Tooltip` "Nhập bò vào {chuồng}". Chỉ hiện ở chuồng nhận được lô mới (mục 3). Bấm → **mở khung Nhập bò ngay trên trang Chuồng**, chuồng điền sẵn. *(chủ dự án chốt: mở tại chỗ)*
-- Lối cũ trong Việc hôm nay / Giao việc (loại "Nhập bò") giữ nguyên, cùng một khung.
+- **Nút "Nhập bò" trên dải xanh mỗi thẻ chuồng** (trang Chuồng, `BarnCard`): biểu tượng trắng trơn cạnh nút Thiết lập ⚙, `Tooltip` "Nhập bò vào {chuồng}". Chỉ hiện ở chuồng nhận được lô mới (mục 3). Bấm → **mở modal Tự nhập ngay trên trang Chuồng**, chuồng điền sẵn. *(chủ dự án chốt)*
+- **Giao cho nhân viên** chỉ đi qua Việc hôm nay → Giao việc → "Nhập bò" như hôm nay. Modal Tự nhập không có lối giao, khung Giao không có lối tự nhập.
 
-### 5.2 Khung Nhập bò
+### 5.2 Modal Tự nhập
 
-Dải xanh đầu khung: tiêu đề "Nhập bò · {chuồng}", **biểu tượng file** (mục 5.6), nút đóng.
+Dải xanh: "Nhập bò · {chuồng}", **biểu tượng file** (5.6), nút đóng.
 
-Đầu thân khung: lựa chọn **Giao cho nhân viên / Tự nhập**.
-
-Các ô chung cho cả hai chế độ (giữ như hôm nay): Giống, Phương pháp, Tuổi (tháng), Giới tính, Số con, Giá mỗi con, Nguồn (tên bên bán), Chuồng.
-
-- **Giao cho nhân viên**: như hôm nay (người làm, giờ…), cộng thẻ theo từng con (5.4) và xử lý thiếu chỗ (5.3).
-- **Tự nhập**: thay phần người làm bằng **bảng nhập** (5.5). Không có người làm, không có bước duyệt.
+Thông tin chung (cùng ý nghĩa với khung Giao): Giống, Phương pháp, Tuổi (tháng), Giới tính, Giá mỗi con, Nguồn (tên bên bán), Chuồng. Phần dưới là **bảng từng con** (5.5). Không có người làm, giờ, bước duyệt.
 
 ### 5.3 Thiếu chỗ
 
@@ -222,8 +216,8 @@ Chưa đo: nhiệt 25 · quét da 25
 
 | Đợt | Gồm | Ghi chú |
 |---|---|---|
-| **1a** | 5.1 nút trên thẻ chuồng · 5.3 thiếu chỗ + tạo chuồng mới · 5.4 thẻ theo từng con | Dùng cho cả Giao lẫn Tự nhập |
-| **1b** | 5.2 Giao/Tự nhập · 5.5 bảng Tự nhập (gõ, dán, CSV) · 5.6 biểu tượng file · giao Cập nhật thông số | Endpoint mới tạo bò trực tiếp, dùng lại `IntakeAcceptance` |
+| **1a** | 5.1 nút trên thẻ chuồng · 5.2 modal Tự nhập (gõ tay) · 5.3 thiếu chỗ + tạo chuồng mới (cả khung Giao) · 5.4 thẻ theo từng con (cả khung Giao) | Endpoint mới tạo bò trực tiếp, dùng lại `IntakeAcceptance` |
+| **1b** | 5.5 dán từ bảng tính + CSV + file mẫu · 5.6 biểu tượng file (Tự nhập và Giao) · hỏi giao Cập nhật thông số | Không đổi app nhân viên |
 | **1c** | 5.7 nhiều chuyến (web + app nhân viên + migration chuyến) | Đổi luật nộp/duyệt việc nhập |
 | **1d** | 5.8 chủ trại ghi thông số | Nối vào đường ghi số đang có của Cập nhật thông số |
 
@@ -232,6 +226,7 @@ Mỗi đợt: test backend tích hợp, `typecheck`/`lint`/`test` web (và app �
 ## 7. Đã quyết
 
 - Hướng B (Tự nhập trên web). Chủ trại nhìn giấy rồi gõ; hệ thống không đọc giấy.
+- Hai lối tách hẳn: Giao chỉ ở Việc hôm nay; Tự nhập chỉ ở nút trên thẻ chuồng.
 - Chặn cứng khi thiếu chỗ; gỡ bằng chuồng trống, chuồng mới trong khung, hoặc giảm số con.
 - Nút trên thẻ chuồng mở khung tại chỗ.
 - Dán từ bảng tính + CSV, không `.xlsx`.
