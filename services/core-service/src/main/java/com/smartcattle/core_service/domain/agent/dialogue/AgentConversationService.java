@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
+import com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException;
+import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.agent.planning.AgentReadAnswerComposer;
 
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceService;
@@ -175,7 +177,14 @@ public class AgentConversationService {
         var admission = usage.admit(new AiRequest(farmId, userId, AiOperationKind.AGENT_MESSAGE,
                 conversationId, requestKey, AiRequestFingerprint.agent(AiOperationKind.AGENT_MESSAGE, conversationId, prompt)));
         if (admission instanceof Replay replay) return persistence.replay(farmId, userId, conversationId, replay.result());
-        AiAdmissionHandle handle = AgentUsageFailures.accepted(admission);
+        AiAdmissionHandle handle;
+        try {
+            handle = AgentUsageFailures.accepted(admission);
+        } catch (AppException settled) {
+            // A replay of a settled not-found only stores the code; give it the same guidance as the first answer.
+            if (settled.getErrorCode() != ErrorCode.RESOURCE_NOT_FOUND) throw settled;
+            throw new AppException(ErrorCode.RESOURCE_NOT_FOUND, text(negotiated, "agent.reply.not-found"));
+        }
         AiFailureEvidence evidence = AiFailureEvidence.NO_DISPATCH;
         boolean plannerFinished = false;
         try {
@@ -233,7 +242,14 @@ public class AgentConversationService {
         return switch (intent.kind()) {
             case READ -> {
                 readAuthorization.authorizeAgentRead(farmId, userId, intent.toolName());
-                BusinessReadOperations.Result executed = executeRead(farmId, userId, intent);
+                BusinessReadOperations.Result executed;
+                try {
+                    executed = executeRead(farmId, userId, intent);
+                } catch (CattleNotFoundException | OperationsNotFoundException missing) {
+                    // Still a 404 with nothing stored or metered, which is the same for a missing and a foreign-farm
+                    // id; only the message tells the user what to check.
+                    throw new AppException(ErrorCode.RESOURCE_NOT_FOUND, text(locale, "agent.reply.not-found"));
+                }
                 BusinessReadOperations.Result result = presentation.minimize(executed, owner);
                 String formatted = readPresentation.format(result, locale);
                 String suggestedTool = includeActionSuggestion ? readPresentation.suggestTool(result.toolName(), owner) : null;
