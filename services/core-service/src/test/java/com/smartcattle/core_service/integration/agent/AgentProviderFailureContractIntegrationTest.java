@@ -127,12 +127,14 @@ class AgentProviderFailureContractIntegrationTest extends DelegatedProposalTestD
         JsonNode terminalFirst = postAgentJson(actor, "/agent/conversations/{id}/messages", conversation,
                 terminalKey, "vi", "Xem đàn bò", 503, null, true);
         assertThat(terminalFirst.path("code").asString()).isEqualTo("SERVICE_UNAVAILABLE");
+        assertThat(terminalFirst.at("/data/retryKeyPolicy").isMissingNode()).isTrue();
         assertThat(terminalFirst.path("message").asString())
                 .isEqualTo("Dịch vụ tạm thời gián đoạn. Vui lòng thử lại sau.");
 
         JsonNode terminalReplay = postAgentJson(actor, "/agent/conversations/{id}/messages", conversation,
                 terminalKey, "en", "Xem đàn bò", 503, null, true);
         assertThat(terminalReplay.path("code").asString()).isEqualTo("SERVICE_UNAVAILABLE");
+        assertThat(terminalReplay.at("/data/retryKeyPolicy").asString()).isEqualTo("NEW_KEY");
         assertThat(terminalReplay.path("message").asString())
                 .isEqualTo("Service temporarily unavailable. Please try again later.");
         assertThat(counter("used")).isZero();
@@ -145,6 +147,7 @@ class AgentProviderFailureContractIntegrationTest extends DelegatedProposalTestD
         JsonNode uncertainFirst = postAgentJson(actor, "/agent/conversations/{id}/messages", conversation,
                 uncertainKey, "en", "Xem đàn bò", 503, null, true);
         assertThat(uncertainFirst.path("code").asString()).isEqualTo("SERVICE_UNAVAILABLE");
+        assertThat(uncertainFirst.at("/data/retryKeyPolicy").isMissingNode()).isTrue();
 
         JsonNode uncertainReplay = postAgentJson(actor, "/agent/conversations/{id}/messages", conversation,
                 uncertainKey, "en", "Xem đàn bò", 409, null, false);

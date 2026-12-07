@@ -94,13 +94,13 @@ public class AgentDraftSourcePolicy {
     private static final Pattern UUID_TEXT = Pattern.compile("(?i)[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}");
     private static final Pattern TIME_TEXT = Pattern.compile("(?<![0-9])[0-9]{2}:[0-9]{2}(?![0-9])");
     private static final Pattern NUMBER_TEXT = Pattern.compile("(?<![A-Za-z0-9])\\d+(?:[.,]\\d+)?(?![A-Za-z0-9])");
-    private static final Pattern WEIGHT_KG = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}.,+\\-−])([+-]?[0-9]+(?:[.,][0-9]+)?)\\s*kg(?![\\p{L}\\p{N}])");
+    private static final Pattern WEIGHT_KG = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}.,+\\-−])([+-]?[0-9]+(?:[.,][0-9]+)?)\\s*(?:kg|ký|kí)(?![\\p{L}\\p{N}])");
     private static final Pattern DURATION_TEXT = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}.,])([0-9]{1,4})\\s*[-‑]?\\s*(?:phút|minutes?|mins?)(?![\\p{L}\\p{N}])");
     private static final Pattern FEED_AMOUNT = Pattern.compile("(?<![\\p{L}\\p{N}.,+\\-−])([+\\-−]?\\d+(?:[.,]\\d+)?)(?![\\d.,])");
     private static final Pattern FEEDING_INTENT = Pattern.compile("cho ăn|\\bfeed(?:ing)?\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern ONCE_INTENT = Pattern.compile(
-            "một lần|1 lần|\\bonce\\b|\\bone\\h+(?:\\d{1,4}\\h*[-‑]\\h*minute\\h+)?feeding\\b",
+            "một lần|1 lần|một bữa|1 bữa|một lượt|1 lượt|\\bonce\\b|\\bone\\h+(?:\\d{1,4}\\h*[-‑]\\h*minute\\h+)?feeding\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern DAILY_INTENT = Pattern.compile("hằng ngày|hàng ngày|mỗi ngày|\\bdaily\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -126,10 +126,12 @@ public class AgentDraftSourcePolicy {
         if (context.isActionCancelled()) throw unsupported();
         String evidence = context.combinedEvidenceText();
         if (evidence.isBlank() || evidence.length() > 8000) throw invalid();
-        if (CLINICAL.matcher(evidence).find() || CLINICAL.matcher(choice.taskContent()).find()
+        // The model often copies an unaccented task name; read it the way the user's own text is read.
+        String modelTask = AgentInputNormalizer.normalize(choice.taskContent());
+        if (CLINICAL.matcher(evidence).find() || CLINICAL.matcher(modelTask).find()
                 || BARN_WIDE.matcher(evidence).find()
-                || OTHER_MUTATION.matcher(evidence).find() || OTHER_MUTATION.matcher(choice.taskContent()).find()
-                || !ROUTINE.matcher(choice.taskContent()).find()) throw unsupported();
+                || OTHER_MUTATION.matcher(evidence).find() || OTHER_MUTATION.matcher(modelTask).find()
+                || !ROUTINE.matcher(modelTask).find()) throw unsupported();
         String taskContent = resolveRoutineTask(context);
         if (!context.cattleCandidates().isEmpty()) {
             CattleResolution focus = context.resolveCattleFocus();
@@ -191,24 +193,29 @@ public class AgentDraftSourcePolicy {
         String assigned = typedText(candidate, "assignedMembershipId", 36, true);
         String startText = typedText(candidate, "scheduledAt", 40, true);
         String dueText = typedText(candidate, "dueAt", 40, true);
-        String busyText = typedText(candidate, "busyUntil", 40, true);
+        String busyText = typedText(candidate, "busyUntil", 40, false);
         String priorityText = typedText(candidate, "priority", 16, true);
-        if (!evidence.toLowerCase(Locale.ROOT).contains(title.toLowerCase(Locale.ROOT))
-                || description != null && !evidence.toLowerCase(Locale.ROOT)
-                        .contains(description.toLowerCase(Locale.ROOT))) throw invalid();
+        // Accent-insensitive: the model restores accents that a fast typist left out of the title.
+        if (!fold(evidence).contains(fold(title))
+                || description != null && !fold(evidence).contains(fold(description))) throw invalid();
         if (!context.owner()) throw new AppException(ErrorCode.FORBIDDEN, "Owner role required");
         try {
             if (!context.supportsEntityUuid(assigned)) throw invalid();
             LocalDateTime start = LocalDateTime.parse(startText);
             LocalDateTime due = LocalDateTime.parse(dueText);
-            LocalDateTime busy = LocalDateTime.parse(busyText);
-            if (!busy.isAfter(start) || Duration.between(start, busy).compareTo(Duration.ofDays(1)) > 0) throw invalid();
             if (!start.isAfter(context.anchorNow()) || due.isBefore(start)
                     || Priority.valueOf(priorityText) != resolveSourcePriority(context)) throw invalid();
-            ResolvedTimeline timeline = context.resolveTemporalTimeline();
+            ResolvedTimeline timeline = context.resolveWorkTemporalTimeline();
             if (timeline.ambiguousOrContradictory()) throw invalid();
             List<LocalDateTime> dates = timeline.resolvedDateTimes();
             Set<LocalDateTime> uniqueDates = new java.util.LinkedHashSet<>(dates);
+            if (uniqueDates.size() <= 2 && uniqueDates.contains(start) && uniqueDates.contains(due)
+                    && uniqueDates.stream().noneMatch(timeline::isGroundedFinish)) {
+                throw missing(MissingField.BUSY_UNTIL);
+            }
+            if (busyText == null) throw invalid();
+            LocalDateTime busy = LocalDateTime.parse(busyText);
+            if (!busy.isAfter(start) || Duration.between(start, busy).compareTo(Duration.ofDays(1)) > 0) throw invalid();
             int expectedCount = busy.equals(due) ? 2 : 3;
             if ((!context.isMultiTurn() && dates.size() > 3) || uniqueDates.size() != expectedCount || !uniqueDates.contains(start)
                     || !uniqueDates.contains(due) || !uniqueDates.contains(busy) || !timeline.isGroundedFinish(busy)) {
@@ -220,10 +227,15 @@ public class AgentDraftSourcePolicy {
         }
     }
 
+    private static String fold(String value) {
+        return java.text.Normalizer.normalize(value.toLowerCase(Locale.ROOT).replace('đ', 'd'), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "");
+    }
+
     private ValidatedTypedDraft validateCattleActual(String text, AgentActionDraftChoice.ProposeTyped choice, AgentDraftContext context) {
         boolean movement = "cattle_movement.create".equals(choice.toolName());
-        Pattern intent = Pattern.compile(movement ? "chuyển (?:chuồng|bò)|điều chuyển|\\b(?:move|transfer)\\b"
-                : "ghi (?:nhận )?cân|cân nặng|\\b(?:record weight|weigh(?:ed|ing)?)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        Pattern intent = Pattern.compile(movement ? "(?:chuyển|dời) (?:chuồng|bò|con)|(?:chuyển|dời|đưa)\\s+(?:con\\s+|bò\\s+)?[A-Za-z]{1,6}-\\d+|(?:chuyển|dời|đưa)\\s+(?:\\S+\\s+){0,3}(?:sang|qua)\\s+chuồng|điều chuyển|\\b(?:move|transfer)\\b"
+                : "ghi (?:nhận )?cân|cân nặng|\\bcân\\s+(?:con|bò|BO-)|[A-Za-z]{1,6}-\\d+\\s+cân\\b|\\b(?:record weight|weigh(?:ed|ing)?)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         if (!intent.matcher(text).find() || CLINICAL.matcher(text).find()
                 || UNSAFE_WORK_ACTION.matcher(text).find()
                 || Pattern.compile("bán|xuất bán|\\b(?:sell|sale|feeding|vaccination)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(text).find()) throw unsupported();
@@ -351,7 +363,9 @@ public class AgentDraftSourcePolicy {
                     .compareTo(quantity) != 0) throw invalid();
             return;
         }
-        Pattern unit = Pattern.compile("(?iu)\\h*" + Pattern.quote(feeding.unit()) + "(?![\\p{L}\\p{N}_/])");
+        // "ký" and "kí" are the everyday Vietnamese words for kilograms.
+        String unitText = "kg".equalsIgnoreCase(feeding.unit()) ? "(?:kg|ký|kí)" : Pattern.quote(feeding.unit());
+        Pattern unit = Pattern.compile("(?iu)\\h*" + unitText + "(?![\\p{L}\\p{N}_/])");
         BigDecimal resolved = null;
         for (TurnEntry turn : context.timelineTurns()) {
             String raw = turn.text();
@@ -423,8 +437,9 @@ public class AgentDraftSourcePolicy {
     }
 
     private boolean sourcePhrase(String source, String phrase) {
-        return Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])" + Pattern.quote(phrase)
-                + "(?![\\p{L}\\p{N}])").matcher(source).find();
+        // Accent-insensitive: a fast typist leaves the accents off a reason the model writes back with them.
+        return Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])" + Pattern.quote(fold(phrase))
+                + "(?![\\p{L}\\p{N}])").matcher(fold(source)).find();
     }
 
     private ValidatedTypedDraft validateSalePlan(String userText, AgentActionDraftChoice.ProposeTyped choice, AgentDraftContext context) {

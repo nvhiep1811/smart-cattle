@@ -316,7 +316,7 @@ export async function api<T>(
     if (res.status === 403 && (effectiveFarmId || errorCode === 'FARM_REAUTHENTICATION_REQUIRED')) {
       onFarmForbidden?.(effectiveFarmId ?? '', errorCode);
     }
-    throw new ApiError(res.status, errorCode, json?.message ?? `HTTP ${res.status}`);
+    throw new ApiError(res.status, errorCode, json?.message ?? `HTTP ${res.status}`, json?.data);
   }
   return (json?.data ?? null) as T;
 }

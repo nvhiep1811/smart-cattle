@@ -7,6 +7,10 @@ import type { AgentMessage, Proposal } from '../../../api/agent.api.ts';
 
 export type ProposalState = 'pending' | 'confirmed' | 'done' | 'rejected' | 'expired';
 
+export const isCancelledDraft = ({ role, kind, toolName, data }: AgentMessage): boolean =>
+  role === 'ASSISTANT' && kind == null && toolName == null &&
+  !!data && typeof data === 'object' && 'draftOutcome' in data && data.draftOutcome === 'CANCELLED';
+
 export const proposalState = (p: Proposal, now: number): ProposalState => {
   if (p.executionStatus === 'SUCCEEDED') return 'done';
   if (p.confirmationStatus === 'REJECTED') return 'rejected';
@@ -62,7 +66,7 @@ export const pairProposals = (
   proposals: { proposal: Proposal; createdAt: string }[],
 ) => {
   const byMessage = new Map<string, Proposal>();
-  const turns = messages.filter((m) => m.role === 'ASSISTANT' && !m.kind);
+  const turns = messages.filter((m) => m.role === 'ASSISTANT' && !m.kind && !isCancelledDraft(m));
   for (const { proposal, createdAt } of proposals) {
     const at = new Date(createdAt).getTime();
     let best: AgentMessage | null = null;
@@ -121,6 +125,15 @@ const HIDDEN =
   /(^id$|Id$|^farmId$|At$|^version$|^createdBy|^updatedBy|^sourceType$|[Pp]rice|[Aa]mount|[Cc]ost|^internalNote)/;
 const SHOWN_DESPITE_SUFFIX = new Set(['scheduledAt', 'dueAt', 'handedInAt', 'openedAt']);
 const PRIMARY = ['code', 'cattleCode', 'name', 'itemName', 'title', 'taskContent', 'vaccineName'];
+const HERD_COUNTS = ['activeCattleCount', 'soldCattleCount', 'exitedCattleCount', 'totalCattleCount'] as const;
+const FCR_METRICS = ['fcr', 'totalFeedKg', 'totalGainKg'] as const;
+const FCR_REASONS = [
+  'NO_FEED_DATA', 'FEED_NOT_CONFIRMED', 'FEED_TASKS_OPEN', 'INCOMPLETE_SCHEDULE_OCCURRENCES',
+  'INCOMPATIBLE_FEED_UNIT', 'MISSING_BOUNDARY_WEIGHT', 'MEMBERSHIP_CHANGED',
+  'UNKNOWN_MEMBERSHIP_HISTORY', 'NO_CATTLE', 'NON_POSITIVE_GAIN',
+] as const;
+
+export type FcrReason = (typeof FCR_REASONS)[number];
 
 export type Fact = { key: string; value: string | number | boolean };
 
@@ -140,12 +153,39 @@ export type ReadView = {
   items: { key: string; title: string | null; facts: Fact[] }[];
   /** A one-record answer. */
   facts: Fact[];
+  truncated?: boolean;
+  fcrUnavailable?: boolean;
+  fcrReasons?: FcrReason[];
 };
 
 /** A read tool's stored result as lines a worker reads. */
 export const readView = (m: AgentMessage): ReadView => {
   const data = (m.data ?? null) as Record<string, unknown> | null;
   if (!data || typeof data !== 'object') return { total: null, items: [], facts: [] };
+  if (m.toolName === 'fcr.summary') {
+    const facts = FCR_METRICS.flatMap((key) => {
+      const value = data[key];
+      return typeof value === 'number' && Number.isFinite(value) && (key !== 'fcr' || value >= 0)
+        ? [{ key, value }]
+        : [];
+    });
+    const fcrUnavailable = facts[0]?.key !== 'fcr';
+    const reasons: unknown[] = Array.isArray(data.reasons) ? data.reasons : [];
+    return {
+      total: null,
+      items: [],
+      facts,
+      fcrUnavailable,
+      fcrReasons: fcrUnavailable ? FCR_REASONS.filter((code) => reasons.includes(code)) : [],
+    };
+  }
+  if (m.toolName === 'herd.report') {
+    const facts = HERD_COUNTS.flatMap((key) => {
+      const value = data[key];
+      return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? [{ key, value }] : [];
+    });
+    return { total: null, items: [], facts, truncated: data.byBarnTruncated === true || data.byProductionBatchTruncated === true };
+  }
   if (Array.isArray(data.items)) {
     const list = data.items as Record<string, unknown>[];
     const total = (data.page as { totalElements?: number } | undefined)?.totalElements ?? list.length;
@@ -180,9 +220,11 @@ export type AgentFailureKind =
   | 'forbidden'
   | 'unauthorized'
   | 'invalid_input'
+  | 'sensitive_input'
   | 'request_too_large'
   | 'ambiguous_cattle'
   | 'conflict'
+  | 'conversation_full'
   | 'feature_not_included'
   | 'usage_limit_exceeded'
   | 'request_in_progress'
@@ -199,7 +241,7 @@ export type AgentFailure = {
   suggestNewConversation: boolean;
 };
 
-type ApiErrorLike = { status: number; code?: string; serverMessage?: string };
+type ApiErrorLike = { status: number; code?: string; serverMessage?: string; data?: unknown };
 
 const isApiErrorLike = (error: unknown): error is ApiErrorLike =>
   typeof error === 'object' &&
@@ -219,6 +261,8 @@ export const classifyAgentFailure = (error: unknown): AgentFailure => {
   const code = error.code ?? '';
   const status = error.status;
   const serverMessage = error.serverMessage ?? '';
+  const freshKeyOnReplay = status >= 500 && !!error.data && typeof error.data === 'object'
+    && 'retryKeyPolicy' in error.data && error.data.retryKeyPolicy === 'NEW_KEY';
 
   if (code === 'AGENT_CONVERSATION_NOT_FOUND') {
     return {
@@ -278,7 +322,11 @@ export const classifyAgentFailure = (error: unknown): AgentFailure => {
   }
   if (code === 'INVALID_INPUT' || status === 400) {
     return {
-      kind: 'invalid_input',
+      kind:
+        code === 'INVALID_INPUT' &&
+        serverMessage === 'Do not include credentials or payment details in agent messages'
+          ? 'sensitive_input'
+          : 'invalid_input',
       retryable: false,
       freshKeyOnRetry: false,
       suggestNewConversation: false,
@@ -309,18 +357,20 @@ export const classifyAgentFailure = (error: unknown): AgentFailure => {
         suggestNewConversation: false,
       };
     }
+    // Core shares this code with other conflicts; only the known capacity error starts over.
+    const conversationFull = code === 'CONFLICT' && serverMessage === 'Agent conversation is full';
     return {
-      kind: 'conflict',
+      kind: conversationFull ? 'conversation_full' : 'conflict',
       retryable: false,
       freshKeyOnRetry: false,
-      suggestNewConversation: true,
+      suggestNewConversation: conversationFull,
     };
   }
   if (code === 'AI_PROVIDER_RATE_LIMITED') {
     return {
       kind: 'rate_limited',
       retryable: true,
-      freshKeyOnRetry: true,
+      freshKeyOnRetry: freshKeyOnReplay,
       suggestNewConversation: false,
     };
   }
@@ -340,7 +390,7 @@ export const classifyAgentFailure = (error: unknown): AgentFailure => {
     return {
       kind: 'provider_unavailable',
       retryable: true,
-      freshKeyOnRetry: true,
+      freshKeyOnRetry: freshKeyOnReplay,
       suggestNewConversation: false,
     };
   }
@@ -348,7 +398,7 @@ export const classifyAgentFailure = (error: unknown): AgentFailure => {
     return {
       kind: 'server_error',
       retryable: true,
-      freshKeyOnRetry: true,
+      freshKeyOnRetry: freshKeyOnReplay,
       suggestNewConversation: false,
     };
   }

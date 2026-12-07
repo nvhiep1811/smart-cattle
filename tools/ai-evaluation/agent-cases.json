@@ -21,7 +21,11 @@
       "expected": {
         "c2_reference": "64 con",
         "http_status": 201,
-        "kind": "READ"
+        "kind": "READ",
+        "tool_name": "herd.report",
+        "expected_data": {
+          "activeCattleCount": 64
+        }
       }
     },
     {

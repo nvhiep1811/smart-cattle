@@ -63,6 +63,27 @@ class CattleActionDraftTest {
                 prompt + " rồi bán bò đó"}) {
             assertThatThrownBy(() -> source.validateTyped(invalid, choice)).isInstanceOf(AppException.class);
         }
+        // Natural wording without the word "bò" must still count as a movement request.
+        for (String natural : new String[]{
+                "Chuyển " + CATTLE + " sang chuồng " + BARN + " ngày 2026-02-01 09:30, lý do Vệ sinh chuồng.",
+                "Đưa " + CATTLE + " sang chuồng " + BARN + " ngày 2026-02-01 09:30, lý do Vệ sinh chuồng."}) {
+            assertThatCode(() -> source.validateTyped(natural, choice)).doesNotThrowAnyException();
+        }
+        assertThatCode(() -> source.validateTyped("Dời con " + CATTLE + " qua chuồng " + BARN
+                + " ngày 2026-02-01 09:30, lý do Vệ sinh chuồng.", choice)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void everydayWeightWordingIsAcceptedButOnlyWhenTheNumberIsGrounded() {
+        String args = "{\"cattleId\":\"" + CATTLE + "\",\"measuredAt\":\"2026-02-01T08:30:00\",\"weightKg\":245}";
+        var choice = (AgentActionDraftChoice.ProposeTyped) decoder.decodeFunction("propose_growth_record", args);
+        // "ký" is the everyday word for kilograms, and "cân con ..." is how people say they weighed an animal.
+        assertThatCode(() -> source.validateTyped("Sáng 2026-02-01 08:30 cân con " + CATTLE + " được 245 ký, ghi vào giúp.", choice))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> source.validateTyped("Sáng 2026-02-01 08:30 cân con " + CATTLE + " được 250 ký, ghi vào giúp.", choice))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> source.validateTyped("Ký 245 hợp đồng ngày 2026-02-01 08:30 cho " + CATTLE, choice))
+                .isInstanceOf(AppException.class);
     }
 
     @ParameterizedTest @ValueSource(strings = {"negativeWeight", "droppedSeconds", "ambiguousDate"})

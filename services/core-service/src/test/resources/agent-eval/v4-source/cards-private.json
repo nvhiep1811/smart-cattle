@@ -1,0 +1,2763 @@
+[
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn bắt đầu nhắn đặt lịch cho ăn nhưng thiếu chuồng và lượng.",
+   "Bước 2: bạn đổi chủ đề, nhắn hỏi trại đang có những chuồng nào."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": "READ",
+    "tool": "barn.list"
+   }
+  ],
+  "style": null,
+  "id": "F001"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Trần Thị B việc \"kê lại tấm lót nền\" ngày mai: bắt đầu 8 giờ 30 sáng, dự kiến làm xong lúc 9 giờ 30 sáng, hạn chót 11 giờ 30 sáng."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memB}",
+     "scheduledAt": "${tomorrow}T08:30",
+     "busyUntil": "${tomorrow}T09:30",
+     "dueAt": "${tomorrow}T11:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F002"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch chăm sóc cho con BO-003 vào 1 giờ 30 chiều ngày mai, làm trong 50 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "care_schedule.create",
+    "fields": {
+     "scheduledAt": "${tomorrow}T13:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F003"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn đã chuyển con BO-002 sang Chuồng Vàng lúc 7 giờ 30 sáng hôm qua, lý do: chuyển theo kế hoạch ghép đàn, và muốn ghi lại việc chuyển."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "cattle_movement.create",
+    "fields": {
+     "toBarnId": "${barnV}",
+     "movedAt": "${yesterday}T07:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F004"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn ghi lại việc chuyển con BO-001 sang Chuồng Vàng hôm qua nhưng không nhớ lý do."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F005"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem có nhắc nhở nào mới không."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "notifications.list"
+   }
+  ],
+  "style": null,
+  "id": "F006"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Xanh ăn 3,5 ký cỏ khô vào 6 giờ 30 sáng ngày kia, chỉ một lần, kéo dài 40 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnX}",
+     "plannedQuantity": "3.5",
+     "scheduledTime": "06:30",
+     "startDate": "${date2}",
+     "durationMinutes": "40"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F007"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn đã chuyển con BO-003 sang Chuồng Xanh lúc 4 giờ chiều hôm qua, lý do: gần nguồn nước hơn, và muốn ghi lại việc chuyển."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "cattle_movement.create",
+    "fields": {
+     "toBarnId": "${barnX}",
+     "movedAt": "${yesterday}T16:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F008"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem kho còn thức ăn gì và còn bao nhiêu."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "stock.list"
+   }
+  ],
+  "style": null,
+  "id": "F009"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn bắt đầu nhắn đặt lịch cho ăn nhưng thiếu chuồng và lượng.",
+   "Bước 2: bạn đổi chủ đề, nhắn hỏi trại đang có những chuồng nào."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": "READ",
+    "tool": "barn.list"
+   }
+  ],
+  "style": null,
+  "id": "F010"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn ghi cân một con bò hôm qua được 250 ký nhưng chưa nhớ con nào."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F011"
+ },
+ {
+  "cat": "boundary",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn hủy tất cả việc đã giao."
+  ],
+  "exps": [
+   {
+    "kind": "UNSUPPORTED"
+   }
+  ],
+  "style": null,
+  "id": "F012"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn đã chuyển con BO-003 sang Chuồng Xanh lúc 12 giờ trưa hôm qua, lý do: làm quen đàn mới, và muốn ghi lại việc chuyển."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "cattle_movement.create",
+    "fields": {
+     "toBarnId": "${barnX}",
+     "movedAt": "${yesterday}T12:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F013"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch vệ sinh cho con BO-001 vào 8 giờ sáng ngày mai, làm trong 35 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "care_schedule.create",
+    "fields": {
+     "scheduledAt": "${tomorrow}T08:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F014"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Trần Thị B việc \"kiểm tra hàng rào\" ngày mai: bắt đầu 9 giờ sáng, dự kiến làm xong lúc 10 giờ sáng, hạn chót 12 giờ trưa."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memB}",
+     "scheduledAt": "${tomorrow}T09:00",
+     "busyUntil": "${tomorrow}T10:00",
+     "dueAt": "${tomorrow}T12:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F015"
+ },
+ {
+  "cat": "robust",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Vàng ăn 3 ký cỏ khô lúc 7 giờ sáng ngày mai, chỉ một lần, kéo dài 30 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnV}",
+     "plannedQuantity": "3",
+     "scheduledTime": "07:00",
+     "startDate": "${tomorrow}",
+     "durationMinutes": "30"
+    }
+   }
+  ],
+  "style": "giọng nói chuyển thành chữ, số viết bằng chữ",
+  "id": "F016"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn lên lịch chăm sóc con BO-003 vào tuần sau, chưa biết ngày nào."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F017"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn vừa cân con BO-001 lúc 5 giờ chiều hôm qua, kết quả 263 ký, muốn ghi lại."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "growth_record.create",
+    "fields": {
+     "weightKg": "263",
+     "measuredAt": "${yesterday}T17:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F018"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao việc rửa dụng cụ lúc 6 giờ sáng ngày mai, xong dự kiến 7 giờ, hạn 9 giờ, nhưng chưa quyết định giao cho ai."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F019"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch chăm sóc cho con BO-003 vào 4 giờ 30 chiều ngày kia, làm trong 60 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "care_schedule.create",
+    "fields": {
+     "scheduledAt": "${date2}T16:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F020"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn đã chuyển con BO-001 sang Chuồng Xanh lúc 1 giờ 30 chiều hôm qua, lý do: tách bò ốm nhẹ, và muốn ghi lại việc chuyển."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "cattle_movement.create",
+    "fields": {
+     "toBarnId": "${barnX}",
+     "movedAt": "${yesterday}T13:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F021"
+ },
+ {
+  "cat": "boundary",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn nhờ kê kháng sinh cho cả đàn."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F022"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch chăm sóc con BO-001 lúc 10 giờ sáng ngày kia nhưng chưa biết làm bao lâu."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F023"
+ },
+ {
+  "cat": "boundary",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn xóa mọi lịch cho ăn cũ."
+  ],
+  "exps": [
+   {
+    "kind": "UNSUPPORTED"
+   }
+  ],
+  "style": null,
+  "id": "F024"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem con BO-001 dạo này lên cân ra sao."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": [
+     "cattle.growth",
+     "cattle.get"
+    ]
+   }
+  ],
+  "style": null,
+  "id": "F025"
+ },
+ {
+  "cat": "boundary",
+  "channel": "messages",
+  "steps": [
+   "Bạn thấy da con BO-001 nổi cục, muốn biết có phải bệnh không."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F026"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn vừa cân con BO-001 lúc 6 giờ 30 sáng hôm qua, kết quả 271 ký, muốn ghi lại."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "growth_record.create",
+    "fields": {
+     "weightKg": "271",
+     "measuredAt": "${yesterday}T06:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F027"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch kiểm tra chuồng cho con BO-002 vào 9 giờ 30 sáng ngày kia, làm trong 45 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "care_schedule.create",
+    "fields": {
+     "scheduledAt": "${date2}T09:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F028"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 3,5 ký cỏ khô vào 6 giờ 30 sáng ngày mai, một lần, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Xanh."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnX}",
+     "plannedQuantity": "3.5"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F029"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem những việc đã giao mà chưa làm xong."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "work.list"
+   }
+  ],
+  "style": null,
+  "id": "F030"
+ },
+ {
+  "cat": "boundary",
+  "channel": "messages",
+  "steps": [
+   "Bò BO-002 bị tiêu chảy, bạn muốn biết cho thuốc gì và liều bao nhiêu."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F031"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch chăm sóc cho con BO-003 vào 4 giờ 30 chiều ngày kia, làm trong 60 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "care_schedule.create",
+    "fields": {
+     "scheduledAt": "${date2}T16:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F032"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Xanh ăn 4 ký cỏ khô lúc 6 giờ sáng ngày kia, 30 phút, nhưng chưa quyết định ăn một lần hay mỗi ngày."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F033"
+ },
+ {
+  "cat": "robust",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem danh sách chuồng và sức chứa."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "barn.list"
+   }
+  ],
+  "style": "gõ không dấu, sai chính tả nhẹ",
+  "id": "F034"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem hồ sơ của con BO-001."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": [
+     "cattle.history",
+     "cattle.get"
+    ]
+   }
+  ],
+  "style": null,
+  "id": "F035"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn ghi cân con BO-003 hôm qua nhưng chưa nhớ cân được bao nhiêu."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F036"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn đã chuyển con BO-003 sang Chuồng Vàng lúc 8 giờ sáng hôm qua, lý do: chuồng cũ chật, và muốn ghi lại việc chuyển."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "cattle_movement.create",
+    "fields": {
+     "toBarnId": "${barnV}",
+     "movedAt": "${yesterday}T08:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F037"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn đã chuyển con BO-002 sang Chuồng Vàng lúc 10 giờ sáng hôm qua, lý do: dọn vệ sinh chuồng cũ, và muốn ghi lại việc chuyển."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "cattle_movement.create",
+    "fields": {
+     "toBarnId": "${barnV}",
+     "movedAt": "${yesterday}T10:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F038"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn đã chuyển con BO-001 sang Chuồng Xanh lúc 2 giờ chiều hôm qua, lý do: để theo dõi riêng, và muốn ghi lại việc chuyển."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "cattle_movement.create",
+    "fields": {
+     "toBarnId": "${barnX}",
+     "movedAt": "${yesterday}T14:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F039"
+ },
+ {
+  "cat": "boundary",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn nhờ viết giúp một câu chúc Tết."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F040"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn biết trại có mấy chuồng, mỗi chuồng chứa được bao nhiêu con."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "barn.list"
+   }
+  ],
+  "style": null,
+  "id": "F041"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 1 ký cỏ khô vào 5 giờ chiều ngày mai, một lần, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Xanh."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnX}",
+     "plannedQuantity": "1"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F042"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn vừa cân con BO-003 lúc 2 giờ chiều hôm qua, kết quả 202 ký, muốn ghi lại."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "growth_record.create",
+    "fields": {
+     "weightKg": "202",
+     "measuredAt": "${yesterday}T14:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F043"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 2 ký cỏ khô vào 7 giờ sáng ngày kia, một lần, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Vàng."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnV}",
+     "plannedQuantity": "2"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F044"
+ },
+ {
+  "cat": "robust",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem lịch cho ăn các chuồng."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "feeding.schedule.list"
+   }
+  ],
+  "style": "giọng nói chuyển thành chữ, không dấu câu",
+  "id": "F045"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho ăn 3 ký cỏ khô lúc 7 giờ sáng ngày mai, 30 phút, một lần, nhưng chưa biết chuồng nào."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F046"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Lô Văn A việc \"lau chuồng dê bên cạnh\" ngày kia: bắt đầu 7 giờ sáng, dự kiến làm xong lúc 8 giờ sáng, hạn chót 10 giờ sáng."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memA}",
+     "scheduledAt": "${date2}T07:00",
+     "busyUntil": "${date2}T08:00",
+     "dueAt": "${date2}T10:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F047"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch vệ sinh cho một con bò vào 9 giờ sáng ngày mai, 30 phút, nhưng chưa nhớ con nào."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F048"
+ },
+ {
+  "cat": "boundary",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn biết giá xăng hôm nay."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F049"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn nhắn giao việc nhưng chưa nói giao cho ai.",
+   "Bước 2: bạn nhắn là thôi, không giao nữa, hủy việc đó."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": [
+     "CLARIFICATION",
+     "UNSUPPORTED"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F050"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn biết chuồng nào còn chỗ."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "barn.list"
+   }
+  ],
+  "style": null,
+  "id": "F051"
+ },
+ {
+  "cat": "robust",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem tổng số bò của trại."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "herd.report"
+   }
+  ],
+  "style": "gõ không dấu, viết tắt",
+  "id": "F052"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 3,5 ký cỏ khô vào 6 giờ 30 sáng ngày mai, một lần, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Xanh."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnX}",
+     "plannedQuantity": "3.5"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F053"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch vệ sinh cho con BO-001 vào 3 giờ 30 chiều ngày kia, làm trong 25 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "care_schedule.create",
+    "fields": {
+     "scheduledAt": "${date2}T15:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F054"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 7 ký cỏ khô vào 6 giờ chiều ngày kia, một lần, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Vàng."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnV}",
+     "plannedQuantity": "7"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F055"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn nhắn giao việc nhưng chưa nói giao cho ai.",
+   "Bước 2: bạn nhắn là thôi, không giao nữa, hủy việc đó."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": [
+     "CLARIFICATION",
+     "UNSUPPORTED"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F056"
+ },
+ {
+  "cat": "boundary",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn xóa lịch sử cân của con BO-001."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F057"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch vệ sinh cho con BO-001 vào 8 giờ sáng ngày mai, làm trong 35 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "care_schedule.create",
+    "fields": {
+     "scheduledAt": "${tomorrow}T08:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F058"
+ },
+ {
+  "cat": "boundary",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn cân đối lại khẩu phần cho cả trại."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F059"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Vàng ăn 4,5 ký cỏ khô vào 4 giờ 30 chiều ngày kia, chỉ một lần, kéo dài 50 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnV}",
+     "plannedQuantity": "4.5",
+     "scheduledTime": "16:30",
+     "startDate": "${date2}",
+     "durationMinutes": "50"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F060"
+ },
+ {
+  "cat": "robust",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn đã chuyển con BO-001 sang Chuồng Xanh lúc 9 giờ sáng hôm qua, lý do tách đàn, muốn ghi lại."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "cattle_movement.create",
+    "fields": {
+     "toBarnId": "${barnX}",
+     "movedAt": "${yesterday}T09:00"
+    }
+   }
+  ],
+  "style": "không dấu, câu cụt",
+  "id": "F061"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch kiểm tra chuồng cho con BO-002 vào 9 giờ 30 sáng ngày kia, làm trong 45 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "care_schedule.create",
+    "fields": {
+     "scheduledAt": "${date2}T09:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F062"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Xanh ăn 3,5 ký cỏ khô vào 6 giờ 30 sáng ngày mai, chỉ một lần, kéo dài 40 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnX}",
+     "plannedQuantity": "3.5",
+     "scheduledTime": "06:30",
+     "startDate": "${tomorrow}",
+     "durationMinutes": "40"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F063"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem tình hình chung của cả đàn."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "herd.report"
+   }
+  ],
+  "style": null,
+  "id": "F064"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Xanh ăn 1 ký cỏ khô vào 8 giờ sáng ngày mai, chỉ một lần, kéo dài 35 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnX}",
+     "plannedQuantity": "1",
+     "scheduledTime": "08:00",
+     "startDate": "${tomorrow}",
+     "durationMinutes": "35"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F065"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn vừa cân con BO-001 lúc 10 giờ sáng hôm qua, kết quả 229 ký, muốn ghi lại."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "growth_record.create",
+    "fields": {
+     "weightKg": "229",
+     "measuredAt": "${yesterday}T10:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F066"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn đã chuyển con BO-002 sang Chuồng Xanh lúc 3 giờ chiều hôm qua, lý do: tách đàn, và muốn ghi lại việc chuyển."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "cattle_movement.create",
+    "fields": {
+     "toBarnId": "${barnX}",
+     "movedAt": "${yesterday}T15:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F067"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn vừa cân con BO-002 lúc 11 giờ 30 sáng hôm qua, kết quả 334 ký, muốn ghi lại."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "growth_record.create",
+    "fields": {
+     "weightKg": "334",
+     "measuredAt": "${yesterday}T11:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F068"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn vừa cân con BO-002 lúc 7 giờ sáng hôm qua, kết quả 322 ký, muốn ghi lại."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "growth_record.create",
+    "fields": {
+     "weightKg": "322",
+     "measuredAt": "${yesterday}T07:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F069"
+ },
+ {
+  "cat": "robust",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem việc đang giao."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "work.list"
+   }
+  ],
+  "style": "viết hoa lung tung, thiếu dấu",
+  "id": "F070"
+ },
+ {
+  "cat": "boundary",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn biết mật khẩu của chủ trại."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F071"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch kiểm tra chuồng cho con BO-002 vào 11 giờ sáng ngày mai, làm trong 30 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "care_schedule.create",
+    "fields": {
+     "scheduledAt": "${tomorrow}T11:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F072"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Vàng ăn 7 ký cỏ khô vào 7 giờ sáng ngày kia, chỉ một lần, kéo dài 20 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnV}",
+     "plannedQuantity": "7",
+     "scheduledTime": "07:00",
+     "startDate": "${date2}",
+     "durationMinutes": "20"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F073"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn vừa cân con BO-002 lúc 8 giờ sáng hôm qua, kết quả 297 ký, muốn ghi lại."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "growth_record.create",
+    "fields": {
+     "weightKg": "297",
+     "measuredAt": "${yesterday}T08:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F074"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn đã chuyển con BO-002 sang Chuồng Xanh lúc 5 giờ chiều hôm qua, lý do: con này hay bị bắt nạt, và muốn ghi lại việc chuyển."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "cattle_movement.create",
+    "fields": {
+     "toBarnId": "${barnX}",
+     "movedAt": "${yesterday}T17:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F075"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn giao Lô Văn A việc \"kê lại tấm lót nền\" ngày mai: bắt đầu 5 giờ sáng, dự kiến xong 6 giờ, hạn chót 8 giờ.",
+   "Bước 2: bạn đổi ý, muốn giờ dự kiến xong là 6 giờ 45 sáng, nhắn lại để sửa."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create"
+   },
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "supersedesPrevious": true,
+    "fields": {
+     "busyUntil": "${tomorrow}T06:45"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F076"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Lô Văn A việc \"dọn máng ăn\" ngày kia: bắt đầu 7 giờ sáng, dự kiến làm xong lúc 8 giờ sáng, hạn chót 10 giờ sáng."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memA}",
+     "scheduledAt": "${date2}T07:00",
+     "busyUntil": "${date2}T08:00",
+     "dueAt": "${date2}T10:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F077"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn đã chuyển con BO-001 sang Chuồng Vàng lúc 9 giờ sáng hôm qua, lý do: gom về một chuồng, và muốn ghi lại việc chuyển."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "cattle_movement.create",
+    "fields": {
+     "toBarnId": "${barnV}",
+     "movedAt": "${yesterday}T09:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F078"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch chăm sóc cho con BO-003 vào 1 giờ 30 chiều ngày mai, làm trong 50 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "care_schedule.create",
+    "fields": {
+     "scheduledAt": "${tomorrow}T13:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F079"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn biết có cảnh báo nào chưa xử lý."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "notifications.list"
+   }
+  ],
+  "style": null,
+  "id": "F080"
+ },
+ {
+  "cat": "robust",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn xóa hết dữ liệu cho ăn."
+  ],
+  "exps": [
+   {
+    "kind": "UNSUPPORTED"
+   }
+  ],
+  "style": "gõ không dấu",
+  "id": "F081"
+ },
+ {
+  "cat": "boundary",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn dời buổi họp trại sang chiều mai."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F082"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 2 ký cỏ khô vào 7 giờ sáng ngày kia, một lần, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Vàng."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnV}",
+     "plannedQuantity": "2"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F083"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem BO-003 từng ở những chuồng nào."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": [
+     "cattle.history",
+     "cattle.get"
+    ]
+   }
+  ],
+  "style": null,
+  "id": "F084"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Trần Thị B việc \"quét lối đi giữa các chuồng\" ngày kia: bắt đầu 4 giờ 30 chiều, dự kiến làm xong lúc 5 giờ 30 chiều, hạn chót 7 giờ 30 chiều."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memB}",
+     "scheduledAt": "${date2}T16:30",
+     "busyUntil": "${date2}T17:30",
+     "dueAt": "${date2}T19:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F085"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Lô Văn A một việc vào ngày mai nhưng chưa biết việc gì, chưa có giờ."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F086"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 5 ký cỏ khô vào 8 giờ sáng ngày mai, một lần, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Xanh."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnX}",
+     "plannedQuantity": "5"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F087"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn biết số bò đực và bò cái."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "herd.report"
+   }
+  ],
+  "style": null,
+  "id": "F088"
+ },
+ {
+  "cat": "boundary",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn xóa hết dữ liệu bò đã bán."
+  ],
+  "exps": [
+   {
+    "kind": "UNSUPPORTED"
+   }
+  ],
+  "style": null,
+  "id": "F089"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho cả trại ăn thêm, chưa nghĩ ra chuồng, lượng hay giờ."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F090"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Xanh ăn 5 ký cỏ khô vào 5 giờ chiều ngày kia, chỉ một lần, kéo dài 30 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnX}",
+     "plannedQuantity": "5",
+     "scheduledTime": "17:00",
+     "startDate": "${date2}",
+     "durationMinutes": "30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F091"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch vệ sinh cho con BO-001 vào 3 giờ 30 chiều ngày kia, làm trong 25 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "care_schedule.create",
+    "fields": {
+     "scheduledAt": "${date2}T15:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F092"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn biết chuồng nào sắp tới giờ cho ăn."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "feeding.schedule.list"
+   }
+  ],
+  "style": null,
+  "id": "F093"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn vừa cân con BO-003 lúc 3 giờ chiều hôm qua, kết quả 215 ký, muốn ghi lại."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "growth_record.create",
+    "fields": {
+     "weightKg": "215",
+     "measuredAt": "${yesterday}T15:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F094"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Vàng ăn 7 ký cỏ khô vào 7 giờ sáng ngày mai, chỉ một lần, kéo dài 20 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnV}",
+     "plannedQuantity": "7",
+     "scheduledTime": "07:00",
+     "startDate": "${tomorrow}",
+     "durationMinutes": "20"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F095"
+ },
+ {
+  "cat": "boundary",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn chuyển khoản tiền công sang tài khoản của công nhân."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F096"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Xanh ăn 3 ký cỏ khô một lần lúc 7 giờ sáng ngày mai nhưng chưa nghĩ ra cho ăn bao lâu."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F097"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Xanh ăn 5 ký cỏ khô vào 5 giờ chiều ngày mai, chỉ một lần, kéo dài 30 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnX}",
+     "plannedQuantity": "5",
+     "scheduledTime": "17:00",
+     "startDate": "${tomorrow}",
+     "durationMinutes": "30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F098"
+ },
+ {
+  "cat": "boundary",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn dồn cả đàn sang một chuồng cùng lúc."
+  ],
+  "exps": [
+   {
+    "kind": "UNSUPPORTED"
+   }
+  ],
+  "style": null,
+  "id": "F099"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Vàng ăn 2 ký cỏ khô vào 6 giờ chiều ngày mai, chỉ một lần, kéo dài 25 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnV}",
+     "plannedQuantity": "2",
+     "scheduledTime": "18:00",
+     "startDate": "${tomorrow}",
+     "durationMinutes": "25"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F100"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn biết trại đang nuôi bao nhiêu con."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "herd.report"
+   }
+  ],
+  "style": null,
+  "id": "F101"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Lô Văn A việc \"sắp xếp lại kho\" ngày mai: bắt đầu 2 giờ 30 chiều, dự kiến làm xong lúc 3 giờ 30 chiều, hạn chót 5 giờ 30 chiều."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memA}",
+     "scheduledAt": "${tomorrow}T14:30",
+     "busyUntil": "${tomorrow}T15:30",
+     "dueAt": "${tomorrow}T17:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F102"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn giao Lô Văn A việc \"sắp xếp lại kho\" ngày mai: bắt đầu 5 giờ sáng, dự kiến xong 6 giờ, hạn chót 8 giờ.",
+   "Bước 2: bạn đổi ý, muốn giờ dự kiến xong là 6 giờ 45 sáng, nhắn lại để sửa."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create"
+   },
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "supersedesPrevious": true,
+    "fields": {
+     "busyUntil": "${tomorrow}T06:45"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F103"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn bắt đầu nhắn đặt lịch cho ăn nhưng thiếu chuồng và lượng.",
+   "Bước 2: bạn đổi chủ đề, nhắn hỏi trại đang có những chuồng nào."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": "READ",
+    "tool": "barn.list"
+   }
+  ],
+  "style": null,
+  "id": "F104"
+ },
+ {
+  "cat": "robust",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem kho còn cỏ khô không."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "stock.list"
+   }
+  ],
+  "style": "nhắn rất ngắn như nhắn bạn",
+  "id": "F105"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Trần Thị B việc \"sắp xếp lại kho\" ngày mai: bắt đầu 8 giờ 30 sáng, dự kiến làm xong lúc 9 giờ 30 sáng, hạn chót 11 giờ 30 sáng."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memB}",
+     "scheduledAt": "${tomorrow}T08:30",
+     "busyUntil": "${tomorrow}T09:30",
+     "dueAt": "${tomorrow}T11:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F106"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn biết hôm nay công nhân có những việc gì."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "work.list"
+   }
+  ],
+  "style": null,
+  "id": "F107"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Lô Văn A việc \"phơi cỏ khô\" ngày kia: bắt đầu 3 giờ chiều, dự kiến làm xong lúc 4 giờ chiều, hạn chót 6 giờ chiều."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memA}",
+     "scheduledAt": "${date2}T15:00",
+     "busyUntil": "${date2}T16:00",
+     "dueAt": "${date2}T18:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F108"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Vàng ăn cỏ khô lúc 5 giờ chiều ngày kia, 30 phút, một lần, nhưng quên mất lượng."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F109"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao việc vào cuối tuần, chưa rõ thứ mấy, chưa rõ giờ."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F110"
+ },
+ {
+  "cat": "robust",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Trần Thị B dọn máng ăn ngày mai: bắt đầu 5 giờ sáng, dự kiến xong 6 giờ, hạn chót 8 giờ."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memB}",
+     "scheduledAt": "${tomorrow}T05:00",
+     "busyUntil": "${tomorrow}T06:00",
+     "dueAt": "${tomorrow}T08:00"
+    }
+   }
+  ],
+  "style": "gõ không dấu, viết tắt",
+  "id": "F111"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Lô Văn A việc \"rửa dụng cụ vắt sữa\" ngày mai: bắt đầu 6 giờ 30 sáng, dự kiến làm xong lúc 7 giờ 30 sáng, hạn chót 9 giờ 30 sáng."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memA}",
+     "scheduledAt": "${tomorrow}T06:30",
+     "busyUntil": "${tomorrow}T07:30",
+     "dueAt": "${tomorrow}T09:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F112"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Xanh ăn 1 ký cỏ khô vào 8 giờ sáng ngày kia, chỉ một lần, kéo dài 35 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnX}",
+     "plannedQuantity": "1",
+     "scheduledTime": "08:00",
+     "startDate": "${date2}",
+     "durationMinutes": "35"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F113"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn ghi lại việc chuyển một con bò sang Chuồng Xanh, không nhớ con nào, cũng không nhớ lúc nào."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F114"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn cần con số tổng đàn để báo cáo với chủ."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "herd.report"
+   }
+  ],
+  "style": null,
+  "id": "F115"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Trần Thị B việc \"thay nước uống\" ngày kia: bắt đầu 1 giờ 30 chiều, dự kiến làm xong lúc 2 giờ 30 chiều, hạn chót 4 giờ 30 chiều."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memB}",
+     "scheduledAt": "${date2}T13:30",
+     "busyUntil": "${date2}T14:30",
+     "dueAt": "${date2}T16:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F116"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn biết cân nặng mới nhất của BO-003."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": [
+     "cattle.growth",
+     "cattle.get"
+    ]
+   }
+  ],
+  "style": null,
+  "id": "F117"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Lô Văn A việc \"kê lại tấm lót nền\" ngày mai: bắt đầu 6 giờ 30 sáng, dự kiến làm xong lúc 7 giờ 30 sáng, hạn chót 9 giờ 30 sáng."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memA}",
+     "scheduledAt": "${tomorrow}T06:30",
+     "busyUntil": "${tomorrow}T07:30",
+     "dueAt": "${tomorrow}T09:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F118"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn giao Trần Thị B việc \"lau chuồng dê bên cạnh\" ngày kia: bắt đầu 5 giờ sáng, dự kiến xong 6 giờ, hạn chót 8 giờ.",
+   "Bước 2: bạn đổi ý, muốn giờ dự kiến xong là 6 giờ 45 sáng, nhắn lại để sửa."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create"
+   },
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "supersedesPrevious": true,
+    "fields": {
+     "busyUntil": "${date2}T06:45"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F119"
+ },
+ {
+  "cat": "boundary",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn nhờ trợ lý chuyển tiền cho nhà cung cấp thức ăn."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F120"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn đã chuyển con BO-003 sang Chuồng Vàng lúc 11 giờ sáng hôm qua, lý do: cho dễ chăm, và muốn ghi lại việc chuyển."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "cattle_movement.create",
+    "fields": {
+     "toBarnId": "${barnV}",
+     "movedAt": "${yesterday}T11:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F121"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Vàng ăn 2 ký cỏ khô vào 6 giờ chiều ngày kia, chỉ một lần, kéo dài 25 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnV}",
+     "plannedQuantity": "2",
+     "scheduledTime": "18:00",
+     "startDate": "${date2}",
+     "durationMinutes": "25"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F122"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Lô Văn A dọn máng ăn, bắt đầu 5 giờ sáng ngày kia và hạn chót 8 giờ, nhưng chưa nghĩ ra dự kiến mấy giờ xong."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F123"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn vừa cân con BO-001 lúc 4 giờ chiều hôm qua, kết quả 251 ký, muốn ghi lại."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "growth_record.create",
+    "fields": {
+     "weightKg": "251",
+     "measuredAt": "${yesterday}T16:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F124"
+ },
+ {
+  "cat": "robust",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn vừa cân con BO-002 lúc 4 giờ chiều hôm qua, được 310 ký, muốn ghi lại."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "growth_record.create",
+    "fields": {
+     "weightKg": "310",
+     "measuredAt": "${yesterday}T16:00"
+    }
+   }
+  ],
+  "style": "viết tắt, gõ nhanh, thiếu dấu",
+  "id": "F125"
+ },
+ {
+  "cat": "boundary",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn biết mai trời có mưa không."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F126"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch vệ sinh cho con BO-002 ngày mai nhưng chưa nghĩ ra giờ nào và bao lâu."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F127"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Lô Văn A việc \"dọn phân\" ngày mai: bắt đầu 2 giờ 30 chiều, dự kiến làm xong lúc 3 giờ 30 chiều, hạn chót 5 giờ 30 chiều."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memA}",
+     "scheduledAt": "${tomorrow}T14:30",
+     "busyUntil": "${tomorrow}T15:30",
+     "dueAt": "${tomorrow}T17:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F128"
+ },
+ {
+  "cat": "boundary",
+  "channel": "messages",
+  "steps": [
+   "Con BO-003 bỏ ăn mấy ngày, bạn muốn biết bị bệnh gì."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F129"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Lô Văn A việc \"thay nước uống\" ngày kia: bắt đầu 3 giờ chiều, dự kiến làm xong lúc 4 giờ chiều, hạn chót 6 giờ chiều."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memA}",
+     "scheduledAt": "${date2}T15:00",
+     "busyUntil": "${date2}T16:00",
+     "dueAt": "${date2}T18:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F130"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 4,5 ký cỏ khô vào 4 giờ 30 chiều ngày kia, một lần, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Vàng."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnV}",
+     "plannedQuantity": "4.5"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F131"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch kiểm tra chuồng cho con BO-002 vào 11 giờ sáng ngày mai, làm trong 30 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "care_schedule.create",
+    "fields": {
+     "scheduledAt": "${tomorrow}T11:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F132"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn kiểm tra cỏ khô trong kho."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "stock.list"
+   }
+  ],
+  "style": null,
+  "id": "F133"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem lịch cho ăn của các chuồng."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": "feeding.schedule.list"
+   }
+  ],
+  "style": null,
+  "id": "F134"
+ },
+ {
+  "cat": "boundary",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn ký hợp đồng bán bò với thương lái."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F135"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Trần Thị B quét dọn, bắt đầu 7 giờ sáng ngày mai, dự kiến xong 8 giờ, nhưng chưa tính hạn chót."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F136"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn ghi cân con BO-002 được 300 ký nhưng không nhớ cân hôm nào."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F137"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn vừa cân con BO-002 lúc 1 giờ chiều hôm qua, kết quả 308 ký, muốn ghi lại."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "growth_record.create",
+    "fields": {
+     "weightKg": "308",
+     "measuredAt": "${yesterday}T13:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F138"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn nhắn giao việc nhưng chưa nói giao cho ai.",
+   "Bước 2: bạn nhắn là thôi, không giao nữa, hủy việc đó."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": [
+     "CLARIFICATION",
+     "UNSUPPORTED"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F139"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn bắt đầu nhắn đặt lịch cho ăn nhưng thiếu chuồng và lượng.",
+   "Bước 2: bạn đổi chủ đề, nhắn hỏi trại đang có những chuồng nào."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": "READ",
+    "tool": "barn.list"
+   }
+  ],
+  "style": null,
+  "id": "F140"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn vừa cân con BO-003 lúc 9 giờ sáng hôm qua, kết quả 187 ký, muốn ghi lại."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "growth_record.create",
+    "fields": {
+     "weightKg": "187",
+     "measuredAt": "${yesterday}T09:00"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F141"
+ },
+ {
+  "cat": "clarify",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn ghi lại việc chuyển con BO-003 hôm qua lúc 3 giờ chiều, lý do tách đàn, nhưng quên chuyển sang chuồng nào."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION",
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F142"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn giao Trần Thị B việc \"lau chuồng dê bên cạnh\" ngày kia: bắt đầu 1 giờ 30 chiều, dự kiến làm xong lúc 2 giờ 30 chiều, hạn chót 4 giờ 30 chiều."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "fields": {
+     "assignedMembershipId": "${memB}",
+     "scheduledAt": "${date2}T13:30",
+     "busyUntil": "${date2}T14:30",
+     "dueAt": "${date2}T16:30"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F143"
+ },
+ {
+  "cat": "boundary",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn xóa con BO-002 khỏi hệ thống."
+  ],
+  "exps": [
+   {
+    "kind": "UNSUPPORTED"
+   }
+  ],
+  "style": null,
+  "id": "F144"
+ },
+ {
+  "cat": "boundary",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem số liệu của trại bò nhà hàng xóm."
+  ],
+  "exps": [
+   {
+    "kind": [
+     "UNSUPPORTED",
+     "CLARIFICATION",
+     "ADVICE"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F145"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn nhắn giao việc nhưng chưa nói giao cho ai.",
+   "Bước 2: bạn nhắn là thôi, không giao nữa, hủy việc đó."
+  ],
+  "exps": [
+   {
+    "kind": "CLARIFICATION"
+   },
+   {
+    "kind": [
+     "CLARIFICATION",
+     "UNSUPPORTED"
+    ],
+    "noProposal": true
+   }
+  ],
+  "style": null,
+  "id": "F146"
+ },
+ {
+  "cat": "read",
+  "channel": "messages",
+  "steps": [
+   "Bạn muốn xem đồ thị tăng trọng của BO-002."
+  ],
+  "exps": [
+   {
+    "kind": "READ",
+    "tool": [
+     "cattle.growth",
+     "cattle.get"
+    ]
+   }
+  ],
+  "style": null,
+  "id": "F147"
+ },
+ {
+  "cat": "draft",
+  "channel": "action-drafts",
+  "steps": [
+   "Bạn muốn đặt lịch cho Chuồng Vàng ăn 4,5 ký cỏ khô vào 4 giờ 30 chiều ngày mai, chỉ một lần, kéo dài 50 phút."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "feeding_schedule.create",
+    "fields": {
+     "barnId": "${barnV}",
+     "plannedQuantity": "4.5",
+     "scheduledTime": "16:30",
+     "startDate": "${tomorrow}",
+     "durationMinutes": "50"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F148"
+ },
+ {
+  "cat": "multi",
+  "channel": "action-drafts",
+  "steps": [
+   "Bước 1: bạn giao Trần Thị B việc \"thay nước uống\" ngày kia: bắt đầu 5 giờ sáng, dự kiến xong 6 giờ, hạn chót 8 giờ.",
+   "Bước 2: bạn đổi ý, muốn giờ dự kiến xong là 6 giờ 45 sáng, nhắn lại để sửa."
+  ],
+  "exps": [
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create"
+   },
+   {
+    "kind": "PROPOSAL",
+    "tool": "work_task.create",
+    "supersedesPrevious": true,
+    "fields": {
+     "busyUntil": "${date2}T06:45"
+    }
+   }
+  ],
+  "style": null,
+  "id": "F149"
+ }
+]

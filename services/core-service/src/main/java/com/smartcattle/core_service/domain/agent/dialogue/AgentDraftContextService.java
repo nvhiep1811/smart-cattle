@@ -35,12 +35,18 @@ class AgentDraftContextService {
         ZoneId zone = clock.clock().getZone();
         LocalDateTime anchorNow = clock.now();
         LoadedContext loaded = repository.load(farmId, actorId, conversationId, zone);
-        List<TurnEntry> activeTurns = "OPEN".equals(loaded.status()) ? loaded.activeTurns() : List.of();
+        // After a proposal the context stays open only for an explicit edit, so a new request never inherits it.
+        boolean revision = loaded.proposalId() != null && !delegated && AgentDraftContext.hasRevisionCue(currentText);
+        List<TurnEntry> activeTurns = "OPEN".equals(loaded.status()) && (loaded.proposalId() == null || revision)
+                ? loaded.activeTurns() : List.of();
         List<TurnEntry> recentHistory = loaded.recentHistory();
 
         String cattleEvidence = combineEvidence(activeTurns, recentHistory, currentText);
         String activeEvidence = combineEvidence(activeTurns, List.of(), currentText);
-        List<CattleCodeLookup.Candidate> cattle = safeList(cattleCodes.candidates(farmId, cattleEvidence));
+        // Loose spellings of a tag ("bo 002", "BO-2") are added to the lookup text and then rewritten to the real code.
+        List<CattleCodeLookup.Candidate> cattle = safeList(cattleCodes.candidates(farmId,
+                cattleEvidence + " " + AgentCattleCodeVariants.variants(cattleEvidence)));
+        List<String> farmCodes = cattle.stream().map(CattleCodeLookup.Candidate::code).toList();
         List<CatalogLookup.NamedCandidate> barns = safeList(catalogs.matchingActiveBarns(farmId, activeEvidence));
         List<CatalogLookup.NamedCandidate> batches = safeList(catalogs.matchingActiveBatches(farmId, activeEvidence));
         List<FeedTypeLookup.Candidate> feeds = safeList(feedTypes.matchingActiveFeedTypes(farmId, activeEvidence));
@@ -52,23 +58,35 @@ class AgentDraftContextService {
         return new AgentDraftContext(
                 farmId, actorId, conversationId, owner, delegated,
                 anchorNow, zone, loaded.version(), loaded.messageCount(),
-                loaded.status(), activeTurns, recentHistory, currentText,
-                cattle, barns, batches, feeds, farmAssignees);
+                loaded.status(), canonicalTurns(activeTurns, farmCodes), canonicalTurns(recentHistory, farmCodes),
+                AgentCattleCodeVariants.canonicalize(currentText, farmCodes),
+                cattle, barns, batches, feeds, farmAssignees, revision ? loaded.proposalId() : null);
+    }
+
+    private static List<TurnEntry> canonicalTurns(List<TurnEntry> turns, List<String> farmCodes) {
+        if (turns == null || turns.isEmpty() || farmCodes.isEmpty()) return turns;
+        return turns.stream().map(t -> new TurnEntry(
+                AgentCattleCodeVariants.canonicalize(t.text(), farmCodes), t.anchorAt(), t.anchorZone())).toList();
     }
 
     /** Executed inside the persistence lock after conversation & quota validation. */
     void recordOutcome(AgentDraftContext context, Kind outcomeKind, int savedMessageDelta) {
+        recordOutcome(context, outcomeKind, savedMessageDelta, null);
+    }
+
+    /** {@code proposalId}: the proposal this turn created; the next turn may replace it with an explicit edit. */
+    void recordOutcome(AgentDraftContext context, Kind outcomeKind, int savedMessageDelta, UUID proposalId) {
         if (context == null || context.conversationId() == null) return;
         TurnEntry current = new TurnEntry(clip(context.currentText()), context.anchorNow(), context.anchorZone().getId());
         List<TurnEntry> nextRecent = appendBounded(context.recentHistory(), current);
-        List<TurnEntry> nextActive = outcomeKind == Kind.CLARIFICATION
-                ? appendBounded(context.activeTurns(), current)
-                : List.of();
-        String nextStatus = outcomeKind == Kind.CLARIFICATION ? "OPEN" : "COMPLETED";
+        boolean proposed = outcomeKind == Kind.PROPOSAL && !context.delegated() && proposalId != null;
+        boolean keepOpen = outcomeKind == Kind.CLARIFICATION || proposed;
+        List<TurnEntry> nextActive = keepOpen ? appendBounded(context.activeTurns(), current) : List.of();
+        String nextStatus = keepOpen ? "OPEN" : "COMPLETED";
         repository.verifyAndSave(
                 context.farmId(), context.actorId(), context.conversationId(),
                 context.expectedContextVersion(), context.expectedMessageCount(),
-                savedMessageDelta, nextStatus, new StoredState(nextActive, nextRecent));
+                savedMessageDelta, nextStatus, new StoredState(nextActive, nextRecent, proposed ? proposalId : null));
     }
 
     private static List<TurnEntry> appendBounded(List<TurnEntry> existing, TurnEntry next) {

@@ -174,7 +174,7 @@ public class CatalogRepository {
                 SELECT id, name FROM barns
                 WHERE farm_id=? AND status='ACTIVE'
                   AND length(btrim(name)) >= 2
-                  AND position(lower(btrim(name)) in lower(?)) > 0
+                  AND position(fold_vi(btrim(name)) in fold_vi(?)) > 0
                 ORDER BY length(btrim(name)) DESC, id
                 LIMIT 51
                 """, (row, number) -> new com.smartcattle.core_service.domain.catalog.api.CatalogLookup.NamedCandidate(
@@ -189,7 +189,7 @@ public class CatalogRepository {
                 SELECT id, name FROM production_batches
                 WHERE farm_id=? AND status='ACTIVE'
                   AND length(btrim(name)) >= 2
-                  AND position(lower(btrim(name)) in lower(?)) > 0
+                  AND position(fold_vi(btrim(name)) in fold_vi(?)) > 0
                 ORDER BY length(btrim(name)) DESC, id
                 LIMIT 51
                 """, (row, number) -> new com.smartcattle.core_service.domain.catalog.api.CatalogLookup.NamedCandidate(

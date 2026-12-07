@@ -24,10 +24,11 @@ import {
   missingOf,
   nextDays,
   readView,
-  toDateTimeLocal,
   turnLabel,
   type Names,
 } from '../agentLabels';
+import { isCancelledDraft, isDraftClarification } from '../assistantFeedback';
+import { FEED_ONCE, feedingDailyAnswer, shortAnswerFieldOf } from '../quickAnswers';
 import { ProposalCard } from './ProposalCard';
 
 /** The cow mascot as the assistant's round avatar. */
@@ -94,6 +95,13 @@ export const AssistantMessage: React.FC<{
   /** Opens "Làm được gì" in the side panel. */
   onAbilities?: () => void;
 }> = ({ message, proposal, names, lastUserText, onAnswer, onAbilities }) => {
+  const { t } = useLingui();
+  if (isCancelledDraft(message))
+    return (
+      <AssistantTurn label={t`Bản nháp đã dừng`} icon={Ban}>
+        <p className={bubble}>{message.content}</p>
+      </AssistantTurn>
+    );
   const label = turnLabel(message, proposal);
   if (proposal)
     return (
@@ -119,9 +127,12 @@ export const AssistantMessage: React.FC<{
           ))}
         </dl>
       )}
-      {question && onAnswer && (
-        <QuickAnswers text={message.content} lastUserText={lastUserText} onAnswer={onAnswer} />
-      )}
+      {question && onAnswer &&
+        (isDraftClarification(message) && shortAnswerFieldOf(message.content) === 'feedingFrequency' ? (
+          <FeedingFrequencyAnswers onAnswer={onAnswer} />
+        ) : (
+          <QuickAnswers text={message.content} lastUserText={lastUserText} onAnswer={onAnswer} />
+        ))}
       {message.kind === 'UNSUPPORTED' && onAbilities && (
         <button
           type="button"
@@ -137,24 +148,48 @@ export const AssistantMessage: React.FC<{
   );
 };
 
-/** Records the assistant looked up: a short list (title, a few facts, occupancy) or one record's facts. */
+const ReadRows = ({ rows }: { rows: ReturnType<typeof readView>['rows'] }) => (
+  <dl className="m-0">
+    {rows.map((row) => (
+      <div
+        key={row.label}
+        className="grid grid-cols-[minmax(110px,34%)_minmax(0,1fr)] gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
+      >
+        <dt className="text-[13.5px] text-ink-muted">{row.label}</dt>
+        <dd className="m-0 break-words text-[14px] font-semibold text-ink">{row.value}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+const ReadNotes = ({ notes }: { notes?: string[] }) =>
+  !!notes?.length && (
+    <ul className="mt-2 list-disc space-y-1 ps-5 text-[13.5px] text-ink-muted">
+      {notes.map((note) => <li key={note}>{note}</li>)}
+    </ul>
+  );
+
+/** Records the assistant looked up: a short list, a record, or a grouped report. */
 const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string }> = ({
   message,
   names,
   label,
 }) => {
   const view = readView(message, names);
-  const empty = view.items.length === 0 && view.rows.length === 0;
+  const empty = view.items.length === 0 && view.rows.length === 0 && !view.sections?.length;
+  const answer = message.answered ? message.content.trim() : '';
   return (
     <AssistantTurn label={view.count ? `${label} · ${view.count}` : label} icon={Eye}>
       {/* The answer in the user's words, its values placed by the server from the data below. */}
-      {message.answered && message.content && (
-        <p className={`${bubble} mb-2 whitespace-pre-line`}>{message.content}</p>
+      {answer && (
+        <p className={`${bubble} mb-2 whitespace-pre-line`}>{answer}</p>
       )}
       {empty ? (
-        <p className={bubble}>
-          <Trans>Không có dữ liệu nào khớp.</Trans>
-        </p>
+        !answer && (
+          <p className={bubble}>
+            <Trans>Không có dữ liệu nào khớp.</Trans>
+          </p>
+        )
       ) : (
         <div className="max-w-[620px] overflow-hidden rounded-2xl bg-surface shadow-[0_0_0_1px_var(--color-line)]">
           {view.items.length > 0 ? (
@@ -164,12 +199,22 @@ const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string 
                   key={item.key}
                   className="flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
                 >
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <strong className="truncate text-[14.5px] text-ink">{item.title}</strong>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <strong className={`${item.details ? 'break-words' : 'truncate'} text-[14.5px] text-ink`}>{item.title}</strong>
                     {item.sub && (
                       <span className="truncate text-[13px] text-ink-muted">{item.sub}</span>
                     )}
-                  </span>
+                    {!!item.details?.length && (
+                      <dl className="m-0 mt-1 space-y-0.5 text-[13px]">
+                        {item.details.map(({ label, value }) => (
+                          <div key={label} className="flex flex-wrap gap-x-1.5">
+                            <dt className="text-ink-muted">{label}:</dt>
+                            <dd className="m-0 min-w-0 break-words text-ink">{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </div>
                   {item.extra && (
                     <strong className="shrink-0 text-[14px] text-ink tabular-nums">
                       {item.extra}
@@ -178,27 +223,63 @@ const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string 
                 </li>
               ))}
             </ul>
-          ) : (
-            <dl className="m-0">
-              {view.rows.map((r) => (
-                <div
-                  key={r.label}
-                  className="grid grid-cols-[minmax(110px,34%)_1fr] gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
-                >
-                  <dt className="text-[13.5px] text-ink-muted">{r.label}</dt>
-                  <dd className="m-0 break-words text-[14px] font-semibold text-ink">{r.value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          ) : view.rows.length > 0 && <ReadRows rows={view.rows} />}
+          {view.sections?.map(({ title, rows, notes }, index) => (
+            <section
+              key={title}
+              className={index > 0 || view.rows.length > 0 ? 'border-t border-line' : undefined}
+            >
+              <h3 className="px-4 pt-3 text-[14px] font-semibold text-ink">{title}</h3>
+              <ReadRows rows={rows} />
+              {!!notes?.length && <div className="px-4 pb-3"><ReadNotes notes={notes} /></div>}
+            </section>
+          ))}
         </div>
       )}
+      {view.truncated && (
+        <p className="mt-2 text-[13.5px] text-ink-muted">
+          <Trans>Chi tiết theo chuồng hoặc lô chưa đầy đủ.</Trans>
+        </p>
+      )}
+      <ReadNotes notes={view.notes} />
     </AssistantTurn>
   );
 };
 
 const chip =
   'inline-flex h-14 min-w-[72px] cursor-pointer flex-col items-center justify-center rounded-xl border-0 bg-surface px-3 text-ink shadow-[0_0_0_1px_var(--color-line)] hover:bg-[color-mix(in_srgb,var(--color-brand)_8%,var(--color-surface))] hover:shadow-[0_0_0_1.5px_var(--color-brand)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+
+const FeedingFrequencyAnswers: React.FC<{ onAnswer: (addition: string) => void }> = ({ onAnswer }) => {
+  const { t } = useLingui();
+  const [endDate, setEndDate] = useState('');
+  const daily = feedingDailyAnswer(endDate);
+  return (
+    <div className="flex max-w-[620px] flex-col items-start gap-2" role="group" aria-label={t`Tần suất cho ăn`}>
+      <button type="button" className={`${chip} h-11!`} onClick={() => onAnswer(FEED_ONCE)}>
+        <Trans>Cho ăn một lần</Trans>
+      </button>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">
+          <Trans>Ngày kết thúc lịch hằng ngày</Trans>
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="h-11 rounded-xl border border-line bg-surface px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-focus"
+          />
+        </label>
+        <button
+          type="button"
+          disabled={!daily}
+          className={`${chip} h-11! disabled:cursor-not-allowed disabled:opacity-50`}
+          onClick={() => daily && onAnswer(daily)}
+        >
+          <Trans>Gửi lựa chọn hằng ngày</Trans>
+        </button>
+      </div>
+    </div>
+  );
+};
 
 /** Under a question back: date+time pickers, next days, common clock times or durations. */
 const QuickAnswers: React.FC<{
@@ -211,15 +292,7 @@ const QuickAnswers: React.FC<{
   const missing = missingOf(text);
   const finishPresets = missing === 'busyUntil' ? busyUntilOptions(lastUserText) : [];
   const dtPresets = missing === 'datetime' ? datetimeOptions() : [];
-  const defaultDateTime =
-    finishPresets[0]?.isoLocal ??
-    dtPresets[0]?.isoLocal ??
-    (() => {
-      const d = new Date();
-      d.setDate(d.getDate() + 1);
-      d.setHours(8, 30, 0, 0);
-      return toDateTimeLocal(d);
-    })();
+  const defaultDateTime = finishPresets[0]?.isoLocal ?? dtPresets[0]?.isoLocal ?? '';
   const [customDateTime, setCustomDateTime] = useState(defaultDateTime);
 
   if (!missing) return null;

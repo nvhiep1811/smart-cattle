@@ -7,6 +7,72 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 /** What a clarification asks for, so quick answers can be offered under it. */
 export type Missing = 'busyUntil' | 'datetime' | 'date' | 'time' | 'minutes' | null;
+export type ShortAnswerField = 'time' | 'datetime' | 'minutes' | 'feedingFrequency';
+
+/** Only these known single-field prompts allow a short answer from the Ask composer. */
+export const shortAnswerFieldOf = (text: string): ShortAnswerField | null => {
+  switch (text.trim().normalize('NFC')) {
+    case 'Vui lòng cho biết thời lượng thực hiện, từ 1 đến 1440 phút.':
+    case 'Please provide a duration between 1 and 1440 minutes.':
+      return 'minutes';
+    case 'Vui lòng cho biết giờ bắt đầu tiêm phòng cụ thể.':
+    case 'Please provide the exact vaccination start time.':
+      return 'time';
+    case 'Vui lòng cho biết ngày, năm và giờ cụ thể.':
+    case 'Please provide the exact date, year and time.':
+      return 'datetime';
+    case 'Bạn muốn cho ăn một lần hay hằng ngày? Nếu hằng ngày, vui lòng cho biết ngày kết thúc.':
+    case 'Is this feeding one time or every day? If every day, please include the end date.':
+      return 'feedingFrequency';
+    default:
+      return null;
+  }
+};
+
+// Canonical request phrases understood by Core, independent of UI locale.
+// eslint-disable-next-line lingui/no-unlocalized-strings -- request text parsed by Core
+export const FEED_ONCE = 'một lần';
+// eslint-disable-next-line lingui/no-unlocalized-strings -- request text parsed by Core
+const FEED_DAILY = 'hằng ngày';
+
+const isCalendarDate = (iso: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso;
+};
+
+export const feedingDailyAnswer = (iso: string): string | null => {
+  if (!isCalendarDate(iso)) return null;
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- request text parsed by Core
+  return `${FEED_DAILY} đến ngày ${iso}`;
+};
+
+const EXACT_DATE = String.raw`(?:(?<iso>\d{4}-\d{2}-\d{2})|(?<day>\d{1,2})/(?<month>\d{1,2})/(?<year>\d{4}))`;
+const EXACT_CLOCK = String.raw`(?<hour>[01]?\d|2[0-3])[:h](?<minute>[0-5]\d)(?::(?<second>[0-5]\d))?`;
+const REPLY_END = String.raw`(?:\s+nhé)?\s*[.!]?$`;
+const DATE_THEN_TIME = new RegExp(String.raw`^(?:(?:ngày|on)\s+)?${EXACT_DATE}(?:T|\s+(?:(?:lúc|at)\s+)?)${EXACT_CLOCK}${REPLY_END}`, 'iu');
+const TIME_THEN_DATE = new RegExp(String.raw`^(?:(?:lúc|at)\s+)?${EXACT_CLOCK}\s+(?:ngày|on)\s+${EXACT_DATE}${REPLY_END}`, 'iu');
+
+/** Accept only a standalone, complete local timestamp; Core validates it against the draft. */
+export const shortDateTimeAnswer = (input: string): string | null => {
+  const groups = (DATE_THEN_TIME.exec(input) ?? TIME_THEN_DATE.exec(input))?.groups;
+  if (!groups) return null;
+  const { iso, day, month, year, hour, minute, second } = groups;
+  const date = iso ?? `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  if (!isCalendarDate(date)) return null;
+  return `${date} ${hour.padStart(2, '0')}:${minute}${second ? `:${second}` : ''}`;
+};
+
+export const feedingFrequencyAnswer = (input: string): string | null => {
+  if (/^(?:(?:chỉ|just)\s+)?(?:một\s+lần|1\s+lần|once|one\s+time)(?:\s+(?:thôi|nhé))*\s*[.!]?$/iu.test(input)) {
+    return FEED_ONCE;
+  }
+  const daily = /^(?:h[ằà]ng\s+ngày|mỗi\s+ngày|daily|every\s+day)(?:\s*,?\s*(?:đến(?:\s+hết)?(?:\s+ngày)?|until)\s+(?:(\d{4}-\d{2}-\d{2})|(\d{1,2})\/(\d{1,2})\/(\d{4})))?(?:\s+nhé)?\s*[.!]?$/iu.exec(input);
+  if (!daily) return null;
+  const [, iso, day, month, year] = daily;
+  if (iso) return feedingDailyAnswer(iso);
+  return year ? feedingDailyAnswer(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`) : FEED_DAILY;
+};
 
 export const missingOf = (text: string): Missing => {
   const t = text.toLowerCase();
@@ -15,6 +81,7 @@ export const missingOf = (text: string): Missing => {
     /mã bò|cattle code|chưa đủ thông tin|not enough details|vui lòng xác nhận|please confirm/.test(
       t,
     ) ||
+    (/(?:một lần|one[- ]time)/.test(t) && /(?:h[ằà]ng ngày|every day)/.test(t)) ||
     (/phút|thời lượng|duration|minutes/.test(t) && /ngày|date/.test(t))
   ) {
     return null;
@@ -52,31 +119,23 @@ export const busyUntilAnswer = (isoLocal: string) => {
 export const toDateTimeLocal = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-/**
- * Extracts the earliest stated start date+time from the user's previous request so planned-finish quick
- * answers can offer grounded "+30 phút / +1 giờ / +2 giờ" chips anchored to the user's own start time.
- */
+/** UTC is a carrier for the explicit farm wall-clock time, not a conversion from the device's zone. */
 export const parseStartDateTime = (request: string | undefined): Date | null => {
   if (!request) return null;
-  const isoDate = request.match(/(?<![0-9])(\d{4})-(\d{2})-(\d{2})(?![0-9])/);
-  const vnDate = request.match(/(?<![0-9/])(\d{2})\/(\d{2})\/(\d{4})(?![0-9/])/);
-  const dateMatch =
-    isoDate && (!vnDate || (isoDate.index ?? 0) <= (vnDate.index ?? 0))
-      ? { y: Number(isoDate[1]), m: Number(isoDate[2]), d: Number(isoDate[3]) }
-      : vnDate
-        ? { y: Number(vnDate[3]), m: Number(vnDate[2]), d: Number(vnDate[1]) }
-        : null;
-  if (!dateMatch) return null;
-  const timeMatch = request.match(/(?<![0-9:-])([01]?\d|2[0-3]):([0-5]\d)(?![0-9:])/);
-  if (!timeMatch) return null;
-  const dt = new Date(
-    dateMatch.y,
-    dateMatch.m - 1,
-    dateMatch.d,
-    Number(timeMatch[1]),
-    Number(timeMatch[2]),
+  const text = request.normalize('NFC');
+  const starts = [...text.matchAll(/(?<![\p{L}\p{N}_])(?:bắt\s+đầu|starts?(?:\s+at)?|starting)(?![\p{L}\p{N}_])/giu)];
+  if (starts.length !== 1) return null;
+  const [start] = starts;
+  if (/(?<![\p{L}\p{N}_])(?:không(?:\s+phải)?|đừng|not|never)\s+$/iu.test(text.slice(0, start.index))) return null;
+  const rest = text.slice(start.index + start[0].length);
+  const stamp = rest.match(
+    /^\s*[:=]?\s*(?:(?:ngày|on)\s+)?(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\/(\d{1,2})\/(\d{4}))(?:T|\s+(?:(?:lúc|at)\s+)?)([01]?\d|2[0-3])[:h]([0-5]\d)(?=$|[\s,;.!])/iu,
   );
-  return Number.isNaN(dt.getTime()) ? null : dt;
+  if (!stamp || /^\s*,?\s*(?:[+-]\s*\d|(?:z|utc|gmt|hoặc|hay|or)(?![\p{L}\p{N}_]))/iu.test(rest.slice(stamp[0].length))) return null;
+  const [, isoYear, isoMonth, isoDay, vnDay, vnMonth, vnYear, hour, minute] = stamp;
+  const local = `${isoYear ?? vnYear}-${(isoMonth ?? vnMonth).padStart(2, '0')}-${(isoDay ?? vnDay).padStart(2, '0')}T${hour.padStart(2, '0')}:${minute}`;
+  const date = new Date(`${local}:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 16) === local ? date : null;
 };
 
 /**

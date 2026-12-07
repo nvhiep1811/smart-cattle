@@ -8,6 +8,7 @@ import com.smartcattle.core_service.domain.agent.api.AgentActionDraftDtos.DraftD
 import com.smartcattle.core_service.domain.agent.api.AgentActionDraftDtos.DraftResponse;
 import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts.Kind;
 import com.smartcattle.core_service.domain.agent.dialogue.AgentActionDraftService.Admission;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentConversationRepository.DraftHistoryOutcome;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.ProposalResponse;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiCompletion;
@@ -67,7 +68,8 @@ public class AgentActionDraftPersistence {
                 || !actorId.equals(requester.userId()) || !conversationId.equals(requester.conversationId())) throw new AppException(ErrorCode.FORBIDDEN);
         return usage.complete(handle, () -> delegatedAuthority.lock(requester, null), () -> {
             delegatedAuthority.requireSubmissionIdentity(requester); currentInvocation.run();
-            UUID assistant = conversations.saveDraftExchange(farmId, actorId, conversationId, content, decision.message());
+            UUID assistant = conversations.saveDraftExchange(farmId, actorId, conversationId, content,
+                    decision.message(), historyOutcome(draftContext, decision.kind()));
             if (draftContext != null) draftContexts.recordOutcome(draftContext, decision.kind(), 2);
             View proposal = null;
             if (decision.kind() == Kind.PROPOSAL) {
@@ -124,13 +126,19 @@ public class AgentActionDraftPersistence {
                                                 String content, DraftDecision decision, Admission admission,
                                                 AgentDraftContext draftContext) {
         if (!actorId.equals(proposals.actor(farmId))) throw new AgentConversationNotFoundException();
-        UUID assistantId = conversations.saveDraftExchange(farmId, actorId, conversationId, content, decision.message());
-        if (draftContext != null) draftContexts.recordOutcome(draftContext, decision.kind(), 2);
+        UUID assistantId = conversations.saveDraftExchange(farmId, actorId, conversationId, content,
+                decision.message(), historyOutcome(draftContext, decision.kind()));
         ProposalResponse proposal = null;
         if (decision.kind() == Kind.PROPOSAL) {
             proposal = decision.action() == null
                     ? proposals.createAdmittedDraft(farmId, conversationId, decision.request(), admission)
                     : proposals.createTypedAdmittedDraft(farmId, conversationId, decision.toolName(), decision.action(), admission);
+            if (draftContext != null && draftContext.isProposalRevision()) {
+                proposals.supersede(farmId, draftContext.revisableProposalId(), proposal.toolName());
+            }
+        }
+        if (draftContext != null) {
+            draftContexts.recordOutcome(draftContext, decision.kind(), 2, proposal == null ? null : proposal.proposalId());
         }
         return new AiCompletion<>(new DraftResponse(decision.kind(), decision.message(), proposal),
                 new AiResultRef(AiOperationKind.AGENT_DRAFT, assistantId, decision.kind().name(),
@@ -146,6 +154,12 @@ public class AgentActionDraftPersistence {
             throw new AgentConversationNotFoundException();
         }
         return new DraftResponse(kind, result.safeDraftMessage(), proposal);
+    }
+
+    private static DraftHistoryOutcome historyOutcome(AgentDraftContext context, Kind kind) {
+        if (context == null) return null;
+        if (context.isActionCancelled()) return DraftHistoryOutcome.CANCELLED;
+        return kind == Kind.CLARIFICATION ? DraftHistoryOutcome.CLARIFICATION : null;
     }
 
     private Kind replayKind(UUID farmId, UUID actorId, UUID conversationId, AiResultRef result) {

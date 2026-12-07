@@ -328,6 +328,7 @@ export interface components {
       success: boolean;
       code: string;
       message: string;
+      /** @description On a stored terminal 5xx replay, Agent may return retryKeyPolicy NEW_KEY to allow a fresh explicit attempt. Other responses retain their existing data shapes. */
       data: unknown;
     };
     MessageRequest: {
@@ -638,7 +639,7 @@ export interface components {
       role: 'USER' | 'ASSISTANT';
       content: string;
       toolName?: string | null;
-      /** @description READ keeps its tool-specific result; legacy ADVICE has null data. Structured ADVICE uses AgentAdviceData. Snapshot is historical, not a refreshed read; source visibility is rechecked on replay/history. */
+      /** @description READ keeps its tool-specific result; legacy ADVICE has null data. Structured ADVICE uses AgentAdviceData. A draft turn may have server-set draftOutcome CLARIFICATION or CANCELLED with null kind and toolName. Snapshot is historical, not a refreshed read; source visibility is rechecked on replay/history. */
       data?: unknown;
       /**
        * @description Null on legacy messages; FAILURE is server-owned and cannot be selected by the model.
@@ -857,6 +858,8 @@ export interface components {
      *     AI_PROVIDER_CIRCUIT_OPEN (local circuit open on final attempted route),
      *     or SERVICE_UNAVAILABLE (timeout, 5xx, network, structured output or configuration failure).
      *     Terminal replay keeps the stored failure outcome/code and never replays an old Retry-After deadline.
+     *     A stored terminal 5xx replay may return data.retryKeyPolicy NEW_KEY. Without this marker,
+     *     reuse the original key and unchanged input after a 5xx; it does not prove the operation failed.
      */
     ProviderUnavailable: {
       headers: {

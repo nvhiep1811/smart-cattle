@@ -40,6 +40,72 @@ const msg = (over: Partial<AgentMessage>): AgentMessage => ({
 const at = (iso: string) => new Date(iso).getTime();
 
 describe("the worker's assistant", () => {
+  it('shows the herd count before history and treats group limits as a note, not a metric', () => {
+    const view = readView(msg({ kind: 'READ', toolName: 'herd.report', data: {
+      byProductionBatchGroupCount: 8,
+      exitedCattleCount: 3,
+      byProductionBatchTruncated: true,
+      soldCattleCount: 2,
+      totalCattleCount: 5,
+      byBarnTruncated: false,
+      activeCattleCount: 0,
+      byBarnGroupCount: 1,
+    } }));
+    assert.deepEqual(view.facts, [
+      { key: 'activeCattleCount', value: 0 },
+      { key: 'soldCattleCount', value: 2 },
+      { key: 'exitedCattleCount', value: 3 },
+      { key: 'totalCattleCount', value: 5 },
+    ]);
+    assert.equal(view.truncated, true);
+  });
+
+  it('does not invent a zero when the herd count is missing or invalid', () => {
+    for (const activeCattleCount of [null, undefined, '0', -1, 1.5]) {
+      const view = readView(msg({ kind: 'READ', toolName: 'herd.report', data: {
+        activeCattleCount, byBarnGroupCount: 0, byBarnTruncated: false,
+      } }));
+      assert.deepEqual(view.facts, []);
+    }
+  });
+
+  it('shows the ratio before feed and gain without treating internal data as a report metric', () => {
+    const view = readView(msg({ kind: 'READ', toolName: 'fcr.summary', data: {
+      totalGainKg: 50,
+      totalFeedKg: 260,
+      fcr: 5.2,
+      reasons: [],
+      currency: 'VND',
+      recordedFeedCost: 99,
+    } }));
+    assert.deepEqual(view.facts, [
+      { key: 'fcr', value: 5.2 },
+      { key: 'totalFeedKg', value: 260 },
+      { key: 'totalGainKg', value: 50 },
+    ]);
+    assert.equal(view.fcrUnavailable, false);
+  });
+
+  it('distinguishes unavailable FCR from zero and keeps only known missing-data reasons', () => {
+    const view = readView(msg({ kind: 'READ', toolName: 'fcr.summary', data: {
+      fcr: null,
+      totalFeedKg: 0,
+      totalGainKg: -5,
+      reasons: ['NO_FEED_DATA', 'NO_FEED_DATA', 'UNRECOGNIZED', 'MISSING_BOUNDARY_WEIGHT'],
+    } }));
+    assert.equal(view.fcrUnavailable, true);
+    assert.deepEqual(view.facts, [{ key: 'totalFeedKg', value: 0 }, { key: 'totalGainKg', value: -5 }]);
+    assert.deepEqual(view.fcrReasons, ['NO_FEED_DATA', 'MISSING_BOUNDARY_WEIGHT']);
+  });
+
+  it('does not coerce strings and non-finite values into FCR metrics', () => {
+    const view = readView(msg({ kind: 'READ', toolName: 'fcr.summary', data: {
+      fcr: '0', totalFeedKg: Infinity, totalGainKg: null,
+    } }));
+    assert.equal(view.fcrUnavailable, true);
+    assert.deepEqual(view.facts, []);
+  });
+
   it('tells where a record stands, the clock deciding when the server has not said yet', () => {
     const now = at('2026-11-23T08:05:00Z');
     assert.equal(proposalState(proposal(), now), 'pending');
@@ -77,6 +143,21 @@ describe("the worker's assistant", () => {
       { proposal: proposal({ proposalId: 'old' }), createdAt: '2026-11-22T08:00:00Z' },
     ]);
     assert.deepEqual([...paired.entries()].map(([m, p]) => [m, p.proposalId]), [['draft', 'p1']]);
+  });
+
+  it('never pairs a cancelled draft with a nearby proposal, even if its timestamp is closer', () => {
+    const messages = [
+      msg({ id: 'draft', createdAt: '2026-11-23T08:00:00.050Z' }),
+      msg({
+        id: 'cancelled', createdAt: '2026-11-23T08:00:00.200Z',
+        data: { draftOutcome: 'CANCELLED' },
+      }),
+    ];
+    const paired = pairProposals(messages, [
+      { proposal: proposal(), createdAt: '2026-11-23T08:00:00.195Z' },
+    ]);
+    assert.equal(paired.get('draft')?.proposalId, 'p1');
+    assert.equal(paired.has('cancelled'), false);
   });
 
   it('shows a lookup as short lines and never a price, even if a tool returns one', () => {
@@ -140,7 +221,11 @@ describe("the worker's assistant", () => {
     assert.equal(missingConv.suggestNewConversation, true);
 
     assert.equal(classifyAgentFailure({ status: 403, code: 'FORBIDDEN' }).retryable, false);
-    assert.equal(classifyAgentFailure({ status: 400, code: 'INVALID_INPUT' }).retryable, false);
+    const invalid = classifyAgentFailure({
+      status: 400, code: 'INVALID_INPUT', serverMessage: 'Invalid input data provided',
+    });
+    assert.equal(invalid.kind, 'invalid_input');
+    assert.equal(invalid.retryable, false);
     assert.equal(
       classifyAgentFailure({ status: 409, code: 'CONFLICT', serverMessage: 'Ambiguous cattle code' })
         .kind,
@@ -153,11 +238,50 @@ describe("the worker's assistant", () => {
 
     const unavailable = classifyAgentFailure({ status: 503, code: 'SERVICE_UNAVAILABLE' });
     assert.equal(unavailable.retryable, true);
-    assert.equal(unavailable.freshKeyOnRetry, true);
+    assert.equal(unavailable.freshKeyOnRetry, false);
 
     const offline = classifyAgentFailure({ status: 0, code: 'NETWORK' });
     assert.equal(offline.kind, 'network');
     assert.equal(offline.retryable, true);
     assert.equal(offline.freshKeyOnRetry, false);
+  });
+
+  it('keeps context for unknown conflicts and only suggests starting over when full', () => {
+    for (const serverMessage of ['Draft context changed while planning action draft', undefined]) {
+      const failure = classifyAgentFailure({ status: 409, code: 'CONFLICT', serverMessage });
+      assert.equal(failure.kind, 'conflict');
+      assert.equal(failure.retryable, false);
+      assert.equal(failure.suggestNewConversation, false);
+    }
+
+    const full = classifyAgentFailure({
+      status: 409, code: 'CONFLICT', serverMessage: 'Agent conversation is full',
+    });
+    assert.equal(full.kind, 'conversation_full');
+    assert.equal(full.retryable, false);
+    assert.equal(full.suggestNewConversation, true);
+  });
+
+  it('distinguishes a protected-input rejection from a generic validation failure', () => {
+    const failure = classifyAgentFailure({
+      status: 400,
+      code: 'INVALID_INPUT',
+      serverMessage: 'Do not include credentials or payment details in agent messages',
+    });
+    assert.equal(failure.kind, 'sensitive_input');
+    assert.equal(failure.retryable, false);
+    assert.equal(failure.suggestNewConversation, false);
+  });
+
+  it('keeps the same request key on an uncertain retry and rotates only after a terminal replay', () => {
+    for (const status of [500, 502, 503, 504]) {
+      assert.equal(classifyAgentFailure({ status, code: 'UNKNOWN_ERROR' }).freshKeyOnRetry, false);
+    }
+    assert.equal(classifyAgentFailure({
+      status: 503, code: 'SERVICE_UNAVAILABLE', data: { retryKeyPolicy: 'NEW_KEY' },
+    }).freshKeyOnRetry, true);
+    assert.equal(classifyAgentFailure({
+      status: 409, code: 'AI_REQUEST_EXPIRED',
+    }).freshKeyOnRetry, true);
   });
 });

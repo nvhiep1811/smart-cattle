@@ -2,13 +2,15 @@ msgid ""
 msgstr ""
 
 #. placeholder {0}: cows.total
+#. placeholder {0}: format.number(f.value)
+#: src/features/assistant/components/Turns.tsx:190
 #: src/features/tasks/screens/PhotoRunScreen.tsx:74
 #: src/features/tasks/screens/VaccRunScreen.tsx:120
 msgid "{0} con"
 msgstr "{0} head"
 
 #. placeholder {0}: view.total
-#: src/features/assistant/components/Turns.tsx:158
+#: src/features/assistant/components/Turns.tsx:165
 msgid "{0} kết quả"
 msgstr "{0} results"
 
@@ -170,7 +172,7 @@ msgstr "Record"
 msgid "Bản ghi đã hết hạn hoặc dữ liệu vừa đổi. Nhờ trợ lý soạn lại."
 msgstr "This record expired or the data just changed. Ask the assistant to draft it again."
 
-#: src/features/assistant/components/AssistantSheet.tsx:272
+#: src/features/assistant/components/AssistantSheet.tsx:282
 msgid "Bạn hỏi nhanh quá, đợi một chút rồi gửi lại."
 msgstr "You're asking too fast. Wait a moment, then send again."
 
@@ -181,6 +183,10 @@ msgstr "You're not allowed to record this."
 #: src/features/assistant/components/AssistantSheet.tsx:227
 msgid "Bạn không có quyền xem dữ liệu hoặc thực hiện yêu cầu này."
 msgstr "You do not have permission to view this data or perform this request."
+
+#: src/features/assistant/components/Turns.tsx:377
+msgid "Bản nháp đã dừng"
+msgstr "Draft cancelled"
 
 #: src/features/tasks/screens/IntakeRunScreen.tsx:441
 msgid "Bắt đầu"
@@ -204,7 +210,7 @@ msgstr "Turn on flashlight"
 msgid "Bị trừ"
 msgstr "Deducted"
 
-#: src/features/assistant/components/labels.ts:98
+#: src/features/assistant/components/labels.ts:119
 msgid "Bình thường"
 msgstr "Normal"
 
@@ -213,7 +219,7 @@ msgstr "Normal"
 msgid "Bò"
 msgstr "Cattle"
 
-#: src/features/assistant/components/AssistantSheet.tsx:446
+#: src/features/assistant/components/AssistantSheet.tsx:456
 #: src/features/assistant/components/ProposalCard.tsx:267
 #: src/features/tasks/components/OutboxSheet.tsx:84
 #: src/features/tasks/components/PaperSheet.tsx:121
@@ -288,7 +294,7 @@ msgstr "Step {stepNumber}/{stepCount}: {stepName}"
 msgid "Bước trước"
 msgstr "Previous step"
 
-#: src/features/assistant/components/AssistantSheet.tsx:701
+#: src/features/assistant/components/AssistantSheet.tsx:711
 msgid "Các chuồng đang nuôi bao nhiêu con?"
 msgstr "How many cattle are in each barn?"
 
@@ -317,7 +323,7 @@ msgstr "Isolation · {0}"
 msgid "Cách tính điểm"
 msgstr "How points work"
 
-#: src/features/assistant/components/labels.ts:86
+#: src/features/assistant/components/labels.ts:107
 msgid "Cái"
 msgstr "Female"
 
@@ -338,7 +344,7 @@ msgstr "The assistant needs a connection"
 msgid "Cần có mạng để ghi."
 msgstr "A connection is needed to record."
 
-#: src/features/assistant/components/AssistantSheet.tsx:287
+#: src/features/assistant/components/AssistantSheet.tsx:297
 msgid "Cần có mạng để hỏi trợ lý."
 msgstr "A connection is needed to ask the assistant."
 
@@ -346,16 +352,16 @@ msgstr "A connection is needed to ask the assistant."
 msgid "cần để ý"
 msgstr "to check"
 
-#: src/features/assistant/components/labels.ts:54
+#: src/features/assistant/components/labels.ts:61
 msgid "Cân hiện tại"
 msgstr "Current weight"
 
-#: src/features/assistant/components/labels.ts:53
+#: src/features/assistant/components/labels.ts:60
 msgid "Cân lúc nhập"
 msgstr "Weight on arrival"
 
 #: src/features/assistant/components/labels.ts:37
-#: src/features/assistant/components/labels.ts:55
+#: src/features/assistant/components/labels.ts:62
 msgid "Cân nặng"
 msgstr "Weight"
 
@@ -367,7 +373,7 @@ msgstr "The camera is needed to scan ear tags."
 msgid "Cần thêm thông tin"
 msgstr "Needs more information"
 
-#: src/features/assistant/components/labels.ts:99
+#: src/features/assistant/components/labels.ts:120
 msgid "Cao"
 msgstr "High"
 
@@ -392,16 +398,20 @@ msgid "Câu hỏi quá dài"
 msgstr "Message too long"
 
 #: src/features/assistant/components/AssistantSheet.tsx:252
-msgid "Câu này chưa hợp lệ. Kiểm tra lại nội dung rồi sửa câu hỏi."
-msgstr "This message is not valid. Review and edit your question."
+#~ msgid "Câu này chưa hợp lệ. Kiểm tra lại nội dung rồi sửa câu hỏi."
+#~ msgstr "This message is not valid. Review and edit your question."
 
-#: src/features/assistant/components/labels.ts:69
+#: src/features/assistant/components/labels.ts:76
 msgid "Chẩn đoán"
 msgstr "Diagnosis"
 
 #: src/features/profile/screens/PointsDetailScreen.tsx:69
 msgid "Chi tiết điểm"
 msgstr "Points details"
+
+#: src/features/assistant/components/Turns.tsx:278
+msgid "Chi tiết theo chuồng hoặc lô chưa đầy đủ."
+msgstr "The breakdown by barn or batch is incomplete."
 
 #: src/features/tasks/screens/CheckRunScreen.tsx:544
 msgid "Chờ duyệt"
@@ -444,6 +454,10 @@ msgstr "No points earned yet"
 msgid "Chưa có ghi nhận điểm trong tháng này"
 msgstr "No point records this month"
 
+#: src/features/assistant/components/labels.ts:90
+msgid "Chưa có lần cho ăn nào được ghi cho lô trong kỳ."
+msgstr "No feeding recorded for the lot in this period."
+
 #: src/features/tasks/screens/CheckRunScreen.tsx:211
 msgid "Chưa có lần kiểm tra nào trong hồ sơ"
 msgstr "No check in its record yet"
@@ -476,7 +490,7 @@ msgstr "Couldn't record it. Try again in a few minutes."
 msgid "Chưa ghi gì"
 msgstr "Nothing recorded yet"
 
-#: src/features/assistant/components/labels.ts:92
+#: src/features/assistant/components/labels.ts:113
 #: src/features/tasks/screens/MonthScreen.tsx:96
 msgid "Chưa làm"
 msgstr "Not started"
@@ -527,6 +541,14 @@ msgstr "Couldn't load today's schedule."
 msgid "Chưa tải được lịch hôm nay. Kéo xuống để thử lại."
 msgstr "Couldn't load today's schedule. Pull down to try again."
 
+#: src/features/assistant/components/Turns.tsx:184
+msgid "Chưa tính được"
+msgstr "Not available"
+
+#: src/features/assistant/components/labels.ts:91
+msgid "Chưa xác nhận đã ghi đủ thức ăn của kỳ này."
+msgstr "Feeding records for this period have not been confirmed as complete."
+
 #: src/features/tasks/components/PaperSheet.tsx:170
 msgid "Chứng từ mới"
 msgstr "New paper"
@@ -536,7 +558,7 @@ msgid "Chứng từ mua"
 msgstr "Purchase papers"
 
 #: src/features/assistant/components/labels.ts:26
-#: src/features/assistant/components/labels.ts:60
+#: src/features/assistant/components/labels.ts:67
 msgid "Chuồng"
 msgstr "Barn"
 
@@ -576,9 +598,13 @@ msgstr "Shoot page"
 msgid "CN"
 msgstr "Sun"
 
-#: src/features/assistant/components/Turns.tsx:124
+#: src/features/assistant/components/Turns.tsx:128
 msgid "Có"
 msgstr "Yes"
+
+#: src/features/assistant/components/labels.ts:96
+msgid "Có bò vào hoặc ra khỏi lô trong kỳ; chọn kỳ sau lần nhập hay bán cuối."
+msgstr "Cattle joined or left the lot in this period. Pick a period after the last intake or sale."
 
 #: src/features/tasks/screens/CheckRunScreen.tsx:333
 msgid "Có dấu hiệu"
@@ -588,9 +614,21 @@ msgstr "Showing signs"
 msgid "Có dấu hiệu · chờ duyệt"
 msgstr "Showing signs · awaiting review"
 
+#: src/features/assistant/components/labels.ts:93
+msgid "Có lần cho ăn theo lịch chưa được ghi."
+msgstr "A scheduled feeding has not been recorded."
+
 #: src/features/assistant/components/labels.ts:20
 msgid "Có lỗi"
 msgstr "Something went wrong"
+
+#: src/features/assistant/components/AssistantSheet.tsx:256
+msgid "Có thông tin nhạy cảm"
+msgstr "Sensitive information detected"
+
+#: src/features/assistant/components/labels.ts:94
+msgid "Có thức ăn chưa quy đổi được ra kg."
+msgstr "Some feed cannot be converted to kilograms."
 
 #: src/features/health/components/ConditionGroup.tsx:94
 msgid "Có tín hiệu bệnh"
@@ -635,6 +673,10 @@ msgstr "{left} left to decide"
 msgid "còn {time}"
 msgstr "in {time}"
 
+#: src/features/assistant/components/labels.ts:92
+msgid "Còn bữa cho ăn trong kỳ chưa hoàn tất hoặc chưa duyệt."
+msgstr "Some feedings in this period have not been completed or approved."
+
 #: src/features/tasks/components/IntakeParts.tsx:264
 msgid "con chưa có số"
 msgstr "cow without a number"
@@ -670,6 +712,10 @@ msgstr "Earned +{0}"
 msgid "Công việc"
 msgstr "Task"
 
+#: src/features/assistant/components/labels.ts:47
+msgid "Đã bán"
+msgstr "Sold"
+
 #: src/features/assistant/components/ProposalCard.tsx:112
 msgid "Đã bỏ, không ghi gì"
 msgstr "Dropped, nothing recorded"
@@ -694,7 +740,7 @@ msgstr "Shift is over"
 msgid "Đã hoàn điểm"
 msgstr "Refunded"
 
-#: src/features/assistant/components/labels.ts:95
+#: src/features/assistant/components/labels.ts:116
 #: src/features/tasks/screens/MonthScreen.tsx:74
 msgid "Đã huỷ"
 msgstr "Cancelled"
@@ -703,6 +749,10 @@ msgstr "Cancelled"
 #: src/features/tasks/screens/MonthScreen.tsx:74
 msgid "Đã huỷ · {0}"
 msgstr "Cancelled · {0}"
+
+#: src/features/assistant/components/labels.ts:48
+msgid "Đã kết thúc nuôi"
+msgstr "Exited herd"
 
 #: src/features/tasks/screens/IntakeRunScreen.tsx:371
 msgid "Đã nhập"
@@ -734,11 +784,11 @@ msgstr "done"
 msgid "Đã xong"
 msgstr "Done"
 
-#: src/features/assistant/components/labels.ts:96
+#: src/features/assistant/components/labels.ts:117
 msgid "Đang chờ"
 msgstr "Waiting"
 
-#: src/features/assistant/components/labels.ts:91
+#: src/features/assistant/components/labels.ts:112
 msgid "Đang điều trị"
 msgstr "In treatment"
 
@@ -751,7 +801,7 @@ msgstr "Sending"
 msgid "Đang gửi ảnh…"
 msgstr "Sending photo…"
 
-#: src/features/assistant/components/labels.ts:93
+#: src/features/assistant/components/labels.ts:114
 #: src/features/tasks/screens/MonthScreen.tsx:96
 msgid "Đang làm"
 msgstr "In progress"
@@ -764,8 +814,9 @@ msgstr "In progress · handed in"
 msgid "đang nhập"
 msgstr "recording"
 
-#: src/features/assistant/components/labels.ts:50
-#: src/features/assistant/components/labels.ts:83
+#: src/features/assistant/components/labels.ts:46
+#: src/features/assistant/components/labels.ts:57
+#: src/features/assistant/components/labels.ts:104
 msgid "Đang nuôi"
 msgstr "On the farm"
 
@@ -785,7 +836,7 @@ msgstr "Sick, could not be done"
 msgid "Đang tải…"
 msgstr "Loading…"
 
-#: src/features/assistant/components/AssistantSheet.tsx:261
+#: src/features/assistant/components/AssistantSheet.tsx:271
 msgid "Đang xử lý câu trước"
 msgstr "Previous turn in progress"
 
@@ -824,7 +875,7 @@ msgstr "Change tag"
 
 #: src/components/ui/Sheet.tsx:90
 #: src/components/ui/Sheet.tsx:115
-#: src/features/assistant/components/AssistantSheet.tsx:759
+#: src/features/assistant/components/AssistantSheet.tsx:769
 #: src/features/tasks/components/IntakeParts.tsx:147
 #: src/features/tasks/components/IntakeParts.tsx:206
 #: src/features/tasks/components/IntakeParts.tsx:353
@@ -838,7 +889,7 @@ msgstr "Close"
 msgid "Đóng camera"
 msgstr "Close the camera"
 
-#: src/features/assistant/components/AssistantSheet.tsx:565
+#: src/features/assistant/components/AssistantSheet.tsx:575
 msgid "Đóng trợ lý"
 msgstr "Close assistant"
 
@@ -850,7 +901,7 @@ msgstr "Put the code on the ear tag inside the frame"
 msgid "Đưa nhãn lọ vào khung"
 msgstr "Fit the vial label in the frame"
 
-#: src/features/assistant/components/labels.ts:85
+#: src/features/assistant/components/labels.ts:106
 msgid "Đực"
 msgstr "Male"
 
@@ -873,7 +924,7 @@ msgstr "Set tag number"
 msgid "Gắn thẻ kho {freeCode}"
 msgstr "Use stock tag {freeCode}"
 
-#: src/features/assistant/components/labels.ts:100
+#: src/features/assistant/components/labels.ts:121
 msgid "Gấp"
 msgstr "Urgent"
 
@@ -894,7 +945,7 @@ msgid "Ghi cho ăn"
 msgstr "Record feeding"
 
 #: src/features/assistant/components/labels.ts:35
-#: src/features/assistant/components/labels.ts:76
+#: src/features/assistant/components/labels.ts:83
 msgid "Ghi chú"
 msgstr "Note"
 
@@ -910,11 +961,11 @@ msgstr "Record again"
 msgid "Ghi tiêm"
 msgstr "Vaccination record"
 
-#: src/features/assistant/components/labels.ts:47
+#: src/features/assistant/components/labels.ts:54
 msgid "Giới tính"
 msgstr "Sex"
 
-#: src/features/assistant/components/labels.ts:46
+#: src/features/assistant/components/labels.ts:53
 msgid "Giống"
 msgstr "Breed"
 
@@ -953,11 +1004,11 @@ msgstr "Upload task photo"
 msgid "Gửi câu hỏi"
 msgstr "Send question"
 
-#: src/features/assistant/components/AssistantSheet.tsx:271
+#: src/features/assistant/components/AssistantSheet.tsx:281
 msgid "Gửi hơi nhanh"
 msgstr "Too many requests"
 
-#: src/features/assistant/components/AssistantSheet.tsx:388
+#: src/features/assistant/components/AssistantSheet.tsx:398
 #: src/features/tasks/components/OutboxSheet.tsx:86
 msgid "Gửi lại"
 msgstr "Send again"
@@ -974,9 +1025,25 @@ msgstr "Send task data"
 msgid "Gửi yêu cầu"
 msgstr "Send request"
 
-#: src/features/assistant/components/labels.ts:64
+#: src/features/assistant/components/labels.ts:71
 msgid "Hạn"
 msgstr "Due"
+
+#: src/features/assistant/components/AssistantSheet.tsx:257
+msgid "Hãy bỏ thông tin đăng nhập hoặc thanh toán khỏi câu trước khi gửi lại."
+msgstr "Remove sign-in or payment details before sending again."
+
+#: src/features/assistant/components/AssistantSheet.tsx:252
+msgid "Hãy kiểm tra lại nội dung rồi sửa câu trước khi gửi lại."
+msgstr "Check your message and edit it before sending again."
+
+#: src/features/assistant/components/AssistantSheet.tsx:262
+msgid "Hãy xem lại hội thoại và kiểm tra yêu cầu trước khi gửi lại."
+msgstr "Review the conversation and check your request before sending again."
+
+#: src/features/assistant/components/labels.ts:43
+msgid "Hệ số chuyển đổi thức ăn (FCR)"
+msgstr "Feed conversion ratio (FCR)"
 
 #: src/features/assistant/components/ProposalCard.tsx:114
 msgid "Hết hạn, không ghi gì"
@@ -1002,18 +1069,22 @@ msgstr "Support"
 msgid "Hoá đơn"
 msgstr "Invoice"
 
-#: src/features/assistant/components/AssistantSheet.tsx:256
+#: src/features/assistant/components/AssistantSheet.tsx:266
 msgid "Hội thoại đã đầy"
 msgstr "Conversation full"
 
 #: src/features/assistant/components/AssistantSheet.tsx:257
-msgid "Hội thoại đã đầy hoặc xung đột trạng thái. Mở hội thoại mới để tiếp tục."
-msgstr "This conversation is full or out of sync. Start a new conversation to continue."
+#~ msgid "Hội thoại đã đầy hoặc xung đột trạng thái. Mở hội thoại mới để tiếp tục."
+#~ msgstr "This conversation is full or out of sync. Start a new conversation to continue."
 
-#: src/features/assistant/components/AssistantSheet.tsx:408
-#: src/features/assistant/components/AssistantSheet.tsx:548
+#: src/features/assistant/components/AssistantSheet.tsx:418
+#: src/features/assistant/components/AssistantSheet.tsx:558
 msgid "Hội thoại mới"
 msgstr "New conversation"
+
+#: src/features/assistant/components/AssistantSheet.tsx:267
+msgid "Hội thoại này đã đạt giới hạn. Mở hội thoại mới để tiếp tục."
+msgstr "This conversation has reached its limit. Start a new conversation to continue."
 
 #: src/features/assistant/components/AssistantSheet.tsx:217
 msgid "Hội thoại này không còn tồn tại. Mở hội thoại mới để tiếp tục."
@@ -1023,7 +1094,7 @@ msgstr "This conversation no longer exists. Start a new conversation to continue
 msgid "Hợp đồng"
 msgstr "Contract"
 
-#: src/features/assistant/components/labels.ts:72
+#: src/features/assistant/components/labels.ts:79
 msgid "Kế hoạch"
 msgstr "Planned"
 
@@ -1047,18 +1118,18 @@ msgstr "Other"
 msgid "Kho hết thẻ trống"
 msgstr "No free tags in stock"
 
-#: src/features/assistant/components/labels.ts:87
+#: src/features/assistant/components/labels.ts:108
 #: src/features/health/components/ConditionGroup.tsx:61
 #: src/features/health/components/ConditionGroup.tsx:87
 #: src/features/tasks/components/IntakeParts.tsx:260
 msgid "Khoẻ"
 msgstr "Healthy"
 
-#: src/features/assistant/components/Turns.tsx:124
+#: src/features/assistant/components/Turns.tsx:128
 msgid "Không"
 msgstr "No"
 
-#: src/features/assistant/components/Turns.tsx:163
+#: src/features/assistant/components/Turns.tsx:171
 msgid "Không có dữ liệu nào khớp."
 msgstr "Nothing matches."
 
@@ -1157,6 +1228,10 @@ msgstr "Check the network and save again."
 msgid "Kiểm tra mạng rồi thử lại."
 msgstr "Check the network and try again."
 
+#: src/features/assistant/components/labels.ts:97
+msgid "Kỳ bắt đầu trước khi hệ thống ghi lịch sử lô; chọn kỳ ngắn hơn."
+msgstr "This period starts before lot history was recorded. Pick a shorter period."
+
 #: src/features/tasks/screens/CheckRunScreen.tsx:110
 msgid "Lạc sang chuồng khác"
 msgstr "Strayed into another barn"
@@ -1195,18 +1270,22 @@ msgstr "History"
 msgid "Lịch tháng"
 msgstr "Month calendar"
 
-#: src/features/assistant/components/AssistantSheet.tsx:700
+#: src/features/assistant/components/AssistantSheet.tsx:710
 msgid "Lịch tiêm tuần này"
 msgstr "Vaccinations this week"
 
 #: src/features/assistant/components/labels.ts:32
-#: src/features/assistant/components/labels.ts:68
+#: src/features/assistant/components/labels.ts:75
 msgid "Liều"
 msgstr "Dose"
 
 #: src/features/assistant/components/labels.ts:27
 msgid "Lô"
 msgstr "Lot"
+
+#: src/features/assistant/components/labels.ts:98
+msgid "Lô không có bò trong kỳ."
+msgstr "The lot had no cattle in this period."
 
 #: src/features/tasks/components/IntakeParts.tsx:433
 msgid "lô mới"
@@ -1225,7 +1304,7 @@ msgid "Lọc danh sách điểm"
 msgstr "Filter points list"
 
 #: src/features/assistant/components/labels.ts:38
-#: src/features/assistant/components/labels.ts:63
+#: src/features/assistant/components/labels.ts:70
 msgid "Lúc"
 msgstr "At"
 
@@ -1257,11 +1336,11 @@ msgstr "Save paper · {0} pages"
 msgid "Lý do khác"
 msgstr "Other reason"
 
-#: src/features/assistant/components/labels.ts:43
+#: src/features/assistant/components/labels.ts:50
 msgid "Mã"
 msgstr "Code"
 
-#: src/features/assistant/components/labels.ts:44
+#: src/features/assistant/components/labels.ts:51
 msgid "Mã bò"
 msgstr "Ear tag"
 
@@ -1277,15 +1356,15 @@ msgstr "The cattle code matches multiple records. Enter the exact cattle code an
 msgid "Mã thẻ chỉ gồm chữ, số và dấu -"
 msgstr "A tag code has only letters, digits and -"
 
-#: src/features/assistant/components/AssistantSheet.tsx:286
+#: src/features/assistant/components/AssistantSheet.tsx:296
 msgid "Mất kết nối"
 msgstr "Connection lost"
 
-#: src/features/assistant/components/AssistantSheet.tsx:281
+#: src/features/assistant/components/AssistantSheet.tsx:291
 msgid "Máy chủ gặp lỗi"
 msgstr "Server error"
 
-#: src/features/assistant/components/AssistantSheet.tsx:282
+#: src/features/assistant/components/AssistantSheet.tsx:292
 msgid "Máy chủ gặp lỗi khi xử lý yêu cầu. Thử lại sau ít phút."
 msgstr "The server ran into an error while processing your request. Try again in a few minutes."
 
@@ -1297,11 +1376,11 @@ msgstr "Open cow {code}"
 msgid "Mở Cài đặt"
 msgstr "Open Settings"
 
-#: src/features/assistant/components/AssistantSheet.tsx:505
+#: src/features/assistant/components/AssistantSheet.tsx:515
 msgid "Mở rộng trợ lý"
 msgstr "Expand assistant"
 
-#: src/features/assistant/components/labels.ts:77
+#: src/features/assistant/components/labels.ts:84
 msgid "Mô tả"
 msgstr "Description"
 
@@ -1310,31 +1389,31 @@ msgid "Mọi điểm cộng, điểm trừ và hoàn điểm sẽ hiển thị �
 msgstr "All earned, deducted, and refunded points will appear here."
 
 #. placeholder {0}: i + 1
-#: src/features/assistant/components/Turns.tsx:170
+#: src/features/assistant/components/Turns.tsx:178
 msgid "Mục {0}"
 msgstr "Item {0}"
 
-#: src/features/assistant/components/labels.ts:75
+#: src/features/assistant/components/labels.ts:82
 msgid "Mức độ"
 msgstr "Severity"
 
-#: src/features/assistant/components/labels.ts:103
+#: src/features/assistant/components/labels.ts:124
 msgid "Nặng"
 msgstr "Severe"
 
-#: src/features/assistant/components/labels.ts:65
+#: src/features/assistant/components/labels.ts:72
 msgid "Ngày"
 msgstr "Date"
 
-#: src/features/assistant/components/labels.ts:52
+#: src/features/assistant/components/labels.ts:59
 msgid "Ngày nhập"
 msgstr "Arrival date"
 
-#: src/features/assistant/components/labels.ts:51
+#: src/features/assistant/components/labels.ts:58
 msgid "Ngày sinh"
 msgstr "Birth date"
 
-#: src/features/assistant/components/labels.ts:89
+#: src/features/assistant/components/labels.ts:110
 msgid "Nghi bệnh"
 msgstr "Suspected"
 
@@ -1347,7 +1426,7 @@ msgstr "Suspected LSD"
 msgid "Nghi viêm da nổi cục"
 msgstr "Suspected lumpy skin disease"
 
-#: src/features/assistant/components/labels.ts:84
+#: src/features/assistant/components/labels.ts:105
 msgid "Ngưng"
 msgstr "Inactive"
 
@@ -1394,7 +1473,7 @@ msgstr "Enter batch number"
 msgid "Nhập số thẻ"
 msgstr "Enter tag number"
 
-#: src/features/assistant/components/labels.ts:101
+#: src/features/assistant/components/labels.ts:122
 msgid "Nhẹ"
 msgstr "Mild"
 
@@ -1403,7 +1482,7 @@ msgstr "Mild"
 msgid "Nhiệt"
 msgstr "Temperature"
 
-#: src/features/assistant/components/labels.ts:74
+#: src/features/assistant/components/labels.ts:81
 msgid "Nhiệt độ gần nhất"
 msgstr "Last temperature"
 
@@ -1429,7 +1508,7 @@ msgstr "Hand in again"
 msgid "Nộp việc"
 msgstr "Hand in"
 
-#: src/features/assistant/components/labels.ts:88
+#: src/features/assistant/components/labels.ts:109
 msgid "Ốm"
 msgstr "Sick"
 
@@ -1512,7 +1591,7 @@ msgstr "The readings are not valid; check them."
 msgid "Số lô thuốc"
 msgstr "Vaccine lot"
 
-#: src/features/assistant/components/labels.ts:71
+#: src/features/assistant/components/labels.ts:78
 msgid "Số lượng"
 msgstr "Quantity"
 
@@ -1537,7 +1616,7 @@ msgstr "Draft a record"
 msgid "Sửa {0}"
 msgstr "Edit {0}"
 
-#: src/features/assistant/components/AssistantSheet.tsx:434
+#: src/features/assistant/components/AssistantSheet.tsx:444
 msgid "Sửa câu"
 msgstr "Edit message"
 
@@ -1545,15 +1624,15 @@ msgstr "Edit message"
 msgid "Sửa số thẻ"
 msgstr "Edit tag number"
 
-#: src/features/assistant/components/labels.ts:49
+#: src/features/assistant/components/labels.ts:56
 msgid "Sức chứa"
 msgstr "Capacity"
 
-#: src/features/assistant/components/labels.ts:56
+#: src/features/assistant/components/labels.ts:63
 msgid "Sức khoẻ"
 msgstr "Health"
 
-#: src/features/assistant/components/labels.ts:57
+#: src/features/assistant/components/labels.ts:64
 msgid "Sức khoẻ lúc nhập"
 msgstr "Health on arrival"
 
@@ -1594,6 +1673,10 @@ msgstr "At the farm"
 msgid "Tắm bò"
 msgstr "Bathing"
 
+#: src/features/assistant/components/labels.ts:45
+msgid "Tăng trọng"
+msgstr "Weight gain"
+
 #: src/features/profile/screens/PointsDetailScreen.tsx:221
 msgid "Tất cả"
 msgstr "All"
@@ -1602,7 +1685,7 @@ msgstr "All"
 msgid "Tắt đèn pin"
 msgstr "Turn off flashlight"
 
-#: src/features/assistant/components/labels.ts:45
+#: src/features/assistant/components/labels.ts:52
 msgid "Tên"
 msgstr "Name"
 
@@ -1622,7 +1705,7 @@ msgstr "Next month"
 msgid "Tháng trước"
 msgstr "Previous month"
 
-#: src/features/assistant/components/labels.ts:97
+#: src/features/assistant/components/labels.ts:118
 msgid "Thấp"
 msgstr "Low"
 
@@ -1664,7 +1747,7 @@ msgstr "Add paper"
 msgid "Thêm dấu hiệu"
 msgstr "Add a sign"
 
-#: src/features/assistant/components/labels.ts:90
+#: src/features/assistant/components/labels.ts:111
 msgid "Theo dõi"
 msgstr "Monitoring"
 
@@ -1672,15 +1755,23 @@ msgstr "Monitoring"
 msgid "thiếu ảnh da"
 msgstr "skin photo missing"
 
+#: src/features/assistant/components/labels.ts:95
+msgid "Thiếu số cân của từng con đúng mốc đầu và cuối kỳ."
+msgstr "Missing each animal’s weight at the start and end of the period."
+
 #: src/features/assistant/components/labels.ts:28
 msgid "Thức ăn"
 msgstr "Feed"
+
+#: src/features/assistant/components/labels.ts:44
+msgid "Thức ăn đã ghi"
+msgstr "Feed recorded"
 
 #: src/features/assistant/components/ProposalCard.tsx:68
 msgid "Thức ăn trong kho"
 msgstr "Feed in stock"
 
-#: src/features/assistant/components/labels.ts:73
+#: src/features/assistant/components/labels.ts:80
 msgid "Thực tế"
 msgstr "Actual"
 
@@ -1692,7 +1783,7 @@ msgstr "Vaccination"
 msgid "Tiêm từng con"
 msgstr "Vaccinate each cow"
 
-#: src/features/assistant/components/labels.ts:78
+#: src/features/assistant/components/labels.ts:85
 msgid "Tiến độ"
 msgstr "Progress"
 
@@ -1730,6 +1821,14 @@ msgstr "Work starts"
 msgid "Tổng điểm"
 msgstr "Total points"
 
+#: src/features/assistant/components/labels.ts:49
+msgid "Tổng hồ sơ bò"
+msgstr "Total cattle records"
+
+#: src/features/assistant/components/labels.ts:99
+msgid "Tổng tăng trọng trong kỳ không dương."
+msgstr "Total weight gain in this period was zero or negative."
+
 #: src/features/assistant/components/labels.ts:16
 msgid "Tra cứu"
 msgstr "Lookup"
@@ -1760,7 +1859,7 @@ msgstr "Page {0}"
 msgid "Trang này sẽ không vào tài liệu."
 msgstr "This page will not be part of the paper."
 
-#: src/features/assistant/components/labels.ts:48
+#: src/features/assistant/components/labels.ts:55
 msgid "Trạng thái"
 msgstr "Status"
 
@@ -1773,27 +1872,27 @@ msgstr "Late · not done"
 msgid "Trễ hạn · đang làm"
 msgstr "Overdue · in progress"
 
-#: src/features/assistant/components/labels.ts:70
+#: src/features/assistant/components/labels.ts:77
 msgid "Triệu chứng"
 msgstr "Signs"
 
-#: src/features/assistant/components/AssistantSheet.tsx:543
+#: src/features/assistant/components/AssistantSheet.tsx:553
 msgid "Trợ lý"
 msgstr "Assistant"
 
-#: src/features/assistant/components/AssistantSheet.tsx:276
+#: src/features/assistant/components/AssistantSheet.tsx:286
 msgid "Trợ lý đang tạm nghỉ"
 msgstr "Assistant temporarily unavailable"
 
-#: src/features/assistant/components/AssistantSheet.tsx:277
+#: src/features/assistant/components/AssistantSheet.tsx:287
 msgid "Trợ lý đang tạm nghỉ. Thử lại sau ít phút."
 msgstr "The assistant is unavailable. Try again in a few minutes."
 
-#: src/features/assistant/components/AssistantSheet.tsx:456
+#: src/features/assistant/components/AssistantSheet.tsx:466
 msgid "Trợ lý đang trả lời"
 msgstr "Assistant is answering"
 
-#: src/features/assistant/components/AssistantSheet.tsx:262
+#: src/features/assistant/components/AssistantSheet.tsx:272
 msgid "Trợ lý đang trả lời câu trước, chờ một chút."
 msgstr "The assistant is still answering your last question. Wait a moment."
 
@@ -1820,8 +1919,8 @@ msgstr "Deducted {0}"
 msgid "Trước"
 msgstr "Front"
 
-#: src/features/assistant/components/labels.ts:58
-#: src/features/assistant/components/labels.ts:59
+#: src/features/assistant/components/labels.ts:65
+#: src/features/assistant/components/labels.ts:66
 msgid "Tuổi (tháng)"
 msgstr "Age (months)"
 
@@ -1829,19 +1928,19 @@ msgstr "Age (months)"
 msgid "Tuỳ chọn · hoá đơn, hợp đồng, kiểm dịch"
 msgstr "Optional · invoice, contract, quarantine"
 
-#: src/features/assistant/components/labels.ts:66
+#: src/features/assistant/components/labels.ts:73
 msgid "Ưu tiên"
 msgstr "Priority"
 
 #: src/features/assistant/components/labels.ts:31
-#: src/features/assistant/components/labels.ts:67
+#: src/features/assistant/components/labels.ts:74
 msgid "Vắc-xin"
 msgstr "Vaccine"
 
 #: src/components/ui/TabBar.tsx:33
 #: src/features/assistant/components/labels.ts:29
-#: src/features/assistant/components/labels.ts:61
-#: src/features/assistant/components/labels.ts:62
+#: src/features/assistant/components/labels.ts:68
+#: src/features/assistant/components/labels.ts:69
 msgid "Việc"
 msgstr "Tasks"
 
@@ -1858,7 +1957,7 @@ msgstr "Other work"
 msgid "Việc này chưa có danh sách bò"
 msgstr "This work has no cattle list yet"
 
-#: src/features/assistant/components/labels.ts:102
+#: src/features/assistant/components/labels.ts:123
 msgid "Vừa"
 msgstr "Moderate"
 
@@ -1891,6 +1990,10 @@ msgstr "View details"
 msgid "Xem chi tiết điểm tháng {monthNum}"
 msgstr "View month {monthNum} points details"
 
+#: src/features/assistant/components/Turns.tsx:166
+msgid "Xem hiệu quả thức ăn"
+msgstr "View feed efficiency"
+
 #: src/features/tasks/screens/CheckRunScreen.tsx:427
 #: src/features/tasks/screens/PhotoRunScreen.tsx:95
 msgid "Xem việc"
@@ -1898,7 +2001,7 @@ msgstr "View work"
 
 #: src/components/ui/KeyboardDoneBar.tsx:33
 #: src/components/ui/KeyboardDoneBar.tsx:44
-#: src/features/assistant/components/labels.ts:94
+#: src/features/assistant/components/labels.ts:115
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:244
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:291
 #: src/features/tasks/screens/CheckRunScreen.tsx:370
@@ -1914,10 +2017,14 @@ msgstr "Done {at}"
 msgid "xong hết"
 msgstr "all done"
 
-#: src/features/assistant/components/AssistantSheet.tsx:266
+#: src/features/assistant/components/AssistantSheet.tsx:261
+msgid "Yêu cầu bị xung đột"
+msgstr "Request conflict"
+
+#: src/features/assistant/components/AssistantSheet.tsx:276
 msgid "Yêu cầu đã hết hạn"
 msgstr "Request expired"
 
-#: src/features/assistant/components/AssistantSheet.tsx:267
+#: src/features/assistant/components/AssistantSheet.tsx:277
 msgid "Yêu cầu trước đã hết hạn. Gửi lại bằng lượt mới."
 msgstr "The previous request expired. Send again as a new turn."

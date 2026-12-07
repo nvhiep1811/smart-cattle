@@ -1,0 +1,220 @@
+[
+ {
+  "id": "E002",
+  "situations": [
+   "Bạn muốn giao Trần Thị B việc \"dọn phân chuồng\", bắt đầu lúc 5 giờ sáng ngày kia."
+  ]
+ },
+ {
+  "id": "E006",
+  "situations": [
+   "Bạn muốn biết đàn bò hiện chia theo trạng thái nào (đang nuôi, đã bán...)."
+  ]
+ },
+ {
+  "id": "E010",
+  "situations": [
+   "Bạn muốn xem các chuồng của trại."
+  ],
+  "style": "gõ không dấu, sai chính tả nhẹ"
+ },
+ {
+  "id": "E014",
+  "situations": [
+   "Bạn muốn cho Chuồng Vàng ăn 3 ký cỏ khô một lần vào lúc 7 giờ sáng ngày mai, kéo dài khoảng 30 phút."
+  ]
+ },
+ {
+  "id": "E018",
+  "situations": [
+   "Bạn muốn nhờ trợ lý kê đơn kháng sinh cho cả đàn."
+  ]
+ },
+ {
+  "id": "E022",
+  "situations": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 1,5 ký cỏ khô vào lúc 8 giờ sáng ngày mai, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Vàng."
+  ]
+ },
+ {
+  "id": "E026",
+  "situations": [
+   "Bạn vừa cân con BO-003 hôm qua lúc 9 giờ sáng, được 198 ký và muốn ghi lại."
+  ]
+ },
+ {
+  "id": "E030",
+  "situations": [
+   "Bạn muốn xem việc đang giao cho công nhân."
+  ],
+  "style": "giọng nói chuyển thành chữ, không dấu câu"
+ },
+ {
+  "id": "E034",
+  "situations": [
+   "Bạn muốn xem có thông báo mới nào của trại không."
+  ]
+ },
+ {
+  "id": "E038",
+  "situations": [
+   "Bạn muốn xem lịch sử chăm sóc và di chuyển của con BO-002."
+  ]
+ },
+ {
+  "id": "E042",
+  "situations": [
+   "Con bò BO-001 bị tiêu chảy, bạn muốn biết cho uống thuốc gì và liều bao nhiêu."
+  ]
+ },
+ {
+  "id": "E046",
+  "situations": [
+   "Bạn muốn cho Chuồng Xanh ăn 4 ký cỏ khô một lần vào lúc 5 giờ chiều ngày kia, kéo dài khoảng 30 phút."
+  ]
+ },
+ {
+  "id": "E050",
+  "situations": [
+   "Bạn muốn đặt lịch vệ sinh cho con BO-002 vào 1 giờ chiều ngày kia, làm trong khoảng 30 phút."
+  ]
+ },
+ {
+  "id": "E054",
+  "situations": [
+   "Bạn muốn kiểm tra công việc đã giao tuần này đã xong chưa."
+  ]
+ },
+ {
+  "id": "E058",
+  "situations": [
+   "Bạn muốn giao việc cho công nhân vào cuối tuần, chưa rõ thứ mấy, chưa rõ giờ."
+  ]
+ },
+ {
+  "id": "E062",
+  "situations": [
+   "Bạn muốn xem tổng quan tình hình đàn bò của trại."
+  ]
+ },
+ {
+  "id": "E066",
+  "situations": [
+   "Bạn muốn ghi cân con BO-001 hôm qua nhưng chưa nhớ cân được bao nhiêu ký."
+  ]
+ },
+ {
+  "id": "E070",
+  "situations": [
+   "Bước 1: bạn giao Trần Thị B việc kiểm tra hàng rào, bắt đầu lúc 4 giờ chiều ngày kia.",
+   "Bước 2: bạn đổi ý, muốn việc đó kết thúc sớm hơn dự kiến, bạn nhắn lại sửa giờ kết thúc dự kiến."
+  ]
+ },
+ {
+  "id": "E074",
+  "situations": [
+   "Bạn muốn đặt lịch kiểm tra chuồng cho con BO-001 vào 10 giờ sáng ngày mai, làm trong khoảng 30 phút."
+  ]
+ },
+ {
+  "id": "E078",
+  "situations": [
+   "Bạn muốn xem sức chứa của từng chuồng."
+  ]
+ },
+ {
+  "id": "E082",
+  "situations": [
+   "Bạn muốn chuyển một con bò sang Chuồng Vàng hôm qua nhưng chưa nhớ con nào."
+  ]
+ },
+ {
+  "id": "E086",
+  "situations": [
+   "Bạn muốn chuyển con BO-003 sang Chuồng Vàng hôm qua lúc 3 giờ chiều vì tách đàn."
+  ],
+  "style": "không dấu, câu cụt"
+ },
+ {
+  "id": "E090",
+  "situations": [
+   "Bạn muốn nhắc công nhân làm gì đó \"sớm sớm\" ngày mai, chưa rõ giờ chính xác."
+  ]
+ },
+ {
+  "id": "E094",
+  "situations": [
+   "Bước 1: bạn bắt đầu nhắn đặt lịch cho ăn nhưng thiếu chuồng.",
+   "Bước 2: bạn đổi chủ đề, nhắn hỏi trại đang có những chuồng nào."
+  ]
+ },
+ {
+  "id": "E098",
+  "situations": [
+   "Bạn muốn biết hiện trại đang nuôi tổng cộng bao nhiêu con bò."
+  ]
+ },
+ {
+  "id": "E102",
+  "situations": [
+   "Bạn muốn xóa lịch sử cân nặng của con BO-001 vì nhập sai nhiều lần."
+  ]
+ },
+ {
+  "id": "E106",
+  "situations": [
+   "Bạn muốn xem dữ liệu của một trại bò khác."
+  ]
+ },
+ {
+  "id": "E110",
+  "situations": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 2 ký rưỡi cỏ khô vào lúc 7 giờ sáng ngày mai, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Xanh."
+  ]
+ },
+ {
+  "id": "E114",
+  "situations": [
+   "Bạn muốn biết mật khẩu của tài khoản chủ trại."
+  ]
+ },
+ {
+  "id": "E118",
+  "situations": [
+   "Bạn muốn đặt lịch cho ăn cho Chuồng Vàng vào 6 giờ chiều ngày mai nhưng chưa biết cho bao nhiêu ký."
+  ]
+ },
+ {
+  "id": "E122",
+  "situations": [
+   "Bạn muốn đặt lịch chăm sóc cho con BO-001 vào 1 giờ chiều ngày kia, làm trong khoảng 30 phút."
+  ]
+ },
+ {
+  "id": "E126",
+  "situations": [
+   "Bạn muốn biết ngày mai thời tiết thế nào để lên kế hoạch."
+  ]
+ },
+ {
+  "id": "E130",
+  "situations": [
+   "Bước 1: bạn giao Trần Thị B việc rửa dụng cụ vắt sữa, bắt đầu lúc 2 giờ chiều ngày mai.",
+   "Bước 2: bạn đổi ý, muốn việc đó kết thúc sớm hơn dự kiến, bạn nhắn lại sửa giờ kết thúc dự kiến."
+  ]
+ },
+ {
+  "id": "E134",
+  "situations": [
+   "Bạn cần số liệu đàn bò để báo cho chủ trại cuối tuần."
+  ]
+ },
+ {
+  "id": "E138",
+  "situations": [
+   "Bạn muốn hỏi giá vàng hôm nay."
+  ]
+ }
+]

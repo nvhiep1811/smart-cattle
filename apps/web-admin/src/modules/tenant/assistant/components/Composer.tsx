@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUp, Loader2, MessageCircle, Plus, WandSparkles } from 'lucide-react';
 import type { SendMode } from '@/hooks/queries/tenant/useAgent';
 import { menuItemClass, menuPanelClass } from '@/components/ui/classes';
@@ -42,7 +42,7 @@ const MODES: { mode: SendMode; label: string; icon: typeof MessageCircle; hint: 
     },
     icon: MessageCircle,
     get hint() {
-      return t`Hỏi: chỉ xem dữ liệu, không tạo gì`;
+      return t`Hỏi: tra cứu dữ liệu. Yêu cầu phù hợp có thể thành đề xuất để bạn xác nhận.`;
     },
   },
   {
@@ -52,7 +52,7 @@ const MODES: { mode: SendMode; label: string; icon: typeof MessageCircle; hint: 
     },
     icon: WandSparkles,
     get hint() {
-      return t`Nhờ làm: soạn đề xuất để bạn xác nhận`;
+      return t`Nhờ làm: soạn đề xuất. Chỉ thực hiện sau khi bạn xác nhận.`;
     },
   },
 ];
@@ -87,6 +87,8 @@ export const Composer: React.FC<{
   focusKey,
 }) => {
   const { t } = useLingui();
+  const modeHintId = useId();
+  const modeHint = MODES.find((option) => option.mode === mode)?.hint;
   const field = useRef<HTMLTextAreaElement>(null);
   const [typing, setTyping] = useState<{ query: string; start: number } | null>(null);
   const [active, setActive] = useState(0);
@@ -132,7 +134,7 @@ export const Composer: React.FC<{
         e.preventDefault();
         if (ready) onSend();
       }}
-      className="relative flex items-end gap-2 rounded-2xl bg-surface/85 backdrop-blur-xl p-2 ring-1 ring-inset ring-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,.9),0_12px_36px_-16px_rgba(15,23,42,.2)] focus-within:ring-2 focus-within:ring-brand dark:bg-white/[.07] dark:ring-white/15 dark:shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_12px_36px_-16px_rgba(0,0,0,.6)]"
+      className="relative grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-end gap-2 rounded-2xl bg-surface/85 backdrop-blur-xl p-2 ring-1 ring-inset ring-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,.9),0_12px_36px_-16px_rgba(15,23,42,.2)] focus-within:ring-2 focus-within:ring-brand dark:bg-white/[.07] dark:ring-white/15 dark:shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_12px_36px_-16px_rgba(0,0,0,.6)]"
     >
       <details ref={menuRef} onToggle={onToggle} className="relative">
         <summary
@@ -206,6 +208,7 @@ export const Composer: React.FC<{
         value={value}
         maxLength={2000}
         aria-label={t`Câu hỏi cho trợ lý`}
+        aria-describedby={modeHintId}
         placeholder={
           mode === 'ask' ? t`Nhập câu hỏi` : t`Nhập yêu cầu, gõ @ để chọn người`
         }
@@ -242,12 +245,12 @@ export const Composer: React.FC<{
             if (ready) onSend();
           }
         }}
-        className="min-h-10 flex-1 resize-none border-0 bg-transparent px-1 py-2 text-[15px] leading-6 text-ink outline-none placeholder:text-ink-muted"
+        className="col-span-3 min-h-10 min-w-0 resize-none sm:col-span-1 border-0 bg-transparent px-1 py-2 text-[15px] leading-6 text-ink outline-none placeholder:text-ink-muted"
       />
       <div
         role="radiogroup"
         aria-label={t`Chế độ`}
-        className="flex h-10 shrink-0 items-center rounded-xl bg-surface-sunken/80 backdrop-blur-sm p-0.5 ring-1 ring-inset ring-black/[0.04] dark:bg-black/30 dark:ring-white/10"
+        className="col-span-3 flex h-10 items-center justify-self-start rounded-xl sm:col-span-1 bg-surface-sunken/80 backdrop-blur-sm p-0.5 ring-1 ring-inset ring-black/[0.04] dark:bg-black/30 dark:ring-white/10"
       >
         {MODES.map((m) => {
           const on = m.mode === mode;
@@ -284,6 +287,9 @@ export const Composer: React.FC<{
           <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.4} aria-hidden />
         )}
       </button>
+      <p id={modeHintId} className="col-span-full m-0 px-2 pb-1 text-xs leading-relaxed text-ink-muted">
+        {modeHint}
+      </p>
     </form>
   );
 };

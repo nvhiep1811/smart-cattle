@@ -188,20 +188,28 @@ public class AgentActionDraftService {
             boolean selfOwner = requester == null && proposals.isOwner(farmId);
             AgentDraftContext draftContext = draftContexts.capture(
                     farmId, actorId, conversationId, selfOwner, requester != null, prompt);
-            AgentDraftPromptContext promptContext = draftContext == null
-                    ? AgentDraftPromptContext.empty()
-                    : draftContext.toPromptContext();
-            evidence = AiFailureEvidence.UNKNOWN;
-            AgentActionDraftChoice choice = promptContext.isEmpty()
-                    ? planner.plan(invocation, prompt)
-                    : planner.plan(invocation, prompt, promptContext);
-            evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
+            AgentActionDraftChoice choice;
+            if (draftContext != null && draftContext.isActionCancelled()) {
+                choice = new AgentActionDraftChoice.NoAction(AgentActionDraftChoice.Reason.UNSUPPORTED, null);
+            } else {
+                AgentDraftPromptContext promptContext = draftContext == null
+                        ? AgentDraftPromptContext.empty()
+                        : draftContext.toPromptContext();
+                evidence = AiFailureEvidence.UNKNOWN;
+                // The model reads the same normalised text the source checks later compare its answer with.
+                String modelPrompt = draftContext == null ? prompt : draftContext.currentText();
+                choice = promptContext.isEmpty()
+                        ? planner.plan(invocation, modelPrompt)
+                        : planner.plan(invocation, modelPrompt, promptContext);
+                evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
+            }
             plannerFinished = true;
             reauthorize(farmId, actorId, conversationId, sourceMessageId);
             if (requester != null) delegatedAuthorization.requireCurrent(requester);
             invocations.requireCurrent(invocation, null);
             return completion.complete(handle, prompt,
-                    decide(farmId, actorId, prompt, choice, requester, selfOwner, draftContext),
+                    withExit(decide(farmId, actorId, prompt, AgentDraftDateSnap.apply(choice, draftContext),
+                            requester, selfOwner, draftContext), draftContext),
                     admission, invocation, draftContext);
         } catch (RuntimeException error) {
             Runnable history = plannerFinished ? null : () -> persistence.persistFailureExchange(
@@ -256,7 +264,7 @@ public class AgentActionDraftService {
         boolean delegated = requester != null;
         String evidence = draftContext == null ? prompt : draftContext.combinedEvidenceText();
         if (draftContext != null && draftContext.isActionCancelled()) {
-            return new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.unsupported"), null);
+            return new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.cancelled"), null);
         }
         if (choice instanceof AgentActionDraftChoice.NoAction noAction) {
             if (!delegated && !selfOwner
@@ -301,7 +309,8 @@ public class AgentActionDraftService {
                 return rejected.kind() == AgentDraftSourcePolicy.Kind.UNSUPPORTED
                         ? new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.unsupported"), null)
                         : new DraftDecision(Kind.CLARIFICATION,
-                                rejected.missingField() == null ? typedClarification(proposedTyped.toolName())
+                                rejected.missingField() == null
+                                        ? typedClarification(proposedTyped.toolName()) + understood(draftContext)
                                         : missingMessage(rejected.missingField()), null);
             } catch (FeedingInCarePlan onCalendar) {
                 return new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.feed-in-care-plan"), null);
@@ -326,7 +335,8 @@ public class AgentActionDraftService {
         } catch (AgentDraftSourcePolicy.Rejected rejected) {
             return rejected.kind() == AgentDraftSourcePolicy.Kind.UNSUPPORTED
                     ? new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.unsupported"), null)
-                    : new DraftDecision(Kind.CLARIFICATION, text("agent.draft.confirm-care"), null);
+                    : new DraftDecision(Kind.CLARIFICATION,
+                            text("agent.draft.confirm-care") + understood(draftContext), null);
         }
         UUID cattleId;
         try {
@@ -384,4 +394,26 @@ public class AgentActionDraftService {
     }
 
     private String text(String key) { return messages.getMessage(key, null, UiLocale.current()); }
+
+    /** From the third attempt on, a repeated question also says how to leave the loop. */
+    private DraftDecision withExit(DraftDecision decision, AgentDraftContext context) {
+        if (decision.kind() != Kind.CLARIFICATION || context == null || context.activeTurns().size() < 2) return decision;
+        return new DraftDecision(decision.kind(), decision.message() + " " + text("agent.draft.exit-hint"),
+                decision.request(), decision.toolName(), decision.action());
+    }
+
+    /** Echoes only what the user's own text grounded, so a repeated question shows what was already understood. */
+    private String understood(AgentDraftContext context) {
+        if (context == null) return "";
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        var timeline = context.resolveTemporalTimeline();
+        if (!timeline.ambiguousOrContradictory()) {
+            timeline.distinctDates().forEach(d -> parts.add(d.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
+            timeline.distinctTimes().forEach(t -> parts.add(t.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))));
+        }
+        context.toPromptContext().entityHints().forEach(h -> parts.add(h.label()));
+        if (parts.isEmpty()) return "";
+        return " " + messages.getMessage("agent.draft.understood",
+                new Object[]{String.join(", ", parts.stream().limit(6).toList())}, UiLocale.current());
+    }
 }

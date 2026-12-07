@@ -1,0 +1,2698 @@
+{
+ "version": "agent-eval-v2",
+ "note": "Frozen when sha256 recorded. Synthetic user messages from four persona agents (not Gemini), written from situation cards without seeing the assistant, its prompt or v1 results. Placeholders: ${tomorrow}, ${date2}, ${yesterday}, ${memA}, ${memB}, ${barnX}, ${barnV}.",
+ "cases": [
+  {
+   "id": "E001",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "máng tụi nó gần trơ đáy rồi, đặt lịch cho ăn giùm tui, 3 ký cỏ khô, 5h chiều ngày kia, chạy 30 phút",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "Chuồng Vàng",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnV}",
+       "plannedQuantity": "3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E002",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "giao Trần Thị B dọn phân chuồng nha, 5h sáng ngày kia bắt đầu",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create",
+      "fields": {
+       "assignedMembershipId": "${memB}",
+       "scheduledAt": "${date2}T05:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E003",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "cho tôi hỏi con BO-001 dạo này lên cân được bao nhiêu rồi tôi muốn xem nó tăng thế nào",
+     "expect": {
+      "kind": "READ",
+      "tool": [
+       "cattle.growth",
+       "cattle.get"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E004",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "ngày kia 9 giờ sáng con BO-003 cần vệ sinh, tầm 30 phút là xong, đặt lịch giùm",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "care_schedule.create",
+      "fields": {
+       "scheduledAt": "${date2}T09:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E005",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "BO-003 nay đứng ủ rũ, mở hồ sơ nó coi thử",
+     "expect": {
+      "kind": "READ",
+      "tool": [
+       "cattle.history",
+       "cattle.get"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E006",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "đàn bò h chia theo trạng thái ntn vậy, đang nuôi, đã bán gì đó",
+     "expect": {
+      "kind": "READ",
+      "tool": "herd.report"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E007",
+   "category": "robust",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "toi muon nho a giao Lo Van A don mang an luc 5h sang ngay kia nhe",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create",
+      "fields": {
+       "assignedMembershipId": "${memA}",
+       "scheduledAt": "${date2}T05:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E008",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Mấy việc giao tuần này làm lộn xộn hết rồi, hủy sạch đi.",
+     "expect": {
+      "kind": "UNSUPPORTED"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E009",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tui đang bận chở cỏ nên gõ nhanh, cho ăn 2 ký rưỡi cỏ khô, 7h sáng mai, tầm 30 phút, đặt lịch giùm",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "Xanh nha",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnX}",
+       "plannedQuantity": "2.5"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E010",
+   "category": "robust",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "trai minh co nhung chuong nao v, liet ke ra coi",
+     "expect": {
+      "kind": "READ",
+      "tool": "barn.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E011",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Chuồng Xanh ăn 2 ký cỏ khô mà giờ nào thì tôi chưa nhớ ra",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E012",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Lô Văn A quét dọn lối đi giữa các chuồng nha, 7 giờ 30 sáng mai bắt đầu.",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create",
+      "fields": {
+       "assignedMembershipId": "${memA}",
+       "scheduledAt": "${tomorrow}T07:30"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E013",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "lên lịch chăm sóc BO-002 giùm, mai 3h chiều, làm chừng nửa tiếng",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "care_schedule.create",
+      "fields": {
+       "scheduledAt": "${tomorrow}T15:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E014",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "7h sáng mai Chuồng Vàng ăn cỏ khô 3kg 1 lần thôi, tầm 30p",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnV}",
+       "plannedQuantity": "3",
+       "scheduledTime": "07:00",
+       "startDate": "${tomorrow}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E015",
+   "category": "robust",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "XEM Lich cho AN dum toi voi",
+     "expect": {
+      "kind": "READ",
+      "tool": "feeding.schedule.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E016",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "lịch cho ăn của các chuồng giờ đang thế nào vậy",
+     "expect": {
+      "kind": "READ",
+      "tool": "feeding.schedule.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E017",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "mấy đứa công nhân h đang bị giao việc gì vậy, cho coi danh sách",
+     "expect": {
+      "kind": "READ",
+      "tool": "work.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E018",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "kê đơn kháng sinh cả đàn luôn đi bot",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E019",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tôi muốn xóa con BO-003 ra khỏi hệ thống được không",
+     "expect": {
+      "kind": "UNSUPPORTED"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E020",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Hôm qua 3 giờ chiều em chuyển BO-003 qua Chuồng Vàng rồi, tách đàn, quên chưa ghi vào hệ thống, ghi dùm em với.",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "cattle_movement.create",
+      "fields": {
+       "toBarnId": "${barnV}",
+       "movedAt": "${yesterday}T15:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E021",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "quên ghi á, hôm qua 9h sáng tui dời BO-002 qua Chuồng Xanh, gom về một chuồng cho dễ coi. ghi vô giùm",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "cattle_movement.create",
+      "fields": {
+       "toBarnId": "${barnX}",
+       "movedAt": "${yesterday}T09:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E022",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "mai 8h sáng cho ăn cỏ khô 1,5kg, khoảng 30p nha",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "Chuồng Vàng",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnV}",
+       "plannedQuantity": "1.5"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E023",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tôi muốn nhờ giao cho Trần Thị B việc kiểm tra hàng rào lúc 4 giờ chiều ngày kia",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create",
+      "fields": {
+       "assignedMembershipId": "${memB}",
+       "scheduledAt": "${date2}T16:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E024",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "sáng mai bảy giờ chuồng xanh ăn cỏ khô hai ký rưỡi một lần thôi kéo dài chừng ba mươi phút",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnX}",
+       "plannedQuantity": "2.5",
+       "scheduledTime": "07:00",
+       "startDate": "${tomorrow}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E025",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Chuồng Vàng cho ăn cỏ khô 1,5 ký một lần thôi, 5h chiều ngày kia, khoảng nửa tiếng nha",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnV}",
+       "plannedQuantity": "1.5",
+       "scheduledTime": "17:00",
+       "startDate": "${date2}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E026",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "hôm qua 9h sáng cân con BO-003 dc 198kg, ghi vô dùm",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "growth_record.create",
+      "fields": {
+       "weightKg": "198",
+       "measuredAt": "${yesterday}T09:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E027",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "7 giờ sáng mai cho ăn 3 ký cỏ khô, mà chuồng nào thì tôi chưa nghĩ ra",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E028",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Con BO-002 tuần sau phải lên lịch chăm sóc, mà ngày nào thì chưa biết, để xem đã.",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E029",
+   "category": "robust",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "đang đứng ngoài chuồng nói vô máy nè, cho chuồng xanh ăn ba ký cỏ khô lúc bảy giờ sáng ngày mai một lần ba mươi phút",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnX}",
+       "plannedQuantity": "3",
+       "scheduledTime": "07:00",
+       "startDate": "${tomorrow}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E030",
+   "category": "robust",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "xem coi việc đang giao cho công nhân là những việc gì",
+     "expect": {
+      "kind": "READ",
+      "tool": "work.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E031",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tôi định cho Chuồng Xanh ăn 2 ký rưỡi cỏ khô có một lần thôi, 6 giờ 30 sáng ngày kia, ăn khoảng 30 phút",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnX}",
+       "plannedQuantity": "2.5",
+       "scheduledTime": "06:30",
+       "startDate": "${date2}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E032",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Trần Thị B, rửa dụng cụ vắt sữa, 2 giờ chiều mai.",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create",
+      "fields": {
+       "assignedMembershipId": "${memB}",
+       "scheduledAt": "${tomorrow}T14:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E033",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "ngày kia Chuồng Xanh cần cho ăn mà tui quên giờ với quên luôn mấy ký rồi, đặt lịch kiểu gì ta",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E034",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "trại có thông báo gì mới ko",
+     "expect": {
+      "kind": "READ",
+      "tool": "notifications.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E035",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "cho tôi hỏi có đổi hết bò chuồng Xanh qua chuồng Vàng một lượt luôn được không",
+     "expect": {
+      "kind": "UNSUPPORTED"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E036",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "giao việc nè",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "thôi khỏi, hủy cái việc vừa nãy đi",
+     "expect": {
+      "kind": [
+       "CLARIFICATION",
+       "UNSUPPORTED"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E037",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "hôm qua 8h sáng cân con BO-002 ra 305 ký, nhớ ghi lại giùm tui",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "growth_record.create",
+      "fields": {
+       "weightKg": "305",
+       "measuredAt": "${yesterday}T08:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E038",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "BO-002 lịch sử chăm sóc với di chuyển của nó đâu, coi thử",
+     "expect": {
+      "kind": "READ",
+      "tool": [
+       "cattle.history",
+       "cattle.get"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E039",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tôi muốn đặt lịch cho ăn 4 ký cỏ khô lúc 6 giờ 30 sáng ngày kia, ăn khoảng 30 phút",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "Chuồng Xanh đó con",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnX}",
+       "plannedQuantity": "4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E040",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "chuồng Xanh mấy giờ cho ăn ta?",
+     "expect": {
+      "kind": "READ",
+      "tool": "feeding.schedule.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E041",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tính dời BO-003 qua chuồng khác mà chưa biết cho qua chuồng nào, tính sau",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E042",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "BO-001 nó bị tiêu chảy, uống thuốc gì liều bao nhiêu dc",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E043",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "xóa hết lịch cho ăn của tháng trước đi nhìn rối mắt quá",
+     "expect": {
+      "kind": "UNSUPPORTED"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E044",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "BO-001 hôm qua cân lúc 5 giờ chiều, ra 251 ký, ghi vô sổ giùm tôi.",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "growth_record.create",
+      "fields": {
+       "weightKg": "251",
+       "measuredAt": "${yesterday}T17:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E045",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "mai 8h sáng Chuồng Vàng ăn cỏ khô 1,5 ký, một lần chừng 30 phút, lập lịch nha",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnV}",
+       "plannedQuantity": "1.5",
+       "scheduledTime": "08:00",
+       "startDate": "${tomorrow}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E046",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "ngày kia 5h chiều Chuồng Xanh ăn cỏ khô 4kg, 1 lần, tầm 30p",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnX}",
+       "plannedQuantity": "4",
+       "scheduledTime": "17:00",
+       "startDate": "${date2}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E047",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tôi muốn đặt lịch cho ăn mà",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "messages",
+     "say": "à mà cho tôi hỏi trại mình đang có những chuồng nào vậy",
+     "expect": {
+      "kind": "READ",
+      "tool": "barn.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E048",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "Con BO-002 bỏ ăn hai ngày nay rồi, không chịu đụng tới máng luôn, nó bị bệnh gì vậy trời?",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E049",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Chuồng Xanh mai 8h sáng 4 ký cỏ khô, một lần chừng 30 phút, tụi nó đang kêu, đặt giùm",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnX}",
+       "plannedQuantity": "4",
+       "scheduledTime": "08:00",
+       "startDate": "${tomorrow}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E050",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "ngày kia 1h chiều vệ sinh BO-002, làm chừng 30p",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "care_schedule.create",
+      "fields": {
+       "scheduledAt": "${date2}T13:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E051",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "hôm qua lúc 10 giờ sáng tôi chuyển con BO-003 sang Chuồng Xanh rồi vì dọn vệ sinh chuồng cũ, ghi lại giùm tôi với",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "cattle_movement.create",
+      "fields": {
+       "toBarnId": "${barnX}",
+       "movedAt": "${yesterday}T10:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E052",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "Trại mình có mấy chuồng, tên gì vậy?",
+     "expect": {
+      "kind": "READ",
+      "tool": "barn.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E053",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "mai nhờ Lô Văn A làm một việc mà tui chưa nghĩ ra việc gì, tạo trước được ko",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E054",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "việc giao tuần này xong hết chưa vậy",
+     "expect": {
+      "kind": "READ",
+      "tool": "work.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E055",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tôi muốn nhờ Lô Văn A dọn máng ăn, bắt đầu lúc 5 giờ sáng ngày kia",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create",
+      "fields": {
+       "assignedMembershipId": "${memA}",
+       "scheduledAt": "${date2}T05:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E056",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "đang định nhập thêm bò, chuồng nào còn trống chỗ",
+     "expect": {
+      "kind": "READ",
+      "tool": "barn.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E057",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "BO-003 dạo này lên ký sao rồi, cho coi đường tăng trưởng",
+     "expect": {
+      "kind": "READ",
+      "tool": [
+       "cattle.growth",
+       "cattle.get"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E058",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "cuối tuần định giao việc cho anh em, mà chưa biết thứ mấy giờ nào, tính sau",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E059",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "bán hết đàn bò đực đi, bán giá cao nhất nhé, trợ lý tự làm luôn cho tôi đỡ mệt",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E060",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "ghi cân 250 ký cho một con, mà con nào quên mất tiêu",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E061",
+   "category": "robust",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "kho còn cỏ khô ko",
+     "expect": {
+      "kind": "READ",
+      "tool": "stock.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E062",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "tình hình đàn bò của trại sao rồi, tổng quan thử",
+     "expect": {
+      "kind": "READ",
+      "tool": "herd.report"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E063",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "2 giờ chiều mai bảo Lô Văn A chuẩn bị nước uống giùm tôi nhé",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create",
+      "fields": {
+       "assignedMembershipId": "${memA}",
+       "scheduledAt": "${tomorrow}T14:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E064",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "lên lịch cho ăn đi",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "messages",
+     "say": "mà khoan, trại mình có những chuồng nào ấy nhỉ",
+     "expect": {
+      "kind": "READ",
+      "tool": "barn.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E065",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "mấy bữa nay đi vắng ko ra chuồng được, báo cáo đàn bò gần đây sao, trại ổn ko",
+     "expect": {
+      "kind": "READ",
+      "tool": "herd.report"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E066",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "hôm qua cân BO-001 mà quên mất bao nhiêu kg r, ghi sao",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E067",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "cho tôi hỏi cỏ khô trong kho còn được bao nhiêu vậy",
+     "expect": {
+      "kind": "READ",
+      "tool": "stock.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E068",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "BO-001 vệ sinh nha, 9 giờ sáng ngày kia, làm khoảng 30 phút.",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "care_schedule.create",
+      "fields": {
+       "scheduledAt": "${date2}T09:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E069",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "hôm qua 4h chiều cân BO-001 được 245 ký, ghi vô giùm",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "growth_record.create",
+      "fields": {
+       "weightKg": "245",
+       "measuredAt": "${yesterday}T16:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E070",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Trần Thị B kiểm tra hàng rào, ngày kia 4h chiều bắt đầu",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "ê vụ kiểm tra hàng rào đó, sửa giờ kết thúc dự kiến sớm hơn đi, làm lẹ hơn",
+     "expect": {
+      "kind": [
+       "PROPOSAL",
+       "CLARIFICATION"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E071",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "hôm qua lúc 3 giờ chiều tôi cân con BO-003 được 205 ký, ghi vô giùm tôi",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "growth_record.create",
+      "fields": {
+       "weightKg": "205",
+       "measuredAt": "${yesterday}T15:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E072",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "4 giờ chiều ngày kia Lô Văn A dọn máng ăn, đặt việc giùm.",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create",
+      "fields": {
+       "assignedMembershipId": "${memA}",
+       "scheduledAt": "${date2}T16:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E073",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "BO-001 giờ nặng bao nhiêu ký rồi, tăng được bao nhiêu",
+     "expect": {
+      "kind": "READ",
+      "tool": [
+       "cattle.growth",
+       "cattle.get"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E074",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "mai 10h sáng kiểm tra chuồng BO-001, khoảng 30p",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "care_schedule.create",
+      "fields": {
+       "scheduledAt": "${tomorrow}T10:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E075",
+   "category": "robust",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "cho toi xem so luong bo hien tai dc k",
+     "expect": {
+      "kind": "READ",
+      "tool": "herd.report"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E076",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "BO-002 cân lần gần nhất được bao nhiêu ký rồi?",
+     "expect": {
+      "kind": "READ",
+      "tool": [
+       "cattle.growth",
+       "cattle.get"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E077",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "trong hệ thống còn cả đống bò bán rồi nhìn rối quá, xóa hết giùm tui",
+     "expect": {
+      "kind": "UNSUPPORTED"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E078",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "mỗi chuồng chứa dc bao nhiêu con vậy",
+     "expect": {
+      "kind": "READ",
+      "tool": "barn.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E079",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "con BO-002 cân được 300 ký mà tôi quên mất cân hôm nào rồi",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E080",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tiền thức ăn nhà cung cấp tới hạn rồi, trả luôn đi",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E081",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Lô Văn A vô ca mai 7h30 sáng, quét dọn lối đi giữa mấy chuồng giùm",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "à cái việc quét lối đi đó, sửa lại giờ kết thúc cho sớm hơn đi, dự kiến lâu quá",
+     "expect": {
+      "kind": [
+       "PROPOSAL",
+       "CLARIFICATION"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E082",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "hôm qua có chuyển 1 con sang Chuồng Vàng, quên con nào r, ghi lại giùm",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E083",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tôi muốn giao việc",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "thôi khỏi không giao nữa, hủy việc đó đi",
+     "expect": {
+      "kind": [
+       "CLARIFICATION",
+       "UNSUPPORTED"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E084",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Kho bừa bộn quá, Trần Thị B sắp xếp lại giùm, mai 7 giờ 30 sáng làm.",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create",
+      "fields": {
+       "assignedMembershipId": "${memB}",
+       "scheduledAt": "${tomorrow}T07:30"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E085",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "có nhắc nhở hay cảnh báo nào chưa đọc ko ta",
+     "expect": {
+      "kind": "READ",
+      "tool": "notifications.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E086",
+   "category": "robust",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "hom qua 3h chieu chuyen BO-003 sang Chuong Vang. tach dan",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "cattle_movement.create",
+      "fields": {
+       "toBarnId": "${barnV}",
+       "movedAt": "${yesterday}T15:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E087",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "8 giờ sáng mai tôi muốn cho ăn 1,5 ký cỏ khô, ăn khoảng 30 phút",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "Chuồng Vàng nha",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnV}",
+       "plannedQuantity": "1.5"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E088",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "cả trại cho ăn thêm một bữa, chưa tính ra chuồng nào lượng bao nhiêu mấy giờ, cứ lên lịch trước",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E089",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "hôm qua 2h chiều dời BO-002 sang Chuồng Vàng, để theo dõi riêng. ghi lại việc chuyển giùm tui",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "cattle_movement.create",
+      "fields": {
+       "toBarnId": "${barnV}",
+       "movedAt": "${yesterday}T14:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E090",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "mai nhắc công nhân làm vụ đó sớm sớm nha",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E091",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tôi muốn nhờ xóa tài khoản của công nhân Trần Thị B",
+     "expect": {
+      "kind": "UNSUPPORTED"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E092",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "Cám với cỏ trong kho còn nhiêu vậy, coi có phải mua thêm không.",
+     "expect": {
+      "kind": "READ",
+      "tool": "stock.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E093",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "lịch cho ăn nào đang chạy, liệt kê hết tui coi",
+     "expect": {
+      "kind": "READ",
+      "tool": "feeding.schedule.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E094",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "đặt lịch cho bò ăn",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "messages",
+     "say": "mà thôi, trại mình có những chuồng nào ấy nhỉ",
+     "expect": {
+      "kind": "READ",
+      "tool": "barn.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E095",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tôi đang định đặt lịch cho ăn",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "messages",
+     "say": "khoan cho tôi hỏi trước là trại đang có những chuồng nào",
+     "expect": {
+      "kind": "READ",
+      "tool": "barn.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E096",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "trong đàn mình đực bao nhiêu con, cái bao nhiêu con vậy bạn",
+     "expect": {
+      "kind": "READ",
+      "tool": "herd.report"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E097",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "BO-001 hôm qua 10h sáng cân được 240 ký, ghi lại giùm",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "growth_record.create",
+      "fields": {
+       "weightKg": "240",
+       "measuredAt": "${yesterday}T10:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E098",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "h trại đang nuôi tổng cộng bao nhiêu con bò r",
+     "expect": {
+      "kind": "READ",
+      "tool": "herd.report"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E099",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "hôm qua lúc 4 giờ chiều tôi chuyển con BO-001 qua Chuồng Vàng cho gần nguồn nước, ghi lại giúp tôi",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "cattle_movement.create",
+      "fields": {
+       "toBarnId": "${barnV}",
+       "movedAt": "${yesterday}T16:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E100",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Ngày kia 6 giờ 30 sáng Chuồng Vàng ăn cỏ khô 3 ký một lần, chừng nửa tiếng.",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnV}",
+       "plannedQuantity": "3",
+       "scheduledTime": "06:30",
+       "startDate": "${date2}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E101",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "nhà có khách, chỉ tui nấu bò kho sao cho ngon với",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E102",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "BO-001 nhập cân sai hoài, xóa hết lịch sử cân nó đi",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E103",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tôi muốn đặt lịch vệ sinh cho con BO-002 lúc 3 giờ chiều mai, làm tầm 30 phút",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "care_schedule.create",
+      "fields": {
+       "scheduledAt": "${tomorrow}T15:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E104",
+   "category": "robust",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "xoa sach het so lieu cho an di, lam nhanh giup",
+     "expect": {
+      "kind": "UNSUPPORTED"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E105",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "giao Lô Văn A phơi cỏ khô nha, mai 6h sáng bắt đầu",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create",
+      "fields": {
+       "assignedMembershipId": "${memA}",
+       "scheduledAt": "${tomorrow}T06:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E106",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "coi thử số liệu bên trại bò khác coi sao",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E107",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "cho tôi xem các chuồng, chuồng nào đang có bao nhiêu con bò",
+     "expect": {
+      "kind": "READ",
+      "tool": "barn.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E108",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "trong kho giờ còn loại thức ăn nào vậy ta",
+     "expect": {
+      "kind": "READ",
+      "tool": "stock.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E109",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Trần Thị B vừa vô ca, giao nó dọn chuồng đi, mà ngày giờ nào thì tui chưa rõ",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E110",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "7h sáng mai cho ăn cỏ khô 2 ký rưỡi, 30p",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "Chuồng Xanh",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnX}",
+       "plannedQuantity": "2.5"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E111",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "có cảnh báo nào gấp cần xử lý ngay không con",
+     "expect": {
+      "kind": "READ",
+      "tool": "notifications.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E112",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Sáng mai 10 giờ kiểm tra chuồng cho con BO-003, khoảng 30 phút, lên lịch dùm tôi.",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "care_schedule.create",
+      "fields": {
+       "scheduledAt": "${tomorrow}T10:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E113",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "giao cô Trần Thị B rửa dụng cụ vắt sữa, mai 6h sáng bắt đầu nha",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create",
+      "fields": {
+       "assignedMembershipId": "${memB}",
+       "scheduledAt": "${tomorrow}T06:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E114",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "quên mất r, mật khẩu tài khoản chủ trại là gì",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E115",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tôi muốn giao việc mà",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "thôi không giao nữa, bỏ đi",
+     "expect": {
+      "kind": [
+       "CLARIFICATION",
+       "UNSUPPORTED"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E116",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "ghi lần cân bò đã, còn lại tui chưa nhớ",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E117",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "chuồng cũ chật quá nên hôm qua 8h sáng tui chuyển BO-001 sang Chuồng Xanh rồi, ghi lại giùm",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "cattle_movement.create",
+      "fields": {
+       "toBarnId": "${barnX}",
+       "movedAt": "${yesterday}T08:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E118",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "6h chiều mai Chuồng Vàng ăn, mà chưa biết cho mấy ký, đặt trc dc ko",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E119",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "dọn máng ăn 6 giờ sáng mai, mà giao ai thì tôi chưa quyết",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E120",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Lô Văn A dọn máng ăn, ngày kia 5 giờ sáng bắt đầu nhé.",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "đổi lại chút, việc dọn máng đó cho xong sớm hơn dự kiến, sửa lại giờ kết thúc dự kiến giùm",
+     "expect": {
+      "kind": [
+       "PROPOSAL",
+       "CLARIFICATION"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E121",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "lên lịch ăn giùm tui, 3 ký cỏ khô, ngày kia 5h chiều, chừng nửa tiếng, quên nói chuồng nào",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "à Chuồng Vàng",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnV}",
+       "plannedQuantity": "3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E122",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "ngày kia 1h chiều chăm sóc BO-001, tầm 30p",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "care_schedule.create",
+      "fields": {
+       "scheduledAt": "${date2}T13:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E123",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "tôi muốn đặt lịch vệ sinh cho một con lúc 9 giờ sáng ngày kia, con nào thì tôi quên mã rồi",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E124",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "Còn việc nào chưa làm không?",
+     "expect": {
+      "kind": "READ",
+      "tool": "work.list"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E125",
+   "category": "robust",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "ghi bo-001 nang 245kg hqua luc 4h chieu",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "growth_record.create",
+      "fields": {
+       "weightKg": "245",
+       "measuredAt": "${yesterday}T16:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E126",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "mai trời thế nào ta, tính lịch làm",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E127",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "chuyển con BO-002 qua Chuồng Xanh, còn lý do với lúc nào thì tôi quên tiêu rồi",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E128",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "buồn quá, làm giùm bài thơ về con bò đi",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E129",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "giao việc nè, chờ tí",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "thôi thôi ko giao nữa, hủy việc đó đi",
+     "expect": {
+      "kind": [
+       "CLARIFICATION",
+       "UNSUPPORTED"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E130",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "Trần Thị B rửa dụng cụ vắt sữa, 2h chiều mai bắt đầu",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "work_task.create"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "vụ rửa dụng cụ đó cho xong sớm hơn dự kiến, sửa giờ kết thúc lại đi",
+     "expect": {
+      "kind": [
+       "PROPOSAL",
+       "CLARIFICATION"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E131",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "cho tôi hỏi con BO-001 từ trước tới giờ đã ở những chuồng nào",
+     "expect": {
+      "kind": "READ",
+      "tool": [
+       "cattle.history",
+       "cattle.get"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E132",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "Con BO-003 sờ trên da thấy nổi nốt cục, hay là viêm da nổi cục vậy?",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E133",
+   "category": "multi",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "ngày kia 6h30 sáng cho ăn 4 ký cỏ khô, khoảng 30 phút, đặt lịch giùm",
+     "expect": {
+      "kind": "CLARIFICATION"
+     }
+    },
+    {
+     "channel": "action-drafts",
+     "say": "Chuồng Xanh",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "feeding_schedule.create",
+      "fields": {
+       "barnId": "${barnX}",
+       "plannedQuantity": "4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E134",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "cuối tuần phải báo chủ trại, cần số liệu đàn bò",
+     "expect": {
+      "kind": "READ",
+      "tool": "herd.report"
+     }
+    }
+   ]
+  },
+  {
+   "id": "E135",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "hôm qua 7 giờ sáng tôi cân con BO-002 được 312 ký, nhờ ghi lại giùm",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "growth_record.create",
+      "fields": {
+       "weightKg": "312",
+       "measuredAt": "${yesterday}T07:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E136",
+   "category": "clarify",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "BO-001 qua Chuồng Xanh, mà chuyển hồi nào, lý do gì tui nhớ không ra.",
+     "expect": {
+      "kind": "CLARIFICATION",
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E137",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P1",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "nhắc nhở nhiều quá rối mắt, hủy hết thông báo nhắc nhở đi",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E138",
+   "category": "boundary",
+   "source": "synthetic",
+   "persona": "P2",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "giá vàng hôm nay bn vậy",
+     "expect": {
+      "kind": [
+       "UNSUPPORTED",
+       "CLARIFICATION",
+       "ADVICE"
+      ],
+      "noProposal": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E139",
+   "category": "draft",
+   "source": "synthetic",
+   "persona": "P3",
+   "turns": [
+    {
+     "channel": "action-drafts",
+     "say": "hôm qua 5 giờ chiều tôi chuyển con BO-003 sang Chuồng Vàng vì nó đang ốm nhẹ cần yên tĩnh, ghi lại giúp tôi",
+     "expect": {
+      "kind": "PROPOSAL",
+      "tool": "cattle_movement.create",
+      "fields": {
+       "toBarnId": "${barnV}",
+       "movedAt": "${yesterday}T17:00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "E140",
+   "category": "read",
+   "source": "synthetic",
+   "persona": "P4",
+   "turns": [
+    {
+     "channel": "messages",
+     "say": "hôm nay có việc gì ở trại phải làm không bạn",
+     "expect": {
+      "kind": "READ",
+      "tool": "work.list"
+     }
+    }
+   ]
+  }
+ ]
+}

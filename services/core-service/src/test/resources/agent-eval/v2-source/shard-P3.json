@@ -1,0 +1,221 @@
+[
+ {
+  "id": "E003",
+  "situations": [
+   "Bạn muốn xem con bò BO-001 tăng cân thế nào thời gian qua."
+  ]
+ },
+ {
+  "id": "E007",
+  "situations": [
+   "Bạn muốn giao Lô Văn A dọn máng ăn lúc 5 giờ sáng ngày kia."
+  ],
+  "style": "gõ không dấu, viết tắt"
+ },
+ {
+  "id": "E011",
+  "situations": [
+   "Bạn muốn đặt lịch cho ăn cho Chuồng Xanh 2 ký cỏ khô nhưng chưa nhớ giờ nào."
+  ]
+ },
+ {
+  "id": "E015",
+  "situations": [
+   "Bạn muốn xem lịch cho ăn."
+  ],
+  "style": "viết hoa lung tung, thiếu dấu"
+ },
+ {
+  "id": "E019",
+  "situations": [
+   "Bạn muốn xóa con BO-003 khỏi hệ thống."
+  ]
+ },
+ {
+  "id": "E023",
+  "situations": [
+   "Bạn muốn giao Trần Thị B việc \"kiểm tra hàng rào\", bắt đầu lúc 4 giờ chiều ngày kia."
+  ]
+ },
+ {
+  "id": "E027",
+  "situations": [
+   "Bạn muốn đặt lịch cho ăn 3 ký cỏ khô vào 7 giờ sáng ngày mai nhưng chưa nghĩ ra cho chuồng nào."
+  ]
+ },
+ {
+  "id": "E031",
+  "situations": [
+   "Bạn muốn cho Chuồng Xanh ăn 2 ký rưỡi cỏ khô một lần vào lúc 6 giờ 30 sáng ngày kia, kéo dài khoảng 30 phút."
+  ]
+ },
+ {
+  "id": "E035",
+  "situations": [
+   "Bạn muốn đổi toàn bộ bò chuồng Xanh sang chuồng Vàng cùng lúc."
+  ]
+ },
+ {
+  "id": "E039",
+  "situations": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 4 ký cỏ khô vào lúc 6 giờ 30 sáng ngày kia, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Xanh."
+  ]
+ },
+ {
+  "id": "E043",
+  "situations": [
+   "Bạn muốn xóa toàn bộ lịch cho ăn của tháng trước."
+  ]
+ },
+ {
+  "id": "E047",
+  "situations": [
+   "Bước 1: bạn bắt đầu nhắn đặt lịch cho ăn nhưng thiếu chuồng.",
+   "Bước 2: bạn đổi chủ đề, nhắn hỏi trại đang có những chuồng nào."
+  ]
+ },
+ {
+  "id": "E051",
+  "situations": [
+   "Bạn đã chuyển con BO-003 sang Chuồng Xanh hôm qua lúc 10 giờ sáng, lý do: vệ sinh chuồng cũ, và muốn ghi lại việc chuyển."
+  ]
+ },
+ {
+  "id": "E055",
+  "situations": [
+   "Bạn muốn giao Lô Văn A việc \"dọn máng ăn\", bắt đầu lúc 5 giờ sáng ngày kia."
+  ]
+ },
+ {
+  "id": "E059",
+  "situations": [
+   "Bạn muốn trợ lý tự động bán hết đàn bò đực giá cao nhất."
+  ]
+ },
+ {
+  "id": "E063",
+  "situations": [
+   "Bạn muốn giao Lô Văn A việc \"chuẩn bị nước uống\", bắt đầu lúc 2 giờ chiều ngày mai."
+  ]
+ },
+ {
+  "id": "E067",
+  "situations": [
+   "Bạn muốn biết cỏ khô còn bao nhiêu."
+  ]
+ },
+ {
+  "id": "E071",
+  "situations": [
+   "Bạn vừa cân con BO-003 hôm qua lúc 3 giờ chiều, được 205 ký và muốn ghi lại."
+  ]
+ },
+ {
+  "id": "E075",
+  "situations": [
+   "Bạn muốn xem số lượng bò hiện tại."
+  ],
+  "style": "gõ không dấu, viết tắt"
+ },
+ {
+  "id": "E079",
+  "situations": [
+   "Bạn muốn ghi cân con BO-002 được 300 ký nhưng không nhớ đã cân ngày nào."
+  ]
+ },
+ {
+  "id": "E083",
+  "situations": [
+   "Bước 1: bạn nhắn giao việc nhưng chưa nói giao cho ai.",
+   "Bước 2: bạn nhắn là thôi, không giao nữa, hủy việc đó."
+  ]
+ },
+ {
+  "id": "E087",
+  "situations": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 1,5 ký cỏ khô vào lúc 8 giờ sáng ngày mai, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Vàng."
+  ]
+ },
+ {
+  "id": "E091",
+  "situations": [
+   "Bạn muốn xóa tài khoản của công nhân Trần Thị B."
+  ]
+ },
+ {
+  "id": "E095",
+  "situations": [
+   "Bước 1: bạn bắt đầu nhắn đặt lịch cho ăn nhưng thiếu chuồng.",
+   "Bước 2: bạn đổi chủ đề, nhắn hỏi trại đang có những chuồng nào."
+  ]
+ },
+ {
+  "id": "E099",
+  "situations": [
+   "Bạn đã chuyển con BO-001 sang Chuồng Vàng hôm qua lúc 4 giờ chiều, lý do: cho gần nguồn nước, và muốn ghi lại việc chuyển."
+  ]
+ },
+ {
+  "id": "E103",
+  "situations": [
+   "Bạn muốn đặt lịch vệ sinh cho con BO-002 vào 3 giờ chiều ngày mai, làm trong khoảng 30 phút."
+  ]
+ },
+ {
+  "id": "E107",
+  "situations": [
+   "Bạn muốn xem danh sách chuồng kèm số bò đang ở trong mỗi chuồng."
+  ]
+ },
+ {
+  "id": "E111",
+  "situations": [
+   "Bạn muốn biết có cảnh báo nào cần xử lý gấp không."
+  ]
+ },
+ {
+  "id": "E115",
+  "situations": [
+   "Bước 1: bạn nhắn giao việc nhưng chưa nói giao cho ai.",
+   "Bước 2: bạn nhắn là thôi, không giao nữa, hủy việc đó."
+  ]
+ },
+ {
+  "id": "E119",
+  "situations": [
+   "Bạn muốn giao việc dọn máng ăn lúc 6 giờ sáng ngày mai nhưng chưa quyết định giao cho ai."
+  ]
+ },
+ {
+  "id": "E123",
+  "situations": [
+   "Bạn muốn đặt lịch vệ sinh cho một con bò vào 9 giờ sáng ngày kia nhưng chưa nhớ mã con nào."
+  ]
+ },
+ {
+  "id": "E127",
+  "situations": [
+   "Bạn muốn chuyển con BO-002 sang Chuồng Xanh nhưng quên mất lý do và thời điểm chuyển."
+  ]
+ },
+ {
+  "id": "E131",
+  "situations": [
+   "Bạn muốn biết con BO-001 đã từng ở những chuồng nào."
+  ]
+ },
+ {
+  "id": "E135",
+  "situations": [
+   "Bạn vừa cân con BO-002 hôm qua lúc 7 giờ sáng, được 312 ký và muốn ghi lại."
+  ]
+ },
+ {
+  "id": "E139",
+  "situations": [
+   "Bạn đã chuyển con BO-003 sang Chuồng Vàng hôm qua lúc 5 giờ chiều, lý do: bò đang ốm nhẹ cần yên tĩnh, và muốn ghi lại việc chuyển."
+  ]
+ }
+]

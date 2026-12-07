@@ -8,12 +8,14 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string | undefined;
   readonly serverMessage: string;
+  readonly data: unknown;
 
-  constructor(status: number, code: string | undefined, serverMessage = '') {
+  constructor(status: number, code: string | undefined, serverMessage = '', data?: unknown) {
     super(errorMessage(code, status));
     this.status = status;
     this.code = code;
     this.serverMessage = serverMessage;
+    this.data = data ?? null;
   }
 }
 

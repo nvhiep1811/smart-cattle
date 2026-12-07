@@ -19,15 +19,19 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class AiProviderFailureExceptionHandler {
     private final MessageSource messages;
 
+    public record RetryMetadata(String retryKeyPolicy) {}
+
     @ExceptionHandler(AiProviderFailure.class)
-    public ResponseEntity<ApiResponse<Void>> handle(AiProviderFailure failure) {
+    public ResponseEntity<ApiResponse<RetryMetadata>> handle(AiProviderFailure failure) {
         ErrorCode code = failure.getErrorCode();
         ResponseEntity.BodyBuilder response = ResponseEntity.status(code.getHttpStatus());
         if (failure.retryAfterSeconds() != null && supportsRetryAfter(code)) {
             response.header(HttpHeaders.RETRY_AFTER, Integer.toString(failure.retryAfterSeconds()));
         }
         String message = localizedMessage(code);
-        return response.body(ApiResponse.error(code.getCode(), message));
+        RetryMetadata retry = failure instanceof AiTerminalReplayFailure ? new RetryMetadata("NEW_KEY") : null;
+        return response.body(ApiResponse.<RetryMetadata>builder().success(false).code(code.getCode())
+                .message(message).data(retry).build());
     }
 
     private String localizedMessage(ErrorCode code) {

@@ -119,6 +119,10 @@ export const weighRounds = (lotId: string, cattle: Cattle[], weighIns: Measureme
 export const reasonOf = (code: string): Reason =>
   REASONS[code] ?? { text: () => code, action: { kind: 'none' } };
 
+/** Chat reuses the report wording without its action links or raw fallback codes. */
+export const knownFcrReasonText = (code: string): string | null =>
+  Object.hasOwn(REASONS, code) ? REASONS[code].text() : null;
+
 export interface CowGrowth {
   cow: Cattle;
   /** Weigh-ins in the window, oldest first (the window's days, today included). */

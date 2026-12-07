@@ -37,6 +37,18 @@ class AgentTypedDraftSourcePolicyTest {
     }
 
     @Test
+    void acceptsTheSameWorkDraftRegardlessOfLeadingZeroInUserHours() throws Exception {
+        var proposed = candidate("Kiểm tra chuồng", MEMBER,
+                "2026-10-03T08:30:00", "2026-10-03T09:30:00");
+        String prefix = "Giao việc Kiểm tra chuồng cho " + MEMBER;
+        String shortHours = prefix + " bắt đầu 2026-10-03 8:30, hạn 2026-10-03 9:30, bận đến 2026-10-03 9:30";
+        String paddedHours = prefix + " bắt đầu 2026-10-03 08:30, hạn 2026-10-03 09:30, bận đến 2026-10-03 09:30";
+
+        assertThat(policy.validateTyped(shortHours, proposed).candidate())
+                .isEqualTo(policy.validateTyped(paddedHours, proposed).candidate());
+    }
+
+    @Test
     void absentOrModelInventedWorkFieldsRequestClarification() throws Exception {
         String source = "Tạo việc Kiểm tra chuồng cho " + MEMBER
                 + " từ 2026-10-03 08:30 đến 2026-10-03 09:30";
@@ -105,16 +117,20 @@ class AgentTypedDraftSourcePolicyTest {
     }
 
     @Test
-    void naturalPastCareAndVaccinationRecordPhrasingRequestsClarificationRatherThanUnsupportedWhenTimeIsRelative() throws Exception {
+    void naturalPastCareAndVaccinationRecordPhrasingIsGroundedWhenTheClockIsGivenAndAsksOtherwise() throws Exception {
         var care = new AgentActionDraftChoice.ProposeTyped("care_record.create", json.readTree(
                 json.writeValueAsString(Map.of("cattleId", BARN, "performedAt", "2026-09-25T07:00:00",
                         "content", "tắm và chải lông", "result", "bò bình thường"))));
-        clarification("Ghi nhận đã tắm và chải lông cho bò " + BARN + " lúc 07:00 sáng nay, bò bình thường.", care);
+        // "07:00 sáng nay" names the clock and a relative day the server resolves, so the draft is grounded.
+        assertThat(policy.validateTyped("Ghi nhận đã tắm và chải lông cho bò " + BARN
+                + " lúc 07:00 sáng nay, bò bình thường.", care).toolName()).isEqualTo("care_record.create");
+        // Without any clock time there is nothing to ground the model's 07:00 on, so the user is asked.
+        clarification("Ghi nhận đã tắm và chải lông cho bò " + BARN + " sáng nay, bò bình thường.", care);
 
         var vaccination = new AgentActionDraftChoice.ProposeTyped("vaccination_record.create", json.readTree(
                 json.writeValueAsString(Map.of("cattleId", BARN, "vaccineName", "lở mồm long móng",
                         "dosage", "2 ml", "vaccinatedAt", "2026-09-25T08:00:00"))));
-        clarification("Ghi nhận đã tiêm vắc xin lở mồm long móng 2 ml cho bò " + BARN + " lúc 08:00 sáng nay.", vaccination);
+        clarification("Ghi nhận đã tiêm vắc xin lở mồm long móng 2 ml cho bò " + BARN + " sáng nay.", vaccination);
     }
 
     private AgentActionDraftChoice.ProposeTyped vaccination(List<String> cattle, String dosage,

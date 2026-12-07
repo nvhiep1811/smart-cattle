@@ -15,6 +15,26 @@ class AgentRelativeTimeParserTest {
     private static final LocalDateTime ANCHOR = LocalDateTime.of(2026, 11, 14, 10, 15);
 
     @Test
+    void pairsSingleDigitHoursWithTheirDatesAndPreservesFinishAndDeadlineCues() {
+        var parsed = AgentRelativeTimeParser.parse(
+                "Bắt đầu 2026-12-04 5:00, hạn 2026-12-04 5:45, bận đến ngày 04/12/2026 lúc 6:45:00", ANCHOR);
+
+        assertEquals(3, parsed.dateTimes().size());
+        assertEquals(LocalDateTime.of(2026, 12, 4, 5, 0), parsed.dateTimes().get(0).dateTime());
+        assertEquals(LocalDateTime.of(2026, 12, 4, 5, 45), parsed.dateTimes().get(1).dateTime());
+        assertFalse(parsed.dateTimes().get(1).finishCue());
+        assertEquals(LocalDateTime.of(2026, 12, 4, 6, 45), parsed.dateTimes().get(2).dateTime());
+        assertTrue(parsed.dateTimes().get(2).finishCue());
+        assertTrue(parsed.times().get(2).hasSeconds());
+    }
+
+    @Test
+    void doesNotRecognizeInvalidOrOffsetSingleDigitHoursAsLocalDateTimes() {
+        assertTrue(AgentRelativeTimeParser.parse("bận đến 2026-12-04 5:60", ANCHOR).dateTimes().isEmpty());
+        assertTrue(AgentRelativeTimeParser.parse("bận đến 2026-12-04T5:45+07:00", ANCHOR).dateTimes().isEmpty());
+    }
+
+    @Test
     void parsesVietnameseRelativeDatesAndClockFormatsAnchoredToClock() {
         var today = AgentRelativeTimeParser.parse("cho bò ăn hôm nay lúc 14:30", ANCHOR);
         assertFalse(today.ambiguous());
@@ -69,8 +89,11 @@ class AgentRelativeTimeParserTest {
     void flagsAmbiguousRelativeDatesPartialDatesAndStandaloneWeekdays() {
         assertTrue(AgentRelativeTimeParser.parse("kiểm tra chuồng tuần sau lúc 08:30", ANCHOR).ambiguous());
         assertTrue(AgentRelativeTimeParser.parse("clean barn next week at 08:30", ANCHOR).ambiguous());
-        assertTrue(AgentRelativeTimeParser.parse("vệ sinh chuồng ngày 03/10 lúc 08:30", ANCHOR).ambiguous());
-        assertTrue(AgentRelativeTimeParser.parse("vệ sinh chuồng ngày 15 tháng 11 lúc 08:30", ANCHOR).ambiguous());
+        // A day and month after "ngày" now means the occurrence closest to today (the proposal is still confirmed by the user).
+        assertFalse(AgentRelativeTimeParser.parse("vệ sinh chuồng ngày 03/10 lúc 08:30", ANCHOR).ambiguous());
+        assertEquals(LocalDate.of(2026, 10, 3), AgentRelativeTimeParser.parse("vệ sinh chuồng ngày 03/10 lúc 08:30", ANCHOR).dates().getFirst().date());
+        assertEquals(LocalDate.of(2026, 11, 15), AgentRelativeTimeParser.parse("vệ sinh chuồng ngày 15 tháng 11 lúc 08:30", ANCHOR).dates().getFirst().date());
+        assertTrue(AgentRelativeTimeParser.parse("vệ sinh chuồng ngày 15 lúc 08:30", ANCHOR).ambiguous());
         assertTrue(AgentRelativeTimeParser.parse("kiểm tra thứ 6 lúc 08:30", ANCHOR).ambiguous());
         assertTrue(AgentRelativeTimeParser.parse("clean barn on Friday at 08:30", ANCHOR).ambiguous());
         assertTrue(AgentRelativeTimeParser.parse("clean barn later", ANCHOR).ambiguous());

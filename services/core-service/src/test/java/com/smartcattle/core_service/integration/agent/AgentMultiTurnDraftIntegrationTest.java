@@ -7,6 +7,9 @@ import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.Reason;
 import com.smartcattle.core_service.domain.agent.planning.AgentDraftPromptContext;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
+import com.smartcattle.core_service.integration.ai.AiProviderFailure;
 import com.smartcattle.core_service.integration.ai.gateway.AiInvocationContext;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.proposal.DelegatedProposalTestDatabase;
@@ -38,9 +41,14 @@ import tools.jackson.databind.JsonNode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 @SpringBootTest(properties = {"app.subscription.entitlements.mode=ENFORCE", "APP_AGENT_ACTIONS_ENABLED=true",
@@ -119,7 +127,8 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
 
             Map<String, Object> completedRow = jdbc.queryForMap(
                     "SELECT status, version FROM agent_draft_contexts WHERE conversation_id = ?", conversation);
-            assertThat(completedRow.get("status")).isEqualTo("COMPLETED");
+            // A proposal keeps the context open (flagged proposed) so a later edit can replace it.
+            assertThat(completedRow.get("status")).isEqualTo("OPEN");
             assertThat(((Number) completedRow.get("version")).longValue()).isEqualTo(2L);
 
             // Replay on the exact same Idempotency-Key returns the identical proposal without extra quota use.
@@ -217,6 +226,49 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
         assertThat(jdbc.queryForObject(
                 "SELECT status FROM agent_draft_contexts WHERE conversation_id = ?",
                 String.class, cancelNoActionConv)).isEqualTo("COMPLETED");
+    }
+
+    @Test
+    void cancellationDoesNotNeedTheModelAndALateReplyCannotReviveTheDraft() throws Exception {
+        String code = "STOP-" + UUID.randomUUID().toString().substring(0, 6);
+        createCattleWithCode(code);
+        when(drafts.plan(anyString()))
+                .thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.SCHEDULED_TIME));
+        JsonNode first = draft(key(), "Vệ sinh chuồng bò " + code + " ngày mai trong 30 phút", 201);
+        assertThat(first.at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+
+        String cancel = "Thôi đừng tạo nữa";
+        doThrow(new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, AiFailureEvidence.NO_DISPATCH))
+                .when(drafts).plan(any(AiInvocationContext.class), eq(cancel), any(AgentDraftPromptContext.class));
+        String cancelKey = key();
+        JsonNode stopped = call(as(post("/agent/conversations/{id}/action-drafts", conversation), actor)
+                .header("Idempotency-Key", cancelKey).header("Accept-Language", "vi"),
+                Map.of("content", cancel), 201).path("data");
+        assertThat(stopped.path("kind").asString()).isEqualTo("UNSUPPORTED");
+        assertThat(stopped.path("message").asString()).contains("Đã dừng bản nháp");
+        assertThat(call(as(post("/agent/conversations/{id}/action-drafts", conversation), actor)
+                .header("Idempotency-Key", cancelKey).header("Accept-Language", "vi"),
+                Map.of("content", cancel), 201).path("data")).isEqualTo(stopped);
+        JsonNode messages = call(as(get("/agent/conversations/{id}", conversation), actor)
+                .header("Accept-Language", "en"), null, 200).at("/data/messages");
+        assertThat(messages.size()).isEqualTo(4);
+        assertThat(messages.get(1).at("/data/draftOutcome").asString()).isEqualTo("CLARIFICATION");
+        assertThat(messages.get(3).path("content").asString()).contains("Đã dừng bản nháp");
+        assertThat(messages.get(3).at("/data/draftOutcome").asString()).isEqualTo("CANCELLED");
+        verify(drafts, never()).plan(any(AiInvocationContext.class), eq(cancel), any(AgentDraftPromptContext.class));
+        verify(drafts, never()).plan(any(AiInvocationContext.class), eq(cancel));
+        verify(drafts, never()).plan(cancel);
+        assertThat(jdbc.queryForObject("SELECT status FROM agent_draft_contexts WHERE conversation_id=?",
+                String.class, conversation)).isEqualTo("COMPLETED");
+
+        when(drafts.plan("Lúc 08:00.")).thenReturn(
+                new Propose(code, "Vệ sinh chuồng", LocalDate.now(VN_ZONE).plusDays(1) + "T08:00", "NORMAL", 30));
+        JsonNode lateReply = draft(key(), "Lúc 08:00.", 201).path("data");
+        assertThat(lateReply.path("kind").asString()).isNotEqualTo("PROPOSAL");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE conversation_id=?",
+                Long.class, conversation)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?",
+                Long.class, actor.farm())).isZero();
     }
 
     @Test
@@ -393,7 +445,7 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
         assertThat(turn2.at("/data/proposal/proposedChanges/busyUntil").asString()).isEqualTo(tomorrow + "T12:30:00");
         assertThat(jdbc.queryForObject(
                 "SELECT status FROM agent_draft_contexts WHERE conversation_id = ?",
-                String.class, conversation)).isEqualTo("COMPLETED");
+                String.class, conversation)).isEqualTo("OPEN");
     }
 
     private UUID createCattleWithCode(String code) throws Exception {
