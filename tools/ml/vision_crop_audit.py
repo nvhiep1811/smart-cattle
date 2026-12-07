@@ -5,9 +5,9 @@ import math
 from pathlib import Path
 
 from PIL import Image
-from ai_service.errors import VisionError
-from ai_service.images import decode_image
-from ai_service.onnx_backend import OnnxInferenceBackend
+from vision_service.errors import VisionError
+from vision_service.images import decode_image
+from vision_service.onnx_backend import OnnxInferenceBackend
 from cattle_pipeline import file_digest
 from vision_calibration import _read_csv
 

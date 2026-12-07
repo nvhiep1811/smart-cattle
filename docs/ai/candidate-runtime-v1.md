@@ -15,8 +15,8 @@ weights và metadata, xem [bàn giao release classifier](classifier-release-mani
 
 `docker-compose.ai-candidate.yml` là override opt-in cho dev, chọn:
 
-- `/app/src/ai_service/models/smartcattle_skin_1.1.0-candidate.onnx`
-- `/app/src/ai_service/models/smartcattle_skin_1.1.0-candidate.json`
+- `/app/src/vision_service/models/smartcattle_skin_1.1.0-candidate.onnx`
+- `/app/src/vision_service/models/smartcattle_skin_1.1.0-candidate.json`
 
 Không cần `.pth` cho inference. Giữ bộ v1 (weights, metadata, release manifest)
 để rollback. Không sửa threshold hoặc contract; candidate lấy threshold
@@ -32,10 +32,10 @@ Từ `D:\KLTN\smart-cattle`, dùng cùng project name của bộ dev hiện có 
 docker compose --env-file .env -p docker `
   -f infrastructure/docker/docker-compose.dev.yml `
   -f infrastructure/docker/docker-compose.ai-candidate.yml `
-  up -d --no-deps --no-build ai-service
+  up -d --no-deps --no-build vision-service
 ```
 
-Dev đã bind-mount `services/ai-service/src` vào `/app/src`, nên không cần rebuild
+Dev đã bind-mount `services/vision-service/src` vào `/app/src`, nên không cần rebuild
 chỉ để nạp bộ artifact đã copy (bao gồm release manifest). Đổi environment cần recreate, không chỉ `restart`.
 Lệnh chỉ cập nhật AI; không recreate Core/PostgreSQL/Redis. AI gián đoạn ngắn khi khởi động lại.
 Nếu project name khác, dùng tên hiện có, không tạo thêm project cạnh tranh container/port.
@@ -55,7 +55,7 @@ Nếu `.env`/shell không có override hai đường dẫn, bỏ file candidate:
 ```powershell
 docker compose --env-file .env -p docker `
   -f infrastructure/docker/docker-compose.dev.yml `
-  up -d --no-deps --no-build ai-service
+  up -d --no-deps --no-build vision-service
 ```
 
 Nếu có override đường dẫn trong `.env`/shell, phải chọn lại cặp file `1.0.0` trước.
@@ -71,7 +71,7 @@ Compose prod chỉ được bổ sung khả năng mapping; không khởi động
 - **55 test PASS**: 52 AI service +3 test render Compose thật với cấu hình giả,
   không gọi daemon/đọc `.env` thật trong unit test. Mapping default, explicit selection
   và candidate override đều được quan sát RED trước sửa và GREEN sau sửa.
-- Container dev `smartcattle-ai` nạp candidate; readiness HTTP200.
+- Container dev `smartcattle-vision` nạp candidate; readiness HTTP200.
 - HTTP diagnose cho hai ảnh test fixture HEALTHY/LSD trả SUCCESS/HTTP200,
   `data.model_version=1.1.0-candidate`, nhãn/confidence khớp runtime native.
 - Thiếu/sai service token: HTTP401. Bytes giả mang MIME JPEG: HTTP400.

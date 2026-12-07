@@ -150,7 +150,7 @@ class GatewaySmoke(unittest.TestCase):
                             "--mount", f"type=bind,source={cls.config},target=/etc/nginx/nginx.conf,readonly",
                             *optional, IMAGE)
             cls.container_id = result.stdout.strip()
-            # Both syntax and startup must work with no smartcattle-ai DNS record.
+            # Both syntax and startup must work with no smartcattle-vision DNS record.
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline:
                 state = json.loads(docker("inspect", cls.gateway).stdout)[0]
@@ -186,7 +186,7 @@ class GatewaySmoke(unittest.TestCase):
     def start_core(cls, address):
         if cls.core not in cls.owned:
             cls.owned.append(cls.core)
-        alias = ["--network-alias", "smartcattle-ai"] if SEED_AI_DNS else []
+        alias = ["--network-alias", "smartcattle-vision"] if SEED_AI_DNS else []
         optional = []
         for source, target in cls.core_mounts:
             optional += ["--mount", f"type=bind,source={source},target={target},readonly"]

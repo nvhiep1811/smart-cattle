@@ -15,7 +15,7 @@ Spring prefix `app.ai`; disabled by default. Use external configuration for secr
 | Property | Default |
 | --- | --- |
 | enabled | false |
-| base-url | http://ai-service:8000 |
+| base-url | http://vision-service:8000 |
 | service-token | empty; required when enabled |
 | connect-timeout | 1s |
 | request-timeout | 4s |
@@ -67,7 +67,7 @@ mvn -B -ntp verify
 Optional real FastAPI smoke (separate from default regression):
 
 ```powershell
-mvn -B -ntp -Dtest=VisionFastApiSmokeTest '-Dvision.smoke.python=D:/KLTN/smart-cattle/services/ai-service/.venv/Scripts/python.exe' test
+mvn -B -ntp -Dtest=VisionFastApiSmokeTest '-Dvision.smoke.python=D:/KLTN/smart-cattle/services/vision-service/.venv/Scripts/python.exe' test
 ```
 
 This starts a dedicated loopback FastAPI process with a test token, generates a PNG and expects MODEL_NOT_READY through the Java adapter. Without that property the smoke is skipped. It never changes running container configuration. Record actual execution evidence in the plan checkpoint.

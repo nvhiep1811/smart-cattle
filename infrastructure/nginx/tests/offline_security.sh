@@ -32,7 +32,7 @@ core() { contains 'CORE|' /tmp/response "$1 must select Core"; }
 prepare() {
     # Adapt only operational addresses/paths. Keep locations, body, CORS and TLS policy intact.
     sed -e 's@smartcattle-core:8080@127.0.0.1:18081@g' \
-        -e 's@smartcattle-ai:8000@127.0.0.1:18082@g' \
+        -e 's@smartcattle-vision:8000@127.0.0.1:18082@g' \
         -e 's@host.docker.internal:[0-9]*@127.0.0.1:9@g' \
         -e 's@resolver 127.0.0.11 @resolver 127.0.0.1:9 @' \
         -e 's@listen 80;@listen 127.0.0.1:18080;@' \

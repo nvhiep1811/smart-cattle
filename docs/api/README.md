@@ -154,7 +154,7 @@ Cấu hình mẫu hiện dùng `APP_AI_BASE_URL`/`APP_AI_REQUEST_TIMEOUT`, `DIAG
 | --- | --- | --- |
 | Core API trực tiếp | `http://localhost:8080/api/v1` | Dùng để debug Core riêng |
 | API Gateway | `http://localhost/api/v1` | Gateway dev lắng nghe cổng 80; dùng cho smoke test tích hợp |
-| AI Service nội bộ | `http://ai-service:8000` | Chỉ Core gọi trong Docker network; Web/Mobile không gọi trực tiếp |
+| Vision Service nội bộ | `http://vision-service:8000` | Chỉ Core gọi trong Docker network; Web/Mobile không gọi trực tiếp |
 
 Web Admin mặc định dùng `VITE_API_URL=/api/v1`. Vite proxy mặc định chuyển `/api` đến Core ở `http://localhost:8080`. Khi cần kiểm tra qua Gateway, khởi chạy Vite với biến môi trường `APP_BASE_URL=http://localhost` để proxy đi qua cổng 80. Ứng dụng mobile phải dùng `EXPO_PUBLIC_API_URL=http://<IP-máy-chạy-Gateway>/api/v1`; trên điện thoại thật không dùng `localhost`.
 
@@ -162,11 +162,11 @@ Không ghi đè `.env` đang dùng. Nếu cần bật inference local, chỉ b�
 
 ```dotenv
 APP_AI_ENABLED=true
-APP_AI_BASE_URL=http://ai-service:8000
+APP_AI_BASE_URL=http://vision-service:8000
 AI_SERVICE_TOKEN=<secret-local-random>
 ```
 
-Các biến đã được khai báo trong `.env.example` và Compose dev chuyển tiếp token đến AI Service, đồng thời ánh xạ token sang `APP_AI_SERVICE_TOKEN` cho Core. Mặc định `APP_AI_ENABLED=false`; thiếu cấu hình không làm lộ token hay giả lập kết quả. Sau khi `pyproject.toml` hoặc `uv.lock` đổi dependency, cần build lại riêng image `ai-service`; source và model trong `src/` được bind-mount ở cấu hình dev. `GET /api/v1/ai/health` chỉ xác nhận process sống; trước khi thử inference, readiness phải trả 200 tại `GET /api/v1/ai/ready`.
+Các biến đã được khai báo trong `.env.example` và Compose dev chuyển tiếp token đến Vision Service, đồng thời ánh xạ token sang `APP_AI_SERVICE_TOKEN` cho Core. Mặc định `APP_AI_ENABLED=false`; thiếu cấu hình không làm lộ token hay giả lập kết quả. Sau khi `pyproject.toml` hoặc `uv.lock` đổi dependency, cần build lại riêng image `vision-service`; source và model trong `src/` được bind-mount ở cấu hình dev. `GET /api/v1/ai/health` chỉ xác nhận process sống; trước khi thử inference, readiness phải trả 200 tại `GET /api/v1/ai/ready`.
 
 ## Quy ước request
 
@@ -184,7 +184,7 @@ UC27/28: [giao việc và tiến độ](uc27-28-work-lifecycle.md) — đọc tr
 
 ## Luồng chẩn đoán ảnh UC10
 
-Web/Mobile gửi ảnh đến Core (`POST /api/v1/diagnoses/preview`), kèm quyền và dữ liệu cá thể theo OpenAPI. Core mới là nơi xác thực người dùng, giới hạn farm/cattle, gọi AI Service nội bộ và tạo bản xem trước. Sau khi người dùng xác nhận, gọi `POST /api/v1/diagnoses/{id}/save`; lịch sử đọc qua `GET /api/v1/diagnoses`. Không gửi `X-Service-Token` từ FE và không gọi `/api/v1/ai/diagnose` trực tiếp từ trình duyệt/thiết bị.
+Web/Mobile gửi ảnh đến Core (`POST /api/v1/diagnoses/preview`), kèm quyền và dữ liệu cá thể theo OpenAPI. Core mới là nơi xác thực người dùng, giới hạn farm/cattle, gọi Vision Service nội bộ và tạo bản xem trước. Sau khi người dùng xác nhận, gọi `POST /api/v1/diagnoses/{id}/save`; lịch sử đọc qua `GET /api/v1/diagnoses`. Không gửi `X-Service-Token` từ FE và không gọi `/api/v1/ai/diagnose` trực tiếp từ trình duyệt/thiết bị.
 
 Preview bắt buộc `Idempotency-Key` dạng `YYYY-MM:<UUID>` theo tháng UTC server.
 Retry giữ nguyên key, cattleId, byte ảnh/media type và note; không cần giữ multipart
@@ -198,7 +198,7 @@ Status không trả ảnh/prompt/nội dung AI và owner không được đọc 
 Preview có giới hạn kỹ thuật theo IP lẫn tài khoản (mặc định 10/phút), khác pool tháng.
 Kiểm chứng backend Tasks 7–8 không đồng nghĩa đã nghiệm thu FE/mobile hoặc bật quota thương mại trên môi trường thật.
 
-Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; confidence là điểm mô hình, không phải xác suất lâm sàng đã hiệu chuẩn. Kết quả chỉ hỗ trợ sàng lọc sơ bộ, không phải chẩn đoán hoặc chỉ định điều trị. Thông tin model, tiền xử lý và giới hạn xem [AI Service README](../../services/ai-service/README.md) và [Vision contract](phase1e-vision-foundation.md).
+Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; confidence là điểm mô hình, không phải xác suất lâm sàng đã hiệu chuẩn. Kết quả chỉ hỗ trợ sàng lọc sơ bộ, không phải chẩn đoán hoặc chỉ định điều trị. Thông tin model, tiền xử lý và giới hạn xem [Vision Service README](../../services/vision-service/README.md) và [Vision contract](phase1e-vision-foundation.md).
 
 ## OpenAPI theo miền
 
@@ -231,7 +231,7 @@ không thay thế các contract/handoff cập nhật sau đó hoặc trạng th�
 
 Trước khi chốt tích hợp, chạy API smoke qua Gateway với tài khoản/fixture phù hợp từng role; xác nhận đăng nhập/refresh, chọn farm, một read và một write có idempotency cho mỗi nhóm FE đang làm. Với UC10, kiểm tra readiness, upload ảnh qua Core, kết quả, xác nhận lưu và đọc lịch sử bằng model ONNX thật. Với UC13, kiểm tra queue SQLite, mất mạng/khởi động lại, retry, replay/conflict và chỉ chuyển sang `SYNCED` sau server ACK.
 
-AI Service có test và container smoke riêng, nhưng các kết quả đó không thay thế kiểm tra Web/Mobile → Gateway → Core → ONNX → lưu lịch sử. Tích hợp mobile offline cũng là gate riêng trước khi tuyên bố UC13 và Phase 2 đã hoàn tất. Benchmark tải đồng thời là hardening riêng, không chặn FE bắt đầu tích hợp chức năng thông thường.
+Vision Service có test và container smoke riêng, nhưng các kết quả đó không thay thế kiểm tra Web/Mobile → Gateway → Core → ONNX → lưu lịch sử. Tích hợp mobile offline cũng là gate riêng trước khi tuyên bố UC13 và Phase 2 đã hoàn tất. Benchmark tải đồng thời là hardening riêng, không chặn FE bắt đầu tích hợp chức năng thông thường.
 
 ## Operational handoff (2026-10-09)
 

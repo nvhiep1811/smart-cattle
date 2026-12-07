@@ -11,7 +11,7 @@ This guide documents the one-time setup for SmartCattle production CD (`.github/
 3. A merge to `main` runs CI, not CD. In **Actions → Backend & Gateway CD → Run workflow**, select `main` and `operation=stage`, with `staging_run_id` and `release_tag` blank. Leave both `mcp_staging` and `mcp_production` unchecked for a normal release; enable `mcp_staging` only when following the [staging-only MCP checklist](mcp-staging-acceptance.md). Production MCP is a separate promote/rollback opt-in. The exact SHA needs a successful **push** run of `backend-ci.yml`, including `Backend required gate`. A green PR or a result for a different SHA is not enough.
 4. The staging run builds and smoke-tests three application images, pushes those exact local images to the canonical packages and deploys the resulting release bundle to the staging VPS. The registry tag uses `<sha>-<run-id>-<attempt>` so a retry does not overwrite another attempt's tag. Both environments use the same three digest references:
    - `ghcr.io/<owner>/smartcattle-core@sha256:<digest>`
-   - `ghcr.io/<owner>/smartcattle-ai@sha256:<digest>`
+   - `ghcr.io/<owner>/smartcattle-vision@sha256:<digest>`
    - `ghcr.io/<owner>/smartcattle-gateway@sha256:<digest>` (bundles `apps/web-admin/dist` with `VITE_API_URL=/api/v1` + `nginx.prod.conf`)
    - A candidate tag `<sha>-<run-id>-<attempt>` can exist in these packages **before staging passes**. A visible tag is not release approval; never deploy it directly. Use the verified staging artifact and the promotion workflow.
 5. After the staging workflow passes, test the integrated FE/BE workflows and record the SHA, staging run ID and operator's acceptance. The workflow verifies all three running digest references against the staged bundle and retains an unchanged copy for **30 days**. This technical evidence does not replace human acceptance.
@@ -74,7 +74,7 @@ Prepare these operator-owned inputs before dispatching `promote` with `mcp_produ
 ## 3. VPS Sizing & One-Time Bootstrap (AWS Lightsail / EC2 Ubuntu 24.04)
 
 ### Recommended Instance Size
-- **Default stack** (`postgres` + `redis` + `core-service` + `ai-service` + `gateway`): **4 GB RAM / 2 vCPU** minimum (e.g. Lightsail 4 GB or EC2 `t3.medium`, x86_64) plus **2 GB swap** as an OOM safety cushion.
+- **Default stack** (`postgres` + `redis` + `core-service` + `vision-service` + `gateway`): **4 GB RAM / 2 vCPU** minimum (e.g. Lightsail 4 GB or EC2 `t3.medium`, x86_64) plus **2 GB swap** as an OOM safety cushion.
 - **With ClamAV attachments profile** (`clamav` has `mem_limit: 4g`): **8 GB RAM** minimum.
 
 ### Initial Server Setup
@@ -161,3 +161,13 @@ This single-host rollout can briefly interrupt service; it is not a zero-downtim
 2. Coordinate a short merge freeze on `main` from staging acceptance through the promotion dispatch. Any merge, including a documentation-only change, creates a different SHA; stage and accept that new SHA if `main` changes. Before dispatch, confirm the VPS project's volume identity, free disk, registry pull access, enabled profiles/model, Cloudflare Full (strict), SSH fingerprint, and that only intended listeners are reachable. Keep the saved staging evidence and a named release/rollback owner. Do not use a staging success as proof of production data recovery.
 3. After CD is green, probe DNS and HTTPS from an independent network; exercise login and a representative farm workflow using approved test data, plus AI/attachments if enabled. Gateway `/health` is only liveness; use private Core readiness and a real application check as well. Do not expose Core or readiness publicly for monitoring.
 4. Have the release owner watch the first 30–60 minutes for availability, 5xx, container restarts/OOMs, disk space and stuck outbox/jobs. Configure recurring HTTPS/private readiness checks, alerts for restart/disk/job failures and backup freshness with a named recipient; test alert delivery before calling production accepted. See [backend operations monitoring](backend-operations-monitoring.md). Keep the last good release and record a follow-up review and restore drill. Compose restart policies alone are not alerting or recovery.
+
+## Vision Service rename cutover (`ai-service` -> `vision-service`)
+
+The release that carries this rename replaces the Compose service, container, image package and Python package names. Do these before promoting it:
+
+1. On the VPS `.env`, change every path that contains `/app/src/ai_service/` (`AI_MODEL_PATH`, `AI_MODEL_METADATA_PATH`, `AI_SCOPE_GATE_*`) to `/app/src/vision_service/`. If these keys are unset, nothing to change. A stale path makes the Vision Service fail readiness.
+2. Keep `AI_SERVICE_TOKEN` and `APP_AI_*` as they are. Those names are deployed secrets and were intentionally not renamed.
+3. If `APP_AI_BASE_URL` is set explicitly on the VPS, change `http://ai-service:8000` to `http://vision-service:8000`. The default already follows the new name.
+4. The first staging run publishes new GHCR packages `smartcattle-vision` and `smartcattle-vision-staging`. Confirm the VPS read token can pull them. The old `smartcattle-ai*` packages stay in GHCR until you delete them manually.
+5. Rolling back to a release built before the rename needs the old `.env` values from steps 1 and 3.

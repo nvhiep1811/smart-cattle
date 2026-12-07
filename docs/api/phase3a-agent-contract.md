@@ -424,7 +424,7 @@ docker compose --env-file .env -f infrastructure/docker/docker-compose.dev.yml u
 
 Compose phải recreate container để nhận environment mới; chỉ `restart` không nạp
 lại environment. Khi chạy Core native, restart tiến trình sau khi cập nhật `.env`.
-Không cần build lại AI Service để thay Gemini. Lượt đồng bộ tài liệu này không tự
+Không cần build lại Vision Service để thay Gemini. Lượt đồng bộ tài liệu này không tự
 chạy lệnh trên, không đổi `.env` hay bật action trên môi trường đang chạy.
 
 Chuẩn bị tài khoản test `FARM_OWNER`, `FIELD_WORKER`, farm thứ hai và một bò ACTIVE

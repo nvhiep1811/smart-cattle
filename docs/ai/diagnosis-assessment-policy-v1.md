@@ -1,6 +1,6 @@
 # UC10 — policy cảnh báo candidate, 2026-10-05
 
-Đo bằng ONNX Runtime CPU trên đúng 277 ảnh `split=val` đã khóa; không sửa ONNX, metadata, phân lớp hay pixel model. Policy runtime nằm tại `services/ai-service/src/ai_service/models/smartcattle_skin_1.1.0-candidate.assessment.json`; hashes trong policy bind đúng bytes model, metadata và CSV manifest. Evidence local: `tmp/uc10-assessment-policy-v1/{policy.json,report.json,validation_scores.csv,review-gallery.jpg}`.
+Đo bằng ONNX Runtime CPU trên đúng 277 ảnh `split=val` đã khóa; không sửa ONNX, metadata, phân lớp hay pixel model. Policy runtime nằm tại `services/vision-service/src/vision_service/models/smartcattle_skin_1.1.0-candidate.assessment.json`; hashes trong policy bind đúng bytes model, metadata và CSV manifest. Evidence local: `tmp/uc10-assessment-policy-v1/{policy.json,report.json,validation_scores.csv,review-gallery.jpg}`.
 
 ## Kết quả đo
 
@@ -17,4 +17,4 @@ Validation đã được dùng chọn model/checkpoint; chọn cutoff trên cùn
 
 Policy chỉ dùng cho candidate có hashes khớp. Bản 1.0.0 hoặc artifact khác không tự thừa kế; absent/malformed/mismatch trả NEEDS_REVIEW/POLICY_UNAVAILABLE. Đây là policy vận hành cần người dùng xem lại trước nghiệm thu, không nâng model candidate lên production.
 
-Tái lập: đặt PYTHONPATH tới `services/ai-service/src`, dùng venv runtime chạy `tools/ml/diagnosis_assessment_policy.py` với dataset-root `tmp/cattle-curated-v2-20261004/screened_pool`, split-manifest `tmp/cattle-research-v2-20261004/research_split-v1/dataset_manifest_split.csv`, candidate ONNX/JSON, và output-dir mới. Không ghi đè evidence, không tải ảnh/weights hay gọi provider.
+Tái lập: đặt PYTHONPATH tới `services/vision-service/src`, dùng venv runtime chạy `tools/ml/diagnosis_assessment_policy.py` với dataset-root `tmp/cattle-curated-v2-20261004/screened_pool`, split-manifest `tmp/cattle-research-v2-20261004/research_split-v1/dataset_manifest_split.csv`, candidate ONNX/JSON, và output-dir mới. Không ghi đè evidence, không tải ảnh/weights hay gọi provider.

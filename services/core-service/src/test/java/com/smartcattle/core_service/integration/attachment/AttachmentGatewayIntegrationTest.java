@@ -110,7 +110,7 @@ class AttachmentGatewayIntegrationTest extends TicketAttachmentFixture {
         // Only test upstreams differ; keep the complete shipped locations/security/body policies unchanged.
         source = source.replaceAll("(?s)upstream core_service \\{.*?\\}",
                 "upstream core_service { server host.docker.internal:" + corePort + "; }")
-                .replaceAll("(?s)upstream ai_service \\{.*?\\}", "upstream ai_service { server 127.0.0.1:9; }");
+                .replaceAll("(?s)upstream vision_service \\{.*?\\}", "upstream vision_service { server 127.0.0.1:9; }");
         Path config = gatewayFiles.resolve(UUID.randomUUID() + ".conf"); Files.writeString(config, source);
         container = "smartcattle-attachment-gateway-test-" + UUID.randomUUID();
         docker(List.of("run", "--detach", "--rm", "--init", "--name", container, "--memory", "128m", "--cpus", "1",

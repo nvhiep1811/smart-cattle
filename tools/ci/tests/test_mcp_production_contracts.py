@@ -32,7 +32,7 @@ class McpProductionContracts(unittest.TestCase):
             "MCP_TLS_KEY_STORE_PASSWORD": "synthetic-not-a-secret",
             "APP_MCP_ACCESS_ALLOWED_FARMS": FARMS,
             "CORE_RELEASE_IMAGE": "ghcr.io/fixture/smartcattle-core@sha256:" + "a" * 64,
-            "AI_RELEASE_IMAGE": "ghcr.io/fixture/smartcattle-ai@sha256:" + "b" * 64,
+            "VISION_RELEASE_IMAGE": "ghcr.io/fixture/smartcattle-vision@sha256:" + "b" * 64,
             "GATEWAY_RELEASE_IMAGE": "ghcr.io/fixture/smartcattle-gateway@sha256:" + "c" * 64,
         }, extra_files=("docker-compose.prod.images.yml", "docker-compose.prod.mcp-production.yml"))
         self.assertEqual(result.returncode, 0, result.stderr)

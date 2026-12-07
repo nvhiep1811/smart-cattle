@@ -5,8 +5,8 @@ services:
     build: !reset null
     pull_policy: never
 
-  ai-service:
-    image: ${AI_RELEASE_IMAGE:?AI release image digest is required}
+  vision-service:
+    image: ${VISION_RELEASE_IMAGE:?AI release image digest is required}
     build: !reset null
     pull_policy: never
     # Release images embed verified ONNX assets inside the container; drop the repo source bind mount on VPS.

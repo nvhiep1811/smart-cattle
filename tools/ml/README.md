@@ -2,7 +2,7 @@
 
 Audit, curated split, scope-policy and notebook-packaging tests run offline.
 Use a separate environment; do not add these research dependencies to the
-ai-service Docker image or its runtime dependency manifest.
+vision-service Docker image or its runtime dependency manifest.
 
 From the repository root, in PowerShell:
 
@@ -13,7 +13,7 @@ uv pip install --link-mode copy --python tools/ml/.venv/Scripts/python.exe -r to
 if ($LASTEXITCODE -ne 0) { throw 'ML tooling tests failed.' }
 ```
 
-`run_tests.py` configures the tooling and ai-service source import paths,
+`run_tests.py` configures the tooling and vision-service source import paths,
 uses a temporary fixture directory inside the workspace, removes it on exit,
 and returns a nonzero status when any test fails. Tests do not train models,
 download pretrained weights, or contact image providers. The numerical
@@ -31,7 +31,7 @@ than inheriting the moving current template. V4 packaging constructs its own
 manifest-bound approval guard and cannot inherit V5 approval permissions.
 
 Passing this suite verifies tooling contracts, not model accuracy or acceptance.
-It does not replace `services/ai-service/tests`, Colab training/export parity,
+It does not replace `services/vision-service/tests`, Colab training/export parity,
 or the scope dataset's coverage and approval requirements.
 
 ## Phạm vi bàn giao
@@ -48,7 +48,7 @@ và trọng số scope phân phối riêng; không train lại chỉ vì pull re
 
 - Full ML tooling suite: 243 tests, no failures/errors, one explicit skip
   (`test_real_bn_running_stats_stay_fixed_but_affine_gradients_remain`, requires Torch).
-- Separate ai-service runtime suite: 83 tests, no failures/errors/skips.
+- Separate vision-service runtime suite: 83 tests, no failures/errors/skips.
   The sandbox run stopped progressing and was terminated; a bounded rerun outside
   that sandbox completed in 3.182 seconds. The upstream TestClient deprecation
   warning remains; it is not a test failure.

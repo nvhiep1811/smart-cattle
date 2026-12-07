@@ -62,7 +62,7 @@ threshold, model hay policy. FE không được tự coi NOT_CHECKED là đã ki
 Không sửa `.env` hoặc tự bật gate trong lượt implementation.
 
 Model, metadata và policy là ba artifact riêng, checksum ràng buộc; đường dẫn là
-**đường dẫn trong container**, ví dụ `/app/src/ai_service/models/<artifact>`.
+**đường dẫn trong container**, ví dụ `/app/src/vision_service/models/<artifact>`.
 Compose mount thư mục models read-only ở cả dev/prod, giữ lựa chọn model bệnh.
 Production cần operator phân phối bundle local đã duyệt vào thư mục đó; gate
 weights không được tự đưa vào Git. Không chạy notebook training trong service.

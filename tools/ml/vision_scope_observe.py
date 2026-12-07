@@ -6,9 +6,9 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 
-from ai_service.errors import VisionError
-from ai_service.images import decode_image
-from ai_service.onnx_scope_gate import OnnxScopeGate, _json
+from vision_service.errors import VisionError
+from vision_service.images import decode_image
+from vision_service.onnx_scope_gate import OnnxScopeGate, _json
 from cattle_pipeline import file_digest, read_csv, write_json
 
 FILES = ('scope-gate.onnx', 'scope-gate.metadata.json', 'scope-gate.policy.json', 'scope_manifest.csv')

@@ -2,7 +2,7 @@
 # Use after docker-compose.dev.yml and docker-compose.ai-candidate.yml.
 # The source is a local, ignored artifact directory; verify its hashes before use.
 services:
-  ai-service:
+  vision-service:
     volumes:
       - type: bind
         source: ../../tmp/scope-gate-recovery-runtime-candidate-20261008

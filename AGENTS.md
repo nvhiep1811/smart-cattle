@@ -65,7 +65,7 @@ This project is indexed by GitNexus as **smart-cattle** (23737 symbols, 61431 re
 - Detailed in [.agents/skills/fastapi-pytorch-vision-best-practices/SKILL.md](file:///d:/KLTN/smart-cattle/.agents/skills/fastapi-pytorch-vision-best-practices/SKILL.md).
 - Runtime: Python 3.12+ with FastAPI, ONNX Runtime, NumPy and Pillow; use pyproject.toml/uv.lock as the dependency source of truth. PyTorch/TorchVision are training/export concerns, not required runtime dependencies.
 - Single model load on container startup via FastAPI `lifespan` pattern.
-- Preserve the typed contracts in ai-service schemas.py and the Core Vision client, including assessment, input assessment and screening guidance. Classification is limited to LSD/HEALTHY; confidence is not a clinical probability and HEALTHY does not exclude other diseases.
+- Preserve the typed contracts in vision-service schemas.py and the Core Vision client, including assessment, input assessment and screening guidance. Classification is limited to LSD/HEALTHY; confidence is not a clinical probability and HEALTHY does not exclude other diseases.
 - Keep stack lean: Avoid bloated dependencies (MediaPipe, DeepStream, heavy YOLO tracking) unless explicitly required.
 
 ## ⚛️ Frontend React & Performance Standard

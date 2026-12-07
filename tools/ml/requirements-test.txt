@@ -1,4 +1,4 @@
-# Offline audit/packaging tests only; keep research dependencies out of ai-service.
+# Offline audit/packaging tests only; keep research dependencies out of vision-service.
 numpy>=2,<3
 pillow>=11,<13
 ImageHash>=4.3,<5

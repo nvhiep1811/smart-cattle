@@ -11,7 +11,7 @@
 
 SmartCattle ưu tiên kiến trúc đơn giản, dễ kiểm thử và phù hợp với quy mô khóa luận. Mỗi pattern hoặc công nghệ chỉ được áp dụng khi giải quyết một vấn đề cụ thể trong hệ thống; không bổ sung hạ tầng chỉ để làm sơ đồ phức tạp hơn.
 
-Core Service là nguồn sự thật cho dữ liệu nghiệp vụ, quyền truy cập và giao dịch. AI Service, LLM và Payment Gateway là các hệ thống bên ngoài hoặc service có ranh giới riêng; Core Service không để các thành phần này truy cập trực tiếp cơ sở dữ liệu PostgreSQL.
+Core Service là nguồn sự thật cho dữ liệu nghiệp vụ, quyền truy cập và giao dịch. Vision Service, LLM và Payment Gateway là các hệ thống bên ngoài hoặc service có ranh giới riêng; Core Service không để các thành phần này truy cập trực tiếp cơ sở dữ liệu PostgreSQL.
 
 ## 2. Quyết định theo trạng thái
 
@@ -21,10 +21,10 @@ Core Service là nguồn sự thật cho dữ liệu nghiệp vụ, quyền truy
 | Transaction boundary | Bắt buộc | Các command thay đổi dữ liệu và các bất biến vòng đời bò |
 | State/Policy | Bắt buộc | Kiểm soát trạng thái `ACTIVE`, `SOLD`, `EXITED` và điều kiện nghiệp vụ |
 | Specification/Query Object | Bắt buộc khi cần lọc | Tìm kiếm, lọc, báo cáo và kiểm tra tenant scope |
-| Adapter/Anti-Corruption Layer | Bắt buộc | AI Service, External LLM, Payment Gateway và các API bên ngoài |
+| Adapter/Anti-Corruption Layer | Bắt buộc | Vision Service, External LLM, Payment Gateway và các API bên ngoài |
 | Pragmatic CQRS | Bắt buộc ở mức application | Tách command/query và DTO; dùng chung PostgreSQL, không dựng read database riêng |
 | Strategy | Có điều kiện | Chỉ dùng khi có nhiều chính sách hoặc thuật toán thay thế; không tạo strategy giả cho một công thức duy nhất |
-| Resilience4j | Bắt buộc tại external boundary | Core gọi AI Service, LLM hoặc Payment Gateway |
+| Resilience4j | Bắt buộc tại external boundary | Core gọi Vision Service, LLM hoặc Payment Gateway |
 | Redis | Bắt buộc theo use case | Session, Passkey challenge, rate limit, lock, idempotency và dữ liệu tạm thời |
 | Client queue/offline sync | Bắt buộc trong phạm vi Mobile | Queue cục bộ, retry, idempotency key và server acknowledgement |
 | Message Queue/Broker | Chưa áp dụng | Không dùng Kafka/RabbitMQ trong phạm vi hiện tại vì chưa có yêu cầu cần xử lý bất đồng bộ ở quy mô độc lập |
@@ -47,7 +47,7 @@ Các bộ lọc theo farm, barn, production batch, trạng thái, khoảng thờ
 
 ### 3.4. Adapter cho hệ thống bên ngoài
 
-Core Service giao tiếp với AI Service, LLM và Payment Gateway thông qua interface nội bộ và adapter tương ứng. Domain/application layer chỉ biết contract nội bộ; chi tiết HTTP client, timeout, authentication và format bên ngoài nằm ở infrastructure adapter.
+Core Service giao tiếp với Vision Service, LLM và Payment Gateway thông qua interface nội bộ và adapter tương ứng. Domain/application layer chỉ biết contract nội bộ; chi tiết HTTP client, timeout, authentication và format bên ngoài nằm ở infrastructure adapter.
 
 ### 3.5. Strategy có điều kiện
 
@@ -57,7 +57,7 @@ Strategy chỉ được tạo khi hệ thống thực sự có nhiều thuật t
 
 Resilience4j chỉ áp dụng cho các lời gọi ra ngoài Core Service, không dùng để che giấu lỗi logic hoặc lỗi transaction trong PostgreSQL.
 
-- `TimeLimiter`: giới hạn thời gian gọi AI Service, LLM và Payment Gateway.
+- `TimeLimiter`: giới hạn thời gian gọi Vision Service, LLM và Payment Gateway.
 - `CircuitBreaker`: tạm ngắt lời gọi khi external service lỗi liên tục.
 - `Retry`: chỉ retry lỗi tạm thời và thao tác an toàn/idempotent; không retry mù các command có thể tạo bản ghi trùng.
 - `Bulkhead`: giới hạn tài nguyên dành cho các lời gọi AI/LLM để không làm nghẽn request nghiệp vụ thông thường.
@@ -90,7 +90,7 @@ Mobile offline lưu command được cho phép vào local queue với trạng th
 | Phase 1B | Mở rộng Auth domain hiện có; dùng Application Service, Policy, Redis cho session/Passkey/rate limit và tenant guard; chưa cần Message Queue hoặc CQRS tách database |
 | Phase 1C | Dùng State/Policy cho vòng đời bò và Specification/Query Object cho tenant-aware filters |
 | Phase 1D | Dùng transaction boundary cho schedule/record/expense và query service cho ADG/FCR |
-| Phase 1E | Dùng Adapter + Resilience4j khi Core gọi AI Service; có timeout, circuit breaker, retry có điều kiện và bulkhead |
+| Phase 1E | Dùng Adapter + Resilience4j khi Core gọi Vision Service; có timeout, circuit breaker, retry có điều kiện và bulkhead |
 | Phase 2A | Dùng transaction boundary và State/Policy cho SOLD/EXITED; payment callback có Adapter, Resilience4j và idempotency |
 | Phase 2D | Dùng client queue, operation id, retry và server acknowledgement; chỉ dùng Outbox nếu phát sinh tác vụ bất đồng bộ cần bảo đảm |
 | Phase 3A | AI Agent chỉ gọi tool nghiệp vụ qua application boundary; không truy cập database trực tiếp |
