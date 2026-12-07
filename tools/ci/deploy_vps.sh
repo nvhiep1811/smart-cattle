@@ -91,7 +91,7 @@ compose() {
 }
 
 validate_bundle() {
-    local bundle="$1" manifests="$1/infrastructure/docker" suffix="${2-$IMAGE_SUFFIX}"
+    local bundle="$1" manifests="$1/infrastructure/docker" suffix="${2-$IMAGE_SUFFIX}" legacy="${3-}"
     [[ -f "$bundle/release.env" && -f "$manifests/docker-compose.prod.yml" &&
        -f "$manifests/docker-compose.prod.images.yml" ]] || return 1
     # Emit only the effective project name and persistent DB volume, never rendered secrets.
@@ -99,6 +99,10 @@ validate_bundle() {
 import json, re, sys
 cfg = json.load(sys.stdin)
 for service, component in (("core-service", "core"), ("vision-service", "vision"), ("gateway", "gateway")):
+    # shortcut: a bundle released before the vision-service rename still names it ai-service; only
+    # the previous bundle may do so, remove once every recorded release uses the new name.
+    if sys.argv[3] and service == "vision-service" and service not in cfg["services"]:
+        service, component = "ai-service", "ai"
     spec = cfg["services"][service]
     expected = r"ghcr[.]io/" + re.escape(sys.argv[1]) + "/smartcattle-" + component + re.escape(sys.argv[2]) + r"@sha256:[0-9a-f]{64}"
     if spec.get("build") or spec.get("pull_policy") != "never" or not re.fullmatch(expected, spec.get("image", "")):
@@ -107,7 +111,7 @@ db = [v for v in cfg["services"]["postgres"]["volumes"] if v["target"] == "/var/
 if len(db) != 1 or db[0].get("type") != "volume":
     sys.exit("PostgreSQL must use the expected named data volume")
 print(cfg["name"], cfg["volumes"][db[0]["source"]]["name"])
-' "$IMAGE_NAMESPACE" "$suffix"
+' "$IMAGE_NAMESPACE" "$suffix" "$legacy"
 }
 
 origin_host() {
@@ -345,13 +349,13 @@ elif [[ "$CANDIDATE_MCP" == production ]]; then
     preflight_mcp_production "$CANDIDATE" || fail "Production MCP preflight failed (protected files, exact two-farm allowlist, dedicated hostname or Compose configuration)"
 fi
 if [[ -n "$PREVIOUS" ]]; then
-    if ! previous_identity="$(validate_bundle "$PREVIOUS")"; then
+    if ! previous_identity="$(validate_bundle "$PREVIOUS" "$IMAGE_SUFFIX" legacy)"; then
         # A verified staging baseline can predate the switch to shared packages.
         # Incoming candidates and production never receive this fallback.
         [[ "$RELEASE_TARGET" != production ]] || fail "Cannot validate the previous release bundle"
         previous_suffix="-staging"
         if [[ "$IMAGE_SUFFIX" == "-staging" ]]; then previous_suffix=""; fi
-        previous_identity="$(validate_bundle "$PREVIOUS" "$previous_suffix")" ||
+        previous_identity="$(validate_bundle "$PREVIOUS" "$previous_suffix" legacy)" ||
             fail "Cannot validate the previous staging release bundle"
     fi
     [[ -f "$IDENTITY_FILE" && "$previous_identity" == "$(<"$IDENTITY_FILE")" &&

@@ -305,7 +305,7 @@ class CdContractsTest(unittest.TestCase):
         bash = find_posix_shell('bash')
         if not bash:
             self.skipTest('Bash unavailable on this host')
-        for scenario in ('healthy', 'first-install', 'rollback', 'public-failure', 'origin-failure',
+        for scenario in ('healthy', 'legacy-ai-baseline', 'first-install', 'rollback', 'public-failure', 'origin-failure',
                          'public-challenged', 'public-origin-error', 'rollback-failed', 'bad-config', 'ps-error',
                          'stopped-db', 'orphan-volume', 'corrupt-dump',
                          'unverified', 'interrupted', 'locked', 'staging-healthy', 'staging-reject-prod',
