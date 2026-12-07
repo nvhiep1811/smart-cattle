@@ -17,7 +17,7 @@ Logits CSV cần `image_id,sha256,model_version,model_sha256,metadata_sha256,log
 
 ```powershell
 # Từ repo root; venv AI đã cài, không cần sync hoặc thêm dependency runtime.
-& services/ai-service/.venv/Scripts/python.exe tools/ml/vision_calibration.py `
+& services/vision-service/.venv/Scripts/python.exe tools/ml/vision_calibration.py `
   --manifest path/to/approved-cohorts.csv --development-manifest path/to/development.csv `
   --logits path/to/bound-logits.csv --metadata path/to/model.json `
   --root path/to/images --output-dir path/to/new-report-directory

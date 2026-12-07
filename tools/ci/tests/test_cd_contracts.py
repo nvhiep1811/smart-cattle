@@ -53,7 +53,7 @@ class CdContractsTest(unittest.TestCase):
         self.assertIn('VITE_API_URL=/api/v1', workflow)
         self.assertIn('tools/ci/deploy_vps.sh', workflow)
         self.assertNotIn(':latest', workflow)
-        self.assertIn('ai_smoke.py', workflow)
+        self.assertIn('vision_smoke.py', workflow)
         self.assertIn('--release-image', workflow)
         self.assertNotIn('.incoming-sync', workflow)
 
@@ -101,7 +101,7 @@ class CdContractsTest(unittest.TestCase):
         self.assertIn(':/app/app.jar', smoke)
         self.assertIn(':/app/attachment-validator.jar', smoke)
         self.assertIn('tools/ci/check_core_artifacts.py', smoke)
-        for component in ('core', 'ai', 'gateway'):
+        for component in ('core', 'vision', 'gateway'):
             self.assertIn(f'smartcattle-{component}', publish)
         self.assertIn('docker push', publish)
         self.assertIn('GITHUB_RUN_ID', publish)

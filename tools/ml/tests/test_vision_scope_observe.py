@@ -9,7 +9,7 @@ import unittest
 
 from PIL import Image
 
-from ai_service.scope_gate import ScopeGatePolicy
+from vision_service.scope_gate import ScopeGatePolicy
 
 try:
     observe = importlib.import_module('vision_scope_observe')

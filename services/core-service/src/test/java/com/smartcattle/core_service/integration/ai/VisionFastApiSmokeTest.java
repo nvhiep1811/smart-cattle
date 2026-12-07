@@ -21,8 +21,8 @@ class VisionFastApiSmokeTest {
         int port;
         try (var socket = new ServerSocket(0)) { port = socket.getLocalPort(); }
         var command = new ProcessBuilder(System.getProperty("vision.smoke.python"), "-m", "uvicorn",
-            "ai_service.main:app", "--host", "127.0.0.1", "--port", Integer.toString(port));
-        command.directory(Path.of("../ai-service").toAbsolutePath().normalize().toFile());
+            "vision_service.main:app", "--host", "127.0.0.1", "--port", Integer.toString(port));
+        command.directory(Path.of("../vision-service").toAbsolutePath().normalize().toFile());
         command.environment().put("PYTHONPATH", "src");
         command.environment().put("AI_SERVICE_TOKEN", "smoke-test-only");
         command.redirectOutput(ProcessBuilder.Redirect.DISCARD);

@@ -86,7 +86,7 @@ jobs:
               if not entry.isfile() or entry.size > 4096:
                   raise SystemExit("Invalid release.env")
               lines = bundle.extractfile(entry).read().decode("ascii").splitlines()
-          for component in ("core", "ai", "gateway"):
+          for component in ("core", "vision", "gateway"):
               key = f"{component.upper()}_RELEASE_IMAGE="
               refs = [line.removeprefix(key) for line in lines if line.startswith(key)]
               if len(refs) != 1 or not re.fullmatch(

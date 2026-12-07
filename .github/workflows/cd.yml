@@ -132,11 +132,11 @@ jobs:
       - name: Build AI image locally for smoke verification
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: services/ai-service
-          file: services/ai-service/Dockerfile
+          context: services/vision-service
+          file: services/vision-service/Dockerfile
           load: true
           push: false
-          tags: ${{ env.IMAGE_REGISTRY }}/${{ needs.resolve-release.outputs.image_namespace }}/smartcattle-ai:${{ needs.resolve-release.outputs.release_tag }}
+          tags: ${{ env.IMAGE_REGISTRY }}/${{ needs.resolve-release.outputs.image_namespace }}/smartcattle-vision:${{ needs.resolve-release.outputs.release_tag }}
           cache-from: type=gha,scope=ai
           cache-to: type=gha,mode=max,scope=ai
 
@@ -160,7 +160,7 @@ jobs:
           RELEASE_TAG: ${{ needs.resolve-release.outputs.release_tag }}
         run: |
           CORE_IMAGE="${IMAGE_REGISTRY}/${IMAGE_NAMESPACE}/smartcattle-core:${RELEASE_TAG}"
-          AI_IMAGE="${IMAGE_REGISTRY}/${IMAGE_NAMESPACE}/smartcattle-ai:${RELEASE_TAG}"
+          VISION_IMAGE="${IMAGE_REGISTRY}/${IMAGE_NAMESPACE}/smartcattle-vision:${RELEASE_TAG}"
           GATEWAY_IMAGE="${IMAGE_REGISTRY}/${IMAGE_NAMESPACE}/smartcattle-gateway:${RELEASE_TAG}"
 
           docker run --rm --network none --entrypoint sh "$CORE_IMAGE" \
@@ -173,7 +173,7 @@ jobs:
           python3 tools/ci/check_core_artifacts.py "$artifact_dir/app.jar" "$artifact_dir/attachment-validator.jar"
           docker run --rm --network none --entrypoint python \
             --mount "type=bind,source=$PWD/tools/ci,target=/ci-tools,readonly" \
-            "$AI_IMAGE" /ci-tools/ai_smoke.py --release-config
+            "$VISION_IMAGE" /ci-tools/vision_smoke.py --release-config
           python3 infrastructure/nginx/tests/gateway_smoke.py --release-image "$GATEWAY_IMAGE"
           python3 -m unittest discover -s infrastructure/nginx/tests -p compose_contract_test.py -v
 
@@ -196,7 +196,7 @@ jobs:
           cp -R infrastructure/clamav infrastructure/postgres release-bundle/infrastructure/
           printf 'GATEWAY_IMAGE_TAG=%s\n' "$RELEASE_TAG" > release-bundle/release.env
           publish_tag="$RELEASE_TAG-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          for entry in CORE:smartcattle-core AI:smartcattle-ai GATEWAY:smartcattle-gateway; do
+          for entry in CORE:smartcattle-core VISION:smartcattle-vision GATEWAY:smartcattle-gateway; do
             repo="${IMAGE_REGISTRY}/${IMAGE_NAMESPACE}/${entry#*:}"
             docker image tag "$repo:$RELEASE_TAG" "$repo:$publish_tag"
             output="$(docker push "$repo:$publish_tag")"

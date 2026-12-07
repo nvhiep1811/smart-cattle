@@ -263,8 +263,8 @@ jobs:
       - name: Package Core executable and standalone attachment-validator artifacts
         run: python tools/ci/backend_gates.py core-package
 
-  ai-contract:
-    name: AI tests, build and real Core-to-FastAPI contract
+  vision-contract:
+    name: Vision Service tests, build and real Core-to-FastAPI contract
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -283,13 +283,13 @@ jobs:
       - name: Install pinned uv from PyPI (no remote shell installer)
         run: python -m pip install uv==0.13.6
       - name: Locked AI tests, distributions and real loopback smoke
-        run: python tools/ci/backend_gates.py ai
+        run: python tools/ci/backend_gates.py vision
       - name: Contract tests with model intentionally disabled, no DB or providers
         run: python tools/ci/backend_gates.py contract
 
   docker:
     name: Core, AI and gateway image builds, artifacts and isolated runtime smoke
-    needs: [provider-free, tooling, core, ai-contract]
+    needs: [provider-free, tooling, core, vision-contract]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -309,7 +309,7 @@ jobs:
 
   backend-gate:
     name: Backend required gate
-    needs: [provider-free, tooling, backup-boundary, core-fast, core-integration, core, ai-contract, docker]
+    needs: [provider-free, tooling, backup-boundary, core-fast, core-integration, core, vision-contract, docker]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -324,7 +324,7 @@ jobs:
           R_CORE_FAST: ${{ needs.core-fast.result }}
           R_CORE_INTEGRATION: ${{ needs.core-integration.result }}
           R_CORE: ${{ needs.core.result }}
-          R_AI_CONTRACT: ${{ needs.ai-contract.result }}
+          R_VISION_CONTRACT: ${{ needs.vision-contract.result }}
           R_DOCKER: ${{ needs.docker.result }}
         run: |
           echo "Tested commit/merge SHA: $TESTED_SHA"
@@ -336,7 +336,7 @@ jobs:
             "core-fast:$R_CORE_FAST" \
             "core-integration:$R_CORE_INTEGRATION" \
             "core:$R_CORE" \
-            "ai-contract:$R_AI_CONTRACT" \
+            "vision-contract:$R_VISION_CONTRACT" \
             "docker:$R_DOCKER"; do
             name="${pair%%:*}"
             status="${pair#*:}"

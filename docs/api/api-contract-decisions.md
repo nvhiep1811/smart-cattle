@@ -162,13 +162,13 @@ POST   /diagnoses
 
 Các endpoint cattle cần `X-Farm-Id`. `cattleId` phải được kiểm tra thuộc farm hiện tại. Không cho phép ghi dữ liệu vận hành mới cho cattle `SOLD` hoặc `EXITED`.
 
-`POST /diagnoses` là boundary của Core Service: Core kiểm tra quyền, nhận ảnh hoặc reference ảnh, gọi AI Service qua adapter, kiểm tra response và quyết định lưu `DiseaseDiagnosis`. AI Service không được ghi trực tiếp PostgreSQL của SmartCattle.
+`POST /diagnoses` là boundary của Core Service: Core kiểm tra quyền, nhận ảnh hoặc reference ảnh, gọi Vision Service qua adapter, kiểm tra response và quyết định lưu `DiseaseDiagnosis`. Vision Service không được ghi trực tiếp PostgreSQL của SmartCattle.
 
 Kết quả diagnosis chỉ gồm phạm vi `LSD` và `HEALTHY`, confidence, model version, processing time, source image reference và giới hạn hỗ trợ; không trả phác đồ điều trị hoặc kết luận lâm sàng.
 
 ## 11. External error contract
 
-Khi AI Service, LLM hoặc Payment Gateway lỗi:
+Khi Vision Service, LLM hoặc Payment Gateway lỗi:
 
 - Core Service trả mã lỗi ổn định, ví dụ `EXTERNAL_SERVICE_UNAVAILABLE`, `EXTERNAL_SERVICE_TIMEOUT` hoặc `EXTERNAL_SERVICE_RETRYABLE`.
 - Không sinh dữ liệu giả để che giấu lỗi.

@@ -18,7 +18,7 @@ class AiUsageConfigurationTest {
     }
     @Test void rejectsDeadlineBelowActualVisionPlusStorageBoundEvenWhenProviderDisabled() {
         var settings = new AiUsageProperties(Duration.ofMinutes(3), Duration.ofMinutes(1), 100, 10);
-        var vision = new VisionProperties(false, URI.create("http://ai-service:8000"), "",
+        var vision = new VisionProperties(false, URI.create("http://vision-service:8000"), "",
                 Duration.ofSeconds(1), Duration.ofSeconds(61), 2, 65536);
         assertThatThrownBy(() -> new AiUsageConfiguration().aiUsageClock(settings, vision))
                 .isInstanceOf(IllegalArgumentException.class);

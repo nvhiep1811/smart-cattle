@@ -186,12 +186,12 @@ class BackendGatesTest(unittest.TestCase):
         self.assertNotIn('VisionFastApiSmokeTest', result.stdout)
 
     def test_ai_runs_existing_suite_smoke_and_locked_build(self):
-        steps = self.runner.plan('ai', Path('repo').resolve())
+        steps = self.runner.plan('vision', Path('repo').resolve())
         commands = [step['command'] for step in steps]
         self.assertIn(['uv', 'sync', '--locked', '--no-dev', '--group', 'test', '--no-editable'], commands)
         self.assertIn(['uv', 'run', '--locked', '--no-dev', '--group', 'test', '--no-editable', 'python', '-m', 'unittest',
                        'discover', '-s', 'tests', '-v'], commands)
-        self.assertTrue(any('../../tools/ci/ai_smoke.py' in command for command in commands))
+        self.assertTrue(any('../../tools/ci/vision_smoke.py' in command for command in commands))
         self.assertTrue(any(command[:2] == ['uv', 'build'] for command in commands))
 
     def test_provider_free_gate_selects_only_architecture_backup_and_compose_contract(self):
@@ -233,7 +233,7 @@ class BackendGatesTest(unittest.TestCase):
             ['uv', 'run', '--locked', '--no-dev', '--group', 'test', '--no-editable',
              'python', '../../tools/ml/run_tests.py'],
         ])
-        self.assertTrue(all(step['cwd'] == root / 'services/ai-service' for step in steps))
+        self.assertTrue(all(step['cwd'] == root / 'services/vision-service' for step in steps))
         self.assertTrue(all(step['environment'] == {} for step in steps))
 
     def test_all_gates_include_ml_and_mcp_ui_regressions(self):
@@ -628,7 +628,7 @@ sys.exit(code)
         self.assertIn('verify-core-evidence', workflow)
         self.assertIn('core-package', workflow)
         self.assertIn('name: Backend required gate', workflow)
-        self.assertIn('needs: [provider-free, tooling, backup-boundary, core-fast, core-integration, core, ai-contract, docker]', workflow)
+        self.assertIn('needs: [provider-free, tooling, backup-boundary, core-fast, core-integration, core, vision-contract, docker]', workflow)
 
 
 if __name__ == '__main__':

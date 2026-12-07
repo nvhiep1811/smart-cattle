@@ -6,7 +6,7 @@ description: SmartCattle FastAPI and ONNX Runtime inference standards; use for V
 # SmartCattle Vision Engineering
 
 ## Source of truth
-Read `services/ai-service/pyproject.toml`, `services/ai-service/src/ai_service/application.py`, the neighboring `schemas.py` and `config.py`, and the relevant backend and tests before changing behavior. The skill name is retained for compatibility with existing references.
+Read `services/vision-service/pyproject.toml`, `services/vision-service/src/vision_service/application.py`, the neighboring `schemas.py` and `config.py`, and the relevant backend and tests before changing behavior. The skill name is retained for compatibility with existing references.
 
 ## Runtime and model scope
 - Python 3.12+, FastAPI, ONNX Runtime, NumPy, Pillow; use the lockfile for exact dependencies. Do not add Torch, TorchVision, OpenCV or an object-storage SDK to production merely because training uses them.

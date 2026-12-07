@@ -82,7 +82,7 @@ compose() {
     esac
     # Shell variables have precedence over --env-file in Compose. The image set must come from the bundle.
     timeout --kill-after=15 "$((DEPLOY_TIMEOUT_SECONDS + 60))" \
-        env -u CORE_RELEASE_IMAGE -u AI_RELEASE_IMAGE -u GATEWAY_RELEASE_IMAGE -u GATEWAY_IMAGE_TAG -u MCP_TLS_KEY_STORE_PASSWORD \
+        env -u CORE_RELEASE_IMAGE -u VISION_RELEASE_IMAGE -u GATEWAY_RELEASE_IMAGE -u GATEWAY_IMAGE_TAG -u MCP_TLS_KEY_STORE_PASSWORD \
         docker compose \
         --project-directory "$bundle/infrastructure/docker" \
         --env-file "$ENV_PROD" --env-file "$bundle/release.env" \
@@ -98,7 +98,7 @@ validate_bundle() {
     compose "$bundle" config --format json | python3 -B -c '
 import json, re, sys
 cfg = json.load(sys.stdin)
-for service, component in (("core-service", "core"), ("ai-service", "ai"), ("gateway", "gateway")):
+for service, component in (("core-service", "core"), ("vision-service", "vision"), ("gateway", "gateway")):
     spec = cfg["services"][service]
     expected = r"ghcr[.]io/" + re.escape(sys.argv[1]) + "/smartcattle-" + component + re.escape(sys.argv[2]) + r"@sha256:[0-9a-f]{64}"
     if spec.get("build") or spec.get("pull_policy") != "never" or not re.fullmatch(expected, spec.get("image", "")):

@@ -152,7 +152,7 @@ case "$1" in
 {"name":"docker","volumes":{"postgres_data":{"name":"docker_postgres_data"}},"services":{
 "postgres":{"volumes":[{"target":"/var/lib/postgresql/data","type":"volume","source":"postgres_data"}]},
 "core-service":{"image":"ghcr.io/fixture/smartcattle-core${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"},
-"ai-service":{"image":"ghcr.io/fixture/smartcattle-ai${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"},
+"vision-service":{"image":"ghcr.io/fixture/smartcattle-vision${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"},
 "gateway":{"image":"ghcr.io/fixture/smartcattle-gateway${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"}}}
 JSON
         ;;

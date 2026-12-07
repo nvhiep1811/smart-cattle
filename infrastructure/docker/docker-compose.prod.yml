@@ -102,7 +102,7 @@ services:
       AUTH_COOKIE_REFRESH_NAME: ${AUTH_COOKIE_REFRESH_NAME:-__Secure-sc_rt}
       APP_AI_ENABLED: ${APP_AI_ENABLED:-false}
       APP_AGENT_ACTIONS_ENABLED: ${APP_AGENT_ACTIONS_ENABLED:-false}
-      APP_AI_BASE_URL: ${APP_AI_BASE_URL:-http://ai-service:8000}
+      APP_AI_BASE_URL: ${APP_AI_BASE_URL:-http://vision-service:8000}
       APP_AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN must be set in production}
       APP_AI_CONNECT_TIMEOUT: ${APP_AI_CONNECT_TIMEOUT:-1s}
       APP_AI_REQUEST_TIMEOUT: ${APP_AI_REQUEST_TIMEOUT:-4s}
@@ -334,11 +334,11 @@ services:
         max-size: "20m"
         max-file: "3"
 
-  ai-service:
+  vision-service:
     build:
-      context: ../../services/ai-service
+      context: ../../services/vision-service
       dockerfile: Dockerfile
-    container_name: smartcattle-ai
+    container_name: smartcattle-vision
     restart: unless-stopped
     init: true
     security_opt:
@@ -346,8 +346,8 @@ services:
     environment:
       PORT: 8000
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN must be set in production}
-      AI_MODEL_PATH: ${AI_MODEL_PATH:-/app/src/ai_service/models/smartcattle_skin_1.0.0.onnx}
-      AI_MODEL_METADATA_PATH: ${AI_MODEL_METADATA_PATH:-/app/src/ai_service/models/smartcattle_skin_1.0.0.json}
+      AI_MODEL_PATH: ${AI_MODEL_PATH:-/app/src/vision_service/models/smartcattle_skin_1.0.0.onnx}
+      AI_MODEL_METADATA_PATH: ${AI_MODEL_METADATA_PATH:-/app/src/vision_service/models/smartcattle_skin_1.0.0.json}
       AI_INPUT_GATE_MODE: ${AI_INPUT_GATE_MODE:-OFF}
       AI_SCOPE_GATE_MODEL_PATH: ${AI_SCOPE_GATE_MODEL_PATH:-}
       AI_SCOPE_GATE_METADATA_PATH: ${AI_SCOPE_GATE_METADATA_PATH:-}
@@ -359,7 +359,7 @@ services:
       AI_MAX_INFLIGHT_REQUESTS: ${AI_MAX_INFLIGHT_REQUESTS:-2}
       AI_BODY_RECEIVE_TIMEOUT_SECONDS: ${AI_BODY_RECEIVE_TIMEOUT_SECONDS:-10}
     volumes:
-      - ../../services/ai-service/src/ai_service/models:/app/src/ai_service/models:ro
+      - ../../services/vision-service/src/vision_service/models:/app/src/vision_service/models:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/ai/ready"]
       interval: 15s

@@ -6,4 +6,4 @@ infrastructure/nginx/docker-entrypoint.d/16-cloudflare-realip.sh text eol=lf
 tools/ci/deploy_vps.sh text eol=lf
 
 # These JSON artifacts are SHA-256-bound to trained weights/policies; preserve their exact bytes.
-services/ai-service/src/ai_service/models/*.json -text
+services/vision-service/src/vision_service/models/*.json -text

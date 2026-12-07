@@ -151,7 +151,7 @@ mlruns/
 *.pt
 *.pth
 *.onnx
-!/services/ai-service/src/ai_service/models/scope-gate.onnx
+!/services/vision-service/src/vision_service/models/scope-gate.onnx
 *.h5
 *.keras
 *.pkl

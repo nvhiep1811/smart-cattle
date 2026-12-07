@@ -48,7 +48,7 @@ function Resolve-MavenReports([string]$Pom, [string]$Evidence) {
 $pg = Read-RunningContainer 'smartcattle-phase2c-pg'
 $redis = Read-RunningContainer 'smartcattle-phase2c-redis'
 $coreValues = Read-Environment (Read-RunningContainer 'smartcattle-core')
-$aiValues = Read-Environment (Read-RunningContainer 'smartcattle-ai')
+$aiValues = Read-Environment (Read-RunningContainer 'smartcattle-vision')
 $pgValues = Read-Environment $pg
 $redisValues = Read-Environment $redis
 if ($pg.NetworkSettings.Ports.'5432/tcp'.HostPort -notcontains '55432' -or

@@ -108,7 +108,7 @@ jobs:
 
           verify_running_images() {
             local release_env="$1" pair expected actual
-            for pair in CORE:core AI:ai GATEWAY:gateway; do
+            for pair in CORE:core VISION:vision GATEWAY:gateway; do
               expected="$(sed -n "s/^${pair%%:*}_RELEASE_IMAGE=//p" "$release_env")"
               actual="$(docker inspect "smartcattle-${pair#*:}" --format '{{.Config.Image}}')"
               if [[ -z "$expected" || "$actual" != "$expected" ]]; then

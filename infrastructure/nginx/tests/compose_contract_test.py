@@ -74,7 +74,7 @@ class GatewayComposeContract(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 gateway = json.loads(result.stdout)["services"]["gateway"]
                 self.assertEqual(gateway["depends_on"]["core-service"]["condition"], "service_healthy")
-                self.assertNotIn("ai-service", gateway["depends_on"])
+                self.assertNotIn("vision-service", gateway["depends_on"])
                 self.assertIn("http://127.0.0.1/ready", gateway["healthcheck"]["test"])
 
     def test_notification_and_upgrade_flags_are_opt_in_and_pass_operator_settings(self):
@@ -163,7 +163,7 @@ class GatewayComposeContract(unittest.TestCase):
             extra_files=("docker-compose.prod.images.yml",),
             overrides={
                 "CORE_RELEASE_IMAGE": "ghcr.io/example/core@sha256:" + "a" * 64,
-                "AI_RELEASE_IMAGE": "ghcr.io/example/ai@sha256:" + "b" * 64,
+                "VISION_RELEASE_IMAGE": "ghcr.io/example/vision@sha256:" + "b" * 64,
                 "GATEWAY_RELEASE_IMAGE": "ghcr.io/example/gateway@sha256:" + "c" * 64,
                 "GATEWAY_IMAGE_TAG": "deadbeef1234",
                 "GATEWAY_API_DOMAIN": "api.smartcattle.com",
@@ -174,12 +174,12 @@ class GatewayComposeContract(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         services = json.loads(result.stdout)["services"]
-        for service, component, digest_byte in (("core-service", "core", "a"), ("ai-service", "ai", "b"),
+        for service, component, digest_byte in (("core-service", "core", "a"), ("vision-service", "vision", "b"),
                                                  ("gateway", "gateway", "c")):
             self.assertEqual(services[service]["image"], f"ghcr.io/example/{component}@sha256:" + digest_byte * 64)
             self.assertNotIn("build", services[service])
             self.assertEqual(services[service]["pull_policy"], "never")
-        self.assertEqual(services["ai-service"].get("volumes", []), [])
+        self.assertEqual(services["vision-service"].get("volumes", []), [])
         self.assertEqual(services["gateway"]["environment"].get("GATEWAY_API_DOMAIN"), "api.smartcattle.com")
         self.assertEqual(services["gateway"]["environment"].get("GATEWAY_ADMIN_DOMAIN"), "admin.smartcattle.com")
         self.assertEqual(services["gateway"]["environment"].get("GATEWAY_APP_DOMAIN"), "app.smartcattle.com")

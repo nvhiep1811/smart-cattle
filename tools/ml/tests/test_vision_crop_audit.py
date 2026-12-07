@@ -10,8 +10,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from ai_service.images import decode_image
-from ai_service.onnx_backend import OnnxInferenceBackend
+from vision_service.images import decode_image
+from vision_service.onnx_backend import OnnxInferenceBackend
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 try:
@@ -49,7 +49,7 @@ class CropAuditTest(unittest.TestCase):
             result['crop'].close()
 
     def test_guard_and_box_validation_precede_resize(self):
-        from ai_service.errors import VisionError
+        from vision_service.errors import VisionError
         with Image.new('RGB', (1, 1000)) as image:
             with self.assertRaises(VisionError):
                 audit.audit_crop(image, resize_size=256, crop_size=224, max_resize_pixels=100_000, boxes=[])

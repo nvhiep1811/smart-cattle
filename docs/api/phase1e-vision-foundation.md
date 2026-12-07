@@ -2,9 +2,9 @@
 
 > **Cập nhật 06/10/2026:** Contract runtime thêm `inputAssessment` (ACCEPTED hoặc NOT_CHECKED) bên cạnh assessment chất lượng. [Gate đối tượng](vision-input-scope-gate-handoff.md) là pipeline ONNX riêng, mặc định OFF; chưa có model gate nghiệm thu. Các mô tả foundation bên dưới không phải bằng chứng ENFORCE đang hoạt động.
 
-> **Cập nhật 2026-09-23:** AI Service hiện có backend ONNX `smartcattle_skin_1.0.0.onnx` và metadata đi kèm; `ai_service.main:app` nạp model qua `create_default_backend`. Các mô tả “chưa có backend/model” bên dưới là checkpoint lịch sử của giai đoạn foundation và được thay thế bởi trạng thái hiện tại này. Việc gọi xuyên suốt Core → AI Service → lưu lịch sử → giao diện vẫn cần smoke test tích hợp.
+> **Cập nhật 2026-09-23:** Vision Service hiện có backend ONNX `smartcattle_skin_1.0.0.onnx` và metadata đi kèm; `vision_service.main:app` nạp model qua `create_default_backend`. Các mô tả “chưa có backend/model” bên dưới là checkpoint lịch sử của giai đoạn foundation và được thay thế bởi trạng thái hiện tại này. Việc gọi xuyên suốt Core → Vision Service → lưu lịch sử → giao diện vẫn cần smoke test tích hợp.
 
-Entrypoint `ai_service.main:app` đã sử dụng `ai_service.application:create_app`; các demo ngoài phạm vi đã bị loại bỏ. Bản source này đã qua build image và smoke Uvicorn trong container kiểm thử riêng. Không suy ra container triển khai hiện có đã được thay image hoặc cập nhật cấu hình tương ứng.
+Entrypoint `vision_service.main:app` đã sử dụng `vision_service.application:create_app`; các demo ngoài phạm vi đã bị loại bỏ. Bản source này đã qua build image và smoke Uvicorn trong container kiểm thử riêng. Không suy ra container triển khai hiện có đã được thay image hoặc cập nhật cấu hình tương ứng.
 
 ## Đã triển khai trong factory
 
@@ -26,8 +26,8 @@ Core là bên gọi route nội bộ này; browser/mobile không gọi trực ti
 | AI_MAX_IMAGE_PIXELS | 20000000 | Giới hạn width × height trước full decode |
 | AI_MAX_INFLIGHT_REQUESTS | 1 (Compose đặt 2) | Số POST đang xử lý tối đa trong mỗi process; hợp lệ từ 1 đến 16. Đặt bằng số vCPU và không thấp hơn `app.ai.max-concurrent-calls` của Core (mặc định 2) |
 | AI_BODY_RECEIVE_TIMEOUT_SECONDS | 10 | Deadline tổng nhận body POST; hữu hạn, lớn hơn 0 và không quá 120 giây; không tính suy luận/gửi response |
-| AI_MODEL_PATH | `src/ai_service/models/smartcattle_skin_1.0.0.onnx` | Đường dẫn artifact ONNX; có thể ghi đè theo môi trường |
-| AI_MODEL_METADATA_PATH | `src/ai_service/models/smartcattle_skin_1.0.0.json` | Metadata lớp, tiền xử lý và ngưỡng quyết định |
+| AI_MODEL_PATH | `src/vision_service/models/smartcattle_skin_1.0.0.onnx` | Đường dẫn artifact ONNX; có thể ghi đè theo môi trường |
+| AI_MODEL_METADATA_PATH | `src/vision_service/models/smartcattle_skin_1.0.0.json` | Metadata lớp, tiền xử lý và ngưỡng quyết định |
 | AI_DISABLE_MODEL | `false` | Đặt `true` để tắt backend; readiness khi đó trả 503 |
 | AI_ONNX_THREADS | `1` | Số luồng intra-op của ONNX Runtime |
 
@@ -69,10 +69,10 @@ Readiness trả503 MODEL_NOT_READY khi chưa có backend hoặc khởi tạo th�
 
 ## Kiểm thử hiện tại và phần còn lại
 
-Chạy tại `services/ai-service`: `.venv/Scripts/python.exe -m unittest discover -s tests -v`.
+Chạy tại `services/vision-service`: `.venv/Scripts/python.exe -m unittest discover -s tests -v`.
 
 Checkpoint Task2: 26 tests pass (health/readiness, auth, multipart/file limits, raw ASGI chunks, decode/pixel/alpha/animation/orientation, OpenAPI auth/multipart, mount prefix và multipart thật đúng/vượt ngưỡng). Reviewer phát hiện bypass khi mount prefix; đã tái hiện 4 failures trước sửa, sau đó bảo vệ toàn bộ POST thay vì so sánh path. Có cảnh báo Starlette deprecation về HTTPX; chưa thay lockfile/dependency để xử lý cảnh báo này. Không gọi dịch vụ ngoài hoặc dùng mô hình thật trong test.
 
-Checkpoint Task3 ngày 2026-09-11: đã bổ sung port/lifespan, output validation, admission guard, cleanup ảnh và OpenAPI success/error schema. Test entrypoint đã tái hiện RED (readiness404), sau khi chuyển main toàn bộ36tests đạt trên Windows và trong image Linux. Compileall và diff whitespace check trong phạm vi sửa đạt. Build image `smartcattle-ai:phase1e1-verify-20260911` thành công; smoke qua Uvicorn thật xác nhận health200, readiness503 MODEL_NOT_READY, thiếu token401, multipart PNG hợp lệ503 MODEL_NOT_READY và không còn route demo. Container kiểm thử không có mạng ngoài, chỉ mount tests read-only và tự xóa; không dùng secret thật hoặc volume dữ liệu.
+Checkpoint Task3 ngày 2026-09-11: đã bổ sung port/lifespan, output validation, admission guard, cleanup ảnh và OpenAPI success/error schema. Test entrypoint đã tái hiện RED (readiness404), sau khi chuyển main toàn bộ36tests đạt trên Windows và trong image Linux. Compileall và diff whitespace check trong phạm vi sửa đạt. Build image `smartcattle-vision:phase1e1-verify-20260911` thành công; smoke qua Uvicorn thật xác nhận health200, readiness503 MODEL_NOT_READY, thiếu token401, multipart PNG hợp lệ503 MODEL_NOT_READY và không còn route demo. Container kiểm thử không có mạng ngoài, chỉ mount tests read-only và tự xóa; không dùng secret thật hoặc volume dữ liệu.
 
-Người dùng đã chấp thuận review trực tiếp thay lượt subagent bị giới hạn sử dụng. Review trực tiếp bao phủ boundary/auth, schema/error, lifecycle, admission và entrypoint; không ghi nhận đây là review độc lập. Foundation đã qua các kiểm tra nêu trên. Hard timeout, cancellation/shutdown khi backend treo và kiểm thử tải chưa được xác nhận. Model metadata hiện lưu metric validation/test, nhưng cần đối chiếu với báo cáo đánh giá và cách tách dữ liệu trước khi dùng làm kết luận học thuật. Tích hợp end-to-end Core → ONNX → lưu lịch sử → Web/Mobile và tải đồng thời vẫn là các gate riêng; không dùng kiểm thử nội bộ AI Service để tuyên bố UC10 hoặc toàn bộ Phase 2 hoàn tất.
+Người dùng đã chấp thuận review trực tiếp thay lượt subagent bị giới hạn sử dụng. Review trực tiếp bao phủ boundary/auth, schema/error, lifecycle, admission và entrypoint; không ghi nhận đây là review độc lập. Foundation đã qua các kiểm tra nêu trên. Hard timeout, cancellation/shutdown khi backend treo và kiểm thử tải chưa được xác nhận. Model metadata hiện lưu metric validation/test, nhưng cần đối chiếu với báo cáo đánh giá và cách tách dữ liệu trước khi dùng làm kết luận học thuật. Tích hợp end-to-end Core → ONNX → lưu lịch sử → Web/Mobile và tải đồng thời vẫn là các gate riêng; không dùng kiểm thử nội bộ Vision Service để tuyên bố UC10 hoặc toàn bộ Phase 2 hoàn tất.

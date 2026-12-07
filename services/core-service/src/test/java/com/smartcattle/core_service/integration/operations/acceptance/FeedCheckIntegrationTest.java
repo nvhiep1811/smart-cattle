@@ -479,15 +479,20 @@ class FeedCheckIntegrationTest {
         String task = assign(a, mai, lot.id(), "06:00");
         // The meal was two days ago (beyond this suite's 24 h window): fed now, it is far from its time.
         jdbc.update("update work_task_specs set plan_date=plan_date-2 where work_task_id=?", UUID.fromString(task));
+        // 06:00 two days ago is 1 day 18 h behind when the suite runs before 06:00, so the whole days depend on the hour.
+        LocalDateTime meal = clock.now().toLocalDate().minusDays(2).atTime(6, 0);
         start(a, task);
         feed(mai, task, "EMPTY", 5, 0x336633, 0x88aa44);
+        long daysBefore = Duration.between(meal, clock.now()).toDays();
         JsonNode in = call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
+        long daysAfter = Duration.between(meal, clock.now()).toDays();
         assertThat(in.at("/review/state").asText()).isEqualTo("SUBMITTED");
         JsonNode waiting = call(as(get("/work-task-reviews?state=SUBMITTED"), a), null, 200).get(0);
         var timing = waiting.path("checks").findParents("key").stream().filter(c -> c.path("key").asText().equals("TIMING")).findFirst();
         assertThat(timing).isPresent();
         assertThat(timing.get().path("result").asText()).isEqualTo("WARN");
-        assertThat(timing.get().path("detail").asText()).contains("Làm lúc").contains("bữa 06:00").contains("trễ 2 ngày");
+        assertThat(timing.get().path("detail").asText()).contains("Làm lúc").contains("bữa 06:00")
+                .containsAnyOf("trễ " + daysBefore + " ngày", "trễ " + daysAfter + " ngày");
     }
 
     @Test

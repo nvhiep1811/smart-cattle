@@ -14,7 +14,7 @@ Chuẩn bị dữ liệu mức 2, **chưa triển khai detector/segmentation**. 
 Tọa độ pixel `[xmin,ymin,xmax,ymax]` trên ảnh RGB đã EXIF-orient; không tọa độ thumbnail hoặc normalized chưa chuyển đổi. `skin_region` khác `suspected_abnormality`; vùng nghi bất thường cần reviewer/expert evidence, không gán bệnh từ vị trí. Còn UNKNOWN/OCCLUDED/UNCERTAIN giữ boxes rỗng; không vẽ mask giả theo label. Nếu bổ sung mask mức2 phải lưu chuẩn tọa độ/transform và review chuyên môn riêng.
 
 ```powershell
-& services/ai-service/.venv/Scripts/python.exe tools/ml/vision_crop_audit.py `
+& services/vision-service/.venv/Scripts/python.exe tools/ml/vision_crop_audit.py `
   --manifest path/to/images.csv --annotations path/to/review.json `
   --metadata path/to/model.json --root path/to/images --output-dir path/to/new-crop-audit
 ```

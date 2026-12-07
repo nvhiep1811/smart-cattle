@@ -36,7 +36,7 @@ def select_confidence_cutoff(rows):
 
 
 def build_policy(rows,*,model_version,model_sha256,metadata_sha256,manifest_sha256,policy_version):
-    from ai_service.assessment_policy import AssessmentPolicy
+    from vision_service.assessment_policy import AssessmentPolicy
     selected=select_confidence_cutoff(rows)
     sharp=np.array([r['sharpness_variance'] for r in rows],dtype=np.float64)
     light=np.array([r['mean_luminance'] for r in rows],dtype=np.float64)
@@ -84,9 +84,9 @@ def validate_manifest(root,manifest,metadata):
 
 
 def run(args):
-    from ai_service.onnx_backend import OnnxInferenceBackend
-    from ai_service.schemas import BackendPrediction, QualityMetrics
-    from ai_service.assessment_policy import AssessmentPolicy, assess
+    from vision_service.onnx_backend import OnnxInferenceBackend
+    from vision_service.schemas import BackendPrediction, QualityMetrics
+    from vision_service.assessment_policy import AssessmentPolicy, assess
     metadata=json.loads(args.metadata.read_text(encoding='utf-8'))
     cohort=validate_manifest(args.dataset_root,args.split_manifest,metadata)
     if args.output_dir.exists(): raise ValueError('Evidence directory already exists; choose a fresh directory')

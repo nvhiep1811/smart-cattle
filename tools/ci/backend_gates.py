@@ -567,7 +567,7 @@ def run_core_lane(core_dir, environment, lane, integration_shards=4, git_sha=Non
 
 
 def plan(gate, root, shard_index=None, shard_count=4):
-    core, ai = root / 'services/core-service', root / 'services/ai-service'
+    core, ai = root / 'services/core-service', root / 'services/vision-service'
     python = ai / '.venv' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
     maven = core_maven_command(core)
     steps = []
@@ -626,32 +626,32 @@ def plan(gate, root, shard_index=None, shard_count=4):
             [sys.executable, str(root / 'tools' / 'ci' / 'check_core_artifacts.py'),
              'target/core-service-0.0.1-SNAPSHOT.jar',
              'target/core-service-0.0.1-SNAPSHOT-attachment-validator.jar'], core)
-    if gate in ('ai', 'all'):
-        add('AI locked test install', ['uv', 'sync', '--locked', '--no-dev', '--group', 'test', '--no-editable'], ai)
-        add('AI full test suite including real ONNX and NumPy/Pillow quality checks',
+    if gate in ('vision', 'all'):
+        add('Vision Service locked test install', ['uv', 'sync', '--locked', '--no-dev', '--group', 'test', '--no-editable'], ai)
+        add('Vision Service full test suite including real ONNX and NumPy/Pillow quality checks',
             ['uv', 'run', '--locked', '--no-dev', '--group', 'test', '--no-editable', 'python', '-m', 'unittest',
              'discover', '-s', 'tests', '-v'], ai)
-        add('AI installed lean-runtime regression tests',
+        add('Vision Service installed lean-runtime regression tests',
             ['uv', 'run', '--locked', '--no-dev', '--group', 'test', '--no-editable', 'python', '-m', 'unittest',
-             'discover', '-s', '../../tools/ci/ai_tests', '-v'], ai)
-        add('AI wheel and source distribution', ['uv', 'build', '--no-sources'], ai)
-        add('AI real loopback Uvicorn smoke',
-            ['uv', 'run', '--locked', '--no-dev', '--group', 'test', '--no-editable', 'python', '../../tools/ci/ai_smoke.py'], ai)
+             'discover', '-s', '../../tools/ci/vision_tests', '-v'], ai)
+        add('Vision Service wheel and source distribution', ['uv', 'build', '--no-sources'], ai)
+        add('Vision Service real loopback Uvicorn smoke',
+            ['uv', 'run', '--locked', '--no-dev', '--group', 'test', '--no-editable', 'python', '../../tools/ci/vision_smoke.py'], ai)
     if gate in ('contract', 'all'):
         add('Core-to-FastAPI contract (local process, model intentionally unavailable)',
             maven + ['-Dtest=Vision*ContractTest,VisionFastApiSmokeTest',
                      f'-Dvision.smoke.python={python}', 'test'], core,
             AI_DISABLE_MODEL='true')
     if gate in ('docker', 'all'):
-        for service, directory in (('core', core), ('ai', ai)):
+        for service, directory in (('core', core), ('vision', ai)):
             add(f'{service} Dockerfile build checks',
                 ['docker', 'build', '--check', str(directory)], root)
             add(f'{service} image build (disposable hosted runner only)',
                 ['docker', 'build', '--tag', f'smartcattle-ci-{service}', str(directory)], root)
-        add('AI built-image smoke (no external network)',
+        add('Vision Service built-image smoke (no external network)',
             ['docker', 'run', '--rm', '--network', 'none', '--entrypoint', 'python',
              '--mount', f'type=bind,source={root / "tools/ci"},target=/ci-tools,readonly',
-             'smartcattle-ci-ai', '/ci-tools/ai_smoke.py'], root)
+             'smartcattle-ci-vision', '/ci-tools/vision_smoke.py'], root)
         add('Core built-image non-root user and both packaged artifacts',
             ['docker', 'run', '--rm', '--network', 'none', '--entrypoint', 'sh',
              'smartcattle-ci-core', '-c',
@@ -705,7 +705,7 @@ def main():
         choices=(
             'provider-free', 'mcp-ui', 'mcp-browser', 'ml', 'api-contract',
             'core', 'core-fast', 'core-shard', 'core-package', 'verify-core-evidence',
-            'ai', 'contract', 'docker', 'all',
+            'vision', 'contract', 'docker', 'all',
         ),
     )
     parser.add_argument('--dry-run', action='store_true', help='Print commands; execute nothing')

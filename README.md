@@ -46,7 +46,7 @@ Hệ thống tiên phong áp dụng các chuẩn an ninh hiện đại bao gồm
 - **Database & Cache**: PostgreSQL 16.x (Relational DB), Redis 7.x (Token Blacklist Cache TTL < 1ms).
 
 ### AI & Computer Vision Service
-- **Ngôn ngữ & Framework**: Python 3.12, FastAPI (phiên bản dependency được khóa trong `services/ai-service/uv.lock`).
+- **Ngôn ngữ & Framework**: Python 3.12, FastAPI (phiên bản dependency được khóa trong `services/vision-service/uv.lock`).
 - **Inference runtime**: ONNX Runtime CPU; mô hình EfficientNet-B0 đóng gói với hai nhãn `LSD` / `HEALTHY`. PyTorch/TorchVision phục vụ huấn luyện/export, không nằm trong runtime AI service.
 - **Image Preprocessing & Quality**: Pillow + NumPy; resize/crop/normalize và quality checks hiện tại không dùng OpenCV. AI nhận multipart từ Core, không tự tải ảnh từ R2/S3.
 - **AI Agent / Gemini**: Core gọi REST `generateContent` bằng Java `HttpClient`, dùng structured output/native function calling tùy adapter và bộ điều phối nghiệp vụ nội bộ; không dùng Google GenAI SDK hay LangChain/LangGraph.
@@ -67,7 +67,7 @@ smart-cattle/
 │   └── mobile-field/           # Mobile Field App (React Native Expo SDK 54, NativeWind v4)
 ├── services/
 │   ├── core-service/           # Backend Core (Spring Boot 4.1.1, Java 21, Security, Redis)
-│   └── ai-service/             # AI Computer Vision Service (Python 3.12, FastAPI, ONNX Runtime)
+│   └── vision-service/             # AI Computer Vision Service (Python 3.12, FastAPI, ONNX Runtime)
 ├── infrastructure/
 │   ├── docker/                 # File Docker Compose dev/prod
 │   ├── nginx/                  # Cấu hình NGINX API Gateway

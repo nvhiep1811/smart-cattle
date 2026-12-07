@@ -33,7 +33,7 @@ Không tạo lại manifest từ các file đang bị nghi trộn phiên bản �
 
 ## Hai release bundled
 
-Cả hai companion mới nằm trong `services/ai-service/src/ai_service/models/`.
+Cả hai companion mới nằm trong `services/vision-service/src/vision_service/models/`.
 Metadata, weights, assessment và scope policies có sẵn **không đổi byte**.
 
 | Release / companion | Model SHA-256 | Metadata SHA-256 |

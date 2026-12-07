@@ -11,7 +11,7 @@ import java.util.Set;
 @ConfigurationProperties("app.ai")
 public record VisionProperties(
     @DefaultValue("false") boolean enabled,
-    @DefaultValue("http://ai-service:8000") URI baseUrl,
+    @DefaultValue("http://vision-service:8000") URI baseUrl,
     @DefaultValue("") String serviceToken,
     @DefaultValue("1s") Duration connectTimeout,
     @DefaultValue("4s") Duration requestTimeout,
