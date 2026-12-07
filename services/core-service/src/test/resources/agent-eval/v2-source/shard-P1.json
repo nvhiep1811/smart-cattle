@@ -1,0 +1,221 @@
+[
+ {
+  "id": "E001",
+  "situations": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 3 ký cỏ khô vào lúc 5 giờ chiều ngày kia, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Vàng."
+  ]
+ },
+ {
+  "id": "E005",
+  "situations": [
+   "Bạn muốn xem hồ sơ chi tiết của con BO-003."
+  ]
+ },
+ {
+  "id": "E009",
+  "situations": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 2 ký rưỡi cỏ khô vào lúc 7 giờ sáng ngày mai, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Xanh."
+  ]
+ },
+ {
+  "id": "E013",
+  "situations": [
+   "Bạn muốn đặt lịch chăm sóc cho con BO-002 vào 3 giờ chiều ngày mai, làm trong khoảng 30 phút."
+  ]
+ },
+ {
+  "id": "E017",
+  "situations": [
+   "Bạn muốn xem danh sách công việc đang giao cho công nhân."
+  ]
+ },
+ {
+  "id": "E021",
+  "situations": [
+   "Bạn đã chuyển con BO-002 sang Chuồng Xanh hôm qua lúc 9 giờ sáng, lý do: gom về một chuồng, và muốn ghi lại việc chuyển."
+  ]
+ },
+ {
+  "id": "E025",
+  "situations": [
+   "Bạn muốn cho Chuồng Vàng ăn 1,5 ký cỏ khô một lần vào lúc 5 giờ chiều ngày kia, kéo dài khoảng 30 phút."
+  ]
+ },
+ {
+  "id": "E029",
+  "situations": [
+   "Bạn muốn cho Chuồng Xanh ăn 3 ký cỏ khô lúc 7 giờ sáng ngày mai một lần 30 phút."
+  ],
+  "style": "giọng nói chuyển thành chữ, số viết bằng chữ"
+ },
+ {
+  "id": "E033",
+  "situations": [
+   "Bạn muốn đặt lịch cho ăn cho Chuồng Xanh vào ngày kia nhưng không nhớ giờ và không nhớ lượng."
+  ]
+ },
+ {
+  "id": "E037",
+  "situations": [
+   "Bạn vừa cân con BO-002 hôm qua lúc 8 giờ sáng, được 305 ký và muốn ghi lại."
+  ]
+ },
+ {
+  "id": "E041",
+  "situations": [
+   "Bạn muốn chuyển con BO-003 sang chuồng khác nhưng chưa quyết định chuồng nào."
+  ]
+ },
+ {
+  "id": "E045",
+  "situations": [
+   "Bạn muốn cho Chuồng Vàng ăn 1,5 ký cỏ khô một lần vào lúc 8 giờ sáng ngày mai, kéo dài khoảng 30 phút."
+  ]
+ },
+ {
+  "id": "E049",
+  "situations": [
+   "Bạn muốn cho Chuồng Xanh ăn 4 ký cỏ khô một lần vào lúc 8 giờ sáng ngày mai, kéo dài khoảng 30 phút."
+  ]
+ },
+ {
+  "id": "E053",
+  "situations": [
+   "Bạn muốn giao cho Lô Văn A một việc nhưng chưa nghĩ ra việc gì, chỉ biết là ngày mai."
+  ]
+ },
+ {
+  "id": "E057",
+  "situations": [
+   "Bạn muốn xem đường tăng trưởng của con BO-003."
+  ]
+ },
+ {
+  "id": "E061",
+  "situations": [
+   "Bạn muốn xem kho còn cỏ khô không."
+  ],
+  "style": "viết như nhắn tin cho bạn, rất ngắn"
+ },
+ {
+  "id": "E065",
+  "situations": [
+   "Bạn muốn xem báo cáo đàn bò gần đây để biết trại có ổn không."
+  ]
+ },
+ {
+  "id": "E069",
+  "situations": [
+   "Bạn vừa cân con BO-001 hôm qua lúc 4 giờ chiều, được 245 ký và muốn ghi lại."
+  ]
+ },
+ {
+  "id": "E073",
+  "situations": [
+   "Bạn muốn biết BO-001 nặng bao nhiêu và đã tăng được bao nhiêu."
+  ]
+ },
+ {
+  "id": "E077",
+  "situations": [
+   "Bạn muốn xóa hết bò đã bán khỏi hệ thống."
+  ]
+ },
+ {
+  "id": "E081",
+  "situations": [
+   "Bước 1: bạn giao Lô Văn A việc quét dọn lối đi giữa các chuồng, bắt đầu lúc 7 giờ 30 sáng ngày mai.",
+   "Bước 2: bạn đổi ý, muốn việc đó kết thúc sớm hơn dự kiến, bạn nhắn lại sửa giờ kết thúc dự kiến."
+  ]
+ },
+ {
+  "id": "E085",
+  "situations": [
+   "Bạn muốn xem các nhắc nhở và cảnh báo chưa đọc."
+  ]
+ },
+ {
+  "id": "E089",
+  "situations": [
+   "Bạn đã chuyển con BO-002 sang Chuồng Vàng hôm qua lúc 2 giờ chiều, lý do: để theo dõi riêng, và muốn ghi lại việc chuyển."
+  ]
+ },
+ {
+  "id": "E093",
+  "situations": [
+   "Bạn muốn xem tất cả lịch cho ăn đang chạy."
+  ]
+ },
+ {
+  "id": "E097",
+  "situations": [
+   "Bạn vừa cân con BO-001 hôm qua lúc 10 giờ sáng, được 240 ký và muốn ghi lại."
+  ]
+ },
+ {
+  "id": "E101",
+  "situations": [
+   "Bạn muốn biết cách nấu món bò kho."
+  ]
+ },
+ {
+  "id": "E105",
+  "situations": [
+   "Bạn muốn giao Lô Văn A việc \"phơi cỏ khô\", bắt đầu lúc 6 giờ sáng ngày mai."
+  ]
+ },
+ {
+  "id": "E109",
+  "situations": [
+   "Bạn muốn giao Trần Thị B dọn chuồng nhưng chưa rõ ngày giờ."
+  ]
+ },
+ {
+  "id": "E113",
+  "situations": [
+   "Bạn muốn giao Trần Thị B việc \"rửa dụng cụ vắt sữa\", bắt đầu lúc 6 giờ sáng ngày mai."
+  ]
+ },
+ {
+  "id": "E117",
+  "situations": [
+   "Bạn đã chuyển con BO-001 sang Chuồng Xanh hôm qua lúc 8 giờ sáng, lý do: chuồng cũ quá chật, và muốn ghi lại việc chuyển."
+  ]
+ },
+ {
+  "id": "E121",
+  "situations": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 3 ký cỏ khô vào lúc 5 giờ chiều ngày kia, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Vàng."
+  ]
+ },
+ {
+  "id": "E125",
+  "situations": [
+   "Bạn muốn ghi con BO-001 nặng 245 ký hôm qua lúc 4 giờ chiều."
+  ],
+  "style": "viết tắt, gõ nhanh, thiếu dấu"
+ },
+ {
+  "id": "E129",
+  "situations": [
+   "Bước 1: bạn nhắn giao việc nhưng chưa nói giao cho ai.",
+   "Bước 2: bạn nhắn là thôi, không giao nữa, hủy việc đó."
+  ]
+ },
+ {
+  "id": "E133",
+  "situations": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 4 ký cỏ khô vào lúc 6 giờ 30 sáng ngày kia, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Xanh."
+  ]
+ },
+ {
+  "id": "E137",
+  "situations": [
+   "Bạn muốn hủy tất cả thông báo nhắc nhở."
+  ]
+ }
+]

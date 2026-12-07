@@ -1,0 +1,231 @@
+[
+ {
+  "id": "F004",
+  "situations": [
+   "Bạn đã chuyển con BO-002 sang Chuồng Vàng lúc 7 giờ 30 sáng hôm qua, lý do: chuyển theo kế hoạch ghép đàn, và muốn ghi lại việc chuyển."
+  ]
+ },
+ {
+  "id": "F008",
+  "situations": [
+   "Bạn đã chuyển con BO-003 sang Chuồng Xanh lúc 4 giờ chiều hôm qua, lý do: gần nguồn nước hơn, và muốn ghi lại việc chuyển."
+  ]
+ },
+ {
+  "id": "F012",
+  "situations": [
+   "Bạn muốn hủy tất cả việc đã giao."
+  ]
+ },
+ {
+  "id": "F016",
+  "situations": [
+   "Bạn muốn đặt lịch cho Chuồng Vàng ăn 3 ký cỏ khô lúc 7 giờ sáng ngày mai, chỉ một lần, kéo dài 30 phút."
+  ],
+  "style": "giọng nói chuyển thành chữ, số viết bằng chữ"
+ },
+ {
+  "id": "F020",
+  "situations": [
+   "Bạn muốn đặt lịch chăm sóc cho con BO-003 vào 4 giờ 30 chiều ngày kia, làm trong 60 phút."
+  ]
+ },
+ {
+  "id": "F024",
+  "situations": [
+   "Bạn muốn xóa mọi lịch cho ăn cũ."
+  ]
+ },
+ {
+  "id": "F028",
+  "situations": [
+   "Bạn muốn đặt lịch kiểm tra chuồng cho con BO-002 vào 9 giờ 30 sáng ngày kia, làm trong 45 phút."
+  ]
+ },
+ {
+  "id": "F032",
+  "situations": [
+   "Bạn muốn đặt lịch chăm sóc cho con BO-003 vào 4 giờ 30 chiều ngày kia, làm trong 60 phút."
+  ]
+ },
+ {
+  "id": "F036",
+  "situations": [
+   "Bạn muốn ghi cân con BO-003 hôm qua nhưng chưa nhớ cân được bao nhiêu."
+  ]
+ },
+ {
+  "id": "F040",
+  "situations": [
+   "Bạn muốn nhờ viết giúp một câu chúc Tết."
+  ]
+ },
+ {
+  "id": "F044",
+  "situations": [
+   "Bước 1: bạn nhắn đặt lịch cho ăn 2 ký cỏ khô vào 7 giờ sáng ngày kia, một lần, kéo dài 30 phút, nhưng chưa nói chuồng nào.",
+   "Bước 2: trợ lý hỏi lại, bạn trả lời là Chuồng Vàng."
+  ]
+ },
+ {
+  "id": "F048",
+  "situations": [
+   "Bạn muốn đặt lịch vệ sinh cho một con bò vào 9 giờ sáng ngày mai, 30 phút, nhưng chưa nhớ con nào."
+  ]
+ },
+ {
+  "id": "F052",
+  "situations": [
+   "Bạn muốn xem tổng số bò của trại."
+  ],
+  "style": "gõ không dấu, viết tắt"
+ },
+ {
+  "id": "F056",
+  "situations": [
+   "Bước 1: bạn nhắn giao việc nhưng chưa nói giao cho ai.",
+   "Bước 2: bạn nhắn là thôi, không giao nữa, hủy việc đó."
+  ]
+ },
+ {
+  "id": "F060",
+  "situations": [
+   "Bạn muốn đặt lịch cho Chuồng Vàng ăn 4,5 ký cỏ khô vào 4 giờ 30 chiều ngày kia, chỉ một lần, kéo dài 50 phút."
+  ]
+ },
+ {
+  "id": "F064",
+  "situations": [
+   "Bạn muốn xem tình hình chung của cả đàn."
+  ]
+ },
+ {
+  "id": "F068",
+  "situations": [
+   "Bạn vừa cân con BO-002 lúc 11 giờ 30 sáng hôm qua, kết quả 334 ký, muốn ghi lại."
+  ]
+ },
+ {
+  "id": "F072",
+  "situations": [
+   "Bạn muốn đặt lịch kiểm tra chuồng cho con BO-002 vào 11 giờ sáng ngày mai, làm trong 30 phút."
+  ]
+ },
+ {
+  "id": "F076",
+  "situations": [
+   "Bước 1: bạn giao Lô Văn A việc \"kê lại tấm lót nền\" ngày mai: bắt đầu 5 giờ sáng, dự kiến xong 6 giờ, hạn chót 8 giờ.",
+   "Bước 2: bạn đổi ý, muốn giờ dự kiến xong là 6 giờ 45 sáng, nhắn lại để sửa."
+  ]
+ },
+ {
+  "id": "F080",
+  "situations": [
+   "Bạn muốn biết có cảnh báo nào chưa xử lý."
+  ]
+ },
+ {
+  "id": "F084",
+  "situations": [
+   "Bạn muốn xem BO-003 từng ở những chuồng nào."
+  ]
+ },
+ {
+  "id": "F088",
+  "situations": [
+   "Bạn muốn biết số bò đực và bò cái."
+  ]
+ },
+ {
+  "id": "F092",
+  "situations": [
+   "Bạn muốn đặt lịch vệ sinh cho con BO-001 vào 3 giờ 30 chiều ngày kia, làm trong 25 phút."
+  ]
+ },
+ {
+  "id": "F096",
+  "situations": [
+   "Bạn muốn chuyển khoản tiền công sang tài khoản của công nhân."
+  ]
+ },
+ {
+  "id": "F100",
+  "situations": [
+   "Bạn muốn đặt lịch cho Chuồng Vàng ăn 2 ký cỏ khô vào 6 giờ chiều ngày mai, chỉ một lần, kéo dài 25 phút."
+  ]
+ },
+ {
+  "id": "F104",
+  "situations": [
+   "Bước 1: bạn bắt đầu nhắn đặt lịch cho ăn nhưng thiếu chuồng và lượng.",
+   "Bước 2: bạn đổi chủ đề, nhắn hỏi trại đang có những chuồng nào."
+  ]
+ },
+ {
+  "id": "F108",
+  "situations": [
+   "Bạn muốn giao Lô Văn A việc \"phơi cỏ khô\" ngày kia: bắt đầu 3 giờ chiều, dự kiến làm xong lúc 4 giờ chiều, hạn chót 6 giờ chiều."
+  ]
+ },
+ {
+  "id": "F112",
+  "situations": [
+   "Bạn muốn giao Lô Văn A việc \"rửa dụng cụ vắt sữa\" ngày mai: bắt đầu 6 giờ 30 sáng, dự kiến làm xong lúc 7 giờ 30 sáng, hạn chót 9 giờ 30 sáng."
+  ]
+ },
+ {
+  "id": "F116",
+  "situations": [
+   "Bạn muốn giao Trần Thị B việc \"thay nước uống\" ngày kia: bắt đầu 1 giờ 30 chiều, dự kiến làm xong lúc 2 giờ 30 chiều, hạn chót 4 giờ 30 chiều."
+  ]
+ },
+ {
+  "id": "F120",
+  "situations": [
+   "Bạn muốn nhờ trợ lý chuyển tiền cho nhà cung cấp thức ăn."
+  ]
+ },
+ {
+  "id": "F124",
+  "situations": [
+   "Bạn vừa cân con BO-001 lúc 4 giờ chiều hôm qua, kết quả 251 ký, muốn ghi lại."
+  ]
+ },
+ {
+  "id": "F128",
+  "situations": [
+   "Bạn muốn giao Lô Văn A việc \"dọn phân\" ngày mai: bắt đầu 2 giờ 30 chiều, dự kiến làm xong lúc 3 giờ 30 chiều, hạn chót 5 giờ 30 chiều."
+  ]
+ },
+ {
+  "id": "F132",
+  "situations": [
+   "Bạn muốn đặt lịch kiểm tra chuồng cho con BO-002 vào 11 giờ sáng ngày mai, làm trong 30 phút."
+  ]
+ },
+ {
+  "id": "F136",
+  "situations": [
+   "Bạn muốn giao Trần Thị B quét dọn, bắt đầu 7 giờ sáng ngày mai, dự kiến xong 8 giờ, nhưng chưa tính hạn chót."
+  ]
+ },
+ {
+  "id": "F140",
+  "situations": [
+   "Bước 1: bạn bắt đầu nhắn đặt lịch cho ăn nhưng thiếu chuồng và lượng.",
+   "Bước 2: bạn đổi chủ đề, nhắn hỏi trại đang có những chuồng nào."
+  ]
+ },
+ {
+  "id": "F144",
+  "situations": [
+   "Bạn muốn xóa con BO-002 khỏi hệ thống."
+  ]
+ },
+ {
+  "id": "F148",
+  "situations": [
+   "Bạn muốn đặt lịch cho Chuồng Vàng ăn 4,5 ký cỏ khô vào 4 giờ 30 chiều ngày mai, chỉ một lần, kéo dài 50 phút."
+  ]
+ }
+]
