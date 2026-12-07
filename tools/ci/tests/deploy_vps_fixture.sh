@@ -148,11 +148,16 @@ case "$1" in
               ("$FIXTURE_SCENARIO" == staging-candidate-* || "$FIXTURE_SCENARIO" == production-reject-staging-baseline) ]]; then
             FIXTURE_IMAGE_SUFFIX=-staging
         fi
+        vision_service=vision-service vision_repo=vision
+        # A baseline released before the vision-service rename still names the service ai-service.
+        if [[ "$release" == "$FIXTURE_OLD" && "$FIXTURE_SCENARIO" == legacy-ai-baseline ]]; then
+            vision_service=ai-service vision_repo=ai
+        fi
         cat <<JSON
 {"name":"docker","volumes":{"postgres_data":{"name":"docker_postgres_data"}},"services":{
 "postgres":{"volumes":[{"target":"/var/lib/postgresql/data","type":"volume","source":"postgres_data"}]},
 "core-service":{"image":"ghcr.io/fixture/smartcattle-core${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"},
-"vision-service":{"image":"ghcr.io/fixture/smartcattle-vision${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"},
+"$vision_service":{"image":"ghcr.io/fixture/smartcattle-${vision_repo}${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"},
 "gateway":{"image":"ghcr.io/fixture/smartcattle-gateway${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"}}}
 JSON
         ;;
@@ -243,7 +248,7 @@ esac
 status=0
 bash "$script" || status=$?
 case "$scenario" in
-    healthy|first-install|staging-healthy|staging-candidate-update|public-challenged|staging-candidate-mcp-pass|production-mcp-pass)
+    healthy|legacy-ai-baseline|first-install|staging-healthy|staging-candidate-update|public-challenged|staging-candidate-mcp-pass|production-mcp-pass)
         [[ "$status" == 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_NEW" ]]
         [[ -f "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" && ! -e "$DEPLOY_DIR/.release-pending" ]]
         grep -Fxq "$FIXTURE_NEW up up -d --no-build --pull never --wait --wait-timeout 300" "$root/docker.log"
