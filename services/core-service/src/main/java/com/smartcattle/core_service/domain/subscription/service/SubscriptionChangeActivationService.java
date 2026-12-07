@@ -62,7 +62,8 @@ public class SubscriptionChangeActivationService {
         Active active = queries.lockActive(locked.farmId()).stream().findFirst().orElse(null);
         if (active != null && locked.planId().equals(active.planId())) {
             if (locked.effectiveAt().equals(active.expiresAt())) {
-                queries.extendActive(Timestamp.from(locked.expiresAt()), active.id());
+                queries.extendActive(Timestamp.from(locked.expiresAt()), active.id(),
+                        locked.contractedPriceVnd(), locked.contractedBillingPeriodMonths());
                 markApplied(locked.id());
                 emails.changeApplied(locked.farmId(), locked.id(), locked.planId(), locked.effectiveAt());
                 return;
@@ -75,7 +76,7 @@ public class SubscriptionChangeActivationService {
             queries.expireActive(Timestamp.from(locked.effectiveAt()), active.id());
         }
         queries.insertActive(UUID.randomUUID(), locked.farmId(), locked.planId(), Timestamp.from(locked.effectiveAt()),
-                Timestamp.from(locked.expiresAt()));
+                Timestamp.from(locked.expiresAt()), locked.contractedPriceVnd(), locked.contractedBillingPeriodMonths());
         markApplied(locked.id());
         emails.changeApplied(locked.farmId(), locked.id(), locked.planId(), locked.effectiveAt());
     }

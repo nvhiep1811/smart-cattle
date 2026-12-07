@@ -9,18 +9,21 @@ import {
   Layers,
   LogOut,
   Plus,
+  Settings,
   Tag,
   TriangleAlert,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { EarTag, EarTagStatus } from '@/api/tenant/earTags';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { Button } from '@/components/ui/Button';
 import { glassBackdropClass, panelClass } from '@/components/ui/classes';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog } from '@/components/ui/Dialog';
 import { EarTagIcon } from '@/components/domain/EarTagIcon';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterMenu, type FilterOption } from '@/components/ui/FilterMenu';
-import { GlassToolbar } from '@/components/ui/GlassToolbar';
+import { GlassToolbar, glassRoundClass } from '@/components/ui/GlassToolbar';
 import { QueryState } from '@/components/ui/QueryState';
 import {
   useAddEarTags,
@@ -86,7 +89,7 @@ const LOOK: Record<EarTagStatus, { label: string; tone: string; icon: typeof Tag
 };
 const ORDER: EarTagStatus[] = ['FREE', 'ISSUING', 'ON_CATTLE', 'NEEDS_REPLACEMENT', 'LEFT', 'LOST'];
 const GRID =
-  'grid grid-cols-[minmax(100px,0.7fr)_minmax(130px,0.9fr)_minmax(120px,1fr)_minmax(130px,1.1fr)_minmax(140px,1.2fr)_minmax(100px,0.9fr)_100px_104px] items-center gap-4 text-center';
+  'grid grid-cols-[minmax(88px,0.75fr)_minmax(108px,0.95fr)_minmax(88px,1fr)_minmax(96px,1fr)_minmax(104px,1.1fr)_minmax(84px,0.85fr)_84px_90px] items-center gap-3 text-center xl:gap-4';
 const ROW_ACTION =
   'cursor-pointer rounded-lg border-0 bg-transparent px-2 py-1 text-[13px] font-semibold text-ink-muted hover:bg-surface-sunken disabled:cursor-not-allowed disabled:opacity-50';
 const dayMonthYear = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -107,16 +110,6 @@ const EarTagsPage: React.FC = () => {
 
   const counts = stock.data?.counts ?? {};
   const free = counts.FREE ?? 0;
-  const addButton = owner && (
-    <button
-      type="button"
-      onClick={() => setAdding(true)}
-      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border-0 bg-brand px-3.5 text-[14px] font-bold text-on-brand hover:bg-brand-hover"
-    >
-      <Plus className="h-4 w-4" aria-hidden />
-      <Trans>Thêm thẻ</Trans>
-    </button>
-  );
   const needle = query.trim().toLocaleUpperCase('vi');
   const shown = useMemo(
     () =>
@@ -187,7 +180,7 @@ const EarTagsPage: React.FC = () => {
         aria-hidden
         className={`${glassBackdropClass} pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px]`}
       />
-      <InventoryTabs actions={addButton} />
+      <InventoryTabs />
       <GlassToolbar
         label={t`Công cụ mã tai`}
         query={query}
@@ -206,76 +199,111 @@ const EarTagsPage: React.FC = () => {
             options={options}
           />
         }
+        actions={
+          owner && (
+            <ActionMenu
+              label={t`Thiết lập mã tai`}
+              icon={Settings}
+              triggerClassName={glassRoundClass}
+              items={[
+                {
+                  key: 'add',
+                  label: t`Thêm thẻ`,
+                  icon: Plus,
+                  onSelect: () => setAdding(true),
+                  primary: true,
+                },
+              ]}
+            />
+          )
+        }
       />
-      <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">
-        <div className={`${panelClass} flex min-h-0 flex-1 flex-col overflow-hidden bg-surface`}>
-          <CarePanelHeader
-            tile={<span className="text-[17px] tabular-nums">{free}</span>}
-            title={t`Thẻ tai trống`}
-            sub={sub}
-          />
-          <div
-            className={`${GRID} border-b border-line px-6 py-2.5 text-[12.5px] font-semibold text-ink-muted`}
-          >
-            <span>
-              <Trans>Mã tai</Trans>
-            </span>
-            <span>
-              <Trans>Trạng thái</Trans>
-            </span>
-            <span>
-              <Trans>Gắn cho</Trans>
-            </span>
-            <span>
-              <Trans>Trại</Trans>
-            </span>
-            <span>
-              <Trans>Lô</Trans>
-            </span>
-            <span>
-              <Trans>Chuồng</Trans>
-            </span>
-            <span>
-              <Trans>Nhập kho</Trans>
-            </span>
-            <span />
-          </div>
-          <QueryState
-            isLoading={stock.isLoading}
-            error={stock.error}
-            onRetry={() => void stock.refetch()}
-          >
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              {bands.map((band) => (
-                <React.Fragment key={band.key}>
-                  <div className="flex h-[34px] items-center gap-2 border-b border-line bg-surface-sunken px-6 text-[13.5px]">
-                    <span className={`h-2 w-2 rounded-full ${band.dot}`} aria-hidden />
-                    <strong className="text-ink">{band.title}</strong>
-                    <span className="text-ink-muted">
-                      {band.sub ? `· ${band.sub}` : `· ${t`${band.tags.length} thẻ`}`}
-                    </span>
-                    {band.task && owner && (
-                      <Link
-                        to={`/app/approvals?id=${band.task}`}
-                        className="ml-auto font-bold text-brand-ink no-underline"
-                      >
-                        <Trans>Mở việc ›</Trans>
-                      </Link>
-                    )}
-                  </div>
-                  {band.tags.map((tag) => {
-                    const look = LOOK[tag.status];
-                    const Icon = look.icon;
-                    // Farm and lot only for a tag a cow wears or wore; a free tag leaves them empty.
-                    const worn =
-                      tag.status === 'ON_CATTLE' ||
-                      tag.status === 'NEEDS_REPLACEMENT' ||
-                      tag.status === 'LEFT';
-                    return (
-                      <div
-                        key={tag.id}
-                        className={`${GRID} min-h-[48px] border-b border-line px-6 py-2`}
-                      >
+      <QueryState
+        isLoading={stock.isLoading}
+        error={stock.error}
+        onRetry={() => void stock.refetch()}
+        isEmpty={!!stock.data && stock.data.items.length === 0}
+        empty={{
+          icon: <EarTagIcon className="h-7 w-7" />,
+          title: t`Kho chưa có thẻ tai`,
+          description: t`Thêm dải thẻ vừa mua để lúc nhập bò chọn thẻ trống.`,
+          action: owner ? (
+            <Button
+              variant="brand"
+              size="compact"
+              onClick={() => setAdding(true)}
+              icon={<Plus className="h-4 w-4" aria-hidden />}
+            >
+              {t`Thêm thẻ`}
+            </Button>
+          ) : undefined,
+        }}
+      >
+        <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">
+          <div className={`${panelClass} flex min-h-0 flex-1 flex-col overflow-hidden bg-surface`}>
+            <CarePanelHeader
+              tile={<span className="text-[17px] tabular-nums">{free}</span>}
+              title={t`Thẻ tai trống`}
+              sub={sub}
+            />
+            <div className="min-h-0 flex-1 overflow-auto">
+              <div className="min-w-[850px]">
+                <div
+                  className={`${GRID} sticky top-0 z-10 border-b border-line bg-surface px-4 py-2.5 text-[12.5px] font-semibold text-ink-muted xl:px-6`}
+                >
+                  <span>
+                    <Trans>Mã tai</Trans>
+                  </span>
+                  <span>
+                    <Trans>Trạng thái</Trans>
+                  </span>
+                  <span>
+                    <Trans>Gắn cho</Trans>
+                  </span>
+                  <span>
+                    <Trans>Trại</Trans>
+                  </span>
+                  <span>
+                    <Trans>Lô</Trans>
+                  </span>
+                  <span>
+                    <Trans>Chuồng</Trans>
+                  </span>
+                  <span>
+                    <Trans>Nhập kho</Trans>
+                  </span>
+                  <span />
+                </div>
+                {bands.map((band) => (
+                  <React.Fragment key={band.key}>
+                    <div className="flex h-[34px] items-center gap-2 border-b border-line bg-surface-sunken px-4 text-[13.5px] xl:px-6">
+                      <span className={`h-2 w-2 rounded-full ${band.dot}`} aria-hidden />
+                      <strong className="text-ink">{band.title}</strong>
+                      <span className="text-ink-muted">
+                        {band.sub ? `· ${band.sub}` : `· ${t`${band.tags.length} thẻ`}`}
+                      </span>
+                      {band.task && owner && (
+                        <Link
+                          to={`/app/approvals?id=${band.task}`}
+                          className="ml-auto font-bold text-brand-ink no-underline"
+                        >
+                          <Trans>Mở việc ›</Trans>
+                        </Link>
+                      )}
+                    </div>
+                    {band.tags.map((tag) => {
+                      const look = LOOK[tag.status];
+                      const Icon = look.icon;
+                      // Farm and lot only for a tag a cow wears or wore; a free tag leaves them empty.
+                      const worn =
+                        tag.status === 'ON_CATTLE' ||
+                        tag.status === 'NEEDS_REPLACEMENT' ||
+                        tag.status === 'LEFT';
+                      return (
+                        <div
+                          key={tag.id}
+                          className={`${GRID} min-h-[48px] border-b border-line px-4 py-2 xl:px-6`}
+                        >
                         <span className="flex min-w-0 items-center justify-center gap-2">
                           <EarTagIcon />
                           <strong className="whitespace-nowrap text-[15px] text-ink tabular-nums">
@@ -365,22 +393,16 @@ const EarTagsPage: React.FC = () => {
                 <div className="p-8">
                   <EmptyState
                     icon={<EarTagIcon className="h-6 w-6" />}
-                    title={
-                      stock.data?.items.length ? t`Không có thẻ nào khớp` : t`Kho chưa có thẻ tai`
-                    }
-                    description={
-                      stock.data?.items.length
-                        ? t`Thử mã khác, hoặc bỏ bộ lọc.`
-                        : t`Thêm dải thẻ vừa mua để lúc nhập bò chọn thẻ trống.`
-                    }
-                    action={stock.data?.items.length ? undefined : addButton}
+                    title={t`Không có thẻ nào khớp`}
+                    description={t`Thử mã khác, hoặc bỏ bộ lọc.`}
                   />
                 </div>
               )}
+              </div>
             </div>
-          </QueryState>
+          </div>
         </div>
-      </div>
+      </QueryState>
 
       {adding && <AddTagsDialog onClose={() => setAdding(false)} />}
       {losing && (

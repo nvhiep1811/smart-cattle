@@ -93,7 +93,7 @@ class ExpenseFcrIntegrationTest {
         assertThat(intake.size()).isEqualTo(1);assertThat(intake.get(0).path("amount").decimalValue()).isEqualByComparingTo("1000");
         String log=write(a,"/daily-feed-logs",Map.of("barnId",b,"feedTypeId",f,"actualQuantity",3,"fedAt","2026-09-01T08:00:00"),201).path("id").asText();
         var first=source(a,"FEED",log);assertThat(first.path("amount").decimalValue()).isEqualByComparingTo("6");
-        change(a,"/feed-types/"+f,Map.of("referencePrice",99),200);
+        change(a,"/feed-types/"+f,Map.of("referencePrice",99,"confirmPriceJump",true),200);
         assertThat(source(a,"FEED",log)).isEqualTo(first);
         change(a,"/expense-records/"+first.path("id").asText(),Map.of("amount",0,"reason","Independent edit"),409);
         write(a,"/daily-feed-logs/"+log+"/void",Map.of("reason","Mistaken log"),200);
@@ -143,7 +143,7 @@ class ExpenseFcrIntegrationTest {
         var body=Map.of("cattleId",c,"conditionDescription","Observed condition","dosage","Recorded dosage","startedAt","2026-09-01T08:00:00","medicationId",m,"quantityUsed",3);
         String t=write(a,"/treatment-records",body,201).path("id").asText();
         assertThat(source(a,"TREATMENT",t).path("amount").decimalValue()).isEqualByComparingTo("3.71");
-        change(a,"/medications/"+m,Map.of("referencePrice",999),200);
+        change(a,"/medications/"+m,Map.of("referencePrice",999,"confirmPriceJump",true),200);
         assertThat(source(a,"TREATMENT",t).path("amount").decimalValue()).isEqualByComparingTo("3.71");
         assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase1d_finance_verify");
         // NOT VALID preserves existing audit rows but still checks every new write.
@@ -197,7 +197,7 @@ class ExpenseFcrIntegrationTest {
         write(a,"/daily-feed-logs/"+voided+"/void",Map.of("reason","Historical mistake"),200);
         String m=write(a,"/medications",Map.of("name","M","dosageForm","solution","unit","ml","basicInstructions","Recorded instructions","withdrawalPeriodDays",7,"referencePrice",1.235),201).path("id").asText();
         String t=write(a,"/treatment-records",Map.of("cattleId",c,"conditionDescription","Observed","dosage","Recorded","startedAt","2026-09-01T08:00:00","medicationId",m,"quantityUsed",3),201).path("id").asText();
-        change(a,"/feed-types/"+f,Map.of("referencePrice",999),200);change(a,"/medications/"+m,Map.of("referencePrice",999),200);
+        change(a,"/feed-types/"+f,Map.of("referencePrice",999,"confirmPriceJump",true),200);change(a,"/medications/"+m,Map.of("referencePrice",999,"confirmPriceJump",true),200);
         String sql=new ClassPathResource("db/migration/V7__expense_records.sql").getContentAsString(StandardCharsets.UTF_8);
         String backfill=sql.substring(sql.indexOf("WITH inserted AS"));
         assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase1d_finance_verify");

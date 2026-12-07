@@ -9,6 +9,7 @@ import type { components } from '@/api/generated/service-plan-admin';
  *   PUT   /admin/service-plans/{id}            → edit a draft (never sold, not default); the code cannot change
  *   PATCH /admin/service-plans/{id}/status     → publish (ACTIVE: needs a price, a period and a policy) or stop
  *   PATCH /admin/service-plans/{id}/name       → the display name only, on any plan (sold and default ones too)
+ *   PATCH /admin/service-plans/{id}/price      → the VND price, on any non-default plan (active, stopped or sold)
  *   PUT   /admin/service-plans/{id}/policy     → the plan's limits; every save is a new policy revision. Farms that
  *                                                paid keep the revision they bought; the default plan applies at once.
  *
@@ -68,4 +69,10 @@ export const renamePlan = (id: string, expectedVersion: number, name: string) =>
   apiRequest<AdminPlan>(`/admin/service-plans/${id}/name`, {
     method: 'PATCH',
     body: { expectedVersion, name },
+  });
+
+export const updatePlanPrice = (id: string, expectedVersion: number, price: number) =>
+  apiRequest<AdminPlan>(`/admin/service-plans/${id}/price`, {
+    method: 'PATCH',
+    body: { expectedVersion, price },
   });

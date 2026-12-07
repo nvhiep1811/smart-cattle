@@ -25,7 +25,7 @@ class TaskPhaseRepository {
         return jdbc.query("""
                 SELECT t.id, t.assigned_membership_id, s.helper_membership_ids, t.status, s.review_state, s.blocked_at IS NOT NULL,
                        COALESCE(t.planned_starts_at, t.scheduled_at), COALESCE(s.redo_due_at, t.due_at), t.started_at,
-                       COALESCE(s.handed_in_at, t.completed_at), s.late_excused_at IS NOT NULL,
+                       COALESCE(s.done_at, s.handed_in_at, t.completed_at), s.late_excused_at IS NOT NULL,
                        EXISTS (SELECT 1 FROM worker_points p WHERE p.work_task_id=t.id AND p.kind IN ('LATE_URGENT','LATE_NORMAL'))
                 FROM work_tasks t LEFT JOIN work_task_specs s ON s.farm_id=t.farm_id AND s.work_task_id=t.id
                 WHERE t.farm_id=? AND t.id IN (%s)

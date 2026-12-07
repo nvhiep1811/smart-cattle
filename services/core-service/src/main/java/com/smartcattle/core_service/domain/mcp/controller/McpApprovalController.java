@@ -55,7 +55,8 @@ public class McpApprovalController {
         proposals.reject(authentication, id); return redirect(request, id);
     }
     @ExceptionHandler(ProposalExpiredException.class)
-    public ResponseEntity<String> expired(HttpServletRequest request) {
+    public ResponseEntity<String> expired(HttpServletRequest request, HttpServletResponse response) {
+        response.setHeader("Content-Security-Policy", McpOAuthBoundaryFilter.approvalContentPolicy());
         return html(410, pages.process("expired", new Context(UiLocale.from(request))));
     }
     private ResponseEntity<Void> redirect(HttpServletRequest request, UUID id) {

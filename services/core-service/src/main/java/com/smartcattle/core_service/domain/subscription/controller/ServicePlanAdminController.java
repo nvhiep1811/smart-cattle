@@ -5,6 +5,7 @@ import com.smartcattle.core_service.domain.subscription.dto.AdminServicePlanDto;
 import com.smartcattle.core_service.domain.subscription.dto.ChangeServicePlanStatusRequest;
 import com.smartcattle.core_service.domain.subscription.dto.RenameServicePlanRequest;
 import com.smartcattle.core_service.domain.subscription.dto.CreateServicePlanRequest;
+import com.smartcattle.core_service.domain.subscription.dto.UpdateServicePlanPriceRequest;
 import com.smartcattle.core_service.domain.subscription.dto.UpdateServicePlanRequest;
 import com.smartcattle.core_service.domain.subscription.service.ServicePlanAdminService;
 import jakarta.validation.Valid;
@@ -57,5 +58,11 @@ public class ServicePlanAdminController {
     public ApiResponse<AdminServicePlanDto> rename(@PathVariable UUID id,
                                                    @Valid @RequestBody RenameServicePlanRequest request) {
         return ApiResponse.success("Service plan renamed", service.rename(id, request));
+    }
+
+    @PatchMapping("/{id}/price")
+    public ApiResponse<AdminServicePlanDto> updatePrice(@PathVariable UUID id,
+                                                        @Valid @RequestBody UpdateServicePlanPriceRequest request) {
+        return ApiResponse.success("Service plan price updated", service.updatePrice(id, request));
     }
 }

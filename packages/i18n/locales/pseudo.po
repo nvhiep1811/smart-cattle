@@ -28,7 +28,7 @@ msgid "task.span.minutes"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:119
+#: src/errors.ts:138
 msgid "error.AI_REQUEST_IN_PROGRESS"
 msgstr ""
 
@@ -58,7 +58,7 @@ msgid "error.FORBIDDEN"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:160
+#: src/errors.ts:179
 msgid "error.TOO_MANY_REQUESTS"
 msgstr ""
 
@@ -128,7 +128,7 @@ msgid "task.phase.due"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:111
+#: src/errors.ts:130
 msgid "error.SUBSCRIPTION_POLICY_UNAVAILABLE"
 msgstr ""
 
@@ -138,7 +138,7 @@ msgid "error.IMAGE_SCOPE_UNCERTAIN"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:107
+#: src/errors.ts:126
 msgid "error.SUBSCRIPTION_LIMIT_EXCEEDED"
 msgstr ""
 
@@ -168,7 +168,7 @@ msgid "support.member.open"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:115
+#: src/errors.ts:134
 msgid "error.AI_USAGE_LIMIT_EXCEEDED"
 msgstr ""
 
@@ -208,7 +208,7 @@ msgid "support.member.inProgress"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:127
+#: src/errors.ts:146
 msgid "error.SERVICE_UNAVAILABLE"
 msgstr ""
 
@@ -238,7 +238,7 @@ msgid "error.CONFLICT"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:136
+#: src/errors.ts:155
 msgid "error.EMAIL_ALREADY_EXISTS"
 msgstr ""
 
@@ -258,8 +258,13 @@ msgid "support.categoryHint.billing"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:103
+#: src/errors.ts:122
 msgid "error.FEATURE_NOT_INCLUDED"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/errors.ts:113
+msgid "error.SERVICE_PLAN_NOT_PURCHASABLE"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -283,12 +288,12 @@ msgid "support.close.auto"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:176
+#: src/errors.ts:195
 msgid "error.PASSKEY_REGISTRATION_FAILED"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:180
+#: src/errors.ts:199
 msgid "error.PASSKEY_LOGIN_FAILED"
 msgstr ""
 
@@ -303,7 +308,7 @@ msgid "support.error.network"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:195
+#: src/errors.ts:214
 msgid "error.NETWORK"
 msgstr ""
 
@@ -313,7 +318,7 @@ msgid "error.AGENT_CONVERSATION_NOT_FOUND"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:172
+#: src/errors.ts:191
 msgid "error.FARM_CHAT_CONVERSATION_NOT_FOUND"
 msgstr ""
 
@@ -333,12 +338,12 @@ msgid "error.SERVICE_PLAN_NOT_FOUND"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:184
+#: src/errors.ts:203
 msgid "error.PASSKEY_NOT_FOUND"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:131
+#: src/errors.ts:150
 msgid "error.USER_NOT_FOUND"
 msgstr ""
 
@@ -353,12 +358,12 @@ msgid "support.category.technical"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:156
+#: src/errors.ts:175
 msgid "error.INVALID_RESET_TOKEN"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:168
+#: src/errors.ts:187
 msgid "error.UNSUPPORTED_MEDIA_TYPE"
 msgstr ""
 
@@ -368,12 +373,12 @@ msgid "support.categoryHint.technical"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:152
+#: src/errors.ts:171
 msgid "error.INVALID_OLD_PASSWORD"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:188
+#: src/errors.ts:207
 msgid "error.INTERNAL_SERVER_ERROR"
 msgstr ""
 
@@ -423,7 +428,7 @@ msgid "support.error.invalid"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:164
+#: src/errors.ts:183
 msgid "error.REQUEST_TOO_LARGE"
 msgstr ""
 
@@ -443,12 +448,12 @@ msgid "error.UNAUTHORIZED"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:144
+#: src/errors.ts:163
 msgid "error.REFRESH_TOKEN_EXPIRED"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:140
+#: src/errors.ts:159
 msgid "error.INVALID_CREDENTIALS"
 msgstr ""
 
@@ -463,7 +468,7 @@ msgid "support.category.account"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:132
+#: src/errors.ts:151
 msgid "error.USERNAME_ALREADY_EXISTS"
 msgstr ""
 
@@ -483,13 +488,18 @@ msgid "support.priority.low"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:148
+#: src/errors.ts:167
 msgid "error.REFRESH_TOKEN_INVALID"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/errors.ts:7
 msgid "error.INVALID_INPUT"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/errors.ts:108
+msgid "error.SERVICE_PLAN_VERSION_MISMATCH"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -503,8 +513,18 @@ msgid "task.phase.returned"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: src/errors.ts:103
+msgid "error.SUBSCRIPTION_ORDER_ALREADY_OPEN"
+msgstr ""
+
+#. js-lingui-explicit-id
 #: ../support-core/src/index.ts:127
 msgid "support.impact.highHint"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/errors.ts:117
+msgid "error.SUBSCRIPTION_STATE_CHANGED"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -538,7 +558,7 @@ msgid "support.stage.handling"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/errors.ts:123
+#: src/errors.ts:142
 msgid "error.AI_REQUEST_EXPIRED"
 msgstr ""
 

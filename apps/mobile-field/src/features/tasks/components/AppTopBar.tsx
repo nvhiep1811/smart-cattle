@@ -1,12 +1,14 @@
 import { router } from 'expo-router';
+import { WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useProfile } from '@/features/auth';
 import { useUnreadCount } from '@/features/notifications';
 import { useI18n } from '@/i18n';
+import { useLaunchTransition } from '@/providers';
 import { useOnline, useOutbox } from '@/sync';
-import { colors, useDesign } from '@/theme';
+import { colors, MAX_SCALE, useDesign } from '@/theme';
 import { OutboxSheet } from './OutboxSheet';
 import { TaskHeader } from './TaskHeader';
 
@@ -25,19 +27,28 @@ export function AppTopBar() {
   const insets = useSafeAreaInsets();
   const { u, width } = useDesign();
   const { locale, toggleLocale } = useI18n();
+  const { runTransition } = useLaunchTransition();
   const unread = useUnreadCount();
   const profile = useProfile();
-  const [isDark, setIsDark] = useState(false);
   const queue = useOutbox(profile?.farmId);
   const online = useOnline();
   const [queueOpen, setQueueOpen] = useState(false);
   const name = profile?.displayName || profile?.username || 'Nhân viên';
 
+  const switchLanguage = () => {
+    void runTransition(
+      async () => {
+        toggleLocale();
+      },
+      { minVisibleMs: 320, maxHoldMs: 500 },
+    );
+  };
+
   return (
     <View
       style={{
         backgroundColor: '#ffffff',
-        paddingTop: insets.top + u(6),
+        paddingTop: Math.max(insets.top, 20) + u(4),
         paddingBottom: u(10),
         paddingHorizontal: u(16),
         borderBottomWidth: StyleSheet.hairlineWidth,
@@ -52,17 +63,43 @@ export function AppTopBar() {
           initials={initialsOf(name)}
           avatarTone={colors.brand}
           isOnline={online && queue.waiting === 0}
-          isDark={isDark}
           languageCode={locale === 'pseudo' ? 'PS' : locale.toUpperCase()}
           onPressProfile={() => router.push('/me')}
-          onToggleTheme={() => setIsDark((prev) => !prev)}
-          onSwitchLanguage={toggleLocale}
+          onSwitchLanguage={switchLanguage}
           unread={unread}
           onBell={() => router.push('/bell')}
           pending={queue.items.length}
           pendingFailed={queue.failed > 0}
           onPending={() => setQueueOpen(true)}
         />
+        {!online ? (
+          <Pressable
+            accessibilityRole="button"
+            disabled={queue.items.length === 0}
+            onPress={() => queue.items.length > 0 && setQueueOpen(true)}
+            style={{
+              marginTop: u(6),
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: u(6),
+              paddingHorizontal: u(10),
+              paddingVertical: u(6),
+              borderRadius: u(10),
+              backgroundColor: '#fef3c7',
+            }}
+          >
+            <WifiOff size={u(14)} color="#92400e" strokeWidth={2} />
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              numberOfLines={1}
+              style={{ flex: 1, fontSize: u(12), fontWeight: '500', color: '#92400e' }}
+            >
+              {queue.items.length > 0
+                ? `Đang ngoại tuyến · ${queue.items.length} việc chờ gửi khi có mạng`
+                : 'Đang ngoại tuyến · Dữ liệu vẫn được lưu trên máy'}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
       <OutboxSheet
         open={queueOpen && queue.items.length > 0}

@@ -42,32 +42,77 @@ public class BarnOverviewRepository {
                 r.getLong("occupancy"), CatalogRepository.layout(r)), farm);
     }
 
-    /** Active cattle with a MODERATE or SEVERE record in [from, to), worst first, then by code; only reports of a case still open count. */
+    /**
+     * Active cattle with a MODERATE/SEVERE record or pending illness/urgent readings in [from, to), worst first,
+     * then by code; only open cases count. {@code awaiting} is true while the case or its pending readings still await
+     * the owner's decision.
+     */
     public List<AttentionRow> attention(UUID farm, LocalDateTime from, LocalDateTime to) {
         return jdbc.query("""
-                SELECT c.id,c.code,c.barn_id,c.slot_no,bool_or(h.severity='SEVERE') severe
-                FROM health_records h JOIN cattle c ON c.farm_id=h.farm_id AND c.id=h.cattle_id
-                WHERE h.farm_id=? AND h.record_status='ACTIVE' AND h.observed_at>=? AND h.observed_at<?
-                  AND h.severity IN ('MODERATE','SEVERE') AND %s
-                  AND EXISTS (SELECT 1 FROM health_cases v WHERE v.farm_id=h.farm_id AND v.id=h.case_id AND v.status<>'CLOSED')
-                GROUP BY c.id,c.code,c.barn_id,c.slot_no ORDER BY bool_or(h.severity='SEVERE') DESC,c.code
-                """.formatted(ACTIVE_CATTLE), (r, n) -> new AttentionRow(r.getObject("barn_id", UUID.class),
+                WITH flagged AS (
+                  SELECT c.id, c.code, c.barn_id, c.slot_no,
+                         (h.severity = 'SEVERE') AS severe,
+                         (v.status IN ('SUSPECTED', 'REVIEW') OR EXISTS (
+                           SELECT 1 FROM work_task_readings w
+                           WHERE w.farm_id = v.farm_id AND w.case_id = v.id AND w.state = 'PENDING'
+                         )) AS awaiting
+                  FROM health_records h
+                  JOIN health_cases v ON v.farm_id = h.farm_id AND v.id = h.case_id AND v.status <> 'CLOSED'
+                  JOIN cattle c ON c.farm_id = h.farm_id AND c.id = h.cattle_id
+                  WHERE h.farm_id = ? AND h.record_status = 'ACTIVE' AND h.observed_at >= ? AND h.observed_at < ?
+                    AND h.severity IN ('MODERATE', 'SEVERE') AND %s
+                  UNION ALL
+                  SELECT c.id, c.code, c.barn_id, c.slot_no,
+                         (w.urgency = 'URGENT' OR v.severity = 'SEVERE') AS severe,
+                         true AS awaiting
+                  FROM work_task_readings w
+                  JOIN health_cases v ON v.farm_id = w.farm_id AND v.id = w.case_id AND v.status <> 'CLOSED'
+                  JOIN cattle c ON c.farm_id = w.farm_id AND c.id = w.cattle_id
+                  WHERE w.farm_id = ? AND w.state = 'PENDING' AND w.measured_at >= ? AND w.measured_at < ?
+                    AND %s
+                )
+                SELECT id, code, barn_id, slot_no,
+                       bool_or(severe) AS severe,
+                       bool_or(awaiting) AS awaiting
+                FROM flagged
+                GROUP BY id, code, barn_id, slot_no
+                ORDER BY bool_or(severe) DESC, bool_or(awaiting) DESC, code
+                """.formatted(ACTIVE_CATTLE, ACTIVE_CATTLE), (r, n) -> new AttentionRow(r.getObject("barn_id", UUID.class),
                 new AttentionCattle(r.getObject("id", UUID.class), r.getString("code"),
-                        r.getBoolean("severe") ? Severity.SEVERE : Severity.MODERATE, r.getObject("slot_no", Integer.class))), farm, from, to);
+                        r.getBoolean("severe") ? Severity.SEVERE : Severity.MODERATE,
+                        r.getObject("slot_no", Integer.class), r.getBoolean("awaiting"))),
+                farm, from, to, farm, from, to);
     }
 
     public Map<UUID, Cases> cases(UUID farm, LocalDateTime from, LocalDateTime to) {
         Map<UUID, Cases> out = new HashMap<>();
         jdbc.query("""
-                SELECT c.barn_id,count(*) total,count(*) FILTER (WHERE h.severity='SEVERE') severe
-                FROM health_records h JOIN cattle c ON c.farm_id=h.farm_id AND c.id=h.cattle_id
-                WHERE h.farm_id=? AND h.record_status='ACTIVE' AND h.observed_at>=? AND h.observed_at<?
-                  AND c.barn_id IS NOT NULL AND %s
-                  AND EXISTS (SELECT 1 FROM health_cases v WHERE v.farm_id=h.farm_id AND v.id=h.case_id AND v.status<>'CLOSED')
-                GROUP BY c.barn_id
-                """.formatted(ACTIVE_CATTLE), r -> {
+                WITH records AS (
+                  SELECT c.barn_id, (h.severity = 'SEVERE') AS severe
+                  FROM health_records h JOIN cattle c ON c.farm_id = h.farm_id AND c.id = h.cattle_id
+                  WHERE h.farm_id = ? AND h.record_status = 'ACTIVE' AND h.observed_at >= ? AND h.observed_at < ?
+                    AND c.barn_id IS NOT NULL AND %s
+                    AND EXISTS (SELECT 1 FROM health_cases v WHERE v.farm_id = h.farm_id AND v.id = h.case_id AND v.status <> 'CLOSED')
+                  UNION ALL
+                  SELECT c.barn_id, bool_or(w.urgency = 'URGENT' OR v.severity = 'SEVERE') AS severe
+                  FROM work_task_readings w
+                  JOIN health_cases v ON v.farm_id = w.farm_id AND v.id = w.case_id AND v.status <> 'CLOSED'
+                  JOIN cattle c ON c.farm_id = w.farm_id AND c.id = w.cattle_id
+                  WHERE w.farm_id = ? AND w.state = 'PENDING' AND w.measured_at >= ? AND w.measured_at < ?
+                    AND c.barn_id IS NOT NULL AND %s
+                    AND NOT EXISTS (
+                      SELECT 1 FROM health_records h
+                      WHERE h.farm_id = v.farm_id AND h.case_id = v.id AND h.record_status = 'ACTIVE'
+                        AND h.observed_at >= ? AND h.observed_at < ?
+                    )
+                  GROUP BY c.barn_id, v.id
+                )
+                SELECT barn_id, count(*) total, count(*) FILTER (WHERE severe) severe
+                FROM records
+                GROUP BY barn_id
+                """.formatted(ACTIVE_CATTLE, ACTIVE_CATTLE), r -> {
             out.put(r.getObject("barn_id", UUID.class), new Cases(r.getLong("total"), r.getLong("severe")));
-        }, farm, from, to);
+        }, farm, from, to, farm, from, to, from, to);
         return out;
     }
 
@@ -89,19 +134,79 @@ public class BarnOverviewRepository {
         return out;
     }
 
-    /** Unfinished care schedules in [from, to), by the barn they target directly or through an animal. */
+    /**
+     * Unfinished tasks in [from, to) per barn: active {@code work_tasks} (linked via lot, target cattle, destination
+     * barn, health case, or legacy schedule) plus legacy {@code care_schedules} not already backed by a work task.
+     */
     public Map<UUID, Long> careDue(UUID farm, LocalDateTime from, LocalDateTime to) {
         Map<UUID, Long> out = new HashMap<>();
         jdbc.query("""
-                SELECT coalesce(s.barn_id,c.barn_id) barn_id,count(*) due
-                FROM care_schedules s LEFT JOIN cattle c ON c.farm_id=s.farm_id AND c.id=s.cattle_id
-                WHERE s.farm_id=? AND s.scheduled_at>=? AND s.scheduled_at<? AND s.status IN ('PLANNED','IN_PROGRESS')
-                  AND (s.cattle_id IS NULL OR (%s))
-                GROUP BY 1
-                """.formatted(ACTIVE_CATTLE), r -> {
+                WITH today_tasks AS (
+                  SELECT t.id, t.farm_id, t.care_schedule_id, t.feeding_schedule_id
+                  FROM work_tasks t
+                  WHERE t.farm_id = ?
+                    AND t.status IN ('PLANNED', 'IN_PROGRESS')
+                    AND coalesce(t.scheduled_at, t.due_at) >= ?
+                    AND coalesce(t.scheduled_at, t.due_at) < ?
+                ),
+                task_barns AS (
+                  SELECT DISTINCT c.barn_id, t.id AS item_id
+                  FROM today_tasks t
+                  JOIN work_task_specs s ON s.farm_id = t.farm_id AND s.work_task_id = t.id AND s.production_batch_id IS NOT NULL
+                  JOIN cattle c ON c.farm_id = t.farm_id AND c.production_batch_id = s.production_batch_id
+                    AND c.barn_id IS NOT NULL AND %s
+                  UNION
+                  SELECT DISTINCT c.barn_id, t.id AS item_id
+                  FROM today_tasks t
+                  JOIN work_task_targets tgt ON tgt.farm_id = t.farm_id AND tgt.work_task_id = t.id
+                  JOIN cattle c ON c.farm_id = t.farm_id AND c.id = tgt.cattle_id
+                    AND c.barn_id IS NOT NULL AND %s
+                  UNION
+                  SELECT DISTINCT s.to_barn_id AS barn_id, t.id AS item_id
+                  FROM today_tasks t
+                  JOIN work_task_specs s ON s.farm_id = t.farm_id AND s.work_task_id = t.id AND s.to_barn_id IS NOT NULL
+                  UNION
+                  SELECT DISTINCT c.barn_id, t.id AS item_id
+                  FROM today_tasks t
+                  JOIN work_task_specs s ON s.farm_id = t.farm_id AND s.work_task_id = t.id AND s.case_id IS NOT NULL
+                  JOIN health_cases v ON v.farm_id = t.farm_id AND v.id = s.case_id
+                  JOIN cattle c ON c.farm_id = t.farm_id AND c.id = v.cattle_id
+                    AND c.barn_id IS NOT NULL AND %s
+                  UNION
+                  SELECT DISTINCT coalesce(cs.barn_id, c.barn_id) AS barn_id, t.id AS item_id
+                  FROM today_tasks t
+                  JOIN care_schedules cs ON cs.farm_id = t.farm_id AND cs.id = t.care_schedule_id
+                  LEFT JOIN cattle c ON c.farm_id = cs.farm_id AND c.id = cs.cattle_id AND %s
+                  WHERE coalesce(cs.barn_id, c.barn_id) IS NOT NULL
+                  UNION
+                  SELECT DISTINCT fs.barn_id, t.id AS item_id
+                  FROM today_tasks t
+                  JOIN feeding_schedules fs ON fs.farm_id = t.farm_id AND fs.id = t.feeding_schedule_id
+                  WHERE fs.barn_id IS NOT NULL
+                ),
+                legacy_care AS (
+                  SELECT coalesce(s.barn_id, c.barn_id) AS barn_id, s.id AS item_id
+                  FROM care_schedules s
+                  LEFT JOIN cattle c ON c.farm_id = s.farm_id AND c.id = s.cattle_id
+                  WHERE s.farm_id = ? AND s.scheduled_at >= ? AND s.scheduled_at < ?
+                    AND s.status IN ('PLANNED', 'IN_PROGRESS')
+                    AND (s.cattle_id IS NULL OR (%s))
+                    AND coalesce(s.barn_id, c.barn_id) IS NOT NULL
+                    AND NOT EXISTS (
+                      SELECT 1 FROM work_tasks wt WHERE wt.farm_id = s.farm_id AND wt.care_schedule_id = s.id
+                    )
+                )
+                SELECT barn_id, count(*) AS due
+                FROM (
+                  SELECT barn_id, item_id FROM task_barns
+                  UNION ALL
+                  SELECT barn_id, item_id FROM legacy_care
+                ) combined
+                GROUP BY barn_id
+                """.formatted(ACTIVE_CATTLE, ACTIVE_CATTLE, ACTIVE_CATTLE, ACTIVE_CATTLE, ACTIVE_CATTLE), r -> {
             UUID barn = r.getObject("barn_id", UUID.class);
             if (barn != null) out.put(barn, r.getLong("due"));
-        }, farm, from, to);
+        }, farm, from, to, farm, from, to);
         return out;
     }
 

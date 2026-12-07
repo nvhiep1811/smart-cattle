@@ -3,13 +3,12 @@
 import argparse
 import json
 import re
-import subprocess
 import sys
 
 try:
-    from tools.ci.mcp_ingress_probe import https_request
+    from tools.ci.mcp_ingress_probe import HOSTNAME_PATTERN, run_probe_cli
 except ModuleNotFoundError:  # Executed directly from a release bundle.
-    from mcp_ingress_probe import https_request
+    from mcp_ingress_probe import HOSTNAME_PATTERN, run_probe_cli
 
 
 def verify_ingress(origin, request):
@@ -50,17 +49,15 @@ def verify_ingress(origin, request):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host")
+    parser.add_argument("--origin-loopback", action="store_true",
+                        help="Resolve the host to loopback and skip origin certificate chain validation")
     args = parser.parse_args()
-    if not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}", args.host):
+    if not HOSTNAME_PATTERN.fullmatch(args.host):
         parser.error("Expected a dedicated lowercase DNS hostname")
-    try:
-        verify_ingress(f"https://{args.host}", lambda method, path: https_request(args.host, None, method, path))
-    except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
-        message = str(exc) if type(exc) is ValueError else "HTTPS probe could not parse or reach the response"
-        print(f"Production MCP: {message}", file=sys.stderr)
-        return 1
-    print("Production MCP public HTTPS discovery, read/write/refresh scopes, and anonymous challenge passed")
-    return 0
+    return run_probe_cli(
+        "Production MCP", verify_ingress, args.host, origin_insecure=args.origin_loopback,
+        success_message="Production MCP public HTTPS discovery, read/write/refresh scopes, and anonymous challenge passed",
+    )
 
 
 if __name__ == "__main__":

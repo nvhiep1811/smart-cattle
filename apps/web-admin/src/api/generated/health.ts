@@ -376,6 +376,8 @@ export interface components {
       referencePrice?: number;
       /** @enum {string} */
       status?: 'ACTIVE' | 'INACTIVE';
+      /** @description Confirms a > 3x / < 1/3 reference price change on purpose; otherwise 409 PRICE_JUMP_UNCONFIRMED. */
+      confirmPriceJump?: boolean;
     };
     Medication: {
       name: string;

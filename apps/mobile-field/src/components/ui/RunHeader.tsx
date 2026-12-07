@@ -51,7 +51,7 @@ export function RunHeader({
           accessibilityLabel={backLabel ?? t`Quay lại`}
           hitSlop={8}
           onPress={onBack}
-          style={{ width: u(32), height: u(40), justifyContent: 'center' }}
+          style={{ width: Math.max(44, u(36)), height: Math.max(44, u(40)), justifyContent: 'center' }}
         >
           <ChevronLeft size={u(26)} strokeWidth={2} color={colors.ink} />
         </Pressable>

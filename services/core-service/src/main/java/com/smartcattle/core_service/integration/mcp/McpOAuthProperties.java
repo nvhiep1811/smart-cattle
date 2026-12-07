@@ -17,7 +17,7 @@ import java.util.Set;
 @ConditionalOnProperty(name = "app.mcp.enabled", havingValue = "true")
 public record McpOAuthProperties(URI issuer, URI resource, Path signingKeyFile, String keyId,
                                  List<Client> clients, Duration browserSessionTtl,
-                                 boolean advertiseOfflineAccessInResourceMetadata) {
+                                 boolean advertiseOfflineAccessInResourceMetadata, Duration refreshIdleTimeout) {
     public static final String OFFLINE_ACCESS = "offline_access";
 
     public McpOAuthProperties(URI issuer, URI resource, Path signingKeyFile, String keyId,
@@ -25,9 +25,17 @@ public record McpOAuthProperties(URI issuer, URI resource, Path signingKeyFile, 
         this(issuer, resource, signingKeyFile, keyId, clients, browserSessionTtl, false);
     }
 
+    public McpOAuthProperties(URI issuer, URI resource, Path signingKeyFile, String keyId,
+                              List<Client> clients, Duration browserSessionTtl, boolean advertiseOfflineAccessInResourceMetadata) {
+        this(issuer, resource, signingKeyFile, keyId, clients, browserSessionTtl, advertiseOfflineAccessInResourceMetadata, null);
+    }
+
     @ConstructorBinding
     public McpOAuthProperties {
         browserSessionTtl = browserSessionTtl == null ? Duration.ofMinutes(15) : browserSessionTtl;
+        refreshIdleTimeout = refreshIdleTimeout == null ? Duration.ofHours(1) : refreshIdleTimeout;
+        if (refreshIdleTimeout.compareTo(Duration.ofMinutes(15)) < 0 || refreshIdleTimeout.compareTo(Duration.ofDays(30)) > 0)
+            throw new IllegalArgumentException("MCP OAuth refresh idle timeout must be between PT15M and P30D");
         if (!canonicalHttps(issuer) || issuer.toString().endsWith("/") || !canonicalHttps(resource)
                 || !resource.toString().equals(issuer + "/mcp") || signingKeyFile == null
                 || keyId == null || !keyId.matches("[A-Za-z0-9._-]{1,80}") || clients == null || clients.isEmpty()

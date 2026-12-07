@@ -21,6 +21,10 @@ const PORTAL_PATHS = [
   '/reset-password',
   '/verify-email',
   '/worker-invitation',
+  '/billing/return',
+  '/billing/cancel',
+  '/owner/billing/payos/return',
+  '/owner/billing/payos/cancel',
   '/app',
   '/app/*',
 ];

@@ -1,13 +1,18 @@
 <!doctype html>
-<html lang="vi" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title th:text="#{mcp.connections.title}">Kết nối AI · SmartCattle</title></head>
-<body><main><h1 th:text="#{mcp.connections.heading}">Kết nối AI của bạn</h1>
-<p th:text="#{mcp.connections.intro}">Danh sách tối đa 100 kết nối gần nhất. Thu hồi sẽ chặn những yêu cầu tiếp theo, không xóa dữ liệu hay lịch sử nghiệp vụ.</p>
-<p th:if="${connections.isEmpty()}" th:text="#{mcp.connections.empty}">Bạn chưa cấp quyền kết nối.</p>
-<section th:each="connection : ${connections}"><h2 th:text="${connection.clientId}">Ứng dụng</h2>
+<html lang="vi" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title th:text="#{mcp.connections.title}">Kết nối AI · SmartCattle</title><link th:replace="~{presentation :: favicon}"><style th:replace="~{browser-style :: style}"></style></head>
+<body><main class="wide"><h1 th:text="#{mcp.connections.heading}">Kết nối AI của bạn</h1>
+<p class="page-intro muted" th:text="#{mcp.connections.intro}">Danh sách tối đa 100 kết nối gần nhất. Thu hồi sẽ chặn những yêu cầu tiếp theo, không xóa dữ liệu hay lịch sử nghiệp vụ.</p>
+<p class="panel" th:if="${connections.isEmpty()}" th:text="#{mcp.connections.empty}">Bạn chưa cấp quyền kết nối.</p>
+<section class="panel" th:each="connection : ${connections}"><h2 th:text="${connection.clientId}">Ứng dụng</h2>
 <p><span th:text="#{mcp.connections.farm}">Trang trại:</span> <span th:text="${connection.farmName}"></span></p>
-<p><span th:text="#{mcp.connections.scopes}">Quyền:</span> <span th:text="${connection.scopes}"></span> · <span th:text="#{mcp.connections.expires}">Hết hạn (UTC):</span> <time th:text="${connection.expiresAt}"></time></p>
-<p th:if="${connection.revokedAt != null}" th:text="#{mcp.connections.revoked}">Đã thu hồi.</p>
-<form th:if="${connection.revokedAt == null}" th:action="${base + '/mcp/connections/' + connection.id + '/revoke'}" method="post">
-<input type="hidden" th:name="${csrf.parameterName}" th:value="${csrf.token}"><button type="submit" th:text="#{mcp.connections.revoke}">Thu hồi kết nối này</button></form></section>
-<form th:action="${base + '/mcp/logout'}" method="post"><input type="hidden" th:name="${csrf.parameterName}" th:value="${csrf.token}"><button type="submit" th:text="#{ui.sign-out}">Đăng xuất</button></form>
+<p th:text="#{mcp.connections.scopes}">Quyền:</p>
+<ul th:replace="~{presentation :: scopeLabels(${#strings.arraySplit(connection.scopes, ' ')})}"></ul>
+<p><span th:text="#{mcp.connections.expires}">Hết hạn (UTC):</span>
+    <time th:datetime="${connection.expiresAt}" th:text="${#temporals.format(connection.expiresAt, #locale.language == 'vi' ? 'dd/MM/uuuu HH:mm' : 'MMM d, uuuu HH:mm', 'UTC')}"></time></p>
+<p class="muted" th:if="${connection.revokedAt != null}" th:text="#{mcp.connections.revoked}">Đã thu hồi.</p>
+<p class="muted" th:if="${connection.revokedAt == null and !connection.expiresAt.isAfter(asOf)}"
+   th:text="#{mcp.connections.expired}">Đã hết hạn. Để tiếp tục, hãy kết nối lại trong ứng dụng AI.</p>
+<form class="card-actions" th:if="${connection.revokedAt == null}" th:action="${base + '/mcp/connections/' + connection.id + '/revoke'}" method="post">
+<input type="hidden" th:name="${csrf.parameterName}" th:value="${csrf.token}"><button class="danger" type="submit" th:text="#{mcp.connections.revoke}">Thu hồi kết nối này</button></form></section>
+<form class="actions" th:action="${base + '/mcp/logout'}" method="post"><input type="hidden" th:name="${csrf.parameterName}" th:value="${csrf.token}"><button class="secondary" type="submit" th:text="#{ui.sign-out}">Đăng xuất</button></form>
 </main></body></html>

@@ -20,6 +20,7 @@ import { CarePanelHeader } from '@/modules/tenant/lots/components/CareDayPanel';
 import { formatDate, formatTime, formatVnd } from '@/utils/format';
 import {
   SOON_DAYS,
+  canRenewNow,
   daysLeft,
   initialsOf,
   isPaid,
@@ -144,7 +145,19 @@ export const FarmBillingPanel: React.FC<{
   const meters = metersOf(billing, plan);
   const period = billing?.entitlements.aiUsage?.period;
   const renewsOn = formatDate(period?.end);
-  const vnd = plan ? formatVnd(plan.price) : '';
+  const currentPrice = active?.contractedPriceVnd ?? plan?.price ?? null;
+  const currentMonths = active?.contractedBillingPeriodMonths ?? plan?.billingPeriodMonths ?? 1;
+  const currentPriceVnd = currentPrice !== null ? formatVnd(currentPrice) : '';
+  const catalogVnd = plan ? formatVnd(plan.price) : '';
+  const catalogMonths = plan?.billingPeriodMonths ?? 1;
+  const renewalPriceChanged = Boolean(
+    paid &&
+      plan &&
+      currentPrice !== null &&
+      (currentPrice !== plan.price || currentMonths !== catalogMonths),
+  );
+  const renewOpen = canRenewNow(active, now, Boolean(change));
+  const renewOpensDay = formatDate(active?.renewalOpensAt);
   const pickPlan = hasOffers ? onPickPlan : undefined;
   const cta: { label: string; run: () => void } | null = order
     ? { label: t`Tiếp tục thanh toán`, run: () => onPay(order) }
@@ -152,19 +165,23 @@ export const FarmBillingPanel: React.FC<{
       ? pickPlan
         ? { label: t`Chọn gói kích hoạt`, run: pickPlan }
         : null
-      : paid && plan?.purchasable
-        ? {
-            label: renewing
-              ? t`Đang tạo đơn…`
-              : stopping
-                ? t`Giữ gói · ${vnd}`
-                : t`Gia hạn · ${vnd}`,
-            run: onRenew,
-          }
-        : pickPlan
-          ? { label: t`Nâng cấp`, run: pickPlan }
-          : null;
-  // "Đổi gói" sits beside a step that does something else (pay, renew), never beside one that opens the same list.
+      : access === 'READ_ONLY'
+        ? pickPlan
+          ? { label: t`Chọn gói gia hạn`, run: pickPlan }
+          : null
+        : paid && plan?.purchasable && renewOpen
+          ? {
+              label: renewing
+                ? t`Đang tạo đơn…`
+                : stopping
+                  ? t`Giữ gói · ${catalogVnd}`
+                  : t`Gia hạn · ${catalogVnd}`,
+              run: onRenew,
+            }
+          : !paid && pickPlan
+            ? { label: t`Nâng cấp`, run: pickPlan }
+            : null;
+  // "Đổi gói" sits beside a step that does something else (pay, renew), or stands alone while renewal window is closed.
   const switchPlan =
     pickPlan && access !== 'PENDING_PAYMENT' && cta?.run !== pickPlan ? pickPlan : undefined;
 
@@ -239,7 +256,14 @@ export const FarmBillingPanel: React.FC<{
 
         <IosSection title={t`Gói`}>
           <IosRow label={t`Gói`}>{planName}</IosRow>
-          {plan && <IosRow label={t`Giá`}>{priceText(plan, vnd)}</IosRow>}
+          {currentPrice !== null && (
+            <IosRow label={paid ? t`Giá kỳ này` : t`Giá`}>
+              {priceText(
+                { price: currentPrice, billingPeriodMonths: currentMonths },
+                currentPriceVnd,
+              )}
+            </IosRow>
+          )}
           {active && (
             <IosRow label={t`Kỳ hiện tại`}>
               <span className="tabular-nums">
@@ -248,16 +272,28 @@ export const FarmBillingPanel: React.FC<{
               </span>
             </IosRow>
           )}
+          {renewalPriceChanged && plan && active?.expiresAt && !stopping && !change && (
+            <IosRow label={t`Gia hạn từ ${until}`}>
+              <span className="font-semibold tabular-nums">
+                {priceText(plan, catalogVnd)}
+              </span>
+            </IosRow>
+          )}
+          {paid && !renewOpen && active?.renewalOpensAt && !stopping && !change && (
+            <IosRow label={t`Mở gia hạn`}>
+              <span className="tabular-nums text-ink-muted">{t`Từ ${renewOpensDay}`}</span>
+            </IosRow>
+          )}
           {change && <IosRow label={t`Hẹn đổi`}>{t`${nextPlan} từ ${nextDay}`}</IosRow>}
         </IosSection>
 
-        {paid && !stopping && access !== 'PENDING_PAYMENT' && active?.expiresAt && (
+        {paid && !stopping && !change && access !== 'PENDING_PAYMENT' && active?.expiresAt && (
           <button
             type="button"
             onClick={onStopRenewal}
             className="mx-auto cursor-pointer border-0 bg-transparent px-2 py-1 text-[13px] font-semibold text-danger hover:underline"
           >
-            {t`Dừng gia hạn cuối kỳ`}
+            {t`Hẹn ngừng gói cuối kỳ`}
           </button>
         )}
       </div>

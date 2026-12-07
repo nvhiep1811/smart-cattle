@@ -48,7 +48,9 @@ public class NotificationDestinationService {
         var event = repository.current(id, origin, Instant.now()).orElseThrow(this::missing);
         var authority = authorities.get(event.code());
         if (authority == null || !authority.isCurrent(event) || !event.expiresAt().isAfter(Instant.now())) throw missing();
-        return new NotificationDestination(id, event.farmId(), NotificationDestination.Kind.valueOf(event.code().resourceType()), event.resourceId());
+        var inboxNotificationId = repository.inboxNotificationId(id, origin, event.farmId()).orElse(null);
+        return new NotificationDestination(id, event.farmId(),
+                NotificationDestination.Kind.valueOf(event.code().resourceType()), event.resourceId(), inboxNotificationId);
     }
     private AppException missing() { return new AppException(ErrorCode.RESOURCE_NOT_FOUND); }
 }

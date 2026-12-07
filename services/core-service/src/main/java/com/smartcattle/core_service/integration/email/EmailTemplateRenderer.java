@@ -27,7 +27,8 @@ public class EmailTemplateRenderer {
     private static final ZoneId DEFAULT_DISPLAY_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final Set<String> DATE_FIELDS = Set.of("appliedAt", "effectiveAt", "expiryAt", "downgradeAt");
     private static final List<String> DETAILS = List.of("farmName", "planName", "amount", "currency",
-            "reference", "appliedAt", "effectiveAt", "status", "expiryAt", "days", "downgradeAt", "event", "ticketId", "sessionId");
+            "reference", "appliedAt", "effectiveAt", "status", "expiryAt", "days", "renewalPrice", "downgradeAt",
+            "event", "ticketId", "sessionId");
     private final Locale defaultLocale;
     private final ZoneId displayZone;
     private final TemplateEngine engine;
@@ -73,7 +74,7 @@ public class EmailTemplateRenderer {
         String heading = copy.getString(presentationKey + ".subject");
         String subject = "SmartCattle - " + heading;
         String body = interpolate(copy.getString(presentationKey + ".body"), variables, request, spec);
-        for (String optional : List.of("effectiveAt", "downgradeAt", "actionUrl")) {
+        for (String optional : List.of("effectiveAt", "renewalPrice", "downgradeAt", "actionUrl")) {
             String value = variables.getOrDefault(optional, request.secretVariables().get(optional));
             String suffix = key + ".body." + optional;
             if (value != null && !value.isBlank() && copy.containsKey(suffix))
@@ -267,7 +268,7 @@ public class EmailTemplateRenderer {
                     Set.of("effectiveAt"), Set.of(), Set.of());
             case SUBSCRIPTION_CANCELLATION_SCHEDULED -> new TemplateSpec(Set.of("planName", "effectiveAt"), Set.of("nextAccessState"), Set.of(), Set.of());
             case SUBSCRIPTION_LIFECYCLE_RESOLVED -> new TemplateSpec(Set.of("status", "planName", "effectiveAt"), Set.of("changeType", "nextAccessState"), Set.of(), Set.of());
-            case SUBSCRIPTION_EXPIRY_REMINDER -> new TemplateSpec(Set.of("planName", "expiryAt", "days"), Set.of("downgradeAt", "nextAccessState"), Set.of(), Set.of());
+            case SUBSCRIPTION_EXPIRY_REMINDER -> new TemplateSpec(Set.of("planName", "expiryAt", "days"), Set.of("renewalPrice", "downgradeAt", "nextAccessState"), Set.of(), Set.of());
             case SUPPORT_TICKET_RECEIPT, SUPPORT_TICKET_PLATFORM_NOTICE -> new TemplateSpec(Set.of("ticketId", "ticketUrl"), Set.of(), Set.of(), Set.of());
             case SUPPORT_TICKET_UPDATE -> new TemplateSpec(Set.of("ticketId", "status", "ticketUrl"), Set.of(), Set.of(), Set.of());
         };

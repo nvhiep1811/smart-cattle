@@ -1,12 +1,12 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { Directory, File, Paths } from 'expo-file-system';
+import { outbox } from '@/sync';
 
 // Photos taken for a task's steps: copied into the app's documents (a camera cache file can be cleared) with the time
-// they were taken, then sent — uploaded, scanned and bound to the step. Each keeps where its sending stands in a small
-// index per task, so a photo whose sending failed (or the app closed meanwhile) can be sent again. Where the file
-// system is not available (the web preview) they live for the session only.
+// they were taken, then sent — or kept locally in `queued` state when offline so work continues unimpeded and
+// OutboxRunner uploads & binds them in FIFO order once back online.
 
-export type PhotoState = 'sending' | 'sent' | 'failed';
+export type PhotoState = 'sending' | 'queued' | 'sent' | 'failed';
 
 export interface StepPhoto {
   uri: string;
@@ -19,12 +19,12 @@ export interface StepPhoto {
   attachmentId?: string;
 }
 
-/** Sends one photo of a step: uploads it (reporting the attachment once scanned) and binds it to the step. */
+/** Sends one photo of a step: resolves `'sent'` when uploaded & bound, or `'queued'` when saved for offline sync. */
 export type SendPhoto = (
   step: number,
   photo: StepPhoto,
   uploaded: (attachmentId: string) => void,
-) => Promise<void>;
+) => Promise<'sent' | 'queued' | void>;
 
 type Index = Record<number, StepPhoto[]>;
 const memory = new Map<string, Index>();
@@ -42,10 +42,10 @@ const readIndex = (taskId: string): Index => {
   } catch {
     // Nothing kept.
   }
-  // Read from disk, nothing is being sent any more: what was not sent can be sent again.
+  // Read from disk: keep `sent` and `queued` (managed by OutboxRunner); interrupted `sending` can be retried.
   for (const step of Object.keys(index)) {
     index[Number(step)] = index[Number(step)].map((p) =>
-      p.state === 'sent' ? p : { ...p, state: 'failed' },
+      p.state === 'sent' || p.state === 'queued' ? p : { ...p, state: 'failed' },
     );
   }
   memory.set(taskId, index);
@@ -94,7 +94,53 @@ const keep = (
   }
 };
 
-/** The photos of one task's steps: taking one sends it; one not sent can be sent again or dropped. */
+/** Copies a cow photo into durable task storage so an offline `cow-photo` queue item survives app restart. */
+export function keepCowPhoto(
+  taskId: string,
+  cattleId: string,
+  shot: { uri: string; width: number; height: number },
+): string {
+  try {
+    const dir = folder(taskId);
+    if (shot.uri.startsWith(dir.uri)) return shot.uri;
+    dir.create({ intermediates: true, idempotent: true });
+    const suffix = Math.random().toString(36).slice(2, 6);
+    const target = new File(dir, `cow-${cattleId}-${Date.now()}-${suffix}.jpg`);
+    new File(shot.uri).copySync(target);
+    return target.uri;
+  } catch {
+    return shot.uri;
+  }
+}
+
+/** Called by OutboxRunner once a queued offline photo finishes uploading and binding to its step. */
+export function markStepPhotoSent(
+  taskId: string,
+  step: number,
+  uri: string,
+  attachmentId: string,
+) {
+  patch(taskId, step, uri, { state: 'sent', attachmentId });
+}
+
+/** Called by OutboxRunner when a queued offline photo is permanently rejected (non-retryable 4xx). */
+export function markStepPhotoFailed(taskId: string, step: number, uri: string) {
+  patch(taskId, step, uri, { state: 'failed' });
+}
+
+/** Cleans up local evidence files for a task once its hand-in has been accepted by the server. */
+export function clearTaskEvidence(taskId: string) {
+  memory.delete(taskId);
+  try {
+    const dir = folder(taskId);
+    if (dir.exists) dir.delete();
+  } catch {
+    // Already cleaned or unavailable on web.
+  }
+  listeners.get(taskId)?.forEach((l) => l());
+}
+
+/** The photos of one task's steps: taking one sends it; offline photos stay queued in Outbox until signal returns. */
 /** Takes a sent photo off its step on the server (useTaskRun's unsendPhoto). */
 export type UnsendPhoto = (attachmentId: string) => Promise<void>;
 
@@ -116,7 +162,7 @@ export function useStepPhotos(taskId: string, send: SendPhoto, unsend?: UnsendPh
     (step: number, photo: StepPhoto) => {
       patch(taskId, step, photo.uri, { state: 'sending' });
       send(step, photo, (attachmentId) => patch(taskId, step, photo.uri, { attachmentId })).then(
-        () => patch(taskId, step, photo.uri, { state: 'sent' }),
+        (outcome) => patch(taskId, step, photo.uri, { state: outcome === 'queued' ? 'queued' : 'sent' }),
         () => patch(taskId, step, photo.uri, { state: 'failed' }),
       );
     },
@@ -148,6 +194,8 @@ export function useStepPhotos(taskId: string, send: SendPhoto, unsend?: UnsendPh
       if (photo.state === 'sent') {
         if (!unsend || !photo.attachmentId) return;
         await unsend(photo.attachmentId);
+      } else if (photo.state === 'queued') {
+        await outbox.discardByPhotoUri(taskId, uri);
       }
       change(taskId, (now) => ({ ...now, [step]: (now[step] ?? []).filter((p) => p.uri !== uri) }));
       try {

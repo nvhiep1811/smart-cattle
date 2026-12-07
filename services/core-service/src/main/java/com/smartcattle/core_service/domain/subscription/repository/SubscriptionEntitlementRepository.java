@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.subscription.repository;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -61,6 +62,16 @@ public class SubscriptionEntitlementRepository {
                 expiresAt, id);
     }
 
+    public int extendActive(Timestamp expiresAt, UUID id, BigDecimal contractedPriceVnd, Integer billingPeriodMonths) {
+        return jdbc.update("""
+                UPDATE farm_subscriptions
+                SET expires_at=?,
+                    contracted_price_vnd=COALESCE(?, contracted_price_vnd),
+                    contracted_billing_period_months=COALESCE(?, contracted_billing_period_months)
+                WHERE id=? AND status='ACTIVE'
+                """, expiresAt, contractedPriceVnd, billingPeriodMonths, id);
+    }
+
     public List<ScheduledChange> lockScheduledChanges(UUID farmId) {
         return jdbc.query("""
                         SELECT id,effective_at,expires_at FROM farm_subscription_changes
@@ -102,10 +113,16 @@ public class SubscriptionEntitlementRepository {
     }
 
     public int insertActive(UUID id, UUID farmId, UUID planId, Timestamp startedAt, Timestamp expiresAt) {
+        return insertActive(id, farmId, planId, startedAt, expiresAt, null, null);
+    }
+
+    public int insertActive(UUID id, UUID farmId, UUID planId, Timestamp startedAt, Timestamp expiresAt,
+            BigDecimal contractedPriceVnd, Integer billingPeriodMonths) {
         return jdbc.update("""
-                INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at,auto_renew)
-                VALUES (?,?,?,'ACTIVE',?,?,FALSE)
-                """, id, farmId, planId, startedAt, expiresAt);
+                INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at,auto_renew,
+                    contracted_price_vnd,contracted_billing_period_months)
+                VALUES (?,?,?,'ACTIVE',?,?,FALSE,?,?)
+                """, id, farmId, planId, startedAt, expiresAt, contractedPriceVnd, billingPeriodMonths);
     }
 
     public record Active(UUID id, UUID planId, Instant startedAt, Instant expiresAt, boolean defaultPlan) {

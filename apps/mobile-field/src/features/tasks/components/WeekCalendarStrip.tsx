@@ -1,4 +1,4 @@
-import { CalendarDays } from 'lucide-react-native';
+import { CalendarDays, Plus } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Platform, Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
@@ -22,6 +22,9 @@ interface WeekCalendarStripProps {
   onWeekChange?: (offset: number) => void;
   onSelectDay?: (day: DayWeather) => void;
   onViewMonth?: () => void;
+  /** Quick entry to self-reported "Việc khác" right next to the month calendar icon. */
+  onOtherWork?: () => void;
+  otherWorkLabel?: string;
 }
 
 export function WeekCalendarStrip({
@@ -35,24 +38,38 @@ export function WeekCalendarStrip({
   onWeekChange,
   onSelectDay,
   onViewMonth,
+  onOtherWork,
+  otherWorkLabel = 'Việc khác',
 }: WeekCalendarStripProps) {
   const { u } = useDesign();
   // Weeks are pages of a horizontal list as wide as the strip: a swipe pages one week with the platform's own
   // momentum and snap. The page width is known once the strip is laid out.
   const [pageWidth, setPageWidth] = useState(0);
   const list = useRef<FlatList<number>>(null);
-  const onLayout = (e: LayoutChangeEvent) => setPageWidth(Math.round(e.nativeEvent.layout.width));
+  const syncedOffsetRef = useRef<number | null>(null);
+  const onLayout = (e: LayoutChangeEvent) => {
+    const next = Math.round(e.nativeEvent.layout.width);
+    setPageWidth((prev) => (prev === next ? prev : next));
+  };
   // The page the list came to rest on. Native lists report it at the end of the momentum; the web build has no such
   // event, so there it is read once scrolling has been still for a moment.
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const restedAt = (x: number) => {
     const offset = Math.round(x / pageWidth) - RANGE;
+    syncedOffsetRef.current = offset;
     if (offset !== weekOffset) onWeekChange?.(offset);
   };
   // A week picked elsewhere (the month sheet, refresh back to today) brings its page into view.
+  // Skip the very first layout (initialScrollIndex already positioned it) and user-driven swipes.
   useEffect(() => {
-    if (pageWidth)
-      list.current?.scrollToOffset({ offset: (weekOffset + RANGE) * pageWidth, animated: true });
+    if (!pageWidth) return;
+    if (syncedOffsetRef.current === null) {
+      syncedOffsetRef.current = weekOffset;
+      return;
+    }
+    if (syncedOffsetRef.current === weekOffset) return;
+    syncedOffsetRef.current = weekOffset;
+    list.current?.scrollToOffset({ offset: (weekOffset + RANGE) * pageWidth, animated: true });
   }, [weekOffset, pageWidth]);
   // Every page reads the selection and late marks, so the list re-renders its visible pages when they change.
   const weeks = useMemo(() => {
@@ -101,22 +118,44 @@ export function WeekCalendarStrip({
           </Text>
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={allMonthLabel}
-          hitSlop={8}
-          onPress={onViewMonth}
-          style={({ pressed }) => ({
-            width: u(38),
-            height: u(38),
-            borderRadius: u(12),
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: pressed ? colors.line : colors.fill,
-          })}
-        >
-          <CalendarDays size={u(20)} strokeWidth={2.1} color={colors.brandInk} />
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(8) }}>
+          {onOtherWork ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={otherWorkLabel}
+              hitSlop={8}
+              onPress={onOtherWork}
+              cssInterop={false}
+              style={({ pressed }) => ({
+                width: Math.max(44, u(38)),
+                height: Math.max(44, u(38)),
+                borderRadius: u(12),
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: pressed ? colors.line : colors.fill,
+              })}
+            >
+              <Plus size={u(20)} strokeWidth={2.2} color={colors.ink} />
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={allMonthLabel}
+            hitSlop={8}
+            onPress={onViewMonth}
+            cssInterop={false}
+            style={({ pressed }) => ({
+              width: Math.max(44, u(38)),
+              height: Math.max(44, u(38)),
+              borderRadius: u(12),
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: pressed ? colors.line : colors.fill,
+            })}
+          >
+            <CalendarDays size={u(20)} strokeWidth={2.1} color={colors.brandInk} />
+          </Pressable>
+        </View>
       </View>
 
       {/* 7 days of the week; swipe sideways for the previous or next week */}
@@ -126,6 +165,7 @@ export function WeekCalendarStrip({
             ref={list}
             horizontal
             pagingEnabled
+            directionalLockEnabled
             showsHorizontalScrollIndicator={false}
             data={OFFSETS}
             keyExtractor={String}
@@ -160,7 +200,7 @@ export function WeekCalendarStrip({
   );
 }
 
-/** One week's seven days: weekday and date (selected = black disc, late = red glow). */
+/** One week's seven days: weekday and date (selected = black disc, late = red text). */
 function WeekRow({
   width,
   days,
@@ -237,14 +277,6 @@ function WeekRow({
                       : isFaint
                         ? '#cbd5e1'
                         : colors.ink,
-                  // A late day's number glows red: work of that day is still open.
-                  ...(item.late
-                    ? {
-                        textShadowColor: 'rgba(239, 68, 68, 0.6)',
-                        textShadowOffset: { width: 0, height: 0 },
-                        textShadowRadius: u(8),
-                      }
-                    : null),
                 }}
               >
                 {item.dayNumber}

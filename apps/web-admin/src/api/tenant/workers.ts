@@ -15,6 +15,10 @@ export type Activation = Schemas['Activation'];
 export type ActivationCode = Schemas['ActivationCode'];
 export type PasswordResetCode = Schemas['PasswordResetCode'];
 export type WorkerSummary = Schemas['WorkerSummary'];
+export type WorkerDevice = Schemas['WorkerDevice'];
+export type WorkerSyncEventKind = Schemas['WorkerSyncEventKind'];
+export type WorkerSyncEvent = Schemas['WorkerSyncEvent'];
+export type WorkerSyncHistory = Schemas['WorkerSyncHistory'];
 export type WorkerProfileInput = Schemas['WorkerProfileInput'];
 /** PATCH …/profile: the farm alias and version always, and the whole profile when it is replaced. */
 export type WorkerProfileRequest = Schemas['WorkerProfileRequest'];
@@ -38,6 +42,13 @@ export const getWorker = (farmId: string, id: string) =>
 /** Last 7 days of work, open tasks and phones of one worker. */
 export const getWorkerSummary = (farmId: string, id: string) =>
   apiRequest<WorkerSummary>(`${base(farmId)}/${id}/summary`, { farmId });
+
+/** Bound field devices and recent sync activity events (last 30 days). */
+export const getWorkerSyncHistory = (farmId: string, id: string, limit = 30) =>
+  apiRequest<WorkerSyncHistory>(`${base(farmId)}/${id}/sync-history`, {
+    farmId,
+    query: { limit },
+  });
 
 /** Creates a disabled account; with CODE activation the response carries the code once. */
 export const createWorker = (farmId: string, body: NewWorker) =>

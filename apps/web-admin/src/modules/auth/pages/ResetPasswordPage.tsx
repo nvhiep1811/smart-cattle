@@ -6,14 +6,10 @@ import { resetPassword, takeHashToken } from '@/api/authApi';
 import { ApiError } from '@/api/http';
 import { useAuth } from '@/hooks/useAuth';
 import { LinkPageIcon, LinkPageShell } from '../components/LinkPageShell';
+import { evaluateNewPassword, PASSWORD_MIN_LENGTH } from '@/utils/passwordRules';
 
 // Opened from the reset email: {PASSWORD_RESET_URL}#token=... (default /reset-password). The token is read once and
 // dropped from the address bar. Setting the password ends every session; the person signs in again afterwards.
-
-const MIN = 8;
-/** The server caps passwords at 72 UTF-8 bytes (bcrypt); Vietnamese letters take 2–3 bytes each. */
-const MAX_BYTES = 72;
-const bytes = (value: string) => new TextEncoder().encode(value).length;
 
 const field =
   'h-11 w-full rounded-xl border border-line-strong bg-surface px-3.5 text-sm font-semibold text-ink placeholder:font-medium placeholder:text-ink-placeholder focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25';
@@ -46,24 +42,27 @@ export const ResetPasswordPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const longEnough = password.length >= MIN;
-  const shortEnough = bytes(password) <= MAX_BYTES;
-  const matches = password !== '' && password === repeat;
+  const checks = evaluateNewPassword(password, repeat);
+  const { longEnough, withinByteLimit: shortEnough, matchesConfirm: matches } = checks;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token || !longEnough || !shortEnough || !matches || busy) return;
+    if (!token || !checks.valid || busy) return;
     setBusy(true);
     setError(null);
     try {
       await resetPassword(token, password);
       setPhase('done');
     } catch (err) {
-      // The password passed the same rules here, so a 400 means the link is spent or expired.
-      if (err instanceof ApiError && err.status === 400) setPhase('invalid');
-      else if (err instanceof ApiError && err.status === 429)
+      if (err instanceof ApiError && err.code === 'INVALID_INPUT') {
+        setError(t`Mật khẩu mới cần ít nhất 8 ký tự và không quá dài.`);
+      } else if (err instanceof ApiError && err.status === 400) {
+        setPhase('invalid');
+      } else if (err instanceof ApiError && err.status === 429) {
         setError(t`Bạn thử quá nhiều lần. Đợi 15 phút rồi thử lại.`);
-      else setError(t`Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.`);
+      } else {
+        setError(t`Chưa kết nối được. Kiểm tra lại mạng rồi thử lại nhé.`);
+      }
     } finally {
       setBusy(false);
     }
@@ -185,8 +184,8 @@ export const ResetPasswordPage: React.FC = () => {
           className={field}
         />
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-          <Rule ok={longEnough}>{t`Ít nhất ${MIN} ký tự`}</Rule>
-          {!shortEnough && <Rule ok={false}>{t`Mật khẩu quá dài`}</Rule>}
+          <Rule ok={longEnough}>{t`Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`}</Rule>
+          {!shortEnough && <Rule ok={false}>{t`Mật khẩu quá dài, vui lòng rút ngắn bớt.`}</Rule>}
           <Rule ok={matches}>{t`Hai lần nhập giống nhau`}</Rule>
         </ul>
         {error && (

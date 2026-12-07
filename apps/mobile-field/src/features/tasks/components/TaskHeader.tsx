@@ -56,7 +56,14 @@ export function TaskHeader({
         accessibilityLabel={`Hồ sơ của ${displayName}`}
         disabled={!onPressProfile}
         onPress={onPressProfile}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: u(12) }}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          marginRight: u(8),
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: u(12),
+        }}
       >
         <View style={{ position: 'relative' }}>
           <View
@@ -105,6 +112,7 @@ export function TaskHeader({
           style={[
             type(u, 17, 22),
             {
+              flexShrink: 1,
               fontWeight: '500',
               color: colors.ink,
             },
@@ -114,17 +122,17 @@ export function TaskHeader({
         </Text>
       </Pressable>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(8) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(8), flexShrink: 0 }}>
         {pending > 0 && onPending && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Chờ gửi, ${pending} việc`}
-            hitSlop={4}
+            hitSlop={6}
             onPress={onPending}
             style={{
-              width: u(36),
-              height: u(36),
-              borderRadius: u(18),
+              width: Math.max(40, u(38)),
+              height: Math.max(40, u(38)),
+              borderRadius: Math.max(20, u(19)),
               backgroundColor: pendingFailed ? '#fdecec' : '#fff6e5',
               alignItems: 'center',
               justifyContent: 'center',
@@ -164,12 +172,12 @@ export function TaskHeader({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
-            hitSlop={4}
+            hitSlop={6}
             onPress={onBell}
             style={{
-              width: u(36),
-              height: u(36),
-              borderRadius: u(18),
+              width: Math.max(40, u(38)),
+              height: Math.max(40, u(38)),
+              borderRadius: Math.max(20, u(19)),
               backgroundColor: '#f1f3f2',
               alignItems: 'center',
               justifyContent: 'center',
@@ -204,39 +212,43 @@ export function TaskHeader({
           </Pressable>
         )}
 
-        {/* Right: Dark/Light Mode + Divider + Language (VI) */}
+        {/* Right: optional theme toggle (only when wired to real theme) + Language switcher */}
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             backgroundColor: '#f1f3f2',
             borderRadius: 999,
+            minHeight: 40,
             paddingHorizontal: u(12),
             paddingVertical: u(6),
             gap: u(10),
           }}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Chuyển chế độ giao diện"
-            hitSlop={8}
-            onPress={onToggleTheme}
-            style={{ alignItems: 'center', justifyContent: 'center' }}
-          >
-            {isDark ? (
-              <Sun size={u(18)} strokeWidth={1.8} color="#eab308" />
-            ) : (
-              <Moon size={u(18)} strokeWidth={1.8} color={colors.ink} />
-            )}
-          </Pressable>
-
-          <View
-            style={{
-              width: 1,
-              height: u(14),
-              backgroundColor: colors.lineStrong,
-            }}
-          />
+          {onToggleTheme ? (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Chuyển chế độ giao diện"
+                hitSlop={8}
+                onPress={onToggleTheme}
+                style={{ alignItems: 'center', justifyContent: 'center' }}
+              >
+                {isDark ? (
+                  <Sun size={u(18)} strokeWidth={1.8} color="#eab308" />
+                ) : (
+                  <Moon size={u(18)} strokeWidth={1.8} color={colors.ink} />
+                )}
+              </Pressable>
+              <View
+                style={{
+                  width: 1,
+                  height: u(14),
+                  backgroundColor: colors.lineStrong,
+                }}
+              />
+            </>
+          ) : null}
 
           <Pressable
             accessibilityRole="button"

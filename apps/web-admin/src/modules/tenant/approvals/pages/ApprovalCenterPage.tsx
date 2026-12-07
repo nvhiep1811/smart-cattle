@@ -19,7 +19,7 @@ import { Avatar } from '@/modules/tenant/staff/components/StaffBits';
 import { REVIEW_LABEL, TYPE_ICON, typeLook } from '@/modules/tenant/tasks/taskLabels';
 import { FieldRequestAside, FieldRequestList } from '../components/FieldRequestBoard';
 import { ReviewPanel } from '../components/ReviewPanel';
-import { localNow, waited, whenOf } from '../reviewLabels';
+import { doneOf, localNow, waited, whenOf } from '../reviewLabels';
 
 // Design: "SmartCattle Cổng trang trại" · Duyệt kết quả (FieldReview + TaskReview), built like the other boards: a glass
 // toolbar (find, group, which queue), the queue grouped by task group on the left, the picked task on the right with
@@ -66,7 +66,7 @@ const TABS: { state: Tab; label: string; title: string }[] = [
     },
   },
 ];
-const GRID = 'md:grid-cols-[minmax(220px,1.6fr)_minmax(150px,1fr)_96px_88px_118px]';
+const GRID = 'md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_76px_74px_92px]';
 const LEVEL_TONE: Record<string, string> = {
   auto: 'text-ink-muted',
   light: 'text-ink-muted',
@@ -92,7 +92,10 @@ export const ApprovalCenterPage: React.FC = () => {
   const catalog = useTaskTypes();
   const submitted = useReviews('SUBMITTED', owner);
   const returned = useReviews('RETURNED', owner);
-  const accepted = useReviews('ACCEPTED', owner && tab === 'ACCEPTED');
+  // A decided task opened from a link (a feed log's "Xem ảnh & việc") may be older than the latest 50: it is asked
+  // for by id, once — picking other rows afterwards does not refetch.
+  const [linkedId] = useState(() => (params.get('tab') === 'accepted' ? params.get('id') : null));
+  const accepted = useReviews('ACCEPTED', owner && tab === 'ACCEPTED', linkedId);
   const requests = useFieldRequests(owner);
   const current =
     tab === 'SUBMITTED'
@@ -249,6 +252,25 @@ export const ApprovalCenterPage: React.FC = () => {
       isLoading={current.isLoading}
       error={current.error}
       onRetry={() => void current.refetch()}
+      isEmpty={
+        !current.isLoading &&
+        (tab === 'REQUESTS' ? !query.trim() && requestList.length === 0 : shown.length === 0)
+      }
+      empty={{
+        icon: <ClipboardCheck />,
+        title:
+          tab === 'REQUESTS'
+            ? t`Chưa có yêu cầu nào`
+            : tab === 'SUBMITTED'
+              ? t`Đã duyệt hết`
+              : t`Không có việc nào`,
+        description:
+          tab === 'REQUESTS'
+            ? t`Nhân viên xin chuyển bò, cách ly hay vật tư từ app sẽ hiện ở đây.`
+            : tab === 'SUBMITTED'
+              ? t`Khi nhân viên nộp kết quả, việc hiện ở đây và trên chuông.`
+              : t`Danh sách trống với bộ lọc hiện tại.`,
+      }}
       listLabel={tab === 'REQUESTS' ? t`Yêu cầu từ hiện trường` : t`Hàng chờ duyệt`}
       list={
         tab === 'REQUESTS' ? (
@@ -362,7 +384,7 @@ export const ApprovalCenterPage: React.FC = () => {
                     <span className="hidden text-[14px] text-ink tabular-nums md:block">
                       {tab === 'RETURNED' && r.decidedAt
                         ? new Date(r.decidedAt).toTimeString().slice(0, 5)
-                        : whenOf(r.handedInAt, today)}
+                        : whenOf(doneOf(r), today)}
                     </span>
                     <span
                       className={`text-[14px] tabular-nums ${tab === 'SUBMITTED' ? wait.tone : 'text-ink'}`}

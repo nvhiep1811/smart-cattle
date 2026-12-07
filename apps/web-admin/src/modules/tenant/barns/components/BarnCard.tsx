@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
-import { useLingui, Trans } from '@lingui/react/macro';
+import { useLingui } from '@lingui/react/macro';
 import React from 'react';
-import { StatusGlyph } from '@/components/ui/StatusGlyph';
+import { MedicalStatusIcon, type MedicalStatus } from '@/components/ui/MedicalStatusIcon';
 import { CardStat } from '@/components/ui/CardStat';
 import { brandHeaderClass, panelClass } from '@/components/ui/classes';
 import { Check, Settings } from 'lucide-react';
@@ -89,33 +89,17 @@ const PickMark: React.FC<{ pick: NonNullable<BarnCardProps['pick']> }> = ({ pick
 export const BarnCard: React.FC<BarnCardProps> = ({ barn, herd, onSetup, pick }) => {
   const { t } = useLingui();
   const inactive = barn.status === 'INACTIVE';
-  const severe = barn.attention.filter((a) => a.severity === 'SEVERE').length;
+  const awaitingCount = barn.attention.filter((a) => a.awaiting).length;
+  const attentionCount = barn.attention.length;
   const slotted = barn.layout.layoutType !== 'GROUP';
-  // On the green head band every chip is a white glass tile (like the sidebar's tiles); its iOS status symbol carries
-  // the health tone, and a barn with a severe case gets the solid white badge so it stands out.
-  const chip = inactive
-    ? {
-        text: t`Ngừng dùng`,
-        className: 'bg-white/10 text-white/75 border-white/20',
-        glyph: 'off' as const,
-      }
-    : barn.attention.length > 0
-      ? severe > 0
-        ? {
-            text: t`${barn.attention.length} cần chú ý`,
-            className: 'bg-white text-[#be123c] border-white',
-            glyph: 'severe' as const,
-          }
-        : {
-            text: t`${barn.attention.length} cần chú ý`,
-            className: 'bg-white/15 text-white border-white/25',
-            glyph: 'moderate' as const,
-          }
-      : {
-          text: t`Không có ca bệnh`,
-          className: 'bg-white/15 text-white border-white/25',
-          glyph: 'ok' as const,
-        };
+  const medicalStatus: MedicalStatus =
+    awaitingCount > 0 ? 'urgent' : attentionCount > 0 ? 'sick' : 'healthy';
+  const medicalLabel =
+    awaitingCount > 0
+      ? t`${awaitingCount} ca chờ duyệt`
+      : attentionCount > 0
+        ? t`${attentionCount} con đang theo dõi`
+        : t`Chuồng khoẻ mạnh`;
 
   return (
     <article
@@ -135,12 +119,16 @@ export const BarnCard: React.FC<BarnCardProps> = ({ barn, herd, onSetup, pick })
           </Link>
         </h3>
         <span className="flex shrink-0 items-center gap-2.5">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border py-0.5 pl-[7px] pr-[9px] text-[11px] font-bold leading-4 ${chip.className}`}
-          >
-            <StatusGlyph tone={chip.glyph} size={14} />
-            {chip.text}
-          </span>
+          {inactive ? (
+            <span className="text-[11.5px] font-semibold text-white/70">{t`Ngừng dùng`}</span>
+          ) : (
+            <MedicalStatusIcon
+              surface="brand"
+              status={medicalStatus}
+              size={17}
+              label={medicalLabel}
+            />
+          )}
           {pick && <PickMark pick={pick} />}
           {/* Above the picking layer too, so setup stays one click away while barns are picked. */}
           {onSetup && (
@@ -180,36 +168,24 @@ export const BarnCard: React.FC<BarnCardProps> = ({ barn, herd, onSetup, pick })
           occupiedSlots={slotted ? barn.occupiedSlots : undefined}
           cows={herd?.cows}
         />
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
-          {herd?.lots.map((lot) => (
-            <span
-              key={lot.name}
-              style={{ '--cl': lot.color[0], '--cd': lot.color[1] } as React.CSSProperties}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-ink-muted"
-            >
+        {herd && herd.lots.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
+            {herd.lots.map((lot) => (
               <span
-                aria-hidden
-                className="h-2.5 w-2.5 shrink-0 rounded-[3px] bg-[var(--cl)] dark:bg-[var(--cd)]"
-              />
-              <strong className="font-[650] text-ink">{lot.name}</strong>
-              {lot.count} {t`con`}
-            </span>
-          ))}
-          <span className="ml-auto inline-flex items-center gap-2.5 text-[11.5px] text-ink-muted">
-            <span className="inline-flex items-center gap-1">
-              <Trans>
-                <span aria-hidden className="h-[7px] w-[7px] rounded-full bg-[#e11d48]" />
-                Nặng
-              </Trans>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Trans>
-                <span aria-hidden className="h-[7px] w-[7px] rounded-full bg-[#f59e0b]" />
-                Theo dõi
-              </Trans>
-            </span>
-          </span>
-        </div>
+                key={lot.name}
+                style={{ '--cl': lot.color[0], '--cd': lot.color[1] } as React.CSSProperties}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-ink-muted"
+              >
+                <span
+                  aria-hidden
+                  className="h-2.5 w-2.5 shrink-0 rounded-[3px] bg-[var(--cl)] dark:bg-[var(--cd)]"
+                />
+                <strong className="font-[650] text-ink">{lot.name}</strong>
+                {lot.count} {t`con`}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <dl className="m-0 grid grid-cols-4">
@@ -221,15 +197,7 @@ export const BarnCard: React.FC<BarnCardProps> = ({ barn, herd, onSetup, pick })
             ? `${barn.averageWeightKg.toLocaleString('vi-VN', { maximumFractionDigits: 0 })} kg`
             : '—'}
         </CardStat>
-        <CardStat label={t`Ca bệnh 14 ngày`}>
-          {barn.caseCount}
-          {barn.severeCaseCount > 0 && (
-            <span className="text-danger">
-              {' '}
-              · {barn.severeCaseCount} <Trans>nặng</Trans>
-            </span>
-          )}
-        </CardStat>
+        <CardStat label={t`Ca bệnh`}>{barn.caseCount}</CardStat>
         <CardStat label={t`Việc hôm nay`}>{barn.careDueToday}</CardStat>
       </dl>
       {pick && <PickLayer name={barn.name} pick={pick} />}

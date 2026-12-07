@@ -1131,6 +1131,10 @@
               "ACTIVE",
               "INACTIVE"
             ]
+          },
+          "confirmPriceJump": {
+            "type": "boolean",
+            "description": "Confirms a > 3x / < 1/3 reference price change on purpose; otherwise 409 PRICE_JUMP_UNCONFIRMED."
           }
         },
         "description": "Partial update; null or omission retains the value. Past treatment snapshots never change."

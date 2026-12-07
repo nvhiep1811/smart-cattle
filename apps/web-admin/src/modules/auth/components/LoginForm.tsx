@@ -4,8 +4,14 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../api/http';
 import { useAuth } from '../../../hooks/useAuth';
 import { NotOwnerError } from '../../../contexts/ownerOnly';
-import { Eye, EyeOff, Fingerprint, LogIn } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, Fingerprint, LogIn } from 'lucide-react';
 import { passkeyCancelled, passkeysSupported } from '../../../api/passkeyApi';
+
+interface LoginLocationState {
+  from?: { pathname?: string; search?: string };
+  notice?: 'password_changed';
+  prefillIdentifier?: string;
+}
 
 interface LoginFormProps {
   onSwitchToRegister: () => void;
@@ -13,7 +19,10 @@ interface LoginFormProps {
 }
 
 export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark = false }) => {
-  const [email, setEmail] = useState('');
+  const location = useLocation();
+  const routeState = (location.state as LoginLocationState | null) ?? null;
+  const passwordChangedNotice = routeState?.notice === 'password_changed';
+  const [email, setEmail] = useState(() => routeState?.prefillIdentifier ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
@@ -22,9 +31,16 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
   const { login, loginPasskey } = useAuth();
   const { t } = useLingui();
   const navigate = useNavigate();
-  const location = useLocation();
+  const rawFrom = routeState?.from;
+  const candidateFrom = rawFrom?.pathname
+    ? `${rawFrom.pathname}${rawFrom.search ?? ''}`
+    : '/app';
   const from =
-    (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? '/app';
+    candidateFrom.startsWith('/') &&
+    !candidateFrom.startsWith('//') &&
+    !candidateFrom.startsWith('/login')
+      ? candidateFrom
+      : '/app';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,6 +106,19 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
       </div>
 
       {/* Form Đăng Nhập Chuẩn */}
+      {passwordChangedNotice && (
+        <div
+          role="status"
+          className={`mb-4 flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs sm:text-sm font-medium leading-relaxed ${
+            isDark
+              ? 'border-emerald-500/30 bg-emerald-500/12 text-emerald-200'
+              : 'border-emerald-600/20 bg-emerald-50 text-emerald-900'
+          }`}
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#00875a]" aria-hidden />
+          <span>{t`Đổi mật khẩu thành công. Đăng nhập lại bằng mật khẩu mới để tiếp tục.`}</span>
+        </div>
+      )}
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Email Input */}
         <div>
@@ -124,6 +153,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
             <input
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
+              autoFocus={passwordChangedNotice && Boolean(email)}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

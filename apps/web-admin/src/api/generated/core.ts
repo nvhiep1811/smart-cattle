@@ -24,10 +24,13 @@ export interface paths {
      *     signing in again. Missing, foreign, expired and no-longer-authorized events
      *     all return 404 without routing metadata. New events after farm signout still
      *     require a login generation strictly newer than that farm's cutoff.
-     *     Returns only an allowlisted destination kind, event, farm and resource IDs;
+     *     Returns only an allowlisted destination kind, event, farm, resource IDs and
+     *     optional companion IN_APP notification ID (null when only PUSH was sent);
      *     never a caller-controlled URL, private description or bearer link. The FE
      *     selects the farm and loads the actual resource through its independently
-     *     authorized API. A resolved hint is not a read receipt or future access grant.
+     *     authorized API. A resolved hint is not a read receipt or future access grant;
+     *     when inboxNotificationId is present, clients may mark it read via
+     *     PATCH /notifications/{id}/read after opening the destination.
      *     This read operation does not enable PUSH and is independent of registry's flag.
      */
     get: operations['resolveNotificationEventDestination'];
@@ -1707,6 +1710,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/sync/session-events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Subscribe to real-time farm session revocation events (SSE)
+     * @description Owner/worker only (platform administrators rejected with 403). Streams SSE comments for heartbeats (`: connected`, `: ping`) and emits `event: session_revoked` when the active farm session is revoked, then closes the stream. Connections rotate cleanly after 5 minutes. Limit 30 requests/minute per client IP.
+     */
+    get: operations['subscribeSyncSessionEvents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/farms/{farmId}/subscription/orders': {
     parameters: {
       query?: never;
@@ -2721,6 +2744,26 @@ export interface paths {
      * @description Needs an email (400 otherwise; use an activation code). Replaces a pending code too. Previous invitation token becomes invalid; the new single-use link expires after 24 hours. Resending an unexpired reserved invitation is capacity-neutral; after expiry a new reservation requires an available worker seat in ENFORCE (409 SUBSCRIPTION_LIMIT_EXCEEDED; unresolved policy is 503 SUBSCRIPTION_POLICY_UNAVAILABLE). Expired reservations release capacity without waiting for cleanup.
      */
     post: operations['resendFarmWorkerInvitation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/workers/{membershipId}/sync-history': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Recent field-device sync activity and bound devices of a worker (FARM_OWNER only)
+     * @description Returns the worker's latest device sync timestamp, bound devices, and up to 50 recent sync activity events within the 30-day retention window. Limit 60 requests per minute per client IP.
+     */
+    get: operations['getFarmWorkerSyncHistory'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -4401,6 +4444,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/production-batches/{batchId}/feed-logs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Owner-only list of feed logs for a production batch
+     * @description Available to the selected farm owner only. Returns the daily feed logs of the batch fed in [from, to) (sorted newest-first by fedAt), ACTIVE only unless includeVoided=true, with feeder/approver provenance, work task link, evidence photo count, trough state, and whether each log falls inside the FCR period [fcrFrom, fcrTo) (which may end before `to`, so later feedings show as not yet counted). Also returns per-feed-type active totals over the FCR period and medianUnitPrice for outlier highlighting. Actor-scoped @RateLimit applies.
+     */
+    get: operations['getBatchFeedLogs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{batchId}/weigh-rounds': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Owner-only full-lot weigh round dates
+     * @description Available to the selected farm owner only. Returns business dates (newest-first) on which at least 80% of active batch members had a recorded weight (weighing or intake weight on entry day). Actor-scoped @RateLimit applies.
+     */
+    get: operations['getBatchWeighRounds'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{batchId}/fcr-closes': {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner closes a lot's FCR period, keeping its numbers
+     * @description Farm owner only, idempotent by Idempotency-Key, actor-scoped @RateLimit. The period's FCR must be computable (no reason left), else 409. Stores FCR, feed kg, gain kg and feed cost as they stand; closing the same window again supersedes the earlier close. Closing never blocks later writes: GET …/fattening lists them as lateChanges.
+     */
+    post: operations['closeBatchFcrPeriod'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/stock-items/activate': {
     parameters: {
       query?: never;
@@ -5246,6 +5353,31 @@ export interface paths {
      * @description Farm owner only; existing actual history is preserved.
      */
     patch: operations['updateFeedType'];
+    trace?: never;
+  };
+  '/feed-types/{id}/reprice-logs': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Correct the price of a feed type's logs
+     * @description Farm owner only. Every ACTIVE log of the feed type fed in [from, to) is voided and replaced by an audited log with the same task, feeder and quantity at the new price (stock unchanged); the lots' feed confirmations are invalidated. Actor-scoped @RateLimit applies.
+     */
+    post: operations['repriceFeedLogs'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/feeding-schedules': {
@@ -6921,7 +7053,7 @@ export interface components {
        * @constant
        */
       acceptedTerms: true;
-      /** @description Optional. Any country sends E.164 (+<country code><number>); a VN farm may also send its local mobile form (0xxxxxxxxx or 84xxxxxxxxx). Spaces, dots, dashes and brackets are ignored; stored as E.164. */
+      /** @description Optional. Any country sends E.164 (+<country code><number>, 7–15 digits); a VN farm may also send its local form (0xxxxxxxxx or 84xxxxxxxxx). A +84 number must be a Vietnamese mobile (3/5/7/8/9 + 8 digits) or landline (2 + 9 digits). Spaces, dots, dashes and brackets are ignored; stored as E.164 (common.phone.PhoneNumbers). */
       phone?: string | null;
       /**
        * @description Optional herd size band used for plan guidance, never as a limit.
@@ -7581,7 +7713,7 @@ export interface components {
       /** Format: int64 */
       occupancy: number;
       description: string | null;
-      /** @description Active cattle in the barn with a MODERATE or SEVERE record in the window, worst first, then by code. */
+      /** @description Active cattle in the barn with a MODERATE/SEVERE record or pending illness readings in the window, worst first, then by code. */
       attention: {
         /** Format: uuid */
         cattleId: string;
@@ -7590,6 +7722,8 @@ export interface components {
         severity: 'MODERATE' | 'SEVERE';
         /** @description Null in group housing. */
         slotNo: number | null;
+        /** @description True while the cow's open case or pending illness readings still await owner decision. */
+        awaiting: boolean;
       }[];
       /**
        * Format: int64
@@ -7932,6 +8066,11 @@ export interface components {
         | 'STOCK_ITEM';
       /** Format: uuid */
       resourceId: string;
+      /**
+       * Format: uuid
+       * @description Companion IN_APP inbox row ID for read receipts via PATCH /notifications/{id}/read; null when no inbox row exists.
+       */
+      inboxNotificationId?: string | null;
     };
     Error: {
       code: string;
@@ -8976,6 +9115,15 @@ export interface components {
        * @default false
        */
       includeActionSuggestion: boolean | null;
+      /** @description Optional active-screen resource UUIDs (cattleId, barnId, taskId). Server-verified for multi-tenant BOLA and worker assignment before any AI call is admitted. */
+      screenContext?: {
+        /** Format: uuid */
+        cattleId?: string | null;
+        /** Format: uuid */
+        barnId?: string | null;
+        /** Format: uuid */
+        taskId?: string | null;
+      } | null;
     };
     MessageEnvelope: components['schemas']['schemas-Envelope'] & {
       data?: components['schemas']['Message'];
@@ -9497,6 +9645,17 @@ export interface components {
        * @description Set once PayOS confirmed the link ended unpaid (cancelled, expired or failed); the order no longer blocks a new one.
        */
       checkoutResolvedAt?: string | null;
+      /**
+       * Format: date-time
+       * @description Set once verified payment settlement has been applied to the farm subscription and entitlements.
+       */
+      settlementAppliedAt?: string | null;
+      /**
+       * @description Current verified payment settlement state recorded in the local ledger (populated from webhook or reconciliation).
+       * @enum {string|null}
+       */
+      settlementStatus?:
+        'VERIFIED_PENDING_APPLY' | 'RETRYABLE' | 'APPLIED' | 'REQUIRES_RECONCILIATION' | null;
       /** @enum {string} */
       operation: 'PURCHASE' | 'RENEW' | 'CHANGE' | 'UPGRADE';
       offer: {
@@ -9704,6 +9863,11 @@ export interface components {
       /** @enum {string|null} */
       providerStatus?:
         'PENDING' | 'PROCESSING' | 'UNDERPAID' | 'PAID' | 'CANCELLED' | 'EXPIRED' | 'FAILED' | null;
+      /** @enum {string|null} */
+      settlementStatus?:
+        'VERIFIED_PENDING_APPLY' | 'RETRYABLE' | 'APPLIED' | 'REQUIRES_RECONCILIATION' | null;
+      /** Format: date-time */
+      settlementAppliedAt?: string | null;
     };
     'openapi-paid-upgrade-resolution-v1_components-schemas-Envelope': {
       /** @constant */
@@ -9905,6 +10069,8 @@ export interface components {
       policy: components['schemas']['NullablePolicy'];
       /** @description Computed eligibility for a new paid offer */
       purchasable: boolean;
+      /** @description True when any farm subscription or order references this plan; draft PUT edits are blocked while rename */
+      hasSubscriptionHistory: boolean;
       plan: {
         /** Format: uuid */
         id: string;
@@ -10167,6 +10333,18 @@ export interface components {
       /** Format: date-time */
       expiresAt: string | null;
       autoRenew: boolean;
+      /** @description Contracted VND price paid for the active term (fallback to current catalog price on legacy rows). */
+      contractedPriceVnd: number | null;
+      /**
+       * Format: int32
+       * @description Contracted billing period in months for the active term.
+       */
+      contractedBillingPeriodMonths: number | null;
+      /**
+       * Format: date-time
+       * @description Earliest instant when RENEW is allowed for this active paid term; null for open-ended/free plans.
+       */
+      renewalOpensAt: string | null;
     };
     'components-schemas-Error': {
       /** @constant */
@@ -10385,10 +10563,13 @@ export interface components {
     };
     WorkerProfileInput: {
       displayName?: string;
-      /** @description Spaces, dots and dashes are ignored; 9-15 digits, optional + */
+      /** @description Vietnamese mobile 0[35789] + 8 digits, also typed as +84 / 84 / with spaces, dots, dashes or brackets; stored and returned as 0xxxxxxxxx and used as the login when no username is given (common.phone.PhoneNumbers). Otherwise 400 "Invalid phone number". */
       phone?: string;
       gender?: components['schemas']['Gender'];
-      /** Format: date */
+      /**
+       * Format: date
+       * @description At least 15 years before startDate (else today) and not before 1900-01-01 (Bộ luật Lao động 2019), else 400.
+       */
       birthDate?: string;
       employmentType?: components['schemas']['EmploymentType'];
       /** Format: date */
@@ -10398,6 +10579,7 @@ export interface components {
       barnIds?: string[];
       emergencyName?: string;
       emergencyRelation?: string;
+      /** @description Vietnamese mobile or landline (02x + 8 digits), typed as for phone; stored as 0xxxxxxxxx / 02xxxxxxxxx. Required together with emergencyName (each without the other is 400). */
       emergencyPhone?: string;
     };
     /** @description Any profile key turns the request into a full profile replace (see the operation). */
@@ -10406,10 +10588,14 @@ export interface components {
       farmDisplayName: string | null;
       /** Format: int64 */
       expectedVersion: number;
+      /** @description Vietnamese mobile 0[35789] + 8 digits, also typed as +84 / 84 / with spaces, dots, dashes or brackets; stored and returned as 0xxxxxxxxx and used as the login when no username is given (common.phone.PhoneNumbers). Otherwise 400 "Invalid phone number". */
       phone?: string | null;
       /** @enum {string|null} */
       gender?: 'MALE' | 'FEMALE' | 'OTHER' | null;
-      /** Format: date */
+      /**
+       * Format: date
+       * @description At least 15 years before startDate (else today) and not before 1900-01-01 (Bộ luật Lao động 2019), else 400.
+       */
       birthDate?: string | null;
       /** @enum {string|null} */
       employmentType?: 'PERMANENT' | 'SEASONAL' | 'PROBATION' | null;
@@ -10420,7 +10606,41 @@ export interface components {
       barnIds?: string[] | null;
       emergencyName?: string | null;
       emergencyRelation?: string | null;
+      /** @description Vietnamese mobile or landline (02x + 8 digits), typed as for phone; stored as 0xxxxxxxxx / 02xxxxxxxxx. Required together with emergencyName (each without the other is 400). */
       emergencyPhone?: string | null;
+    };
+    WorkerDevice: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      platform: 'ANDROID' | 'IOS';
+      appVersion: string;
+      /** @enum {string} */
+      status: 'ACTIVE' | 'REVOKED';
+      /** Format: date-time */
+      lastSyncAt?: string | null;
+    };
+    /** @enum {string} */
+    WorkerSyncEventKind:
+      'INITIAL_SYNC' | 'APP_OPEN' | 'ONLINE_RECOVERY' | 'OUTBOX_FLUSH' | 'MANUAL_REFRESH';
+    WorkerSyncEvent: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      deviceId: string;
+      eventKind: components['schemas']['WorkerSyncEventKind'];
+      /** @enum {string} */
+      platform: 'ANDROID' | 'IOS';
+      appVersion: string;
+      itemsSent: number;
+      /** Format: date-time */
+      occurredAt: string;
+    };
+    WorkerSyncHistory: {
+      /** Format: date-time */
+      lastSyncAt?: string | null;
+      devices: components['schemas']['WorkerDevice'][];
+      events: components['schemas']['WorkerSyncEvent'][];
     };
     'openapi-sale-plans-v1_components-schemas-Envelope': {
       success: boolean;
@@ -10769,6 +10989,11 @@ export interface components {
       version: number;
       /** Format: date-time */
       createdAt: string;
+      /**
+       * Format: date-time
+       * @description Last authenticated request recorded for the account (web or app); null before any.
+       */
+      lastSeenAt?: string | null;
     };
     PlatformFarmEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['PlatformFarm'];
@@ -11796,6 +12021,7 @@ export interface components {
         | 'NON_POSITIVE_GAIN'
         | 'INCOMPATIBLE_FEED_UNIT'
         | 'INCOMPLETE_SCHEDULE_OCCURRENCES'
+        | 'FEED_TASKS_OPEN'
       )[];
       boundaries: components['schemas']['WeightBoundary'][];
     };
@@ -12086,11 +12312,26 @@ export interface components {
       /** Format: date-time */
       blockedAt?: string | null;
       /**
-       * @description The owner excused the work's lateness (POST /work-tasks/{id}/late-excuse).
+       * @description The work's lateness was excused: by the owner (POST /work-tasks/{id}/late-excuse), a buyer who did not come (BUYER_LATE), or work done in time whose hand-in reached the server later (OFFLINE_ON_TIME).
        * @enum {string|null}
        */
-      lateExcuseReason?: 'WEATHER' | 'CALVING' | 'EMERGENCY' | 'EARLIER_WORK' | 'OTHER' | null;
+      lateExcuseReason?:
+        | 'WEATHER'
+        | 'CALVING'
+        | 'EMERGENCY'
+        | 'EARLIER_WORK'
+        | 'OTHER'
+        | 'BUYER_LATE'
+        | 'OFFLINE_ON_TIME'
+        | null;
       lateExcuseNote?: string | null;
+      /** @description Local business date-time the work was done (see hand-in) */
+      doneAt?: string | null;
+      /**
+       * @description DEVICE: the phone time, corrected; SERVER: the server's time
+       * @enum {string|null}
+       */
+      doneAtSource?: 'DEVICE' | 'SERVER' | null;
     };
     Spec: {
       /** Format: uuid */
@@ -12316,6 +12557,19 @@ export interface components {
       /** @enum {string} */
       allocationPolicy: 'NO_AUTOMATIC_ALLOCATION';
     };
+    /** @description A feed task of the lot in the FCR period that is not done yet (FEED_TASKS_OPEN). */
+    OpenFeedTask: {
+      /** Format: uuid */
+      workTaskId: string;
+      /** @description Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss. */
+      scheduledAt: string;
+      assigneeName?: string | null;
+      /**
+       * @description LATE once its due time (else its start) has passed by business time; MISSING_LOG accepted with bags poured but no active feed log.
+       * @enum {string}
+       */
+      state: 'OPEN' | 'LATE' | 'SUBMITTED' | 'RETURNED' | 'MISSING_LOG';
+    };
     /** @description What the FCR was computed over. A weighing counts for its business day (the round's day, not 00:00). Animals may join (intake weight or a weighing on the day they joined) or leave inside the period (sale weight; last weighing before death or cull, else no gain; a weighing on the day moved out); their feed stays in the ratio. */
     FatteningFcrBasis: {
       /** Format: int64 */
@@ -12336,6 +12590,40 @@ export interface components {
         /** @enum {string} */
         side: 'FROM' | 'TO';
       }[];
+      openFeedTasks?: components['schemas']['OpenFeedTask'][];
+    };
+    FcrClose: {
+      /** Format: uuid */
+      id: string;
+      /** @description Local business datetime without offset. */
+      from: string;
+      /** @description Local business datetime without offset (exclusive). */
+      to: string;
+      fcr: number;
+      totalFeedKg: number;
+      totalGainKg: number;
+      feedCost: number;
+      note?: string | null;
+      /** Format: date-time */
+      closedAt: string;
+      closedByName?: string | null;
+    };
+    FcrLateChange: {
+      /** @enum {string} */
+      kind: 'ADDED' | 'REPRICED' | 'VOIDED';
+      /** Format: uuid */
+      feedLogId: string;
+      /** @description Local business datetime of the feeding. */
+      fedAt: string;
+      quantityKg?: number | null;
+      costAmount?: number | null;
+      /**
+       * Format: date-time
+       * @description When it was booked or cancelled.
+       */
+      at: string;
+      byName?: string | null;
+      reason?: string | null;
     };
     FatteningSummary: {
       /** Format: uuid */
@@ -12354,6 +12642,136 @@ export interface components {
       health: components['schemas']['FatteningHealthSection'];
       financial: components['schemas']['FatteningFinancialSection'];
       fcrBasis: components['schemas']['FatteningFcrBasis'];
+      /** @description The owner's active close of exactly this period (POST …/fcr-closes); null when not closed. */
+      closed?: components['schemas']['FcrClose'] | null;
+      /** @description Feed logs of the period booked (ADDED, REPRICED) or cancelled (VOIDED) after the close, oldest first (at most 50). */
+      lateChanges?: components['schemas']['FcrLateChange'][];
+    };
+    /** @description The FCR period's active task feedings against their meals: on time within onTimeMinutes either way; sentLater counts hand-ins received more than sentLaterMinutes after the feeding (no signal). */
+    LotFeedPunctuality: {
+      onTimeMinutes: number;
+      sentLaterMinutes: number;
+      meals: number;
+      onTime: number;
+      late: number;
+      early: number;
+      sentLater: number;
+    };
+    LotFeedLogItem: {
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      fedAt: string;
+      /**
+       * Format: date-time
+       * @description The work task's scheduled time (task logs).
+       */
+      scheduledAt?: string | null;
+      /** @enum {string} */
+      meal?: 'MORNING' | 'AFTERNOON' | 'OTHER';
+      /** Format: uuid */
+      feedTypeId: string;
+      feedTypeName: string;
+      quantity: number;
+      unit: string;
+      quantityKg?: number | null;
+      /** @description Unit price the log was booked at (frozen). */
+      unitPrice: number;
+      costAmount: number;
+      /** Format: uuid */
+      workTaskId?: string | null;
+      /** @description The worker who fed (task logs) or the author (manual logs). */
+      fedByName?: string | null;
+      /** @description The owner who accepted the task */
+      approvedByName?: string | null;
+      /** @description The task was accepted automatically (AUTO_ACCEPT review event). */
+      autoApproved: boolean;
+      /** @enum {string|null} */
+      trough?: 'EMPTY' | 'LEFT' | null;
+      photoCount: number;
+      /** @enum {string} */
+      source: 'TASK' | 'MANUAL';
+      /** @enum {string} */
+      status: 'ACTIVE' | 'VOIDED';
+      voidReason?: string | null;
+      /**
+       * Format: uuid
+       * @description The log this one replaced (price correction).
+       */
+      predecessorId?: string | null;
+      replacementReason?: string | null;
+      /** @description fcrFrom <= fedAt < fcrTo. */
+      inFcrWindow: boolean;
+      /**
+       * Format: date-time
+       * @description The meal it was for: the plan item slot on its day, else the task start (task logs).
+       */
+      mealAt?: string | null;
+      /** @description Minutes fed after (+) or before (-) mealAt. */
+      lateMinutes?: number | null;
+      /**
+       * Format: date-time
+       * @description When the server received the hand-in; later than fedAt when it waited for signal.
+       */
+      receivedAt?: string | null;
+    };
+    /** @description ACTIVE logs of one feed type inside the FCR period. */
+    LotFeedTypeTotal: {
+      /** Format: uuid */
+      feedTypeId: string;
+      feedTypeName: string;
+      unit: string;
+      /** Format: int64 */
+      logCount: number;
+      totalQuantity: number;
+      /** @description Null when no log has a known kg conversion. */
+      totalQuantityKg?: number | null;
+      totalCost: number;
+      /** @description Median unit price of the listed ACTIVE logs */
+      medianUnitPrice?: number | null;
+    };
+    LotFeedLogsResponse: {
+      /** Format: uuid */
+      batchId: string;
+      /**
+       * Format: date-time
+       * @description Resolved start of the listed rows.
+       */
+      from: string;
+      /**
+       * Format: date-time
+       * @description Resolved exclusive end of the listed rows.
+       */
+      to: string;
+      /**
+       * Format: date-time
+       * @description Resolved FCR period start.
+       */
+      fcrFrom: string;
+      /**
+       * Format: date-time
+       * @description Resolved exclusive FCR period end.
+       */
+      fcrTo: string;
+      punctuality?: components['schemas']['LotFeedPunctuality'];
+      items: components['schemas']['LotFeedLogItem'][];
+      totals: components['schemas']['LotFeedTypeTotal'][];
+    };
+    /** @description A day on which at least 80% of the lot's animals present that day were weighed. */
+    WeighRound: {
+      /** Format: date */
+      date: string;
+      weighedCount: number;
+      presentCount: number;
+      /** @description The lot's intake day (its first weigh-in). */
+      intakeDay: boolean;
+    };
+    FcrCloseRequest: {
+      /** @description Local business datetime (inclusive). */
+      from: string;
+      /** @description Local business datetime (exclusive) */
+      to: string;
+      note?: string | null;
     };
     /** @enum {string} */
     StockItemKind: 'FEED' | 'MEDICATION';
@@ -12507,6 +12925,8 @@ export interface components {
       referencePrice?: number;
       /** @enum {string} */
       status?: 'ACTIVE' | 'INACTIVE';
+      /** @description Confirms a > 3x / < 1/3 reference price change on purpose; otherwise 409 PRICE_JUMP_UNCONFIRMED. */
+      confirmPriceJump?: boolean;
     };
     HealthRecord: {
       /** @enum {string} */
@@ -12960,7 +13380,7 @@ export interface components {
     FeedTypeEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['FeedType'];
     };
-    /** @description Changing a referenced unit returns 409. An unused type requires explicit new referencePrice when its unit changes; omitted conversion becomes unknown. kg requires conversion 1. Historical log snapshots are immutable. */
+    /** @description Changing a referenced unit returns 409. An unused type requires explicit new referencePrice when its unit changes; omitted conversion becomes unknown. kg requires conversion 1. Historical log snapshots are immutable. Within the same unit, a referencePrice more than 3x or less than 1/3 of the previous one returns 409 PRICE_JUMP_UNCONFIRMED (a likely typo) unless confirmPriceJump is true. */
     FeedTypePatch: {
       name?: string;
       unit?: string;
@@ -12968,6 +13388,38 @@ export interface components {
       referencePrice?: number;
       /** @enum {string} */
       status?: 'ACTIVE' | 'INACTIVE';
+      /** @description Confirms a > 3x / < 1/3 reference price change on purpose. */
+      confirmPriceJump?: boolean;
+    };
+    RepriceLogsRequest: {
+      /** Format: date-time */
+      from: string;
+      /**
+       * Format: date-time
+       * @description Exclusive; at most 366 days after from.
+       */
+      to: string;
+      unitPrice: number;
+      /** @description Why the price is corrected (at least 5 characters after trimming). */
+      reason: string;
+      /** @description Only this lot's logs. */
+      productionBatchId?: string | null;
+      /**
+       * @description Also make unitPrice the feed type's reference price so later feedings are booked at it (default true).
+       * @default true
+       */
+      updateReferencePrice: boolean | null;
+    };
+    RepriceLogsResponse: {
+      replacedCount: number;
+      oldTotalCost: number;
+      newTotalCost: number;
+    };
+    RepriceLogsEnvelope: {
+      success: boolean;
+      code: string;
+      message: string;
+      data: components['schemas']['RepriceLogsResponse'];
     };
     FeedSchedule: {
       /** Format: uuid */
@@ -13849,7 +14301,7 @@ export interface components {
         };
       };
     };
-    /** @description Escaped HTML; Cache-Control no-store, Referrer-Policy no-referrer, framing denied; no credentials in links */
+    /** @description Escaped HTML; Cache-Control no-store, Referrer-Policy same-origin, framing denied; no credentials in links */
     Html: {
       headers: {
         [name: string]: unknown;
@@ -13858,7 +14310,7 @@ export interface components {
         'text/html': string;
       };
     };
-    /** @description Native HTML/form denial, no business execution; no-store and no-referrer */
+    /** @description Native HTML/form denial, no business execution; no-store and same-origin referrer policy */
     HtmlError: {
       headers: {
         [name: string]: unknown;
@@ -17612,6 +18064,14 @@ export interface operations {
           deviceId: string;
           /** @description Opaque server-issued cursor. Never parse or manufacture it. */
           cursor: string;
+          /**
+           * @description Optional activity context explaining why the device synchronized. Defaults to APP_OPEN when omitted.
+           * @enum {string}
+           */
+          trigger?:
+            'INITIAL_SYNC' | 'APP_OPEN' | 'ONLINE_RECOVERY' | 'OUTBOX_FLUSH' | 'MANUAL_REFRESH';
+          /** @description Optional count of queued field records uploaded right before this acknowledgement. */
+          itemsSent?: number;
         };
       };
     };
@@ -17887,6 +18347,49 @@ export interface operations {
       };
     };
   };
+  subscribeSyncSessionEvents: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Active text/event-stream connection */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'text/event-stream': string;
+        };
+      };
+      /** @description Missing or invalid authentication */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Forbidden, inactive membership, or FARM_REAUTHENTICATION_REQUIRED */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Rate limit exceeded */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   listSubscriptionOrders: {
     parameters: {
       query?: {
@@ -17997,7 +18500,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Stale or unavailable offer, operation mismatch, conflicting key, unresolved order or purchased change awaiting activation */
+      /** @description Conflict: SUBSCRIPTION_ORDER_ALREADY_OPEN (unresolved order), SERVICE_PLAN_VERSION_MISMATCH (stale plan version), SERVICE_PLAN_NOT_PURCHASABLE (disabled/unconfigured offer), SUBSCRIPTION_STATE_CHANGED (operation/subscription mismatch or scheduled change), or CONFLICT (idempotency key payload mismatch) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -20250,6 +20753,40 @@ export interface operations {
       503: components['responses']['ExternalUnavailable'];
     };
   };
+  getFarmWorkerSyncHistory: {
+    parameters: {
+      query?: {
+        limit?: number;
+      };
+      header: {
+        /** @description Must equal path farmId; does not grant membership. */
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Worker sync history */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['WorkerSyncHistory'];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
   acceptFarmWorkerInvitation: {
     parameters: {
       query?: never;
@@ -20707,8 +21244,11 @@ export interface operations {
   listPlatformAccounts: {
     parameters: {
       query?: {
+        /** @description Contained in username, email or display name; Vietnamese marks and case ignored. */
         query?: string;
         enabled?: boolean;
+        /** @description Only accounts never active or not active in this many days. */
+        idleDays?: number;
         page?: number;
         size?: number;
       };
@@ -23711,6 +24251,170 @@ export interface operations {
       };
     };
   };
+  getBatchFeedLogs: {
+    parameters: {
+      query?: {
+        /** @description Inclusive start of the listed rows (yyyy-MM-ddTHH:mm:ss); defaults to the lot start. */
+        from?: string;
+        /** @description Exclusive end of the listed rows (yyyy-MM-ddTHH:mm:ss); defaults to now. At most 366 days after from. */
+        to?: string;
+        /** @description Inclusive FCR period start used to flag inFcrWindow; defaults to from. */
+        fcrFrom?: string;
+        /** @description Exclusive FCR period end used to flag inFcrWindow; defaults to to. Must be after fcrFrom. */
+        fcrTo?: string;
+        /** @description Also list VOIDED logs (predecessors of repriced or cancelled logs), for audit. */
+        includeVoided?: boolean;
+      };
+      header: {
+        'X-Farm-Id': string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Lot feed log history and per-feed-type active totals. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: true;
+            code: string;
+            message: string;
+            data: components['schemas']['LotFeedLogsResponse'];
+          };
+        };
+      };
+      /** @description 400 invalid window or header; 401 unauthenticated; 403 owner access denied; 404 batch missing or outside farm. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: false;
+            code: string;
+            message: string;
+            data: null;
+          };
+        };
+      };
+    };
+  };
+  getBatchWeighRounds: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Full-lot weigh rounds sorted newest-first. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: true;
+            code: string;
+            message: string;
+            data: components['schemas']['WeighRound'][];
+          };
+        };
+      };
+      /** @description 400 invalid header; 401 unauthenticated; 403 owner access denied; 404 batch missing or outside farm. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: false;
+            code: string;
+            message: string;
+            data: null;
+          };
+        };
+      };
+    };
+  };
+  closeBatchFcrPeriod: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': string;
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FcrCloseRequest'];
+      };
+    };
+    responses: {
+      /** @description The close. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: true;
+            code: string;
+            message: string;
+            data: components['schemas']['FcrClose'];
+          };
+        };
+      };
+      /** @description Invalid period */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Lot not found in this farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The period's FCR cannot be computed yet */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   activateStockItem: {
     parameters: {
       query?: never;
@@ -25299,6 +26003,41 @@ export interface operations {
       409: components['responses']['Conflict'];
     };
   };
+  repriceFeedLogs: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RepriceLogsRequest'];
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RepriceLogsEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
   listFeedSchedules: {
     parameters: {
       query?: {
@@ -26127,7 +26866,7 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
-      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
+      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), PLAN_TASK_DAY_FIXED (work of a lot or treatment plan moved off its plan day: only its time within that day moves), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
       409: {
         headers: {
           [name: string]: unknown;

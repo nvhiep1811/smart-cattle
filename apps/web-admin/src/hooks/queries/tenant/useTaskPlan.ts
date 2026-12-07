@@ -91,6 +91,7 @@ export const useAssignPlanItem = (date: string) => {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: taskPlanKeys.day(farmId, date) }),
         queryClient.invalidateQueries({ queryKey: taskPlanKeys.work(farmId, date) }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'barns', farmId] }),
       ]),
   });
 };
@@ -117,6 +118,7 @@ export const useAssignCatchUps = (date: string) => {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: taskPlanKeys.catchUp(farmId, date) }),
         queryClient.invalidateQueries({ queryKey: taskPlanKeys.work(farmId, date) }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'barns', farmId] }),
       ]),
   });
 };
@@ -160,6 +162,7 @@ export const useCreateDayTask = () => {
         queryClient.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] }),
         queryClient.invalidateQueries({ queryKey: ['tenant', 'plan-day', farmId] }),
         queryClient.invalidateQueries({ queryKey: ['tenant', 'workers', farmId] }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'barns', farmId] }),
       ]),
   });
 };
@@ -212,6 +215,7 @@ export const useWorkTaskActions = () => {
       queryClient.invalidateQueries({ queryKey: ['tenant', 'plan-day', farmId] }),
       queryClient.invalidateQueries({ queryKey: ['tenant', 'health-cases', farmId] }),
       queryClient.invalidateQueries({ queryKey: ['tenant', 'workers', farmId] }),
+      queryClient.invalidateQueries({ queryKey: ['tenant', 'barns', farmId] }),
     ]);
   const change = useMutation({
     mutationFn: ({ id, body }: { id: string; body: WorkTaskPatch }) =>
@@ -241,6 +245,7 @@ export const useHandOutPlans = (date: string, enabled: boolean) => {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ['tenant', 'plan-day', farmId] }),
           queryClient.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] }),
+          queryClient.invalidateQueries({ queryKey: ['tenant', 'barns', farmId] }),
         ]);
       return done;
     },
@@ -316,6 +321,7 @@ export const useGiveIntake = () => {
         queryClient.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] }),
         queryClient.invalidateQueries({ queryKey: ['tenant', 'workers', farmId] }),
         queryClient.invalidateQueries({ queryKey: ['tenant', 'ear-tags', farmId] }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'barns', farmId] }),
       ]),
   });
 };

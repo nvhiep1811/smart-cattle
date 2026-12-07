@@ -8,6 +8,8 @@ import { Avatar } from '@/components/ui/Avatar';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { QueryState } from '@/components/ui/QueryState';
 import { SideSheet } from '@/components/ui/SideSheet';
+import { panelClass } from '@/components/ui/classes';
+import { PlatformCanvas } from '@/layouts/platform/PlatformCanvas';
 import { useFarm, useFarmOptions, useFarmsById } from '@/hooks/queries/admin/useFarms';
 import {
   useConversation,
@@ -129,9 +131,9 @@ export const MessagesPage: React.FC = () => {
   const farms = useFarmsById(inbox.conversations.map((c) => c.farmId));
 
   return (
-    <div className="h-full flex min-h-0">
+    <PlatformCanvas label={t`Tin nhắn`} className="flex-row!">
       <aside
-        className={`${conversationId ? 'hidden lg:flex' : 'flex'} w-full lg:w-[320px] xl:w-[340px] shrink-0 flex-col border-r border-line bg-surface`}
+        className={`${conversationId ? 'hidden lg:flex' : 'flex'} ${panelClass} w-full shrink-0 flex-col bg-surface lg:w-[320px] xl:w-[340px]`}
       >
         <ConversationList
           farmOptions={farmOptions.data ?? []}
@@ -154,9 +156,13 @@ export const MessagesPage: React.FC = () => {
       </aside>
 
       {conversationId ? (
-        <ConversationPane key={conversationId} id={conversationId} />
+        <div className={`${panelClass} flex min-h-0 min-w-0 flex-1 bg-surface`}>
+          <ConversationPane key={conversationId} id={conversationId} />
+        </div>
       ) : (
-        <div className="hidden lg:flex flex-1 items-center justify-center p-8 bg-ground">
+        <div
+          className={`${panelClass} hidden flex-1 items-center justify-center bg-surface p-8 lg:flex`}
+        >
           <EmptyState
             icon={<MessageSquare className="w-6 h-6" aria-hidden="true" />}
             title={t`Chọn một hội thoại`}
@@ -164,7 +170,7 @@ export const MessagesPage: React.FC = () => {
           />
         </div>
       )}
-    </div>
+    </PlatformCanvas>
   );
 };
 

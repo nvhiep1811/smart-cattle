@@ -175,8 +175,12 @@ const BarnsPage: React.FC = () => {
           description: t`Chủ trại thêm chuồng để bắt đầu xếp bò.`,
           // A new farm has no barns yet, so no toolbar either: its owner adds the first one here.
           action: owner ? (
-            <Button size="sm" onClick={() => setSetup('new')}>
-              <Plus className="h-4 w-4" aria-hidden />
+            <Button
+              variant="brand"
+              size="compact"
+              onClick={() => setSetup('new')}
+              icon={<Plus className="h-4 w-4" aria-hidden />}
+            >
               {t`Thêm chuồng`}
             </Button>
           ) : undefined,
@@ -196,7 +200,13 @@ const BarnsPage: React.FC = () => {
                 className={`${glassBackdropClass} pointer-events-none absolute inset-x-0 top-0 -z-10 h-[460px]`}
               />
               <div ref={kpis}>
-                <BarnKpis farm={overview.data.farm} />
+                <BarnKpis
+                  farm={overview.data.farm}
+                  awaitingCount={overview.data.barns.reduce(
+                    (n, b) => n + b.attention.filter((a) => a.awaiting).length,
+                    0,
+                  )}
+                />
               </div>
               <BarnToolbar
                 query={query}

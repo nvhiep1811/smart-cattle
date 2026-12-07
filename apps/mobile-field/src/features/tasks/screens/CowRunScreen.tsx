@@ -5,7 +5,6 @@ import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   Text,
@@ -14,8 +13,18 @@ import {
 } from 'react-native';
 import { ApiError } from '@/api/errors';
 import type { TaskTarget } from '@/api/acceptance.api';
-import { FooterBar, PickerSheet, Rows, RunHeader, Segmented, ValueRow } from '@/components/ui';
+import {
+  FooterBar,
+  KEYBOARD_DONE_ID,
+  KeyboardAwareView,
+  PickerSheet,
+  Rows,
+  RunHeader,
+  Segmented,
+  ValueRow,
+} from '@/components/ui';
 import { colors } from '@/theme/colors';
+import { formatClock } from '@/utils/formatClock';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { CowCardHead } from '../components/CowCardHead';
 import { useTaskRun } from '../hooks';
@@ -122,15 +131,12 @@ export function CowRunScreen({ id }: { id: string }) {
   const flagLabel = 'Bỏ qua';
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.ground }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <RunHeader
         caption={[
           (task?.title ?? 'Làm từng con').split(' · ')[0],
-          task?.scheduledAt.slice(11, 16),
+          formatClock(task?.scheduledAt),
           taskFacts(task?.description, task?.title, spec?.taskType).place,
         ]
           .filter(Boolean)
@@ -176,7 +182,7 @@ export function CowRunScreen({ id }: { id: string }) {
               value={text}
               onChangeText={setText}
               keyboardType="decimal-pad"
-              autoFocus
+              inputAccessoryViewID={Platform.OS === 'ios' ? KEYBOARD_DONE_ID : undefined}
               editable={started && open}
               maxLength={6}
               placeholder="—"
@@ -321,6 +327,6 @@ export function CowRunScreen({ id }: { id: string }) {
         onPick={(k) => void skip(k)}
         onClose={() => setSkipping(false)}
       />
-    </KeyboardAvoidingView>
+    </KeyboardAwareView>
   );
 }

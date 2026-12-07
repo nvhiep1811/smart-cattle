@@ -2,9 +2,9 @@ import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Eye, EyeOff, Lock } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
+  ActivityIndicator,
   Platform,
   Pressable,
   ScrollView,
@@ -14,17 +14,21 @@ import {
   View,
 } from 'react-native';
 import { ApiError } from '@/api/errors';
-import { BackButton, PrimaryButton } from '@/components/ui';
+import { BackButton, KeyboardAwareView, PrimaryButton } from '@/components/ui';
+import { useKeyboardOpen } from '@/hooks/useKeyboardOverlap';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import { errorFeedback } from '@/utils/motion';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import { acceptActivation } from '@/api/auth.api';
-import { Rule } from '../components/PasswordRule';
+import { PasswordStrengthMeter, Rule } from '../components/PasswordRule';
 import { useSession } from '../hooks/session';
-import { getPendingActivation, setPendingActivation } from '../utils/pendingActivation';
-
-const MIN = 8;
-const MAX = 72;
+import { evaluateNewPassword, PASSWORD_MIN_LENGTH } from '../utils/passwordRules';
+import {
+  getPendingActivation,
+  restorePendingActivation,
+  setPendingActivation,
+  type PendingActivation,
+} from '../utils/pendingActivation';
 
 /** "0987654321" → "0987 654 321"; anything else is shown as typed. */
 const formatPhone = (u: string) =>
@@ -44,10 +48,12 @@ function acceptError(err: unknown): string {
 export function SetPasswordScreen() {
   const router = useRouter();
   const d = useDesign();
-  const scrollRef = useKeyboardScroll();
+  const { scrollRef, onScroll } = useKeyboardScroll();
+  const keyboardOpen = useKeyboardOpen();
   const { u } = d;
   const { signIn } = useSession();
-  const pending = getPendingActivation();
+  const [pending, setPending] = useState<PendingActivation | null>(() => getPendingActivation());
+  const [restoring, setRestoring] = useState(() => !getPendingActivation());
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [shown, setShown] = useState(false);
@@ -55,15 +61,37 @@ export function SetPasswordScreen() {
   const [error, setError] = useState<string | null>(null);
   const confirmRef = useRef<TextInputInstance>(null);
 
-  const longEnough = password.length >= MIN && password.length <= MAX;
-  const matches = password.length > 0 && password === confirm;
+  useEffect(() => {
+    if (pending) return;
+    let alive = true;
+    void restorePendingActivation().then((restored) => {
+      if (!alive) return;
+      if (restored) setPending(restored);
+      setRestoring(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [pending]);
 
-  // Reached without a checked code (e.g. after a reload): start again from scanning.
+  const checks = evaluateNewPassword(password, confirm);
+  const overLimit = !checks.withinByteLimit;
+  const mismatch = confirm.length > 0 && !checks.matchesConfirm;
+
+  if (restoring) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.ground, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={colors.brand} />
+      </View>
+    );
+  }
+
+  // Reached without a checked code (or TTL expired): start again from scanning.
   if (!pending) return <Redirect href="/activate" />;
   const { code, farmName, displayName, username, employeeCode } = pending;
 
   const submit = async () => {
-    if (!longEnough || !matches || busy) return;
+    if (!checks.valid || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -85,26 +113,26 @@ export function SetPasswordScreen() {
     width: '100%' as const,
     fontFamily: Platform.select({ ios: 'System', android: 'sans-serif', default: undefined }),
     fontWeight: '400' as const,
-    fontSize: u(20),
+    fontSize: u(19),
     letterSpacing: 0,
     color: colors.ink,
-    paddingVertical: 0,
+    paddingVertical: u(4),
+    includeFontPadding: false,
+    textAlignVertical: 'center' as const,
   };
   const row = {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    height: Math.max(52, u(66)),
+    minHeight: Math.max(54, u(64)),
+    paddingVertical: u(6),
     paddingLeft: u(20),
     paddingRight: u(8),
   };
   const divider = { borderBottomWidth: 1, borderBottomColor: 'rgba(0,112,74,0.14)' };
-  const art = u(340);
+  const art = u(320);
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.ground }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <Image
         source={require('@/assets/images/onboarding/cow-sketch-soft.png')}
@@ -113,22 +141,25 @@ export function SetPasswordScreen() {
         style={{
           position: 'absolute',
           right: -u(96),
-          top: d.top(20),
+          top: d.safeTop + u(8),
           width: art,
           height: art,
-          opacity: 0.6,
+          opacity: keyboardOpen ? 0.25 : 0.6,
         }}
       />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{
           flexGrow: 1,
-          justifyContent: 'flex-end',
-          paddingHorizontal: u(28),
-          paddingTop: d.top(110),
-          paddingBottom: d.bottom(36),
+          justifyContent: keyboardOpen ? 'flex-start' : 'flex-end',
+          paddingHorizontal: u(24),
+          paddingTop: d.safeTop + u(58),
+          paddingBottom: keyboardOpen ? u(20) : d.bottom(36),
         }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
       >
         {/* Canvas: farm · staff code, then "Chào / name" in the serif display face. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(8) }}>
@@ -212,13 +243,13 @@ export function SetPasswordScreen() {
                   accessibilityLabel="Mật khẩu mới"
                   value={password}
                   placeholder="Nhập mật khẩu mới"
-                  placeholderTextColor="#a1a1aa"
+                  placeholderTextColor="#71717a"
                   onChangeText={setPassword}
                   secureTextEntry={!shown}
                   autoComplete="new-password"
                   textContentType="newPassword"
-                  maxLength={MAX}
                   returnKeyType="next"
+                  submitBehavior="submit"
                   onSubmitEditing={() => confirmRef.current?.focus()}
                   selectionColor={colors.amber}
                   maxFontSizeMultiplier={MAX_SCALE}
@@ -251,12 +282,11 @@ export function SetPasswordScreen() {
                   accessibilityLabel="Nhập lại mật khẩu"
                   value={confirm}
                   placeholder="Nhập lại mật khẩu"
-                  placeholderTextColor="#a1a1aa"
+                  placeholderTextColor="#71717a"
                   onChangeText={setConfirm}
                   secureTextEntry={!shown}
                   autoComplete="new-password"
                   textContentType="newPassword"
-                  maxLength={MAX}
                   returnKeyType="go"
                   onSubmitEditing={submit}
                   selectionColor={colors.amber}
@@ -271,9 +301,15 @@ export function SetPasswordScreen() {
           </View>
         </View>
 
-        <View style={{ marginTop: u(16), marginHorizontal: u(4), gap: u(9) }}>
-          <Rule d={d} ok={longEnough} label={`Từ ${MIN} ký tự trở lên`} />
-          <Rule d={d} ok={matches} label="Hai lần nhập giống nhau" />
+        <View style={{ marginTop: u(16), marginHorizontal: u(4), gap: u(10) }}>
+          <PasswordStrengthMeter d={d} password={password} username={username} />
+          <View style={{ gap: u(8) }}>
+            <Rule d={d} ok={checks.longEnough} label={`Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`} />
+            {overLimit && (
+              <Rule d={d} ok={false} warn label="Mật khẩu quá dài, vui lòng rút ngắn bớt." />
+            )}
+            <Rule d={d} ok={checks.matchesConfirm} warn={mismatch} label="Hai lần nhập giống nhau" />
+          </View>
         </View>
 
         {error && (
@@ -290,11 +326,11 @@ export function SetPasswordScreen() {
           label="Tiếp tục"
           onPress={submit}
           loading={busy}
-          disabled={!longEnough || !matches}
+          disabled={!checks.valid}
           style={{ marginTop: u(22) }}
         />
       </ScrollView>
       <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-    </KeyboardAvoidingView>
+    </KeyboardAwareView>
   );
 }

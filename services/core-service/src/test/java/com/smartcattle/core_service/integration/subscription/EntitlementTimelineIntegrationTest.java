@@ -6,6 +6,8 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.Ticket;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.Observation;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.PaymentLink;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
@@ -49,7 +51,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(properties = "app.subscription.changes.scan-delay=PT24H")
+@SpringBootTest(properties = {"app.subscription.changes.scan-delay=PT24H", "app.subscription.renewal.window-days=-1"})
 class EntitlementTimelineIntegrationTest {
     private static final Instant OCT = Instant.parse("2026-10-01T00:00:00Z");
     private static final Instant NOV = Instant.parse("2026-11-01T00:00:00Z");
@@ -155,11 +157,14 @@ class EntitlementTimelineIntegrationTest {
     @Test void renewalShiftsPaidQueuedChangesAndPreservesEachPolicyBeforeSchedulerActivation() {
         append(storedOrder(plan), snapshot(plan, 1, Capability.AI_AGENT, 50L), FUTURE_START, FUTURE_END);
         UUID next = plan(); setPolicy(next, "[\"AI_VISION\"]", 5L, 1);
-        settlements.apply(verify(prepare(Operation.CHANGE, next)));
+        var first = dispatch(prepare(Operation.CHANGE, next), true);
         setPolicy(next, "[]", 0L, 2);
-        settlements.apply(verify(prepare(Operation.CHANGE, next)));
+        var second = dispatch(prepare(Operation.CHANGE, next), true);
         setPolicy(plan, "[\"AI_AGENT\"]", 30L, 2);
-        settlements.apply(verify(prepare(Operation.RENEW, plan)));
+        var renewal = dispatch(prepare(Operation.RENEW, plan), false);
+        settlements.apply(accept(first));
+        settlements.apply(accept(second));
+        settlements.apply(accept(renewal));
         assertThat(resolver.resolve(farm, FUTURE_END).snapshot()).isEqualTo(monthlySnapshot(plan, 2, Capability.AI_AGENT, 30L));
         assertThat(resolver.resolve(farm, Instant.parse("2090-12-01T00:00:00Z")).snapshot()).isEqualTo(monthlySnapshot(next, 1, Capability.AI_VISION, 5L));
         assertThat(resolver.resolve(farm, Instant.parse("2090-12-30T23:59:59.999999Z")).snapshot()).isEqualTo(monthlySnapshot(next, 1, Capability.AI_VISION, 5L));
@@ -199,10 +204,12 @@ class EntitlementTimelineIntegrationTest {
         append(storedOrder(plan), snapshot(plan, 1, Capability.AI_AGENT, 50L), FUTURE_START, FUTURE_END);
         setPolicy(next, "[\"AI_VISION\"]", 5L, 1);
         UUID first = prepare(Operation.CHANGE, next);
-        settlements.apply(verify(first));
+        var firstIntent = dispatch(first, true);
         setPolicy(next, "[]", 0L, 2);
         UUID second = prepare(Operation.CHANGE, next);
-        settlements.apply(verify(second));
+        var secondIntent = dispatch(second, false);
+        settlements.apply(accept(firstIntent));
+        settlements.apply(accept(secondIntent));
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         Instant firstStart = now.minus(Duration.ofDays(40));
         Instant secondStart = now.minus(Duration.ofDays(10));
@@ -352,10 +359,22 @@ class EntitlementTimelineIntegrationTest {
     }
 
     private UUID verify(UUID order) {
+        return accept(dispatch(order, false));
+    }
+
+    private Ticket dispatch(UUID order, boolean releaseCheckout) {
         var intent = dispatch.begin(farm, order, "timeline-channel", URI.create("https://app.example/cancel"), URI.create("https://app.example/return"));
         String link = "timeline-" + order;
         dispatch.complete(intent, new PaymentLink(intent.request().orderCode(), 10000, link, URI.create("https://pay.example/" + order), "qr"));
-        return settlements.accept("timeline-channel", PaymentGatewayTestFixtures.recovered(intent.request().orderCode(), 10000, link, "timeline-ref-" + order)).eventId();
+        if (releaseCheckout) {
+            dispatch.recordObservation(intent, new Observation(intent.request().orderCode(), 10000, link, "CANCELLED", 0, 10000));
+        }
+        return intent;
+    }
+
+    private UUID accept(Ticket intent) {
+        String link = "timeline-" + intent.orderId();
+        return settlements.accept("timeline-channel", PaymentGatewayTestFixtures.recovered(intent.request().orderCode(), 10000, link, "timeline-ref-" + intent.orderId())).eventId();
     }
 
     private long countTerms() { return jdbc.queryForObject("SELECT count(*) FROM farm_entitlement_terms WHERE farm_id=?", Long.class, farm); }

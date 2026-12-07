@@ -1,7 +1,8 @@
 import { forwardRef } from 'react';
-import { Text, TextInput, View, type TextInputProps, type TextInputInstance } from 'react-native';
+import { Platform, Text, TextInput, View, type TextInputProps, type TextInputInstance } from 'react-native';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
+import { KEYBOARD_DONE_ID } from './KeyboardDoneBar';
 
 type Props = Omit<TextInputProps, 'style'> & {
   label: string;
@@ -55,16 +56,25 @@ export const TextField = forwardRef<TextInputInstance, Props>(function TextField
         value={value}
         maxLength={maxLength}
         multiline={multiline}
-        placeholderTextColor={colors.faint}
+        placeholderTextColor={colors.inkMuted}
         maxFontSizeMultiplier={MAX_SCALE}
         textAlignVertical={multiline ? 'top' : 'center'}
+        inputAccessoryViewID={
+          Platform.OS === 'ios' &&
+          (rest.keyboardType === 'number-pad' ||
+            rest.keyboardType === 'decimal-pad' ||
+            rest.keyboardType === 'numeric')
+            ? KEYBOARD_DONE_ID
+            : rest.inputAccessoryViewID
+        }
         style={[
           iosText(u, 'body'),
           {
             color: colors.ink,
             fontWeight: '400',
             padding: 0,
-            minHeight: multiline ? u(88) : undefined,
+            includeFontPadding: false,
+            minHeight: multiline ? u(88) : u(26),
           },
         ]}
         {...rest}

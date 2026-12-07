@@ -18,17 +18,24 @@ public class PlatformAccountRepository {
             + "(SELECT count(*) FROM farm_memberships m WHERE m.user_id=users.id AND m.status='ACTIVE'"
             + " AND m.farm_role='FARM_OWNER') AS owned_farms,"
             + "(SELECT count(*) FROM farm_memberships m WHERE m.user_id=users.id AND m.status='ACTIVE'"
-            + " AND m.farm_role='FIELD_WORKER') AS worker_farms";
+            + " AND m.farm_role='FIELD_WORKER') AS worker_farms,"
+            + "(SELECT s.last_seen_at FROM user_last_seen s WHERE s.user_id=users.id) AS last_seen_at";
+    /**
+     * Accent-insensitive search over username, email and display name (the folded, trigram-indexed search_key; the
+     * caller escapes LIKE wildcards), enabled state, and idle accounts: never active, or not in the last N days.
+     */
     private static final String FILTER = """
-             WHERE (?='' OR strpos(lower(username),lower(?))>0 OR strpos(lower(email),lower(?))>0
-                         OR strpos(lower(coalesce(display_name,'')),lower(?))>0)
+             WHERE (?='' OR search_key LIKE fold_vi(?))
                AND (?::boolean IS NULL OR enabled=?::boolean)
+               AND (?::int IS NULL OR NOT EXISTS (SELECT 1 FROM user_last_seen s WHERE s.user_id=users.id
+                      AND s.last_seen_at >= now() - make_interval(days => ?::int)))
             """;
     private static final RowMapper<PlatformAccountView> ROW = (rs, row) -> new PlatformAccountView(
             rs.getObject("id", UUID.class), rs.getString("username"), rs.getString("email"),
             rs.getString("display_name"), rs.getString("platform_role"), rs.getBoolean("enabled"),
             rs.getLong("row_version"), rs.getTimestamp("created_at").toInstant(),
-            rs.getLong("owned_farms"), rs.getLong("worker_farms"));
+            rs.getLong("owned_farms"), rs.getLong("worker_farms"),
+            rs.getTimestamp("last_seen_at") == null ? null : rs.getTimestamp("last_seen_at").toInstant());
 
     /** Every farm the account belongs to, owners first, with the farm's state and its current plan. */
     public List<PlatformUserFarmView> farmsOf(UUID userId) {
@@ -57,15 +64,16 @@ public class PlatformAccountRepository {
                 userId);
     }
 
-    public List<PlatformAccountView> list(String query, Boolean enabled, int size, long offset) {
+    public List<PlatformAccountView> list(String query, String pattern, Boolean enabled, Integer idleDays, int size,
+                                          long offset) {
         return jdbc.query("SELECT " + COLUMNS + " FROM users" + FILTER
                         + " ORDER BY created_at DESC,id ASC LIMIT ? OFFSET ?", ROW,
-                query, query, query, query, enabled, enabled, size, offset);
+                query, pattern, enabled, enabled, idleDays, idleDays, size, offset);
     }
 
-    public long count(String query, Boolean enabled) {
+    public long count(String query, String pattern, Boolean enabled, Integer idleDays) {
         return jdbc.queryForObject("SELECT count(*) FROM users" + FILTER, Long.class,
-                query, query, query, query, enabled, enabled);
+                query, pattern, enabled, enabled, idleDays, idleDays);
     }
 
     public PlatformAccountView get(UUID id) {
@@ -74,8 +82,11 @@ public class PlatformAccountRepository {
     }
 
     public List<PlatformAccountView> lockActorAndTarget(UUID actorId, UUID targetId) {
-        // Consistent ordering prevents two administrators locking one another in reverse order.
-        return jdbc.query("SELECT " + COLUMNS + " FROM users WHERE id IN (?,?) ORDER BY id FOR UPDATE OF users",
+        // Consistent ordering prevents two administrators locking one another in reverse order. NO KEY UPDATE: the
+        // change never touches the key, so rows elsewhere that reference these accounts (activity, tasks, readings)
+        // keep inserting instead of waiting for the lock to end; two status changes still exclude each other.
+        return jdbc.query("SELECT " + COLUMNS
+                        + " FROM users WHERE id IN (?,?) ORDER BY id FOR NO KEY UPDATE OF users",
                 ROW, actorId, targetId);
     }
 

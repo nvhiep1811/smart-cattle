@@ -1,6 +1,13 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { newIdempotencyKey } from '@/api/http';
-import { confirmFeed, getFattening, listGrowth } from '@/api/tenant/reports';
+import {
+  closeFcrPeriod,
+  confirmFeed,
+  getFattening,
+  getLotFeedLogs,
+  getLotWeighRounds,
+  listGrowth,
+} from '@/api/tenant/reports';
 import { useFarmSession } from '@/hooks/useFarmSession';
 import { lotKeys } from './useLots';
 
@@ -9,6 +16,10 @@ export const reportKeys = {
   all: (farmId: string) => ['tenant', 'reports', farmId] as const,
   fattening: (farmId: string, lotId: string, from: string, to: string) =>
     [...reportKeys.all(farmId), 'fattening', lotId, from, to] as const,
+  feedLogs: (farmId: string, lotId: string, from: string, to: string) =>
+    [...reportKeys.all(farmId), 'feed-logs', lotId, from, to] as const,
+  weighRounds: (farmId: string, lotId: string) =>
+    [...reportKeys.all(farmId), 'weigh-rounds', lotId] as const,
   growth: (farmId: string, from: string, to: string) =>
     [...reportKeys.all(farmId), 'growth', from, to] as const,
 };
@@ -39,6 +50,28 @@ export const useFattening = (
   });
 };
 
+/** Every feed log of the selected lot (with provenance, meal, trough, photos, and inFcrWindow flag). */
+export const useLotFeedLogs = (lotId: string | null, from: string, to: string) => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: reportKeys.feedLogs(farmId, lotId ?? '', from, to),
+    queryFn: () => getLotFeedLogs(farmId, lotId!, from, to),
+    enabled: !!farmId && !!lotId && !!from && !!to && from < to,
+    staleTime: 60_000,
+  });
+};
+
+/** Server-computed weigh rounds (>= 80% present animals weighed, newest first) for a lot. */
+export const useLotWeighRounds = (lotId: string | null) => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: reportKeys.weighRounds(farmId, lotId ?? ''),
+    queryFn: () => getLotWeighRounds(farmId, lotId!),
+    enabled: !!farmId && !!lotId,
+    staleTime: 60_000,
+  });
+};
+
 /** The farm's weigh-ins over [from, to). */
 export const useGrowth = (from: string, to: string) => {
   const farmId = useFarmId();
@@ -47,6 +80,17 @@ export const useGrowth = (from: string, to: string) => {
     queryFn: () => listGrowth(farmId, from, to),
     enabled: !!farmId && !!from && from < to,
     staleTime: 60_000,
+  });
+};
+
+/** Owner closes a lot's FCR period; the reports read again (the panel shows the close). */
+export const useCloseFcr = () => {
+  const farmId = useFarmId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { lotId: string; from: string; to: string }) =>
+      closeFcrPeriod(farmId, v.lotId, v.from, v.to, newIdempotencyKey()),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: reportKeys.all(farmId) }),
   });
 };
 

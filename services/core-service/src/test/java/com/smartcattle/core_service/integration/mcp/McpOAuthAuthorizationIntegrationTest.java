@@ -1,5 +1,8 @@
 package com.smartcattle.core_service.integration.mcp;
 
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.nimbusds.jwt.SignedJWT;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase.Actor;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
@@ -11,6 +14,7 @@ import com.smartcattle.core_service.integration.mcp.McpRequestRateLimiter;
 import com.smartcattle.core_service.integration.mcp.McpTrafficProperties;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
@@ -19,18 +23,28 @@ import com.smartcattle.core_service.common.exception.AppException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AccessTokenAuthenticationToken;
+import org.springframework.security.oauth2.server.authorization.context.AuthorizationServerContext;
+import org.springframework.security.oauth2.server.authorization.context.AuthorizationServerContextHolder;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
+import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
+import org.springframework.security.oauth2.server.authorization.token.JwtGenerator;
+import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import tools.jackson.databind.JsonNode;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -50,6 +64,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
+import java.net.URI;
 import java.time.Instant;
 import java.time.Clock;
 import java.time.Duration;
@@ -92,12 +107,14 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
     private static Path keyFile;
     private static final OffsetClock MCP_CLOCK = new OffsetClock();
     @TestBean(name = "mcpUtcClock", methodName = "mcpTestClock") Clock mcpClock;
+    @Autowired OAuth2TokenCustomizer<JwtEncodingContext> mcpTokenClaims;
     @Autowired McpTokenCodec codec;
     @Autowired McpGrantAccessService grants;
     @Autowired OAuth2AuthorizationService authorizations;
     @Autowired ApplicationContext application;
     @Autowired StringRedisTemplate redis;
     @Autowired RegisteredClientRepository registeredClients;
+    @Autowired MeterRegistry meters;
     static Clock mcpTestClock() { return MCP_CLOCK; }
     private static final class OffsetClock extends Clock {
         private volatile Duration offset = Duration.ZERO;
@@ -288,6 +305,63 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
                 .containsExactlyInAnyOrder("mcp.read", "mcp.propose");
     }
 
+    @Test void persistedRefreshCredentialRenewsTheSameGrantWithTheReplacementSigningKey(@TempDir Path temp)
+            throws Exception {
+        membershipInAllowedFarm();
+        var issued = exchangeRefreshClient(login(), "mcp.read offline_access");
+        String originalAccess = issued.path("access_token").asString();
+        String originalRefresh = issued.path("refresh_token").asString();
+        var originalBinding = codec.decode(originalAccess);
+        var originalGrant = grants.authorize(originalBinding);
+
+        var generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        var pem = temp.resolve("replacement.pem");
+        Files.writeString(pem, "-----BEGIN PRIVATE KEY-----\n" + Base64.getEncoder()
+                .encodeToString(generator.generateKeyPair().getPrivate().getEncoded()) + "\n-----END PRIVATE KEY-----\n");
+        var replacementKey = McpSigningKeys.load(pem, "rotation-fixture-key");
+        var replacementCodec = new McpTokenCodec(replacementKey.toRSAPublicKey(),
+                URI.create(ISSUER), URI.create(RESOURCE), MCP_CLOCK);
+        assertThatThrownBy(() -> replacementCodec.decode(originalAccess)).isInstanceOfSatisfying(AppException.class,
+                error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+
+        // Recreate the signer and refresh provider; reuse the persisted grants and refresh digests.
+        var jwt = new JwtGenerator(new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(replacementKey))));
+        jwt.setJwtCustomizer(mcpTokenClaims);
+        jwt.setClock(MCP_CLOCK);
+        var endpoint = new McpOAuthRefreshEndpoint(registeredClients,
+                application.getBean(McpOAuthRefreshTokens.class), jwt, true);
+        var settings = application.getBean(AuthorizationServerSettings.class);
+        var prior = AuthorizationServerContextHolder.getContext();
+        OAuth2AccessTokenAuthenticationToken renewed;
+        try {
+            AuthorizationServerContextHolder.setContext(new AuthorizationServerContext() {
+                @Override public String getIssuer() { return settings.getIssuer(); }
+                @Override public AuthorizationServerSettings getAuthorizationServerSettings() { return settings; }
+            });
+            var form = refreshRequest(originalRefresh, REFRESH_CLIENT).param("resource", RESOURCE)
+                    .buildRequest(new MockServletContext());
+            renewed = (OAuth2AccessTokenAuthenticationToken) endpoint.authenticate(endpoint.convert(form));
+        } finally {
+            if (prior == null) AuthorizationServerContextHolder.resetContext();
+            else AuthorizationServerContextHolder.setContext(prior);
+        }
+
+        assertThat(renewed.getRefreshToken()).isNotNull();
+        assertThat(originalRefresh.equals(renewed.getRefreshToken().getTokenValue())).isFalse();
+        String renewedAccess = renewed.getAccessToken().getTokenValue();
+        assertThat(SignedJWT.parse(renewedAccess).getHeader().getKeyID()).isEqualTo("rotation-fixture-key");
+        assertThatThrownBy(() -> codec.decode(renewedAccess)).isInstanceOf(AppException.class);
+        var renewedBinding = replacementCodec.decode(renewedAccess);
+        assertThat(renewedBinding.grantId()).isEqualTo(originalBinding.grantId());
+        assertThat(renewedBinding.subject()).isEqualTo(originalBinding.subject());
+        assertThat(renewedBinding.clientId()).isEqualTo(REFRESH_CLIENT);
+        assertThat(renewedBinding.scopes()).containsExactly("mcp.read");
+        var renewedGrant = grants.authorize(renewedBinding);
+        assertThat(renewedGrant.context().farmId()).isEqualTo(ALLOWED_FARM);
+        assertThat(renewedGrant.grantExpiresAt()).isEqualTo(originalGrant.grantExpiresAt());
+    }
+
     @Test void concurrentRefreshRevokesTheGrantAfterOneRotationAndLeavesAnIndependentGrantLive() throws Exception {
         membershipInAllowedFarm();
         var browser = login();
@@ -347,6 +421,63 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("invalid_grant"));
         perform(refreshRequest(current, REFRESH_CLIENT)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_grant"));
+    }
+
+    @Test void refreshDiagnosticsDistinguishInactivityFromUserRevocation() throws Exception {
+        membershipInAllowedFarm();
+        var browser = login();
+        var inactive = exchangeRefreshClient(browser, "mcp.read offline_access");
+        var revoked = exchangeRefreshClient(browser, "mcp.read offline_access");
+        var binding = codec.decode(revoked.path("access_token").asString());
+        double idleBefore = refreshEvents("rejected", "idle_expired");
+        double revokedBefore = refreshEvents("rejected", "grant_revoked");
+
+        perform(post("/mcp/connections/" + binding.grantId() + "/revoke").session(browser.session())
+                .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().is3xxRedirection());
+        perform(refreshRequest(revoked.path("refresh_token").asString(), REFRESH_CLIENT))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("invalid_grant"))
+                .andExpect(jsonPath("$.error_description").doesNotExist());
+        try {
+            MCP_CLOCK.offset = Duration.ofHours(1).plusMinutes(1);
+            perform(refreshRequest(inactive.path("refresh_token").asString(), REFRESH_CLIENT))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("invalid_grant"))
+                    .andExpect(jsonPath("$.error_description").doesNotExist());
+        } finally {
+            MCP_CLOCK.offset = Duration.ZERO;
+        }
+
+        assertThat(refreshEvents("rejected", "grant_revoked")).isEqualTo(revokedBefore + 1);
+        assertThat(refreshEvents("rejected", "idle_expired")).isEqualTo(idleBefore + 1);
+    }
+
+    @Test void refreshDiagnosticsReportCommittedReplayWithoutLoggingBindingData(CapturedOutput output) throws Exception {
+        membershipInAllowedFarm();
+        var first = exchangeRefreshClient(login(), "mcp.read offline_access");
+        String original = first.path("refresh_token").asString();
+        var binding = codec.decode(first.path("access_token").asString());
+        double rotatedBefore = refreshEvents("rotated", "ok");
+        double replayBefore = refreshEvents("rejected", "replay");
+        String successor = refresh(original, null).path("refresh_token").asString();
+        perform(refreshRequest(original, REFRESH_CLIENT)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_grant"))
+                .andExpect(jsonPath("$.error_description").doesNotExist());
+        perform(refreshRequest(successor, REFRESH_CLIENT)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_grant"));
+
+        assertThat(refreshEvents("rotated", "ok")).isEqualTo(rotatedBefore + 1);
+        assertThat(refreshEvents("rejected", "replay")).isEqualTo(replayBefore + 1);
+        var replayLogs = output.getAll().lines().filter(line -> line.contains("MCP OAuth refresh outcome=rejected reason=replay")).toList();
+        assertThat(replayLogs).singleElement().satisfies(line -> {
+            assertThat(line).doesNotContain(original, successor, first.path("access_token").asString(), REFRESH_CLIENT,
+                    binding.grantId().toString(), actor.user().toString(), ALLOWED_FARM.toString(), RESOURCE);
+        });
+        assertThat(meters.find("mcp.oauth.refresh.requests").meters()).allSatisfy(meter ->
+                assertThat(meter.getId().getTags()).extracting(tag -> tag.getKey()).containsExactlyInAnyOrder("outcome", "reason"));
+    }
+
+    private double refreshEvents(String outcome, String reason) {
+        var counter = meters.find("mcp.oauth.refresh.requests").tags("outcome", outcome, "reason", reason).counter();
+        return counter == null ? 0 : counter.count();
     }
 
     @Test void userRevocationAndMembershipCutoffBlockRefresh() throws Exception {

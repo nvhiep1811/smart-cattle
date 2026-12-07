@@ -1,13 +1,14 @@
-import { useLingui, Trans } from '@lingui/react/macro';
+import { useLingui } from '@lingui/react/macro';
 import { InventoryTabs } from '../components/InventoryTabs';
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Layers, Minus, Package, Plus, Syringe } from 'lucide-react';
+import { Layers, Minus, Package, Plus, Settings, Syringe } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { Button } from '@/components/ui/Button';
 import { glassBackdropClass, panelClass } from '@/components/ui/classes';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterMenu } from '@/components/ui/FilterMenu';
-import { GlassToolbar } from '@/components/ui/GlassToolbar';
+import { GlassToolbar, glassRoundClass } from '@/components/ui/GlassToolbar';
 import { QueryState } from '@/components/ui/QueryState';
 import type { StockItem } from '@/api/tenant/inventory';
 import { useInventory } from '@/hooks/queries/tenant/useInventory';
@@ -134,46 +135,27 @@ const InventoryPage: React.FC = () => {
           />
         }
         actions={
-          <>
-            <Button
-              type="button"
-              variant="secondary"
-              size="compact"
-              onClick={() => setFeed({})}
-              icon={<Package className="h-4 w-4" strokeWidth={2.2} aria-hidden />}
-            >
-              <Trans>Thêm thức ăn</Trans>
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="compact"
-              onClick={() => setDrug({})}
-              icon={<Syringe className="h-4 w-4" strokeWidth={2.2} aria-hidden />}
-            >
-              <Trans>Thêm thuốc</Trans>
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="compact"
-              disabled={items.length === 0}
-              onClick={() => setDialog({ mode: 'out', itemId: current?.itemId })}
-              icon={<Minus className="h-4 w-4" strokeWidth={2.4} aria-hidden />}
-            >
-              <Trans>Ghi xuất, hao hụt</Trans>
-            </Button>
-            <Button
-              type="button"
-              variant="brand"
-              size="compact"
-              disabled={items.length === 0}
-              onClick={() => setDialog({ mode: 'in', itemId: current?.itemId })}
-              icon={<Plus className="h-4 w-4" strokeWidth={2.4} aria-hidden />}
-            >
-              <Trans>Nhập kho</Trans>
-            </Button>
-          </>
+          <ActionMenu
+            label={t`Thiết lập kho`}
+            icon={Settings}
+            triggerClassName={glassRoundClass}
+            items={[
+              {
+                key: 'in',
+                label: t`Nhập kho`,
+                icon: Plus,
+                onSelect: () => setDialog({ mode: 'in', itemId: current?.itemId }),
+                primary: true,
+              },
+              {
+                key: 'out',
+                label: t`Ghi xuất, hao hụt`,
+                icon: Minus,
+                disabled: items.length === 0,
+                onSelect: () => setDialog({ mode: 'out', itemId: current?.itemId }),
+              },
+            ]}
+          />
         }
       />
 
@@ -185,13 +167,23 @@ const InventoryPage: React.FC = () => {
         empty={{
           icon: <Package />,
           title: t`Chưa có mặt hàng nào`,
-          description: t`Thêm loại thức ăn hoặc thuốc, vắc-xin vào danh mục trước, rồi nhập số tồn.`,
+          description: t`Nhập mặt hàng đầu tiên để theo dõi tồn kho thức ăn, thuốc và vắc-xin.`,
+          action: (
+            <Button
+              variant="brand"
+              size="compact"
+              onClick={() => setDialog({ mode: 'in', itemId: undefined })}
+              icon={<Plus className="h-4 w-4" aria-hidden />}
+            >
+              {t`Nhập kho`}
+            </Button>
+          ),
         }}
       >
-        <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 max-lg:auto-rows-max max-lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_clamp(300px,29vw,380px)]">
           <section
             aria-label={t`Tồn kho`}
-            className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface`}
+            className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface max-lg:min-h-[360px]`}
           >
             <CarePanelHeader
               tile={<span className="text-[17px] tabular-nums">{shown.length}</span>}
@@ -240,7 +232,7 @@ const InventoryPage: React.FC = () => {
           {current && (
             <aside
               aria-label={current.name}
-              className={`${panelClass} hidden min-h-0 flex-col bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))] xl:flex`}
+              className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]`}
             >
               <InventoryDetail
                 key={current.itemId}
@@ -289,12 +281,13 @@ const InventoryPage: React.FC = () => {
         />
       )}
 
-      {dialog && items.length > 0 && (
+      {dialog && (dialog.mode === 'in' || items.length > 0) && (
         <MovementDialog
           mode={dialog.mode}
           items={items}
           itemId={dialog.itemId}
           quantity={dialog.quantity}
+          onBooked={(id) => setSelected(id)}
           onClose={() => setDialog(null)}
         />
       )}

@@ -100,6 +100,25 @@ const BY_CODE: Record<string, MessageDescriptor> = {
     id: 'error.SUBSCRIPTION_ORDER_NOT_FOUND',
     message: 'Không tìm thấy đơn mua gói.',
   },
+  SUBSCRIPTION_ORDER_ALREADY_OPEN: /*i18n*/ {
+    id: 'error.SUBSCRIPTION_ORDER_ALREADY_OPEN',
+    message:
+      'Trại đang có một đơn thanh toán chưa hoàn tất. Hãy mở lại để thanh toán hoặc huỷ đơn cũ trước khi chọn gói mới.',
+  },
+  SERVICE_PLAN_VERSION_MISMATCH: /*i18n*/ {
+    id: 'error.SERVICE_PLAN_VERSION_MISMATCH',
+    message:
+      'Thông tin hoặc giá gói vừa được cập nhật. Bảng giá đã được tải lại, bạn kiểm tra rồi bấm lại nhé.',
+  },
+  SERVICE_PLAN_NOT_PURCHASABLE: /*i18n*/ {
+    id: 'error.SERVICE_PLAN_NOT_PURCHASABLE',
+    message: 'Gói này hiện chưa mở bán hoặc chưa cấu hình đủ hạn mức.',
+  },
+  SUBSCRIPTION_STATE_CHANGED: /*i18n*/ {
+    id: 'error.SUBSCRIPTION_STATE_CHANGED',
+    message:
+      'Trạng thái gói hiện tại của trại vừa thay đổi. Dữ liệu đã được tải lại, bạn thử lại nhé.',
+  },
   FEATURE_NOT_INCLUDED: /*i18n*/ {
     id: 'error.FEATURE_NOT_INCLUDED',
     message: 'Gói hiện tại chưa có tính năng này. Nâng gói để dùng.',

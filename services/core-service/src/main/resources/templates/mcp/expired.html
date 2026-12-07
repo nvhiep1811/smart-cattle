@@ -1,4 +1,4 @@
 <!doctype html>
 <html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title th:text="#{approval.expired.title}">Proposal expired</title></head>
-<body><main><h1 th:text="#{approval.expired.title}">Proposal expired</h1><p th:text="#{approval.expired.help}">Create a new proposal if this action is still needed.</p></main></body></html>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title th:text="#{approval.expired.title}">Proposal expired</title><link th:replace="~{presentation :: favicon}"><style th:replace="~{browser-style :: style}"></style></head>
+<body><main><h1 th:text="#{approval.expired.title}">Proposal expired</h1><p class="page-intro muted" th:text="#{approval.expired.help}">Create a new proposal if this action is still needed.</p></main></body></html>

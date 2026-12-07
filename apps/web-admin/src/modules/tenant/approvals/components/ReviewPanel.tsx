@@ -29,7 +29,7 @@ import {
   TYPE_ICON,
   typeLook,
 } from '@/modules/tenant/tasks/taskLabels';
-import { CHECK_LABEL, valueText, whenOf } from '../reviewLabels';
+import { CHECK_LABEL, doneOf, valueText, whenOf } from '../reviewLabels';
 import { useIntakeHead, useIntakeSplit } from '../intakeSplit';
 import { HerdCheckReview } from './HerdCheckReview';
 import { IntakeReview } from './IntakeReview';
@@ -120,6 +120,7 @@ export const ReviewPanel: React.FC<{
   const [redoAt, setRedoAt] = useState('');
   const { spec } = item;
   const review = spec.review;
+  const doneText = whenOf(doneOf(review), today);
   const look = typeLook(catalog, spec.taskType);
   const Icon = TYPE_ICON[spec.taskType] ?? CircleCheck;
   const name = item.assigneeName ?? t`Nhân viên`;
@@ -134,6 +135,8 @@ export const ReviewPanel: React.FC<{
   // Cân & giao bò: decided as the ticket's delivery (its own block and foot), never a plain Đạt.
   const sale = spec.taskType === 'sell';
   const stockIn = spec.taskType === 'stockin';
+  const otherSelfWork =
+    spec.taskType === 'other' && item.events.some((e) => (e.event as string) === 'SELF_REPORT');
   // What makes the cow look sick (server's SICK check): said on the status card, in red.
   const sick = item.checks.find((c) => c.key === 'SICK')?.detail ?? null;
   // Urgent readings carry the worker's choice: sent at once (Đạt / Bác) or held with a reason (Đồng ý / Không đồng ý).
@@ -191,7 +194,7 @@ export const ReviewPanel: React.FC<{
                 ? review.decision === 'ACCEPT_ANYWAY'
                   ? t`Vẫn đạt`
                   : t`Đạt`
-                : t`Nộp lúc ${whenOf(review.handedInAt, today)}`
+                : t`Nộp lúc ${doneText}`
           }
           // Only the decision up here; how early or late it was handed in sits in Thông tin, beside the times.
           sub={
@@ -423,7 +426,9 @@ export const ReviewPanel: React.FC<{
                     ? t`Đồng ý`
                     : intake && head
                       ? t`Đạt · nhập ${head} con`
-                      : t`Đạt`}
+                      : otherSelfWork
+                        ? t`Đạt · +1 điểm`
+                        : t`Đạt`}
               </button>
             </span>
           )}

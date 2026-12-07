@@ -1,10 +1,11 @@
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { useEffect, useRef, useState } from 'react';
-import { Fingerprint, LogOut } from 'lucide-react';
+import { Fingerprint, KeyRound, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useFarmSession } from '@/hooks/useFarmSession';
+import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { PasskeyDialog } from './PasskeyDialog';
 
 const ROLE_LABEL = { FARM_OWNER: msg`Chủ trại`, FIELD_WORKER: msg`Nhân viên` } as const;
@@ -26,6 +27,7 @@ export const UserMenu = () => {
   const { t } = useLingui();
   const [open, setOpen] = useState(false);
   const [passkeys, setPasskeys] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -95,6 +97,18 @@ export const UserMenu = () => {
           <button
             type="button"
             role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              setChangingPassword(true);
+            }}
+            className="flex cursor-pointer items-center gap-2.5 border-0 border-t border-line bg-transparent px-4 py-3 text-left text-[14px] font-semibold text-ink hover:bg-surface-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+          >
+            <KeyRound className="h-4 w-4" aria-hidden />
+            {t`Đổi mật khẩu`}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
             onClick={async () => {
               setOpen(false);
               await logout();
@@ -108,6 +122,7 @@ export const UserMenu = () => {
         </div>
       )}
       {passkeys && <PasskeyDialog onClose={() => setPasskeys(false)} />}
+      {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
     </div>
   );
 };

@@ -49,8 +49,9 @@ export function ScreenHeader({ title, subtitle, back, actions, titleLines = 2 }:
           accessibilityLabel={t`Quay lại`}
           onPress={onBack}
           hitSlop={8}
+          cssInterop={false}
           style={({ pressed }) => ({
-            width: 36,
+            width: 44,
             height: 44,
             alignItems: 'center',
             justifyContent: 'center',

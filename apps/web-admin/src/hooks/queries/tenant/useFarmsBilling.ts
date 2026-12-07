@@ -1,5 +1,6 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { ApiError } from '@/api/http';
 import { getAccountOnboarding } from '@/api/tenant/farms';
 import {
   getActiveSubscription,
@@ -11,11 +12,14 @@ import {
   type SubscriptionOrder,
 } from '@/api/tenant/subscription';
 import { getEntitlements, type Entitlements } from '@/api/tenant/workers';
+import { isOpenOrder } from '@/modules/tenant/billing/billingModel';
 
 // Billing reads name the farm in the path, so they live outside the ['tenant'] keys that a farm switch drops.
 export const billingKeys = {
   all: ['billing'] as const,
   farm: (farmId: string) => ['billing', 'farm', farmId] as const,
+  checkout: (orderId: string) => ['billing', 'checkout', orderId] as const,
+  order: (farmId: string, orderId: string) => ['billing', 'order', farmId, orderId] as const,
   account: ['billing', 'account'] as const,
   plans: ['service-plans'] as const,
 };
@@ -41,16 +45,20 @@ const loadFarmBilling = async (farmId: string): Promise<FarmBilling> => {
     listSubscriptionOrders(farmId),
   ]);
   // Entitlements carry the access state every row needs; the rest only add detail.
+  // Entitlements carry the access state every row needs; active subscription 404 is expected while unpaid/expired,
+  // but any non-404 error must surface instead of silently rendering a paid farm as "no plan".
   if (entitlements.status === 'rejected') throw entitlements.reason;
+  if (active.status === 'rejected') {
+    const err = active.reason;
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+  }
   return {
     farmId,
     active: settled(active),
     entitlements: entitlements.value,
     lifecycle: settled(lifecycle),
-    // Still waiting: not expired locally and not confirmed ended unpaid by PayOS (cancelled or expired link).
-    openOrders: (settled(orders)?.items ?? []).filter(
-      (o) => o.status !== 'EXPIRED' && !o.checkoutResolvedAt,
-    ),
+    // Still waiting: not expired locally, not ended unpaid by PayOS, and not already settled.
+    openOrders: (settled(orders)?.items ?? []).filter(isOpenOrder),
   };
 };
 
@@ -73,7 +81,7 @@ export const useFarmsBilling = (farmIds: string[]) =>
   });
 
 export const useServicePlans = () =>
-  useQuery({ queryKey: billingKeys.plans, queryFn: listServicePlans, staleTime: 10 * 60_000 });
+  useQuery({ queryKey: billingKeys.plans, queryFn: listServicePlans, staleTime: STALE_MS });
 
 /** The account's farm cap and unused Free allocation; null when the server does not offer it yet. */
 export const useAccountOnboarding = () =>
@@ -83,13 +91,16 @@ export const useAccountOnboarding = () =>
     staleTime: STALE_MS,
   });
 
-/** After a payment, a cancellation or a new farm: re-read billing and the sidebar's upgrade card. */
+/** After a payment, a cancellation, a conflict or a new farm: re-read billing, catalog versions and the sidebar's upgrade card. */
 export const useRefreshBilling = () => {
   const client = useQueryClient();
   return useCallback(
     (farmId?: string) =>
       Promise.all([
         client.invalidateQueries({ queryKey: farmId ? billingKeys.farm(farmId) : billingKeys.all }),
+        client.invalidateQueries({ queryKey: billingKeys.plans }),
+        client.invalidateQueries({ queryKey: ['billing', 'checkout'] }),
+        client.invalidateQueries({ queryKey: ['billing', 'order'] }),
         client.invalidateQueries({ queryKey: billingKeys.account }),
         client.invalidateQueries({ queryKey: ['tenant', 'subscription'] }),
       ]),

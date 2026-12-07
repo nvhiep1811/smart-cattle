@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import {
   Bell,
   ClipboardCheck,
@@ -46,10 +45,15 @@ function when(iso: string, now = new Date()) {
 
 /** Chuông của nhân viên: what the owner and the system sent, and the worker's own requests with their answers. */
 export function BellScreen({ tab: initial }: { tab?: Tab }) {
-  const { u } = useDesign();
+  const { u, contentMaxWidth } = useDesign();
   const notices = useNotices();
   const markRead = useMarkRead();
   const [tab, setTab] = useState<Tab>(initial ?? 'unread');
+  const [prevInitial, setPrevInitial] = useState(initial);
+  if (initial !== prevInitial) {
+    setPrevInitial(initial);
+    setTab(initial ?? 'unread');
+  }
   const rows = notices.data?.items ?? [];
   const unread = rows.filter((n) => !n.readAt);
   const shown = tab === 'unread' ? unread : rows;
@@ -100,8 +104,15 @@ export function BellScreen({ tab: initial }: { tab?: Tab }) {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.ground }}>
-      <StatusBar style="dark" />
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: colors.ground,
+        maxWidth: contentMaxWidth,
+        width: '100%',
+        alignSelf: 'center',
+      }}
+    >
       <ScreenHeader title="Thông báo" back />
       <View style={{ paddingHorizontal: u(20), paddingTop: u(14) }}>
         <Segmented

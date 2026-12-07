@@ -1,26 +1,16 @@
 import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import type { WorkTask } from '@/api/tasks.api';
 import { useI18n } from '@/i18n';
 import { colors, MAX_SCALE, useDesign } from '@/theme';
+import { formatClock } from '@/utils/formatClock';
 import { useMonthTasks } from '../hooks/useMonthTasks';
 import { barnName } from '../utils/month';
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** "06:20" from a local business time or a UTC instant. */
-const hm = (at?: string | null) => {
-  if (!at) return '';
-  if (/Z$|[+-]\d\d:\d\d$/.test(at)) {
-    const d = new Date(at);
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }
-  return at.slice(11, 16);
-};
+const hm = (at?: string | null) => formatClock(at);
 
 /** The local day a task was done on (its completion, else its plan). */
 const dayOf = (x: WorkTask) => (x.completedAt ?? x.scheduledAt).slice(0, 10);
@@ -32,7 +22,7 @@ const dayOf = (x: WorkTask) => (x.completedAt ?? x.scheduledAt).slice(0, 10);
  */
 export function HistoryScreen() {
   const { t } = useLingui();
-  const { u } = useDesign();
+  const { u, contentMaxWidth } = useDesign();
   const { format } = useI18n();
   const [cursor, setCursor] = useState(() => {
     const now = new Date();
@@ -69,9 +59,10 @@ export function HistoryScreen() {
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={6}
+      cssInterop={false}
       style={({ pressed }) => ({
-        width: u(40),
-        height: u(36),
+        width: Math.max(44, u(40)),
+        height: Math.max(44, u(36)),
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.5 : 1,
@@ -82,8 +73,15 @@ export function HistoryScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.ground }}>
-      <StatusBar style="dark" />
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: colors.ground,
+        maxWidth: contentMaxWidth,
+        width: '100%',
+        alignSelf: 'center',
+      }}
+    >
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
@@ -184,6 +182,7 @@ export function HistoryScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={x.title ?? undefined}
                     onPress={() => router.push(`/task/${x.id}`)}
+                    cssInterop={false}
                     style={({ pressed }) => ({
                       flexDirection: 'row',
                       alignItems: 'center',

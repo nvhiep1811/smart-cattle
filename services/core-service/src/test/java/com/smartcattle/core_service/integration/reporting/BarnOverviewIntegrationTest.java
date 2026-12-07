@@ -67,8 +67,8 @@ class BarnOverviewIntegrationTest {
                     }
                 }
                 for (String t : List.of("clinical_record_changes", "notifications", "notification_deliveries", "notification_events", "feed_completeness_confirmations", "batch_feed_revisions",
-                        "cattle_batch_memberships", "expense_records", "operations_audit_logs", "work_tasks", "vaccination_records",
-                        "vaccination_targets", "vaccination_schedules", "treatment_records", "health_records", "medications",
+                        "cattle_batch_memberships", "expense_records", "operations_audit_logs", "work_task_readings", "work_task_targets", "work_task_specs", "work_tasks", "vaccination_records",
+                        "vaccination_targets", "vaccination_schedules", "treatment_records", "health_case_events", "health_records", "health_cases", "medications",
                         "care_records", "care_schedules", "daily_feed_logs", "feeding_schedules", "feed_types",
                         "cattle_command_receipts", "cattle_audit_logs", "growth_records", "cattle_movement_records",
                         "cattle_intake_records", "cattle", "barns", "production_batches", "farm_subscriptions", "farm_memberships")) {
@@ -212,6 +212,79 @@ class BarnOverviewIntegrationTest {
         call(as(get("/barns/overview?days=0"), a), null, 400);
         call(as(get("/barns/overview?days=91"), a), null, 400);
         assertThat(read(a, "/barns/overview?days=7").path("healthFrom").asText()).isEqualTo("2026-09-03");
+    }
+
+    @Test
+    void overviewCountsRealWorkTasksAndPendingUrgentCases() throws Exception {
+        Actor a = owner();
+        String barnA = barn(a, "Chuồng A", 6);
+        String barnB = barn(a, "Chuồng B", 6);
+        String a1 = cattle(a, "WT-01", barnA);
+        String a2 = cattle(a, "WT-02", barnA);
+
+        UUID batchId = UUID.randomUUID();
+        jdbc.update("INSERT INTO production_batches (id, farm_id, name, start_date, status) VALUES (?, ?, ?, '2026-09-01', 'ACTIVE')",
+                batchId, a.farm(), "Lô test");
+        jdbc.update("UPDATE cattle SET production_batch_id = ? WHERE id IN (?::uuid, ?::uuid)", batchId, a1, a2);
+
+        UUID membershipId = jdbc.queryForObject(
+                "SELECT id FROM farm_memberships WHERE farm_id = ? AND user_id = ? LIMIT 1",
+                UUID.class, a.farm(), a.user());
+
+        // 1. Lot-scoped task with BOTH production_batch_id and 2 work_task_targets in barnA -> must count ONCE (not 3).
+        UUID tLot = UUID.randomUUID();
+        jdbc.update("INSERT INTO work_tasks (id, farm_id, title, scheduled_at, due_at, assigned_membership_id, status, priority, created_by) VALUES (?, ?, 'Kiểm tra đàn', '2026-09-09 08:00:00', '2026-09-09 09:00:00', ?, 'PLANNED', 'NORMAL', ?)",
+                tLot, a.farm(), membershipId, a.user());
+        jdbc.update("INSERT INTO work_task_specs (work_task_id, farm_id, task_type, review_level, production_batch_id, plan_date) VALUES (?, ?, 'herdcheck', 'auto', ?, '2026-09-09')",
+                tLot, a.farm(), batchId);
+        jdbc.update("INSERT INTO work_task_targets (farm_id, work_task_id, cattle_id, position) VALUES (?, ?, ?::uuid, 1), (?, ?, ?::uuid, 2)",
+                a.farm(), tLot, a1, a.farm(), tLot, a2);
+
+        // 2. Standalone IN_PROGRESS task targeting cow a1 -> +1 for barnA (total 2).
+        UUID tCow = UUID.randomUUID();
+        jdbc.update("INSERT INTO work_tasks (id, farm_id, title, scheduled_at, due_at, assigned_membership_id, status, priority, created_by) VALUES (?, ?, 'Cân bò', '2026-09-09 10:00:00', '2026-09-09 11:00:00', ?, 'IN_PROGRESS', 'NORMAL', ?)",
+                tCow, a.farm(), membershipId, a.user());
+        jdbc.update("INSERT INTO work_task_targets (farm_id, work_task_id, cattle_id, position) VALUES (?, ?, ?::uuid, 1)",
+                a.farm(), tCow, a1);
+
+        // 3. COMPLETED and CANCELLED tasks today for the same lot -> excluded.
+        UUID tDone = UUID.randomUUID();
+        jdbc.update("INSERT INTO work_tasks (id, farm_id, title, scheduled_at, due_at, assigned_membership_id, status, progress_percent, priority, created_by) VALUES (?, ?, 'Cho ăn sáng', '2026-09-09 06:00:00', '2026-09-09 07:00:00', ?, 'COMPLETED', 100, 'NORMAL', ?)",
+                tDone, a.farm(), membershipId, a.user());
+        jdbc.update("INSERT INTO work_task_specs (work_task_id, farm_id, task_type, review_level, production_batch_id, plan_date) VALUES (?, ?, 'feed', 'auto', ?, '2026-09-09')",
+                tDone, a.farm(), batchId);
+
+        UUID tCancelled = UUID.randomUUID();
+        jdbc.update("INSERT INTO work_tasks (id, farm_id, title, scheduled_at, due_at, assigned_membership_id, status, priority, created_by) VALUES (?, ?, 'Tiêm phòng', '2026-09-09 15:00:00', '2026-09-09 16:00:00', ?, 'CANCELLED', 'NORMAL', ?)",
+                tCancelled, a.farm(), membershipId, a.user());
+        jdbc.update("INSERT INTO work_task_targets (farm_id, work_task_id, cattle_id, position) VALUES (?, ?, ?::uuid, 1)",
+                a.farm(), tCancelled, a1);
+
+        // 4. Move task targeting barnB via to_barn_id -> 1 for barnB.
+        UUID tMove = UUID.randomUUID();
+        jdbc.update("INSERT INTO work_tasks (id, farm_id, title, scheduled_at, due_at, assigned_membership_id, status, priority, created_by) VALUES (?, ?, 'Chuyển chuồng', '2026-09-09 14:00:00', '2026-09-09 15:00:00', ?, 'PLANNED', 'NORMAL', ?)",
+                tMove, a.farm(), membershipId, a.user());
+        jdbc.update("INSERT INTO work_task_specs (work_task_id, farm_id, task_type, review_level, to_barn_id) VALUES (?, ?, 'move', 'auto', ?::uuid)",
+                tMove, a.farm(), barnB);
+
+        // 5. Pending urgent reading on open SUSPECTED health case (no health_records yet) -> counted in both attention & caseCount.
+        UUID caseId = UUID.randomUUID();
+        jdbc.update("INSERT INTO health_cases (id, farm_id, cattle_id, status, source, severity, opened_at) VALUES (?, ?, ?::uuid, 'SUSPECTED', 'WORKER', 'SEVERE', '2026-09-09 09:00:00')",
+                caseId, a.farm(), a2);
+        jdbc.update("INSERT INTO work_task_readings (work_task_id, farm_id, cattle_id, temperature, weight_kg, measured_at, state, urgency, healthy, signals, case_id) VALUES (?, ?, ?::uuid, 40.6, 205.0, '2026-09-09 09:05:00', 'PENDING', 'URGENT', false, '[\"FEVER\"]'::jsonb, ?)",
+                tLot, a.farm(), a2, caseId);
+
+        JsonNode overview = read(a, "/barns/overview");
+        JsonNode first = barnById(overview.path("barns"), barnA);
+        JsonNode second = barnById(overview.path("barns"), barnB);
+
+        assertThat(first.path("careDueToday").asInt()).isEqualTo(2);
+        assertThat(second.path("careDueToday").asInt()).isEqualTo(1);
+        assertThat(first.path("caseCount").asInt()).isEqualTo(1);
+        assertThat(first.path("severeCaseCount").asInt()).isEqualTo(1);
+        assertThat(first.path("attention")).hasSize(1);
+        assertThat(first.path("attention").get(0).path("code").asText()).isEqualTo("WT-02");
+        assertThat(first.path("attention").get(0).path("awaiting").asBoolean()).isTrue();
     }
 
     // ---------------------------------------------------------------- helpers

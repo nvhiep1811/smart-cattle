@@ -40,16 +40,24 @@ public final class AcceptanceDtos {
     }
 
     /** Handing work in; a feeding poured off its ration needs a reason. */
-    public record HandInRequest(@Size(max = 500) String note) {}
+    public record HandInRequest(@Size(max = 500) String note,
+            /** When the worker pressed Nộp, by the phone's clock (kept while offline); corrected by X-Device-Time. */
+            Instant doneAt) {
+        public HandInRequest(String note) { this(note, null); }
+    }
 
     /**
      * Where the owner's review stands: OPEN (still being done), SUBMITTED (handed in, evidence locked), RETURNED
      * (sent back with the owner's note, maybe a new due time) or ACCEPTED. handedInAt is the local business time the
-     * assignee handed it in; an accepted task completes at that time.
+     * server received the hand-in; doneAt when the work was done (the worker's press of Nộp, corrected for the phone's
+     * clock, else the receipt time — doneAtSource DEVICE or SERVER). An accepted task completes at doneAt.
      */
     public record Review(String state, UUID handedInBy, LocalDateTime handedInAt, String decision, String decisionNote,
             UUID decidedBy, Instant decidedAt, LocalDateTime redoDueAt, String blockedReason, String blockedNote,
-            Instant blockedAt, String lateExcuseReason, String lateExcuseNote) {}
+            Instant blockedAt, String lateExcuseReason, String lateExcuseNote, LocalDateTime doneAt, String doneAtSource) {
+        /** When the work was done: doneAt, else (rows from before it was kept) the hand-in time. */
+        public LocalDateTime workDoneAt() { return doneAt != null ? doneAt : handedInAt; }
+    }
 
     /**
      * Where a task belongs, for the day's lists: the work it is a cow's part of (a readings ticket of a run done cow by
@@ -58,7 +66,11 @@ public final class AcceptanceDtos {
     public record WorkLink(UUID workTaskId, UUID partOfTaskId, UUID lotId, String taskType) {}
 
     /** Scanned photos (1–5, attachment ids) for one photo step. */
-    public record PhotoRequest(@NotNull @Min(0) Integer index, @NotEmpty @Size(max = 5) List<@NotNull UUID> attachmentIds) {}
+    public record PhotoRequest(@NotNull @Min(0) Integer index, @NotEmpty @Size(max = 5) List<@NotNull UUID> attachmentIds,
+            /** When the photos were taken, by the phone's clock; corrected by X-Device-Time. */
+            Instant takenAt) {
+        public PhotoRequest(Integer index, List<UUID> attachmentIds) { this(index, attachmentIds, null); }
+    }
 
     /** One cow's photos, taken now, for work each cow is photographed for (Tắm, Cắt móng). */
     public record CowPhotoRequest(@NotEmpty @Size(max = 3) List<@NotNull UUID> attachmentIds) {}
@@ -97,7 +109,14 @@ public final class AcceptanceDtos {
     /** A task in the owner's review queue: the work, who did it, its spec and its review history. */
     public record ReviewItem(UUID workTaskId, String title, UUID assignedMembershipId, String assigneeName,
             LocalDateTime scheduledAt, LocalDateTime dueAt, LocalDateTime startedAt, String status, Spec spec,
-            List<ReviewEvent> events, List<Check> checks, boolean suspect) {}
+            List<ReviewEvent> events, List<Check> checks, boolean suspect, String description) {
+        public ReviewItem(UUID workTaskId, String title, UUID assignedMembershipId, String assigneeName,
+                LocalDateTime scheduledAt, LocalDateTime dueAt, LocalDateTime startedAt, String status, Spec spec,
+                List<ReviewEvent> events, List<Check> checks, boolean suspect) {
+            this(workTaskId, title, assignedMembershipId, assigneeName, scheduledAt, dueAt, startedAt, status, spec,
+                    events, checks, suspect, null);
+        }
+    }
 
     /**
      * One thing the server checked when the work was handed in (owner only; the worker never sees them).
@@ -223,7 +242,8 @@ public final class AcceptanceDtos {
 
     /** One line of the points book: why, for which work and cow, on which day; a reversal names the line it undoes. */
     public record PointLine(UUID id, String kind, int points, String reason, UUID workTaskId, String taskTitle,
-            String cattleCode, java.time.LocalDate day, Instant at, UUID reversesId) {}
+            String cattleCode, java.time.LocalDate day, Instant at, UUID reversesId,
+            LocalDateTime dueAt, LocalDateTime handedInAt, String taskStatus, String taskDescription) {}
 
     /** The scan handed in with a Quét da AI work: state PENDING (with the owner), ACCEPTED (in the record) or REJECTED. */
     /** side, pinX, pinY: where the scan was taken, pinned on the photo of that side; null for scans before sets. */

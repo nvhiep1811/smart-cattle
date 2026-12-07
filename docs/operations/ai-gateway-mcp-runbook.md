@@ -61,8 +61,12 @@ Core's connections page allows a signed-in user to revoke their own grant with C
 
 Refresh requires fresh `offline_access` consent for an opted-in client. It
 keeps the original farm, client, resource, business scopes and grant deadline
-(24 hours by default). Access tokens are issued for at most five minutes;
-the refresh credential has a one-hour idle timeout. Reuse of a consumed
+(24 hours by default). Access tokens are issued for at most five minutes.
+`app.mcp.oauth.refresh-idle-timeout` defaults to `PT1H` and accepts `PT15M`
+through `P30D`. The idle window starts when the refresh credential is issued or
+rotated, not when a tool is called, and can never extend the original grant.
+The new setting applies to future issuance and rotations; stored deadlines
+do not change, and expired credentials require fresh consent. Reuse of a consumed
 credential revokes that grant, even if a connector retried after a lost
 response. Reconnect instead of replaying it. For an incident, turn off the
 client's opt-in and explicitly revoke affected grants before re-enabling it
@@ -73,16 +77,50 @@ endpoint. Enable it only on a client set whose members all opt in to refresh;
 Core rejects an incompatible configuration at startup. It does not change
 the resource challenge, granted business scopes, consent or tool authorization.
 
+For unexpected reconnects, `mcp.oauth.refresh.requests` counts decisions that
+reach Core's refresh rotation service. It is not an HTTP request total: malformed
+forms, early client rejections and unexpected infrastructure failures are not
+counted here. The only labels are `outcome` and `reason`. Use `idle_expired` to
+check the configured idle window, `grant_expired` for the absolute deadline, and
+`grant_revoked` or `access_denied` to check the grant and current permissions.
+A replay emits one warning after the affected grant is revoked; ask the user to
+reconnect and check whether the connector retried after a lost response. Other
+decisions can be inspected temporarily at DEBUG for
+`com.smartcattle.core_service.integration.mcp.McpOAuthRefreshTokens`. Neither
+signal contains credentials or identifiers. Keep Nginx MCP access logs off and
+do not expose a new public metrics or logging endpoint.
+
+On the VPS, after this release is running, use your existing Docker operator
+access to summarize only the normalized messages (not the complete Core log):
+
+```bash
+docker logs --since 15m smartcattle-core 2>&1 |
+  grep -oE 'MCP OAuth refresh outcome=(rotated|rejected) reason=[a-z_]+' |
+  sort | uniq -c
+```
+
+At normal log levels this shows replay warnings only. For a short diagnostic
+window, set only `logging.level.com.smartcattle.core_service.integration.mcp.McpOAuthRefreshTokens`
+to `DEBUG` in the protected operator configuration. Apply and remove the override
+through the reviewed release process. An empty result means no matching message
+was visible in the retained log window; it does not prove that no connector
+attempted renewal. Keep the SDK, HTTP and gateway access log settings unchanged.
+
 For an operator incident, remove the affected client's registration/farm admission, revoke affected grants or disable MCP in the reviewed release process. Preserve audit/history. Do not paste bearer tokens, codes, cookies, signing keys or tool results into logs or tickets.
 
 ## Signing-key rotation
 
-The current configuration accepts one signing key/key ID. It does not provide an overlapping multi-key rotation window. Provision a replacement protected key and schedule the restart; outstanding access tokens signed by the previous key will fail validation. A still-eligible refresh credential is independent of the signing key and can obtain a new access token. For a compromise, explicitly revoke affected grants if renewal must also stop. Record only key IDs and timing; never use the application's JWT key for MCP.
+The current configuration accepts one signing key/key ID. It does not provide an overlapping multi-key rotation window. Provision a replacement protected key and schedule Core recreation; outstanding access tokens signed by the previous key will fail validation. A still-eligible refresh credential is independent of the signing key and can obtain a new access token. For a compromise, explicitly revoke affected grants if renewal must also stop. Record only key IDs and timing; never use the application's JWT key for MCP.
+
+Follow the [signing-key rotation checklist](mcp-signing-key-rotation.md) for
+protected file replacement, Core recreation, verification and rollback.
 
 Native authorization rows expired for more than 24 hours are removed in bounded batches; durable grants and business audit are retained. This retention is not a key-compromise remediation procedure.
 Refresh credentials are persisted only as digests. Consumed digests remain
 detectable through the original grant deadline, independent of native
 authorization-row retention, and are then removed in bounded batches.
+See [OAuth storage and cleanup](mcp-oauth-storage.md) for the native text
+fields, backup boundaries and a counts-only diagnostic.
 
 ## Multiple Core replicas
 

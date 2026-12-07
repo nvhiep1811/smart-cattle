@@ -214,3 +214,4 @@ scripts/recommit.sh
 
 # Local run guide, kept out of the repository
 HUONG-DAN-CHAY.md
+.claude/settings.local.json

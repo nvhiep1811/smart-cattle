@@ -2,7 +2,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { StatusBar } from 'expo-status-bar';
 import { Image as ImageIcon, Sparkles, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Photo } from '@/api/scan.api';
 import { PrimaryButton } from '@/components/ui';
@@ -62,16 +62,20 @@ export function SkinSetCamera({
     ...(pos === 'br' && { borderBottomRightRadius: u(14) }),
   });
 
+  const canOpenSettings = permission?.status === 'denied' && permission?.canAskAgain === false;
+
   return (
     <Modal
       visible={open}
       animationType="slide"
       onRequestClose={onClose}
       presentationStyle="fullScreen"
+      statusBarTranslucent
+      navigationBarTranslucent
     >
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         <StatusBar style="light" />
-        {permission?.granted ? (
+        {open && permission?.granted ? (
           <CameraView ref={camera} animateShutter style={{ position: 'absolute', inset: 0 }} />
         ) : (
           <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: u(28), gap: u(16) }}>
@@ -79,14 +83,16 @@ export function SkinSetCamera({
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ color: '#fff', fontSize: u(17), fontWeight: '400', textAlign: 'center' }}
             >
-              Cần quyền camera để chụp da bò.
+              {canOpenSettings
+                ? 'Quyền camera đang tắt. Mở Cài đặt để cho phép chụp da bò.'
+                : 'Cần quyền camera để chụp da bò.'}
             </Text>
-            {permission?.canAskAgain !== false && (
-              <PrimaryButton
-                label="Cho phép dùng camera"
-                onPress={() => void requestPermission()}
-              />
-            )}
+            <PrimaryButton
+              label={canOpenSettings ? 'Mở Cài đặt' : 'Cho phép dùng camera'}
+              onPress={() =>
+                canOpenSettings ? void Linking.openSettings() : void requestPermission()
+              }
+            />
           </View>
         )}
 

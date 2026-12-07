@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
-import { useWindowDimensions, type LayoutChangeEvent } from 'react-native';
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -95,8 +95,9 @@ export function SwipeSteps({
   const pan = useMemo(
     () =>
       Gesture.Pan()
-        .activeOffsetX([-20, 20])
-        .failOffsetY([-15, 15])
+        .activeOffsetX([-24, 24])
+        .failOffsetY([-14, 14])
+        .hitSlop({ left: -24 })
         .onUpdate((e) => {
           'worklet';
           if (leavingSV.get()) return;
@@ -144,12 +145,12 @@ export function SwipeSteps({
   }));
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+    <View style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
       <GestureDetector gesture={pan}>
         <Animated.View onLayout={onLayout} style={[{ flex: 1, minHeight: 0 }, animatedStyle]}>
           {children}
         </Animated.View>
       </GestureDetector>
-    </GestureHandlerRootView>
+    </View>
   );
 }

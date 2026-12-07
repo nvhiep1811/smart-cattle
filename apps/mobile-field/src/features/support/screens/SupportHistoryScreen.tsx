@@ -37,6 +37,7 @@ export function SupportHistoryScreen() {
       <ScreenHeader title="Lịch sử hỗ trợ" back />
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={{ padding: u(16), gap: u(16), paddingBottom: u(32) }}
       >
         <View

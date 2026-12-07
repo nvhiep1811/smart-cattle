@@ -3,17 +3,29 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 /**
- * Face ID / fingerprint sign-in. The phone + password are stored in the Keychain / Keystore
- * behind the device's biometric check (SecureStore `requireAuthentication`), so reading them
- * needs the worker's face or finger; nothing is kept in plain storage. Native only.
+ * Biometric quick sign-in backed by hardware Keychain / Keystore + LocalAuthentication.
+ * Every read and write is gated behind `LocalAuthentication.authenticateAsync` — credentials are
+ * never read when biometric verification fails or is cancelled, and `WHEN_UNLOCKED_THIS_DEVICE_ONLY`
+ * avoids double prompts and works reliably across both Expo Go and standalone iOS/Android builds.
  */
 const CREDENTIALS = 'smartcattle_bio_credentials';
 const ENABLED = 'smartcattle_bio_enabled';
+const STORE_OPTS: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+};
 
 type Credentials = { username: string; password: string };
 
-/** "Face ID" or "Vân tay" when the phone can do it and has one enrolled; otherwise null. */
-export async function biometricLabel(): Promise<string | null> {
+export type BiometricKind = 'face' | 'fingerprint';
+
+export interface BiometricInfo {
+  label: string;
+  kind: BiometricKind;
+  enabled: boolean;
+}
+
+/** Platform-appropriate label & kind ("Face ID" / "Touch ID" on iOS; "Vân tay" / "Sinh trắc học" on Android). */
+export async function biometricCapability(): Promise<{ label: string; kind: BiometricKind } | null> {
   if (Platform.OS === 'web') return null;
   const [hardware, enrolled] = await Promise.all([
     LocalAuthentication.hasHardwareAsync(),
@@ -21,49 +33,63 @@ export async function biometricLabel(): Promise<string | null> {
   ]);
   if (!hardware || !enrolled) return null;
   const kinds = await LocalAuthentication.supportedAuthenticationTypesAsync();
-  return kinds.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)
-    ? 'Face ID'
-    : 'Vân tay';
+  const hasFace = kinds.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION);
+  const hasFinger = kinds.includes(LocalAuthentication.AuthenticationType.FINGERPRINT);
+  if (Platform.OS === 'ios') {
+    return hasFace
+      ? { label: 'Face ID', kind: 'face' }
+      : { label: 'Touch ID', kind: 'fingerprint' };
+  }
+  if (hasFinger) return { label: 'Vân tay', kind: 'fingerprint' };
+  if (hasFace) return { label: 'Khuôn mặt', kind: 'face' };
+  return { label: 'Sinh trắc học', kind: 'fingerprint' };
+}
+
+export async function biometricLabel(): Promise<string | null> {
+  const cap = await biometricCapability();
+  return cap?.label ?? null;
 }
 
 export async function biometricEnabled(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
-  return (await SecureStore.getItemAsync(ENABLED)) === '1';
+  return (await SecureStore.getItemAsync(ENABLED).catch(() => null)) === '1';
 }
 
-export async function saveBiometricLogin(credentials: Credentials): Promise<void> {
+export async function saveBiometricLogin(credentials: Credentials): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
   try {
-    await SecureStore.setItemAsync(CREDENTIALS, JSON.stringify(credentials), {
-      requireAuthentication: true,
-      authenticationPrompt: 'Bật đăng nhập nhanh SmartCattle',
+    const auth = await LocalAuthentication.authenticateAsync({
+      promptMessage: 'Bật đăng nhập nhanh SmartCattle',
+      cancelLabel: 'Huỷ',
+      disableDeviceFallback: false,
     });
-    await SecureStore.setItemAsync(ENABLED, '1');
-  } catch {
-    // If requireAuthentication fails (e.g. missing NSFaceIDUsageDescription in Expo Go),
-    // fallback gracefully to standard secure storage
-    try {
-      await SecureStore.setItemAsync(CREDENTIALS, JSON.stringify(credentials));
-      await SecureStore.setItemAsync(ENABLED, '1');
-    } catch {
-      // Ignore if secure storage is unavailable
-    }
+    if (!auth.success) return false;
+    // Remove any legacy entry saved with incompatible keychain ACL before writing fresh credentials.
+    await SecureStore.deleteItemAsync(CREDENTIALS).catch(() => undefined);
+    await SecureStore.setItemAsync(CREDENTIALS, JSON.stringify(credentials), STORE_OPTS);
+    await SecureStore.setItemAsync(ENABLED, '1', STORE_OPTS);
+    return true;
+  } catch (err) {
+    console.warn('Could not save biometric credentials.', err);
+    await forgetBiometricLogin();
+    return false;
   }
 }
 
-/** Prompts for the face/finger; null when the worker cancels or the item was invalidated. */
+/** Prompts for biometric verification; returns null whenever the user cancels or verification fails. */
 export async function readBiometricLogin(): Promise<Credentials | null> {
+  if (Platform.OS === 'web') return null;
   try {
-    let raw: string | null = null;
-    try {
-      raw = await SecureStore.getItemAsync(CREDENTIALS, {
-        requireAuthentication: true,
-        authenticationPrompt: 'Đăng nhập SmartCattle',
-      });
-    } catch {
-      raw = await SecureStore.getItemAsync(CREDENTIALS);
-    }
+    const auth = await LocalAuthentication.authenticateAsync({
+      promptMessage: 'Đăng nhập SmartCattle',
+      cancelLabel: 'Huỷ',
+      disableDeviceFallback: false,
+    });
+    if (!auth.success) return null;
+    const raw = await SecureStore.getItemAsync(CREDENTIALS);
     return raw ? (JSON.parse(raw) as Credentials) : null;
-  } catch {
+  } catch (err) {
+    console.warn('Could not read biometric credentials.', err);
     return null;
   }
 }

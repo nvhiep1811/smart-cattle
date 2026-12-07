@@ -60,11 +60,26 @@ public class SubscriptionLifecycleEmailPublisher {
         String recipient = owner(farmId);
         if (recipient == null) return;
         boolean defaultAvailable = defaultAvailable(farmId);
-        var variables = new HashMap<>(Map.of("planName", planName(planId), "expiryAt", expiryAt.toString(),
+        var offer = repository.planOffer(planId);
+        String resolvedPlanName = offer != null ? offer.name() : planName(planId);
+        var variables = new HashMap<>(Map.of("planName", resolvedPlanName, "expiryAt", expiryAt.toString(),
                 "days", Integer.toString(days), "nextAccessState", defaultAvailable ? "FREE" : "READ_ONLY"));
+        if (offer != null && "ACTIVE".equals(offer.status()) && offer.price() != null && offer.price().signum() > 0) {
+            variables.put("renewalPrice", formatRenewalPrice(offer.price(), offer.billingPeriodMonths()));
+        }
         if (cancellationPending && defaultAvailable) variables.put("downgradeAt", expiryAt.toString());
         enqueue("subscription-expiry:" + subscriptionId + ":P" + days + "D",
                 EmailTemplate.SUBSCRIPTION_EXPIRY_REMINDER, recipient, variables, expiryAt);
+    }
+
+    private String formatRenewalPrice(java.math.BigDecimal price, Integer billingPeriodMonths) {
+        Locale locale = Locale.forLanguageTag(properties.defaultLocale());
+        String formatted = java.text.NumberFormat.getIntegerInstance(locale).format(price.longValue());
+        int months = billingPeriodMonths == null || billingPeriodMonths < 1 ? 1 : billingPeriodMonths;
+        if ("en".equals(locale.getLanguage())) {
+            return months == 1 ? formatted + " VND / month" : formatted + " VND / " + months + " months";
+        }
+        return months == 1 ? formatted + " ₫ / tháng" : formatted + " ₫ / " + months + " tháng";
     }
 
     private String owner(UUID farmId) {

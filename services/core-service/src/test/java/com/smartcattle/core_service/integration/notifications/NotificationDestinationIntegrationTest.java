@@ -178,6 +178,41 @@ class NotificationDestinationIntegrationTest {
         }
     }
 
+    @Test void resolvesCompanionInboxIdWhenInAppExistsAndAllowsMarkingItRead() throws Exception {
+        var pushOnly = json.readTree(mvc.perform(as(get(path()), user, 5))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data");
+        assertThat(pushOnly.path("inboxNotificationId").isNull()).isTrue();
+
+        UUID inAppTask = UUID.randomUUID();
+        jdbc.update("UPDATE notification_preferences SET channels='{IN_APP,PUSH}' WHERE farm_membership_id=?", member);
+        jdbc.update("""
+                INSERT INTO work_tasks(id,farm_id,scheduled_at,due_at,assigned_membership_id,status,created_by,title,priority)
+                VALUES (?,?,'2090-01-01 08:00','2090-01-01 09:00',?,'PLANNED',?,'In-app companion task','NORMAL')
+                """, inAppTask, farm, member, user);
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> work.assigned(farm, inAppTask));
+        UUID inAppEvent = jdbc.queryForObject(
+                "SELECT id FROM notification_events WHERE farm_id=? AND related_resource_id=?", UUID.class, farm, inAppTask);
+        UUID expectedInboxId = jdbc.queryForObject(
+                "SELECT id FROM notifications WHERE source_event_id=?", UUID.class, inAppEvent);
+
+        mvc.perform(as(get("/notifications/events/" + inAppEvent + "/destination"), UUID.randomUUID(), 5))
+                .andExpect(status().isNotFound());
+
+        var data = json.readTree(mvc.perform(as(get("/notifications/events/" + inAppEvent + "/destination"), user, 5))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data");
+        assertThat(data.path("inboxNotificationId").asText()).isEqualTo(expectedInboxId.toString());
+
+        var marked = json.readTree(mvc.perform(as(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                "/notifications/" + expectedInboxId + "/read"), user, 5)
+                        .header("X-Farm-Id", farm))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data");
+        assertThat(marked.path("readAt").asText()).isNotBlank();
+        var unread = json.readTree(mvc.perform(as(get("/notifications?unreadOnly=true"), user, 5).header("X-Farm-Id", farm))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data");
+        assertThat(unread.path("page").path("totalElements").asInt()).isZero();
+    }
+
     private String path() { return "/notifications/events/" + event + "/destination"; }
     private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, UUID actor, long generation) {
         var auth = UsernamePasswordAuthenticationToken.authenticated(User.builder().id(actor).tokenVersion(0).build(), null, List.of());

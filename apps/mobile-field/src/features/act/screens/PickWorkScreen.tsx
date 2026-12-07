@@ -127,6 +127,7 @@ export function PickWorkScreen({ cattleId, code, barnName }: Props) {
       <ScrollView
         contentContainerStyle={{ padding: u(20), gap: u(20) }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         {cattleId ? (
           <Segmented

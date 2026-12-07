@@ -58,7 +58,10 @@ public class AcceptanceController {
             @RequestParam(required=false) List<UUID> ids) {return ok(phases.phases(farm,ids));}
     @PostMapping("/work-tasks/{id}/hand-in")
     public ApiResponse<Spec> handIn(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
-            @Valid @RequestBody(required=false) HandInRequest r) {return ok(reviews.handIn(farm,id,r==null?null:r.note()));}
+            @RequestHeader(value=DoneTime.DEVICE_TIME_HEADER,required=false) String deviceTime,
+            @Valid @RequestBody(required=false) HandInRequest r) {
+        return ok(reviews.handIn(farm,id,r==null?null:r.note(),r==null?null:r.doneAt(),deviceTime));
+    }
     @PostMapping("/work-tasks/{id}/review")
     public ApiResponse<Spec> review(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@Valid @RequestBody ReviewRequest r) {return ok(reviews.review(farm,id,r));}
     @PostMapping("/work-tasks/{id}/blocked")
@@ -67,7 +70,9 @@ public class AcceptanceController {
     @PostMapping("/work-tasks/{id}/late-excuse")
     public ApiResponse<Spec> excuseLate(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@Valid @RequestBody AcceptanceDtos.LateExcuseRequest r) {return ok(points.excuseLate(farm,id,r));}
     @PostMapping("/work-tasks/{id}/evidence-files")
-    public ApiResponse<Spec> bindPhotos(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@Valid @RequestBody PhotoRequest r) {return ok(photos.bind(farm,id,r));}
+    public ApiResponse<Spec> bindPhotos(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
+            @RequestHeader(value=DoneTime.DEVICE_TIME_HEADER,required=false) String deviceTime,
+            @Valid @RequestBody PhotoRequest r) {return ok(photos.bind(farm,id,r,deviceTime));}
     /** The assignee takes a photo off its step while the work is open (see TaskPhotoService.unbind). */
     @DeleteMapping("/work-tasks/{id}/evidence-files/{attachmentId}")
     public ApiResponse<Spec> unbindPhoto(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@PathVariable UUID attachmentId) {
@@ -135,6 +140,7 @@ public class AcceptanceController {
     public ApiResponse<Spec> recordTarget(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@PathVariable UUID cattleId,
             @RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody TargetRecord r) {return ok(targets.record(farm,key,id,cattleId,r));}
     @GetMapping("/work-task-reviews")
-    public ApiResponse<List<ReviewItem>> queue(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestParam(defaultValue="SUBMITTED") List<String> state) {return ok(reviews.queue(farm,state));}
+    public ApiResponse<List<ReviewItem>> queue(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestParam(defaultValue="SUBMITTED") List<String> state,
+            @RequestParam(required=false) UUID include) {return ok(reviews.queue(farm,state,include));}
     private static <T> ApiResponse<T> ok(T data) {return ApiResponse.success("SUCCESS","Operation completed successfully",data);}
 }

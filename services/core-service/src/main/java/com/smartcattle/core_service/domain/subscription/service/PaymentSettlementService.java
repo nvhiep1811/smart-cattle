@@ -11,6 +11,7 @@ import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionO
 import com.smartcattle.core_service.domain.subscription.upgrade.UpgradeCashSettlementService;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -129,6 +130,11 @@ public class PaymentSettlementService {
         else payments.markApplied(pending,upgradeAppliedAt);
         receipts.publish(pending);
         return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "APPLIED");
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<UUID> findPendingEventId(UUID farmId, UUID orderId) {
+        return payments.findPendingEventIdByOrder(farmId, orderId);
     }
 
     @Transactional

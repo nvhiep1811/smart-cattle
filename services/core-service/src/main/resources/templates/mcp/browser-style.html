@@ -1,0 +1,116 @@
+<style th:fragment="style">
+:root {
+  --ground: #f8faf8;
+  --surface: #fff;
+  --ink: #111827;
+  --muted: #4b5563;
+  --brand: #00704a;
+  --brand-deep: #064e3b;
+  --brand-soft: #d8f1e3;
+  --line: #d4d4d8;
+  --field-line: #68796e;
+  --danger: #9f1239;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: clamp(1rem, 5vw, 3rem) 1rem;
+  background: var(--ground);
+  color: var(--ink);
+  font: 1rem/1.6 system-ui, "Segoe UI", sans-serif;
+}
+main {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 2rem);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: .25rem solid var(--brand);
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+main.wide { max-width: 46rem; }
+h1, h2 { line-height: 1.25; letter-spacing: -.02em; }
+h1 { margin: 0 0 .75rem; font-size: clamp(1.5rem, 4vw, 2rem); text-align: center; text-wrap: balance; }
+h2 { margin: 0 0 .5rem; font-size: 1.125rem; }
+p { margin: .75rem 0; }
+ul { margin: .75rem 0; padding-inline-start: 1.5rem; }
+li + li { margin-block-start: .375rem; }
+.muted { color: var(--muted); }
+.page-intro { max-inline-size: 48ch; margin-inline: auto; text-align: center; }
+.panel {
+  margin: 1rem 0;
+  padding: .75rem 1rem;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+}
+.panel > :first-child { margin-block-start: 0; }
+.panel > :last-child { margin-block-end: 0; }
+[role="alert"], [role="status"] { padding: .75rem 1rem; border-radius: .5rem; }
+[role="alert"] { color: var(--danger); background: #fff1f2; }
+[role="status"] { color: var(--brand-deep); background: var(--brand-soft); }
+label { display: block; margin-bottom: .25rem; font-weight: 600; }
+input:not([type="hidden"]), select, button {
+  min-height: 2.75rem;
+  max-width: 100%;
+  font: inherit;
+  border: 1px solid var(--field-line);
+  border-radius: .5rem;
+}
+input:not([type="hidden"]), select { width: 100%; padding: .5rem .75rem; color: var(--ink); background: #fafafa; }
+button { cursor: pointer; padding: .5rem 1rem; font-weight: 600; color: var(--ink); background: var(--surface); }
+:is(button, .button-link).primary { color: var(--surface); background: var(--brand); border-color: var(--brand); }
+:is(button, .button-link).primary:hover:not(:disabled) { background: var(--brand-deep); }
+.button-link {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding: .5rem 1rem;
+  border: 1px solid var(--field-line);
+  border-radius: .5rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+button.secondary:hover { background: var(--ground); }
+button.danger { color: var(--danger); border-color: currentColor; }
+button.danger:hover { background: #fff1f2; }
+button:disabled { cursor: not-allowed; color: var(--muted); background: #f1f4f1; border-color: var(--line); }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .5rem;
+  max-inline-size: 26rem;
+  margin: 1rem auto;
+}
+.actions > :is(button, form, .button-link) { flex: 1 1 10rem; min-inline-size: 0; }
+.actions > form > button { inline-size: 100%; }
+.card-actions { display: flex; justify-content: flex-end; margin-block-start: .75rem; }
+.review-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: .375rem 1rem;
+  margin-block: .75rem;
+}
+.review-fields dt { font-weight: 600; }
+.review-fields dd { margin: 0; min-inline-size: 0; }
+.preview-value, .review-fields pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-fields pre { margin: 0; }
+.technical-details { border-block-end: 1px solid var(--line); margin-block: .5rem 1rem; }
+.technical-details summary { min-block-size: 2.75rem; padding: .5rem 0; cursor: pointer; color: var(--brand); font-weight: 600; }
+footer { margin-block-start: 1.25rem; padding-block-start: .5rem; border-block-start: 1px solid var(--line); text-align: center; }
+footer p { max-inline-size: 48ch; margin-inline: auto; }
+a { color: var(--brand); text-underline-offset: .16em; }
+footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+:is(a, button, input, select, summary):focus-visible { outline: .1875rem solid var(--brand); outline-offset: .1875rem; }
+@media (max-width: 29.99rem) {
+  .actions { flex-direction: column; }
+  .actions > :is(button, form, .button-link) { flex: none; }
+  .card-actions > button { inline-size: 100%; }
+  .review-fields { grid-template-columns: minmax(0, 1fr); gap: .125rem; }
+  .review-fields dd + dt { margin-block-start: .5rem; }
+}
+</style>

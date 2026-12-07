@@ -164,6 +164,7 @@ export function GroupRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? (sub ? `${title}, ${sub}` : title)}
+      android_ripple={{ color: 'rgba(0,0,0,0.06)' }}
       onPress={() => {
         selectionFeedback();
         onPress();

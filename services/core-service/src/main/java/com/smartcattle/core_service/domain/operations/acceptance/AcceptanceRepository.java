@@ -48,7 +48,8 @@ public class AcceptanceRepository {
                 r.getTimestamp("decided_at") == null ? null : r.getTimestamp("decided_at").toInstant(),
                 r.getObject("redo_due_at", LocalDateTime.class), r.getString("blocked_reason"), r.getString("blocked_note"),
                 r.getTimestamp("blocked_at") == null ? null : r.getTimestamp("blocked_at").toInstant(),
-                r.getString("late_excuse_reason"), r.getString("late_excuse_note"));
+                r.getString("late_excuse_reason"), r.getString("late_excuse_note"),
+                r.getObject("done_at", LocalDateTime.class), r.getString("done_at_source"));
         return new Spec(r.getObject("work_task_id", UUID.class), r.getString("task_type"), r.getString("review_level"), evidence,
                 submitted, r.getObject("submitted_by", UUID.class),
                 r.getTimestamp("submitted_at") == null ? null : r.getTimestamp("submitted_at").toInstant(), done, total, review,
@@ -144,7 +145,7 @@ public class AcceptanceRepository {
                 INSERT INTO work_task_specs(work_task_id,farm_id,task_type,review_level,evidence,to_barn_id,medication_id) VALUES (?,?,?,?,?::jsonb,?,?)
                 ON CONFLICT (work_task_id) DO UPDATE SET task_type=EXCLUDED.task_type, review_level=EXCLUDED.review_level,
                     evidence=EXCLUDED.evidence, to_barn_id=EXCLUDED.to_barn_id, medication_id=EXCLUDED.medication_id, submitted='[]'::jsonb, submitted_by=NULL, submitted_at=NULL, review_state='OPEN', checks=NULL, suspect=false,
-                    handed_in_by=NULL, handed_in_at=NULL, decision=NULL, decision_note=NULL, decided_by=NULL, decided_at=NULL,
+                    handed_in_by=NULL, handed_in_at=NULL, done_at=NULL, done_at_source=NULL, device_skew_ms=NULL, decision=NULL, decision_note=NULL, decided_by=NULL, decided_at=NULL,
                     redo_due_at=NULL, updated_at=now()
                 """, task, farm, type, level, write(evidence), toBarn, medication);
         return spec(farm, task).orElseThrow();
@@ -263,12 +264,29 @@ public class AcceptanceRepository {
 
     /** The assignee handed the work in (or it was accepted right away when its review is automatic). */
     public Spec handIn(UUID farm, UUID task, UUID actor, LocalDateTime at, String state) {
+        return handIn(farm, task, actor, at, new DoneTime.Done(at, DoneTime.SERVER, null, null), state);
+    }
+
+    /** As handIn: received at {@code receivedAt} (server), the work done at {@code done}. */
+    public Spec handIn(UUID farm, UUID task, UUID actor, LocalDateTime receivedAt, DoneTime.Done done, String state) {
         jdbc.update("""
-                UPDATE work_task_specs SET review_state=?, handed_in_by=?, handed_in_at=?, blocked_reason=NULL,
-                    blocked_note=NULL, blocked_at=NULL, updated_at=now()
+                UPDATE work_task_specs SET review_state=?, handed_in_by=?, handed_in_at=?, done_at=?, done_at_source=?,
+                    device_skew_ms=?, blocked_reason=NULL, blocked_note=NULL, blocked_at=NULL, updated_at=now()
                 WHERE farm_id=? AND work_task_id=?
-                """, state, actor, at, farm, task);
+                """, state, actor, receivedAt, done.at(), done.source(), done.skewMs(), farm, task);
         return spec(farm, task).orElseThrow();
+    }
+
+    /** When the work was planned to start and its due time (a redo's own due first). */
+    public record Times(LocalDateTime plannedStart, LocalDateTime due) {}
+
+    public Times times(UUID farm, UUID task) {
+        return jdbc.query("""
+                SELECT COALESCE(t.planned_starts_at, t.scheduled_at), COALESCE(s.redo_due_at, t.due_at)
+                FROM work_tasks t LEFT JOIN work_task_specs s ON s.farm_id=t.farm_id AND s.work_task_id=t.id
+                WHERE t.farm_id=? AND t.id=?
+                """, (r, n) -> new Times(r.getObject(1, LocalDateTime.class), r.getObject(2, LocalDateTime.class)),
+                farm, task).stream().findFirst().orElse(new Times(null, null));
     }
 
     public boolean suspect(UUID farm, UUID task) {
@@ -326,6 +344,13 @@ public class AcceptanceRepository {
                 r.getString(4) == null ? null : read(r, "submitted", SUBMITTED), r.getTimestamp(5).toInstant()), farm, task);
     }
 
+    /** True when the task was created by a worker's own self-report ("Làm rồi gửi duyệt"). */
+    public boolean isSelfReport(UUID farm, UUID task) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM work_task_review_events WHERE farm_id=? AND work_task_id=? AND event='SELF_REPORT')",
+                Boolean.class, farm, task));
+    }
+
     /** A task's hand-ins and decisions, oldest first, each with who made it as the farm calls them. */
     public List<AcceptanceDtos.HistoryRow> history(UUID farm, UUID task) {
         return jdbc.query("""
@@ -342,13 +367,20 @@ public class AcceptanceRepository {
 
     /** The review queue: tasks in these review states (at most 50). */
     public List<ReviewItem> queue(UUID farm, List<String> states) {
+        return queue(farm, states, null);
+    }
+
+    /** As queue, {@code include} first when it is in these states (a task opened from a link is never cut off). */
+    public List<ReviewItem> queue(UUID farm, List<String> states, UUID include) {
         // Waiting work: the longest waiting first; decided work: the latest decision first.
-        String order = states.contains("ACCEPTED") ? "s.updated_at DESC, t.id" : "COALESCE(s.handed_in_at, t.scheduled_at), t.id";
+        String order = (include == null ? "" : "(s.work_task_id = ?) DESC, ")
+                + (states.contains("ACCEPTED") ? "s.updated_at DESC, t.id" : "COALESCE(s.handed_in_at, t.scheduled_at), t.id");
         String marks = String.join(",", states.stream().map(s -> "?").toList());
         var args = new java.util.ArrayList<Object>(List.of(farm));
         args.addAll(states);
+        if (include != null) args.add(include);
         List<ReviewItem> rows = jdbc.query("""
-                SELECT s.*, t.title, t.assigned_membership_id, t.scheduled_at, t.due_at, t.started_at, t.status,
+                SELECT s.*, t.title, t.description, t.assigned_membership_id, t.scheduled_at, t.due_at, t.started_at, t.status,
                        COALESCE(NULLIF(m.farm_display_name,''), NULLIF(u.display_name,''), u.username) AS assignee_name
                 FROM work_task_specs s
                 JOIN work_tasks t ON t.farm_id=s.farm_id AND t.id=s.work_task_id
@@ -362,11 +394,12 @@ public class AcceptanceRepository {
                 r.getObject("assigned_membership_id", UUID.class), r.getString("assignee_name"),
                 r.getObject("scheduled_at", LocalDateTime.class), r.getObject("due_at", LocalDateTime.class),
                 r.getObject("started_at", LocalDateTime.class), r.getString("status"), spec.mapRow(r, n), List.of(),
-                r.getString("checks") == null ? List.of() : read(r, "checks", CHECKS), r.getBoolean("suspect")),
+                r.getString("checks") == null ? List.of() : read(r, "checks", CHECKS), r.getBoolean("suspect"),
+                r.getString("description")),
                 args.toArray());
         return rows.stream().map(i -> new ReviewItem(i.workTaskId(), i.title(), i.assignedMembershipId(), i.assigneeName(),
                 i.scheduledAt(), i.dueAt(), i.startedAt(), i.status(), i.spec(), events(farm, i.workTaskId()), i.checks(),
-                i.suspect())).toList();
+                i.suspect(), i.description())).toList();
     }
 
     /** The live (not cancelled) tasks handed out from the plan items of these lots on a date, by lot and slot. */
@@ -391,6 +424,17 @@ public class AcceptanceRepository {
         jdbc.update("INSERT INTO work_task_evidence_files(id,farm_id,work_task_id,evidence_index,uploader_id) VALUES (?,?,?,?,?)",
                 set, farm, task, index, uploader);
         return set;
+    }
+
+    /** When the task's last photo was taken (corrected phone time), null when none says. */
+    public LocalDateTime lastPhotoTakenAt(UUID farm, UUID task) {
+        return jdbc.queryForObject("SELECT max(taken_at) FROM work_task_evidence_files WHERE farm_id=? AND work_task_id=?",
+                LocalDateTime.class, farm, task);
+    }
+
+    /** When a set's photos were taken (the phone's clock, corrected). */
+    public void evidenceTakenAt(UUID farm, UUID set, LocalDateTime takenAt) {
+        jdbc.update("UPDATE work_task_evidence_files SET taken_at=? WHERE farm_id=? AND id=?", takenAt, farm, set);
     }
 
     /** A new set of photos of one cow, on a task's photo step (work each cow is photographed for). */

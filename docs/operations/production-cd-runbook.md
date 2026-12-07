@@ -54,8 +54,26 @@ Prepare these operator-owned inputs before dispatching `promote` with `mcp_produ
 5. In `operator.yaml`, register only the intended production public clients with exact redirect URIs and reviewed scopes. Grant `mcp.propose` only to clients approved to create proposals. Since the production profile advertises `offline_access` globally, **every registered client must set `refresh-enabled: true`** and the app must request fresh offline consent. Set `app.mcp.proposals.approval-base-url` to `https://mcp.smartcattle.id.vn/api/v1/approvals/mcp`. Do not add wildcard redirects or client secrets for public MCP clients.
 6. Check Compose safely before activation (`docker compose --env-file /opt/smartcattle/.env.prod --env-file <verified-release>/release.env -f .../docker-compose.prod.yml -f .../docker-compose.prod.images.yml -f .../docker-compose.prod.mcp-production.yml config --quiet`). Do not paste rendered Compose config into tickets; it can contain environment secrets.
 7. After the matching release is accepted on staging and `main` is unchanged, dispatch `operation=promote`, enter the successful `staging_run_id`, and check `mcp_production`. The VPS gate validates the private material and exactly two farm UUIDs before pulling/activating. The deployment then requires public HTTPS OAuth discovery to match the dedicated hostname, advertise exactly `mcp.read`, `mcp.propose`, and `offline_access`, and return the expected anonymous 401 resource challenge. Failure rolls back the candidate to the verified base release with MCP off and leaves release state unverified.
-8. After deploy, manually test each intended client with PKCE and new consent, read access for both allowed farms under their respective user memberships, refresh after access-token expiry, and one proposal/approval lifecycle. Record only SHA/run ID, farm labels (not IDs if evidence is shared), client names, and outcomes; never record tokens, keys, or payloads. The CI ingress probe does not authenticate a client or prove that a user can reach a farm.
+8. After deploy, follow [Production MCP canary](#production-mcp-canary). A green ingress probe does not authenticate any connector or prove that a user can reach a farm.
 9. To disable MCP, dispatch a reviewed `promote` or `rollback` with `mcp_production` unchecked. To retain MCP during a later deployment, explicitly check it again and keep the protected files/allowlist valid. A production rollback to an older bundle lacking the MCP overlay must be performed with the checkbox off.
+
+For the production pilot, after the release supports the option and renewal
+has passed in the [isolated refresh pilot](mcp-local-pilot.md#verify-r09-renewal-with-chatgpt),
+set `app.mcp.oauth.refresh-idle-timeout: P1D` and
+`app.mcp.access.grant-ttl: P7D` under the corresponding existing sections of the
+protected `operator.yaml`. Apply via the reviewed release process so Core reloads
+the file; do not put the setting in the Compose overlay. Without an override,
+the defaults remain one hour idle and one day absolute. The new absolute limit
+applies only to new grants; neither setting extends a deadline already saved.
+
+#### Production MCP canary
+
+1. **Routine release:** Confirm web/API health and make a fresh `barn_list` call using a known-good connector on an allowed farm. Verify a new tool call was processed; a conversational answer can be cached. Keep existing connections intact.
+2. **First activation or a change to OAuth/client settings:** Use a dedicated test connection for each affected connector. Check sign-in and consent, return to the connector, then make a fresh read. On first activation verify both allowed farms with accounts that have the respective memberships. Check cleanup by revoking only the test grant in **AI Connections** and verifying the next read is denied.
+3. **Changes to renewal:** Before revoking the test grant, make another fresh read without signing in once the original access token would have expired (allow six minutes from issuance). Verify renewal occurred on Core using approved diagnostics; the connector can renew before expiry. A fresh read with no observed server-side renewal is not proof of refresh. The [read-only staging profile](mcp-staging-acceptance.md) does not test refresh or writes.
+4. **First write enablement or changes to proposal/approval:** Use approved test data only. Verify an unapproved proposal has not written data. With separate approval to perform the test write, approve a harmless proposal in the browser and verify the resulting record. If no approved production test data or write permission is available, do not mutate farm data; report that production write acceptance was not run.
+
+Record SHA/run ID, connector, non-sensitive test labels and pass/fail/not-run only. Never attach consent URLs, credentials, raw payloads or tool results. If a production canary fails after a successful deploy, stop acceptance and follow the [operator incident and rollback guidance](ai-gateway-mcp-runbook.md#oauthmcp-incidents); automatic rollback is part of deploy validation, not the manual canary.
 
 ### Production SSH preflight
 

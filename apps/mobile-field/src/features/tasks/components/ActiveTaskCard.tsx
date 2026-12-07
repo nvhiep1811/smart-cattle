@@ -21,8 +21,12 @@ export function ActiveTaskCard({ task, onPressAction }: ActiveTaskCardProps) {
     task.badgeColor || (isUrgent ? '#b91c1c' : isCompleted ? '#166534' : '#854d0e');
 
   return (
-    <View
-      style={{
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Mở công việc ${task.title}`}
+      onPress={onPressAction}
+      cssInterop={false}
+      style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -37,7 +41,8 @@ export function ActiveTaskCard({ task, onPressAction }: ActiveTaskCardProps) {
         shadowRadius: u(12),
         shadowOffset: { width: 0, height: u(4) },
         elevation: 4,
-      }}
+        opacity: pressed ? 0.92 : 1,
+      })}
     >
       {/* Left: Status kicker (ĐANG LÀM) + Ratio (18/27) */}
       <View style={{ alignItems: 'flex-start', minWidth: u(68) }}>
@@ -115,16 +120,12 @@ export function ActiveTaskCard({ task, onPressAction }: ActiveTaskCardProps) {
         </Text>
       </View>
 
-      {/* Right: Circular CTA Button [ -> ] */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Tiếp tục ${task.title}`}
-        hitSlop={8}
-        onPress={onPressAction}
+      {/* Right: Circular CTA Indicator [ -> ] */}
+      <View
         style={{
-          width: btnSize,
-          height: btnSize,
-          borderRadius: btnSize / 2,
+          width: Math.max(44, btnSize),
+          height: Math.max(44, btnSize),
+          borderRadius: Math.max(22, btnSize / 2),
           backgroundColor: colors.brand,
           alignItems: 'center',
           justifyContent: 'center',
@@ -136,7 +137,7 @@ export function ActiveTaskCard({ task, onPressAction }: ActiveTaskCardProps) {
         }}
       >
         <ArrowRight size={u(20)} color="#ffffff" strokeWidth={2.5} />
-      </Pressable>
-    </View>
+      </View>
+    </Pressable>
   );
 }

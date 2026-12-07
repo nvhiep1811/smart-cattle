@@ -2,11 +2,21 @@ import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, LogOut, QrCode, ScanFace } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Fingerprint,
+  LogOut,
+  QrCode,
+  ScanFace,
+  X,
+} from 'lucide-react-native';
+import { useCallback, useRef, useState } from 'react';
 import {
   Alert,
-  KeyboardAvoidingView,
+  AppState,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -15,20 +25,22 @@ import {
   type TextInputInstance,
   View,
 } from 'react-native';
-import Animated, { SlideInDown } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { ApiError } from '@/api/errors';
-import { PrimaryButton } from '@/components/ui';
+import { KeyboardAwareView, PrimaryButton } from '@/components/ui';
+import { useKeyboardOpen } from '@/hooks/useKeyboardOverlap';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import { prefetchHomeData } from '@/lib/homePrefetch';
-import { errorFeedback, fade, pop, rise } from '@/utils/motion';
+import { useLaunchTransition } from '@/providers';
+import { errorFeedback, successFeedback } from '@/utils/motion';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import {
+  biometricCapability,
   biometricEnabled,
-  biometricLabel,
   forgetBiometricLogin,
   readBiometricLogin,
   saveBiometricLogin,
+  type BiometricInfo,
 } from '../utils/biometric';
 import { loginError } from '../utils/labels';
 import { useSession } from '../hooks/session';
@@ -36,81 +48,102 @@ import { useSession } from '../hooks/session';
 /** Left untouched this long, sign-in plays the intro, like a kiosk. */
 const IDLE_MS = 3 * 60 * 1000;
 
+/** Offers Face ID / fingerprint setup cleanly after landing on Home without blocking the sign-in transition. */
+function scheduleBiometricOffer(
+  label: string,
+  creds: { username: string; password: string },
+) {
+  setTimeout(() => {
+    Alert.alert(`Dùng ${label} cho lần sau?`, 'Đăng nhập nhanh, không phải gõ mật khẩu.', [
+      { text: 'Để sau', style: 'cancel' },
+      {
+        text: 'Bật',
+        onPress: () => {
+          void saveBiometricLogin(creds).then((saved) => {
+            if (saved) successFeedback();
+          });
+        },
+      },
+    ]);
+  }, 480);
+}
+
 /** Returning workers sign in with account + password (or Face ID); first-timers go to activation. */
 export function LoginScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { runTransition } = useLaunchTransition();
   const d = useDesign();
-  const scrollRef = useKeyboardScroll();
+  const { scrollRef, onScroll, scrollToFocused } = useKeyboardScroll();
+  const keyboardOpen = useKeyboardOpen();
   const { u } = d;
   const { state, signIn } = useSession();
-  const [account, setAccount] = useState('');
+  const [account, setAccount] = useState(() =>
+    state.status === 'signedOut' ? (state.prefillAccount ?? '') : '',
+  );
   const [password, setPassword] = useState('');
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [bio, setBio] = useState<{ label: string; enabled: boolean } | null>(null);
+  const [bio, setBio] = useState<BiometricInfo | null>(null);
   const passwordRef = useRef<TextInputInstance>(null);
+  const autoPromptedRef = useRef(false);
   const endedRemotely = state.status === 'signedOut' && state.endedRemotely;
-
-  useEffect(() => {
-    void (async () => {
-      const label = await biometricLabel();
-      if (label) setBio({ label, enabled: await biometricEnabled() });
-    })();
-  }, []);
+  const passwordChanged = state.status === 'signedOut' && state.reason === 'passwordChanged';
+  const manualSignOut = state.status === 'signedOut' && state.reason === 'manual';
 
   const username = account.trim();
   const ready = username.length > 0 && password.length > 0;
-
-  const finish = () => router.replace('/home');
 
   const showIntro = useCallback(
     () => router.push({ pathname: '/intro', params: { replay: '1' } }),
     [router],
   );
 
-  // Any touch or keystroke restarts the 3-minute clock; it only runs while this screen is shown.
+  // Pause the 3-minute idle kiosk clock while the user is typing or the app is backgrounded.
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const armIdle = useCallback(() => {
     if (idle.current) clearTimeout(idle.current);
+    if (keyboardOpen || AppState.currentState !== 'active') return;
     idle.current = setTimeout(showIntro, IDLE_MS);
-  }, [showIntro]);
+  }, [keyboardOpen, showIntro]);
   useFocusEffect(
     useCallback(() => {
       armIdle();
+      const sub = AppState.addEventListener('change', (next) => {
+        if (next === 'active') armIdle();
+        else if (idle.current) clearTimeout(idle.current);
+      });
       return () => {
+        sub.remove();
         if (idle.current) clearTimeout(idle.current);
       };
     }, [armIdle]),
   );
 
-  /** After a first password sign-in, offer Face ID / fingerprint for next time. */
-  const offerBiometric = (creds: { username: string; password: string }) =>
-    new Promise<void>((resolve) => {
-      if (!bio || bio.enabled) return resolve();
-      Alert.alert(`Dùng ${bio.label} cho lần sau?`, 'Đăng nhập nhanh, không phải gõ mật khẩu.', [
-        { text: 'Để sau', style: 'cancel', onPress: () => resolve() },
-        {
-          text: 'Bật',
-          onPress: () => void saveBiometricLogin(creds).finally(() => resolve()),
-        },
-      ]);
-    });
-
   const submit = async () => {
     if (busy) return;
     // The button stays solid as drawn; an empty form explains itself instead of greying out.
     if (!ready) return setError('Nhập tài khoản và mật khẩu.');
+    Keyboard.dismiss();
     setBusy(true);
     setError(null);
+    const shouldOfferBio = Boolean(bio && !bio.enabled);
+    const bioName = bio?.label;
     try {
-      const profile = await signIn(username, password);
-      // Warm today's tasks in parallel with any biometric prompt so Home renders live data on frame 0.
-      const warm = prefetchHomeData(queryClient, profile);
-      await offerBiometric({ username, password });
-      await warm;
-      finish();
+      await runTransition(
+        async () => {
+          const profile = await signIn(username, password);
+          const warm = prefetchHomeData(queryClient, profile, { timeoutMs: 1800 });
+          router.replace('/home');
+          await warm;
+        },
+        // Auth call enforces its own 8s timeout; prefetch caps at 1.8s so overlay never stalls.
+        { maxHoldMs: 10_000, propagateError: true, hapticOnRelease: true },
+      );
+      if (shouldOfferBio && bioName) {
+        scheduleBiometricOffer(bioName, { username, password });
+      }
     } catch (err) {
       errorFeedback();
       setError(loginError(err));
@@ -119,16 +152,22 @@ export function LoginScreen() {
     }
   };
 
-  const quickSignIn = async () => {
+  const quickSignIn = useCallback(async () => {
     if (busy) return;
     const creds = await readBiometricLogin();
     if (!creds) return;
     setBusy(true);
     setError(null);
     try {
-      const profile = await signIn(creds.username, creds.password);
-      await prefetchHomeData(queryClient, profile);
-      finish();
+      await runTransition(
+        async () => {
+          const profile = await signIn(creds.username, creds.password);
+          const warm = prefetchHomeData(queryClient, profile, { timeoutMs: 1800 });
+          router.replace('/home');
+          await warm;
+        },
+        { maxHoldMs: 10_000, propagateError: true, hapticOnRelease: true },
+      );
     } catch (err) {
       if (
         err instanceof ApiError &&
@@ -142,11 +181,41 @@ export function LoginScreen() {
     } finally {
       setBusy(false);
     }
-  };
+  }, [busy, queryClient, router, runTransition, signIn]);
 
-  const logo = u(112);
+  // Refresh biometric availability on every focus; auto-prompt once on fresh sign-out entry (never right after manual logout).
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      void (async () => {
+        const [cap, enabled] = await Promise.all([biometricCapability(), biometricEnabled()]);
+        if (!alive) return;
+        setBio(cap ? { ...cap, enabled } : null);
+        if (
+          cap &&
+          enabled &&
+          !autoPromptedRef.current &&
+          !endedRemotely &&
+          !passwordChanged &&
+          !manualSignOut
+        ) {
+          autoPromptedRef.current = true;
+          timer = setTimeout(() => {
+            if (alive) void quickSignIn();
+          }, 240);
+        }
+      })();
+      return () => {
+        alive = false;
+        if (timer) clearTimeout(timer);
+      };
+    }, [endedRemotely, passwordChanged, manualSignOut, quickSignIn]),
+  );
+
+  const logo = keyboardOpen ? u(64) : u(112);
   // Canvas column is 104 wide; iOS's system face sets Vietnamese wider, so it may grow, never clip.
-  const label = [type(u, 15, 20), { minWidth: u(104), flexShrink: 0, color: colors.inkSoft }];
+  const label = [type(u, 15, 20), { minWidth: u(96), flexShrink: 0, color: colors.inkSoft }];
   const input = {
     flex: 1,
     minWidth: 0,
@@ -155,10 +224,12 @@ export function LoginScreen() {
     fontSize: u(16),
     letterSpacing: 0,
     color: colors.ink,
-    paddingVertical: 0,
+    paddingVertical: u(8),
+    includeFontPadding: false,
+    textAlignVertical: 'center' as const,
   };
   const link = {
-    minHeight: 44,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -166,9 +237,8 @@ export function LoginScreen() {
   } as const;
 
   return (
-    <KeyboardAvoidingView
+    <KeyboardAwareView
       style={{ flex: 1, backgroundColor: colors.brandDeep }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       onStartShouldSetResponderCapture={() => {
         armIdle();
         return false;
@@ -179,17 +249,20 @@ export function LoginScreen() {
         ref={scrollRef}
         contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         bounces={false}
       >
-        {/* Canvas: logo, name and the sign-out notice centred on deep green, faint rings behind. */}
+        {/* Canvas: logo & name compact gracefully when keyboard opens so inputs stay fully visible. */}
         <View
           style={{
-            flex: 1,
+            flex: keyboardOpen ? 0 : 1,
             alignItems: 'center',
             justifyContent: 'center',
-            gap: u(20),
-            paddingTop: d.top(47 + 24),
-            paddingBottom: u(24),
+            gap: keyboardOpen ? u(10) : u(20),
+            paddingTop: d.safeTop + (keyboardOpen ? u(28) : u(56)),
+            paddingBottom: keyboardOpen ? u(16) : u(24),
           }}
         >
           <Svg
@@ -211,8 +284,7 @@ export function LoginScreen() {
               />
             ))}
           </Svg>
-          <Animated.View
-            entering={pop}
+          <View
             style={{
               width: logo,
               height: logo,
@@ -220,10 +292,10 @@ export function LoginScreen() {
               overflow: 'hidden',
               backgroundColor: '#fff',
               shadowColor: '#000',
-              shadowOpacity: 0.35,
-              shadowRadius: u(25),
-              shadowOffset: { width: 0, height: u(20) },
-              elevation: 10,
+              shadowOpacity: 0.25,
+              shadowRadius: u(20),
+              shadowOffset: { width: 0, height: u(14) },
+              elevation: 8,
             }}
           >
             <Image
@@ -232,17 +304,15 @@ export function LoginScreen() {
               contentFit="cover"
               style={{ width: logo, height: logo }}
             />
-          </Animated.View>
-          <Animated.Text
-            entering={rise(1)}
+          </View>
+          <Text
             maxFontSizeMultiplier={MAX_SCALE}
             style={[type(u, 28, 34, -0.03), { fontWeight: '600', color: '#fff' }]}
           >
             SmartCattle
-          </Animated.Text>
+          </Text>
           {endedRemotely && (
-            <Animated.View
-              entering={fade(2)}
+            <View
               accessibilityLiveRegion="polite"
               style={{
                 flexDirection: 'row',
@@ -264,40 +334,43 @@ export function LoginScreen() {
               >
                 Chủ trại đã đăng xuất máy này
               </Text>
-            </Animated.View>
+            </View>
+          )}
+          {passwordChanged && (
+            <View
+              accessibilityLiveRegion="polite"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: u(8),
+                marginTop: u(4),
+                paddingVertical: u(9),
+                paddingHorizontal: u(14),
+                borderRadius: 999,
+                backgroundColor: 'rgba(255,255,255,0.16)',
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.28)',
+              }}
+            >
+              <CheckCircle2 size={u(16)} strokeWidth={2} color="#fff" />
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[type(u, 13, 16), { fontWeight: '500', color: '#fff' }]}
+              >
+                Đã đổi mật khẩu · Đăng nhập lại bằng mật khẩu mới
+              </Text>
+            </View>
           )}
         </View>
 
-        {/* Same spot as the splash's top action: replays the intro. */}
-        <Pressable
-          accessibilityRole="button"
-          onPress={showIntro}
-          hitSlop={8}
+        {/* Grounded white login sheet: arrives steadily with the route fade instead of bouncing up. */}
+        <View
           style={{
-            position: 'absolute',
-            right: u(20),
-            top: d.top(54),
-            minHeight: 44,
-            justifyContent: 'center',
-            paddingHorizontal: u(8),
-          }}
-        >
-          <Text
-            maxFontSizeMultiplier={MAX_SCALE}
-            style={[type(u, 15, 20), { fontWeight: '400', color: '#fff' }]}
-          >
-            Giới thiệu
-          </Text>
-        </Pressable>
-
-        {/* Canvas: white sheet, 30/22/34 padding, 14 between items. Springs up on arrival. */}
-        <Animated.View
-          entering={SlideInDown.springify().damping(22).stiffness(150)}
-          style={{
+            flex: keyboardOpen ? 1 : undefined,
             gap: u(14),
-            paddingTop: u(30),
+            paddingTop: keyboardOpen ? u(22) : u(30),
             paddingHorizontal: u(22),
-            paddingBottom: d.bottom(34),
+            paddingBottom: keyboardOpen ? u(20) : d.bottom(34),
             backgroundColor: '#fff',
             borderTopLeftRadius: u(32),
             borderTopRightRadius: u(32),
@@ -309,8 +382,10 @@ export function LoginScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: u(12),
-                height: Math.max(48, u(56)),
-                paddingHorizontal: u(16),
+                minHeight: Math.max(52, u(56)),
+                paddingLeft: u(16),
+                paddingRight: u(6),
+                paddingVertical: u(4),
               }}
             >
               <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
@@ -328,13 +403,29 @@ export function LoginScreen() {
                 autoComplete="username"
                 textContentType="username"
                 returnKeyType="next"
-                onSubmitEditing={() => passwordRef.current?.focus()}
+                submitBehavior="submit"
+                onSubmitEditing={() => {
+                  passwordRef.current?.focus();
+                  scrollToFocused();
+                }}
                 placeholder="Tên đăng nhập / SĐT"
-                placeholderTextColor="#a1a1aa"
+                placeholderTextColor="#71717a"
                 selectionColor={colors.brand}
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={input}
               />
+              {account.length > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Xoá tài khoản"
+                  onPress={() => setAccount('')}
+                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <X size={u(18)} strokeWidth={1.8} color={colors.inkSoft} />
+                </Pressable>
+              ) : (
+                <View style={{ width: u(10) }} />
+              )}
             </View>
             <View style={{ height: 1, marginLeft: u(16), backgroundColor: '#dfe5e1' }} />
             <View
@@ -342,9 +433,10 @@ export function LoginScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: u(12),
-                height: Math.max(48, u(56)),
+                minHeight: Math.max(52, u(56)),
                 paddingLeft: u(16),
                 paddingRight: u(6),
+                paddingVertical: u(4),
               }}
             >
               <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
@@ -355,7 +447,7 @@ export function LoginScreen() {
                 accessibilityLabel="Mật khẩu"
                 value={password}
                 placeholder="Nhập mật khẩu"
-                placeholderTextColor="#a1a1aa"
+                placeholderTextColor="#71717a"
                 onChangeText={(v) => {
                   setPassword(v);
                   armIdle();
@@ -364,6 +456,7 @@ export function LoginScreen() {
                 autoComplete="current-password"
                 textContentType="password"
                 returnKeyType="go"
+                onFocus={() => scrollToFocused()}
                 onSubmitEditing={submit}
                 selectionColor={colors.brand}
                 maxFontSizeMultiplier={MAX_SCALE}
@@ -376,7 +469,7 @@ export function LoginScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={shown ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 onPress={() => setShown((v) => !v)}
-                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+                style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
               >
                 {shown ? (
                   <EyeOff size={u(20)} strokeWidth={1.6} color={colors.inkSoft} />
@@ -392,7 +485,7 @@ export function LoginScreen() {
             onPress={() => router.push('/reset-password')}
             style={{
               alignSelf: 'flex-end',
-              minHeight: 32,
+              minHeight: 44,
               justifyContent: 'center',
               paddingHorizontal: u(4),
             }}
@@ -418,23 +511,38 @@ export function LoginScreen() {
           <PrimaryButton
             label="Đăng nhập"
             onPress={submit}
-            loading={busy}
+            disabled={busy}
             style={{ marginTop: u(6) }}
           />
 
           {bio?.enabled && (
             <Pressable
               accessibilityRole="button"
-              onPress={quickSignIn}
+              onPress={() => void quickSignIn()}
               disabled={busy}
-              style={link}
+              style={{
+                minHeight: Math.max(48, u(50)),
+                borderRadius: u(14),
+                borderWidth: 1,
+                borderColor: '#d7e2dc',
+                backgroundColor: '#f5f8f6',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: u(8),
+                paddingHorizontal: u(16),
+              }}
             >
-              <ScanFace size={u(20)} strokeWidth={1.6} color={colors.brandDeep} />
+              {bio.kind === 'face' ? (
+                <ScanFace size={u(20)} strokeWidth={1.8} color={colors.brandDeep} />
+              ) : (
+                <Fingerprint size={u(20)} strokeWidth={1.8} color={colors.brandDeep} />
+              )}
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={[type(u, 17, 20), { fontWeight: '500', color: colors.brandDeep }]}
+                style={[type(u, 16, 20), { fontWeight: '600', color: colors.brandDeep }]}
               >
-                {bio.label}
+                Đăng nhập bằng {bio.label}
               </Text>
             </Pressable>
           )}
@@ -454,8 +562,30 @@ export function LoginScreen() {
               Lần đầu? Kích hoạt bằng mã
             </Text>
           </Pressable>
-        </Animated.View>
+        </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+      {/* Pinned safely below the status bar outside ScrollView so keyboard never pushes it into system icons. */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={showIntro}
+        hitSlop={8}
+        style={{
+          position: 'absolute',
+          right: u(16),
+          top: d.safeTop + u(8),
+          minHeight: 44,
+          justifyContent: 'center',
+          paddingHorizontal: u(10),
+          zIndex: 20,
+        }}
+      >
+        <Text
+          maxFontSizeMultiplier={MAX_SCALE}
+          style={[type(u, 15, 20), { fontWeight: '500', color: '#fff' }]}
+        >
+          Giới thiệu
+        </Text>
+      </Pressable>
+    </KeyboardAwareView>
   );
 }

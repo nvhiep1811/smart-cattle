@@ -33,6 +33,8 @@ public class SubscriptionOrderService {
     private final PlanPolicyRepository policies;
     @Value("${app.subscription.orders.preparation-minutes:15}")
     private int preparationMinutes;
+    @Value("${app.subscription.renewal.window-days:7}")
+    private int renewalWindowDays = 7;
 
     @Transactional
     public SubscriptionOrderDto prepare(UUID farm, String key, PrepareSubscriptionOrderRequest request) {
@@ -50,31 +52,54 @@ public class SubscriptionOrderService {
             return order;
         }
         orders.expireLocalOrders(farm, now);
-        if (orders.hasUnresolved(farm)) throw conflict("Farm already has an unresolved subscription order");
+        if (orders.hasUnresolved(farm)) {
+            throw new AppException(ErrorCode.SUBSCRIPTION_ORDER_ALREADY_OPEN, "Farm already has an unresolved subscription order");
+        }
         var selected = orders.lockOffer(request.planId());
-        var policy = policies.requireSnapshot(request.planId());
+        var policy = requirePurchasablePolicy(request.planId());
         // Owner-account revocation need not lock this farm. Recheck after the last blocking catalog lock,
         // using fresh billing authorization SQL rather than a previously managed membership/user entity.
         access.lock(farm);
         // Catalog contention must not consume the new order's lifetime or use a stale subscription boundary.
         now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         ServicePlanDto offer = selected.plan();
-        if (selected.version() != request.expectedPlanVersion()) throw conflict("Service plan version changed");
+        if (selected.version() != request.expectedPlanVersion()) {
+            throw new AppException(ErrorCode.SERVICE_PLAN_VERSION_MISMATCH, "Service plan version changed");
+        }
         if (!"ACTIVE".equals(selected.status()) || offer.defaultPlan() || !"VND".equals(offer.currency())
                 || offer.price() == null || offer.price().signum() <= 0 || offer.price().stripTrailingZeros().scale() > 0
-                || offer.billingPeriodMonths() == null || offer.billingPeriodMonths() <= 0) throw conflict("Offer cannot be purchased");
+                || offer.billingPeriodMonths() == null || offer.billingPeriodMonths() <= 0) {
+            throw new AppException(ErrorCode.SERVICE_PLAN_NOT_PURCHASABLE, "Offer cannot be purchased");
+        }
         ActiveSubscriptionDto basis = subscriptions.findActive(farm, now).orElse(null);
         boolean paid = basis != null && !orders.isDefaultPlan(basis.planId());
         switch (request.operation()) {
             case PURCHASE -> {
-                if (paid) throw conflict("Existing paid subscription requires renewal or change");
-                if (!cancellations.scheduledChanges(farm).isEmpty())
-                    throw conflict("A purchased plan change is still scheduled");
+                if (paid) {
+                    throw new AppException(ErrorCode.SUBSCRIPTION_STATE_CHANGED, "Existing paid subscription requires renewal or change");
+                }
+                if (!cancellations.scheduledChanges(farm).isEmpty()) {
+                    throw new AppException(ErrorCode.SUBSCRIPTION_STATE_CHANGED, "A purchased plan change is still scheduled");
+                }
             }
             case RENEW, CHANGE -> {
-                if (basis == null || !paid || basis.expiresAt() == null) throw conflict("A finite active paid subscription is required");
+                if (basis == null || !paid || basis.expiresAt() == null) {
+                    throw new AppException(ErrorCode.SUBSCRIPTION_STATE_CHANGED, "A finite active paid subscription is required");
+                }
                 boolean same = basis.planId().equals(offer.id());
-                if ((request.operation() == Operation.RENEW) != same) throw conflict("Operation does not match selected plan");
+                if ((request.operation() == Operation.RENEW) != same) {
+                    throw new AppException(ErrorCode.SUBSCRIPTION_STATE_CHANGED, "Operation does not match selected plan");
+                }
+                if (!cancellations.scheduledChanges(farm).isEmpty()) {
+                    throw new AppException(ErrorCode.SUBSCRIPTION_STATE_CHANGED, "A purchased plan change is already scheduled");
+                }
+                if (request.operation() == Operation.RENEW && renewalWindowDays >= 0) {
+                    Instant renewalOpensAt = basis.expiresAt().minus(renewalWindowDays, ChronoUnit.DAYS);
+                    if (now.isBefore(renewalOpensAt)) {
+                        throw new AppException(ErrorCode.SUBSCRIPTION_STATE_CHANGED,
+                                "Renewal opens " + renewalWindowDays + " days before the current term expires");
+                    }
+                }
             }
         }
         SubscriptionOrderDto order = new SubscriptionOrderDto(UUID.randomUUID(), farm, selected.version(), request.operation(),
@@ -96,6 +121,17 @@ public class SubscriptionOrderService {
         PageResponse.validate(page, size);
         return PageResponse.of(orders.list(farm, Instant.now(), size, (long) page * size), page, size,
                 orders.count(farm));
+    }
+
+    private com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicySnapshot requirePurchasablePolicy(UUID planId) {
+        try {
+            return policies.requireSnapshot(planId);
+        } catch (AppException e) {
+            if (e.getErrorCode() == ErrorCode.CONFLICT) {
+                throw new AppException(ErrorCode.SERVICE_PLAN_NOT_PURCHASABLE, e.getMessage());
+            }
+            throw e;
+        }
     }
 
     private AppException conflict(String message) { return new AppException(ErrorCode.CONFLICT, message); }

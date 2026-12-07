@@ -193,8 +193,10 @@ the missing request separately.
 
 If a client presents a refresh token twice, including a retry after a lost
 response, SmartCattle revokes that connection. Reconnect with fresh consent
-instead of repeatedly retrying. Tokens cannot refresh after one hour without
-successful renewal or past the original consent deadline.
+instead of repeatedly retrying. The default idle window is one hour; the
+configured `app.mcp.oauth.refresh-idle-timeout` governs newly issued or rotated
+tokens, without extending the original grant deadline. See the [operator
+runbook](ai-gateway-mcp-runbook.md#oauthmcp-incidents) for expiry and diagnosis.
 
 ## What this does not prove
 

@@ -15,7 +15,6 @@ import {
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -27,6 +26,7 @@ import {
   EmptyState,
   GroupTitle,
   IconTile,
+  KeyboardAwareView,
   PrimaryButton,
   Rows,
   ScreenHeader,
@@ -34,6 +34,7 @@ import {
   type TileTone,
 } from '@/components/ui';
 import { colors } from '@/theme/colors';
+import { formatClock } from '@/utils/formatClock';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { useProfile } from '@/features/auth';
 import { ReadingsSent } from '@/features/health';
@@ -54,7 +55,7 @@ import { pageCount, taskSteps } from '../utils/taskSteps';
 /** Starting opens this long before the planned time. */
 const EARLY_START_MIN = 30;
 
-const clockOf = (local?: string | null) => (local ? local.slice(11, 16) : null);
+const clockOf = (local?: string | null) => (local ? formatClock(local) : null);
 
 /**
  * One task as the worker reads it (design: App hiện trường · Nộp việc, màn việc — "Mọi việc · cùng một khuôn"): where
@@ -148,8 +149,8 @@ export function TaskRunScreen({ id }: { id: string }) {
       has.has(at('cam', 1)),
     ].filter(Boolean).length;
   })();
-  const time = task.scheduledAt.slice(11, 16);
-  const due = task.dueAt?.slice(11, 16);
+  const time = formatClock(task.scheduledAt);
+  const due = task.dueAt ? formatClock(task.dueAt) : undefined;
   const opensAt = new Date(task.scheduledAt).getTime() - EARLY_START_MIN * 60_000;
   const canStart = openedAt >= opensAt;
   const { place, facts } = taskFacts(
@@ -226,10 +227,7 @@ export function TaskRunScreen({ id }: { id: string }) {
   const ctaDisabled = !recheck && (settled || (task.status === 'PLANNED' && !canStart));
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ flex: 1, backgroundColor: colors.ground }}
-    >
+    <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <ScreenHeader
         title={head}
@@ -276,6 +274,7 @@ export function TaskRunScreen({ id }: { id: string }) {
           gap: u(22),
         }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
         <StatusLine task={task} review={spec?.review} due={due} queued={queued} />
 
@@ -312,7 +311,7 @@ export function TaskRunScreen({ id }: { id: string }) {
           </View>
         ) : null}
 
-        <TaskHistory entries={history.data ?? []} spec={spec} />
+        <TaskHistory entries={history.data ?? []} spec={spec} taskId={id} />
 
         {error ? (
           <Text
@@ -357,7 +356,7 @@ export function TaskRunScreen({ id }: { id: string }) {
           blocked.mutate({ reason, note: note || null }, { onSuccess: () => setBlocking(false) })
         }
       />
-    </KeyboardAvoidingView>
+    </KeyboardAwareView>
   );
 }
 

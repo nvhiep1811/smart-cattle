@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+# Never write __pycache__ into immutable release directories checked by diff -qr.
+export PYTHONDONTWRITEBYTECODE=1
 
 fail() { echo "$*" >&2; exit 1; }
 
@@ -93,7 +95,7 @@ validate_bundle() {
     [[ -f "$bundle/release.env" && -f "$manifests/docker-compose.prod.yml" &&
        -f "$manifests/docker-compose.prod.images.yml" ]] || return 1
     # Emit only the effective project name and persistent DB volume, never rendered secrets.
-    compose "$bundle" config --format json | python3 -c '
+    compose "$bundle" config --format json | python3 -B -c '
 import json, re, sys
 cfg = json.load(sys.stdin)
 for service, component in (("core-service", "core"), ("vision-service", "vision"), ("gateway", "gateway")):
@@ -255,14 +257,27 @@ preflight_mcp_production() {
        "https://$MCP_PRODUCTION_HOST" != "$PRODUCTION_API_URL" ]] || return 1
 
     for relative in infrastructure/docker/docker-compose.prod.mcp-production.yml \
-                    infrastructure/nginx/mcp-production.conf tools/ci/mcp_production_ingress_probe.py \
+                    infrastructure/nginx/mcp-production.conf tools/ci/mcp_ingress_probe.py \
+                    tools/ci/mcp_production_ingress_probe.py \
                     tools/ci/check_mcp_production_allowlist.py; do
         file="$bundle/$relative"
         [[ -f "$file" && ! -L "$file" && "$(realpath -- "$file")" == "$file" ]] || return 1
     done
-    python3 "$bundle/tools/ci/check_mcp_production_allowlist.py" "$ENV_PROD" >/dev/null 2>&1 || return 1
+    python3 -B "$bundle/tools/ci/check_mcp_production_allowlist.py" "$ENV_PROD" >/dev/null 2>&1 || return 1
     export MCP_PRODUCTION_DIR MCP_PRODUCTION_HOST
     MCP_DEPLOY_OVERLAY=production compose "$bundle" config --quiet >/dev/null 2>&1
+}
+
+report_mcp_container_diagnostics() {
+    local bundle="$1"
+    echo "--- Candidate MCP container state (before rollback) ---" >&2
+    docker inspect --format '{{.Name}} status={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{end}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} restarts={{.RestartCount}}' \
+        smartcattle-core smartcattle-gateway 2>&1 | cut -c1-240 >&2 || true
+    # Never emit MCP ingress access/request logs; surface only bounded startup, TLS, or OOM errors.
+    echo "--- Filtered Core/Gateway startup and TLS diagnostics (last 30 matches) ---" >&2
+    compose "$bundle" logs --no-color --tail 120 core-service gateway 2>&1 |
+        grep -E 'Tomcat|8443|SSL|PKCS12|KeyStore|OutOfMemory|OOM|BindException|Application run failed|Caused by:|upstream timed out|SSL_do_handshake|\[(emerg|crit|error)\]' |
+        tail -n 30 | cut -c1-240 >&2 || true
 }
 
 activate() {
@@ -271,10 +286,11 @@ activate() {
         probe_origin && probe_public &&
         { [[ "$mcp_mode" == off ]] ||
           { [[ "$mcp_mode" != staging ]] ||
-            { python3 "$bundle/tools/ci/mcp_ingress_probe.py" "$MCP_STAGING_HOST" --origin-ca "$MCP_STAGING_DIR/gateway-ca.pem" &&
-              python3 "$bundle/tools/ci/mcp_ingress_probe.py" "$MCP_STAGING_HOST"; }; } &&
+            { python3 -B "$bundle/tools/ci/mcp_ingress_probe.py" "$MCP_STAGING_HOST" --origin-ca "$MCP_STAGING_DIR/gateway-ca.pem" &&
+              python3 -B "$bundle/tools/ci/mcp_ingress_probe.py" "$MCP_STAGING_HOST"; }; } &&
           { [[ "$mcp_mode" != production ]] ||
-            python3 "$bundle/tools/ci/mcp_production_ingress_probe.py" "$MCP_PRODUCTION_HOST"; }; }
+            { python3 -B "$bundle/tools/ci/mcp_production_ingress_probe.py" "$MCP_PRODUCTION_HOST" --origin-loopback &&
+              python3 -B "$bundle/tools/ci/mcp_production_ingress_probe.py" "$MCP_PRODUCTION_HOST"; }; }; }
 }
 
 prepare_images() {
@@ -355,6 +371,8 @@ if ! activate "$CANDIDATE" "$CANDIDATE_MCP"; then
     if [[ "$CANDIDATE_MCP" == off ]]; then
         echo "--- Candidate container logs (last 80 lines each, before rollback) ---" >&2
         compose "$CANDIDATE" logs --no-color --tail 80 core-service gateway 2>&1 | cut -c1-300 >&2 || true
+    else
+        report_mcp_container_diagnostics "$CANDIDATE"
     fi
     # MCP opt-in can fail even when the candidate uses the same saved image set.
     # Re-applying the verified base without the optional overlay is still a recovery.

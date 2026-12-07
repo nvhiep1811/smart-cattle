@@ -14,6 +14,7 @@ import com.smartcattle.core_service.domain.reporting.repository.BarnOverviewRepo
 import com.smartcattle.core_service.domain.reporting.repository.BarnOverviewRepository.Weight;
 import com.smartcattle.core_service.domain.reporting.repository.BarnSlotReadRepository;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.operations.careplan.CarePlanDayService;
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.Severity;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import java.math.BigDecimal;
@@ -21,6 +22,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +42,7 @@ public class BarnOverviewService {
     private final BarnOverviewRepository repo;
     private final OperationsClock clock;
     private final BarnSlotReadRepository slots;
+    private final CarePlanDayService planDays;
 
     /** Owners and field workers of the farm; health counts cover the last {@code days} days including today. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -53,7 +56,11 @@ public class BarnOverviewService {
         var attention = repo.attention(farm, healthFrom.atStartOfDay(), end);
         var cases = repo.cases(farm, healthFrom.atStartOfDay(), end);
         var weights = repo.weights(farm);
-        var care = repo.careDue(farm, today.atStartOfDay(), end);
+        var care = new HashMap<>(repo.careDue(farm, today.atStartOfDay(), end));
+        for (var item : planDays.day(farm, today).items()) {
+            if (item.workTaskId() != null) continue;
+            for (UUID barnId : item.barnIds()) care.merge(barnId, 1L, Long::sum);
+        }
         var occupied = slots.occupied(farm);
 
         List<BarnSummary> barns = new ArrayList<>();

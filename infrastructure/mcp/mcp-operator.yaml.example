@@ -30,6 +30,8 @@ app:
       signing-key-file: /run/secrets/mcp-signing.pem
       key-id: replace-with-operator-key-id
       browser-session-ttl: PT15M
+      # Time since the last issue or successful refresh; never exceeds the grant deadline.
+      refresh-idle-timeout: PT1H # PT15M–P30D; pilot production can opt into P1D.
       # Shared discovery hint only. When true, every registered client must opt in to refresh.
       advertise-offline-access-in-resource-metadata: false
       clients:

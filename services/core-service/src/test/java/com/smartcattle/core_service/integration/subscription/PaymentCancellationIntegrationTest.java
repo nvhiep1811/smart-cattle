@@ -113,7 +113,7 @@ class PaymentCancellationIntegrationTest {
                 Boolean.class, order)).isTrue();
         assertThat(orders.get(farm, order).checkoutResolvedAt()).isNull();
         assertThatThrownBy(this::prepare).isInstanceOf(AppException.class)
-                .extracting(e -> ((AppException) e).getErrorCode()).isEqualTo(ErrorCode.CONFLICT);
+                .extracting(e -> ((AppException) e).getErrorCode()).isEqualTo(ErrorCode.SUBSCRIPTION_ORDER_ALREADY_OPEN);
     }
 
     @Test void failedProviderCancelStillDecidesByLookupAndKeepsPendingOpen() {

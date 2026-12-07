@@ -7,8 +7,10 @@ import { Building2, ChevronLeft, Star } from 'lucide-react';
 import { TICKET_PAGE_SIZE, type TicketStatus } from '@/api/admin/tickets';
 import { MEMBER_ROLE, ticketCode } from '@/components/domain/ticketLabels';
 import { QueryState } from '@/components/ui/QueryState';
+import { panelClass } from '@/components/ui/classes';
 import { useFarm } from '@/hooks/queries/admin/useFarms';
 import { useTicketPage, useTicketStats } from '@/hooks/queries/admin/useSupportTickets';
+import { PlatformCanvas } from '@/layouts/platform/PlatformCanvas';
 import { formatTime } from '@/utils/format';
 import { DESK_STATUS } from '../statusLabels';
 
@@ -101,10 +103,13 @@ export const FarmTicketsPage: React.FC = () => {
   const meta = [f?.provinceName, f?.address].filter(Boolean).join(' · ');
 
   return (
-    <section
-      aria-label={f?.name ? t`Đơn hỗ trợ của ${f.name}` : t`Đơn hỗ trợ của trang trại`}
-      className="flex h-full min-w-0 min-h-0 flex-1 flex-col overflow-hidden bg-surface"
+    <PlatformCanvas
+      label={f?.name ? t`Đơn hỗ trợ của ${f.name}` : t`Đơn hỗ trợ của trang trại`}
     >
+      <section
+        aria-label={f?.name ? t`Đơn hỗ trợ của ${f.name}` : t`Đơn hỗ trợ của trang trại`}
+        className={`${panelClass} flex h-full min-h-0 min-w-0 flex-1 flex-col bg-surface`}
+      >
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-6 px-6 pb-3.5 pt-[18px]">
         <div className="flex min-w-0 flex-col gap-1">
           <Link
@@ -304,7 +309,8 @@ export const FarmTicketsPage: React.FC = () => {
           </button>
         </span>
       </div>
-    </section>
+      </section>
+    </PlatformCanvas>
   );
 };
 

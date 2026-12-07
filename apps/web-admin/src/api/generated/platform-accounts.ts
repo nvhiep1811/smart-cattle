@@ -106,6 +106,11 @@ export interface components {
       version: number;
       /** Format: date-time */
       createdAt: string;
+      /**
+       * Format: date-time
+       * @description Last authenticated request recorded for the account (web or app); null before any.
+       */
+      lastSeenAt?: string | null;
     };
     AccountFarm: {
       /** Format: uuid */
@@ -191,8 +196,11 @@ export interface operations {
   listPlatformAccounts: {
     parameters: {
       query?: {
+        /** @description Contained in username, email or display name; Vietnamese marks and case ignored. */
         query?: string;
         enabled?: boolean;
+        /** @description Only accounts never active or not active in this many days. */
+        idleDays?: number;
         page?: number;
         size?: number;
       };

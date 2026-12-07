@@ -1,6 +1,6 @@
 import { invariant } from '../../lib/invariants.ts';
 import type { KeyValueStorage } from '../storage/types';
-import type { EntityType, SnapshotItem } from './api';
+import type { EntityType, SnapshotItem, SyncChangeItem } from './api';
 
 const STORAGE_KEY_PREFIX = 'smartcattle_sync_store_';
 
@@ -133,6 +133,44 @@ export class LocalStore {
       const when = [t.scheduledAt, t.dueAt].find((v): v is string => typeof v === 'string');
       return when?.slice(0, 10) === day;
     });
+  }
+
+  /**
+   * Applies committed change-feed items (UPSERT/DELETE) and persists atomically before ACK.
+   * Per openapi-sync-changes-v1: deleting CATTLE discards its offline GROWTH_RECORD cache too.
+   */
+  async applyChanges(items: readonly SyncChangeItem[]): Promise<number> {
+    if (items.length === 0) return 0;
+    invariant(this.currentFarmId, 'LocalStore must be initialized with a farmId before applying changes.');
+    for (const item of items) {
+      if (item.operation === 'UPSERT' && item.data) {
+        let map = this.activeStore.get(item.entityType);
+        if (!map) {
+          map = new Map();
+          this.activeStore.set(item.entityType, map);
+        }
+        map.set(item.entityId, item.data);
+      } else if (item.operation === 'DELETE') {
+        this.activeStore.get(item.entityType)?.delete(item.entityId);
+        if (item.entityType === 'CATTLE') {
+          const growth = this.activeStore.get('GROWTH_RECORD');
+          if (growth) {
+            for (const [id, rec] of growth.entries()) {
+              if (rec.cattleId === item.entityId) growth.delete(id);
+            }
+          }
+        }
+      }
+    }
+    const serializable: Record<string, Record<string, Record<string, unknown>>> = {};
+    for (const [typeKey, entities] of this.activeStore.entries()) {
+      serializable[typeKey] = Object.fromEntries(entities.entries());
+    }
+    await this.storage.setItem(
+      `${STORAGE_KEY_PREFIX}${this.currentFarmId}`,
+      JSON.stringify(serializable),
+    );
+    return items.length;
   }
 
   /**

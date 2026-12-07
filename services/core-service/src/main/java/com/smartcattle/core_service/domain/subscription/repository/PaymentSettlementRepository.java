@@ -125,6 +125,13 @@ public class PaymentSettlementRepository {
                 (row,n) -> row.getObject(1,UUID.class),binding.orderId(),eventId).stream().findFirst().orElse(null);
     }
 
+    public Optional<UUID> findPendingEventIdByOrder(UUID farmId, UUID orderId) {
+        return jdbc.query("""
+                SELECT payment_event_id FROM subscription_payment_settlements
+                WHERE farm_id=? AND subscription_order_id=? AND status IN ('VERIFIED_PENDING_APPLY','RETRYABLE')
+                """, (rs, row) -> rs.getObject(1, UUID.class), farmId, orderId).stream().findFirst();
+    }
+
     public Optional<PendingSettlement> lockForApply(UUID eventId) {
         // Reconciliation and subscription commands take farm -> order locks.
         // Resolve only the identity first; state/offer are read again under locks.

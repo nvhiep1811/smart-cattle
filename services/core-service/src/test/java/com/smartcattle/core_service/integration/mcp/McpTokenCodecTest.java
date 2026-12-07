@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
@@ -62,6 +63,25 @@ class McpTokenCodecTest {
     @Test void validatedExpiryRemainsAvailableToBoundStatefulTransportLifetime() {
         var verified = codec().decode(sign(claims(), "at+jwt"));
         assertThat(verified).hasFieldOrPropertyWithValue("expiresAt", NOW.plusSeconds(299));
+    }
+    @Test void replacingSigningMaterialRejectsAnUnexpiredOldTokenAndAcceptsANewToken() throws Exception {
+        var oldToken = sign(claims(), "at+jwt");
+        assertThat(codec().decode(oldToken).grantId()).isEqualTo(GRANT);
+
+        var generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        var replacement = generator.generateKeyPair();
+        var replacementKey = new RSAKey.Builder((RSAPublicKey) replacement.getPublic())
+                .privateKey((RSAPrivateKey) replacement.getPrivate()).keyID("replacement-fixture-key").build();
+        var newSigner = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(replacementKey)));
+        var newToken = newSigner.encode(JwtEncoderParameters.from(
+                JwsHeader.with(SignatureAlgorithm.RS256).type("at+jwt").build(), claims().build())).getTokenValue();
+        var rotated = new McpTokenCodec((RSAPublicKey) replacement.getPublic(), URI.create(ISSUER),
+                URI.create(RESOURCE), Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThatThrownBy(() -> rotated.decode(oldToken)).isInstanceOfSatisfying(AppException.class,
+                error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+        assertThat(rotated.decode(newToken).grantId()).isEqualTo(GRANT);
     }
     @Test void wrongIssuerAudienceTypeAndFutureIssuedAtAreRejected() {
         for (var invalid : List.of(claims().issuer("https://other.example.test"), claims().audience(List.of("other-api")),

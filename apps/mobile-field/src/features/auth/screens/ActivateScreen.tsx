@@ -1,11 +1,11 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Camera } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { Camera, Settings, Zap, ZapOff } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -22,8 +22,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { ApiError } from '@/api/errors';
-import { BackButton, PrimaryButton } from '@/components/ui';
+import { BackButton, KeyboardAwareView, PrimaryButton } from '@/components/ui';
 import { errorFeedback, fade, rise, successFeedback } from '@/utils/motion';
+import { useKeyboardOpen } from '@/hooks/useKeyboardOverlap';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import { previewActivation } from '@/api/auth.api';
@@ -76,13 +77,26 @@ function ScanBar({ left, top, span }: { left: number; top: number; span: number 
 export function ActivateScreen() {
   const router = useRouter();
   const d = useDesign();
-  const scrollRef = useKeyboardScroll();
+  const { scrollRef, onScroll } = useKeyboardScroll();
+  const keyboardOpen = useKeyboardOpen();
   const { u } = d;
   const [permission, requestPermission] = useCameraPermissions();
+  const [focused, setFocused] = useState(true);
+  const [torch, setTorch] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const handled = useRef<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => {
+        setFocused(false);
+        setTorch(false);
+      };
+    }, []),
+  );
   // A wrong code shakes the field, the way a lock refuses a key.
   const shakeX = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }));
@@ -97,8 +111,10 @@ export function ActivateScreen() {
     );
   };
 
-  const panel = d.top(468);
+  const panel = keyboardOpen ? d.safeTop + u(92) : d.top(440);
   const corner = u(36);
+  const canOpenSettings = permission?.status === 'denied' && permission?.canAskAgain === false;
+  const cameraActive = focused && !keyboardOpen && permission?.granted === true;
 
   const submit = async (value = code) => {
     if (value.length !== CODE_LENGTH || busy) return;
@@ -134,34 +150,52 @@ export function ActivateScreen() {
   } as const;
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.ground }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="light" />
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={{ minHeight: d.height }}
+        contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         bounces={false}
       >
-        {/* Canvas: the top 468 is the dark viewfinder, rounded 36 at the bottom. */}
+        {/* Canvas: dark viewfinder at top, collapses gently when keyboard opens so input + CTA stay visible. */}
         <View
           style={{
             height: panel,
-            borderBottomLeftRadius: u(36),
-            borderBottomRightRadius: u(36),
+            borderBottomLeftRadius: u(32),
+            borderBottomRightRadius: u(32),
             overflow: 'hidden',
             backgroundColor: colors.forest,
           }}
         >
-          {permission?.granted ? (
+          {cameraActive ? (
             <CameraView
               style={{ flex: 1 }}
               facing="back"
+              enableTorch={torch}
               barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
               onBarcodeScanned={busy ? undefined : onScan}
             />
+          ) : keyboardOpen ? (
+            <View
+              style={{
+                flex: 1,
+                justifyContent: 'flex-end',
+                alignItems: 'center',
+                paddingBottom: u(16),
+                paddingTop: d.safeTop + u(16),
+              }}
+            >
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[type(u, 14, 18), { color: 'rgba(255,255,255,0.82)' }]}
+              >
+                Đang nhập mã kích hoạt 8 ký tự
+              </Text>
+            </View>
           ) : (
             <View
               style={{
@@ -169,119 +203,125 @@ export function ActivateScreen() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: u(14),
-                paddingHorizontal: u(64),
-                paddingTop: d.top(60) - u(60),
+                paddingHorizontal: u(48),
+                paddingTop: d.safeTop + u(28),
               }}
             >
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={[type(u, 15, 20), { color: 'rgba(255,255,255,0.82)', textAlign: 'center' }]}
+                style={[type(u, 15, 20), { color: 'rgba(255,255,255,0.88)', textAlign: 'center' }]}
               >
-                Cho phép camera để quét mã QR trên phiếu kích hoạt.
+                {canOpenSettings
+                  ? 'Quyền camera đang tắt. Mở Cài đặt để bật camera quét mã QR, hoặc nhập mã 8 ký tự bên dưới.'
+                  : 'Cho phép camera để quét mã QR trên phiếu kích hoạt.'}
               </Text>
               <Pressable
                 accessibilityRole="button"
-                onPress={requestPermission}
+                onPress={() => (canOpenSettings ? void Linking.openSettings() : void requestPermission())}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: u(8),
-                  minHeight: 44,
-                  paddingHorizontal: u(16),
+                  minHeight: 48,
+                  paddingHorizontal: u(18),
                   borderRadius: 999,
-                  backgroundColor: 'rgba(255,255,255,0.14)',
+                  backgroundColor: 'rgba(255,255,255,0.16)',
                   borderWidth: 1,
-                  borderColor: 'rgba(255,255,255,0.28)',
+                  borderColor: 'rgba(255,255,255,0.32)',
                 }}
               >
-                <Camera size={u(18)} strokeWidth={1.8} color="#fff" />
+                {canOpenSettings ? (
+                  <Settings size={u(18)} strokeWidth={1.8} color="#fff" />
+                ) : (
+                  <Camera size={u(18)} strokeWidth={1.8} color="#fff" />
+                )}
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
-                  style={[type(u, 15, 20), { color: '#fff', fontWeight: '400' }]}
+                  style={[type(u, 15, 20), { color: '#fff', fontWeight: '500' }]}
                 >
-                  Bật camera
+                  {canOpenSettings ? 'Mở Cài đặt' : 'Bật camera'}
                 </Text>
               </Pressable>
             </View>
           )}
           <LinearGradient
             pointerEvents="none"
-            colors={['rgba(0,0,0,0.28)', 'rgba(0,0,0,0)']}
-            style={{ position: 'absolute', left: 0, right: 0, top: 0, height: d.top(140) }}
+            colors={['rgba(0,0,0,0.34)', 'rgba(0,0,0,0)']}
+            style={{ position: 'absolute', left: 0, right: 0, top: 0, height: d.safeTop + u(64) }}
           />
-          <View
-            pointerEvents="none"
-            style={[
-              cornerBase,
-              {
-                left: u(56),
-                top: d.top(104),
-                borderLeftWidth: 3,
-                borderTopWidth: 3,
-                borderTopLeftRadius: u(14),
-              },
-            ]}
-          />
-          <View
-            pointerEvents="none"
-            style={[
-              cornerBase,
-              {
-                right: u(56),
-                top: d.top(104),
-                borderRightWidth: 3,
-                borderTopWidth: 3,
-                borderTopRightRadius: u(14),
-              },
-            ]}
-          />
-          <View
-            pointerEvents="none"
-            style={[
-              cornerBase,
-              {
-                left: u(56),
-                bottom: u(60),
-                borderLeftWidth: 3,
-                borderBottomWidth: 3,
-                borderBottomLeftRadius: u(14),
-              },
-            ]}
-          />
-          <View
-            pointerEvents="none"
-            style={[
-              cornerBase,
-              {
-                right: u(56),
-                bottom: u(60),
-                borderRightWidth: 3,
-                borderBottomWidth: 3,
-                borderBottomRightRadius: u(14),
-              },
-            ]}
-          />
-          {permission?.granted && <ScanBar left={u(62)} top={d.top(276)} span={d.width - u(124)} />}
+          {!keyboardOpen && (
+            <>
+              <View
+                pointerEvents="none"
+                style={[
+                  cornerBase,
+                  {
+                    left: u(56),
+                    top: d.safeTop + u(60),
+                    borderLeftWidth: 3,
+                    borderTopWidth: 3,
+                    borderTopLeftRadius: u(14),
+                  },
+                ]}
+              />
+              <View
+                pointerEvents="none"
+                style={[
+                  cornerBase,
+                  {
+                    right: u(56),
+                    top: d.safeTop + u(60),
+                    borderRightWidth: 3,
+                    borderTopWidth: 3,
+                    borderTopRightRadius: u(14),
+                  },
+                ]}
+              />
+              <View
+                pointerEvents="none"
+                style={[
+                  cornerBase,
+                  {
+                    left: u(56),
+                    bottom: u(48),
+                    borderLeftWidth: 3,
+                    borderBottomWidth: 3,
+                    borderBottomLeftRadius: u(14),
+                  },
+                ]}
+              />
+              <View
+                pointerEvents="none"
+                style={[
+                  cornerBase,
+                  {
+                    right: u(56),
+                    bottom: u(48),
+                    borderRightWidth: 3,
+                    borderBottomWidth: 3,
+                    borderBottomRightRadius: u(14),
+                  },
+                ]}
+              />
+              {cameraActive && <ScanBar left={u(62)} top={d.safeTop + u(200)} span={d.width - u(124)} />}
+            </>
+          )}
         </View>
-        <BackButton
-          light
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))}
-        />
 
-        {/* Canvas: title at y 492, code field, and the action pinned 36 from the bottom. */}
+        {/* Canvas: title, code field, and action pinned cleanly above bottom safe area / keyboard. */}
         <View
           style={{
             flex: 1,
-            paddingHorizontal: u(28),
-            paddingTop: d.top(492) - panel,
-            paddingBottom: d.bottom(36),
+            paddingHorizontal: u(24),
+            paddingTop: u(20),
+            paddingBottom: keyboardOpen ? u(16) : d.bottom(36),
           }}
         >
           <Animated.Text
             entering={rise(0)}
             accessibilityRole="header"
             maxFontSizeMultiplier={MAX_SCALE}
-            style={[type(u, 38, 42, -0.03), { color: colors.brandInk }]}
+            style={[type(u, 36, 42, -0.03), { color: colors.brandInk }]}
           >
             Kích hoạt
           </Animated.Text>
@@ -290,13 +330,13 @@ export function ActivateScreen() {
             maxFontSizeMultiplier={MAX_SCALE}
             style={[type(u, 15, 20), { marginTop: u(6), color: colors.inkMuted }]}
           >
-            Quét mã QR hoặc gõ mã trên phiếu
+            Quét mã QR hoặc gõ mã 8 ký tự trên phiếu
           </Animated.Text>
           <Animated.View entering={rise(2)}>
             <Animated.View
               style={[
                 {
-                  marginTop: u(20) - 4,
+                  marginTop: u(18),
                   padding: 4,
                   borderRadius: u(16) + 4,
                   backgroundColor: error ? 'rgba(190,18,60,0.10)' : 'rgba(0,112,74,0.10)',
@@ -319,22 +359,25 @@ export function ActivateScreen() {
                 returnKeyType="go"
                 onSubmitEditing={() => void submit()}
                 placeholder="XXXX-XXXX"
-                placeholderTextColor="#c4ccc7"
+                placeholderTextColor="#7c8781"
                 selectionColor={colors.amber}
                 maxFontSizeMultiplier={1.1}
                 style={{
-                  height: u(66),
+                  minHeight: Math.max(58, u(64)),
                   borderRadius: u(16),
                   backgroundColor: '#fff',
                   borderWidth: 1.5,
                   borderColor: error ? colors.danger : colors.brandInk,
                   textAlign: 'center',
+                  textAlignVertical: 'center',
+                  includeFontPadding: false,
                   fontVariant: ['tabular-nums'],
-                  fontSize: u(28),
+                  fontSize: u(26),
                   fontWeight: '600',
-                  letterSpacing: u(28) * 0.16,
+                  letterSpacing: u(26) * 0.14,
                   color: colors.ink,
-                  paddingVertical: 0,
+                  paddingHorizontal: u(12),
+                  paddingVertical: u(10),
                 }}
               />
             </Animated.View>
@@ -349,7 +392,7 @@ export function ActivateScreen() {
               {error}
             </Animated.Text>
           )}
-          <View style={{ flex: 1, minHeight: u(20) }} />
+          <View style={{ flex: 1, minHeight: u(16) }} />
           <PrimaryButton
             label="Tiếp tục"
             onPress={() => void submit()}
@@ -358,6 +401,36 @@ export function ActivateScreen() {
           />
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+      <BackButton
+        light
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))}
+      />
+      {cameraActive && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={torch ? 'Tắt đèn pin' : 'Bật đèn pin'}
+          onPress={() => setTorch((v) => !v)}
+          hitSlop={8}
+          style={{
+            position: 'absolute',
+            right: u(16),
+            top: d.safeTop + u(8),
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: 'rgba(0,0,0,0.36)',
+            zIndex: 20,
+          }}
+        >
+          {torch ? (
+            <Zap size={u(20)} strokeWidth={2} color="#facc15" fill="#facc15" />
+          ) : (
+            <ZapOff size={u(20)} strokeWidth={2} color="#fff" />
+          )}
+        </Pressable>
+      )}
+    </KeyboardAwareView>
   );
 }

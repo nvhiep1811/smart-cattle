@@ -60,15 +60,33 @@ if [[ "$scenario" == production-mcp-* ]]; then
     touch "$RELEASE_BUNDLE/infrastructure/docker/docker-compose.prod.mcp-production.yml" \
           "$RELEASE_BUNDLE/infrastructure/nginx/mcp-production.conf"
     cp tools/ci/check_mcp_production_allowlist.py "$RELEASE_BUNDLE/tools/ci/"
+    cat > "$RELEASE_BUNDLE/tools/ci/mcp_ingress_probe.py" <<'PY'
+PROBE_HELPER_VERSION = 1
+PY
     cat > "$RELEASE_BUNDLE/tools/ci/mcp_production_ingress_probe.py" <<'PY'
+import mcp_ingress_probe
 import os
 import pathlib
 import sys
 
+assert mcp_ingress_probe.PROBE_HELPER_VERSION == 1
 assert sys.argv[1] == "mcp.smartcattle.id.vn"
-with (pathlib.Path(os.environ["FIXTURE_ROOT"]) / "mcp-production-probes.log").open("a") as stream:
-    stream.write("public\n")
+mode = "origin" if "--origin-loopback" in sys.argv else "public"
+root = pathlib.Path(os.environ["FIXTURE_ROOT"])
+with (root / "mcp-production-probes.log").open("a") as stream:
+    stream.write(mode + "\n")
+scenario = os.environ["FIXTURE_SCENARIO"]
+if scenario == "production-mcp-origin-reject" and mode == "origin":
+    sys.exit(1)
+if scenario == "production-mcp-reject-retry" and mode == "public":
+    marker = root / "failed-once"
+    if not marker.exists():
+        marker.write_text("1")
+        sys.exit(1)
 PY
+    if [[ "$scenario" == "production-mcp-reject-retry" ]]; then
+        cp -R "$RELEASE_BUNDLE" "$root/fresh-bundle"
+    fi
 fi
 
 if [[ "$scenario" == staging-candidate-mcp-* ]]; then
@@ -244,8 +262,28 @@ case "$scenario" in
         fi
         if [[ "$scenario" == production-mcp-pass ]]; then
             [[ "$(cat "$root/mcp-overlay.log")" == "$FIXTURE_NEW on" ]]
-            [[ "$(cat "$root/mcp-production-probes.log")" == "public" ]]
+            [[ "$(cat "$root/mcp-production-probes.log")" == $'origin\npublic' ]]
+            [[ ! -e "$new/tools/ci/__pycache__" ]]
         fi
+        ;;
+    production-mcp-origin-reject)
+        [[ "$status" != 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_OLD" ]]
+        [[ ! -e "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" && ! -e "$DEPLOY_DIR/.release-pending" ]]
+        [[ "$(cat "$root/mcp-overlay.log")" == "$(printf '%s on\n%s off' "$FIXTURE_NEW" "$FIXTURE_OLD")" ]]
+        [[ "$(cat "$root/mcp-production-probes.log")" == "origin" ]]
+        [[ ! -e "$new/tools/ci/__pycache__" ]]
+        ;;
+    production-mcp-reject-retry)
+        [[ "$status" != 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_OLD" ]]
+        [[ ! -e "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" && ! -e "$DEPLOY_DIR/.release-pending" ]]
+        [[ ! -e "$new/tools/ci/__pycache__" ]]
+        export RELEASE_BUNDLE="$root/fresh-bundle"
+        retry_status=0
+        bash "$script" || retry_status=$?
+        [[ "$retry_status" == 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_NEW" ]]
+        [[ -f "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" && ! -e "$DEPLOY_DIR/.release-pending" ]]
+        [[ "$(cat "$root/mcp-production-probes.log")" == $'origin\npublic\norigin\npublic' ]]
+        [[ ! -e "$new/tools/ci/__pycache__" ]]
         ;;
     rollback|public-failure|origin-failure|public-origin-error|rollback-failed|staging-candidate-rollback|staging-candidate-mcp-reject)
         [[ "$status" != 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_OLD" ]]

@@ -5,6 +5,7 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.Connection;
 import com.smartcattle.core_service.domain.mcp.repository.McpGrantRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -23,8 +24,11 @@ public class McpConnectionService {
                                 @Qualifier("mcpUtcClock") Clock clock) {
         this.browser = browser; this.grants = grants; this.clock = clock;
     }
-    @Transactional(readOnly = true) public List<Connection> list(Authentication authentication) {
-        return grants.connections(browser.require(authentication).getId());
+    public record ConnectionPage(List<Connection> connections, Instant asOf) { }
+
+    @Transactional(readOnly = true) public ConnectionPage list(Authentication authentication) {
+        var stored = grants.connections(browser.require(authentication).getId());
+        return new ConnectionPage(stored, clock.instant());
     }
     @Transactional public void revoke(Authentication authentication, UUID id) {
         UUID actor = browser.require(authentication).getId();

@@ -75,6 +75,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/production-batches/{batchId}/feed-logs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Owner-only list of feed logs for a production batch
+     * @description Available to the selected farm owner only. Returns the daily feed logs of the batch fed in [from, to) (sorted newest-first by fedAt), ACTIVE only unless includeVoided=true, with feeder/approver provenance, work task link, evidence photo count, trough state, and whether each log falls inside the FCR period [fcrFrom, fcrTo) (which may end before `to`, so later feedings show as not yet counted). Also returns per-feed-type active totals over the FCR period and medianUnitPrice for outlier highlighting. Actor-scoped @RateLimit applies.
+     */
+    get: operations['getBatchFeedLogs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{batchId}/fcr-closes': {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner closes a lot's FCR period, keeping its numbers
+     * @description Farm owner only, idempotent by Idempotency-Key, actor-scoped @RateLimit. The period's FCR must be computable (no reason left), else 409. Stores FCR, feed kg, gain kg and feed cost as they stand; closing the same window again supersedes the earlier close. Closing never blocks later writes: GET …/fattening lists them as lateChanges.
+     */
+    post: operations['closeBatchFcrPeriod'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{batchId}/weigh-rounds': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Owner-only full-lot weigh round dates
+     * @description Available to the selected farm owner only. Returns business dates (newest-first) on which at least 80% of active batch members had a recorded weight (weighing or intake weight on entry day). Actor-scoped @RateLimit applies.
+     */
+    get: operations['getBatchWeighRounds'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -248,6 +312,50 @@ export interface components {
       health: components['schemas']['FatteningHealthSection'];
       financial: components['schemas']['FatteningFinancialSection'];
       fcrBasis: components['schemas']['FatteningFcrBasis'];
+      /** @description The owner's active close of exactly this period (POST …/fcr-closes); null when not closed. */
+      closed?: components['schemas']['FcrClose'] | null;
+      /** @description Feed logs of the period booked (ADDED, REPRICED) or cancelled (VOIDED) after the close, oldest first (at most 50). */
+      lateChanges?: components['schemas']['FcrLateChange'][];
+    };
+    FcrClose: {
+      /** Format: uuid */
+      id: string;
+      /** @description Local business datetime without offset. */
+      from: string;
+      /** @description Local business datetime without offset (exclusive). */
+      to: string;
+      fcr: number;
+      totalFeedKg: number;
+      totalGainKg: number;
+      feedCost: number;
+      note?: string | null;
+      /** Format: date-time */
+      closedAt: string;
+      closedByName?: string | null;
+    };
+    FcrLateChange: {
+      /** @enum {string} */
+      kind: 'ADDED' | 'REPRICED' | 'VOIDED';
+      /** Format: uuid */
+      feedLogId: string;
+      /** @description Local business datetime of the feeding. */
+      fedAt: string;
+      quantityKg?: number | null;
+      costAmount?: number | null;
+      /**
+       * Format: date-time
+       * @description When it was booked or cancelled.
+       */
+      at: string;
+      byName?: string | null;
+      reason?: string | null;
+    };
+    FcrCloseRequest: {
+      /** @description Local business datetime (inclusive). */
+      from: string;
+      /** @description Local business datetime (exclusive) */
+      to: string;
+      note?: string | null;
     };
     /** @description What the FCR was computed over. A weighing counts for its business day (the round's day, not 00:00). Animals may join (intake weight or a weighing on the day they joined) or leave inside the period (sale weight; last weighing before death or cull, else no gain; a weighing on the day moved out); their feed stays in the ratio. */
     FatteningFcrBasis: {
@@ -269,6 +377,139 @@ export interface components {
         /** @enum {string} */
         side: 'FROM' | 'TO';
       }[];
+      openFeedTasks?: components['schemas']['OpenFeedTask'][];
+    };
+    /** @description A feed task of the lot in the FCR period that is not done yet (FEED_TASKS_OPEN). */
+    OpenFeedTask: {
+      /** Format: uuid */
+      workTaskId: string;
+      /** @description Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss. */
+      scheduledAt: string;
+      assigneeName?: string | null;
+      /**
+       * @description LATE once its due time (else its start) has passed by business time; MISSING_LOG accepted with bags poured but no active feed log.
+       * @enum {string}
+       */
+      state: 'OPEN' | 'LATE' | 'SUBMITTED' | 'RETURNED' | 'MISSING_LOG';
+    };
+    LotFeedLogsResponse: {
+      /** Format: uuid */
+      batchId: string;
+      /**
+       * Format: date-time
+       * @description Resolved start of the listed rows.
+       */
+      from: string;
+      /**
+       * Format: date-time
+       * @description Resolved exclusive end of the listed rows.
+       */
+      to: string;
+      /**
+       * Format: date-time
+       * @description Resolved FCR period start.
+       */
+      fcrFrom: string;
+      /**
+       * Format: date-time
+       * @description Resolved exclusive FCR period end.
+       */
+      fcrTo: string;
+      punctuality?: components['schemas']['LotFeedPunctuality'];
+      items: components['schemas']['LotFeedLogItem'][];
+      totals: components['schemas']['LotFeedTypeTotal'][];
+    };
+    /** @description The FCR period's active task feedings against their meals: on time within onTimeMinutes either way; sentLater counts hand-ins received more than sentLaterMinutes after the feeding (no signal). */
+    LotFeedPunctuality: {
+      onTimeMinutes: number;
+      sentLaterMinutes: number;
+      meals: number;
+      onTime: number;
+      late: number;
+      early: number;
+      sentLater: number;
+    };
+    LotFeedLogItem: {
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      fedAt: string;
+      /**
+       * Format: date-time
+       * @description The work task's scheduled time (task logs).
+       */
+      scheduledAt?: string | null;
+      /** @enum {string} */
+      meal?: 'MORNING' | 'AFTERNOON' | 'OTHER';
+      /** Format: uuid */
+      feedTypeId: string;
+      feedTypeName: string;
+      quantity: number;
+      unit: string;
+      quantityKg?: number | null;
+      /** @description Unit price the log was booked at (frozen). */
+      unitPrice: number;
+      costAmount: number;
+      /** Format: uuid */
+      workTaskId?: string | null;
+      /** @description The worker who fed (task logs) or the author (manual logs). */
+      fedByName?: string | null;
+      /** @description The owner who accepted the task */
+      approvedByName?: string | null;
+      /** @description The task was accepted automatically (AUTO_ACCEPT review event). */
+      autoApproved: boolean;
+      /** @enum {string|null} */
+      trough?: 'EMPTY' | 'LEFT' | null;
+      photoCount: number;
+      /** @enum {string} */
+      source: 'TASK' | 'MANUAL';
+      /** @enum {string} */
+      status: 'ACTIVE' | 'VOIDED';
+      voidReason?: string | null;
+      /**
+       * Format: uuid
+       * @description The log this one replaced (price correction).
+       */
+      predecessorId?: string | null;
+      replacementReason?: string | null;
+      /** @description fcrFrom <= fedAt < fcrTo. */
+      inFcrWindow: boolean;
+      /**
+       * Format: date-time
+       * @description The meal it was for: the plan item slot on its day, else the task start (task logs).
+       */
+      mealAt?: string | null;
+      /** @description Minutes fed after (+) or before (-) mealAt. */
+      lateMinutes?: number | null;
+      /**
+       * Format: date-time
+       * @description When the server received the hand-in; later than fedAt when it waited for signal.
+       */
+      receivedAt?: string | null;
+    };
+    /** @description ACTIVE logs of one feed type inside the FCR period. */
+    LotFeedTypeTotal: {
+      /** Format: uuid */
+      feedTypeId: string;
+      feedTypeName: string;
+      unit: string;
+      /** Format: int64 */
+      logCount: number;
+      totalQuantity: number;
+      /** @description Null when no log has a known kg conversion. */
+      totalQuantityKg?: number | null;
+      totalCost: number;
+      /** @description Median unit price of the listed ACTIVE logs */
+      medianUnitPrice?: number | null;
+    };
+    /** @description A day on which at least 80% of the lot's animals present that day were weighed. */
+    WeighRound: {
+      /** Format: date */
+      date: string;
+      weighedCount: number;
+      presentCount: number;
+      /** @description The lot's intake day (its first weigh-in). */
+      intakeDay: boolean;
     };
     FatteningHerdScope: {
       /** Format: int64 */
@@ -525,6 +766,170 @@ export interface operations {
         };
       };
       /** @description 400 invalid datetime window or header; 401 unauthenticated; 403 owner access denied; 404 batch missing or outside farm. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: false;
+            code: string;
+            message: string;
+            data: null;
+          };
+        };
+      };
+    };
+  };
+  getBatchFeedLogs: {
+    parameters: {
+      query?: {
+        /** @description Inclusive start of the listed rows (yyyy-MM-ddTHH:mm:ss); defaults to the lot start. */
+        from?: string;
+        /** @description Exclusive end of the listed rows (yyyy-MM-ddTHH:mm:ss); defaults to now. At most 366 days after from. */
+        to?: string;
+        /** @description Inclusive FCR period start used to flag inFcrWindow; defaults to from. */
+        fcrFrom?: string;
+        /** @description Exclusive FCR period end used to flag inFcrWindow; defaults to to. Must be after fcrFrom. */
+        fcrTo?: string;
+        /** @description Also list VOIDED logs (predecessors of repriced or cancelled logs), for audit. */
+        includeVoided?: boolean;
+      };
+      header: {
+        'X-Farm-Id': string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Lot feed log history and per-feed-type active totals. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: true;
+            code: string;
+            message: string;
+            data: components['schemas']['LotFeedLogsResponse'];
+          };
+        };
+      };
+      /** @description 400 invalid window or header; 401 unauthenticated; 403 owner access denied; 404 batch missing or outside farm. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: false;
+            code: string;
+            message: string;
+            data: null;
+          };
+        };
+      };
+    };
+  };
+  closeBatchFcrPeriod: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': string;
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FcrCloseRequest'];
+      };
+    };
+    responses: {
+      /** @description The close. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: true;
+            code: string;
+            message: string;
+            data: components['schemas']['FcrClose'];
+          };
+        };
+      };
+      /** @description Invalid period */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Lot not found in this farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The period's FCR cannot be computed yet */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getBatchWeighRounds: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Full-lot weigh rounds sorted newest-first. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: true;
+            code: string;
+            message: string;
+            data: components['schemas']['WeighRound'][];
+          };
+        };
+      };
+      /** @description 400 invalid header; 401 unauthenticated; 403 owner access denied; 404 batch missing or outside farm. */
       default: {
         headers: {
           [name: string]: unknown;

@@ -1,0 +1,546 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Platform Activity and Network API
+  version: 1.0.0
+  description: >-
+    SUPER_ADMIN only. Account activity (one record per account, Vietnam calendar day and channel: WEB = browser
+    cookie, APP = bearer token, with the active hours as a 24-bit mask; no IP, path, device or request content), platform
+    use, one farm's use, the farm network read in layers (and replayed as of a past business day from the membership
+    history, V243) and the account/farm event log (platform_events, written by triggers with each change, V244).
+    Platform metadata only; no farm business data. Activity recording started with V242: earlier days are empty; it
+    is written in batches (up to 30 s late), and days older than app.activity.retention-days (400) are deleted. Every
+    read is rate limited per administrator.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Platform Activity
+paths:
+  /admin/users/{id}/activity:
+    get:
+      tags: [Platform Activity]
+      operationId: getPlatformAccountActivity
+      summary: The days an account was active
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - name: days
+          in: query
+          description: Vietnam-calendar days back from today, today included.
+          schema: {type: integer, minimum: 1, maximum: 371, default: 140}
+      responses:
+        '200':
+          description: Active days, oldest first; days without activity are absent.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: {$ref: '#/components/schemas/AccountActivityDay'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: USER_NOT_FOUND}
+  /admin/stats/activity:
+    get:
+      tags: [Platform Activity]
+      operationId: getPlatformActivity
+      summary: Platform use over a window of days
+      description: >-
+        Each active account-day counts under the role held at the end of that day (OWNER if an active owner
+        membership, else WORKER if an active worker one, else OTHER), from the membership history; Super Admins are
+        left out. The funnel follows accounts created in the window by provenance. topFarms counts successful AI
+        operations completed in the window. Emails are counted by when they were queued.
+      parameters:
+        - {name: from, in: query, required: true, description: ISO date (Vietnam calendar), inclusive., schema: {type: string, format: date}}
+        - {name: to, in: query, required: true, description: ISO date, exclusive; at most 92 days after from., schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The window's use
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/ActivityStats'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/farms/{id}/usage:
+    get:
+      tags: [Platform Activity]
+      operationId: getPlatformFarmUsage
+      summary: One farm's successful AI operations this business month, stored files and active members
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200':
+          description: The farm's use
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/FarmUsage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: FARM_NOT_FOUND}
+  /admin/network/summary:
+    get:
+      tags: [Platform Activity]
+      operationId: getPlatformNetworkSummary
+      summary: The network in numbers (map far out, panel totals, replay histogram)
+      parameters:
+        - {name: asOf, in: query, description: 'Business date (at most today); the network at the end of that day. Omitted = now.', schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/NetworkSummary'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/network/farms:
+    get:
+      tags: [Platform Activity]
+      operationId: listPlatformProvinceFarms
+      summary: Farms of up to 12 provinces with their members (map close up)
+      parameters:
+        - {name: provinces, in: query, required: true, description: 'Province codes, two digits each, at most 12.', schema: {type: array, items: {type: string, pattern: '^[0-9]{2}$'}, maxItems: 12}, style: form, explode: false}
+        - {name: asOf, in: query, description: 'Business date (at most today); the network at the end of that day. Omitted = now.', schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/ProvinceFarms'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/network/farms/{id}:
+    get:
+      tags: [Platform Activity]
+      operationId: getPlatformNetworkFarm
+      summary: One farm with its members
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: asOf, in: query, description: 'Business date (at most today); the network at the end of that day. Omitted = now.', schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/NetworkFarm'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: FARM_NOT_FOUND (also when the farm did not exist yet at asOf)}
+  /admin/network/people/{id}:
+    get:
+      tags: [Platform Activity]
+      operationId: getPlatformNetworkPerson
+      summary: Where one account works
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: asOf, in: query, description: 'Business date (at most today); the network at the end of that day. Omitted = now.', schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/NetworkPerson'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: USER_NOT_FOUND}
+  /admin/network/cards:
+    get:
+      tags: [Platform Activity]
+      operationId: listPlatformFarmCards
+      summary: Current farms with their members, oldest first, paged; query matches farm or member names, marks ignored
+      parameters:
+        - {name: query, in: query, schema: {type: string, maxLength: 150}}
+        - {name: page, in: query, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 24}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: 
+                        type: object
+                        required: [items, page]
+                        properties:
+                          items:
+                            type: array
+                            items: {$ref: '#/components/schemas/NetworkFarm'}
+                          page: {$ref: '#/components/schemas/PageMetadata'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/directory/events:
+    get:
+      tags: [Platform Activity]
+      operationId: listPlatformDirectoryEvents
+      summary: Account, farm and payment events, newest first
+      parameters:
+        - {name: userId, in: query, description: Events about this account., schema: {type: string, format: uuid}}
+        - {name: farmId, in: query, description: Events of this farm., schema: {type: string, format: uuid}}
+        - {name: group, in: query, schema: {type: string, enum: [ACCOUNTS, FARMS, PAYMENTS]}}
+        - {name: page, in: query, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 30}}
+      responses:
+        '200':
+          description: A page of events
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [items, page]
+                        properties:
+                          items:
+                            type: array
+                            items: {$ref: '#/components/schemas/DirectoryEvent'}
+                          page: {$ref: '#/components/schemas/PageMetadata'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    InvalidInput:
+      description: Invalid query parameter or path identifier.
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}
+    Unauthorized:
+      description: Authentication is missing or invalid.
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}
+    Forbidden:
+      description: SUPER_ADMIN role is required.
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}
+  schemas:
+    ApiResponse:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+        data: {}
+    ErrorEnvelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean, const: false}
+        code: {type: string}
+        message: {type: string}
+        data: {type: 'null'}
+    PageMetadata:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1, maximum: 50}
+        totalElements: {type: integer, format: int64}
+        totalPages: {type: integer, format: int64}
+    AccountActivityDay:
+      type: object
+      required: [day, web, app, firstSeenAt, lastSeenAt, hours]
+      properties:
+        day: {type: string, format: date}
+        web: {type: boolean}
+        app: {type: boolean}
+        firstSeenAt: {type: string, format: date-time}
+        lastSeenAt: {type: string, format: date-time}
+        hours: {type: integer, minimum: 1, maximum: 16777215, description: 'Bit h set = active in hour h (0-23), business time.'}
+    ActivityStats:
+      type: object
+      required: [from, to, activeAccounts, channels, days, hours, funnel, allTimeFunnel, stalledInWindow, stalledAll, storage, email, topFarms]
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        activeAccounts: {type: integer, format: int64}
+        channels:
+          type: object
+          required: [webOnly, appOnly, both]
+          properties:
+            webOnly: {type: integer, format: int64}
+            appOnly: {type: integer, format: int64}
+            both: {type: integer, format: int64}
+        days:
+          type: array
+          description: Every day of the window, zeros included.
+          items:
+            type: object
+            required: [day, owners, workers, others, web, app]
+            properties:
+              day: {type: string, format: date}
+              owners: {type: integer, format: int64}
+              workers: {type: integer, format: int64}
+              others: {type: integer, format: int64}
+              web: {type: integer, format: int64}
+              app: {type: integer, format: int64}
+        hours:
+          type: array
+          description: Account-days active per weekday (1 Monday … 7 Sunday) and hour; empty cells are absent.
+          items:
+            type: object
+            required: [weekday, hour, accounts]
+            properties:
+              weekday: {type: integer, minimum: 1, maximum: 7}
+              hour: {type: integer, minimum: 0, maximum: 23}
+              accounts: {type: integer, format: int64}
+        funnel:
+          $ref: '#/components/schemas/FunnelCounts'
+        allTimeFunnel:
+          $ref: '#/components/schemas/FunnelCounts'
+        stalledInWindow:
+          type: array
+          maxItems: 3
+          description: Up to 3 accounts created in the window that have not yet converted to a paid plan.
+          items: {$ref: '#/components/schemas/StalledAccount'}
+        stalledAll:
+          type: array
+          maxItems: 3
+          description: Up to 3 all-time accounts in the funnel that have not yet converted to a paid plan.
+          items: {$ref: '#/components/schemas/StalledAccount'}
+        storage:
+          type: object
+          description: Files stored now; addedBytes = uploaded in the window and still stored.
+          required: [storedBytes, storedFiles, addedBytes]
+          properties:
+            storedBytes: {type: integer, format: int64}
+            storedFiles: {type: integer, format: int64}
+            addedBytes: {type: integer, format: int64}
+        email:
+          type: object
+          description: Emails queued in the window, sent or finally failed.
+          required: [sent, failed]
+          properties:
+            sent: {type: integer, format: int64}
+            failed: {type: integer, format: int64}
+        topFarms:
+          type: array
+          description: Successful AI operations completed in the window, by meter.
+          maxItems: 5
+          items:
+            type: object
+            required: [farmId, name, agentUsed, visionUsed]
+            properties:
+              farmId: {type: string, format: uuid}
+              name: {type: string}
+              agentUsed: {type: integer, format: int64}
+              visionUsed: {type: integer, format: int64}
+    FunnelCounts:
+      type: object
+      required: [signedUp, verified, ownFarm, paid, provisioned, unknownOrigin]
+      properties:
+        signedUp: {type: integer, format: int64, description: Self-registered (and pre-provenance founders in all-time scope).}
+        verified: {type: integer, format: int64, description: Of signedUp, confirmed their email.}
+        ownFarm: {type: integer, format: int64, description: Of signedUp, founded a farm.}
+        paid: {type: integer, format: int64, description: Of signedUp, founded a farm with an applied plan payment.}
+        provisioned: {type: integer, format: int64, description: Created by a farm owner for a worker.}
+        unknownOrigin: {type: integer, format: int64, description: Older than provenance records.}
+    StalledAccount:
+      type: object
+      required: [userId, label, stage, sinceAt]
+      properties:
+        userId: {type: string, format: uuid}
+        label: {type: string, description: Farm name when stage is FREE_FARM, otherwise display name or email/username.}
+        stage: {type: string, enum: [UNVERIFIED, NO_FARM, FREE_FARM]}
+        sinceAt: {type: string, format: date-time}
+    FarmUsage:
+      type: object
+      required: [periodStart, periodEnd, agentUsed, visionUsed, storedBytes, storedFiles, activeMembers7d, members]
+      properties:
+        periodStart: {type: string, format: date-time}
+        periodEnd: {type: string, format: date-time}
+        agentUsed: {type: integer, format: int64}
+        visionUsed: {type: integer, format: int64}
+        storedBytes: {type: integer, format: int64}
+        storedFiles: {type: integer, format: int64}
+        activeMembers7d: {type: integer, format: int64}
+        members: {type: integer, format: int64}
+    NetworkSummary:
+      type: object
+      required: [farms, people, sharedCount, shared, provinces, noProvinceCount, noProvince, abroadCount, abroad, unattachedCount, unattached, months]
+      properties:
+        farms: {type: integer, format: int64}
+        people: {type: integer, format: int64}
+        sharedCount: {type: integer, format: int64, description: People on two farms or more.}
+        shared:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            required: [userId, name, farms]
+            properties:
+              userId: {type: string, format: uuid}
+              name: {type: string}
+              farms: {type: integer, format: int64}
+        provinces:
+          type: array
+          items:
+            type: object
+            required: [code, farms, people]
+            properties:
+              code: {type: string}
+              farms: {type: integer, format: int64}
+              people: {type: integer, format: int64}
+        noProvinceCount: {type: integer, format: int64}
+        noProvince:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/FarmLine'}
+        abroadCount: {type: integer, format: int64}
+        abroad:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/FarmLine'}
+        unattachedCount: {type: integer, format: int64}
+        unattached:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/UnattachedAccount'}
+        months:
+          type: array
+          description: Every business month from the first farm's to now.
+          items:
+            type: object
+            required: [month, joined, farms]
+            properties:
+              month: {type: string, description: YYYY-MM}
+              joined: {type: integer, format: int64}
+              farms: {type: integer, format: int64}
+    FarmLine:
+      type: object
+      required: [id, name, status, countryCode, ownerName, members]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        status: {type: string}
+        countryCode: {type: [string, 'null']}
+        ownerName: {type: [string, 'null']}
+        members: {type: integer, format: int64}
+    ProvinceFarms:
+      type: object
+      required: [farms, truncated]
+      properties:
+        farms:
+          type: array
+          maxItems: 300
+          items: {$ref: '#/components/schemas/NetworkFarm'}
+        truncated: {type: boolean}
+    NetworkPerson:
+      type: object
+      required: [userId, name, enabled, lastSeenAt, places]
+      properties:
+        userId: {type: string, format: uuid}
+        name: {type: string}
+        enabled: {type: boolean}
+        lastSeenAt: {type: [string, 'null'], format: date-time}
+        places:
+          type: array
+          items:
+            type: object
+            required: [farmId, farmName, provinceCode, provinceName, role, joinedAt]
+            properties:
+              farmId: {type: string, format: uuid}
+              farmName: {type: string}
+              provinceCode: {type: [string, 'null']}
+              provinceName: {type: [string, 'null']}
+              role: {type: string, enum: [FARM_OWNER, FIELD_WORKER]}
+              joinedAt: {type: string, format: date-time}
+    NetworkFarm:
+      type: object
+      required: [id, name, status, provinceCode, provinceName, countryCode, createdAt, planName, planPaid, members]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        status: {type: string}
+        provinceCode: {type: [string, 'null']}
+        provinceName: {type: [string, 'null']}
+        countryCode: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+        planName: {type: [string, 'null']}
+        planPaid: {type: boolean}
+        members:
+          type: array
+          items: {$ref: '#/components/schemas/NetworkMember'}
+    NetworkMember:
+      type: object
+      required: [userId, name, role, joinedAt, enabled, lastSeenAt, farms]
+      properties:
+        farms: {type: integer, format: int64, description: Farms the person was active on at the same time.}
+        userId: {type: string, format: uuid}
+        name: {type: string}
+        role: {type: string, enum: [FARM_OWNER, FIELD_WORKER]}
+        joinedAt: {type: string, format: date-time}
+        enabled: {type: boolean}
+        lastSeenAt: {type: [string, 'null'], format: date-time}
+    UnattachedAccount:
+      type: object
+      required: [userId, name, createdAt, enabled, lastSeenAt]
+      properties:
+        userId: {type: string, format: uuid}
+        name: {type: string}
+        createdAt: {type: string, format: date-time}
+        enabled: {type: boolean}
+        lastSeenAt: {type: [string, 'null'], format: date-time}
+    DirectoryEvent:
+      type: object
+      required: [id, kind, at, userId, userName, farmId, farmName, actorId, actorName, reason, detail, amount]
+      properties:
+        id: {type: string, description: 'kind:uuid, unique in the log.'}
+        kind: {type: string, enum: [ACCOUNT_CREATED, ACCOUNT_REGISTERED, ACCOUNT_PROVISIONED, ACCOUNT_LOCKED, ACCOUNT_UNLOCKED, FARM_CREATED, MEMBER_JOINED, MEMBER_LEFT, MEMBER_REJOINED, ROLE_CHANGED, FARM_SUSPENDED, FARM_REACTIVATED, PLAN_PAID], description: 'ACCOUNT_CREATED = an account older than provenance records. ACCOUNTS group: ACCOUNT_*; FARMS group: FARM_*, MEMBER_*, ROLE_CHANGED; PAYMENTS: PLAN_PAID.'}
+        at: {type: string, format: date-time}
+        userId: {type: [string, 'null'], format: uuid, description: The account the event is about (the founder of a new farm, the payer of a plan, the member who joined or left).}
+        userName: {type: [string, 'null']}
+        farmId: {type: [string, 'null'], format: uuid}
+        farmName: {type: [string, 'null']}
+        actorId: {type: [string, 'null'], format: uuid, description: The administrator who did it, for lock and suspend events.}
+        actorName: {type: [string, 'null']}
+        reason: {type: [string, 'null']}
+        detail: {type: [string, 'null'], description: Role joined (FARM_OWNER / FIELD_WORKER) or the plan paid for.}
+        amount: {type: [integer, 'null'], format: int64, description: VND paid.}

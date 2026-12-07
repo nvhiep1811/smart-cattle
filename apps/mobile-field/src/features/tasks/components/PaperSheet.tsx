@@ -149,6 +149,8 @@ export function PaperSheet({
       animationType="slide"
       onRequestClose={leave}
       presentationStyle="fullScreen"
+      statusBarTranslucent
+      navigationBarTranslucent
     >
       <View style={{ flex: 1, backgroundColor: colors.ground }}>
         <View

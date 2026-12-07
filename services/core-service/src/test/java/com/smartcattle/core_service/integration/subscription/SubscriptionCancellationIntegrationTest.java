@@ -105,7 +105,8 @@ class SubscriptionCancellationIntegrationTest {
         farm = UUID.randomUUID();
         subscription = UUID.randomUUID();
         plan = UUID.randomUUID();
-        expiry = Instant.now().plus(30, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MICROS);
+        // Within the 7-day renewal window so renewal/cancellation race scenarios remain eligible.
+        expiry = Instant.now().plus(3, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MICROS);
         jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Cancellation fixture')", farm);
         membership(owner, "FARM_OWNER");
         jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) "

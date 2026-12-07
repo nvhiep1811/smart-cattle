@@ -2,6 +2,7 @@
 // some cows or a lot): what became of each cow, which one is on the card, and which a scanned tag names.
 
 import type { TaskTarget } from '../../../api/acceptance.api';
+import { formatClock } from '../../../utils/formatClock.ts';
 
 /**
  * Kiểm tra đàn looks each cow over; Cập nhật thông số takes each cow's full set; Tắm and Cắt móng take one photo of
@@ -70,8 +71,8 @@ export function saleSplit(done: TaskTarget[]) {
   };
 }
 
-/** "06:42" of a local business time. */
-export const clock = (at: string) => at.slice(11, 16);
+/** "06:42" of a local business time or UTC instant. */
+export const clock = (at: string) => formatClock(at);
 
 /** The cow of the work a scanned tag names (any case, spaces around), and whether it is still left. */
 export function byTag(

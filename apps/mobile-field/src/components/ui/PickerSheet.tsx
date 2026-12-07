@@ -18,10 +18,14 @@ type Props = {
 
 /** A bottom sheet listing one choice per row (barn, shed…), the chosen one ticked; picking closes it. */
 export function PickerSheet({ open, title, options, selected, onPick, onClose }: Props) {
-  const { u } = useDesign();
+  const { u, height } = useDesign();
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      <ScrollView style={{ maxHeight: u(460) }}>
+      <ScrollView
+        style={{ maxHeight: Math.min(u(460), Math.round(height * 0.58)) }}
+        nestedScrollEnabled
+        keyboardShouldPersistTaps="handled"
+      >
         <Group>
           {options.map((o) => (
             <GroupRow

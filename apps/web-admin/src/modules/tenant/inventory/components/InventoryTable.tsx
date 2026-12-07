@@ -17,7 +17,7 @@ import {
 } from '../inventoryLabels';
 
 const COLS =
-  'grid grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-4 px-5';
+  'grid grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 px-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] xl:gap-4 xl:px-5';
 
 /**
  * Design: Kho · Tồn kho. One row per item: stock, a drug's withdrawal days (phân rã thuốc), daily use, when it runs
@@ -38,22 +38,22 @@ export const InventoryTable: React.FC<{
         role="row"
         className={`${COLS} sticky top-0 z-[1] h-11 bg-surface text-[11.5px] font-bold uppercase tracking-[.07em] text-ink-muted shadow-[inset_0_-1px_0_var(--color-line)]`}
       >
-        <span role="columnheader">
+        <span role="columnheader" className="truncate">
           <Trans>Mặt hàng</Trans>
         </span>
-        <span role="columnheader">
+        <span role="columnheader" className="truncate">
           <Trans>Tồn kho</Trans>
         </span>
-        <span role="columnheader">
+        <span role="columnheader" className="hidden truncate xl:block">
           <Trans>Phân rã</Trans>
         </span>
-        <span role="columnheader">
+        <span role="columnheader" className="truncate">
           <Trans>Đang dùng</Trans>
         </span>
-        <span role="columnheader">
+        <span role="columnheader" className="truncate">
           <Trans>Dự kiến hết</Trans>
         </span>
-        <span role="columnheader">
+        <span role="columnheader" className="truncate">
           <Trans>Gợi ý</Trans>
         </span>
       </div>
@@ -100,7 +100,7 @@ export const InventoryTable: React.FC<{
                   </span>
                 )}
             </span>
-            <span role="cell" className="text-[14px] tabular-nums">
+            <span role="cell" className="hidden text-[14px] tabular-nums xl:block">
               {days != null ? t`${days} ngày` : '—'}
             </span>
             <span role="cell" className="flex min-w-0 flex-col">

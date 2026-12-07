@@ -1,6 +1,6 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useMemo, useState } from 'react';
-import { Layers, MousePointerClick, Pencil, ShieldPlus, TriangleAlert, Wrench } from 'lucide-react';
+import { Layers, MousePointerClick, Pencil, Settings, ShieldPlus, TriangleAlert } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { FilterMenu, type FilterOption } from '@/components/ui/FilterMenu';
@@ -157,8 +157,8 @@ const BarnDetailPage: React.FC = () => {
                   </span>
                   {owner && (
                     <ActionMenu
-                      label={t`Thao tác chuồng`}
-                      icon={Wrench}
+                      label={t`Thiết lập chuồng`}
+                      icon={Settings}
                       triggerClassName={glassRoundClass}
                       items={[
                         {
@@ -173,7 +173,7 @@ const BarnDetailPage: React.FC = () => {
                 </>
               }
             />
-            <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 lg:grid-cols-[minmax(0,1fr)_400px]">
+            <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 max-lg:auto-rows-max max-lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_clamp(320px,32vw,400px)]">
               <BarnCattleSheet
                 barn={barn}
                 cows={cows}
@@ -188,7 +188,6 @@ const BarnDetailPage: React.FC = () => {
                   prevId: barns[at - 1]?.id,
                   nextId: barns[at + 1]?.id,
                 }}
-                onEdit={owner ? () => setDialog({ kind: 'setup' }) : undefined}
               />
               {selected ? (
                 <CowPanel

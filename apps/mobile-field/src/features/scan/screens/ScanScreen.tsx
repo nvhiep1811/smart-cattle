@@ -1,8 +1,9 @@
 import { CameraView } from 'expo-camera';
-import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { Image } from 'expo-image';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Image as ImageIcon, SwitchCamera, X, Zap, ZapOff } from 'lucide-react-native';
-import { Image, Pressable, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import { PrimaryButton } from '@/components/ui';
 import { CowPicker } from '../components/CowPicker';
@@ -28,7 +29,8 @@ export function ScanScreen() {
 }
 
 function Scan({ opened }: { opened: Opened }) {
-  const { u } = useDesign();
+  const { u, safeTop, safeBottom } = useDesign();
+  const [focused, setFocused] = useState(true);
 
   const {
     farmId,
@@ -44,6 +46,7 @@ function Scan({ opened }: { opened: Opened }) {
     setPicking,
     shot,
     setShot,
+    capturing,
     waiting,
     preview,
     toReadings,
@@ -53,6 +56,17 @@ function Scan({ opened }: { opened: Opened }) {
     pickCow,
     closePicker,
   } = useScanWorkflow(opened);
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => {
+        setFocused(false);
+        setTorch(false);
+      };
+    }, [setTorch]),
+  );
+
   const retake = () => {
     setShot(null);
     preview.reset();
@@ -60,18 +74,17 @@ function Scan({ opened }: { opened: Opened }) {
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
-  const canUseCamera = permission?.granted === true;
+  const canUseCamera = focused && permission?.granted === true;
+  const canOpenSettings = permission?.status === 'denied' && permission?.canAskAgain === false;
   // The photo on screen: the one sent, or the one waiting for its cow.
   const still = shot ?? waiting;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <StatusBar style="dark" />
-
       {still ? (
         <Image
           source={{ uri: still.photo.uri }}
-          resizeMode="cover"
+          contentFit="cover"
           style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
         />
       ) : canUseCamera ? (
@@ -95,23 +108,25 @@ function Scan({ opened }: { opened: Opened }) {
             maxFontSizeMultiplier={MAX_SCALE}
             style={[type(u, 20, 25), { color: '#fff', textAlign: 'center' }]}
           >
-            Cần quyền camera để chụp vùng da của bò.
+            {canOpenSettings
+              ? 'Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc chọn ảnh có sẵn từ thư viện.'
+              : 'Cần quyền camera để chụp vùng da của bò.'}
           </Text>
-          {permission?.canAskAgain !== false && (
-            <PrimaryButton
-              label="Cho phép dùng camera"
-              onPress={() => void requestPermission()}
-              style={{ backgroundColor: colors.brand }}
-            />
-          )}
+          <PrimaryButton
+            label={canOpenSettings ? 'Mở Cài đặt' : 'Cho phép dùng camera'}
+            onPress={() =>
+              canOpenSettings ? void Linking.openSettings() : void requestPermission()
+            }
+            style={{ backgroundColor: colors.brand }}
+          />
         </View>
       )}
 
-      {/* Top: cow chip on the left, torch and close on the right. */}
+      {/* Top: cow chip on the left, torch and close on the right, cleared below status bar. */}
       <View
         style={{
           position: 'absolute',
-          top: u(14),
+          top: safeTop + u(10),
           left: u(16),
           right: u(16),
           flexDirection: 'row',
@@ -173,8 +188,8 @@ function Scan({ opened }: { opened: Opened }) {
 
       {!still && canUseCamera && <Frame />}
 
-      {/* Bottom: shutter bar while aiming, the verdict once a photo is sent. */}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: u(16) }}>
+      {/* Bottom: shutter bar while aiming, cleared above bottom safe area / 3-button nav bar. */}
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: safeBottom + u(12) }}>
         {!shot ? (
           <View
             style={{
@@ -189,7 +204,7 @@ function Scan({ opened }: { opened: Opened }) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Chụp"
-              disabled={!canUseCamera}
+              disabled={!canUseCamera || capturing}
               onPress={() => void capture()}
               style={{
                 width: u(78),
@@ -199,17 +214,21 @@ function Scan({ opened }: { opened: Opened }) {
                 borderColor: '#fff',
                 alignItems: 'center',
                 justifyContent: 'center',
-                opacity: canUseCamera ? 1 : 0.4,
+                opacity: canUseCamera && !capturing ? 1 : 0.45,
               }}
             >
-              <View
-                style={{
-                  width: u(62),
-                  height: u(62),
-                  borderRadius: u(31),
-                  backgroundColor: '#fff',
-                }}
-              />
+              {capturing ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <View
+                  style={{
+                    width: u(62),
+                    height: u(62),
+                    borderRadius: u(31),
+                    backgroundColor: '#fff',
+                  }}
+                />
+              )}
             </Pressable>
             <RoundButton
               label="Đổi camera"

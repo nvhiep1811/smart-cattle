@@ -12,10 +12,12 @@ import java.util.HashSet;
 /** Pure calculation policy. Callers must supply tenant-scoped, period-filtered evidence. */
 public class FcrPolicy {
     public enum Reason {
-        NO_FEED_DATA, FEED_NOT_CONFIRMED, UNKNOWN_MEMBERSHIP_HISTORY, MEMBERSHIP_CHANGED,
+        NO_FEED_DATA, FEED_NOT_CONFIRMED, FEED_TASKS_OPEN, UNKNOWN_MEMBERSHIP_HISTORY, MEMBERSHIP_CHANGED,
         NO_CATTLE, MISSING_BOUNDARY_WEIGHT, NON_POSITIVE_GAIN, INCOMPATIBLE_FEED_UNIT,
         INCOMPLETE_SCHEDULE_OCCURRENCES
     }
+    /** A planned feed task inside the FCR window that is not yet settled (or whose feed log is missing). */
+    public record OpenFeedTask(UUID workTaskId, LocalDateTime scheduledAt, String assigneeName, String state) {}
     /** How an animal's time in the lot ended inside the period; NONE when it stayed to the end. */
     public enum Exit { NONE, SOLD, EXITED, MOVED }
     /**
@@ -33,17 +35,33 @@ public class FcrPolicy {
     }
     public record FeedAmount(BigDecimal quantityKg) {}
     public record Evidence(boolean feedConfirmed,boolean membershipKnown,boolean membershipChanged,
-                           boolean occurrencesComplete,List<WeightBoundary> boundaries,List<FeedAmount> feed) {}
+                           boolean occurrencesComplete,List<WeightBoundary> boundaries,List<FeedAmount> feed,
+                           boolean hasFeedTasks,List<OpenFeedTask> openFeedTasks) {
+        public Evidence(boolean feedConfirmed,boolean membershipKnown,boolean membershipChanged,
+                        boolean occurrencesComplete,List<WeightBoundary> boundaries,List<FeedAmount> feed) {
+            this(feedConfirmed,membershipKnown,membershipChanged,occurrencesComplete,boundaries,feed,false,List.of());
+        }
+    }
     public record Result(BigDecimal fcr,BigDecimal totalFeedKg,BigDecimal totalGainKg,
-                         List<Reason> reasons,List<WeightBoundary> boundaries) {}
+                         List<Reason> reasons,List<WeightBoundary> boundaries,List<OpenFeedTask> openFeedTasks) {
+        public Result(BigDecimal fcr,BigDecimal totalFeedKg,BigDecimal totalGainKg,
+                      List<Reason> reasons,List<WeightBoundary> boundaries) {
+            this(fcr,totalFeedKg,totalGainKg,reasons,boundaries,List.of());
+        }
+    }
 
     public Result evaluate(LocalDateTime from,LocalDateTime to,Evidence evidence) {
         if(from==null||to==null||!from.isBefore(to)||Duration.between(from,to).compareTo(Duration.ofDays(366))>0)
             throw new IllegalArgumentException("FCR period must be [from,to), at most 366 days");
         var boundaries=List.copyOf(evidence.boundaries());
         var feed=List.copyOf(evidence.feed());
+        var openTasks=evidence.openFeedTasks()==null?List.<OpenFeedTask>of():List.copyOf(evidence.openFeedTasks());
         var reasons=new ArrayList<Reason>();
-        if(!evidence.feedConfirmed())reasons.add(Reason.FEED_NOT_CONFIRMED);
+        if(evidence.hasFeedTasks()) {
+            if(!openTasks.isEmpty())reasons.add(Reason.FEED_TASKS_OPEN);
+        } else if(!evidence.feedConfirmed()) {
+            reasons.add(Reason.FEED_NOT_CONFIRMED);
+        }
         if(!evidence.membershipKnown())reasons.add(Reason.UNKNOWN_MEMBERSHIP_HISTORY);
         if(evidence.membershipChanged())reasons.add(Reason.MEMBERSHIP_CHANGED);
         if(!evidence.occurrencesComplete())reasons.add(Reason.INCOMPLETE_SCHEDULE_OCCURRENCES);
@@ -85,6 +103,6 @@ public class FcrPolicy {
             quantity=null;
         } else if(feed.isEmpty())quantity=null;
         BigDecimal ratio=(reasons.isEmpty()&&quantity!=null&&gain!=null)?quantity.divide(gain,6,RoundingMode.HALF_UP):null;
-        return new Result(ratio,quantity,gain,List.copyOf(reasons),boundaries);
+        return new Result(ratio,quantity,gain,List.copyOf(reasons),boundaries,openTasks);
     }
 }

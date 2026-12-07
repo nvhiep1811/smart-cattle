@@ -1,3 +1,4 @@
+import { formatVnPhone } from '@/utils/phone';
 import { t } from '@lingui/core/macro';
 import {
   Briefcase,
@@ -126,7 +127,10 @@ export const LEAVE_META: Record<LeaveReason, { label: string; icon: LucideIcon }
 
 export const LEAVE_ORDER: LeaveReason[] = ['SEASON_ENDED', 'CONTRACT_ENDED', 'RESIGNED', 'OTHER'];
 
-export const nameOf = (w: Pick<Worker, 'displayName' | 'username'>) => w.displayName || w.username;
+/** The name the farm shows: its own name for the worker, else the account's, else the login (server contract). */
+export const nameOf = (
+  w: Pick<Worker, 'displayName' | 'username'> & { farmDisplayName?: string | null },
+) => w.farmDisplayName || w.displayName || w.username;
 
 /** Last two words' initials: "Lê Thị Mai" → "TM". */
 export const initials = (name: string) =>
@@ -138,11 +142,8 @@ export const initials = (name: string) =>
     .join('');
 
 /** "0912345678" → "0912 345 678"; anything else is shown as stored. */
-export const formatPhone = (phone: string | null | undefined) => {
-  if (!phone) return '—';
-  const m = /^(\d{4})(\d{3})(\d{3})$/.exec(phone);
-  return m ? `${m[1]} ${m[2]} ${m[3]}` : phone;
-};
+/** A stored phone for reading (0912 345 678, 0263 3123 456), "—" when none; same rules as utils/phone. */
+export const formatPhone = (phone: string | null | undefined) => formatVnPhone(phone) || '—';
 
 /** Short barn mark for chips: "Chuồng A - Vỗ béo" → "A", "Kho" → "Kho", "Cách ly" → "CL". */
 export const barnMark = (name: string) => {

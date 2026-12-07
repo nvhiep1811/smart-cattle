@@ -32,20 +32,26 @@ public class SubscriptionOrderRepository {
         jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, farmId);
     }
 
+    private static final String SELECT_ORDER = """
+            SELECT o.*, s.status AS settlement_status
+            FROM subscription_orders o
+            LEFT JOIN subscription_payment_settlements s ON s.subscription_order_id = o.id
+            """;
+
     public Optional<SubscriptionOrderDto> findByKey(UUID farm, UUID actor, String key, Instant now) {
-        return jdbc.query("SELECT * FROM subscription_orders WHERE farm_id=? AND actor_id=? AND idempotency_key=?",
+        return jdbc.query(SELECT_ORDER + " WHERE o.farm_id=? AND o.actor_id=? AND o.idempotency_key=?",
                 (rs, row) -> map(rs, now), farm, actor, key).stream().findFirst();
     }
 
     public Optional<SubscriptionOrderDto> find(UUID farm, UUID id, Instant now) {
-        return jdbc.query("SELECT * FROM subscription_orders WHERE farm_id=? AND id=?",
+        return jdbc.query(SELECT_ORDER + " WHERE o.farm_id=? AND o.id=?",
                 (rs, row) -> map(rs, now), farm, id).stream().findFirst();
     }
 
     public List<SubscriptionOrderDto> list(UUID farm, Instant now, int size, long offset) {
-        return jdbc.query("""
-                SELECT * FROM subscription_orders WHERE farm_id=?
-                ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?
+        return jdbc.query(SELECT_ORDER + """
+                WHERE o.farm_id=?
+                ORDER BY o.created_at DESC,o.id DESC LIMIT ? OFFSET ?
                 """, (rs, row) -> map(rs, now), farm, size, offset);
     }
 
@@ -167,6 +173,7 @@ public class SubscriptionOrderRepository {
         ServicePlanDto offer = storedOffer(rs);
         String policy = rs.getString("entitlement_policy_snapshot");
         Timestamp resolved = rs.getTimestamp("checkout_resolved_at");
+        Timestamp settled = rs.getTimestamp("settlement_applied_at");
         return new SubscriptionOrderDto(rs.getObject("id", UUID.class), rs.getObject("farm_id", UUID.class),
                 rs.getLong("plan_version"), Operation.valueOf(rs.getString("operation")), offer,
                 rs.getObject("basis_subscription_id", UUID.class), basisExpiry == null ? null : basisExpiry.toInstant(),
@@ -174,7 +181,9 @@ public class SubscriptionOrderRepository {
                 PolicyState.valueOf(rs.getString("entitlement_policy_origin")),
                 policy == null ? null : new PolicySnapshot(offer.id(), rs.getLong("entitlement_policy_revision"), policies.decode(policy)),
                 rs.getObject("payable_vnd", Long.class), rs.getObject("upgrade_quote_id", UUID.class),
-                resolved == null ? null : resolved.toInstant());
+                resolved == null ? null : resolved.toInstant(),
+                settled == null ? null : settled.toInstant(),
+                rs.getString("settlement_status"));
     }
 
     private ServicePlanDto storedOffer(ResultSet rs) throws SQLException {

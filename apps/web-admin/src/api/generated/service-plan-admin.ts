@@ -127,6 +127,29 @@ export interface paths {
     patch: operations['renameServicePlan'];
     trace?: never;
   };
+  '/admin/service-plans/{id}/price': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Update the VND price of a paid service plan
+     * @description Requires SUPER_ADMIN and an expectedVersion. Updates price on any non-default VND plan (active, disabled, or
+     *     already subscribed). Existing subscriptions, prepared orders and settlements keep their own immutable snapshots;
+     *     incrementing version prevents stale checkout/upgrade requests from using the old price. Same price is an
+     *     idempotent no-op without bumping version or adding an audit row.
+     */
+    patch: operations['updateServicePlanPrice'];
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -166,6 +189,11 @@ export interface components {
       expectedVersion: number;
       name: string;
     };
+    UpdatePlanPrice: {
+      /** Format: int64 */
+      expectedVersion: number;
+      price: number;
+    };
     AdminPlan: {
       /** @enum {string} */
       status: 'ACTIVE' | 'DISABLED';
@@ -178,6 +206,8 @@ export interface components {
       policy: components['schemas']['NullablePolicy'];
       /** @description Computed eligibility for a new paid offer */
       purchasable: boolean;
+      /** @description True when any farm subscription or order references this plan; draft PUT edits are blocked while rename */
+      hasSubscriptionHistory: boolean;
       plan: {
         /** Format: uuid */
         id: string;
@@ -622,6 +652,69 @@ export interface operations {
         content?: never;
       };
       /** @description Stale version */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  updateServicePlanPrice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdatePlanPrice'];
+      };
+    };
+    responses: {
+      /** @description Price updated or already at requested amount */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Envelope'] & {
+            data: components['schemas']['AdminPlan'];
+          };
+        };
+      };
+      /** @description Missing version or invalid VND price */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Missing or invalid authentication */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description SUPER_ADMIN required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Service plan not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Stale version or protected default plan */
       409: {
         headers: {
           [name: string]: unknown;

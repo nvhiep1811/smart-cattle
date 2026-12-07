@@ -342,6 +342,17 @@ export interface components {
        * @description Set once PayOS confirmed the link ended unpaid (cancelled, expired or failed); the order no longer blocks a new one.
        */
       checkoutResolvedAt?: string | null;
+      /**
+       * Format: date-time
+       * @description Set once verified payment settlement has been applied to the farm subscription and entitlements.
+       */
+      settlementAppliedAt?: string | null;
+      /**
+       * @description Current verified payment settlement state recorded in the local ledger (populated from webhook or reconciliation).
+       * @enum {string|null}
+       */
+      settlementStatus?:
+        'VERIFIED_PENDING_APPLY' | 'RETRYABLE' | 'APPLIED' | 'REQUIRES_RECONCILIATION' | null;
       /** @enum {string} */
       operation: 'PURCHASE' | 'RENEW' | 'CHANGE' | 'UPGRADE';
       offer: {

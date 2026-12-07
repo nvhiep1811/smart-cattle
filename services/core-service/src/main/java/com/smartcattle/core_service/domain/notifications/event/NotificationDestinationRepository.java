@@ -17,4 +17,8 @@ class NotificationDestinationRepository {
         return events.current(id, origin.userId(), now).filter(row -> row.tokenVersion() == origin.tokenVersion()
                 && (row.authenticationCutoff() == null || origin.generation() > row.authenticationCutoff())).map(NotificationEventRepository.CurrentEvent::event);
     }
+
+    Optional<UUID> inboxNotificationId(UUID id, AuthenticationOrigin origin, UUID farmId) {
+        return events.inboxNotificationId(id, origin.userId(), farmId);
+    }
 }

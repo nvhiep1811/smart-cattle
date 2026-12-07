@@ -1,16 +1,19 @@
-import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, RefreshControl, ScrollView, View } from 'react-native';
+import { AppState, RefreshControl, ScrollView, type ScrollViewInstance, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { useProfile } from '@/features/auth';
 import { useI18n } from '@/i18n';
 import { setTodayTasksContext } from '@/lib/assistantContext';
+import { withTimeout } from '@/lib/timeout';
+import { probeNow, requestFarmSync } from '@/sync';
 import { colors, useDesign } from '@/theme';
+import { subscribeTabScrollToTop } from '@/utils/tabScrollToTop';
 import { SolarShiftArc } from '../components/SolarShiftArc';
+import { HomeGuideBanner } from '../components/HomeGuideBanner';
 import { WeekCalendarStrip } from '../components/WeekCalendarStrip';
 import { UpcomingTaskList } from '../components/UpcomingTaskList';
 import type { WorkStatusView } from '../components/WorkStatusPill';
@@ -41,6 +44,15 @@ export function HomeScreen() {
   const { t } = useLingui();
   const { farmId } = useProfile();
   const queryClient = useQueryClient();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+
+  useEffect(
+    () =>
+      subscribeTabScrollToTop('home', () => {
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
+      }),
+    [],
+  );
 
   // Tabs keeps HomeScreen mounted: revalidate today's tasks when returning from another tab/screen
   // (skip initial mount focus since login prefetch or useWorkTasks already owns the first load).
@@ -62,8 +74,28 @@ export function HomeScreen() {
   const [today, setToday] = useState<Date>(() => new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
 
-  // Listen for AppState changes (e.g. background to active) and periodic interval to detect midnight date rollover
+  // Listen for AppState changes and schedule a single timer for midnight instead of waking JS every 10s.
   useEffect(() => {
+    let midnightTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleMidnight = () => {
+      if (midnightTimer) clearTimeout(midnightTimer);
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        1,
+      );
+      const delay = Math.max(1000, nextMidnight.getTime() - now.getTime());
+      midnightTimer = setTimeout(() => {
+        checkDateRoll();
+        scheduleMidnight();
+      }, delay);
+    };
+
     const checkDateRoll = () => {
       const now = new Date();
       setToday((prev) => {
@@ -92,14 +124,15 @@ export function HomeScreen() {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         checkDateRoll();
+        scheduleMidnight();
       }
     });
 
-    const timer = setInterval(checkDateRoll, 10_000);
+    scheduleMidnight();
 
     return () => {
       sub.remove();
-      clearInterval(timer);
+      if (midnightTimer) clearTimeout(midnightTimer);
     };
   }, []);
 
@@ -151,7 +184,12 @@ export function HomeScreen() {
       const now = new Date();
       setToday(now);
       setSelectedDate(now);
-      await refetch();
+      // If currently offline, probe once (max 2.5s) instead of letting a paused query hang the spinner forever.
+      const reachable = onlineManager.isOnline() ? true : await probeNow();
+      if (!reachable) return;
+      // Fire background sync without blocking the UI spinner; bound foreground refresh to 4s max.
+      void requestFarmSync('MANUAL_REFRESH');
+      await withTimeout(refetch(), 4000, undefined, 'Home refresh');
     } finally {
       setManualRefreshing(false);
     }
@@ -177,6 +215,14 @@ export function HomeScreen() {
   const handlePressActiveTask = useCallback(() => {
     if (activeTask) router.push(`/task/${activeTask.id}`);
   }, [activeTask]);
+
+  // Quick entry for "Việc khác": capture evidence photo + note and send to owner for +1 pt approval.
+  const openOtherWork = useCallback(() => {
+    router.push({
+      pathname: '/self',
+      params: { taskType: 'other', title: 'Việc khác' },
+    });
+  }, []);
 
   // The month calendar (with the picked day's work under it) is also where past work is looked back on.
   const openMonth = useCallback(() => {
@@ -252,11 +298,10 @@ export function HomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
-      <StatusBar style="dark" />
-
-      {/* 1. Top Fixed Header: User Presence, Dark Mode, Language Switcher */}
+      {/* 1. Top Fixed Header: User Presence, Language Switcher */}
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={{
           paddingTop: u(6),
           paddingBottom: Math.max(insets.bottom, u(24)) + u(72),
@@ -266,6 +311,9 @@ export function HomeScreen() {
           alignSelf: 'center',
         }}
         showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+        directionalLockEnabled
+        alwaysBounceHorizontal={false}
         bounces={true}
         onScrollBeginDrag={handleScrollCollapse}
         scrollEventThrottle={120}
@@ -287,13 +335,15 @@ export function HomeScreen() {
           monthTitle={monthTitle}
           workedDays={tasks.filter((t) => t.status === 'COMPLETED').length}
           totalDays={tasks.length}
-          workedDaysLabel={t`${workedCount}/${totalCount} ngày công`}
+          workedDaysLabel={t`${workedCount}/${totalCount} việc hôm nay`}
           allMonthLabel={t`Lịch tháng`}
           weekOffset={weekOffset}
           weekDays={weekDays}
           onWeekChange={handleWeekChange}
           onSelectDay={handleSelectDay}
           onViewMonth={openMonth}
+          onOtherWork={openOtherWork}
+          otherWorkLabel={t`Việc khác`}
         />
 
         {/* 3. Hero Dashboard: Solar Shift Arc & Realtime Celestial Movement */}
@@ -321,9 +371,10 @@ export function HomeScreen() {
             isInitialLoading
               ? t`Đang tải…`
               : isError && tasks.length === 0
-                ? t`Chưa tải được lịch hôm nay. Kéo xuống để thử lại.`
+                ? t`Chưa tải được lịch hôm nay.`
                 : undefined
           }
+          onRetry={isError && tasks.length === 0 ? () => void handleRefresh() : undefined}
           onSelectTask={handleSelectUpcomingTask}
           onViewHistory={() => router.push('/history')}
         />
@@ -336,6 +387,9 @@ export function HomeScreen() {
           onSelectTask={handleSelectUpcomingTask}
         />
       </ScrollView>
+
+      {/* First-run guide panel anchored flush beneath AppTopBar so it glides down without shifting content */}
+      <HomeGuideBanner maxWidth={containerMaxWidth} />
     </View>
   );
 }

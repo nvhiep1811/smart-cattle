@@ -90,6 +90,11 @@ export type PointLine = {
   cattleCode: string | null;
   day: string;
   at: string;
+  reversesId?: string | null;
+  dueAt?: string | null;
+  handedInAt?: string | null;
+  taskStatus?: string | null;
+  taskDescription?: string | null;
 };
 
 export type MemberPoints = {

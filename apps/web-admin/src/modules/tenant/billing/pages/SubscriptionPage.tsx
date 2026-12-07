@@ -1,10 +1,10 @@
 import { t } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CreditCard, Plus } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import { newIdempotencyKey } from '@/api/http';
+import { ApiError, newIdempotencyKey } from '@/api/http';
 import type { Farm, NewFarm } from '@/api/tenant/farms';
 import {
   prepareSubscriptionOrder,
@@ -90,9 +90,26 @@ export const SubscriptionPage: React.FC = () => {
     setSeenAdd(adding);
     if (adding) setOpen({ kind: 'add' });
   }
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  const [orderResetSeq, setOrderResetSeq] = useState(0);
   const [confirmElement, ask] = useConfirm();
   const refresh = useRefreshBilling();
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Returning from PayOS returnUrl/cancelUrl: re-read server billing state instead of trusting redirect query params.
+  const hasProviderReturn = Boolean(
+    params.get('orderCode') || params.get('status') || params.get('cancel'),
+  );
+  useEffect(() => {
+    if (!hasProviderReturn) return;
+    void refresh();
+    const farm = params.get('farm');
+    setParams(farm ? { farm } : {}, { replace: true });
+  }, [hasProviderReturn, params, refresh, setParams]);
 
   const ownedIds = useMemo(
     () =>
@@ -141,6 +158,32 @@ export const SubscriptionPage: React.FC = () => {
   };
   const rowOf = (farmId: string) => rows.find((r) => r.farm.id === farmId);
 
+  // Returning from PayOsCallbackPage via `?farm=...&resume=<orderId>`: reopen the pending checkout modal once.
+  const resumeOrderId = params.get('resume');
+  const farmParam = params.get('farm');
+  let resumedMatch: { farmId: string; order: SubscriptionOrder } | null = null;
+  if (resumeOrderId && !billing.isLoading) {
+    const searchRows = farmParam ? rows.filter((r) => r.farm.id === farmParam) : rows;
+    for (const row of searchRows) {
+      const match = row.billing?.openOrders.find((o) => o.id === resumeOrderId);
+      if (match) {
+        resumedMatch = { farmId: row.farm.id, order: match };
+        break;
+      }
+    }
+  }
+  const [seenResume, setSeenResume] = useState<string | null>(null);
+  if (resumedMatch && seenResume !== resumedMatch.order.id) {
+    setSeenResume(resumedMatch.order.id);
+    setOpen({ kind: 'checkout', farmId: resumedMatch.farmId, order: resumedMatch.order });
+  }
+  useEffect(() => {
+    if (!resumeOrderId || billing.isLoading) return;
+    if (resumedMatch || rows.length > 0) {
+      setParams(farmParam ? { farm: farmParam } : {}, { replace: true });
+    }
+  }, [billing.isLoading, farmParam, resumeOrderId, resumedMatch, rows.length, setParams]);
+
   // One key per renewal intent, so a retried click cannot prepare two orders.
   const renewKeys = useRef(new Map<string, string>());
   const renew = useMutation({
@@ -155,6 +198,12 @@ export const SubscriptionPage: React.FC = () => {
       );
     },
     onSuccess: (order) => setOpen({ kind: 'checkout', farmId: order.farmId, order }),
+    onError: (err, r) => {
+      if (err instanceof ApiError && err.status === 409) {
+        renewKeys.current.clear();
+        void refresh(r.farm.id);
+      }
+    },
   });
 
   const stopRenewal = async (r: Row) => {
@@ -164,9 +213,9 @@ export const SubscriptionPage: React.FC = () => {
     const farmName = r.farm.name;
     const planName = active.planName;
     const ok = await ask({
-      title: t`Dừng gia hạn ${farmName}?`,
-      body: t`Gói ${planName} vẫn dùng đến ${day} rồi dừng. Không hoàn tiền phần đã trả.`,
-      confirm: t`Dừng gia hạn`,
+      title: t`Hẹn ngừng gói ${farmName}?`,
+      body: t`Gói ${planName} vẫn dùng đến ${day} rồi ngừng. Không hoàn tiền phần đã trả.`,
+      confirm: t`Hẹn ngừng cuối kỳ`,
       danger: true,
     });
     if (!ok) return;
@@ -286,11 +335,12 @@ export const SubscriptionPage: React.FC = () => {
             </>
           ) : picked ? (
             <PriceListPanel
-              key={picked.farm.id}
+              key={`${picked.farm.id}:${orderResetSeq}`}
               farmId={picked.farm.id}
               farmName={picked.farm.name}
               billing={picked.billing}
               plans={catalog}
+              now={now}
               onOrder={(order) => setOpen({ kind: 'checkout', farmId: order.farmId, order })}
               onEndOfTerm={() => void stopRenewal(picked)}
             />
@@ -343,11 +393,19 @@ export const SubscriptionPage: React.FC = () => {
           order={open.order}
           onClose={() => {
             setOpen(null);
+            renewKeys.current.clear();
+            setOrderResetSeq((s) => s + 1);
             void refresh(open.farmId);
           }}
-          onPaid={() => void refresh(open.farmId)}
+          onPaid={() => {
+            renewKeys.current.clear();
+            setOrderResetSeq((s) => s + 1);
+            void refresh(open.farmId);
+          }}
           onCancelled={() => {
             setOpen(null);
+            renewKeys.current.clear();
+            setOrderResetSeq((s) => s + 1);
             void refresh(open.farmId);
           }}
         />

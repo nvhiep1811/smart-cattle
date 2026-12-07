@@ -9,6 +9,7 @@ import Animated from 'react-native-reanimated';
 import { useFirstSync, type Counts, type EntityType } from '@/sync';
 import { BrandMark, PrimaryButton } from '@/components/ui';
 import { prefetchHomeData } from '@/lib/homePrefetch';
+import { useLaunchTransition } from '@/providers';
 import { fade, pop, rise, successFeedback } from '@/utils/motion';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import { useProfile } from '../hooks/session';
@@ -33,10 +34,11 @@ const givenName = (name: string) => name.trim().split(/\s+/).pop() ?? name;
 export function ReadyScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { runTransition } = useLaunchTransition();
   const d = useDesign();
   const { u } = d;
   const profile = useProfile();
-  const { sync, retry } = useFirstSync(profile.farmId);
+  const { sync, retry } = useFirstSync(profile.farmId, profile.userId);
   const done = sync.phase === 'done';
   useEffect(() => {
     if (done) {
@@ -186,7 +188,15 @@ export function ReadyScreen() {
         <PrimaryButton
           label={sync.phase === 'failed' ? 'Vào app, tải sau' : 'Bắt đầu'}
           disabled={sync.phase === 'running'}
-          onPress={() => router.replace('/')}
+          onPress={() => {
+            void runTransition(
+              async () => {
+                router.replace('/home');
+                await prefetchHomeData(queryClient, profile, { timeoutMs: 1200 });
+              },
+              { maxHoldMs: 1400, hapticOnRelease: true },
+            );
+          }}
           style={{ marginTop: u(28) }}
         />
       </View>

@@ -740,7 +740,7 @@ const LotPlanPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 pt-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 pt-4 max-lg:auto-rows-max max-lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_clamp(300px,30vw,360px)]">
               <section
                 aria-label={t`Lịch của lô`}
                 className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface`}

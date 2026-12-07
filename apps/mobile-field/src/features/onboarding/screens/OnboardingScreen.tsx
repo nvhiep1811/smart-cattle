@@ -64,7 +64,7 @@ export function OnboardingScreen() {
   const replay = useLocalSearchParams<{ replay?: string }>().replay === '1';
   const d = useDesign();
   const { u } = d;
-  const width = d.width;
+  const width = Math.round(d.width);
   const list = useRef<FlatList<number>>(null);
   const scrollX = useSharedValue(0);
   const nextScale = useSharedValue(1);
@@ -109,7 +109,8 @@ export function OnboardingScreen() {
   // The settled page (status bar, autoplay, a11y label) follows the scroll from the UI thread.
   const settle = useCallback(
     (index: number) => {
-      setPage(index);
+      const clamped = Math.max(0, Math.min(SLIDES.length - 1, index));
+      setPage(clamped);
       if (touched) selectionFeedback();
     },
     [touched],
@@ -152,10 +153,10 @@ export function OnboardingScreen() {
         }}
       />
 
-      {/* Canvas: the top-right action at right 20, top 54, 44 tall — straight to sign-in. */}
+      {/* Top-right action safely cleared below the status bar — straight to sign-in. */}
       <Animated.View
         entering={enterFade(1000)}
-        style={{ position: 'absolute', right: u(20), top: d.top(54) }}
+        style={{ position: 'absolute', right: u(16), top: d.safeTop + u(8) }}
       >
         <Pressable
           accessibilityRole="button"

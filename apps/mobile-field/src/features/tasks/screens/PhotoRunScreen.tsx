@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { FooterBar, RunHeader } from '@/components/ui';
 import { colors } from '@/theme/colors';
+import { formatClock } from '@/utils/formatClock';
 import { useTaskRun } from '../hooks';
 import { MAX_PHOTOS } from '../components/StackedPhotos';
 import { useCowPhotoRun } from '../hooks/useCowPhotoRun';
@@ -70,7 +71,7 @@ export function PhotoRunScreen({ id, kind }: { id: string; kind: 'bath' | 'hoof'
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <RunHeader
-        caption={[kindName, task.scheduledAt.slice(11, 16), place, t`${cows.total} con`]
+        caption={[kindName, formatClock(task.scheduledAt), place, t`${cows.total} con`]
           .filter(Boolean)
           .join(' · ')}
         title={kindName}

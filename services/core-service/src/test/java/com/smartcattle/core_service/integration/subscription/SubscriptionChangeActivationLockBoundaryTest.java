@@ -19,6 +19,7 @@ import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -75,10 +76,10 @@ class SubscriptionChangeActivationLockBoundaryTest {
         order.verify(transactions).commit(transaction);
         // These are the service's persisted side-effect boundaries, not assertions on a stubbed result.
         verify(queries, never()).markApplied(any(Timestamp.class), eq(changeId));
-        verify(queries, never()).extendActive(any(Timestamp.class), any(UUID.class));
+        verify(queries, never()).extendActive(any(Timestamp.class), any(UUID.class), any(), any());
         verify(queries, never()).expireActive(any(Timestamp.class), any(UUID.class));
         verify(queries, never()).insertActive(any(UUID.class), any(UUID.class), any(UUID.class),
-                any(Timestamp.class), any(Timestamp.class));
+                any(Timestamp.class), any(Timestamp.class), any(), any());
         verify(transactions, never()).rollback(transaction);
         verifyNoInteractions(emails);
     }
@@ -112,14 +113,14 @@ class SubscriptionChangeActivationLockBoundaryTest {
         order.verify(queries).currentTime();
         order.verify(queries).lockActive(farm);
         if (samePlan) {
-            order.verify(queries).extendActive(Timestamp.from(expiresAt), subscriptionId);
+            order.verify(queries).extendActive(Timestamp.from(expiresAt), subscriptionId, null, null);
             verify(queries, never()).expireActive(any(), any());
-            verify(queries, never()).insertActive(any(), any(), any(), any(), any());
+            verify(queries, never()).insertActive(any(), any(), any(), any(), any(), any(), any());
         } else {
             order.verify(queries).expireActive(Timestamp.from(DATABASE_NOW), subscriptionId);
             order.verify(queries).insertActive(any(UUID.class), eq(farm), eq(targetPlan),
-                    eq(Timestamp.from(DATABASE_NOW)), eq(Timestamp.from(expiresAt)));
-            verify(queries, never()).extendActive(any(), any());
+                    eq(Timestamp.from(DATABASE_NOW)), eq(Timestamp.from(expiresAt)), isNull(), isNull());
+            verify(queries, never()).extendActive(any(), any(), any(), any());
         }
         order.verify(queries).markApplied(any(Timestamp.class), eq(changeId));
         order.verify(emails).changeApplied(farm, changeId, targetPlan, DATABASE_NOW);

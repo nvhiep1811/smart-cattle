@@ -1,8 +1,9 @@
 import { useLingui } from '@lingui/react/macro';
-import { Cross, PanelLeftClose, PanelLeftOpen, Siren } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import logoUrl from '@/assets/smartcattle-logo.svg';
 import markUrl from '@/assets/smartcattle-mark.svg';
+import { MedicalStatusIcon, type MedicalStatus } from '@/components/ui/MedicalStatusIcon';
 import { useHealthCases } from '@/hooks/queries/tenant/useHealthCases';
 import { tenantNav } from '../tenantNav';
 import { FarmSwitcher } from './FarmSwitcher';
@@ -35,37 +36,33 @@ const fade = (shown: boolean) => `transition-opacity ${EASE} ${shownClass(shown)
 const noScrollbar = '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
 
 /**
- * Sổ bệnh's sign: an ambulance siren on red, flashing, while a suspected case waits for the owner's decision; a calm
- * medical cross when none does. Reads the book's open cases (shared cache, polled by the hook).
+ * Sổ bệnh's medical cross emblem (no frosted pill): blinking red while any case or illness reading awaits the owner's
+ * decision (SUSPECTED, REVIEW, or awaiting pending readings), steady red while cases are under treatment/monitoring,
+ * and calm green when the herd is healthy.
  */
 const HealthBeacon = ({ collapsed }: { collapsed: boolean }) => {
   const { t } = useLingui();
   const open = useHealthCases('OPEN').data;
   if (!open) return null;
-  const waiting = open.filter((c) => c.status === 'SUSPECTED').length;
-  const label = waiting ? t`${waiting} ca chờ quyết` : t`Không có ca chờ quyết`;
-  const Sign = waiting ? Siren : Cross;
+  const waiting = open.filter(
+    (c) => c.status === 'SUSPECTED' || c.status === 'REVIEW' || c.awaiting,
+  ).length;
+  const active = open.length;
+  const status: MedicalStatus = waiting > 0 ? 'urgent' : active > 0 ? 'sick' : 'healthy';
+  const label =
+    waiting > 0
+      ? t`${waiting} ca chờ quyết`
+      : active > 0
+        ? t`${active} ca đang theo dõi`
+        : t`Đàn bò khoẻ mạnh`;
   return (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      className={`flex shrink-0 items-center justify-center ${
-        collapsed
-          ? 'absolute left-[35px] top-[2px] h-[18px] w-[18px] rounded-[5px]'
-          : 'ml-auto h-6 w-6 rounded-[7px]'
-      } ${
-        waiting
-          ? 'animate-[sc-siren_1s_ease-in-out_infinite] bg-[#ff3b30] text-white shadow-[0_0_0_1.5px_rgba(255,255,255,.85)] motion-reduce:animate-none'
-          : 'bg-white/14 text-[#86efac]'
-      }`}
-    >
-      <Sign
-        className={collapsed ? 'h-[11px] w-[11px]' : 'h-[14px] w-[14px]'}
-        strokeWidth={2.2}
-        aria-hidden
-      />
-    </span>
+    <MedicalStatusIcon
+      surface="brand"
+      status={status}
+      size={collapsed ? 12 : 16}
+      label={label}
+      className={collapsed ? 'absolute left-[38px] top-[4px]' : 'ml-auto'}
+    />
   );
 };
 

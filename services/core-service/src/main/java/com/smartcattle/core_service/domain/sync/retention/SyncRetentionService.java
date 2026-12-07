@@ -26,6 +26,7 @@ public class SyncRetentionService {
         var now = repository.databaseTime();
         int snapshotsDeleted = repository.deleteExpiredSnapshot(farmId, now);
         int cursorsDeleted = repository.deleteExpiredCursors(farmId, now);
+        repository.deleteExpiredDeviceEvents(farmId, now.minus(LOG_RETENTION));
         var position = cursors.position(farmId);
         long upperBound = repository.protectedWatermark(farmId, now, position.watermark());
         long nextFloor = SyncRetentionPolicy.eligibleFloor(position.floor(), upperBound,

@@ -40,15 +40,19 @@ public class ServicePlanAdminRepository {
 
     public List<AdminServicePlanDto> findAll() {
         return jdbc.query("""
-                SELECT id, code, name, price, currency, billing_period_months,
-                       is_default, features, limits, status, version, entitlement_policy, entitlement_policy_revision
-                FROM service_plans
-                ORDER BY is_default DESC, code
+                SELECT p.id, p.code, p.name, p.price, p.currency, p.billing_period_months,
+                       p.is_default, p.features, p.limits, p.status, p.version,
+                       p.entitlement_policy, p.entitlement_policy_revision,
+                       (EXISTS(SELECT 1 FROM farm_subscriptions fs WHERE fs.service_plan_id = p.id)
+                         OR EXISTS(SELECT 1 FROM subscription_orders so WHERE so.plan_id = p.id)) AS has_subscription_history
+                FROM service_plans p
+                ORDER BY p.is_default DESC, p.code
                 """, (rs, row) -> mapAdminPlan(rs.getObject("id", UUID.class), rs.getString("code"),
                 rs.getString("name"), rs.getBigDecimal("price"), rs.getString("currency"),
                 rs.getObject("billing_period_months", Integer.class), rs.getBoolean("is_default"),
                 rs.getString("features"), rs.getString("limits"), rs.getString("status"),
-                rs.getLong("version"), rs.getString("entitlement_policy"), rs.getLong("entitlement_policy_revision")));
+                rs.getLong("version"), rs.getString("entitlement_policy"), rs.getLong("entitlement_policy_revision"),
+                rs.getBoolean("has_subscription_history")));
     }
 
     public AdminServicePlanDto createDraft(CreateServicePlanRequest request, UUID actor) {
@@ -92,7 +96,7 @@ public class ServicePlanAdminRepository {
             if (updated != 1) throw new AppException(ErrorCode.CONFLICT, "Service plan was changed by another administrator");
             PlanState after = lock(id);
             writeAudit(id, actor, "UPDATE_DRAFT", auditDetail(before, after));
-            return after.toDto(json, policyCodec);
+            return after.toDto(json, policyCodec, false);
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Cannot encode service plan configuration", exception);
         }
@@ -104,7 +108,7 @@ public class ServicePlanAdminRepository {
         if (before.defaultPlan()) {
             throw new AppException(ErrorCode.CONFLICT, "The default service plan is protected");
         }
-        if (before.status().equals(request.status())) return before.toDto(json, policyCodec);
+        if (before.status().equals(request.status())) return before.toDto(json, policyCodec, hasSubscriptionHistory(id));
         if ("ACTIVE".equals(request.status())) {
             assertPublishable(before);
             policies.requireSnapshot(id);
@@ -117,7 +121,7 @@ public class ServicePlanAdminRepository {
         if (updated != 1) throw new AppException(ErrorCode.CONFLICT, "Service plan was changed by another administrator");
         PlanState after = lock(id);
         writeAudit(id, actor, "CHANGE_STATUS", auditDetail(before, after));
-        return after.toDto(json, policyCodec);
+        return after.toDto(json, policyCodec, hasSubscriptionHistory(id));
     }
 
     private PlanState lock(UUID id) {
@@ -154,13 +158,38 @@ public class ServicePlanAdminRepository {
     public AdminServicePlanDto rename(UUID id, long expectedVersion, String name, UUID actor) {
         PlanState before = lock(id);
         assertVersion(before, expectedVersion);
-        if (before.name().equals(name)) return before.toDto(json, policyCodec);
+        if (before.name().equals(name)) return before.toDto(json, policyCodec, hasSubscriptionHistory(id));
         int updated = jdbc.update("UPDATE service_plans SET name=?, version=version+1 WHERE id=? AND version=?",
                 name, id, expectedVersion);
         if (updated != 1) throw new AppException(ErrorCode.CONFLICT, "Service plan was changed by another administrator");
         PlanState after = lock(id);
         writeAudit(id, actor, "RENAME", auditDetail(before, after));
-        return after.toDto(json, policyCodec);
+        return after.toDto(json, policyCodec, hasSubscriptionHistory(id));
+    }
+
+    /**
+     * Updates the catalog price of any non-default paid VND plan (active, disabled, or already sold).
+     * Existing subscriptions, prepared orders, settlements and upgrade proration keep their own immutable snapshots;
+     * incrementing version ensures stale checkout/upgrade quotes are rejected with 409.
+     */
+    public AdminServicePlanDto updatePrice(UUID id, long expectedVersion, BigDecimal price, UUID actor) {
+        PlanState before = lock(id);
+        assertVersion(before, expectedVersion);
+        if (before.defaultPlan()) {
+            throw new AppException(ErrorCode.CONFLICT, "The default service plan is protected");
+        }
+        if (!"VND".equals(before.currency())) {
+            throw new AppException(ErrorCode.CONFLICT, "Paid service plan requires VND currency");
+        }
+        if (before.price() != null && before.price().compareTo(price) == 0) {
+            return before.toDto(json, policyCodec, hasSubscriptionHistory(id));
+        }
+        int updated = jdbc.update("UPDATE service_plans SET price=?, version=version+1 WHERE id=? AND version=?",
+                price, id, expectedVersion);
+        if (updated != 1) throw new AppException(ErrorCode.CONFLICT, "Service plan was changed by another administrator");
+        PlanState after = lock(id);
+        writeAudit(id, actor, "UPDATE_PRICE", auditDetail(before, after));
+        return after.toDto(json, policyCodec, hasSubscriptionHistory(id));
     }
 
     private void assertEditable(PlanState plan, String requestCode) {
@@ -200,12 +229,14 @@ public class ServicePlanAdminRepository {
 
     private AdminServicePlanDto mapAdminPlan(UUID id, String code, String name, BigDecimal price,
                                              String currency, Integer period, boolean defaultPlan, String features,
-                                             String limits, String status, long version, String policy, long revision) throws SQLException {
+                                             String limits, String status, long version, String policy, long revision,
+                                             boolean hasHistory) throws SQLException {
         try {
             return new AdminServicePlanDto(new ServicePlanDto(id, code, name, price, currency, period, defaultPlan,
                     json.readValue(features, new TypeReference<List<Object>>() {}),
                     json.readValue(limits, new TypeReference<Map<String, Object>>() {}), version), status, version)
-                    .withPolicy(policy == null ? null : policyCodec.decode(policy), revision);
+                    .withPolicy(policy == null ? null : policyCodec.decode(policy), revision)
+                    .withSubscriptionHistory(hasHistory);
         } catch (JsonProcessingException exception) {
             throw new SQLException("Invalid service plan metadata", exception);
         }
@@ -214,12 +245,13 @@ public class ServicePlanAdminRepository {
     private record PlanState(UUID id, String code, String name, BigDecimal price, String currency,
                              Integer billingPeriodMonths, boolean defaultPlan, String features, String limits,
                              String status, long version, String policy, long revision) {
-        AdminServicePlanDto toDto(ObjectMapper mapper, EntitlementPolicyCodec codec) {
+        AdminServicePlanDto toDto(ObjectMapper mapper, EntitlementPolicyCodec codec, boolean hasHistory) {
             try {
                 return new AdminServicePlanDto(new ServicePlanDto(id, code, name, price, currency,
                         billingPeriodMonths, defaultPlan, mapper.readValue(features, new TypeReference<List<Object>>() {}),
                         mapper.readValue(limits, new TypeReference<Map<String, Object>>() {}), version), status, version)
-                        .withPolicy(policy == null ? null : codec.decode(policy), revision);
+                        .withPolicy(policy == null ? null : codec.decode(policy), revision)
+                        .withSubscriptionHistory(hasHistory);
             } catch (JsonProcessingException exception) {
                 throw new IllegalStateException("Invalid service plan metadata", exception);
             }
