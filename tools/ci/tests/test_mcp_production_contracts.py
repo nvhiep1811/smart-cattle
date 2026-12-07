@@ -22,6 +22,11 @@ FARMS = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa,bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb
 
 
 class McpProductionContracts(unittest.TestCase):
+    def test_deploy_drops_a_caller_supplied_farm_allowlist_before_compose(self):
+        # Compose prefers shell variables over --env-file, so the validated .env.prod list must be the only source.
+        script = (ROOT / "tools/ci/deploy_vps.sh").read_text(encoding="utf-8")
+        self.assertIn("-u APP_MCP_ACCESS_ALLOWED_FARMS", script)
+
     def test_production_overlay_is_separate_and_explicitly_enables_approved_profile(self):
         base = render("docker-compose.prod.yml")
         self.assertEqual(base.returncode, 0, base.stderr)

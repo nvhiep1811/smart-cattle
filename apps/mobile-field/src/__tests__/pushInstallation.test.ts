@@ -436,6 +436,15 @@ test('syncPushRegistration persists installation signature before preference err
   assert.deepEqual(h.calls, ['PUT new-1 g0', 'PREFS GET f1', 'PREFS PUT f1']);
 });
 
+test('push token tracker handles a repeated token again after its refresh failed', () => {
+  const tracker = createPushTokenTracker();
+  const rotated = { type: 'android', data: 'fcm-token-2' };
+  assert.equal(tracker.shouldHandleListenerToken(rotated), true);
+  tracker.releaseListenerToken(rotated);
+  assert.equal(tracker.shouldHandleListenerToken(rotated), true);
+  assert.equal(tracker.shouldHandleListenerToken(rotated), false);
+});
+
 test('push token tracker ignores initial getDevicePushTokenAsync echoes and duplicates while accepting true rotations', () => {
   const tracker = createPushTokenTracker();
   const initial = { type: 'android', data: 'fcm-token-1' };

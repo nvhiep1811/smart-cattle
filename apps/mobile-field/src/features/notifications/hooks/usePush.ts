@@ -67,7 +67,7 @@ export function usePushNotifications() {
           expoTokenRef.current = { projectId: project, expoToken: t.data };
           return register(t.data);
         })
-        .catch(() => undefined);
+        .catch(() => tracker.releaseListenerToken(devicePushToken));
     });
     void (async () => {
       if (Platform.OS === 'android') {
