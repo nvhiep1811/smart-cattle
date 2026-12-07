@@ -13,6 +13,7 @@ import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageException;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;
+import com.smartcattle.core_service.integration.ai.AiTerminalReplayFailure;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -38,8 +39,8 @@ class AgentUsageFailures {
             try { code = ErrorCode.valueOf(terminal.errorCode()); }
             catch (IllegalArgumentException | NullPointerException invalid) { code = ErrorCode.SERVICE_UNAVAILABLE; }
             if (!code.getHttpStatus().isError()) code = ErrorCode.SERVICE_UNAVAILABLE;
-            if (isProviderUnavailable(code)) {
-                throw new AiProviderFailure(code, AiFailureEvidence.NO_DISPATCH);
+            if (code.getHttpStatus().is5xxServerError()) {
+                throw new AiTerminalReplayFailure(code);
             }
             throw new AppException(code);
         }

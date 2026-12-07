@@ -3,30 +3,58 @@
  * for the farm assistant. Kept free of UI/i18n macro imports so Node's test runner verifies every rule directly.
  */
 
+import { feedingFrequencyAnswer, shortDateTimeAnswer, type ShortAnswerField } from './quickAnswers.ts';
+
 type AgentSendMode = 'ask' | 'act';
+export type DraftFollowup = {
+  awaitingDraftFinish?: boolean;
+  /** The last assistant turn produced a proposal, which Core replaces when it gets an explicit finish edit. */
+  hasRevisableProposal?: boolean;
+  hasDraftClarification?: boolean;
+  shortAnswerField?: ShortAnswerField | null;
+};
+
+type DraftHistoryMessage = { role: string; kind?: string | null; toolName?: string | null; data?: unknown };
+
+const hasDraftOutcome = ({ role, kind, toolName, data }: DraftHistoryMessage, outcome: string): boolean =>
+  role === 'ASSISTANT' && kind == null && toolName == null &&
+  !!data && typeof data === 'object' && 'draftOutcome' in data && data.draftOutcome === outcome;
+
+export const isCancelledDraft = (message: DraftHistoryMessage) => hasDraftOutcome(message, 'CANCELLED');
+export const isDraftClarification = (message: DraftHistoryMessage) => hasDraftOutcome(message, 'CLARIFICATION');
 
 const WORK_ASSIGNMENT_REQUEST =
   /^(?:(?:hãy|nhờ bạn|giúp tôi|vui lòng|làm ơn|please)\s+)?(?:giao\s+(?:(?:việc|cho|anh|chị|cô|chú|bác|bạn)(?=[\s:]|$)|@)|assign(?=[\s:]|$))/iu;
 const ASSIGNMENT_QUESTION =
   /[?？]|(?<![\p{L}\p{N}_])(?:(?:việc|cho)\s+(?:gì|nào|ai)|(?:lúc|khi)\s+nào|bao\s+nhiêu|mấy|what|which|who|whether)(?![\p{L}\p{N}_])|(?:^|\s)(?:chưa|không)[.!]*$/iu;
+// A second instruction addressed to the assistant is different from another duty for the assignee.
+const LATER_HOLD_OR_LOOKUP =
+  /(?:[,;.!…\r\n]\s*|(?<![\p{L}\p{N}_])(?:rồi|sau\s+đó|xong|và|nhưng|then|and|but)\s+)(?:(?:đừng|khoan|chưa|không)\s+(?:tạo|giao|lên\s+lịch)|cho\s+tôi\s+(?:xem|biết)|chỉ\s+xem|(?:show|tell)\s+me|(?:do\s+not|don['’]t)\s+(?:create|assign|schedule)|hold\s+off)(?![\p{L}\p{N}_])/iu;
 const TIMED_MENTION_START = /[,;]\s*bắt\s+đầu\s*:?\s*(?=\d)/iu;
 const TIMED_MENTION_END =
   /[,;]\s*(?:hạn(?:\s+hoàn\s+thành)?|bận\s+đến|kết\s+thúc(?:\s+dự\s+kiến)?)\s*:?\s*(?=\d)/iu;
 const MENTION_LOOKUP_OR_NEGATION =
   /(?<![\p{L}\p{N}_])(?:xem|tra\s+cứu|cho\s+biết|kiểm\s+tra\s+lịch|hỏi|đừng|không)(?![\p{L}\p{N}_])/iu;
 const WORK_FINISH_CORRECTION =
-  /^(?:(?:à|không|no|actually),\s*)?(?:(?:đổi|sửa)\s+(?:giờ\s+)?kết\s+thúc(?:\s+dự\s+kiến)?\s+(?:sang|thành)|change\s+(?:the\s+)?(?:planned\s+)?(?:end|finish)(?:\s+time)?\s+to)\s+(?:[01]?\d|2[0-3])[:h][0-5]\d\s*[.!]?$/iu;
+  /^(?:(?:à|không|no|actually),\s*)?(?:(?:đổi|sửa)\s+(?:giờ\s+)?kết\s+thúc(?:\s+dự\s+kiến)?\s+(?:sang|thành)|change\s+(?:the\s+)?(?:planned\s+)?(?:end|finish)(?:\s+time)?\s+to)\s+(?:(?:lúc|at)\s+)?(?:[01]?\d|2[0-3])\s*(?:[:h]\s*[0-5]\d|h|giờ)\s*[.!]?$/iu;
+const SHORT_CLOCK = /^(?:(?:lúc|at)\s+)?([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)(?:\s+nhé)?\s*[.!]?$/iu;
+const SHORT_DURATION = /^(?:(?:trong|for)\s+)?(?:(\d{1,4})\s*(?:phút|minutes?|mins?)|(nửa\s+(?:tiếng|giờ)|half\s+an\s+hour))(?:\s+nhé)?\s*[.!]?$/iu;
+// Exact standalone phrases also recognized by Core. Don't discard the second half of a mixed request.
+const DRAFT_CANCELLATION =
+  /^(?:(?:thôi(?:\s*,\s*|\s+))?(?:đừng\s+(?:tạo|ghi|lên\s+lịch)(?:\s+nữa)?|không\s+cần\s+nữa)|hủy\s+bỏ(?:\s+bản\s+nháp)?|never\s+mind|cancel\s+that)\s*[.!]*$/iu;
 
-/** Conservative web shortcut: only redirect an obvious assignment to draft, not a lookup. */
+/** Route clear assignments and bounded draft follow-ups without changing the selected mode. */
 export const resolveAgentSendMode = (
   content: string,
   asked: AgentSendMode,
-  awaitingDraftFinish = false,
+  { awaitingDraftFinish, hasRevisableProposal, hasDraftClarification }: DraftFollowup = {},
 ): AgentSendMode => {
   if (asked === 'act') return asked;
   const text = content.trim().normalize('NFC');
   if (ASSIGNMENT_QUESTION.test(text)) return 'ask';
-  if (awaitingDraftFinish && WORK_FINISH_CORRECTION.test(text)) return 'act';
+  if (hasDraftClarification && DRAFT_CANCELLATION.test(text)) return 'act';
+  if (LATER_HOLD_OR_LOOKUP.test(text)) return 'ask';
+  if ((awaitingDraftFinish || hasRevisableProposal) && WORK_FINISH_CORRECTION.test(text)) return 'act';
   if (WORK_ASSIGNMENT_REQUEST.test(text)) return 'act';
 
   // “Nhờ @tên …” can also be a lookup. Only auto-route this form when it has
@@ -40,6 +68,39 @@ export const resolveAgentSendMode = (
     : 'ask';
 };
 
+export const prepareAgentTurn = (
+  content: string,
+  mode: AgentSendMode,
+  followup?: DraftFollowup,
+): { mode: AgentSendMode; content: string } => {
+  if (followup?.hasDraftClarification) {
+    const input = content.trim().normalize('NFC');
+    /* eslint-disable lingui/no-unlocalized-strings -- request text parsed by Core */
+    if (followup.shortAnswerField === 'feedingFrequency') {
+      const answer = feedingFrequencyAnswer(input);
+      if (answer) return { mode: 'act', content: answer };
+    } else if (followup.shortAnswerField === 'datetime') {
+      const answer = shortDateTimeAnswer(input);
+      if (answer) return { mode: 'act', content: answer };
+    } else if (followup.shortAnswerField === 'minutes') {
+      const duration = SHORT_DURATION.exec(input);
+      if (duration) {
+        const minutes = duration[2] ? 30 : Number(duration[1]);
+        if (minutes >= 1 && minutes <= 1440) return { mode: 'act', content: `trong ${minutes} phút` };
+      }
+    } else if (followup.awaitingDraftFinish || followup.shortAnswerField === 'time') {
+      const time = SHORT_CLOCK.exec(input);
+      if (time) {
+        // Name the requested field without supplying a calendar date.
+        const cue = followup.awaitingDraftFinish ? 'bận đến' : 'lúc';
+        return { mode: 'act', content: `${cue} ${time[1].padStart(2, '0')}:${time[2]}` };
+      }
+    }
+    /* eslint-enable lingui/no-unlocalized-strings */
+  }
+  return { mode: resolveAgentSendMode(content, mode, followup), content };
+};
+
 const HERD_COUNTS = ['activeCattleCount', 'soldCattleCount', 'exitedCattleCount', 'totalCattleCount'] as const;
 
 export const herdReadFacts = (data: Record<string, unknown>) => ({
@@ -50,6 +111,57 @@ export const herdReadFacts = (data: Record<string, unknown>) => ({
   truncated: data.byBarnTruncated === true || data.byProductionBatchTruncated === true,
 });
 
+export const visibleReadPage = <T>(items: readonly T[], reportedTotal: unknown) => ({
+  // Core allows up to ten projected rows per read page; also bound legacy history here.
+  items: items.slice(0, 10),
+  total: typeof reportedTotal === 'number' && Number.isSafeInteger(reportedTotal) && reportedTotal >= items.length
+    ? reportedTotal
+    : items.length,
+});
+
+const workLocalDate = (value: unknown): Date | null => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value)) return null;
+  // UTC carries the farm wall-clock fields without letting the browser apply its own DST.
+  const date = new Date(`${value}Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 16) === value.slice(0, 16)
+    ? date
+    : null;
+};
+
+export const workReadFacts = ({ scheduledAt, dueAt, progressPercent }: Record<string, unknown>) => ({
+  scheduled: workLocalDate(scheduledAt),
+  deadline: workLocalDate(dueAt),
+  progress: typeof progressPercent === 'number' && Number.isInteger(progressPercent) &&
+    progressPercent >= 0 && progressPercent <= 100 ? progressPercent / 100 : null,
+});
+
+export const feedingReadFacts = (data: Record<string, unknown>) => {
+  const asDay = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? workLocalDate(`${value}T00:00`)
+    : null;
+  const occurrence = data.sourceKind === 'LOT_CALENDAR_ITEM' || data.sourceKind === 'WORK_TASK';
+  const frequency = !occurrence && (data.frequency === 'ONCE' || data.frequency === 'DAILY') ? data.frequency : null;
+  const start = occurrence ? null : asDay(data.startDate);
+  const end = frequency === 'DAILY' ? asDay(data.endDate) : null;
+  const time = !occurrence && typeof data.scheduledTime === 'string'
+    ? workLocalDate(`2000-01-01T${data.scheduledTime}`)
+    : null;
+  const amount = data.plannedQuantity;
+  const minutes = data.durationMinutes;
+  return {
+    frequency,
+    occurrence: occurrence ? workLocalDate(data.scheduledAt) : null,
+    start,
+    end: end && (!start || end >= start) ? end : null,
+    time,
+    amount: occurrence
+      ? typeof amount === 'string' ? amount.trim() || null : null
+      : typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? amount : null,
+    minutes: typeof minutes === 'number' && Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440
+      ? minutes : null,
+  };
+};
+
 export type AgentFailureKind =
   | 'not_found_resource'
   | 'not_found_empty_herd'
@@ -57,9 +169,11 @@ export type AgentFailureKind =
   | 'forbidden'
   | 'unauthorized'
   | 'invalid_input'
+  | 'sensitive_input'
   | 'request_too_large'
   | 'ambiguous_cattle'
   | 'conflict'
+  | 'conversation_full'
   | 'feature_not_included'
   | 'usage_limit_exceeded'
   | 'request_in_progress'
@@ -74,9 +188,8 @@ export interface AgentFailure {
   /** True only when repeating the exact same request can reasonably succeed. */
   retryable: boolean;
   /**
-   * Server-recorded terminal errors (503, AI_PROVIDER_RATE_LIMITED, AI_PROVIDER_CIRCUIT_OPEN,
-   * AI_REQUEST_EXPIRED, 500) lock the old Idempotency-Key in farm_ai_operations, so retrying must mint a new key.
-   * Network drops, AI_REQUEST_IN_PROGRESS, and Redis TOO_MANY_REQUESTS keep the same key to prevent double-charging.
+   * Only confirmed terminal replays or expired operations can start a new keyed attempt.
+   * A network or 5xx response alone says nothing about whether Core committed the old operation.
    */
   freshKeyOnRetry: boolean;
   /** Offer opening a brand-new conversation (dead/deleted conversation or full conversation conflict). */
@@ -91,6 +204,7 @@ interface ApiErrorLike {
   status: number;
   code?: string;
   serverMessage?: string;
+  data?: unknown;
 }
 
 const isApiErrorLike = (error: unknown): error is ApiErrorLike =>
@@ -114,6 +228,8 @@ export const classifyAgentFailure = (
   const code = error.code ?? '';
   const status = error.status;
   const serverMessage = error.serverMessage ?? '';
+  const freshKeyOnReplay = status >= 500 && !!error.data && typeof error.data === 'object'
+    && 'retryKeyPolicy' in error.data && error.data.retryKeyPolicy === 'NEW_KEY';
 
   if (code === 'AGENT_CONVERSATION_NOT_FOUND') {
     return {
@@ -173,7 +289,11 @@ export const classifyAgentFailure = (
   }
   if (code === 'INVALID_INPUT' || status === 400) {
     return {
-      kind: 'invalid_input',
+      kind:
+        code === 'INVALID_INPUT' &&
+        serverMessage === 'Do not include credentials or payment details in agent messages'
+          ? 'sensitive_input'
+          : 'invalid_input',
       retryable: false,
       freshKeyOnRetry: false,
       suggestNewConversation: false,
@@ -204,18 +324,20 @@ export const classifyAgentFailure = (
         suggestNewConversation: false,
       };
     }
+    // Core shares this code with other conflicts; only the known capacity error starts over.
+    const conversationFull = code === 'CONFLICT' && serverMessage === 'Agent conversation is full';
     return {
-      kind: 'conflict',
+      kind: conversationFull ? 'conversation_full' : 'conflict',
       retryable: false,
       freshKeyOnRetry: false,
-      suggestNewConversation: true,
+      suggestNewConversation: conversationFull,
     };
   }
   if (code === 'AI_PROVIDER_RATE_LIMITED') {
     return {
       kind: 'rate_limited',
       retryable: true,
-      freshKeyOnRetry: true,
+      freshKeyOnRetry: freshKeyOnReplay,
       suggestNewConversation: false,
     };
   }
@@ -235,7 +357,7 @@ export const classifyAgentFailure = (
     return {
       kind: 'provider_unavailable',
       retryable: true,
-      freshKeyOnRetry: true,
+      freshKeyOnRetry: freshKeyOnReplay,
       suggestNewConversation: false,
     };
   }
@@ -243,7 +365,7 @@ export const classifyAgentFailure = (
     return {
       kind: 'server_error',
       retryable: true,
-      freshKeyOnRetry: true,
+      freshKeyOnRetry: freshKeyOnReplay,
       suggestNewConversation: false,
     };
   }

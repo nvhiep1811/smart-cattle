@@ -7,7 +7,7 @@ import { Pressable, Text, View } from 'react-native';
 import type { AgentMessage } from '@/api/agent.api';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
-import { adviceFacts, readView, whenText, type Fact } from '../utils/agentView';
+import { adviceFacts, isCancelledDraft, readView, whenText, type Fact } from '../utils/agentView';
 import {
   formatAnswerTimestamps,
   readItemLink,
@@ -164,10 +164,11 @@ function ReadAnswer({
     view.total != null
       ? `${i18n._(KIND_LABEL.READ)} · ${t`${view.total} kết quả`}`
       : isFcrReport ? t`Xem hiệu quả thức ăn` : i18n._(KIND_LABEL.READ);
+  const answer = message.answered ? message.content.trim() : '';
   if (view.items.length === 0 && view.facts.length === 0 && !view.fcrUnavailable)
     return (
       <AssistantTurn label={label}>
-        <AssistantText text={t`Không có dữ liệu nào khớp.`} />
+        <AssistantText text={answer || t`Không có dữ liệu nào khớp.`} />
       </AssistantTurn>
     );
   const rows =
@@ -199,7 +200,7 @@ function ReadAnswer({
   return (
     <AssistantTurn label={label}>
       {/* The answer in the worker's words; its values come from the data below. */}
-      {message.answered && message.content ? <AssistantText text={message.content} /> : null}
+      {answer ? <AssistantText text={answer} /> : null}
       <View
         style={{
           borderRadius: u(14),
@@ -368,12 +369,12 @@ export function AssistantMessage({
   message: AgentMessage;
   onNavigate?: (dest: ReadDestination) => void;
 }) {
-  const { i18n } = useLingui();
+  const { i18n, t } = useLingui();
   const { u } = useDesign();
   if (message.kind === 'READ') return <ReadAnswer message={message} onNavigate={onNavigate} />;
   const facts = message.kind === 'ADVICE' ? adviceFacts(message) : [];
   return (
-    <AssistantTurn label={i18n._(KIND_LABEL[message.kind ?? 'CLARIFICATION'])}>
+    <AssistantTurn label={isCancelledDraft(message) ? t`Bản nháp đã dừng` : i18n._(KIND_LABEL[message.kind ?? 'CLARIFICATION'])}>
       <AssistantText text={message.content} />
       {facts.length > 0 && (
         <View style={{ gap: u(2), paddingHorizontal: u(4) }}>

@@ -249,12 +249,22 @@ const Conversation = memo(function Conversation({
       case 'invalid_input':
         return {
           label: t`Câu hỏi chưa hợp lệ`,
-          text: t`Câu này chưa hợp lệ. Kiểm tra lại nội dung rồi sửa câu hỏi.`,
+          text: t`Hãy kiểm tra lại nội dung rồi sửa câu trước khi gửi lại.`,
+        };
+      case 'sensitive_input':
+        return {
+          label: t`Có thông tin nhạy cảm`,
+          text: t`Hãy bỏ thông tin đăng nhập hoặc thanh toán khỏi câu trước khi gửi lại.`,
         };
       case 'conflict':
         return {
+          label: t`Yêu cầu bị xung đột`,
+          text: t`Hãy xem lại hội thoại và kiểm tra yêu cầu trước khi gửi lại.`,
+        };
+      case 'conversation_full':
+        return {
           label: t`Hội thoại đã đầy`,
-          text: t`Hội thoại đã đầy hoặc xung đột trạng thái. Mở hội thoại mới để tiếp tục.`,
+          text: t`Hội thoại này đã đạt giới hạn. Mở hội thoại mới để tiếp tục.`,
         };
       case 'request_in_progress':
         return {

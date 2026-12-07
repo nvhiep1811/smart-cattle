@@ -9,7 +9,7 @@ msgstr ""
 
 #. placeholder {0}: cows.total
 #. placeholder {0}: format.number(f.value)
-#: src/features/assistant/components/Turns.tsx:189
+#: src/features/assistant/components/Turns.tsx:190
 #: src/features/tasks/screens/PhotoRunScreen.tsx:74
 #: src/features/tasks/screens/VaccRunScreen.tsx:120
 msgid "{0} con"
@@ -178,7 +178,7 @@ msgstr "Bản ghi"
 msgid "Bản ghi đã hết hạn hoặc dữ liệu vừa đổi. Nhờ trợ lý soạn lại."
 msgstr "Bản ghi đã hết hạn hoặc dữ liệu vừa đổi. Nhờ trợ lý soạn lại."
 
-#: src/features/assistant/components/AssistantSheet.tsx:272
+#: src/features/assistant/components/AssistantSheet.tsx:282
 msgid "Bạn hỏi nhanh quá, đợi một chút rồi gửi lại."
 msgstr "Bạn hỏi nhanh quá, đợi một chút rồi gửi lại."
 
@@ -189,6 +189,10 @@ msgstr "Bạn không có quyền ghi việc này."
 #: src/features/assistant/components/AssistantSheet.tsx:227
 msgid "Bạn không có quyền xem dữ liệu hoặc thực hiện yêu cầu này."
 msgstr "Bạn không có quyền xem dữ liệu hoặc thực hiện yêu cầu này."
+
+#: src/features/assistant/components/Turns.tsx:377
+msgid "Bản nháp đã dừng"
+msgstr "Bản nháp đã dừng"
 
 #: src/features/tasks/screens/IntakeRunScreen.tsx:441
 msgid "Bắt đầu"
@@ -221,7 +225,7 @@ msgstr "Bình thường"
 msgid "Bò"
 msgstr "Bò"
 
-#: src/features/assistant/components/AssistantSheet.tsx:446
+#: src/features/assistant/components/AssistantSheet.tsx:456
 #: src/features/assistant/components/ProposalCard.tsx:267
 #: src/features/tasks/components/OutboxSheet.tsx:84
 #: src/features/tasks/components/PaperSheet.tsx:121
@@ -296,7 +300,7 @@ msgstr "Bước {stepNumber}/{stepCount}: {stepName}"
 msgid "Bước trước"
 msgstr "Bước trước"
 
-#: src/features/assistant/components/AssistantSheet.tsx:701
+#: src/features/assistant/components/AssistantSheet.tsx:711
 msgid "Các chuồng đang nuôi bao nhiêu con?"
 msgstr "Các chuồng đang nuôi bao nhiêu con?"
 
@@ -346,7 +350,7 @@ msgstr "Cần có mạng để dùng trợ lý"
 msgid "Cần có mạng để ghi."
 msgstr "Cần có mạng để ghi."
 
-#: src/features/assistant/components/AssistantSheet.tsx:287
+#: src/features/assistant/components/AssistantSheet.tsx:297
 msgid "Cần có mạng để hỏi trợ lý."
 msgstr "Cần có mạng để hỏi trợ lý."
 
@@ -400,8 +404,8 @@ msgid "Câu hỏi quá dài"
 msgstr "Câu hỏi quá dài"
 
 #: src/features/assistant/components/AssistantSheet.tsx:252
-msgid "Câu này chưa hợp lệ. Kiểm tra lại nội dung rồi sửa câu hỏi."
-msgstr "Câu này chưa hợp lệ. Kiểm tra lại nội dung rồi sửa câu hỏi."
+#~ msgid "Câu này chưa hợp lệ. Kiểm tra lại nội dung rồi sửa câu hỏi."
+#~ msgstr "Câu này chưa hợp lệ. Kiểm tra lại nội dung rồi sửa câu hỏi."
 
 #: src/features/assistant/components/labels.ts:76
 msgid "Chẩn đoán"
@@ -411,7 +415,7 @@ msgstr "Chẩn đoán"
 msgid "Chi tiết điểm"
 msgstr "Chi tiết điểm"
 
-#: src/features/assistant/components/Turns.tsx:277
+#: src/features/assistant/components/Turns.tsx:278
 msgid "Chi tiết theo chuồng hoặc lô chưa đầy đủ."
 msgstr "Chi tiết theo chuồng hoặc lô chưa đầy đủ."
 
@@ -543,7 +547,7 @@ msgstr "Chưa tải được lịch hôm nay."
 msgid "Chưa tải được lịch hôm nay. Kéo xuống để thử lại."
 msgstr "Chưa tải được lịch hôm nay. Kéo xuống để thử lại."
 
-#: src/features/assistant/components/Turns.tsx:183
+#: src/features/assistant/components/Turns.tsx:184
 msgid "Chưa tính được"
 msgstr "Chưa tính được"
 
@@ -623,6 +627,10 @@ msgstr "Có lần cho ăn theo lịch chưa được ghi."
 #: src/features/assistant/components/labels.ts:20
 msgid "Có lỗi"
 msgstr "Có lỗi"
+
+#: src/features/assistant/components/AssistantSheet.tsx:256
+msgid "Có thông tin nhạy cảm"
+msgstr "Có thông tin nhạy cảm"
 
 #: src/features/assistant/components/labels.ts:94
 msgid "Có thức ăn chưa quy đổi được ra kg."
@@ -834,7 +842,7 @@ msgstr "Đang ốm, không làm được"
 msgid "Đang tải…"
 msgstr "Đang tải…"
 
-#: src/features/assistant/components/AssistantSheet.tsx:261
+#: src/features/assistant/components/AssistantSheet.tsx:271
 msgid "Đang xử lý câu trước"
 msgstr "Đang xử lý câu trước"
 
@@ -873,7 +881,7 @@ msgstr "Đổi thẻ"
 
 #: src/components/ui/Sheet.tsx:90
 #: src/components/ui/Sheet.tsx:115
-#: src/features/assistant/components/AssistantSheet.tsx:759
+#: src/features/assistant/components/AssistantSheet.tsx:769
 #: src/features/tasks/components/IntakeParts.tsx:147
 #: src/features/tasks/components/IntakeParts.tsx:206
 #: src/features/tasks/components/IntakeParts.tsx:353
@@ -887,7 +895,7 @@ msgstr "Đóng"
 msgid "Đóng camera"
 msgstr "Đóng camera"
 
-#: src/features/assistant/components/AssistantSheet.tsx:565
+#: src/features/assistant/components/AssistantSheet.tsx:575
 msgid "Đóng trợ lý"
 msgstr "Đóng trợ lý"
 
@@ -1002,11 +1010,11 @@ msgstr "Gửi ảnh minh chứng"
 msgid "Gửi câu hỏi"
 msgstr "Gửi câu hỏi"
 
-#: src/features/assistant/components/AssistantSheet.tsx:271
+#: src/features/assistant/components/AssistantSheet.tsx:281
 msgid "Gửi hơi nhanh"
 msgstr "Gửi hơi nhanh"
 
-#: src/features/assistant/components/AssistantSheet.tsx:388
+#: src/features/assistant/components/AssistantSheet.tsx:398
 #: src/features/tasks/components/OutboxSheet.tsx:86
 msgid "Gửi lại"
 msgstr "Gửi lại"
@@ -1026,6 +1034,18 @@ msgstr "Gửi yêu cầu"
 #: src/features/assistant/components/labels.ts:71
 msgid "Hạn"
 msgstr "Hạn"
+
+#: src/features/assistant/components/AssistantSheet.tsx:257
+msgid "Hãy bỏ thông tin đăng nhập hoặc thanh toán khỏi câu trước khi gửi lại."
+msgstr "Hãy bỏ thông tin đăng nhập hoặc thanh toán khỏi câu trước khi gửi lại."
+
+#: src/features/assistant/components/AssistantSheet.tsx:252
+msgid "Hãy kiểm tra lại nội dung rồi sửa câu trước khi gửi lại."
+msgstr "Hãy kiểm tra lại nội dung rồi sửa câu trước khi gửi lại."
+
+#: src/features/assistant/components/AssistantSheet.tsx:262
+msgid "Hãy xem lại hội thoại và kiểm tra yêu cầu trước khi gửi lại."
+msgstr "Hãy xem lại hội thoại và kiểm tra yêu cầu trước khi gửi lại."
 
 #: src/features/assistant/components/labels.ts:43
 msgid "Hệ số chuyển đổi thức ăn (FCR)"
@@ -1055,18 +1075,22 @@ msgstr "Hỗ trợ"
 msgid "Hoá đơn"
 msgstr "Hoá đơn"
 
-#: src/features/assistant/components/AssistantSheet.tsx:256
+#: src/features/assistant/components/AssistantSheet.tsx:266
 msgid "Hội thoại đã đầy"
 msgstr "Hội thoại đã đầy"
 
 #: src/features/assistant/components/AssistantSheet.tsx:257
-msgid "Hội thoại đã đầy hoặc xung đột trạng thái. Mở hội thoại mới để tiếp tục."
-msgstr "Hội thoại đã đầy hoặc xung đột trạng thái. Mở hội thoại mới để tiếp tục."
+#~ msgid "Hội thoại đã đầy hoặc xung đột trạng thái. Mở hội thoại mới để tiếp tục."
+#~ msgstr "Hội thoại đã đầy hoặc xung đột trạng thái. Mở hội thoại mới để tiếp tục."
 
-#: src/features/assistant/components/AssistantSheet.tsx:408
-#: src/features/assistant/components/AssistantSheet.tsx:548
+#: src/features/assistant/components/AssistantSheet.tsx:418
+#: src/features/assistant/components/AssistantSheet.tsx:558
 msgid "Hội thoại mới"
 msgstr "Hội thoại mới"
+
+#: src/features/assistant/components/AssistantSheet.tsx:267
+msgid "Hội thoại này đã đạt giới hạn. Mở hội thoại mới để tiếp tục."
+msgstr "Hội thoại này đã đạt giới hạn. Mở hội thoại mới để tiếp tục."
 
 #: src/features/assistant/components/AssistantSheet.tsx:217
 msgid "Hội thoại này không còn tồn tại. Mở hội thoại mới để tiếp tục."
@@ -1111,7 +1135,7 @@ msgstr "Khoẻ"
 msgid "Không"
 msgstr "Không"
 
-#: src/features/assistant/components/Turns.tsx:170
+#: src/features/assistant/components/Turns.tsx:171
 msgid "Không có dữ liệu nào khớp."
 msgstr "Không có dữ liệu nào khớp."
 
@@ -1252,7 +1276,7 @@ msgstr "Lịch sử"
 msgid "Lịch tháng"
 msgstr "Lịch tháng"
 
-#: src/features/assistant/components/AssistantSheet.tsx:700
+#: src/features/assistant/components/AssistantSheet.tsx:710
 msgid "Lịch tiêm tuần này"
 msgstr "Lịch tiêm tuần này"
 
@@ -1338,15 +1362,15 @@ msgstr "Mã bò khớp nhiều bản ghi khác nhau. Nhập chính xác mã bò 
 msgid "Mã thẻ chỉ gồm chữ, số và dấu -"
 msgstr "Mã thẻ chỉ gồm chữ, số và dấu -"
 
-#: src/features/assistant/components/AssistantSheet.tsx:286
+#: src/features/assistant/components/AssistantSheet.tsx:296
 msgid "Mất kết nối"
 msgstr "Mất kết nối"
 
-#: src/features/assistant/components/AssistantSheet.tsx:281
+#: src/features/assistant/components/AssistantSheet.tsx:291
 msgid "Máy chủ gặp lỗi"
 msgstr "Máy chủ gặp lỗi"
 
-#: src/features/assistant/components/AssistantSheet.tsx:282
+#: src/features/assistant/components/AssistantSheet.tsx:292
 msgid "Máy chủ gặp lỗi khi xử lý yêu cầu. Thử lại sau ít phút."
 msgstr "Máy chủ gặp lỗi khi xử lý yêu cầu. Thử lại sau ít phút."
 
@@ -1358,7 +1382,7 @@ msgstr "Mở bò {code}"
 msgid "Mở Cài đặt"
 msgstr "Mở Cài đặt"
 
-#: src/features/assistant/components/AssistantSheet.tsx:505
+#: src/features/assistant/components/AssistantSheet.tsx:515
 msgid "Mở rộng trợ lý"
 msgstr "Mở rộng trợ lý"
 
@@ -1371,7 +1395,7 @@ msgid "Mọi điểm cộng, điểm trừ và hoàn điểm sẽ hiển thị �
 msgstr "Mọi điểm cộng, điểm trừ và hoàn điểm sẽ hiển thị đầy đủ tại đây."
 
 #. placeholder {0}: i + 1
-#: src/features/assistant/components/Turns.tsx:177
+#: src/features/assistant/components/Turns.tsx:178
 msgid "Mục {0}"
 msgstr "Mục {0}"
 
@@ -1598,7 +1622,7 @@ msgstr "Soạn bản ghi"
 msgid "Sửa {0}"
 msgstr "Sửa {0}"
 
-#: src/features/assistant/components/AssistantSheet.tsx:434
+#: src/features/assistant/components/AssistantSheet.tsx:444
 msgid "Sửa câu"
 msgstr "Sửa câu"
 
@@ -1858,23 +1882,23 @@ msgstr "Trễ hạn · đang làm"
 msgid "Triệu chứng"
 msgstr "Triệu chứng"
 
-#: src/features/assistant/components/AssistantSheet.tsx:543
+#: src/features/assistant/components/AssistantSheet.tsx:553
 msgid "Trợ lý"
 msgstr "Trợ lý"
 
-#: src/features/assistant/components/AssistantSheet.tsx:276
+#: src/features/assistant/components/AssistantSheet.tsx:286
 msgid "Trợ lý đang tạm nghỉ"
 msgstr "Trợ lý đang tạm nghỉ"
 
-#: src/features/assistant/components/AssistantSheet.tsx:277
+#: src/features/assistant/components/AssistantSheet.tsx:287
 msgid "Trợ lý đang tạm nghỉ. Thử lại sau ít phút."
 msgstr "Trợ lý đang tạm nghỉ. Thử lại sau ít phút."
 
-#: src/features/assistant/components/AssistantSheet.tsx:456
+#: src/features/assistant/components/AssistantSheet.tsx:466
 msgid "Trợ lý đang trả lời"
 msgstr "Trợ lý đang trả lời"
 
-#: src/features/assistant/components/AssistantSheet.tsx:262
+#: src/features/assistant/components/AssistantSheet.tsx:272
 msgid "Trợ lý đang trả lời câu trước, chờ một chút."
 msgstr "Trợ lý đang trả lời câu trước, chờ một chút."
 
@@ -1999,10 +2023,14 @@ msgstr "Xong {at}"
 msgid "xong hết"
 msgstr "xong hết"
 
-#: src/features/assistant/components/AssistantSheet.tsx:266
+#: src/features/assistant/components/AssistantSheet.tsx:261
+msgid "Yêu cầu bị xung đột"
+msgstr "Yêu cầu bị xung đột"
+
+#: src/features/assistant/components/AssistantSheet.tsx:276
 msgid "Yêu cầu đã hết hạn"
 msgstr "Yêu cầu đã hết hạn"
 
-#: src/features/assistant/components/AssistantSheet.tsx:267
+#: src/features/assistant/components/AssistantSheet.tsx:277
 msgid "Yêu cầu trước đã hết hạn. Gửi lại bằng lượt mới."
 msgstr "Yêu cầu trước đã hết hạn. Gửi lại bằng lượt mới."

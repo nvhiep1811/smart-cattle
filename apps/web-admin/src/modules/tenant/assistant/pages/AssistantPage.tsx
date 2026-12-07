@@ -1,6 +1,6 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t as tr } from '@lingui/core/macro';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock,
   ClipboardList,
@@ -37,13 +37,17 @@ import { useInventory } from '@/hooks/queries/tenant/useInventory';
 import { useWorkers } from '@/hooks/queries/tenant/useWorkers';
 import { nameOf } from '@/modules/tenant/staff/staffLabels';
 import { dayGroups, dayGroup, missingOf, withAnswer, type Names } from '../agentLabels';
+import { shortAnswerFieldOf } from '../quickAnswers';
 import {
   buildSuggestionSpecs,
   classifyAgentFailure,
   extractExplicitCattleCodes,
   matchCattleCodeInList,
-  resolveAgentSendMode,
+  isCancelledDraft,
+  isDraftClarification,
+  prepareAgentTurn,
   type AgentFailure,
+  type DraftFollowup,
   type SuggestionSpec,
 } from '../assistantFeedback';
 import { AssistantPanel, type PanelTab } from '../components/AssistantPanel';
@@ -60,6 +64,9 @@ interface Pending {
   key: string;
   failure: AgentFailure | null;
 }
+
+type ComposerDraft = { text: string; mode: SendMode; mentions: Person[] };
+const EMPTY_COMPOSER_DRAFT: ComposerDraft = { text: '', mode: 'ask', mentions: [] };
 
 const failureCopy = (failure: AgentFailure): { label: string; text: string } => {
   const missingList = failure.missingCodes?.join(', ');
@@ -121,12 +128,22 @@ const failureCopy = (failure: AgentFailure): { label: string; text: string } => 
     case 'invalid_input':
       return {
         label: tr`Câu hỏi chưa hợp lệ`,
-        text: tr`Câu này chưa hợp lệ. Bỏ mật khẩu, số thẻ hoặc rút gọn lại trước khi gửi.`,
+        text: tr`Hãy kiểm tra lại nội dung rồi sửa câu trước khi gửi lại.`,
+      };
+    case 'sensitive_input':
+      return {
+        label: tr`Có thông tin nhạy cảm`,
+        text: tr`Hãy bỏ thông tin đăng nhập hoặc thanh toán khỏi câu trước khi gửi lại.`,
       };
     case 'conflict':
       return {
+        label: tr`Yêu cầu bị xung đột`,
+        text: tr`Hãy xem lại hội thoại và kiểm tra yêu cầu trước khi gửi lại.`,
+      };
+    case 'conversation_full':
+      return {
         label: tr`Hội thoại đã đầy`,
-        text: tr`Hội thoại đã đầy hoặc xung đột trạng thái. Mở hội thoại mới để tiếp tục.`,
+        text: tr`Hội thoại này đã đạt giới hạn. Mở hội thoại mới để tiếp tục.`,
       };
     case 'request_in_progress':
       return {
@@ -222,7 +239,7 @@ const pairProposals = (
   times: Map<string, string>,
 ) => {
   const byMessage = new Map<string, Proposal>();
-  const turns = messages.filter((m) => m.role === 'ASSISTANT' && !m.kind);
+  const turns = messages.filter((m) => m.role === 'ASSISTANT' && !m.kind && !isCancelledDraft(m));
   for (const p of proposals) {
     const t = new Date(times.get(p.proposalId) ?? 0).getTime();
     let best: AgentMessage | null = null;
@@ -253,15 +270,28 @@ const AssistantPage: React.FC = () => {
   const current = params.get('c');
   const [listOpen, setListOpen] = useState(true);
   const [query, setQuery] = useState('');
-  const [text, setText] = useState('');
-  const [mode, setMode] = useState<SendMode>('ask');
+  const draftKey = JSON.stringify([user?.id, currentFarmId, current]);
+  const activeDraftKey = useRef(draftKey);
+  useLayoutEffect(() => {
+    activeDraftKey.current = draftKey;
+  }, [draftKey]);
+  // ponytail: drafts stay in this page's memory; no storage or server sync.
+  const [drafts, setDrafts] = useState<Record<string, ComposerDraft>>({});
+  const { text, mode, mentions } = drafts[draftKey] ?? EMPTY_COMPOSER_DRAFT;
+  const updateDraft = (change: (draft: ComposerDraft) => ComposerDraft) =>
+    setDrafts((all) => {
+      const before = all[draftKey] ?? EMPTY_COMPOSER_DRAFT;
+      const after = change(before);
+      return before === after ? all : { ...all, [draftKey]: after };
+    });
   const [focusKey, setFocusKey] = useState(0);
   const [pending, setPending] = useState<Pending | null>(null);
   const [validating, setValidating] = useState(false);
-  const [mentions, setMentions] = useState<Person[]>([]);
   const [panelTab, setPanelTab] = useState<PanelTab>('activity');
   const mention = (p: Person) =>
-    setMentions((list) => (list.some((x) => x.id === p.id) ? list : [...list, p]));
+    updateDraft((draft) =>
+      draft.mentions.some((x) => x.id === p.id) ? draft : { ...draft, mentions: [...draft.mentions, p] },
+    );
 
   const conversations = useConversations();
   const conversation = useConversation(current);
@@ -427,28 +457,31 @@ const AssistantPage: React.FC = () => {
   };
 
   const editFailed = (p: Pending) => {
-    setText(forReader(p.content, names.people));
-    setMode(p.mode);
+    // The failed request's route is for Retry; an edit keeps the user's current composer mode.
+    updateDraft((draft) => ({ ...draft, text: forReader(p.content, names.people) }));
     setPending(null);
     setFocusKey((k) => k + 1);
   };
 
-  const submit = async (content: string, asked: SendMode, awaitingDraftFinish = false) => {
+  const submit = async (content: string, asked: SendMode, followup?: DraftFollowup) => {
     // Route this turn only. Do not persist an inferred route as the user's selected mode.
-    const how = resolveAgentSendMode(content, asked, awaitingDraftFinish);
+    const { mode: how, content: prepared } = prepareAgentTurn(content, asked, followup);
     const body =
       how === 'act'
-        ? toServer(content.trim(), [...mentions, ...people])
-        : mentions.reduce((t, p) => t.split(`@${p.name}`).join(p.name), content.trim());
+        ? toServer(prepared.trim(), [...mentions, ...people])
+        : mentions.reduce((t, p) => t.split(`@${p.name}`).join(p.name), prepared.trim());
     if (!body || send.isPending || create.isPending || validating) return;
 
     // Start fresh if the URL points at a missing/errored conversation instead of posting 404 to it.
     let id = conversation.isError ? null : current;
     const farmKey = currentFarmId ?? '';
+    const clearSubmittedText = () =>
+      updateDraft((draft) => (draft.text === text ? { ...draft, text: '', mentions: [] } : draft));
 
     setValidating(true);
     try {
       const precheckFailure = await validateCattleCodes(body, how);
+      if (activeDraftKey.current !== draftKey) return;
       if (precheckFailure) {
         setPending({
           farmId: farmKey,
@@ -458,7 +491,7 @@ const AssistantPage: React.FC = () => {
           key: '',
           failure: precheckFailure,
         });
-        if (id) setText('');
+        if (id) clearSubmittedText();
         return;
       }
     } finally {
@@ -469,6 +502,7 @@ const AssistantPage: React.FC = () => {
       try {
         id = (await create.mutateAsync()).id;
       } catch (e) {
+        if (activeDraftKey.current !== draftKey) return;
         setPending({
           farmId: farmKey,
           conversationId: '',
@@ -479,9 +513,15 @@ const AssistantPage: React.FC = () => {
         });
         return;
       }
+      if (activeDraftKey.current !== draftKey) return;
+      const createdDraftKey = JSON.stringify([user?.id, currentFarmId, id]);
+      setDrafts((all) => ({
+        ...all,
+        [createdDraftKey]: { ...EMPTY_COMPOSER_DRAFT, mode: all[draftKey]?.mode ?? mode },
+      }));
       setParams({ c: id });
     }
-    setText('');
+    clearSubmittedText();
     await run({
       farmId: farmKey,
       conversationId: id,
@@ -496,15 +536,20 @@ const AssistantPage: React.FC = () => {
   // so sending the concise answer directly avoids stacking repeated dates/times across turns.
   const lastUser = [...messages].reverse().find((m) => m.role === 'USER');
   const last = messages.at(-1);
+  const cancelled = last != null && isCancelledDraft(last);
+  const hasDraftClarification = !!last && !pendingHere && !paired.has(last.id) && isDraftClarification(last);
+  const shortAnswerField = last && hasDraftClarification ? shortAnswerFieldOf(last.content) : null;
   const awaitingDraftFinish =
     !!lastUser &&
     last?.role === 'ASSISTANT' &&
     !last.kind &&
+    !cancelled &&
     !paired.has(last.id) &&
     !pendingHere &&
     missingOf(last.content) === 'busyUntil';
+  const hasRevisableProposal = !!last && last.role === 'ASSISTANT' && !pendingHere && paired.has(last.id);
   const answer =
-    last && last.role === 'ASSISTANT' && lastUser && !pendingHere
+    last && last.role === 'ASSISTANT' && !cancelled && lastUser && !pendingHere
       ? (addition: string) =>
           submit(
             last.kind ? withAnswer(lastUser.content, addition) : addition,
@@ -629,9 +674,7 @@ const AssistantPage: React.FC = () => {
     cardFromSpec,
   );
   const pick = (s: Suggestion) => {
-    s.mentions?.forEach(mention);
-    setMode(s.mode);
-    setText(s.text);
+    updateDraft(() => ({ text: s.text, mode: s.mode, mentions: s.mentions ?? [] }));
     setPending(null);
     setFocusKey((k) => k + 1);
   };
@@ -639,11 +682,12 @@ const AssistantPage: React.FC = () => {
   const busy = send.isPending || create.isPending || validating;
   const composer = (
     <Composer
+      key={draftKey}
       value={text}
-      onChange={setText}
+      onChange={(value) => updateDraft((draft) => ({ ...draft, text: value }))}
       mode={mode}
-      onMode={setMode}
-      onSend={() => void submit(text, mode, awaitingDraftFinish)}
+      onMode={(value) => updateDraft((draft) => ({ ...draft, mode: value }))}
+      onSend={() => void submit(text, mode, { awaitingDraftFinish, hasRevisableProposal, hasDraftClarification, shortAnswerField })}
       busy={busy}
       suggestions={suggestions}
       people={people}

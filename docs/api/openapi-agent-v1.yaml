@@ -525,6 +525,8 @@ components:
         AI_PROVIDER_CIRCUIT_OPEN (local circuit open on final attempted route),
         or SERVICE_UNAVAILABLE (timeout, 5xx, network, structured output or configuration failure).
         Terminal replay keeps the stored failure outcome/code and never replays an old Retry-After deadline.
+        A stored terminal 5xx replay may return data.retryKeyPolicy NEW_KEY. Without this marker,
+        reuse the original key and unchanged input after a 5xx; it does not prove the operation failed.
       headers:
         Retry-After:
           required: false
@@ -541,7 +543,8 @@ components:
         success: {type: boolean}
         code: {type: string}
         message: {type: string}
-        data: {}
+        data:
+          description: On a stored terminal 5xx replay, Agent may return retryKeyPolicy NEW_KEY to allow a fresh explicit attempt. Other responses retain their existing data shapes.
     MessageRequest:
       type: object
       required: [content]
@@ -845,7 +848,7 @@ components:
         content: {type: string}
         toolName: {type: [string, 'null']}
         data:
-          description: READ keeps its tool-specific result; legacy ADVICE has null data. Structured ADVICE uses AgentAdviceData. Snapshot is historical, not a refreshed read; source visibility is rechecked on replay/history.
+          description: 'READ keeps its tool-specific result; legacy ADVICE has null data. Structured ADVICE uses AgentAdviceData. A draft turn may have server-set draftOutcome CLARIFICATION or CANCELLED with null kind and toolName. Snapshot is historical, not a refreshed read; source visibility is rechecked on replay/history.'
         kind:
           type: [string, 'null']
           enum: [READ, ADVICE, CLARIFICATION, UNSUPPORTED, FAILURE, null]

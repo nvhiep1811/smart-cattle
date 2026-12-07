@@ -9,7 +9,8 @@ import java.util.List;
 public record AgentDraftPromptContext(
         List<String> priorUserTurns,
         List<String> resolvedDateHints,
-        List<EntityHint> entityHints) {
+        List<EntityHint> entityHints,
+        boolean continuingOpenDraft) {
 
     public AgentDraftPromptContext {
         priorUserTurns = priorUserTurns == null ? List.of() : List.copyOf(priorUserTurns);
@@ -18,7 +19,7 @@ public record AgentDraftPromptContext(
     }
 
     public static AgentDraftPromptContext empty() {
-        return new AgentDraftPromptContext(List.of(), List.of(), List.of());
+        return new AgentDraftPromptContext(List.of(), List.of(), List.of(), false);
     }
 
     public boolean isEmpty() {

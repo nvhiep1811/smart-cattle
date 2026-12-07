@@ -23,11 +23,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Repository
 @RequiredArgsConstructor
 public class AgentConversationRepository {
+    enum DraftHistoryOutcome { CLARIFICATION, CANCELLED }
+
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
 
@@ -249,6 +252,12 @@ public class AgentConversationRepository {
     @Transactional
     public UUID saveDraftExchange(UUID farmId, UUID userId, UUID conversationId,
                                   String prompt, String safeReply) {
+        return saveDraftExchange(farmId, userId, conversationId, prompt, safeReply, null);
+    }
+
+    @Transactional
+    UUID saveDraftExchange(UUID farmId, UUID userId, UUID conversationId,
+                           String prompt, String safeReply, DraftHistoryOutcome outcome) {
         lockForTwoMessages(farmId, userId, conversationId);
         touch(farmId, userId, conversationId, prompt);
         jdbc.update("""
@@ -257,9 +266,10 @@ public class AgentConversationRepository {
                 """, UUID.randomUUID(), conversationId, farmId, prompt);
         UUID assistantId = UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,created_at)
-                VALUES (?,?,?,'ASSISTANT',?,clock_timestamp())
-                """, assistantId, conversationId, farmId, safeReply);
+                INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,tool_result,created_at)
+                VALUES (?,?,?,'ASSISTANT',?,CAST(? AS jsonb),clock_timestamp())
+                """, assistantId, conversationId, farmId, safeReply,
+                outcome == null ? null : encode(Map.of("draftOutcome", outcome.name())));
         return assistantId;
     }
 

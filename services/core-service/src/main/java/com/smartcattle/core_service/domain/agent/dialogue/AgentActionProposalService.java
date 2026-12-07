@@ -150,6 +150,16 @@ public class AgentActionProposalService {
         return response(proposals.findOwned(farmId, actorId, row.id()));
     }
 
+    /** Rejects the proposal an edit replaces, but only while it is still pending; a decided one is left alone. */
+    @Transactional
+    public void supersede(UUID farmId, UUID proposalId, String replacementTool) {
+        UUID actorId = actor(farmId);
+        ProposalSnapshot row = proposals.lockOwned(farmId, actorId, proposalId);
+        if ("PENDING".equals(row.confirmationStatus()) && !row.expired() && row.toolName().equals(replacementTool)) {
+            lifecycle.reject(row, actorId);
+        }
+    }
+
     UUID owner(UUID farmId) {
         ensureEnabled();
         if (farmId == null) throw new AppException(ErrorCode.INVALID_INPUT, "X-Farm-Id is required");

@@ -5,18 +5,22 @@ import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabas
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -141,9 +145,214 @@ class GeminiAgentNaturalInputLiveTest {
                 padded ? "HH:mm" : "H:mm");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Trại mình có những chuồng nào?",
+            "Cho mình xem danh sách các khu chuồng của trại."
+    })
+    void readsBarnsForNaturalParaphrases(String prompt) throws Exception {
+        createBarn("Chuồng Xanh", 10);
+        createBarn("Chuồng Vàng", 14);
+
+        JsonNode result = agentTurn("messages", prompt);
+        assertThat(result.path("kind").asString()).isEqualTo("READ");
+        assertThat(result.path("toolName").asString()).isEqualTo("barn.list");
+        JsonNode items = result.at("/data/items");
+        assertThat(items.isArray()).isTrue();
+        assertThat(items.size()).isEqualTo(2);
+        Map<String, Integer> capacities = new HashMap<>();
+        for (JsonNode item : items) {
+            assertThat(item.path("capacity").isIntegralNumber()).isTrue();
+            capacities.put(item.path("name").asString(), item.path("capacity").asInt());
+        }
+        assertThat(capacities).containsExactlyInAnyOrderEntriesOf(Map.of("Chuồng Xanh", 10, "Chuồng Vàng", 14));
+        assertThat(proposalCount()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void proposesFeedingWithBothDecimalSpellings(boolean conversational) throws Exception {
+        UUID barn = createBarn("Chuồng Xanh", 10);
+        createBarn("Chuồng Vàng", 14);
+        UUID feed = createHay();
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        String prompt = conversational
+                ? "Cho Chuồng Xanh ăn 2,5 kg Cỏ khô vào %s 7:30, chỉ một lần trong 30 phút.".formatted(date)
+                : "Lập lịch cho ăn cho Chuồng Xanh với 2.5 kg Cỏ khô vào %s 07:30, một lần trong 30 phút.".formatted(date);
+
+        assertPendingFeeding(agentTurn("action-drafts", prompt), barn, feed, date, "2.5");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "Chuồng Xanh. | 2.5",
+            "Chuồng Xanh nhé, đổi sang 3,5 kg. | 3.5",
+            "Chuồng Xanh hay Chuồng Vàng đều được. |"
+    })
+    void handlesFeedingTargetFollowupsInTheSameConversation(String reply, String expectedQuantity) throws Exception {
+        UUID barn = createBarn("Chuồng Xanh", 10);
+        createBarn("Chuồng Vàng", 14);
+        UUID feed = createHay();
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        String conversation = newConversation();
+
+        assertFeedingTargetClarification(agentTurn(conversation, "action-drafts", feedingWithoutTarget(date)));
+        JsonNode followup = agentTurn(conversation, "action-drafts", reply);
+        if (expectedQuantity == null) {
+            assertFeedingTargetClarification(followup);
+        } else {
+            assertPendingFeeding(followup, barn, feed, date, expectedQuantity);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Lô Văn A đang có những việc gì?", "Việc dọn máng ăn đã giao cho ai chưa?"})
+    void lookupOfExistingWorkIsNotTreatedAsAnAssignment(String prompt) throws Exception {
+        addWorker("Lô Văn A");
+        JsonNode result = agentTurn("messages", prompt);
+        assertThat(result.path("kind").asString()).isEqualTo("READ");
+        assertThat(result.path("toolName").asString()).startsWith("work.");
+        assertThat(proposalCount()).isZero();
+        assertThat(workCount()).isZero();
+    }
+
+    @Test
+    void doesNotGuessBetweenTwoWorkersWithTheSameName() throws Exception {
+        addWorker("Lô Văn A");
+        addWorker("Lô Văn A");
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        JsonNode result = agentTurn("action-drafts",
+                "Nhờ @Lô Văn A dọn máng ăn, bắt đầu %s 05:00, hạn %s 08:00".formatted(date, date));
+        assertThat(result.path("kind").asString()).as("message: %s", result.path("message").asString())
+                .isNotEqualTo("PROPOSAL");
+        assertThat(proposalCount()).isZero();
+        assertThat(workCount()).isZero();
+    }
+
+    @Test
+    void correctionAfterAProposalNeverWritesAndALaterLookupStillWorks() throws Exception {
+        UUID membership = addWorker("Lô Văn A");
+        createBarn("Chuồng Xanh", 10);
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        String conversation = newConversation();
+
+        JsonNode first = agentTurn(conversation, "action-drafts",
+                "Nhờ @Lô Văn A dọn máng ăn, bắt đầu %s 05:00, hạn %s 08:00, bận đến %s 05:45"
+                        .formatted(date, date, date));
+        assertThat(first.path("kind").asString()).as("message: %s", first.path("message").asString())
+                .isEqualTo("PROPOSAL");
+
+        // A completed proposal closes the draft context, so a later deadline edit is a new request. Known gap:
+        // the Agent then asks for every field again instead of revising the pending proposal. Pin the safe outcome.
+        JsonNode corrected = agentTurn(conversation, "action-drafts", "À, đổi hạn chót sang 9:00 nhé.");
+        System.out.printf("GEMINI_SMOKE correction-after-proposal kind=%s%n", corrected.path("kind").asString());
+        if ("PROPOSAL".equals(corrected.path("kind").asString())) {
+            JsonNode changes = corrected.path("proposal").path("proposedChanges");
+            assertThat(changes.path("assignedMembershipId").asString()).isEqualTo(membership.toString());
+            assertThat(LocalDateTime.parse(changes.path("dueAt").asString())).isEqualTo(date.atTime(9, 0));
+        }
+        assertThat(workCount()).isZero();
+
+        JsonNode lookup = agentTurn(conversation, "messages", "Trại mình có những chuồng nào?");
+        assertThat(lookup.path("kind").asString()).isEqualTo("READ");
+        assertThat(lookup.path("toolName").asString()).isEqualTo("barn.list");
+        assertThat(workCount()).isZero();
+    }
+
+    private UUID addWorker(String displayName) throws Exception {
+        Actor worker = register();
+        UUID membership = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO farm_memberships(id, farm_id, user_id, farm_role, status, farm_display_name)
+                VALUES (?, ?, ?, 'FIELD_WORKER', 'ACTIVE', ?)
+                """, membership, owner.farm(), worker.user(), displayName);
+        return membership;
+    }
+
+    private long workCount() {
+        return jdbc.queryForObject("SELECT count(*) FROM work_tasks WHERE farm_id=?", Long.class, owner.farm());
+    }
+
+    private void assertPendingFeeding(JsonNode result, UUID barn, UUID feed, LocalDate date, String quantity) {
+        assertThat(result.path("kind").asString()).as("draft message: %s", result.path("message").asString())
+                .isEqualTo("PROPOSAL");
+        JsonNode proposal = result.path("proposal");
+        assertThat(proposal.path("toolName").asString()).isEqualTo("feeding_schedule.create");
+        assertThat(proposal.path("confirmationStatus").asString()).isEqualTo("PENDING");
+        assertThat(proposal.path("executionStatus").asString()).isEqualTo("NOT_EXECUTED");
+        JsonNode changes = proposal.path("proposedChanges");
+        assertThat(changes.path("barnId").asString()).isEqualTo(barn.toString());
+        assertThat(changes.path("feedTypeId").asString()).isEqualTo(feed.toString());
+        assertThat(changes.path("plannedQuantity").isNumber()).isTrue();
+        assertThat(changes.path("plannedQuantity").decimalValue()).isEqualByComparingTo(quantity);
+        assertThat(LocalTime.parse(changes.path("scheduledTime").asString())).isEqualTo(LocalTime.of(7, 30));
+        assertThat(changes.path("startDate").asString()).isEqualTo(date.toString());
+        assertThat(changes.path("endDate").asString()).isEqualTo(date.toString());
+        assertThat(changes.path("frequency").asString()).isEqualTo("ONCE");
+        assertThat(changes.path("durationMinutes").asInt()).isEqualTo(30);
+        assertThat(proposalCount()).isEqualTo(1);
+        assertNoFeedingSchedule();
+    }
+
+    @Test
+    void asksForFeedingTargetInsteadOfChoosingABarn() throws Exception {
+        createBarn("Chuồng Xanh", 10);
+        createBarn("Chuồng Vàng", 14);
+        createHay();
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+
+        assertFeedingTargetClarification(agentTurn("action-drafts", feedingWithoutTarget(date)));
+    }
+
+    private static String feedingWithoutTarget(LocalDate date) {
+        return "Lập lịch cho ăn 2,5 kg Cỏ khô vào %s 07:30, một lần trong 30 phút.".formatted(date);
+    }
+
+    private void assertFeedingTargetClarification(JsonNode result) {
+        assertThat(result.path("kind").asString()).isEqualTo("CLARIFICATION");
+        assertThat(result.path("message").asString()).containsIgnoringCase("chuồng").containsIgnoringCase("lô");
+        assertThat(result.path("proposal").isMissingNode() || result.path("proposal").isNull()).isTrue();
+        assertThat(proposalCount()).isZero();
+        assertNoFeedingSchedule();
+    }
+
+    private UUID createBarn(String name, int capacity) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO barns(id,farm_id,name,capacity,status) VALUES (?,?,?,?,'ACTIVE')",
+                id, owner.farm(), name, capacity);
+        return id;
+    }
+
+    private UUID createHay() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO feed_types(id,farm_id,name,unit,kg_per_unit,reference_price,status)
+                VALUES (?,?,'Cỏ khô','kg',1,0,'ACTIVE')
+                """, id, owner.farm());
+        return id;
+    }
+
+    private long proposalCount() {
+        return jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=?",
+                Long.class, owner.farm());
+    }
+
+    private void assertNoFeedingSchedule() {
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM feeding_schedules WHERE farm_id=?",
+                Long.class, owner.farm())).isZero();
+    }
+
     private JsonNode agentTurn(String channel, String prompt) throws Exception {
+        return agentTurn(null, channel, prompt);
+    }
+
+    private String newConversation() throws Exception {
+        return call(actor(post("/agent/conversations")), null, 201).path("id").asString();
+    }
+
+    private JsonNode agentTurn(String pinnedConversation, String channel, String prompt) throws Exception {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            String conversation = call(actor(post("/agent/conversations")), null, 201).path("id").asString();
+            String conversation = pinnedConversation == null ? newConversation() : pinnedConversation;
             var builder = actor(post("/agent/conversations/{id}/" + channel, conversation))
                     .header("Idempotency-Key", YearMonth.now(ZoneOffset.UTC) + ":" + UUID.randomUUID())
                     .header("Accept-Language", "vi");
@@ -169,7 +378,8 @@ class GeminiAgentNaturalInputLiveTest {
             if (delay > 60) {
                 throw new AssertionError("Provider asked for a retry outside the smoke time budget: " + delay + "s");
             }
-            System.out.printf("GEMINI_SMOKE backing off %ds before one fresh local conversation%n", delay);
+            System.out.printf("GEMINI_SMOKE backing off %ds before retry (same conversation=%s)%n",
+                    delay, pinnedConversation != null);
             Thread.sleep(delay * 1000);
         }
         throw new IllegalStateException("No Agent attempt ran.");
@@ -193,6 +403,16 @@ class GeminiAgentNaturalInputLiveTest {
 
     private JsonNode call(MockHttpServletRequestBuilder builder, Object payload, int status) throws Exception {
         MvcResult response = perform(builder, payload);
+        // Core's own sliding-window throttle (not the provider) can trip on setup calls; wait and retry.
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS && response.getResponse().getStatus() == 429
+                && status != 429; attempt++) {
+            String retryAfter = response.getResponse().getHeader("Retry-After");
+            long delay = retryAfter != null && retryAfter.matches("[0-9]{1,3}")
+                    ? Math.min(60, Long.parseLong(retryAfter)) : 20L * attempt;
+            System.out.printf("GEMINI_SMOKE setup call throttled (429); waiting %ds%n", delay);
+            Thread.sleep(delay * 1000);
+            response = perform(builder, payload);
+        }
         JsonNode envelope = body(response);
         assertThat(response.getResponse().getStatus()).as("API code: %s", envelope.path("code").asString())
                 .isEqualTo(status);

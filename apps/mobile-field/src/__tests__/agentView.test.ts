@@ -145,6 +145,21 @@ describe("the worker's assistant", () => {
     assert.deepEqual([...paired.entries()].map(([m, p]) => [m, p.proposalId]), [['draft', 'p1']]);
   });
 
+  it('never pairs a cancelled draft with a nearby proposal, even if its timestamp is closer', () => {
+    const messages = [
+      msg({ id: 'draft', createdAt: '2026-11-23T08:00:00.050Z' }),
+      msg({
+        id: 'cancelled', createdAt: '2026-11-23T08:00:00.200Z',
+        data: { draftOutcome: 'CANCELLED' },
+      }),
+    ];
+    const paired = pairProposals(messages, [
+      { proposal: proposal(), createdAt: '2026-11-23T08:00:00.195Z' },
+    ]);
+    assert.equal(paired.get('draft')?.proposalId, 'p1');
+    assert.equal(paired.has('cancelled'), false);
+  });
+
   it('shows a lookup as short lines and never a price, even if a tool returns one', () => {
     const view = readView(
       msg({
@@ -206,7 +221,11 @@ describe("the worker's assistant", () => {
     assert.equal(missingConv.suggestNewConversation, true);
 
     assert.equal(classifyAgentFailure({ status: 403, code: 'FORBIDDEN' }).retryable, false);
-    assert.equal(classifyAgentFailure({ status: 400, code: 'INVALID_INPUT' }).retryable, false);
+    const invalid = classifyAgentFailure({
+      status: 400, code: 'INVALID_INPUT', serverMessage: 'Invalid input data provided',
+    });
+    assert.equal(invalid.kind, 'invalid_input');
+    assert.equal(invalid.retryable, false);
     assert.equal(
       classifyAgentFailure({ status: 409, code: 'CONFLICT', serverMessage: 'Ambiguous cattle code' })
         .kind,
@@ -219,11 +238,50 @@ describe("the worker's assistant", () => {
 
     const unavailable = classifyAgentFailure({ status: 503, code: 'SERVICE_UNAVAILABLE' });
     assert.equal(unavailable.retryable, true);
-    assert.equal(unavailable.freshKeyOnRetry, true);
+    assert.equal(unavailable.freshKeyOnRetry, false);
 
     const offline = classifyAgentFailure({ status: 0, code: 'NETWORK' });
     assert.equal(offline.kind, 'network');
     assert.equal(offline.retryable, true);
     assert.equal(offline.freshKeyOnRetry, false);
+  });
+
+  it('keeps context for unknown conflicts and only suggests starting over when full', () => {
+    for (const serverMessage of ['Draft context changed while planning action draft', undefined]) {
+      const failure = classifyAgentFailure({ status: 409, code: 'CONFLICT', serverMessage });
+      assert.equal(failure.kind, 'conflict');
+      assert.equal(failure.retryable, false);
+      assert.equal(failure.suggestNewConversation, false);
+    }
+
+    const full = classifyAgentFailure({
+      status: 409, code: 'CONFLICT', serverMessage: 'Agent conversation is full',
+    });
+    assert.equal(full.kind, 'conversation_full');
+    assert.equal(full.retryable, false);
+    assert.equal(full.suggestNewConversation, true);
+  });
+
+  it('distinguishes a protected-input rejection from a generic validation failure', () => {
+    const failure = classifyAgentFailure({
+      status: 400,
+      code: 'INVALID_INPUT',
+      serverMessage: 'Do not include credentials or payment details in agent messages',
+    });
+    assert.equal(failure.kind, 'sensitive_input');
+    assert.equal(failure.retryable, false);
+    assert.equal(failure.suggestNewConversation, false);
+  });
+
+  it('keeps the same request key on an uncertain retry and rotates only after a terminal replay', () => {
+    for (const status of [500, 502, 503, 504]) {
+      assert.equal(classifyAgentFailure({ status, code: 'UNKNOWN_ERROR' }).freshKeyOnRetry, false);
+    }
+    assert.equal(classifyAgentFailure({
+      status: 503, code: 'SERVICE_UNAVAILABLE', data: { retryKeyPolicy: 'NEW_KEY' },
+    }).freshKeyOnRetry, true);
+    assert.equal(classifyAgentFailure({
+      status: 409, code: 'AI_REQUEST_EXPIRED',
+    }).freshKeyOnRetry, true);
   });
 });

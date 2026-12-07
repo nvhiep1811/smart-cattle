@@ -3,7 +3,7 @@ import { t as tr } from '@lingui/core/macro';
 import { detectLocale, formatters } from '@smartcattle/i18n';
 import type { AgentMessage, AiMode, Proposal } from '@/api/tenant/agent';
 import { knownFcrReasonText } from '../reports/reportModel';
-import { herdReadFacts } from './assistantFeedback';
+import { feedingReadFacts, herdReadFacts, visibleReadPage, workReadFacts } from './assistantFeedback';
 import {
   busyUntilAnswer,
   dateAnswer,
@@ -693,10 +693,10 @@ const facts = (item: Record<string, unknown>, names: Names, skip: string[] = [])
     .filter((r): r is Row => !!r.value);
 
 export interface ReadView {
-  /** "1 kết quả" / "7 chuồng" under the title; null for one record. */
+  /** Localized count for lists, including how many are shown when partial. */
   count: string | null;
   /** A list answer: one line per record. */
-  items: { key: string; title: string; sub: string; extra: string | null }[];
+  items: { key: string; title: string; sub?: string; extra?: string | null; details?: Row[] }[];
   /** A one-record or summary answer. */
   rows: Row[];
   truncated?: boolean;
@@ -814,6 +814,61 @@ const batchReadView = (data: Record<string, unknown>): ReadView => {
   return { count: null, items: [], rows, sections };
 };
 
+const workReadRows = (data: Record<string, unknown>, names: Names, showDescription = false): Row[] => {
+  const fmt = formatters(detectLocale(i18n.locale));
+  const { scheduled, deadline, progress } = workReadFacts(data);
+  const rows: Row[] = [];
+  const status = data.status;
+  if (status === 'COMPLETED') rows.push({ label: FIELD_LABELS.status, value: tr`Đã xong` });
+  if (status === 'PLANNED' || status === 'IN_PROGRESS' || status === 'CANCELLED') {
+    rows.push({ label: FIELD_LABELS.status, value: ENUMS[status] });
+  }
+  if (progress !== null) rows.push({ label: tr`Tiến độ`, value: fmt.percent(progress) });
+  if (scheduled) rows.push({ label: tr`Bắt đầu dự kiến`, value: fmt.date(scheduled, 'dateTime', 'UTC') });
+  if (deadline) rows.push({ label: FIELD_LABELS.dueAt, value: fmt.date(deadline, 'dateTime', 'UTC') });
+  const assigned = data.assignedMembershipId;
+  const assignee = assigned === null ? tr`Chưa giao` : typeof assigned === 'string' ? names.people.get(assigned) : undefined;
+  if (assignee) rows.push({ label: tr`Người làm`, value: assignee });
+  const description = showDescription ? str(data.description)?.trim() : null;
+  if (description) rows.push({ label: tr`Nội dung`, value: description });
+  return rows;
+};
+
+const feedingReadRows = (data: Record<string, unknown>, names: Names): Row[] => {
+  const fmt = formatters(detectLocale(i18n.locale));
+  const { frequency, occurrence, start, end, time, amount, minutes } = feedingReadFacts(data);
+  const rows: Row[] = [];
+  const add = (label: string, value?: string | null) => {
+    if (value) rows.push({ label, value });
+  };
+  const barnId = str(data.barnId);
+  const batchId = str(data.productionBatchId);
+  const feedId = str(data.feedTypeId);
+  const workerId = str(data.assignedMembershipId);
+  if (barnId) add(FIELD_LABELS.barnId, names.barns.get(barnId));
+  if (batchId) add(FIELD_LABELS.productionBatchId, names.lots.get(batchId));
+  if (feedId) add(tr`Thức ăn`, names.feeds.get(feedId));
+  if (typeof amount === 'number') {
+    add(tr`Mỗi lần`, fmt.number(amount, { maximumFractionDigits: 20 }));
+    add(tr`Đơn vị hiện tại`, (feedId && names.feedUnits.get(feedId)) || tr`Chưa xác minh được đơn vị`);
+  } else if (amount) add(FIELD_LABELS.plannedQuantity, amount);
+  if (frequency === 'ONCE') add(tr`Tần suất`, tr`Một lần`);
+  if (frequency === 'DAILY') add(tr`Tần suất`, tr`Hằng ngày`);
+  if (occurrence) add(tr`Ngày giờ`, fmt.date(occurrence, 'dateTime', 'UTC'));
+  if (start) add(tr`Ngày bắt đầu`, fmt.date(start, 'date', 'UTC'));
+  if (end) add(tr`Ngày kết thúc`, fmt.date(end, 'date', 'UTC'));
+  if (time) add(FIELD_LABELS.scheduledAt, fmt.date(time, 'time', 'UTC'));
+  if (minutes !== null) add(tr`Làm trong`, tr`${minutes} phút`);
+  if (data.assignedMembershipId === null) add(tr`Người làm`, tr`Chưa giao`);
+  else if (workerId) add(tr`Người làm`, names.people.get(workerId));
+  const status = data.status;
+  if (status === 'COMPLETED') add(FIELD_LABELS.status, tr`Đã xong`);
+  if (status === 'PLANNED' || status === 'IN_PROGRESS' || status === 'CANCELLED') {
+    add(FIELD_LABELS.status, ENUMS[status]);
+  }
+  return rows;
+};
+
 /** Turns a read tool's stored result into lines a farmer reads; ids become names, enums words. */
 export const readView = (m: AgentMessage, names: Names): ReadView => {
   const data = (m.data ?? null) as Record<string, unknown> | null;
@@ -830,13 +885,40 @@ export const readView = (m: AgentMessage, names: Names): ReadView => {
   }
   if (m.toolName === 'fcr.summary') return fcrReadView(data);
   if (m.toolName === 'fattening.summary') return batchReadView(data);
+  if (m.toolName === 'feeding.schedule.get') {
+    return { count: null, items: [], rows: feedingReadRows(data, names) };
+  }
+  if (m.toolName === 'work.get') {
+    const rows = workReadRows(data, names, true);
+    const title = str(data.title)?.trim();
+    if (title) rows.unshift({ label: FIELD_LABELS.title, value: title });
+    return { count: null, items: [], rows };
+  }
   if (Array.isArray(data.items)) {
-    const list = data.items as Record<string, unknown>[];
-    const total =
-      (data.page as { totalElements?: number } | undefined)?.totalElements ?? list.length;
+    const { items, total: totalCount } = visibleReadPage(
+      data.items as Record<string, unknown>[],
+      summaryObject(data.page)?.totalElements,
+    );
+    const { number } = formatters(detectLocale(i18n.locale));
+    const shown = number(items.length);
+    const total = number(totalCount);
     return {
-      count: tr`${total} kết quả`,
-      items: list.slice(0, 8).map((item, i) => {
+      count: items.length < totalCount ? tr`Hiển thị ${shown} trong ${total} kết quả` : tr`${total} kết quả`,
+      items: items.map((item, i) => {
+        if (m.toolName === 'feeding.schedule.list') {
+          return {
+            key: String(item.id ?? i),
+            title: str(item.title)?.trim() || tr`Lịch cho ăn`,
+            details: feedingReadRows(item, names),
+          };
+        }
+        if (m.toolName === 'work.list') {
+          return {
+            key: String(item.id ?? i),
+            title: str(item.title)?.trim() || tr`Mục ${i + 1}`,
+            details: workReadRows(item, names),
+          };
+        }
         const key = PRIMARY.find((k) => typeof item[k] === 'string' && item[k]);
         const rest = facts(item, names, key ? [key, 'note'] : ['note']);
         const occupancy =
@@ -915,6 +997,8 @@ export const datetimeOptions = (from = new Date()) => {
 export const busyUntilOptions = (request: string | undefined) => {
   const start = parseStartDateTime(request);
   if (!start) return [];
+  const startDay = start.toISOString().slice(0, 10);
+  const fmt = formatters(detectLocale(i18n.locale));
   const offsets = [
     { minutes: 30, label: tr`+30 phút` },
     { minutes: 60, label: tr`+1 giờ` },
@@ -922,10 +1006,11 @@ export const busyUntilOptions = (request: string | undefined) => {
   ];
   return offsets.map((o) => {
     const end = new Date(start.getTime() + o.minutes * 60_000);
-    const isoLocal = toDateTimeLocal(end);
+    const isoLocal = end.toISOString().slice(0, 16);
+    const clock = isoLocal.slice(11);
     return {
       label: o.label,
-      value: `${pad(end.getHours())}:${pad(end.getMinutes())}`,
+      value: isoLocal.startsWith(startDay) ? clock : `${fmt.date(end, 'date', 'UTC')} · ${clock}`,
       text: busyUntilAnswer(isoLocal),
       isoLocal,
     };

@@ -7,6 +7,10 @@ import type { AgentMessage, Proposal } from '../../../api/agent.api.ts';
 
 export type ProposalState = 'pending' | 'confirmed' | 'done' | 'rejected' | 'expired';
 
+export const isCancelledDraft = ({ role, kind, toolName, data }: AgentMessage): boolean =>
+  role === 'ASSISTANT' && kind == null && toolName == null &&
+  !!data && typeof data === 'object' && 'draftOutcome' in data && data.draftOutcome === 'CANCELLED';
+
 export const proposalState = (p: Proposal, now: number): ProposalState => {
   if (p.executionStatus === 'SUCCEEDED') return 'done';
   if (p.confirmationStatus === 'REJECTED') return 'rejected';
@@ -62,7 +66,7 @@ export const pairProposals = (
   proposals: { proposal: Proposal; createdAt: string }[],
 ) => {
   const byMessage = new Map<string, Proposal>();
-  const turns = messages.filter((m) => m.role === 'ASSISTANT' && !m.kind);
+  const turns = messages.filter((m) => m.role === 'ASSISTANT' && !m.kind && !isCancelledDraft(m));
   for (const { proposal, createdAt } of proposals) {
     const at = new Date(createdAt).getTime();
     let best: AgentMessage | null = null;
@@ -216,9 +220,11 @@ export type AgentFailureKind =
   | 'forbidden'
   | 'unauthorized'
   | 'invalid_input'
+  | 'sensitive_input'
   | 'request_too_large'
   | 'ambiguous_cattle'
   | 'conflict'
+  | 'conversation_full'
   | 'feature_not_included'
   | 'usage_limit_exceeded'
   | 'request_in_progress'
@@ -235,7 +241,7 @@ export type AgentFailure = {
   suggestNewConversation: boolean;
 };
 
-type ApiErrorLike = { status: number; code?: string; serverMessage?: string };
+type ApiErrorLike = { status: number; code?: string; serverMessage?: string; data?: unknown };
 
 const isApiErrorLike = (error: unknown): error is ApiErrorLike =>
   typeof error === 'object' &&
@@ -255,6 +261,8 @@ export const classifyAgentFailure = (error: unknown): AgentFailure => {
   const code = error.code ?? '';
   const status = error.status;
   const serverMessage = error.serverMessage ?? '';
+  const freshKeyOnReplay = status >= 500 && !!error.data && typeof error.data === 'object'
+    && 'retryKeyPolicy' in error.data && error.data.retryKeyPolicy === 'NEW_KEY';
 
   if (code === 'AGENT_CONVERSATION_NOT_FOUND') {
     return {
@@ -314,7 +322,11 @@ export const classifyAgentFailure = (error: unknown): AgentFailure => {
   }
   if (code === 'INVALID_INPUT' || status === 400) {
     return {
-      kind: 'invalid_input',
+      kind:
+        code === 'INVALID_INPUT' &&
+        serverMessage === 'Do not include credentials or payment details in agent messages'
+          ? 'sensitive_input'
+          : 'invalid_input',
       retryable: false,
       freshKeyOnRetry: false,
       suggestNewConversation: false,
@@ -345,18 +357,20 @@ export const classifyAgentFailure = (error: unknown): AgentFailure => {
         suggestNewConversation: false,
       };
     }
+    // Core shares this code with other conflicts; only the known capacity error starts over.
+    const conversationFull = code === 'CONFLICT' && serverMessage === 'Agent conversation is full';
     return {
-      kind: 'conflict',
+      kind: conversationFull ? 'conversation_full' : 'conflict',
       retryable: false,
       freshKeyOnRetry: false,
-      suggestNewConversation: true,
+      suggestNewConversation: conversationFull,
     };
   }
   if (code === 'AI_PROVIDER_RATE_LIMITED') {
     return {
       kind: 'rate_limited',
       retryable: true,
-      freshKeyOnRetry: true,
+      freshKeyOnRetry: freshKeyOnReplay,
       suggestNewConversation: false,
     };
   }
@@ -376,7 +390,7 @@ export const classifyAgentFailure = (error: unknown): AgentFailure => {
     return {
       kind: 'provider_unavailable',
       retryable: true,
-      freshKeyOnRetry: true,
+      freshKeyOnRetry: freshKeyOnReplay,
       suggestNewConversation: false,
     };
   }
@@ -384,7 +398,7 @@ export const classifyAgentFailure = (error: unknown): AgentFailure => {
     return {
       kind: 'server_error',
       retryable: true,
-      freshKeyOnRetry: true,
+      freshKeyOnRetry: freshKeyOnReplay,
       suggestNewConversation: false,
     };
   }

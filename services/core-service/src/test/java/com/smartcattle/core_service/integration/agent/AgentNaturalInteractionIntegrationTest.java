@@ -111,6 +111,57 @@ class AgentNaturalInteractionIntegrationTest extends DelegatedProposalTestDataba
     }
 
     @Test
+    void editingAPendingProposalReplacesItAndAnUnrelatedRequestDoesNot() throws Exception {
+        Worker worker = namedWorker();
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        when(drafts.plan(anyString())).thenReturn(workCandidate(worker, date, 5, 45));
+        String first = draft(key(), "Giao việc Dọn máng ăn cho @Lô Văn A, bắt đầu " + date + " 5:00, hạn "
+                + date + " 8:00, bận đến " + date + " 5:45", 201).at("/data/proposal/proposalId").asString();
+
+        // A new request (no edit cue) leaves the first proposal pending.
+        String second = draft(key(), "Giao việc Dọn máng ăn cho @Lô Văn A, bắt đầu " + date + " 5:00, hạn "
+                + date + " 8:00, bận đến " + date + " 5:45 nữa nhé", 201).at("/data/proposal/proposalId").asString();
+        assertThat(status(first)).isEqualTo("PENDING");
+
+        when(drafts.plan(anyString())).thenReturn(new ProposeTyped("work_task.create", providerJson.valueToTree(Map.of(
+                "title", TITLE, "assignedMembershipId", worker.membership().toString(),
+                "scheduledAt", date.atTime(5, 0).toString(), "dueAt", date.atTime(8, 0).toString(),
+                "busyUntil", date.atTime(6, 45).toString(), "priority", "NORMAL"))));
+        // shortcut: only the planned finish is editable; other fields need the deterministic time grounding extended.
+        JsonNode edited = draft(key(), "À, đổi giờ kết thúc sang 6h45", 201).path("data");
+        assertThat(edited.path("kind").asString()).isEqualTo("PROPOSAL");
+        assertThat(time(edited.at("/proposal/proposedChanges"), "busyUntil")).isEqualTo(date.atTime(6, 45));
+        assertThat(status(edited.at("/proposal/proposalId").asString())).isEqualTo("PENDING");
+        assertThat(status(second)).isEqualTo("REJECTED");
+        assertThat(status(first)).isEqualTo("PENDING");
+        assertThat(workCount()).isZero();
+    }
+
+    @Test
+    void editingAfterTheProposalWasApprovedNeverRejectsAnotherPendingProposal() throws Exception {
+        Worker worker = namedWorker();
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        String request = "Giao việc Dọn máng ăn cho @Lô Văn A, bắt đầu " + date + " 5:00, hạn "
+                + date + " 8:00, bận đến " + date + " 5:45";
+        when(drafts.plan(anyString())).thenReturn(workCandidate(worker, date, 5, 45));
+        String older = draft(key(), request, 201).at("/data/proposal/proposalId").asString();
+        String approved = draft(key(), request + " nữa nhé", 201).at("/data/proposal/proposalId").asString();
+        call(as(post("/agent/action-proposals/{id}/confirm", approved), actor), null, 200);
+
+        when(drafts.plan(anyString())).thenReturn(workCandidate(worker, date, 6, 45));
+        JsonNode edited = draft(key(), "À, đổi giờ kết thúc sang 6h45", 201).path("data");
+        assertThat(edited.path("kind").asString()).isEqualTo("PROPOSAL");
+        assertThat(status(edited.at("/proposal/proposalId").asString())).isEqualTo("PENDING");
+        assertThat(status(approved)).isEqualTo("CONFIRMED_PENDING_EXECUTION");
+        assertThat(status(older)).isEqualTo("PENDING");
+    }
+
+    private String status(String proposalId) {
+        return jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?",
+                String.class, UUID.fromString(proposalId));
+    }
+
+    @Test
     void askingForHerdCountReturnsTypedDataAndLookingUpAssignedWorkDoesNotDraft() throws Exception {
         cattle();
         cattle();
@@ -169,6 +220,35 @@ class AgentNaturalInteractionIntegrationTest extends DelegatedProposalTestDataba
         assertThat(jdbc.queryForList("SELECT id FROM agent_action_proposals WHERE farm_id=?",
                 UUID.class, actor.farm())).containsExactly(UUID.fromString(proposalId));
         assertThat(workCount()).isZero();
+    }
+
+    @Test
+    void aShortBarnReplyGroundsAllFeedingFieldsWhenThePlannerResolvesIt() throws Exception {
+        UUID barn = UUID.randomUUID();
+        UUID feed = UUID.randomUUID();
+        jdbc.update("INSERT INTO barns(id,farm_id,name,capacity,status) VALUES (?,?,'Chuồng Xanh',10,'ACTIVE')",
+                barn, actor.farm());
+        jdbc.update("""
+                INSERT INTO feed_types(id,farm_id,name,unit,kg_per_unit,reference_price,status)
+                VALUES (?,?,'Cỏ khô','kg',1,0,'ACTIVE')
+                """, feed, actor.farm());
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        when(drafts.plan(anyString())).thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.FEEDING_TARGET));
+        JsonNode clarification = draft(key(),
+                "Lập lịch cho ăn 2,5 kg Cỏ khô vào " + date + " 07:30, một lần trong 30 phút.", 201).path("data");
+        assertThat(clarification.path("kind").asString()).isEqualTo("CLARIFICATION");
+
+        when(drafts.plan("Chuồng Xanh.")).thenReturn(new ProposeTyped("feeding_schedule.create", providerJson.valueToTree(
+                Map.of("barnId", barn.toString(), "feedTypeId", feed.toString(), "plannedQuantity", 2.5,
+                        "scheduledTime", "07:30", "startDate", date.toString(), "endDate", date.toString(),
+                        "frequency", "ONCE", "durationMinutes", 30))));
+        JsonNode answer = draft(key(), "Chuồng Xanh.", 201).path("data");
+        assertThat(answer.path("kind").asString()).as("draft reply: %s", answer.path("message").asString())
+                .isEqualTo("PROPOSAL");
+        assertThat(answer.at("/proposal/proposedChanges/barnId").asString()).isEqualTo(barn.toString());
+        assertThat(answer.at("/proposal/proposedChanges/plannedQuantity").decimalValue()).isEqualByComparingTo("2.5");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM feeding_schedules WHERE farm_id=?",
+                Long.class, actor.farm())).isZero();
     }
 
     private Worker namedWorker() throws Exception {

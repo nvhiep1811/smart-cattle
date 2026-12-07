@@ -21,10 +21,15 @@ public class AgentDraftContextRepository {
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
 
-    record StoredState(List<TurnEntry> activeTurns, List<TurnEntry> recentHistory) {
+    /** {@code proposalId}: the proposal the last drafted turn produced, which an explicit edit may replace. */
+    record StoredState(List<TurnEntry> activeTurns, List<TurnEntry> recentHistory, UUID proposalId) {
         StoredState {
             activeTurns = activeTurns == null ? List.of() : List.copyOf(activeTurns);
             recentHistory = recentHistory == null ? List.of() : List.copyOf(recentHistory);
+        }
+
+        StoredState(List<TurnEntry> activeTurns, List<TurnEntry> recentHistory) {
+            this(activeTurns, recentHistory, null);
         }
     }
 
@@ -33,7 +38,13 @@ public class AgentDraftContextRepository {
             long version,
             int messageCount,
             List<TurnEntry> activeTurns,
-            List<TurnEntry> recentHistory) { }
+            List<TurnEntry> recentHistory,
+            UUID proposalId) {
+        LoadedContext(String status, long version, int messageCount,
+                      List<TurnEntry> activeTurns, List<TurnEntry> recentHistory) {
+            this(status, version, messageCount, activeTurns, recentHistory, null);
+        }
+    }
 
     LoadedContext load(UUID farmId, UUID actorId, UUID conversationId, ZoneId fallbackZone) {
         Integer messageCount = jdbc.queryForObject("""
@@ -82,7 +93,7 @@ public class AgentDraftContextRepository {
             String effectiveStatus = keepOpen ? "OPEN" : "COMPLETED";
             List<TurnEntry> effectiveActive = keepOpen ? snapshot.state().activeTurns() : List.of();
             return new LoadedContext(effectiveStatus, snapshot.version(), count,
-                    effectiveActive, List.copyOf(mergedRecent));
+                    effectiveActive, List.copyOf(mergedRecent), keepOpen ? snapshot.state().proposalId() : null);
         }
         // Fallback for conversations created before V159 or where only messages exist yet.
         List<TurnEntry> recent = jdbc.query("""
