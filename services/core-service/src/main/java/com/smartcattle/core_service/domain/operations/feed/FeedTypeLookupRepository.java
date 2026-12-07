@@ -29,7 +29,7 @@ public class FeedTypeLookupRepository implements FeedTypeLookup {
                 SELECT id, name, unit FROM feed_types
                 WHERE farm_id=? AND status='ACTIVE'
                   AND (position(id::text in lower(?)) > 0
-                    OR (length(btrim(name)) >= 2 AND position(lower(btrim(name)) in lower(?)) > 0))
+                    OR (length(btrim(name)) >= 2 AND position(fold_vi(btrim(name)) in fold_vi(?)) > 0))
                 ORDER BY length(btrim(name)) DESC, id
                 LIMIT 51
                 """, (row, number) -> new Candidate(row.getObject("id", UUID.class), row.getString("name"),

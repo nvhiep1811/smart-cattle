@@ -26,6 +26,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AgentDraftContextPolicyTest {
+    @Test
+    void onlyAnExplicitFieldEditCountsAsAProposalRevision() {
+        assertThat(AgentDraftContext.hasRevisionCue("Không, tạo thêm việc khác cho bò B lúc 8:00")).isFalse();
+        assertThat(AgentDraftContext.hasRevisionCue("À, đổi giờ kết thúc sang 6h45")).isTrue();
+    }
+
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final Instant FIXED_INSTANT = Instant.parse("2026-11-14T10:00:00Z"); // 2026-11-14T17:00+07:00
     private static final LocalDateTime ANCHOR_NOW = LocalDateTime.ofInstant(FIXED_INSTANT, ZONE);
@@ -342,6 +348,45 @@ class AgentDraftContextPolicyTest {
         assertThatThrownBy(() -> policy.validateTyped("ngày 24/11/2026",
                 new ProposeTyped("work_task.create", mapper.valueToTree(body)), bareDateOnly))
                 .isInstanceOf(AgentDraftSourcePolicy.Rejected.class);
+    }
+
+    @Test
+    void shortFinishKeepsStartAndDeadlineWhenThereIsOneGroundedDate() {
+        UUID member = UUID.randomUUID();
+        String original = "Giao việc Dọn máng ăn cho " + member
+                + ", bắt đầu 2026-11-24 05:00, hạn 2026-11-24 08:00";
+        String reply = "bận đến 06:45";
+        var prior = List.of(new AgentDraftContext.TurnEntry(original, ANCHOR_NOW.minusMinutes(1), ZONE.getId()));
+        var context = baseContext(true, prior, reply, List.of(), List.of(), List.of(), List.of(), List.of());
+        var candidate = mapper.valueToTree(Map.of("title", "Dọn máng ăn", "assignedMembershipId", member.toString(),
+                "scheduledAt", "2026-11-24T05:00", "dueAt", "2026-11-24T08:00",
+                "busyUntil", "2026-11-24T06:45", "priority", "NORMAL"));
+        var draft = policy.validateTyped(reply, new ProposeTyped("work_task.create", candidate), context);
+        assertThat(draft.candidate().path("scheduledAt").asText()).isEqualTo("2026-11-24T05:00");
+        assertThat(draft.candidate().path("dueAt").asText()).isEqualTo("2026-11-24T08:00");
+        assertThat(draft.candidate().path("busyUntil").asText()).isEqualTo("2026-11-24T06:45");
+    }
+
+    @Test
+    void shortFinishDoesNotAuthorizeGuessingADateAcrossMidnight() {
+        UUID member = UUID.randomUUID();
+        String original = "Giao việc Dọn máng ăn cho " + member
+                + ", bắt đầu 2026-11-24 23:00, hạn 2026-11-25 08:00";
+        var prior = List.of(new AgentDraftContext.TurnEntry(original, ANCHOR_NOW.minusMinutes(1), ZONE.getId()));
+        var candidate = new ProposeTyped("work_task.create", mapper.valueToTree(Map.of(
+                "title", "Dọn máng ăn", "assignedMembershipId", member.toString(),
+                "scheduledAt", "2026-11-24T23:00", "dueAt", "2026-11-25T08:00",
+                "busyUntil", "2026-11-25T01:15", "priority", "NORMAL")));
+
+        String shortReply = "bận đến 01:15";
+        var ambiguous = baseContext(true, prior, shortReply, List.of(), List.of(), List.of(), List.of(), List.of());
+        assertThatThrownBy(() -> policy.validateTyped(shortReply, candidate, ambiguous))
+                .isInstanceOf(AgentDraftSourcePolicy.Rejected.class);
+
+        String explicitReply = "bận đến 2026-11-25 01:15";
+        var explicit = baseContext(true, prior, explicitReply, List.of(), List.of(), List.of(), List.of(), List.of());
+        assertThat(policy.validateTyped(explicitReply, candidate, explicit).candidate().path("busyUntil").asText())
+                .isEqualTo("2026-11-25T01:15");
     }
 
     @Test

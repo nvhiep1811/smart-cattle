@@ -47,7 +47,24 @@ record AgentDraftContext(
         List<CatalogLookup.NamedCandidate> barnCandidates,
         List<CatalogLookup.NamedCandidate> batchCandidates,
         List<FeedTypeLookup.Candidate> feedCandidates,
-        List<FarmAssigneeLookup.Candidate> assigneeCandidates) {
+        List<FarmAssigneeLookup.Candidate> assigneeCandidates,
+        UUID revisableProposalId) {
+
+    AgentDraftContext {
+        currentText = AgentInputNormalizer.normalize(currentText);
+    }
+
+    AgentDraftContext(UUID farmId, UUID actorId, UUID conversationId, boolean owner, boolean delegated,
+                      LocalDateTime anchorNow, ZoneId anchorZone, long expectedContextVersion,
+                      int expectedMessageCount, String priorStatus, List<TurnEntry> activeTurns,
+                      List<TurnEntry> recentHistory, String currentText,
+                      List<CattleCodeLookup.Candidate> cattleCandidates, List<CatalogLookup.NamedCandidate> barnCandidates,
+                      List<CatalogLookup.NamedCandidate> batchCandidates, List<FeedTypeLookup.Candidate> feedCandidates,
+                      List<FarmAssigneeLookup.Candidate> assigneeCandidates) {
+        this(farmId, actorId, conversationId, owner, delegated, anchorNow, anchorZone, expectedContextVersion,
+                expectedMessageCount, priorStatus, activeTurns, recentHistory, currentText, cattleCandidates,
+                barnCandidates, batchCandidates, feedCandidates, assigneeCandidates, null);
+    }
 
     static final int MAX_CONTEXT_TURNS = 4;
 
@@ -55,11 +72,19 @@ record AgentDraftContext(
             "(?<![\\p{L}\\p{N}_])(?:không\\s*,|không\\s+phải|đổi\\s+(?:sang|thành|lại)|thay\\s+(?:bằng|sang)|sửa\\s+(?:thành|lại)|chuyển\\s+sang|"
                     + "no\\s*,|instead|change\\s+to|replace\\s+with|rather\\s+than|actually)(?![\\p{L}\\p{N}_])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    // Edits to a field of a pending proposal ("đổi hạn chót sang 9:00"); only consulted right after a proposal.
+    private static final Pattern REVISION_CUE = Pattern.compile(
+            "(?<![\\p{L}\\p{N}_])(?:(?:đổi|sửa|thay|chuyển)\\s+(?:[\\p{L}\\p{N}:]+\\s+){0,4}?(?:sang|thành|lại|bằng)"
+                    + "|change\\s+(?:[\\p{L}\\p{N}:]+\\s+){0,4}?to)(?![\\p{L}\\p{N}_])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern WORK_FINISH_CORRECTION = Pattern.compile(
             "^(?:(?:à|không|no|actually),\\s*)?(?:(?:đổi|sửa)\\s+(?:giờ\\s+)?kết\\s+thúc"
                     + "(?:\\s+dự\\s+kiến)?\\s+(?:sang|thành)|change\\s+(?:the\\s+)?"
                     + "(?:planned\\s+)?(?:end|finish)(?:\\s+time)?\\s+to)\\s+(.+?)\\s*[.!]?$",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    // A free-wording edit of only the planned finish: an edit word, the finish label and one time, nothing else temporal.
+    private static final Pattern LOOSE_FINISH_EDIT = Pattern.compile(
+            "(?iu)(?<![\\p{L}\\p{N}_])(?:đổi|sửa|thay|lại)(?![\\p{L}\\p{N}_]).*?(?:dự\\s+kiến\\s+(?:làm\\s+)?xong|kết\\s+thúc(?:\\s+dự\\s+kiến)?|giờ\\s+xong)\\s*(?:là|thành|sang|lúc)?\\s*(\\d{1,2}(?::\\d{2}|\\s*(?:giờ|h|g)(?:\\s*\\d{1,2})?)(?:\\s*(?:sáng|trưa|chiều|tối|đêm))?)");
     private static final Pattern CATTLE_PRONOUN = Pattern.compile(
             "(?<![\\p{L}\\p{N}_])(?:nó|con\\s+bò\\s+(?:đó|này|ấy|kia)|con\\s+(?:đó|này|ấy|kia)|that\\s+(?:cow|animal|calf|bull)|this\\s+(?:cow|animal)|it)(?![\\p{L}\\p{N}_])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -68,7 +93,11 @@ record AgentDraftContext(
                     + "do\\s+not\\s+(?:create|schedule|record|move)|don't\\s+(?:create|schedule|record|move)|never\\s*mind|cancel\\s+that)(?![\\p{L}\\p{N}_])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
-    record TurnEntry(String text, LocalDateTime anchorAt, String anchorZone) { }
+    record TurnEntry(String text, LocalDateTime anchorAt, String anchorZone) {
+        TurnEntry {
+            text = AgentInputNormalizer.normalize(text);
+        }
+    }
 
     static AgentDraftContext singleTurn(String text, LocalDateTime anchorNow, ZoneId zone) {
         return new AgentDraftContext(null, null, null, true, false, anchorNow, zone, 0L, 0,
@@ -111,6 +140,15 @@ record AgentDraftContext(
             sb.append(AgentRelativeTimeParser.stripDateTimeMentions(turn.text(), turn.anchorAt()));
         }
         return sb.toString();
+    }
+
+    static boolean hasRevisionCue(String text) {
+        return text != null && REVISION_CUE.matcher(text).find();
+    }
+
+    /** True when this turn is an explicit edit of {@link #revisableProposalId()}, the proposal drafted just before it. */
+    boolean isProposalRevision() {
+        return revisableProposalId != null;
     }
 
     static boolean hasCorrectionCue(String text) {
@@ -224,10 +262,16 @@ record AgentDraftContext(
         for (TurnEntry turn : timeline) {
             if (workDraft && turn.text() != null) {
                 Matcher finishEdit = WORK_FINISH_CORRECTION.matcher(turn.text().strip());
-                if (finishEdit.matches()) {
+                Matcher looseEdit = LOOSE_FINISH_EDIT.matcher(turn.text());
+                boolean loose = !finishEdit.matches() && looseEdit.find()
+                        && !AgentRelativeTimeParser.parse(turn.text().replace(looseEdit.group(1), " "), turn.anchorAt()).hasAnyTime();
+                if (finishEdit.matches() || loose) {
+                    String editValue = loose ? looseEdit.group(1) : finishEdit.group(1);
                     // A single field edit must not clear the start and deadline as a full correction would.
-                    unresolvedFinishEdit = ambiguous || contradiction
-                            || !replaceWorkFinish(finishEdit.group(1), turn.anchorAt(), dates, times, dateTimes);
+                    unresolvedFinishEdit |= ambiguous || contradiction
+                            || !(dateTimes.isEmpty() && loose
+                                    ? replaceFinishTime(editValue, turn.anchorAt(), times)
+                                    : replaceWorkFinish(editValue, turn.anchorAt(), dates, times, dateTimes));
                     continue;
                 }
             }
@@ -285,6 +329,23 @@ record AgentDraftContext(
         }
         return new ResolvedTimeline(List.copyOf(dates), List.copyOf(times), List.copyOf(dateTimes),
                 ambiguous || contradiction || unresolvedFinishEdit, isMultiTurn());
+    }
+
+    /** Dates and clock times were stated apart ("ngày mai ... bắt đầu 5h, xong 6h"): swap only the one finish time. */
+    private static boolean replaceFinishTime(String value, LocalDateTime anchor, List<TimeMention> times) {
+        int index = -1;
+        for (int i = 0; i < times.size(); i++) {
+            if (!times.get(i).finishCue()) continue;
+            if (index != -1) return false;
+            index = i;
+        }
+        if (index == -1) return false;
+        ParsedTurnTime edit = AgentRelativeTimeParser.parse(value, anchor);
+        if (edit.ambiguous() || edit.contradiction() || edit.times().size() != 1 || !edit.dates().isEmpty()) return false;
+        TimeMention clock = edit.times().getFirst();
+        times.set(index, new TimeMention(clock.time(), clock.start(), clock.end(), clock.hasSeconds(),
+                clock.dayPart(), true, false, clock.prefixWindow(), clock.raw()));
+        return true;
     }
 
     /** Replace only a uniquely grounded explicit finish in an already paired timeline. */
@@ -476,7 +537,7 @@ record AgentDraftContext(
                     .forEach(a -> hints.putIfAbsent("ASSIGNEE:" + a.membershipId(),
                             new EntityHint("ASSIGNEE", a.label(), a.membershipId().toString())));
         }
-        return new AgentDraftPromptContext(prior, dateHints, List.copyOf(hints.values()));
+        return new AgentDraftPromptContext(prior, dateHints, List.copyOf(hints.values()), !activeTurns.isEmpty());
     }
 
     private boolean isNegatedInCombined(String token) {

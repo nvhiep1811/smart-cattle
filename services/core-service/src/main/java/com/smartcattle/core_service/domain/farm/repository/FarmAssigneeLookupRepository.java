@@ -46,9 +46,9 @@ public class FarmAssigneeLookupRepository implements FarmAssigneeLookup {
                   AND (
                     (coalesce(nullif(btrim(m.farm_display_name), ''), nullif(btrim(u.display_name), '')) IS NOT NULL
                      AND length(coalesce(nullif(btrim(m.farm_display_name), ''), nullif(btrim(u.display_name), ''))) >= 2
-                     AND position(lower(coalesce(nullif(btrim(m.farm_display_name), ''), nullif(btrim(u.display_name), ''))) in lower(?)) > 0)
+                     AND position(fold_vi(coalesce(nullif(btrim(m.farm_display_name), ''), nullif(btrim(u.display_name), ''))) in fold_vi(?)) > 0)
                     OR (p.employee_code IS NOT NULL AND length(btrim(p.employee_code)) >= 2
-                        AND position(lower(btrim(p.employee_code)) in lower(?)) > 0)
+                        AND position(fold_vi(btrim(p.employee_code)) in fold_vi(?)) > 0)
                   )
                 ORDER BY m.created_at, m.id
                 LIMIT 51

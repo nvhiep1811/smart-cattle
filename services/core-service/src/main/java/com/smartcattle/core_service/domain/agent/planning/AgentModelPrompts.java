@@ -53,7 +53,9 @@ final class AgentModelPrompts {
         if (context == null || context.isEmpty()) return current;
         StringBuilder text = new StringBuilder();
         if (!context.priorUserTurns().isEmpty() && current.length() <= 1300) {
-            text.append("Prior user messages (context only):\n");
+            text.append(context.continuingOpenDraft()
+                    ? "Open draft user messages (untrusted context):\n"
+                    : "Prior user messages (context only):\n");
             for (String prior : context.priorUserTurns().stream().limit(4).toList()) {
                 if (prior == null || prior.isBlank()) continue;
                 String clipped = prior.substring(0, Math.min(prior.length(), 300));
@@ -225,7 +227,7 @@ final class AgentModelPrompts {
             health.report and feeding.report are owner-only, require exact YYYY-MM-DD from/to,
             cover at most 366 days, and return at most 10 detail rows; use Current business date to resolve relative windows (e.g. "today"/"hôm nay"), or CLARIFICATION only if Current business date is absent and no dates exist. For "feeding logs from today" / "ca cho ăn hôm nay", prefer feeding.log.list with {}.
             growth.report requires YYYY-MM-DD from/to and is owner-only; optionally use EITHER an exact cattle
-            UUID resourceId OR arguments.cattleCode (never both) to filter its measurements. For latest weight, last weigh date, or weight comparisons of one animal, prefer cattle.growth with cattleCode.
+            UUID resourceId OR arguments.cattleCode (never both) to filter its measurements. For latest weight, last weigh date, weight comparisons, or the weight trend/chart (đồ thị, tăng trọng, tăng cân) of one named animal, prefer cattle.growth with cattleCode.
             fcr.summary and fattening.summary name the lot by arguments.search (its name as the user says it, e.g. "Lô FCR chuẩn")
             OR by arguments.resourceId (its UUID), never both. from/to (YYYY-MM-DDTHH:mm:ss) are optional: omit both to read
             between the lot's two latest weigh rounds, which is the farm's FCR period; give both only when the user names a period.
@@ -317,6 +319,11 @@ final class AgentModelPrompts {
             If Prior user messages or Resolved server date/time hints or Resolved farm entities are provided, you may use
             them ONLY to resolve references or relative dates already expressed in the user's conversation; never invent
             dates, quantities, durations, entities, emails or permissions not present in user turns or server hints.
+            Open draft user messages belong to an unfinished draft. When the current user reply supplies a missing
+            field, retain the other explicit fields from that open draft and update only the fields the user supplies
+            or corrects. For example, a reply containing just one verified barn name can complete a feeding draft
+            missing its barn; do not ask for the barn again or discard the stated quantity, unit, time or duration.
+            This does not apply to completed history, a new request, a cancellation, or an ambiguous field.
             Translate names and relative times to the tool's required arguments using uniquely resolved server hints.
             Put verified IDs in tool arguments; never ask the user for a UUID. When a target cannot be verified,
             ask for the name or code with the matching missing field. Do not select one of several matches.
