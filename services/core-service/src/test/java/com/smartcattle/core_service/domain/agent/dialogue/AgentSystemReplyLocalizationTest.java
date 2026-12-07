@@ -1,6 +1,8 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceService;
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourcePolicy;
@@ -34,6 +36,7 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -53,6 +56,7 @@ class AgentSystemReplyLocalizationTest {
     @Mock FarmCommandGuard commandGuard;
     private final MessageSource messages = bundle();
     private AgentConversationService service;
+    private boolean cattleMissing;
 
     @BeforeEach
     void setupService() {
@@ -84,6 +88,16 @@ class AgentSystemReplyLocalizationTest {
         assertThat(message.data()).isEqualTo(Map.of("code", "Cattle 01 - Bò 01"));
     }
 
+    @Test void aCattleCodeThatDoesNotExistStaysA404ThatSaysWhatToCheck() {
+        cattleMissing = true;
+        when(failures.settle(any(), any(), any(), any())).thenAnswer(call -> call.getArgument(1));
+        assertThatThrownBy(() -> ask(ReplyKind.READ, null, Locale.forLanguageTag("vi")))
+                .isInstanceOfSatisfying(AppException.class, e -> {
+                    assertThat(e.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND);
+                    assertThat(e.getMessage()).startsWith("Không tìm thấy dữ liệu đó trong trang trại này.").contains("BO-001");
+                });
+    }
+
     private Message ask(ReplyKind kind, String missing, Locale locale) {
         LocaleContextHolder.setLocale(locale);
         UUID farm = UUID.randomUUID(), actor = UUID.randomUUID(), conversation = UUID.randomUUID();
@@ -96,9 +110,11 @@ class AgentSystemReplyLocalizationTest {
         when(conversations.recentUserText(farm, actor, conversation)).thenReturn(List.of());
         when(planner.plan(isNull(), eq("Find cattle"), anyList()))
                 .thenReturn(new AgentIntent(kind, kind == ReplyKind.READ ? "cattle.get" : "none", null, null, null, null, null, missing));
-        if (kind == ReplyKind.READ) when(tools.execute(eq(farm), any())).thenReturn(new BusinessReadOperations.Result(
+        if (kind == ReplyKind.READ && cattleMissing) when(tools.execute(eq(farm), any()))
+                .thenThrow(new com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException());
+        else if (kind == ReplyKind.READ) when(tools.execute(eq(farm), any())).thenReturn(new BusinessReadOperations.Result(
                 "cattle.get", "Cattle record retrieved.", Map.of("code", "Cattle 01 - Bò 01"), List.of()));
-        when(persistence.complete(eq(handle), eq(conversation), eq("Find cattle"), any(), isNull()))
+        lenient().when(persistence.complete(eq(handle), eq(conversation), eq("Find cattle"), any(), isNull()))
                 .thenAnswer(call -> {
                     AgentTurn turn = call.getArgument(3);
                     return new Message(UUID.randomUUID(), "ASSISTANT", turn.reply(), turn.toolName(), turn.data(),

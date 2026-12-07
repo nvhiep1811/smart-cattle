@@ -160,8 +160,12 @@ class AiMeteredAgentIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     @Test void missingReadResourceRemains404AndRetriesDoNotInvokePlannerAgain() throws Exception {
         when(planner.plan(anyString(), anyList())).thenReturn(new AgentIntent("cattle.get", UUID.randomUUID().toString(), null));
         String key = key();
-        assertThat(message(key, "Tra cứu bò", 404).path("code").asString()).isEqualTo("RESOURCE_NOT_FOUND");
-        assertThat(message(key, "Tra cứu bò", 404).path("code").asString()).isEqualTo("RESOURCE_NOT_FOUND");
+        var first = message(key, "Tra cứu bò", 404);
+        assertThat(first.path("code").asString()).isEqualTo("RESOURCE_NOT_FOUND");
+        assertThat(first.path("message").asString()).contains("BO-001");
+        var replay = message(key, "Tra cứu bò", 404);
+        assertThat(replay.path("code").asString()).isEqualTo("RESOURCE_NOT_FOUND");
+        assertThat(replay.path("message").asString()).isEqualTo(first.path("message").asString());
         assertThat(counter("used")).isZero();
         assertThat(counter("reserved")).isZero();
         assertThat(messages()).isZero();
