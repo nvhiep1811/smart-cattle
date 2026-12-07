@@ -83,7 +83,21 @@ class AgentDraftReplyLocalizationTest {
         }
     }
 
+    @Test void aThirdClarificationTellsTheUserHowToLeaveTheLoop() {
+        assertThat(draft("Schedule vaccination", AgentActionDraftChoice.MissingField.SCHEDULED_TIME, Locale.forLanguageTag("vi"), 1).message())
+                .isEqualTo("Vui lòng cho biết giờ bắt đầu tiêm phòng cụ thể.");
+        assertThat(draft("Schedule vaccination", AgentActionDraftChoice.MissingField.SCHEDULED_TIME, Locale.forLanguageTag("vi"), 2).message())
+                .startsWith("Vui lòng cho biết giờ bắt đầu tiêm phòng cụ thể.")
+                .endsWith("Vẫn chưa đúng ý? Bạn nhắn \"thôi\" để dừng bản nháp này, hoặc tạo trực tiếp ở màn hình quản lý.");
+        assertThat(draft("Schedule vaccination", AgentActionDraftChoice.MissingField.SCHEDULED_TIME, Locale.ENGLISH, 3).message())
+                .contains("Reply \"stop\" to drop this draft");
+    }
+
     private DraftResponse draft(String prompt, AgentActionDraftChoice.MissingField missing, Locale locale) {
+        return draft(prompt, missing, locale, 0);
+    }
+
+    private DraftResponse draft(String prompt, AgentActionDraftChoice.MissingField missing, Locale locale, int earlierTurns) {
         LocaleContextHolder.setLocale(locale);
         UUID farm = UUID.randomUUID(), actor = UUID.randomUUID(), conversation = UUID.randomUUID();
         when(proposals.owner(farm)).thenReturn(actor);
@@ -93,10 +107,28 @@ class AgentDraftReplyLocalizationTest {
         when(handle.actorId()).thenReturn(actor);
         when(usage.admit(any())).thenReturn(new Accepted(handle));
         when(usage.dispatch(handle)).thenReturn(true);
-        when(planner.plan(isNull(), eq(prompt))).thenReturn(new AgentActionDraftChoice.NoAction(
-                AgentActionDraftChoice.Reason.MISSING_DETAILS, missing));
-        when(persistence.complete(eq(handle), eq(farm), eq(actor), eq(conversation), eq(prompt), any(), any(), isNull()))
-                .thenAnswer(call -> { DraftDecision decision = call.getArgument(5); return new DraftResponse(decision.kind(), decision.message(), null); });
+        var choice = new AgentActionDraftChoice.NoAction(AgentActionDraftChoice.Reason.MISSING_DETAILS, missing);
+        if (earlierTurns == 0) {
+            when(planner.plan(isNull(), eq(prompt))).thenReturn(choice);
+        } else {
+            var zone = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+            var now = java.time.LocalDateTime.of(2026, 12, 7, 10, 0);
+            var turns = java.util.stream.IntStream.range(0, earlierTurns)
+                    .mapToObj(i -> new AgentDraftContext.TurnEntry("earlier " + i, now.minusMinutes(i + 1), zone.getId())).toList();
+            var context = new AgentDraftContext(farm, actor, conversation, true, false, now, zone, 1L, earlierTurns, "OPEN",
+                    turns, List.of(), prompt, List.of(), List.of(), List.of(), List.of(), List.of());
+            when(draftContexts.capture(eq(farm), eq(actor), eq(conversation), anyBoolean(), anyBoolean(), eq(prompt))).thenReturn(context);
+            lenient().when(planner.plan(any(), eq(prompt))).thenReturn(choice);
+            lenient().when(planner.plan(any(), eq(prompt), any())).thenReturn(choice);
+        }
+        if (earlierTurns == 0) {
+            when(persistence.complete(eq(handle), eq(farm), eq(actor), eq(conversation), eq(prompt), any(), any(), isNull()))
+                    .thenAnswer(call -> { DraftDecision decision = call.getArgument(5); return new DraftResponse(decision.kind(), decision.message(), null); });
+        } else {
+            when(persistence.complete(eq(handle), eq(farm), eq(actor), eq(conversation), eq(prompt), any(), any(), isNull(),
+                    any(AgentDraftContext.class)))
+                    .thenAnswer(call -> { DraftDecision decision = call.getArgument(5); return new DraftResponse(decision.kind(), decision.message(), null); });
+        }
         return service.draft(farm, conversation, prompt, UUID.randomUUID().toString());
     }
     private static MessageSource bundle() {

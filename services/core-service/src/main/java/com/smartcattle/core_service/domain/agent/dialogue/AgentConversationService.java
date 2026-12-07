@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
+import com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException;
+import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.agent.planning.AgentReadAnswerComposer;
 
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceService;
@@ -233,7 +235,14 @@ public class AgentConversationService {
         return switch (intent.kind()) {
             case READ -> {
                 readAuthorization.authorizeAgentRead(farmId, userId, intent.toolName());
-                BusinessReadOperations.Result executed = executeRead(farmId, userId, intent);
+                BusinessReadOperations.Result executed;
+                try {
+                    executed = executeRead(farmId, userId, intent);
+                } catch (CattleNotFoundException | OperationsNotFoundException missing) {
+                    // A mistyped code is the user's to fix: say what to check instead of failing with a bare 404.
+                    yield new AgentTurn(ReplyKind.CLARIFICATION, intent.toolName(), text(locale, "agent.reply.not-found"),
+                            null, List.of(), null, locale.getLanguage(), null);
+                }
                 BusinessReadOperations.Result result = presentation.minimize(executed, owner);
                 String formatted = readPresentation.format(result, locale);
                 String suggestedTool = includeActionSuggestion ? readPresentation.suggestTool(result.toolName(), owner) : null;
