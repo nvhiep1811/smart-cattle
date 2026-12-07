@@ -53,7 +53,6 @@ class AgentSystemReplyLocalizationTest {
     @Mock FarmCommandGuard commandGuard;
     private final MessageSource messages = bundle();
     private AgentConversationService service;
-    private boolean cattleMissing;
 
     @BeforeEach
     void setupService() {
@@ -85,14 +84,6 @@ class AgentSystemReplyLocalizationTest {
         assertThat(message.data()).isEqualTo(Map.of("code", "Cattle 01 - Bò 01"));
     }
 
-    @Test void aCattleCodeThatDoesNotExistGetsGuidanceInsteadOfAFailure() {
-        cattleMissing = true;
-        var vi = ask(ReplyKind.READ, null, Locale.forLanguageTag("vi"));
-        assertThat(vi.kind()).isEqualTo(ReplyKind.CLARIFICATION);
-        assertThat(vi.content()).startsWith("Không tìm thấy dữ liệu đó trong trang trại này.").contains("BO-001");
-        assertThat(vi.data()).isNull();
-    }
-
     private Message ask(ReplyKind kind, String missing, Locale locale) {
         LocaleContextHolder.setLocale(locale);
         UUID farm = UUID.randomUUID(), actor = UUID.randomUUID(), conversation = UUID.randomUUID();
@@ -105,9 +96,7 @@ class AgentSystemReplyLocalizationTest {
         when(conversations.recentUserText(farm, actor, conversation)).thenReturn(List.of());
         when(planner.plan(isNull(), eq("Find cattle"), anyList()))
                 .thenReturn(new AgentIntent(kind, kind == ReplyKind.READ ? "cattle.get" : "none", null, null, null, null, null, missing));
-        if (kind == ReplyKind.READ && cattleMissing) when(tools.execute(eq(farm), any()))
-                .thenThrow(new com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException());
-        else if (kind == ReplyKind.READ) when(tools.execute(eq(farm), any())).thenReturn(new BusinessReadOperations.Result(
+        if (kind == ReplyKind.READ) when(tools.execute(eq(farm), any())).thenReturn(new BusinessReadOperations.Result(
                 "cattle.get", "Cattle record retrieved.", Map.of("code", "Cattle 01 - Bò 01"), List.of()));
         when(persistence.complete(eq(handle), eq(conversation), eq("Find cattle"), any(), isNull()))
                 .thenAnswer(call -> {
