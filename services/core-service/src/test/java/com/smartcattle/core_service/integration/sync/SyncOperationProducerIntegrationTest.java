@@ -2,20 +2,21 @@ package com.smartcattle.core_service.integration.sync;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.ArrayList;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -24,37 +25,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties={"app.r2.endpoint=","app.r2.access-key=","app.r2.secret-key=","app.r2.bucket="})
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class SyncOperationProducerIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
 
     record Actor(String token, UUID farm, UUID user) { }
-    private final List<Actor> actors = new ArrayList<>();
-
-    @AfterEach void cleanup() {
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor actor : actors) {
-                jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?",actor.farm());
-                for(String table:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))jdbc.update("delete from "+table+" where farm_id=?",actor.farm());
-                for (String table : List.of("sync_change_logs", "sync_farm_counters", "sync_push_receipts",
-                        "notifications", "notification_deliveries", "notification_events",
-                        "feed_completeness_confirmations", "batch_feed_revisions",
-                        "expense_records", "work_tasks", "vaccination_records", "vaccination_targets", "vaccination_schedules", "care_records",
-                        "care_schedules", "daily_feed_logs", "feeding_schedules", "feed_types",
-                        "operations_audit_logs", "cattle_command_receipts", "cattle_audit_logs",
-                        "growth_records", "cattle_movement_records", "cattle_intake_records", "cattle_batch_memberships", "cattle",
-                        "barns", "production_batches", "farm_subscriptions")) {
-                    jdbc.update("delete from " + table + " where farm_id=?", actor.farm());
-                }
-                jdbc.update("delete from sync_devices where user_id=?", actor.user());
-                jdbc.update("delete from farm_memberships where farm_id=?", actor.farm());
-                jdbc.update("delete from farms where id=?", actor.farm());
-            }
-            for (Actor actor : actors) jdbc.update("delete from users where id=?", actor.user());
-        });
-    }
 
     Actor owner() throws Exception {
         String username = "opprod_" + UUID.randomUUID().toString().replace("-", "");
@@ -63,11 +48,9 @@ class SyncOperationProducerIntegrationTest {
             return request;
         }), Map.of("username", username, "email", username + "@example.test",
                 "password", "StrongPass!123", "farmName", username), 201);
-        Actor actor = new Actor(data.path("token").asText(),
+        return new Actor(data.path("token").asText(),
                 UUID.fromString(data.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(data.at("/user/id").asText()));
-        actors.add(actor);
-        return actor;
     }
 
     Actor worker(Actor owner) throws Exception {
