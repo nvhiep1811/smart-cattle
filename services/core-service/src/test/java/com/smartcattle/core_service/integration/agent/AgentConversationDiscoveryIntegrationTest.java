@@ -30,6 +30,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -82,7 +83,11 @@ class AgentConversationDiscoveryIntegrationTest extends MultiFarmTestFixture {
     }
 
     @Test void readSurvivesCommercialDenialWithoutInferenceQuotaOrMutation() throws Exception {
-        Actor worker = actor("FIELD_WORKER");
+        Actor owner = actor("FARM_OWNER"), account = actor("FIELD_WORKER");
+        UUID membership = UUID.randomUUID();
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FIELD_WORKER')",
+                membership, owner.farm(), account.user());
+        Actor worker = new Actor(account.user(), owner.farm(), membership, account.bearer());
         UUID id = UUID.randomUUID();
         conversation(worker.farm(), worker.user(), id, "2000-01-01Z");
         doThrow(new AppException(ErrorCode.FEATURE_NOT_INCLUDED)).when(features).requireCapability(any(), eq(Capability.AI_AGENT));
@@ -93,7 +98,8 @@ class AgentConversationDiscoveryIntegrationTest extends MultiFarmTestFixture {
         mvc.perform(get("/agent/conversations/" + id).header("Authorization", worker.bearer())
                 .header("X-Farm-Id", worker.farm())).andExpect(status().isOk());
         mvc.perform(post("/agent/conversations").header("Authorization", worker.bearer())
-                .header("X-Farm-Id", worker.farm())).andExpect(status().isForbidden());
+                .header("X-Farm-Id", worker.farm())).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FEATURE_NOT_INCLUDED"));
         assertThat(jdbc.queryForMap("SELECT * FROM agent_conversations WHERE id=?", id)).isEqualTo(before);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_messages WHERE conversation_id=?", Integer.class, id)).isZero();
     }
