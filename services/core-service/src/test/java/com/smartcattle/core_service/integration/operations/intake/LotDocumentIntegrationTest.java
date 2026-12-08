@@ -25,13 +25,14 @@ import com.smartcattle.core_service.testsupport.attachment.AttachmentStorageFixt
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
 import javax.imageio.ImageIO;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,30 +42,37 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Tủ hồ sơ của lô (Phase 3): the worker doing an intake photographs the purchase papers page by page, each page scanned
  * like any farm file, and keeps them as named documents of the intake; once the owner accepts the intake they are the
  * new lot's papers. Pages are kept whole as saved; a document is never deleted, only set aside while the work is open.
  */
-@SpringBootTest(properties = {"spring.flyway.default-schema=lot_document_verify",
-        "spring.jpa.properties.hibernate.default_schema=lot_document_verify", "spring.datasource.hikari.schema=lot_document_verify",
-        "app.attachments.enabled=true", "app.attachments.storage-max-bytes=4294967296",
+@SpringBootTest(properties = {"app.attachments.enabled=true", "app.attachments.storage-max-bytes=4294967296",
         "app.attachments.farm-storage-max-bytes=1073741824", "app.images.intake-photos-per-minute=100000"})
 @AutoConfigureMockMvc
 @Import({AttachmentStorageFixture.StorageConfig.class, AttachmentProcessingFixtures.ProcessingConfig.class})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class LotDocumentIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     @Autowired AttachmentProcessingService processing;
     @Autowired OperationsClock clock;
     @Autowired AttachmentStorageFixture.FakeStorage files;
@@ -73,7 +81,6 @@ class LotDocumentIntegrationTest {
     @MockitoBean VisionClient vision;
     @MockitoBean DiagnosisImageStorage storage;
     record Actor(String token, UUID farm, UUID user, UUID member) { }
-    final List<Actor> actors = new ArrayList<>();
 
     @BeforeEach void reset() { files.reset(); scanner.reset(); validation.unavailable = false; }
 
@@ -193,35 +200,7 @@ class LotDocumentIntegrationTest {
     }
 
     @AfterEach
-    void cleanup() {
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : actors) {
-                for (String t : List.of("lot_document_pages", "lot_document_page_sets", "lot_documents", "attachment_bindings"))
-                    if (Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null", Boolean.class, "lot_document_verify." + t)))
-                        jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-                long held = jdbc.queryForObject("SELECT coalesce(sum(reserved_bytes),0) FROM attachments WHERE farm_id=?", Long.class, a.farm());
-                jdbc.update("UPDATE attachment_capacity SET reserved_bytes=reserved_bytes-? WHERE scope='GLOBAL'", held);
-                for (String t : List.of("attachment_command_receipts", "attachment_upload_attempts", "attachments", "attachment_capacity"))
-                    jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-                jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?", a.farm());
-                for (String t : List.of("work_task_targets", "work_task_review_events", "work_task_specs", "work_time_slots", "work_time_plan_history",
-                        "work_time_plans", "work_execution_rounds", "sync_change_logs", "sync_farm_counters", "notifications", "notification_deliveries",
-                        "notification_events", "operations_audit_logs", "farm_ai_operations", "farm_ai_usage_buckets", "intake_line_scans",
-                        "diagnosis_records", "diagnosis_previews", "intake_order_lines", "intake_orders", "ear_tags", "work_tasks", "lot_keepers",
-                        "production_batch_care_plans", "expense_records", "cattle_batch_memberships", "health_case_events", "health_cases",
-                        "health_records", "cattle_command_receipts", "cattle_audit_logs", "growth_records", "cattle_movement_records",
-                        "cattle_intake_records", "cattle", "production_batches", "barns", "farm_subscriptions"))
-                    if (Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null", Boolean.class, "lot_document_verify." + t)))
-                        jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-            }
-            for (Actor a : actors) jdbc.update("delete from diagnosis_image_cleanup_tasks where object_key like ?", "farms/" + a.farm() + "/%");
-            for (Actor a : actors) jdbc.update("delete from notification_preferences where farm_membership_id=?", a.member());
-            for (Actor a : actors) jdbc.update("delete from farm_memberships where farm_id=?", a.farm());
-            for (Actor a : actors) jdbc.update("delete from farms where id=?", a.farm());
-            for (Actor a : actors) jdbc.update("delete from users where id=?", a.user());
-        });
-        files.reset();
-    }
+    void cleanup() { files.reset(); }
 
     Actor owner() throws Exception {
         String n = "ldoc_" + UUID.randomUUID().toString().replace("-", "");
@@ -229,7 +208,6 @@ class LotDocumentIntegrationTest {
                 Map.of("username", n, "email", n + "@example.test", "password", "StrongPass!123", "farmName", n), 201);
         Actor a = new Actor(d.path("token").asText(), UUID.fromString(d.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(d.at("/user/id").asText()), UUID.fromString(d.at("/user/memberships/0/id").asText()));
-        actors.add(a);
         return a;
     }
 
