@@ -76,13 +76,13 @@ app:
     # Side photos sent per person (and per address: workers on the farm's wifi share one) a minute: four a cow.
     intake-photos-per-minute: ${IMAGE_INTAKE_PHOTOS_PER_MINUTE:120}
   account-onboarding:
-    enabled: ${ACCOUNT_ONBOARDING_ENABLED:true}
+    enabled: ${ACCOUNT_ONBOARDING_ENABLED:false}
     cleanup-delay: ${ACCOUNT_ONBOARDING_CLEANUP_DELAY:PT1H}
   farm:
     existing-worker-invitations-enabled: ${FARM_EXISTING_WORKER_INVITATIONS_ENABLED:false}
     existing-invitation-cleanup-delay: ${FARM_EXISTING_INVITATION_CLEANUP_DELAY:PT1H}
   farm-creation:
-    enabled: ${FARM_CREATION_ENABLED:true}
+    enabled: ${FARM_CREATION_ENABLED:false}
   approvals:
     human:
       enabled: ${HUMAN_APPROVAL_ENABLED:false}

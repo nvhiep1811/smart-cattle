@@ -483,6 +483,14 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         assertThat(detail.path("name").asString()).isEqualTo("MCP round-trip batch");
         var reportArguments = Map.<String, Object>of(
                 "resourceId", listedBatch.path("id").asString(), "from", from, "to", to);
+        var denied = rpc(token, "tools/call", Map.of("name", "fcr_summary", "arguments", reportArguments));
+        assertThat(denied.at("/result/isError").asBoolean()).isTrue();
+        assertThat(denied.at("/result/structuredContent/code").asString()).isEqualTo("FEATURE_NOT_INCLUDED");
+        assertThat(jdbc.update("""
+                UPDATE owner_plan_terms SET policy_snapshot=jsonb_set(policy_snapshot, '{capabilities}',
+                    (policy_snapshot->'capabilities') || '["FCR_REPORT","LOT_PROFIT"]'::jsonb)
+                WHERE owner_user_id=? AND price_vnd=0 AND converted_at IS NULL
+                """, actor.user())).isOne();
         var fcr = mcpRead(token, "fcr_summary", reportArguments);
         assertThat(fcr.path("fcr").isNumber()).isTrue();
         assertThat(fcr.path("fcr").decimalValue()).isEqualByComparingTo("3");

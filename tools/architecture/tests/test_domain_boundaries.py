@@ -72,17 +72,21 @@ class DomainBoundaryTest(unittest.TestCase):
                                    file.read_text(encoding='utf-8'))]
         self.assertEqual(offenders, [], '\n'.join(offenders))
 
-    def test_upgrade_query_orchestrators_keep_sql_in_repositories(self):
-        # Cover Eligibility/Resolver/Policy components, not just files named *Service.java.
-        # This reviewed package has named repositories as its persistence boundary;
-        # auth, lease/journal and other deliberate SQL owners are not swept into this rule.
-        directory = SOURCE / 'domain/subscription/upgrade'
-        files = list(directory.glob('*.java'))
-        self.assertTrue(files, 'Production upgrade components must be present')
-        self.assertTrue((directory / 'CreditResolutionEligibility.java').is_file(),
-                        'The reviewed credit eligibility component must remain covered')
+    def test_plan_change_orchestrators_keep_sql_in_persistence_adapters(self):
+        # Account-level plan changes replaced per-farm credit eligibility. Cover pricing
+        # policies and the surviving upgrade math as well as service classes.
+        subscription = SOURCE / 'domain/subscription'
+        pricing = subscription / 'pricing'
+        upgrade = subscription / 'upgrade'
+        files = [*pricing.glob('*.java'), *upgrade.glob('*.java')]
+        for component in (pricing / 'OwnerPlanChangeService.java',
+                          pricing / 'PlanPurchaseQuoteService.java',
+                          upgrade / 'UpgradeProration.java'):
+            self.assertTrue(component.is_file(), f'The reviewed component must remain covered: {component.name}')
+        catalog_adapter = pricing / 'OwnerPlanCatalog.java'
         offenders = [str(file.relative_to(ROOT)) for file in files
                      if not file.stem.endswith('Repository')
+                     and file != catalog_adapter
                      and re.search(r'\b(?:JdbcTemplate|NamedParameterJdbcTemplate)\b',
                                    file.read_text(encoding='utf-8'))]
         self.assertEqual(offenders, [], '\n'.join(offenders))
