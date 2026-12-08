@@ -1,4 +1,5 @@
 import type { components } from '@/api/generated/core';
+import type { components as AcceptanceComponents } from '@/api/generated/task-acceptance';
 import { fetchWithAuth } from '@/api/apiClient';
 import { apiRequest } from '@/api/http';
 import { readPhoto } from '../imageLine';
@@ -46,6 +47,23 @@ export interface HealthInput {
   temperature?: number;
   followUp?: string;
 }
+
+export type OwnerReadingRequest = AcceptanceComponents['schemas']['OwnerReadingRequest'];
+export type OwnerReadingResult = AcceptanceComponents['schemas']['OwnerReadingResult'];
+
+/** Owner only: record weight, temperature, and condition directly (strictly no photos). */
+export const recordOwnerReading = (
+  farmId: string,
+  cattleId: string,
+  body: OwnerReadingRequest,
+  idempotencyKey: string,
+) =>
+  apiRequest<OwnerReadingResult>(`/cattle/${cattleId}/owner-readings`, {
+    method: 'POST',
+    farmId,
+    body,
+    idempotencyKey,
+  });
 
 export const recordHealth = (
   farmId: string,

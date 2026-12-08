@@ -105,7 +105,7 @@ const failureCopy = (failure: AgentFailure): { label: string; text: string } => 
     case 'feature_not_included':
       return {
         label: tr`Chưa mở tính năng`,
-        text: tr`Gói hiện tại của trại chưa có Trợ lý AI.`,
+        text: tr`Gói hiện tại của tài khoản chưa có Trợ lý AI.`,
       };
     case 'usage_limit_exceeded':
       return {

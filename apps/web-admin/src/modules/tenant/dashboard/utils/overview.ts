@@ -567,7 +567,7 @@ export const buildNeeds = (
       title: tr`Hạn mức AI đã hết`,
       detail: end ? tr`${meters} · mới ${dm(end)}` : meters,
       count: over.length,
-      to: '/app/billing',
+      to: '/app/account',
     });
   }
   const soon = stock.filter((s) => s.runsOutOn && daysBetween(today, s.runsOutOn) <= 7);

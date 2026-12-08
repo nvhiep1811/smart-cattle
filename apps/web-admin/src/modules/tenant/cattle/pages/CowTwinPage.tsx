@@ -5,8 +5,11 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Activity,
   Camera,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
+  ClipboardPlus,
   Crosshair,
   Scale,
   TriangleAlert,
@@ -14,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { CattleTwin } from '@/api/tenant/cattleTwin';
 import { QueryState } from '@/components/ui/QueryState';
+import { useFarmSession } from '@/hooks/useFarmSession';
 import { useCattleTwin } from '@/hooks/queries/tenant/useCattleTwin';
 import { HOLO_COLOR, SEX_LABEL, type Tone } from '../../barns/barnLabels';
 import { LesionsTab } from '../twin/LesionsTab';
@@ -28,6 +32,7 @@ import {
   WeightPanel,
 } from '../twin/OverviewPanels';
 import { PhotosTab } from '../twin/PhotosTab';
+import { OwnerReadingDialog } from '../twin/OwnerReadingDialog';
 import { HealthDialog, WeightDialog } from '../twin/RecordDialogs';
 import { IndexStrip, StageTag, TwinStage } from '../twin/TwinStage';
 import { TWIN_TONE_LABEL, fullDay, num, scanLabel, twinTone } from '../twin/twinLabels';
@@ -177,7 +182,10 @@ export const CowTwinPage: React.FC = () => {
   const tab = (params.get('tab') as Tab | null) ?? 'overview';
   const photo = params.get('photo');
   const twin = useCattleTwin(cattleId);
-  const [dialog, setDialog] = useState<'weight' | 'health' | null>(null);
+  const isOwner = useFarmSession().role === 'FARM_OWNER';
+  const [dialog, setDialog] = useState<'reading' | 'weight' | 'health' | null>(null);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const t = twin.data;
   const tone = t ? twinTone(t) : 'ok';
   const signsSeen = t?.waiting?.signs ?? '';
@@ -323,21 +331,94 @@ export const CowTwinPage: React.FC = () => {
                   </button>
                   {t.status === 'ACTIVE' && (
                     <>
-                      <button type="button" onClick={() => setDialog('weight')} className={ghost}>
-                        <Scale className="h-3.5 w-3.5" aria-hidden />
-
-                        <Trans>Ghi cân nặng</Trans>
-                      </button>
-                      <button type="button" onClick={() => setDialog('health')} className={ghost}>
-                        <Activity className="h-3.5 w-3.5" aria-hidden />
-
-                        <Trans>Ghi sức khoẻ</Trans>
-                      </button>
+                      {isOwner && (
+                        <Link
+                          to={`/app/tasks?cow=${t.id}`}
+                          className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3 text-xs font-bold text-white no-underline hover:opacity-95 focus-visible:outline-2 focus-visible:outline-focus"
+                        >
+                          <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />
+                          <Trans>Giao việc</Trans>
+                        </Link>
+                      )}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          aria-expanded={actionsOpen}
+                          aria-haspopup="menu"
+                          onClick={() => setActionsOpen((prev) => !prev)}
+                          className={ghost}
+                        >
+                          <Trans>Thao tác</Trans>
+                          <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+                        </button>
+                        {actionsOpen && (
+                          <div
+                            role="menu"
+                            aria-label={tr`Thao tác`}
+                            className="absolute right-0 top-[calc(100%+6px)] z-40 flex w-[184px] flex-col rounded-xl border border-line bg-surface p-1 shadow-lg"
+                          >
+                            {isOwner && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setActionsOpen(false);
+                                  setDialog('reading');
+                                }}
+                                className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2.5 text-left text-xs font-semibold text-ink hover:bg-surface-sunken"
+                              >
+                                <ClipboardPlus className="h-3.5 w-3.5 text-brand-ink" aria-hidden />
+                                <Trans>Ghi thông số</Trans>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setActionsOpen(false);
+                                setDialog('weight');
+                              }}
+                              className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2.5 text-left text-xs font-semibold text-ink hover:bg-surface-sunken"
+                            >
+                              <Scale className="h-3.5 w-3.5 text-ink-muted" aria-hidden />
+                              <Trans>Ghi cân nặng</Trans>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setActionsOpen(false);
+                                setDialog('health');
+                              }}
+                              className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2.5 text-left text-xs font-semibold text-ink hover:bg-surface-sunken"
+                            >
+                              <Activity className="h-3.5 w-3.5 text-ink-muted" aria-hidden />
+                              <Trans>Ghi sức khoẻ</Trans>
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </>
                   )}
                 </div>
               </div>
             </header>
+
+            {notice && (
+              <div
+                role="status"
+                className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-xs font-semibold text-brand-ink"
+              >
+                <span>{notice}</span>
+                <button
+                  type="button"
+                  onClick={() => setNotice(null)}
+                  className="cursor-pointer border-0 bg-transparent text-ink-muted hover:text-ink"
+                >
+                  {tr`Đóng`}
+                </button>
+              </div>
+            )}
 
             {tab === 'photos' ? (
               <PhotosTab key={`${t.id}-${photo ?? ''}`} twin={t} initial={photo} />
@@ -349,6 +430,15 @@ export const CowTwinPage: React.FC = () => {
 
             <IndexStrip index={t.healthIndex} />
 
+            {dialog === 'reading' && (
+              <OwnerReadingDialog
+                cattleId={t.id}
+                code={t.code}
+                currentBarnId={t.barn?.id}
+                onClose={() => setDialog(null)}
+                onDone={(msg) => setNotice(msg)}
+              />
+            )}
             {dialog === 'weight' && (
               <WeightDialog cattleId={t.id} code={t.code} onClose={() => setDialog(null)} />
             )}

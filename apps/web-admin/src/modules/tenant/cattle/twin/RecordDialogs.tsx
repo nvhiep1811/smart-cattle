@@ -9,6 +9,7 @@ import { Activity, Scale } from 'lucide-react';
 import { ApiError } from '@/api/http';
 import { newIdempotencyKey } from '@/api/http';
 import { useRecordHealth, useRecordWeight } from '@/hooks/queries/tenant/useCattleTwin';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 /** "2026-10-04T07:30" for a datetime-local input, in the browser's (the farm's) time. */
 const nowLocal = () => {
@@ -33,9 +34,10 @@ export const WeightDialog: React.FC<{ cattleId: string; code: string; onClose: (
 }) => {
   const { t: tr } = useLingui();
   const save = useRecordWeight(cattleId);
+  const draft = useDialogDraft(`record-weight:${cattleId}`);
   const [key] = useState(newIdempotencyKey);
-  const [at, setAt] = useState(nowLocal);
-  const [kg, setKg] = useState('');
+  const [at, setAt] = draft.useField('at', nowLocal);
+  const [kg, setKg] = draft.useField('kg', '');
   const [error, setError] = useState<string | null>(null);
   const value = Number(kg.replace(',', '.'));
   const valid = kg.trim() !== '' && value > 0 && value < 2000 && at !== '' && at <= nowLocal();
@@ -45,6 +47,7 @@ export const WeightDialog: React.FC<{ cattleId: string; code: string; onClose: (
     if (!valid) return;
     try {
       await save.mutateAsync({ measuredAt: `${at}:00`, weightKg: value, key });
+      draft.clear();
       (e.target as HTMLElement).closest('dialog')?.close();
     } catch (err) {
       setError(failure(err));
@@ -135,12 +138,13 @@ export const HealthDialog: React.FC<{ cattleId: string; code: string; onClose: (
 }) => {
   const { t: tr } = useLingui();
   const save = useRecordHealth(cattleId);
+  const draft = useDialogDraft(`record-health:${cattleId}`);
   const [key] = useState(newIdempotencyKey);
-  const [at, setAt] = useState(nowLocal);
-  const [symptoms, setSymptoms] = useState('');
-  const [severity, setSeverity] = useState<(typeof SEVERITIES)[number]['key']>('MILD');
-  const [temp, setTemp] = useState('');
-  const [followUp, setFollowUp] = useState('');
+  const [at, setAt] = draft.useField('at', nowLocal);
+  const [symptoms, setSymptoms] = draft.useField('symptoms', '');
+  const [severity, setSeverity] = draft.useField<(typeof SEVERITIES)[number]['key']>('severity', 'MILD');
+  const [temp, setTemp] = draft.useField('temp', '');
+  const [followUp, setFollowUp] = draft.useField('followUp', '');
   const [error, setError] = useState<string | null>(null);
   const t = temp.trim() === '' ? undefined : Number(temp.replace(',', '.'));
   const valid =
@@ -163,6 +167,7 @@ export const HealthDialog: React.FC<{ cattleId: string; code: string; onClose: (
           followUp: followUp.trim() || undefined,
         },
       });
+      draft.clear();
       (e.target as HTMLElement).closest('dialog')?.close();
     } catch (err) {
       setError(failure(err));

@@ -1,9 +1,16 @@
 import { usePhoto } from '@/hooks/usePhoto';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/api/http';
-import { fetchIntakeScanImage, getCattleIntake, getTaskIntake } from '@/api/tenant/intake';
+import {
+  enterIntake,
+  fetchIntakeScanImage,
+  getCattleIntake,
+  getTaskIntake,
+  type SelfIntakeRequest,
+} from '@/api/tenant/intake';
 import { lotBarnIds, listProductionBatches } from '@/api/tenant/herd';
 import { useFarmSession } from '@/hooks/useFarmSession';
+import { barnKeys } from './useBarns';
 
 // Keys start with 'tenant' so switching farm drops them (FarmSessionContext.selectFarm). The task's intake sits under
 // 'day-work' so a review decision refreshes it with the day.
@@ -65,4 +72,27 @@ export const useIntakeScanImage = (scanId: string | null, edge?: 160 | 480) => {
   const farmId = useFarmId();
   const key = scanId && farmId ? `${farmId}|intake|${scanId}|${edge ?? 'full'}` : null;
   return usePhoto(key, () => fetchIntakeScanImage(farmId!, scanId!, edge));
+};
+
+/** Owner only: self-enter cows directly into a new lot; refreshes barns, herd, lots, ear tags, and day work. */
+export const useEnterIntake = () => {
+  const farmId = useFarmId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: ({ body, idempotencyKey }: { body: SelfIntakeRequest; idempotencyKey: string }) =>
+      enterIntake(farmId, body, idempotencyKey),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: barnKeys.overview(farmId) }),
+        queryClient.invalidateQueries({ queryKey: barnKeys.herd(farmId) }),
+        queryClient.invalidateQueries({ queryKey: barnKeys.all(farmId) }),
+        queryClient.invalidateQueries({ queryKey: intakeKeys.lots(farmId) }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'ear-tags', farmId] }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'lots', farmId] }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'running-lot-keepers', farmId] }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'workers', farmId] }),
+      ]),
+  });
 };
