@@ -7,18 +7,22 @@ import com.smartcattle.core_service.domain.operations.work.WorkService;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.ScheduleRequest;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.Frequency;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskMaterializationService;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -35,7 +39,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class WorkNotificationIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
@@ -252,15 +265,6 @@ class WorkNotificationIntegrationTest {
             assertThat(result.get().get(15,TimeUnit.SECONDS)).isZero();
             assertThat(count(a.farm())).isZero();
             assertThat(jdbc.queryForObject("select count(*) from work_tasks where farm_id=?",Integer.class,a.farm())).isZero();
-        } finally {
-            new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-                for(String table:List.of("notifications","operations_audit_logs","work_tasks","care_schedules","barns","farm_subscriptions","farm_memberships"))
-                    jdbc.update("delete from "+table+" where farm_id=?",a.farm());
-                jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
-                jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
-                jdbc.update("delete from farms where id=?",a.farm());
-                jdbc.update("delete from users where id=?",a.user());
-            });
         }
     }
 }

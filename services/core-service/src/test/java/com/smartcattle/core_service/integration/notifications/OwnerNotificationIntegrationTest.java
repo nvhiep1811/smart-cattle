@@ -7,11 +7,16 @@ import com.smartcattle.core_service.domain.notifications.repository.WorkReminder
 import com.smartcattle.core_service.domain.notifications.api.ReminderNotificationSource;
 import com.smartcattle.core_service.domain.notifications.api.NotificationEvents;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
@@ -33,7 +38,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class OwnerNotificationIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
@@ -251,8 +265,12 @@ class OwnerNotificationIntegrationTest {
         write(actor,"/health-records",body,UUID.randomUUID().toString(),201);
         assertThat(count(a)).isZero();
         jdbc.update("update users set enabled=true where id=?",a.user());
+        long before = jdbc.queryForObject("select count(*) from health_records where farm_id=?", Long.class, a.farm());
         jdbc.update("update farm_memberships set status='DISABLED' where id=?",a.member());
-        write(actor,"/health-records",body,UUID.randomUUID().toString(),201);
+        // Without an active owner, write admission must fail before recording anything.
+        write(actor,"/health-records",body,UUID.randomUUID().toString(),503);
+        assertThat(jdbc.queryForObject("select count(*) from health_records where farm_id=?", Long.class, a.farm()))
+                .isEqualTo(before);
         assertThat(count(a)).isZero();
         jdbc.update("update farm_memberships set status='ACTIVE' where id=?",a.member());
         jdbc.update("insert into notification_preferences(id,farm_membership_id,enabled_types,channels,quiet_hours_enabled,time_zone) values (?,?,'{HEALTH}','{EMAIL}',false,'Asia/Ho_Chi_Minh')",UUID.randomUUID(),a.member());
@@ -279,13 +297,6 @@ class OwnerNotificationIntegrationTest {
             Integer replay=new TransactionTemplate(transactions).execute(tx->scan(a,"2090-01-02T01:00:00Z",30));
             assertThat(replay).isZero();
             assertThat(count(a)).isEqualTo(1);
-        } finally {
-            new TransactionTemplate(transactions).executeWithoutResult(tx->{
-                for(String table:List.of("notification_deliveries","notifications","notification_events","care_schedules","barns","farm_subscriptions","farm_memberships","sync_change_logs","sync_farm_counters"))
-                    jdbc.update("delete from "+table+" where farm_id=?",a.farm());
-                jdbc.update("delete from farms where id=?",a.farm());
-                jdbc.update("delete from users where id=?",a.user());
-            });
         }
     }
 }
