@@ -12,6 +12,8 @@ import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Scop
 import com.smartcattle.core_service.domain.attachment.api.AttachmentLinks;
 import com.smartcattle.core_service.domain.operations.intake.LotDocumentDtos.CreateRequest;
 import com.smartcattle.core_service.domain.operations.intake.LotDocumentDtos.Document;
+import com.smartcattle.core_service.domain.operations.intake.LotDocumentDtos.DraftPaper;
+import com.smartcattle.core_service.domain.operations.intake.LotDocumentDtos.LotCreateRequest;
 import com.smartcattle.core_service.domain.operations.intake.LotDocumentDtos.Page;
 import com.smartcattle.core_service.domain.operations.intake.LotDocumentDtos.PagesRequest;
 import com.smartcattle.core_service.domain.operations.intake.LotDocumentDtos.RenameRequest;
@@ -22,20 +24,19 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tủ hồ sơ của lô (Phase 3). The people doing an intake keep its purchase papers as documents: each named, of a kind,
- * its pages photographed and scanned (LOT_DOCUMENT uploads for the intake), bound in order when it is saved and kept as
- * saved; a page forgotten goes after the others; a document is never deleted, only set aside while the work is open.
- * Accepting the intake makes its papers the lot's (IntakeAcceptance); the owner reads the lot's papers and renames them.
+ * Tủ hồ sơ của lô (Phase 3 + Đợt 1b): purchase/sale papers attached during worker intake, owner self-intake,
+ * assigned intake creation, or directly into a lot's cabinet (/production-batches/{lot}/documents).
  */
 @Service
 @RequiredArgsConstructor
 public class LotDocumentService {
-    /** Pages a document holds; documents an intake holds. */
+    /** Pages a document holds; documents an intake or lot holds per batch. */
     static final int PAGES = 20, DOCUMENTS = 20;
-    /** Files the attachment module binds at a time. */
+    /** Files the attachment module binds at a time for task-scoped photos. */
     private static final int SET = 5;
 
     private final FarmCommandGuard guard;
@@ -56,6 +57,55 @@ public class LotDocumentService {
             bind(caller, farm, task, id, r.attachmentIds());
             return view(caller, repo.kept(farm, task, id).orElseThrow());
         });
+    }
+
+    /** Owner: attach a purchase/sale paper (images or PDF) directly into an existing lot's cabinet. */
+    @Transactional
+    public Document createForLot(UUID farm, UUID lot, String key, LotCreateRequest r) {
+        return guard.execute(farm, true, "POST", "/production-batches/" + lot + "/documents", key, r, Document.class, () -> {
+            UUID actor = guard.lock(farm, true);
+            if (!repo.lotExists(farm, lot)) throw notFound();
+            if (repo.keptLotCount(farm, lot) >= DOCUMENTS * 2) {
+                throw new AppException(ErrorCode.CONFLICT, "A lot keeps " + (DOCUMENTS * 2) + " papers at most");
+            }
+            var paper = new DraftPaper(r.name(), r.kind(), r.attachmentIds());
+            List<UUID> ids = attachFromDraft(farm, actor, null, null, lot, r.draftId(), List.of(paper));
+            return view(caller(farm, actor), repo.find(farm, ids.getFirst()).orElseThrow());
+        });
+    }
+
+    /**
+     * Owner attaching 1..20 papers uploaded to a LOT_DOCUMENT_CREATE draft inside an intake or lot transaction.
+     * Consumes the draft once all papers are bound so it cannot be replayed.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    List<UUID> attachFromDraft(UUID farm, UUID actor, UUID orderId, UUID taskId, UUID lotId,
+            UUID draftId, List<DraftPaper> papers) {
+        if (papers == null || papers.isEmpty()) return List.of();
+        if (draftId == null) throw new AppException(ErrorCode.INVALID_INPUT, "documentDraftId is required when documents are attached");
+        if (papers.size() > DOCUMENTS) throw new AppException(ErrorCode.INVALID_INPUT, "An intake keeps " + DOCUMENTS + " papers at most");
+        var seen = new HashSet<UUID>();
+        for (DraftPaper p : papers) {
+            name(p.name());
+            if (p.attachmentIds() == null || p.attachmentIds().isEmpty() || p.attachmentIds().size() > PAGES) {
+                throw new AppException(ErrorCode.INVALID_INPUT, "A paper has 1 to " + PAGES + " pages");
+            }
+            for (UUID aid : p.attachmentIds()) {
+                if (!seen.add(aid)) throw new AppException(ErrorCode.INVALID_INPUT, "A page is kept once");
+            }
+        }
+        Caller caller = caller(farm, actor);
+        var created = new java.util.ArrayList<UUID>(papers.size());
+        for (DraftPaper p : papers) {
+            UUID docId = UUID.randomUUID();
+            repo.insertForOwner(farm, docId, orderId, taskId, lotId, name(p.name()), p.kind(), actor);
+            UUID setId = UUID.randomUUID();
+            repo.newSet(farm, taskId, docId, setId);
+            bindings.bindDraft(caller, new BindingTarget(farm, Purpose.LOT_DOCUMENT, null, setId), draftId, p.attachmentIds());
+            created.add(docId);
+        }
+        bindings.consumeDraft(caller, Purpose.LOT_DOCUMENT_CREATE, draftId);
+        return List.copyOf(created);
     }
 
     @Transactional
@@ -124,8 +174,10 @@ public class LotDocumentService {
                 .collect(Collectors.groupingBy(LotDocumentRepository.PageRow::documentId));
         return rows.stream().map(d -> new Document(d.id(), d.name(), d.kind(), d.taskId(), d.lotId(), d.createdBy(), d.createdAt(),
                 pages.getOrDefault(d.id(), List.of()).stream()
-                        .map(p -> new Page(p.attachmentId(), p.position(), AttachmentLinks.path(caller, p.attachmentId()) + "/content"))
-                        .toList())).toList();
+                        .map(p -> new Page(p.attachmentId(), p.position(), AttachmentLinks.path(caller, p.attachmentId()) + "/content",
+                                p.fileName(), p.mediaType()))
+                        .toList(),
+                d.orderId())).toList();
     }
 
     private Document view(Caller caller, LotDocumentRepository.Row row) {

@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -41,6 +42,11 @@ public class CattleController {
     @DeleteMapping("/{id}")
     public ApiResponse<CattleResponse> delete(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
             @RequestHeader(value="Idempotency-Key",required=false) String key) { return ok(service.delete(farm,id,key)); }
+    @PostMapping("/movements") @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<List<MovementResponse>> moveGroup(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,
+            @RequestHeader(value="Idempotency-Key",required=false) String key, @Valid @RequestBody GroupMovementRequest r) {
+        return ok(service.moveGroup(farm, key, r));
+    }
     @PostMapping("/{id}/movements") @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<MovementResponse> move(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
             @RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody MovementRequest r) {

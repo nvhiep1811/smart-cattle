@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.operations.healthcase;
 
+import com.smartcattle.core_service.domain.cattle.api.CattleMovementCheck;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -25,8 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * A cow that recovered, or was not sick (or whose case was closed before the book), while in an isolation barn goes back by a work task (design: luồng làm việc,
- * mục 10). The owner hands out "Đưa … về …": into its lot's barn when it has one (a barn holds one lot), else into any
- * barn not for isolation. The cow moves only when the worker who walks it back hands the task in, so the record says
+ * mục 10). The owner hands out "Đưa … về …": into its lot's barn or a vacant barn that the lot can take. The cow moves only when the worker who walks it back hands the task in, so the record says
  * where it really stands; a cow sick again before that stays where it is.
  */
 @Service
@@ -42,6 +42,7 @@ public class CaseReturnService {
     private final WorkTaskLifecycleService work;
     private final AcceptanceService acceptance;
     private final CattleIsolation isolation;
+    private final CattleMovementCheck movementCheck;
     private final OperationsClock clock;
 
     @Transactional
@@ -57,9 +58,7 @@ public class CaseReturnService {
                 throw new AppException(ErrorCode.CONFLICT, "Walking it back is already handed out");
             var barn = cases.barn(farm, r.toBarnId()).orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT, "Unknown barn"));
             if (barn.isolation()) throw new AppException(ErrorCode.INVALID_INPUT, "Return to a barn that is not for isolation");
-            if (c.homeBarnId() != null && !c.homeBarnId().equals(r.toBarnId()) && !cases.lotBarn(farm, c.cattleId(), r.toBarnId()))
-                throw new AppException(ErrorCode.INVALID_INPUT, "A cow of a lot goes back to one of its lot's barns");
-            if (!barn.active()) throw new AppException(ErrorCode.CONFLICT, "The barn is not in use");
+            movementCheck.validateMoveGroup(farm, List.of(c.cattleId()), r.toBarnId());
 
             LocalDateTime end = r.at().plusMinutes(MINUTES);
             String why = WorkTaskTitles.from(List.of(c.barnName()),
@@ -92,6 +91,12 @@ public class CaseReturnService {
         if (who == null) return;
         LocalDateTime now = clock.now();
         LocalDateTime at = now.truncatedTo(ChronoUnit.MINUTES).plusMinutes(5 - now.getMinute() % 5);
+        try {
+            movementCheck.validateMoveGroup(farm, List.of(c.cattleId()), barn);
+        } catch (AppException ex) {
+            if (ex.getErrorCode() == ErrorCode.CONFLICT || ex.getErrorCode() == ErrorCode.BARN_HELD_BY_OTHER_LOT) return;
+            throw ex;
+        }
         give(farm, caseId, "back:" + key, new ReturnRequest(barn, at, who));
     }
 

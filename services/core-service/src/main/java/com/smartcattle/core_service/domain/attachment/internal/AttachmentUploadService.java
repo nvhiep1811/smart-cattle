@@ -20,9 +20,11 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -38,19 +40,29 @@ public class AttachmentUploadService {
     private final AttachmentConcurrencyGuard concurrency;
     private final String spoolDirectory;
     private final Duration uploadDeadline;
+    private final Optional<AttachmentWorker> worker;
     private final AtomicBoolean shuttingDown=new AtomicBoolean();
     private Path spoolRoot;
 
     public AttachmentUploadService(AttachmentProperties properties, AttachmentUploadJournal journal, AttachmentIntentService intents,
             AttachmentObjectStorage storage, AttachmentConcurrencyGuard concurrency,
+            String spoolDirectory, Duration uploadDeadline) {
+        this(properties, journal, intents, storage, concurrency, spoolDirectory, uploadDeadline, Optional.empty());
+    }
+
+    @Autowired
+    public AttachmentUploadService(AttachmentProperties properties, AttachmentUploadJournal journal, AttachmentIntentService intents,
+            AttachmentObjectStorage storage, AttachmentConcurrencyGuard concurrency,
             @Value("${app.attachments.spool-dir:}") String spoolDirectory,
-            @Value("${app.attachments.upload-deadline:PT120S}") Duration uploadDeadline) {
+            @Value("${app.attachments.upload-deadline:PT120S}") Duration uploadDeadline,
+            Optional<AttachmentWorker> worker) {
         this.properties=properties; this.journal=journal; this.intents=intents; this.storage=storage;
         this.concurrency=concurrency; this.spoolDirectory=spoolDirectory;
         if (uploadDeadline.isNegative() || uploadDeadline.isZero() || uploadDeadline.compareTo(Duration.ofSeconds(120))>0) {
             throw new IllegalArgumentException("Attachment upload deadline must be positive and at most 120 seconds");
         }
         this.uploadDeadline=uploadDeadline;
+        this.worker=worker == null ? Optional.empty() : worker;
     }
 
     public UploadResult upload(Caller caller, UUID id, String mediaType, InputStream body) {
@@ -69,7 +81,9 @@ public class AttachmentUploadService {
                 var claim=journal.claim(caller,id,before.expectedBytes(),hash,Instant.now()); // Committed before PUT.
                 if (claim.replay()) return new UploadResult(intents.get(caller,id),true);
                 store(claim,file,permit,deadline);
-                return new UploadResult(journal.finish(caller,claim.attempt()),false);
+                var finished=journal.finish(caller,claim.attempt());
+                worker.ifPresent(AttachmentWorker::wake);
+                return new UploadResult(finished,false);
             }
         } catch (IOException exception) { throw new AppException(ErrorCode.SERVICE_UNAVAILABLE,"Attachment spool unavailable"); }
     }

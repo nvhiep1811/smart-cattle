@@ -53,7 +53,13 @@ public final class CatalogDtos {
         }
     }
     public record BarnResponse(UUID id, UUID farmId, String name, int capacity, BarnStatus status,
-            String description, long occupancy, Instant createdAt, Instant updatedAt, BarnLayout layout) {
+            String description, long occupancy, Instant createdAt, Instant updatedAt, BarnLayout layout,
+            UUID lotId, boolean intakePending) {
+        public BarnResponse(UUID id, UUID farmId, String name, int capacity, BarnStatus status,
+                String description, long occupancy, Instant createdAt, Instant updatedAt, BarnLayout layout) {
+            this(id, farmId, name, capacity, status, description, occupancy, createdAt, updatedAt, layout, null, false);
+        }
+
         public BarnResponse(UUID id, UUID farmId, String name, int capacity, BarnStatus status,
                 String description, long occupancy, Instant createdAt, Instant updatedAt) {
             this(id, farmId, name, capacity, status, description, occupancy, createdAt, updatedAt, BarnLayout.GROUP_DEFAULT);

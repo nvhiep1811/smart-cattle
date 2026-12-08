@@ -7,27 +7,17 @@ import com.smartcattle.core_service.domain.cattle.api.CattleAdmissions;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CreateCattleRequest;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.Sex;
 import com.smartcattle.core_service.domain.operations.acceptance.AcceptanceService;
-import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.KeepersRequest;
-import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.PlanRequest;
-import com.smartcattle.core_service.domain.operations.careplan.CarePlanService;
-import com.smartcattle.core_service.domain.operations.careplan.LotKeeperService;
-import com.smartcattle.core_service.domain.operations.careplan.PlanHandOutService;
 import com.smartcattle.core_service.domain.operations.health.HealthService;
-import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Nhập bò, handed in and accepted. Handing in needs every cow recorded and scanned. Accepting brings the cows into the
@@ -35,7 +25,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * barn stood empty (with the order's care method and the people of the intake as its keepers), its weight as the intake
  * weight and its temperature and signs as its first health record, which opens a case for a cow that showed signs.
  */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
@@ -44,11 +33,8 @@ public class IntakeAcceptance {
     private final CattleAdmissions cattle;
     private final HealthService health;
     private final LotOpening lots;
-    private final CarePlanService plans;
-    private final LotKeeperService keepers;
-    private final PlanHandOutService handOut;
+    private final IntakeLots intakeLots;
     private final AcceptanceService acceptance;
-    private final OperationsClock clock;
     private final LotDocumentRepository documents;
 
     public void requireComplete(UUID farm, UUID task) {
@@ -71,7 +57,13 @@ public class IntakeAcceptance {
             throw new AppException(ErrorCode.INVALID_INPUT, "The intake has no age; call it off and give it again with one");
         LocalDate day = lines.stream().map(IntakeOrderRepository.Pending::recordedAt).filter(Objects::nonNull)
                 .min(Comparator.naturalOrder()).map(LocalDateTime::toLocalDate).orElseThrow();
-        UUID lot = repo.runningLot(farm, head.barnId()).map(m -> (UUID) m.get("id")).orElseGet(() -> open(farm, task, head, day));
+        UUID lot = repo.runningLot(farm, head.barnId()).map(m -> (UUID) m.get("id")).orElseGet(() -> {
+            var ref = acceptance.taskRef(farm, task).orElseThrow();
+            var people = new ArrayList<UUID>();
+            people.add(ref.assignee());
+            people.addAll(ref.helpers());
+            return intakeLots.open(farm, head.breed(), head.careTemplateId(), head.barnId(), day, people);
+        });
         // A small barn: the other barns its cows went into join the same lot (a barn holds one lot).
         for (UUID barn : repo.lineBarns(farm, head.id()))
             if (!barn.equals(head.barnId())) lots.addBarn(farm, lot, barn);
@@ -89,35 +81,5 @@ public class IntakeAcceptance {
             health.intakeReading(farm, line.recordedBy() == null ? owner : line.recordedBy(), cow, line.recordedAt(),
                     line.temperature(), line.healthy(), line.signs(), line.otherSigns());
         }
-    }
-
-    /**
-     * The barn stood empty: its lot starts with the intake, named by its kind and day, on the order's care method when the
-     * stock can feed the first day (else the owner puts it on later), kept by the people who received the cows.
-     */
-    private UUID open(UUID farm, UUID task, IntakeOrderRepository.Head head, LocalDate day) {
-        UUID lot = lots.open(farm, IntakeOrderRepository.newLotName(head.breed(), day), day, head.barnId());
-        if (head.careTemplateId() != null) {
-            var plan = new PlanRequest(head.careTemplateId(), day);
-            if (!plans.supplies(farm, lot, plan).blocked()) plans.apply(farm, lot, plan);
-        }
-        var ref = acceptance.taskRef(farm, task).orElseThrow();
-        var people = new ArrayList<UUID>();
-        people.add(ref.assignee());
-        people.addAll(ref.helpers());
-        LocalDate today = clock.now().toLocalDate();
-        // One worker, one lot (#38): who already keeps another running lot is not given this one; with nobody left the
-        // lot waits for the owner to name its keepers.
-        var workers = keepers.free(farm, lot, people.stream().filter(Objects::nonNull).distinct()
-                .filter(m -> repo.fieldWorkers(farm, List.of(m)) == 1).toList(), today);
-        if (!workers.isEmpty()) keepers.set(farm, lot, new KeepersRequest(workers.subList(0, Math.min(2, workers.size())), today));
-        // The plan's next days go to the keepers once the cows are in (outside this transaction, like the owner's hand-out).
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override public void afterCommit() {
-                try { handOut.run(farm, lot, today, PlanHandOutService.AHEAD_DAYS); }
-                catch (RuntimeException e) { log.warn("Handing out a new lot's plan failed", e); }
-            }
-        });
-        return lot;
     }
 }

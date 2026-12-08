@@ -6,9 +6,7 @@ import com.smartcattle.core_service.domain.auth.service.JwtService;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolReadDispatcher;
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BarnStatus;
-import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BatchStatus;
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.CreateBarnRequest;
-import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.CreateBatchRequest;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CreateCattleRequest;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.GrowthRequest;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.Sex;
@@ -74,6 +72,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import static com.smartcattle.core_service.testsupport.catalog.LotFixtures.existingLot;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -520,8 +519,7 @@ class CoArenaLiveEvaluationIntegrationTest {
     }
 
     private UUID createBatch(Actor actor, String name, LocalDate start, LocalDate end) throws Exception {
-        return extractCreatedId(postJson(actor, "/production-batches",
-                new CreateBatchRequest(name, start, end, BatchStatus.ACTIVE, name), "vi", false));
+        return existingLot(jdbc, actor.farmId(), name, start, end, null);
     }
 
     private UUID createCattle(Actor actor, String code, String breed, Sex sex, LocalDate birth, LocalDate entry,

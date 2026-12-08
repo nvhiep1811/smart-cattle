@@ -40,6 +40,13 @@ class ReadingsRepository {
                 .stream().findFirst();
     }
 
+    /** Status of a non-deleted cow on the farm (empty when missing or belongs to another farm). */
+    Optional<String> cattleStatus(UUID farm, UUID cattle) {
+        return jdbc.query(
+                "SELECT status FROM cattle WHERE farm_id = ? AND id = ? AND deleted_at IS NULL",
+                (r, n) -> r.getString(1), farm, cattle).stream().findFirst();
+    }
+
     /** New readings for the work, or the ones it is sent again with: held again, a full check (V197). */
     void put(UUID farm, UUID task, UUID cattle, BigDecimal temperature, BigDecimal weightKg, Boolean healthy,
              List<String> signs, List<String> otherSigns, List<ReadingsTriage.Signal> signals, String note, LocalDateTime at) {

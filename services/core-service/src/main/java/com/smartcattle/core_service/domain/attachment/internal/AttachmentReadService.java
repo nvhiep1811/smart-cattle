@@ -71,6 +71,11 @@ public class AttachmentReadService {
         }
     }
     private void authorizeBound(Caller caller,Manifest file) {
+        if(file.scope().purpose()==Purpose.LOT_DOCUMENT_CREATE) {
+            var scope=new com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Scope(
+                    file.scope().farmId(),file.scope().uploaderId(),Purpose.LOT_DOCUMENT,file.scope().parentId(),file.scope().draftId());
+            authorizer.authorizeBoundExtension(caller,scope,file.id()); return;
+        }
         if(purposes.handles(file.scope().purpose())) {
             authorizer.authorizeBoundExtension(caller,file.scope(),file.id()); return;
         }

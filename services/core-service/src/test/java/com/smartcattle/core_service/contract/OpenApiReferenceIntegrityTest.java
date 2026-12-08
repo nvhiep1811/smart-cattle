@@ -3,6 +3,7 @@ package com.smartcattle.core_service.contract;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Resolve the shipped contract graph, not a string-presence assertion; no remote URLs are fetched. */
 class OpenApiReferenceIntegrityTest {
     private static final Path DOCS = Path.of("../../docs/api").toAbsolutePath().normalize();
+    private final Map<Path, Map<?, ?>> parsed = new HashMap<>();
 
     @Test void rootAndAllReachableDomainContractsHaveUniqueKeysAndResolvableReferences() throws Exception {
         Queue<Path> pending = new ArrayDeque<>();
@@ -30,10 +32,14 @@ class OpenApiReferenceIntegrityTest {
     }
 
     private Map<?,?> read(Path file) throws Exception {
+        Map<?, ?> document = parsed.get(file);
+        if (document != null) return document;
         assertThat(file.startsWith(DOCS)).as("Contract reference must stay inside docs/api: %s",file).isTrue();
         var options = new LoaderOptions();
         options.setAllowDuplicateKeys(false);
-        return new Yaml(new SafeConstructor(options)).load(Files.readString(file));
+        document = new Yaml(new SafeConstructor(options)).load(Files.readString(file));
+        parsed.put(file, document);
+        return document;
     }
 
     private void check(Object node,Path file,Queue<Path> pending) throws Exception {

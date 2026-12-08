@@ -10,6 +10,8 @@ import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.Lin
 import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.LineRecord;
 import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.Order;
 import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.Scan;
+import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.SelfCow;
+import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.SelfIntakeRequest;
 import com.smartcattle.core_service.domain.operations.shared.SkinSet;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -57,6 +59,12 @@ public class IntakeOrderRepository {
                 String.class, farm, barn).stream().findFirst();
     }
 
+    /** The barn's name when it is an active isolation barn of this farm. */
+    public Optional<String> isolationBarn(UUID farm, UUID barn) {
+        return jdbc.queryForList("SELECT name FROM barns WHERE farm_id=? AND id=? AND status='ACTIVE' AND purpose='ISOLATION'",
+                String.class, farm, barn).stream().findFirst();
+    }
+
     /**
      * 1 chuồng = 1 lô: cows come in only into a barn with no cow, no running lot and no other intake still to come
      * (one given and not yet accepted or called off).
@@ -65,13 +73,8 @@ public class IntakeOrderRepository {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT NOT EXISTS(SELECT 1 FROM cattle WHERE farm_id=? AND barn_id=? AND status='ACTIVE' AND deleted_at IS NULL)
                    AND NOT EXISTS(SELECT 1 FROM lot_barns WHERE farm_id=? AND barn_id=?)
-                   AND NOT EXISTS(SELECT 1 FROM intake_orders o
-                                  JOIN work_tasks w ON w.farm_id=o.farm_id AND w.id=o.work_task_id
-                                  JOIN work_task_specs s ON s.farm_id=o.farm_id AND s.work_task_id=o.work_task_id
-                                  WHERE o.farm_id=? AND w.status<>'CANCELLED' AND s.review_state<>'ACCEPTED'
-                                    AND (o.barn_id=? OR EXISTS(SELECT 1 FROM intake_order_lines l WHERE l.farm_id=o.farm_id
-                                         AND l.order_id=o.id AND l.barn_id=?)))
-                """, Boolean.class, farm, barn, farm, barn, farm, barn, barn));
+                   AND NOT EXISTS(SELECT 1 FROM pending_intake_barns WHERE farm_id=? AND barn_id=?)
+                """, Boolean.class, farm, barn, farm, barn, farm, barn));
     }
 
     public int free(UUID farm, UUID barn) {
@@ -119,6 +122,31 @@ public class IntakeOrderRepository {
                 INSERT INTO intake_order_lines(id,farm_id,order_id,position,ear_tag_code,tag_source,tag_open,barn_id)
                 VALUES (?,?,?,?,?,?,?,?)
                 """, UUID.randomUUID(), farm, order, position, code, source, "ON_COW".equals(source), barn);
+    }
+
+    /** Owner self-entered intake order: no work task, cows enter the herd immediately. */
+    public UUID insertSelf(UUID farm, SelfIntakeRequest r, UUID actor) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO intake_orders(id,farm_id,work_task_id,self_entered,breed,care_template_id,barn_id,age_months,source,price_per_head,sex,created_by)
+                VALUES (?,?,NULL,true,?,?,?,?,?,?,?,?)
+                """, id, farm, r.breed().strip(), r.careTemplateId(), r.barnId(), r.ageMonths(), blank(r.source()),
+                r.pricePerHead(), r.sex(), actor);
+        return id;
+    }
+
+    /** One admitted cow line of a self-entered intake order. */
+    public void insertSelfLine(UUID farm, UUID order, int position, String code, String tagSource, SelfCow c, Boolean healthy,
+            List<ReadingsTriage.Signal> signals, UUID barn, UUID actor, LocalDateTime at, UUID cattle) {
+        List<String> signs = Boolean.FALSE.equals(healthy) ? list(c.signs()).stream().distinct().toList() : List.of();
+        List<String> others = Boolean.FALSE.equals(healthy)
+                ? list(c.otherSigns()).stream().map(String::strip).distinct().toList() : List.of();
+        jdbc.update("""
+                INSERT INTO intake_order_lines(id,farm_id,order_id,position,ear_tag_code,tag_source,tag_open,
+                    weight_kg,temperature,healthy,signs,other_signs,signals,barn_id,recorded_at,recorded_by,cattle_id)
+                VALUES (?,?,?,?,?,?,false,?,?,?,?::jsonb,?::jsonb,?::jsonb,?,?,?,?)
+                """, UUID.randomUUID(), farm, order, position, code, tagSource, c.weightKg(), c.temperature(), healthy,
+                write(signs), write(others), writeSignals(signals), barn, at, actor, cattle);
     }
 
     /** A line's tag as it stands, for setting it. */

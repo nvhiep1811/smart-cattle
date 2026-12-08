@@ -204,22 +204,18 @@ Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; c
 
 - Quản lý nhân viên UC03: [OpenAPI](openapi-farm-workers-v1.yaml), [ghi chú tích hợp](uc03-farm-workers.md). Chủ trại tạo tài khoản mới và bật/tắt membership; không tự gắn tài khoản đã có.
 - Hồ sơ cá nhân UC24: [profile-update.md](profile-update.md); quản trị tài khoản UC25: [platform-accounts.md](platform-accounts.md), [OpenAPI](openapi-platform-accounts-v1.yaml). Checklist FE chưa kiểm thử được ghi riêng trong từng tài liệu.
-- Hủy gói cuối kỳ UC37 và trạng thái chuyển gói: [subscription-lifecycle.md](subscription-lifecycle.md), [OpenAPI](openapi-subscription-lifecycle-v1.yaml).
 - Xuất thống kê nền tảng UC39 (Super Admin): [platform-regional-export.md](platform-regional-export.md), [OpenAPI](openapi-platform-regional-export.yaml); doanh thu trong báo cáo là doanh thu gói dịch vụ.
 - Nền tảng, xác thực, farm, cattle, diagnosis và mục lục đầy đủ các route Core: [openapi-core-v1.yaml](openapi-core-v1.yaml); metadata/audit cấp nền tảng: [OpenAPI Platform Administration](openapi-platform-admin-v1.yaml), [ghi chú UC41](uc41-platform-audit-completion.md); chi tiết lifecycle/fixture: [Phase 1C FE handoff](phase1c-frontend-handoff.md).
 - Cho ăn, chăm sóc, công việc: [openapi-operations-v1.json](openapi-operations-v1.json); sức khỏe/tiêm phòng: [openapi-health-v1.json](openapi-health-v1.json); FCR: [openapi-fcr-v1.json](openapi-fcr-v1.json).
 - Kế hoạch bán, giao dịch bán, kết thúc nuôi: [openapi-sale-plans-v1.yaml](openapi-sale-plans-v1.yaml), [openapi-sale-transactions-v1.yaml](openapi-sale-transactions-v1.yaml), [openapi-cattle-exits-v1.yaml](openapi-cattle-exits-v1.yaml); cả ba contract đều được tham chiếu trong OpenAPI tổng hợp.
 - Tài chính và báo cáo: [chi phí](openapi-finance-v1.json), [tổng hợp](openapi-financial-summary-v1.yaml), [theo cá thể/đợt](openapi-scoped-financial-v1.yaml), [chi tiết](openapi-financial-details-v1.json), [tăng trưởng](openapi-growth-report-v1.yaml), [xuất báo cáo](openapi-report-export-v1.yaml).
 - Thông báo và trao đổi: [inbox](openapi-notification-inbox-v1.json), [preferences](openapi-notification-preferences-v1.json), [farm chat](openapi-farm-chat-v1.yaml); hỗ trợ người dùng và quy trình quản trị hỗ trợ: [OpenAPI Support](openapi-support-v1.yaml). Các ghi chú nghiệp vụ theo lát cắt `phase2c*.md` vẫn nêu các giới hạn và quy tắc chi tiết.
-- Gói dịch vụ/thanh toán: [catalog](openapi-service-plan-catalog-v1.yaml), [quản trị gói](openapi-service-plan-admin-v1.yaml), [đăng ký/đơn hàng](openapi-subscription-read-v1.yaml), [checkout](openapi-subscription-orders-v1.yaml), [PayOS webhook](openapi-payos-v1.yaml). Webhook là luồng server-to-server, không gọi từ FE. [Payment boundary](payment-boundary-handoff.md) giữ nguyên contract; hiện chỉ payOS/VND, chưa hỗ trợ đổi merchant khi còn đơn chờ hoặc failover tự động.
+- Gói dịch vụ/thanh toán: [catalog](openapi-service-plan-catalog-v1.yaml), [quản trị gói](openapi-service-plan-admin-v1.yaml), [đơn hàng và checkout](openapi-subscription-orders-v1.yaml), [PayOS webhook](openapi-payos-v1.yaml). Webhook là luồng server-to-server, không gọi từ FE. [Payment boundary](payment-boundary-handoff.md) giữ nguyên contract; hiện chỉ payOS/VND, chưa hỗ trợ đổi merchant khi còn đơn chờ hoặc failover tự động.
 - Mobile offline: [device registry](openapi-sync-devices-v1.yaml), [push](openapi-sync-push-v1.yaml), [changes](openapi-sync-changes-v1.yaml), [bootstrap](openapi-sync-bootstrap-v1.yaml), [ack](openapi-sync-ack-v1.yaml), [quy tắc UC13](phase2d-offline-sync-contract.md). Backend contract không đồng nghĩa mobile queue đã tích hợp/kiểm chứng.
 
 - AI Agent: [OpenAPI Agent](openapi-agent-v1.yaml), [phạm vi backend](phase3a-agent-contract.md), [tám action và checklist FE](uc11-agent-completion.md), [tư vấn dựa trên dữ liệu và danh mục](uc11-grounded-advice-handoff.md). Action routes tắt mặc định; đọc handoff để phân biệt checkpoint backend với nghiệm thu FE/mobile/provider.
 
-Nhánh đang phát triển về nâng gói có [contract báo giá/xác nhận bằng tín dụng](openapi-subscription-upgrades-v1.yaml),
-[contract xử lý khoản đã thu nhưng chưa áp dụng](openapi-paid-upgrade-resolution-v1.yaml)
-và [bàn giao nâng gói](subscription-upgrades-handoff.md). Mặc định tắt;
-chưa dùng làm căn cứ bật nâng gói có tiền mặt hoặc nghiệm thu toàn bộ luồng thương mại.
+Quyền gói, báo giá và thay đổi gói hiện theo tài khoản chủ. Xem phần account/subscription trong OpenAPI Core và hợp đồng đơn hàng ở trên.
 
 ## Gate bàn giao và giới hạn đã biết
 

@@ -35,12 +35,13 @@ public final class BarnOverviewDtos {
      */
     public record BarnSummary(UUID id, String name, BarnStatus status, int capacity, long occupancy, String description,
             List<AttentionCattle> attention, long caseCount, long severeCaseCount, BigDecimal averageWeightKg,
-            LocalDateTime lastWeighedAt, long careDueToday, BarnLayout layout, List<Integer> occupiedSlots) {
+            LocalDateTime lastWeighedAt, long careDueToday, BarnLayout layout, List<Integer> occupiedSlots,
+            UUID lotId, boolean intakePending) {
         public BarnSummary(UUID id, String name, BarnStatus status, int capacity, long occupancy, String description,
                 List<AttentionCattle> attention, long caseCount, long severeCaseCount, BigDecimal averageWeightKg,
                 LocalDateTime lastWeighedAt, long careDueToday, BarnLayout layout) {
             this(id, name, status, capacity, occupancy, description, attention, caseCount, severeCaseCount, averageWeightKg,
-                    lastWeighedAt, careDueToday, layout, List.of());
+                    lastWeighedAt, careDueToday, layout, List.of(), null, false);
         }
     }
 

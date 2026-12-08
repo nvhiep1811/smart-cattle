@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.integration.operations.careplan;
 
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import static com.smartcattle.core_service.testsupport.catalog.LotFixtures.existingLot;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -17,47 +19,30 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /** Care templates: a day calendar of fixed tasks and phases, applied to a lot as a snapshot from a start day. */
-@SpringBootTest(properties = {"spring.flyway.default-schema=phase1d_feed_verify",
-        "spring.jpa.properties.hibernate.default_schema=phase1d_feed_verify", "spring.datasource.hikari.schema=phase1d_feed_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
 class CareTemplateIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     @Autowired OperationsClock clock;
     record Actor(String token, UUID farm, UUID user) { }
-    final List<Actor> owners = new ArrayList<>();
 
-    @AfterEach
-    void cleanup() {
-        assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("phase1d_feed_verify");
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : owners) {
-                for (String t : List.of("production_batch_care_plans", "care_templates", "operations_audit_logs", "feed_types", "cattle_command_receipts",
-                        "production_batches", "farm_subscriptions", "farm_memberships")) {
-                    if (Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null", Boolean.class, "phase1d_feed_verify." + t)))
-                        jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-                }
-                jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
-                jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
-                jdbc.update("delete from farms where id=?", a.farm());
-            }
-            for (Actor a : owners) jdbc.update("delete from users where id=?", a.user());
-        });
-    }
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
 
     @Test
     void aTemplateIsSavedReadAndAppliedToALotAsASnapshot() throws Exception {
@@ -70,7 +55,7 @@ class CareTemplateIntegrationTest {
         assertThat(created.path("tasks").get(0).path("time").asText()).startsWith("06:00");
         assertThat(created.path("lotCount").asLong()).isZero();
 
-        String lot = call(write(post("/production-batches"), a), Map.of("name", "Lô T9", "startDate", "2026-09-01"), 201).path("id").asText();
+        String lot = existingLot(jdbc, a.farm(), "Lô T9", "2026-09-01").toString();
         JsonNode plan = call(write(put("/production-batches/" + lot + "/care-plan"), a),
                 Map.of("templateId", id, "startDate", "2026-09-01"), 200);
         assertThat(plan.path("templateName").asText()).isEqualTo("Vỗ béo 40 ngày");
@@ -151,7 +136,7 @@ class CareTemplateIntegrationTest {
     void aLotsOwnCopyCanChangeItsDaysAndPhasesWithoutTouchingTheTemplate() throws Exception {
         Actor a = owner();
         String id = call(write(post("/care-templates"), a), template("Vỗ béo 40 ngày", 40), 201).path("id").asText();
-        String lot = call(write(post("/production-batches"), a), Map.of("name", "Lô T10", "startDate", "2026-10-03"), 201).path("id").asText();
+        String lot = existingLot(jdbc, a.farm(), "Lô T10", "2026-10-03").toString();
         call(write(put("/production-batches/" + lot + "/care-plan"), a), Map.of("templateId", id, "startDate", "2026-10-03"), 200);
 
         var longer = new HashMap<String, Object>(phase("Nhập", 1, 10));
@@ -187,7 +172,7 @@ class CareTemplateIntegrationTest {
         assertThat(created.at("/tasks/0/everyDays").asInt()).isEqualTo(7);
         assertThat(created.at("/tasks/0/toDay").asInt()).isEqualTo(37);
 
-        String lot = call(write(post("/production-batches"), a), Map.of("name", "Lô tắm", "startDate", "2026-09-01"), 201).path("id").asText();
+        String lot = existingLot(jdbc, a.farm(), "Lô tắm", "2026-09-01").toString();
         call(write(put("/production-batches/" + lot + "/care-plan"), a),
                 Map.of("templateId", created.path("id").asText(), "startDate", "2026-09-01"), 200);
         assertThat(read(a, "/care-plans/day?date=2026-09-09").path("items")).hasSize(1);
@@ -240,7 +225,7 @@ class CareTemplateIntegrationTest {
         String id = call(write(post("/care-templates"), a), t, 201).path("id").asText();
         // Today is day 5 of the lot.
         LocalDate start = clock.now().toLocalDate().minusDays(4);
-        String lot = call(write(post("/production-batches"), a), Map.of("name", "Lô sửa", "startDate", start.toString()), 201).path("id").asText();
+        String lot = existingLot(jdbc, a.farm(), "Lô sửa", start.toString()).toString();
         call(write(put("/production-batches/" + lot + "/care-plan"), a), Map.of("templateId", id, "startDate", start.toString()), 200);
         String edits = "/production-batches/" + lot + "/care-plan/edits";
 
@@ -282,7 +267,7 @@ class CareTemplateIntegrationTest {
         t.put("tasks", List.of(feed, clean));
         String original = call(write(post("/care-templates"), a), t, 201).path("id").asText();
         LocalDate start = clock.now().toLocalDate().minusDays(4);
-        String lot = call(write(post("/production-batches"), a), Map.of("name", "Lô tách", "startDate", start.toString()), 201).path("id").asText();
+        String lot = existingLot(jdbc, a.farm(), "Lô tách", start.toString()).toString();
         JsonNode plan = call(write(put("/production-batches/" + lot + "/care-plan"), a), Map.of("templateId", original, "startDate", start.toString()), 200);
         assertThat(plan.path("ownMethod").asBoolean()).isFalse();
         assertThat(plan.path("newMethodName").asText()).isEqualTo("Vỗ béo 40 ngày · Lô tách");
@@ -348,7 +333,7 @@ class CareTemplateIntegrationTest {
         assertThat(read(w, "/care-templates")).hasSize(1);
         Actor other = owner();
         call(as(get("/care-templates/" + id), other), null, 404);
-        String lot = call(write(post("/production-batches"), other), Map.of("name", "Lô X", "startDate", "2026-09-01"), 201).path("id").asText();
+        String lot = existingLot(jdbc, other.farm(), "Lô X", "2026-09-01").toString();
         call(write(put("/production-batches/" + lot + "/care-plan"), other), Map.of("templateId", id, "startDate", "2026-09-01"), 404);
     }
 
@@ -389,7 +374,7 @@ class CareTemplateIntegrationTest {
         var late = new HashMap<>(protocol);
         late.put("protocol", Map.of("disease", "Viêm da nổi cục", "assessDay", 20));
         call(write(post("/care-templates"), a), late, 400);
-        String lot = call(write(post("/production-batches"), a), Map.of("name", "Lô T9", "startDate", "2026-09-01"), 201).path("id").asText();
+        String lot = existingLot(jdbc, a.farm(), "Lô T9", "2026-09-01").toString();
         call(write(put("/production-batches/" + lot + "/care-plan"), a),
                 Map.of("templateId", created.path("id").asText(), "startDate", "2026-09-01"), 400);
     }
@@ -421,7 +406,6 @@ class CareTemplateIntegrationTest {
                 Map.of("username", n, "email", n + "@example.test", "password", "StrongPass!123", "farmName", n), 201);
         Actor a = new Actor(d.path("token").asText(), UUID.fromString(d.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(d.at("/user/id").asText()));
-        owners.add(a);
         return a;
     }
 

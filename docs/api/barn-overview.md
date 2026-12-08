@@ -26,6 +26,8 @@ The overview is a read model over `barns`, `cattle`, `cattle_intake_records`, `g
 | `barns[].careDueToday` | Today's PLANNED or IN_PROGRESS care schedules for the barn or for cattle in it. |
 | `barns[].layout` | The barn setup below; draw tie-stall and pen barns as `rowCount` rows of `slotsPerRow`. |
 | `barns[].occupiedSlots` | Slots active cattle stand in, ascending; empty for group housing. |
+| `barns[].lotId` | Active lot holding the barn, or null. |
+| `barns[].intakePending` | True when a pending intake reserves the barn. |
 | `barns[].attention[].slotNo` | The flagged animal's slot, `null` in group housing. |
 
 Barns come in creation order and include INACTIVE ones.
@@ -83,7 +85,8 @@ Tests: `BarnSlotIntegrationTest`, `HealthIndexRulesTest`. Screen: `/app/barns/{i
 
 ## Dev data
 
-`infrastructure/postgres/seed-dev-barns.sql` (after `seed-dev.sql`, database at V90+): 7 barns (one inactive; C, D and the isolation barn set up as pens or tie stalls, with cattle spread over their slots), 56 cattle with weekly weigh-ins over 8 weeks, a vaccination plan (on time in barn D, overdue in isolation), AI skin scans, health cases at every severity in the last 14 days, care schedules today, 3 cattle without a barn. Idempotent; times are relative to the current day.
+`infrastructure/postgres/seed-dev-barns.sql` runs after `seed-dev.sql` and `seed-dev-account.sql` on V263 or later.
+Đồng Xanh has 50 active cattle. The finishing lot has 23 in A and 2 in isolation. The young cattle lot fills B (24/24) before using C for one cow. D and F are vacant and active. G is inactive. The seed checks lot and barn membership, occupancy before overflow, and vacancies before committing. It can be run again. Health records, weigh-ins and care schedules use dates relative to the current day.
 
 ## Not in this handoff
 

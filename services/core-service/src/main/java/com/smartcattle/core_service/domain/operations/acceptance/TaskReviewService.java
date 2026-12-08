@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.operations.acceptance;
 
+import com.smartcattle.core_service.domain.cattle.api.CattleMovementCheck;
+import com.smartcattle.core_service.domain.cattle.api.CattleRelocation;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -48,7 +50,8 @@ public class TaskReviewService {
     private final CaseReturnService caseReturns;
     private final com.smartcattle.core_service.domain.operations.healthcase.CaseCullService caseCulls;
     private final TaskTargetRepository targets;
-    private final com.smartcattle.core_service.domain.cattle.api.CattleRelocation relocation;
+    private final CattleRelocation relocation;
+    private final CattleMovementCheck movementCheck;
     private final com.smartcattle.core_service.domain.operations.spi.AcceptedMoveEffects fieldRequests;
     private final com.smartcattle.core_service.domain.operations.intake.IntakeAcceptance intakes;
     private final ReadingReviewService readings;
@@ -240,9 +243,12 @@ public class TaskReviewService {
     private void settle(UUID farm, UUID task, Spec spec, java.time.LocalDateTime doneAt, UUID by, UUID owner) {
         if (spec.taskType().equals("feed")) feedChecks.settle(farm, task, spec, doneAt, by);
         // A move counts once accepted: a case's cow walked back, else the task's named cows, at the time the work was done.
-        if (spec.taskType().equals("move") && !caseReturns.accepted(farm, task, doneAt, by) && spec.toBarnId() != null)
-            for (var cow : targets.list(farm, task))
-                relocation.relocate(farm, cow.cattleId(), spec.toBarnId(), by, doneAt, "Theo việc được duyệt");
+        if (spec.taskType().equals("move") && !caseReturns.accepted(farm, task, doneAt, by) && spec.toBarnId() != null) {
+            var cows = targets.list(farm, task).stream().map(AcceptanceDtos.Target::cattleId).toList();
+            movementCheck.validateMoveGroup(farm, cows, spec.toBarnId());
+            for (UUID cow : cows)
+                relocation.relocate(farm, cow, spec.toBarnId(), by, doneAt, "Theo việc được duyệt");
+        }
         if (spec.taskType().equals("move")) fieldRequests.moveAccepted(farm, task, doneAt, owner);
         if (spec.taskType().equals("cull")) caseCulls.accepted(farm, task, doneAt, owner);
         if (spec.taskType().equals("intake")) intakes.accepted(farm, task, owner);

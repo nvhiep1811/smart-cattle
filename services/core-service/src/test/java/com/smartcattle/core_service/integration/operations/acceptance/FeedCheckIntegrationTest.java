@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.integration.operations.acceptance;
 
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import static com.smartcattle.core_service.testsupport.catalog.LotFixtures.existingLot;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -24,12 +26,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import javax.imageio.ImageIO;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,18 +38,17 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The server's checks of a handed-in feeding: bags (open bags + taken - poured), the lot's ration, reused photos and
  * the pace between the trough photos. All pass: an automatic feeding passes and its open bags stay in the barn. One
  * fails: the feeding is suspect, waits for the owner and the owner is told at once; the worker never sees the checks.
  */
-@SpringBootTest(properties = {"spring.flyway.default-schema=feed_check_verify",
-        "spring.jpa.properties.hibernate.default_schema=feed_check_verify", "spring.datasource.hikari.schema=feed_check_verify",
+@SpringBootTest(properties = {
         "app.attachments.enabled=true", "app.attachments.storage-max-bytes=4294967296",
         "app.attachments.farm-storage-max-bytes=1073741824", "operations.review.random-check-rate=0",
         // Meals here are at fixed plan times while the suite runs at any hour; TIMING has its own test.
@@ -59,7 +59,6 @@ class FeedCheckIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     @Autowired OperationsClock clock;
     @Autowired WorkerPointsService points;
     @Autowired AttachmentProcessingService processing;
@@ -67,7 +66,6 @@ class FeedCheckIntegrationTest {
     @Autowired AttachmentProcessingFixtures.FixtureScanner scanner;
     @Autowired AttachmentProcessingFixtures.FixtureValidation validation;
     record Actor(String token, UUID farm, UUID user, UUID member) { }
-    final List<Actor> actors = new ArrayList<>();
 
     @BeforeEach void reset() { storage.reset(); scanner.reset(); validation.unavailable = false; }
 
@@ -487,7 +485,11 @@ class FeedCheckIntegrationTest {
         var timing = waiting.path("checks").findParents("key").stream().filter(c -> c.path("key").asText().equals("TIMING")).findFirst();
         assertThat(timing).isPresent();
         assertThat(timing.get().path("result").asText()).isEqualTo("WARN");
-        assertThat(timing.get().path("detail").asText()).contains("Làm lúc").contains("bữa 06:00").contains("trễ 2 ngày");
+        long daysLate = jdbc.queryForObject("""
+                SELECT floor(extract(epoch FROM (done_at - (plan_date + time '06:00'))) / 86400)::bigint
+                FROM work_task_specs WHERE work_task_id=?
+                """, Long.class, UUID.fromString(task));
+        assertThat(timing.get().path("detail").asText()).contains("Làm lúc", "bữa 06:00", "trễ " + daysLate + " ngày");
     }
 
     @Test
@@ -529,8 +531,7 @@ class FeedCheckIntegrationTest {
         evening.put("time", "16:00");
         String template = call(write(post("/care-templates"), a), Map.of("name", "Vỗ béo", "lengthDays", 40,
                 "phases", List.of(Map.of("name", "Cả kỳ", "fromDay", 1, "toDay", 40)), "tasks", List.of(feeding, evening)), 201).path("id").asText();
-        UUID lot = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô T11", "startDate", start.toString()), 201)
-                .path("id").asText());
+        UUID lot = existingLot(jdbc, a.farm(), "Lô T11", start.toString());
         call(write(put("/production-batches/" + lot + "/care-plan"), a), Map.of("templateId", template, "startDate", start.toString()), 200);
         UUID barn = UUID.randomUUID();
         jdbc.update("insert into barns(id,farm_id,name,capacity,status) values (?,?,'Chuồng A',20,'ACTIVE')", barn, a.farm());
@@ -581,37 +582,13 @@ class FeedCheckIntegrationTest {
         return file;
     }
 
-    @AfterEach
-    void cleanup() {
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : actors) {
-                for (String t : List.of("work_task_evidence_file_links", "work_task_evidence_files", "attachment_bindings",
-                        "lot_feed_troughs", "lot_feed_appetite", "stock_receipt_orders", "inventory_movements", "medications"))
-                    if (exists(t)) jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-                long held = jdbc.queryForObject("SELECT coalesce(sum(reserved_bytes),0) FROM attachments WHERE farm_id=?", Long.class, a.farm());
-                jdbc.update("UPDATE attachment_capacity SET reserved_bytes=reserved_bytes-? WHERE scope='GLOBAL'", held);
-                for (String t : List.of("attachment_command_receipts", "attachment_upload_attempts", "attachments", "attachment_capacity"))
-                    jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-                jdbc.update("update production_batches set barn_id=null where farm_id=?", a.farm());
-                jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?", a.farm());
-                for (String t : List.of("work_task_review_events", "work_task_specs", "work_time_slots", "work_time_plan_history", "work_time_plans",
-                        "work_execution_rounds", "sync_change_logs", "sync_farm_counters", "notifications", "notification_deliveries", "notification_events", "operations_audit_logs",
-                        "worker_points", "medication_doses", "work_tasks", "production_batch_care_plans", "care_templates", "farm_worker_barns", "feed_completeness_confirmations",
-                        "batch_feed_revisions", "cattle_batch_memberships", "expense_records", "daily_feed_logs", "feeding_schedules", "cattle_command_receipts",
-                        "cattle_audit_logs", "growth_records", "cattle_movement_records", "cattle_intake_records", "health_records", "cattle",
-                        "barns", "production_batches", "feed_types", "farm_subscriptions"))
-                    if (exists(t)) jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-            }
-            for (Actor a : actors) jdbc.update("delete from notification_preferences where farm_membership_id=?", a.member());
-            for (Actor a : actors) jdbc.update("delete from farm_memberships where farm_id=?", a.farm());
-            for (Actor a : actors) jdbc.update("delete from farms where id=?", a.farm());
-            for (Actor a : actors) jdbc.update("delete from users where id=?", a.user());
-        });
-        storage.reset();
-    }
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
 
     boolean exists(String table) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null", Boolean.class, "feed_check_verify." + table));
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select to_regclass(current_schema() || '.' || ?) is not null", Boolean.class, table));
     }
 
     Actor owner() throws Exception {
@@ -620,7 +597,6 @@ class FeedCheckIntegrationTest {
                 Map.of("username", n, "email", n + "@example.test", "password", "StrongPass!123", "farmName", n), 201);
         Actor a = new Actor(d.path("token").asText(), UUID.fromString(d.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(d.at("/user/id").asText()), UUID.fromString(d.at("/user/memberships/0/id").asText()));
-        actors.add(a);
         return a;
     }
 

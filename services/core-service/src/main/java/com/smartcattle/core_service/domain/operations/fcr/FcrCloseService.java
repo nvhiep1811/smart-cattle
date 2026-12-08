@@ -9,6 +9,8 @@ import com.smartcattle.core_service.domain.operations.fcr.FcrCloseDtos.Close;
 import com.smartcattle.core_service.domain.operations.fcr.FcrCloseDtos.CloseRequest;
 import com.smartcattle.core_service.domain.operations.fcr.FcrCloseDtos.LateChange;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capability;
+import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -32,9 +34,12 @@ public class FcrCloseService {
     private final FcrService fcr;
     private final FcrRepository periods;
     private final FcrCloseRepository closes;
+    private final SubscriptionFeatureGuard subscriptions;
 
     @Transactional
     public Close close(UUID farm, UUID batch, String key, CloseRequest r) {
+        guard.authorize(farm, true);
+        subscriptions.requireCapability(farm, Capability.FCR_REPORT);
         String route = "/production-batches/" + batch + "/fcr-closes";
         UUID id = guard.execute(farm, true, "POST", route, key, r, UUID.class, () -> {
             periods.requireBatch(farm, batch);
@@ -43,7 +48,7 @@ public class FcrCloseService {
                             && !r.to().isAfter(clock.now()),
                     "A closed period is [from, to), in the past and at most 366 days");
             UUID actor = guard.authorize(farm, true);
-            FcrPolicy.Result result = fcr.evaluate(farm, batch, r.from(), r.to());
+            FcrPolicy.Result result = fcr.evaluatePeriod(farm, batch, r.from(), r.to());
             if (result.fcr() == null || !result.reasons().isEmpty())
                 throw new AppException(ErrorCode.CONFLICT, "The period's FCR cannot be computed yet: " + result.reasons());
             closes.supersede(farm, batch, r.from(), r.to());

@@ -26,7 +26,7 @@ public class BarnOverviewRepository {
     private static final String ACTIVE_CATTLE = "c.status='ACTIVE' AND c.deleted_at IS NULL";
 
     public record BarnRow(UUID id, String name, BarnStatus status, int capacity, String description, long occupancy,
-            BarnLayout layout) { }
+            BarnLayout layout, UUID lotId, boolean intakePending) { }
     public record AttentionRow(UUID barnId, AttentionCattle cattle) { }
     public record Cases(long total, long severe) { }
     public record Weight(BigDecimal average, LocalDateTime lastWeighedAt) { }
@@ -34,12 +34,17 @@ public class BarnOverviewRepository {
 
     public List<BarnRow> barns(UUID farm) {
         return jdbc.query("""
-                SELECT b.*,
+                SELECT b.*, p.id AS lot_id,
+                  EXISTS(SELECT 1 FROM pending_intake_barns i WHERE i.farm_id=b.farm_id AND i.barn_id=b.id) AS intake_pending,
                   (SELECT count(*) FROM cattle c WHERE c.farm_id=b.farm_id AND c.barn_id=b.id AND %s) occupancy
-                FROM barns b WHERE b.farm_id=? ORDER BY b.created_at,b.id
+                FROM barns b
+                LEFT JOIN lot_barns lb ON lb.farm_id=b.farm_id AND lb.barn_id=b.id
+                LEFT JOIN production_batches p ON p.farm_id=lb.farm_id AND p.id=lb.production_batch_id AND p.status='ACTIVE'
+                WHERE b.farm_id=? ORDER BY b.created_at,b.id
                 """.formatted(ACTIVE_CATTLE), (r, n) -> new BarnRow(r.getObject("id", UUID.class), r.getString("name"),
                 BarnStatus.valueOf(r.getString("status")), r.getInt("capacity"), r.getString("description"),
-                r.getLong("occupancy"), CatalogRepository.layout(r)), farm);
+                r.getLong("occupancy"), CatalogRepository.layout(r), r.getObject("lot_id", UUID.class),
+                r.getBoolean("intake_pending")), farm);
     }
 
     /**

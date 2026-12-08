@@ -10,6 +10,8 @@ import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.Lin
 import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.Order;
 import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.Place;
 import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.Scan;
+import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.SelfIntakeRequest;
+import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.SelfIntakeResult;
 import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.TagChoice;
 import com.smartcattle.core_service.domain.operations.intake.IntakeOrderDtos.TriageRequest;
 import com.smartcattle.core_service.domain.operations.shared.SkinSet;
@@ -27,12 +29,19 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class IntakeOrderController {
     private final IntakeOrderService intakes;
+    private final SelfIntakeService selfIntakes;
     private final IntakeLineService lines;
 
     @PostMapping("/intake-orders") @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<Order> create(@RequestHeader(value = "X-Farm-Id", required = false) UUID farm,
             @RequestHeader(value = "Idempotency-Key", required = false) String key, @Valid @RequestBody CreateRequest r) {
         return ApiResponse.success("SUCCESS", "Intake given", intakes.create(farm, key, r));
+    }
+
+    @PostMapping("/intake-orders/self") @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<SelfIntakeResult> selfEnter(@RequestHeader(value = "X-Farm-Id", required = false) UUID farm,
+            @RequestHeader(value = "Idempotency-Key", required = false) String key, @Valid @RequestBody SelfIntakeRequest r) {
+        return ApiResponse.success("SUCCESS", "Cows entered", selfIntakes.enter(farm, key, r));
     }
 
     @GetMapping("/work-tasks/{id}/intake")

@@ -24,6 +24,13 @@ public final class LotEconomicsDtos {
             BigDecimal salePricePerKg, BigDecimal saleAmount, LocalDate exitedOn, String exitType, BigDecimal directCost,
             BigDecimal sharedCost, int healthCases, LocalDate bornOn) {}
 
+    public record HerdCow(UUID cattleId, String code, String status, LocalDate joinedOn, LocalDate leftOn,
+            LocalDate intakeDate, BigDecimal intakeWeightKg, BigDecimal lastWeightKg, LocalDate lastWeighedOn,
+            BigDecimal adgKgPerDay, int weighIns, LocalDate soldOn, BigDecimal saleWeightKg, LocalDate exitedOn,
+            String exitType, int healthCases, LocalDate bornOn) {}
+
+    public record LotHerd(List<HerdCow> cows) {}
+
     /** What a lot's cows sold at: the latest sale day, heads, mean weight and price per kg (amount ÷ kg). */
     public record PricePoint(UUID lotId, String lotName, LocalDate soldOn, int heads, BigDecimal avgWeightKg,
             BigDecimal avgPricePerKg) {}

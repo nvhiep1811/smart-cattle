@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.operations.acceptance;
 
+import com.smartcattle.core_service.domain.cattle.api.CattleMovementCheck;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -39,6 +40,7 @@ public class AcceptanceService {
     private final AcceptanceRepository repo;
     private final FeedChecks feedChecks;
     private final TaskTargetRepository targets;
+    private final CattleMovementCheck movementCheck;
 
     @Transactional(readOnly = true)
     public Catalog catalog(UUID farm, String language) {
@@ -78,8 +80,9 @@ public class AcceptanceService {
         // Only a move names where the cows go; the barn must be the farm's and in use.
         if (r.toBarnId() != null && !type.key().equals("move"))
             throw new AppException(ErrorCode.INVALID_INPUT, "Only a move names a target barn");
-        if (r.toBarnId() != null && !repo.barnInUse(farm, r.toBarnId()))
-            throw new AppException(ErrorCode.INVALID_INPUT, "Unknown or unused barn");
+        if (r.toBarnId() != null)
+            movementCheck.validateMoveGroup(farm, targets.list(farm, task).stream()
+                    .map(AcceptanceDtos.Target::cattleId).toList(), r.toBarnId());
         // Tiêm phòng / Tẩy giun given on their own name the drug, so the cows' withdrawal is known when they are sold.
         if (r.medicationId() != null && !MedicationDoseRepository.DOSED.contains(type.key()))
             throw new AppException(ErrorCode.INVALID_INPUT, "Only Tiêm phòng and Tẩy giun name a drug");
@@ -106,6 +109,7 @@ public class AcceptanceService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void attachMove(UUID farm, UUID task, UUID toBarn, List<UUID> cattle) {
         Type type = typeOf("move");
+        movementCheck.validateMoveGroup(farm, cattle, toBarn);
         repo.put(farm, task, type.key(), type.reviewLevel(), type.evidence(), toBarn);
         targets.replace(farm, task, cattle);
     }

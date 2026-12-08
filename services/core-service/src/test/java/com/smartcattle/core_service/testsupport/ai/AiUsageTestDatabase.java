@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.testsupport.ai;
 
 import com.smartcattle.core_service.testsupport.database.DedicatedTestDatabase;
+import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.AuthenticationOriginRepository;
@@ -10,7 +11,8 @@ import com.smartcattle.core_service.domain.farm.repository.MembershipSessionRepo
 import com.smartcattle.core_service.domain.farm.service.MembershipSessionAccessService;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
-import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
+import com.smartcattle.core_service.domain.subscription.entitlement.FarmOwnerLookup;
+import com.smartcattle.core_service.domain.subscription.entitlement.OwnerPlanTermRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
@@ -23,6 +25,7 @@ import com.smartcattle.core_service.domain.subscription.usage.AiUsageProperties;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageRepository;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -96,7 +99,7 @@ public abstract class AiUsageTestDatabase {
     protected AiUsageService service(EnforcementMode mode) {
         var codec = new EntitlementPolicyCodec();
         return new AiUsageService(new AiUsageRepository(jdbc, codec),
-                new AiQuotaResolver(new EntitlementResolver(jdbc, codec, new OwnerFreeAllocationRepository(jdbc))), new SubscriptionPolicyProperties(mode),
+                new AiQuotaResolver(new EntitlementResolver(jdbc, new FarmOwnerLookup(jdbc), new OwnerPlanTermRepository(jdbc, codec))), new SubscriptionPolicyProperties(mode),
                 new AiUsageProperties(Duration.ofMinutes(15), Duration.ofMinutes(1), 100, 10), clock,
                 metrics, new DataSourceTransactionManager(jdbc.getDataSource()), membershipSessions());
     }
@@ -134,8 +137,20 @@ public abstract class AiUsageTestDatabase {
         String policy = "{\"schemaVersion\":2,\"capabilities\":[\"AI_AGENT\",\"AI_VISION\"],"
                 + "\"limits\":{\"activeCattle\":100,\"workerSeats\":5,\"aiAgentMonthly\":" + agent
                 + ",\"aiVisionMonthly\":" + vision + "}}";
-        jdbc.update("UPDATE service_plans SET entitlement_policy=?::jsonb,entitlement_policy_revision=entitlement_policy_revision+1 WHERE is_default", policy);
+        EntitlementTestFixtures.setFreeAccountPolicy(jdbc, owner, policy);
         return policy;
+    }
+
+    protected void startPaidTerm(Instant start, Instant end, long agent) {
+        jdbc.update("UPDATE owner_plan_terms SET converted_at = ? WHERE owner_user_id = ?",
+                Timestamp.from(start), owner);
+        jdbc.update("""
+                INSERT INTO owner_plan_terms(id,owner_user_id,service_plan_id,herd_size,price_vnd,
+                    effective_at,expires_at,policy_snapshot,policy_revision)
+                SELECT gen_random_uuid(),owner_user_id,service_plan_id,herd_size,1240000,
+                    ?,?,jsonb_set(policy_snapshot,'{limits,aiAgentMonthly}',to_jsonb(?::bigint)),policy_revision
+                FROM owner_plan_terms WHERE owner_user_id=? AND price_vnd=0
+                """, Timestamp.from(start), Timestamp.from(end), agent, owner);
     }
 
     protected AiRequest request(UUID actor, String key) {

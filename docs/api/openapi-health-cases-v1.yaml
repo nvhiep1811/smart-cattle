@@ -270,8 +270,9 @@ paths:
       summary: Hand out walking a recovered cow back from isolation (owner)
       description: >-
         Only for a CLOSED case that ended RECOVERED or NOT_SICK (or was closed before the book, no outcome) whose cow
-        stands in an isolation barn. The cow goes back
-        to its lot's barn (homeBarnId) when it has one, else to any barn not for isolation. A "move" work task (ear tag as
+        stands in isolation. The cow can return to a barn of its lot or a vacant, unreserved ordinary barn.
+        A barn held by another lot or occupied without a lot returns 409 with code `BARN_HELD_BY_OTHER_LOT`.
+        A "move" work task (ear tag as
         evidence) goes to the person; the cow is moved only when the owner accepts the handed-in task (at the time it was
         handed in), and not if its case reopened meanwhile. The case's log gets RETURN, then RETURNED.
       parameters:
@@ -297,9 +298,13 @@ paths:
                   - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
                   - type: object
                     properties: {data: {$ref: '#/components/schemas/CaseDetail'}}
-        '400': {description: 'An isolation barn, or not the lot''s barn'}
+        '400': {description: Unknown or isolation barn}
         '403': {description: Not the farm's owner}
-        '409': {description: 'The case is open or ended otherwise, the cow is not in isolation, the barn is not in use, or it is handed out already'}
+        '409':
+          description: The case cannot be handed out or the destination is not available.
+          content:
+            application/json:
+              schema: {$ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'}
   /health-cases/{id}/cull:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -383,7 +388,7 @@ components:
         cattleId: {type: string, format: uuid}
         cattleCode: {type: string}
         barnName: {type: [string, 'null']}
-        isolated: {type: boolean, description: The cow is in an isolation barn (it keeps its lot)}
+        isolated: {type: boolean, description: The cow is in a dedicated or borrowed isolation barn and keeps its lot}
         lotName: {type: [string, 'null']}
         status: {$ref: '#/components/schemas/CaseStatus'}
         outcome: {type: [string, 'null'], enum: [RECOVERED, NOT_SICK, DIED, CULLED, null]}

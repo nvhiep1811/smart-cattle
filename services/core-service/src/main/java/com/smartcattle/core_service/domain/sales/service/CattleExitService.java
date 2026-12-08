@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.sales.service;
 
 import com.smartcattle.core_service.domain.sales.repository.CattleExitRepository;
 import com.smartcattle.core_service.domain.catalog.api.LotCompletion;
+import com.smartcattle.core_service.domain.catalog.api.LotBarnMovements;
 import com.smartcattle.core_service.domain.sales.policy.SaleChronologyPolicy;
 
 import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
@@ -28,6 +29,7 @@ public class CattleExitService implements com.smartcattle.core_service.domain.op
     private final CattleExitRepository repo;
     private final Validator validator;
     private final LotCompletion lots;
+    private final LotBarnMovements lotBarns;
     private final com.smartcattle.core_service.domain.operations.careplan.LotWorkAfterExit lotWork;
 
     @Transactional
@@ -42,8 +44,10 @@ public class CattleExitService implements com.smartcattle.core_service.domain.op
             repo.insert(farm,actor,id,request);
             UUID lot=chronology.closeAt(farm,request.cattleId(),request.exitedAt());
             repo.markExited(farm,request.cattleId(),actor,id);
+            var exited = cattleRepository.get(farm, request.cattleId());
+            lotBarns.releaseAfterDeparture(farm, exited.productionBatchId(), exited.barnId(), actor);
             if(lot!=null)lotWork.cowsLeft(farm,lot,lots.completeIfEmpty(farm,lot,actor));
-            changes.cattle(actor,cattleRepository.get(farm,request.cattleId()));
+            changes.cattle(actor, exited);
             return repo.get(farm,id);
         });
     }
@@ -58,8 +62,10 @@ public class CattleExitService implements com.smartcattle.core_service.domain.op
         repo.insert(farm,confirmedBy,id,request);
         UUID lot=chronology.closeAt(farm,cattle,at);
         repo.markExited(farm,cattle,confirmedBy,id);
+        var exited = cattleRepository.get(farm, cattle);
+        lotBarns.releaseAfterDeparture(farm, exited.productionBatchId(), exited.barnId(), confirmedBy);
         if(lot!=null)lotWork.cowsLeft(farm,lot,lots.completeIfEmpty(farm,lot,confirmedBy));
-        changes.cattle(confirmedBy,cattleRepository.get(farm,cattle));
+        changes.cattle(confirmedBy, exited);
     }
 
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)

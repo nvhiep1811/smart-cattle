@@ -1,5 +1,8 @@
 package com.smartcattle.core_service.integration.sync;
 
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
@@ -9,15 +12,13 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -29,9 +30,10 @@ class SyncPushIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     record Actor(String token, UUID farm, UUID user, UUID device, UUID cattle, UUID barn, UUID feed) { }
-    private final List<Actor> actors = new ArrayList<>();
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
 
     private JsonNode call(String token, UUID farm, String route, Object body, int expected) throws Exception {
         var request = post(route).header("Idempotency-Key", UUID.randomUUID()).with(r -> {
@@ -51,7 +53,6 @@ class SyncPushIntegrationTest {
         String token = created.path("token").asText();
         UUID farm = UUID.fromString(created.at("/user/memberships/0/farmId").asText());
         UUID user = UUID.fromString(created.at("/user/id").asText());
-        actors.add(new Actor(token, farm, user, null, null, null, null));
         UUID device = id(call(token, farm, "/sync/devices", Map.of("installationId", UUID.randomUUID(), "platform", "ANDROID", "appVersion", "1.0"), 200));
         UUID barn = id(call(token, farm, "/barns", Map.of("name", "Barn", "capacity", 20), 201));
         var cattleBody = new HashMap<String,Object>(Map.of("code", "COW", "breed", "Brahman", "sex", "MALE", "source", "Purchased",
@@ -61,23 +62,6 @@ class SyncPushIntegrationTest {
         UUID cattle = id(call(token, farm, "/cattle", cattleBody, 201));
         UUID feed = id(call(token, farm, "/feed-types", Map.of("name", "Hay", "unit", "kg", "kgPerUnit", 1, "referencePrice", 10), 201));
         return new Actor(token, farm, user, device, cattle, barn, feed);
-    }
-    @AfterEach void cleanup() {
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-        jdbc.execute("SET CONSTRAINTS ALL DEFERRED");
-        for (var a : actors) {
-            if (Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass('sync_push_receipts') is not null", Boolean.class)))
-                jdbc.update("delete from sync_push_receipts where farm_id=?", a.farm());
-            jdbc.update("delete from sync_devices where user_id=?", a.user());
-            for (String table : List.of("notifications", "expense_records", "cattle_batch_memberships", "vaccination_records", "operations_audit_logs", "care_records", "daily_feed_logs", "feed_types",
-                    "cattle_command_receipts", "cattle_audit_logs", "growth_records", "cattle_intake_records", "cattle", "barns", "farm_subscriptions", "farm_memberships"))
-                jdbc.update("delete from " + table + " where farm_id=?", a.farm());
-            jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
-            jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
-            jdbc.update("delete from farms where id=?", a.farm());
-            jdbc.update("delete from users where id=?", a.user());
-        }
-        });
     }
     private Map<String,Object> growth(UUID op, UUID cattle, int weight) {
         return Map.of("operationId", op, "type", "GROWTH_RECORD_CREATE", "entityId", cattle,
@@ -147,12 +131,16 @@ class SyncPushIntegrationTest {
 
     @Test void workerCanPushButDisabledMembershipCannotReplay() throws Exception {
         var a = fixture();
-        // Use the existing token to prove authorization reads current membership, not stale token roles.
-        jdbc.update("update farm_memberships set farm_role='FIELD_WORKER' where farm_id=? and user_id=?", a.farm(), a.user());
+        var workerAccount = fixture();
+        jdbc.update("insert into farm_memberships(id,farm_id,user_id,farm_role,status) values (?,?,?,'FIELD_WORKER','ACTIVE')",
+                UUID.randomUUID(), a.farm(), workerAccount.user());
+        UUID device = id(call(workerAccount.token(), a.farm(), "/sync/devices",
+                Map.of("installationId", UUID.randomUUID(), "platform", "ANDROID", "appVersion", "1.0"), 200));
+        var worker = new Actor(workerAccount.token(), a.farm(), workerAccount.user(), device, a.cattle(), a.barn(), a.feed());
         var operation = growth(UUID.randomUUID(), a.cattle(), 240);
-        assertThat(push(a, List.of(operation)).get(0).path("status").asText()).isEqualTo("APPLIED");
-        jdbc.update("update farm_memberships set status='DISABLED' where farm_id=? and user_id=?", a.farm(), a.user());
-        call(a.token(), a.farm(), "/sync/push", Map.of("deviceId", a.device(), "operations", List.of(operation)), 403);
+        assertThat(push(worker, List.of(operation)).get(0).path("status").asText()).isEqualTo("APPLIED");
+        jdbc.update("update farm_memberships set status='DISABLED' where farm_id=? and user_id=?", a.farm(), worker.user());
+        call(worker.token(), a.farm(), "/sync/push", Map.of("deviceId", worker.device(), "operations", List.of(operation)), 403);
         assertThat(jdbc.queryForObject("select count(*) from sync_push_receipts where farm_id=?", Integer.class, a.farm())).isEqualTo(1);
     }
 

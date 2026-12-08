@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.smartcattle.core_service.testsupport.catalog.LotFixtures.existingLot;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -166,7 +167,9 @@ class FieldRequestIntegrationTest {
         var owner = owner();
         var worker = worker(owner);
         var other = worker(owner);
-        UUID a = barn(owner, "A"), b = barn(owner, "B"), cow = cow(owner, a);
+        UUID a = barn(owner, "A"), b = barn(owner, "B");
+        UUID lot = existingLot(jdbc, owner.farm(), "Source lot", java.time.LocalDate.of(2026, 1, 1), null, a);
+        UUID cow = cow(owner, a);
 
         JsonNode created = send(worker, post("/field-requests"), move("CATTLE_MOVE", cow, b), 201);
         UUID id = UUID.fromString(created.path("id").asText());
@@ -187,6 +190,11 @@ class FieldRequestIntegrationTest {
         Map<String, Object> assign = Map.of("expectedVersion", 0, "assignedMembershipId", worker.member(), "scheduledAt", start, "busyUntil", end, "note", "Để gần máng");
         send(worker, post("/field-requests/" + id + "/assign"), assign, 403);
         send(owner, post("/field-requests/" + id + "/assign"), Map.of("expectedVersion", 7, "assignedMembershipId", worker.member(), "scheduledAt", start, "busyUntil", end), 409);
+        UUID otherLot = existingLot(jdbc, owner.farm(), "Another lot", java.time.LocalDate.of(2026, 1, 1), null, b);
+        send(owner, post("/field-requests/" + id + "/assign"), assign, 409);
+        assertThat(send(owner, get("/field-requests/" + id), Map.of(), 200).path("status").asText()).isEqualTo("PENDING");
+        send(owner, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/production-batches/" + otherLot),
+                Map.of("status", "COMPLETED"), 200);
         JsonNode assigned = send(owner, post("/field-requests/" + id + "/assign"), assign, 200);
         assertThat(assigned.path("status").asText()).isEqualTo("ASSIGNED");
         UUID task = UUID.fromString(assigned.path("workTaskId").asText());
@@ -214,6 +222,10 @@ class FieldRequestIntegrationTest {
         LocalDateTime at = LocalDateTime.parse(handedIn);
         assertThat(LocalDateTime.parse(recorded.path("recordedMovedAt").asText())).isEqualTo(at);
         assertThat(jdbc.queryForObject("select barn_id from cattle where id=?", UUID.class, cow)).isEqualTo(b);
+        assertThat(jdbc.queryForObject("select production_batch_id from cattle where farm_id=? and id=?",
+                UUID.class, owner.farm(), cow)).isEqualTo(lot);
+        assertThat(jdbc.queryForObject("select production_batch_id from lot_barns where farm_id=? and barn_id=?",
+                UUID.class, owner.farm(), b)).isEqualTo(lot);
         assertThat(jdbc.queryForObject("select moved_at from cattle_movement_records where cattle_id=?", java.sql.Timestamp.class, cow).toLocalDateTime())
                 .isEqualTo(at);
         assertThat(notices(worker.user())).isEqualTo(2);
