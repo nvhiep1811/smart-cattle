@@ -1,6 +1,6 @@
-# Nhập bò: chủ trại tự nhập, thiếu chỗ, nhiều chuyến xe
+# Nhập bò: chủ trại tự nhập, thiếu chỗ
 
-Ngày: 2026-12-06 · Trạng thái: **bản thiết kế, chờ chủ dự án duyệt** · Phạm vi: `apps/web-admin` (trang Chuồng, khung Nhập bò, Duyệt việc, lô), `services/core-service` (intake, catalog/barns, lot documents, health readings), `apps/mobile-field` (chỉ đợt 1c: nhận theo chuyến) · Dự án 2 (gói tính theo phần tử) có tài liệu riêng, không thuộc bản này.
+Ngày: 2026-12-06 · Trạng thái: **bản thiết kế, chủ dự án đã trả lời mục 9 (2026-12-08)** · Phạm vi: `apps/web-admin` (trang Chuồng, khung Nhập bò, Duyệt việc, lô), `services/core-service` (intake, catalog/barns, lot documents, health readings), `apps/mobile-field` (không đổi: luật khoá Khoẻ khi sốt đã có) · Dự án 2 (gói tính theo phần tử) có tài liệu riêng, không thuộc bản này.
 
 ## 1. Vì sao
 
@@ -8,7 +8,7 @@ Hôm nay mọi lần nhập bò đều là **một việc giao cho nhân viên**
 
 1. **Chủ trại không tự nhập được.** Trại nhỏ, hoặc lúc chủ trại cầm sẵn giấy mua bò của bên bán, vẫn phải giao cho ai đó. Cách lách là tự tạo một tài khoản nhân viên cho mình rồi giao cho chính mình, nhưng như vậy chủ bị tính điểm, chiếm một suất nhân viên và phải tự duyệt việc của mình.
 2. **Thiếu chỗ phải thoát ra ngoài.** Phiếu đã chặn nhập quá sức chứa và có "Thêm chuồng" cho phần còn lại, nhưng chỉ chọn được chuồng **đang trống**. Muốn chuồng mới thì phải đóng phiếu, sang trang Chuồng tạo, rồi làm lại.
-3. **Một lần mua chở nhiều chuyến xe.** Một xe thường chở 10–20 con. Hôm nay nhân viên phải ghi **đủ mọi con** mới nộp được, nên bò chuyến đầu không vào đàn, không có khẩu phần cho tới khi chuyến cuối về.
+3. ~~**Một lần mua chở nhiều chuyến xe.**~~ Chủ dự án bỏ (2026-12-08): **một lần nhập = một chuyến**, ghi đủ rồi nộp một lần như hôm nay.
 
 ## 2. Mục tiêu, không mục tiêu, phản mục tiêu
 
@@ -16,15 +16,16 @@ Mục tiêu:
 - Chủ trại **tự nhập** trên web: nhìn giấy mua của bên bán rồi gõ (hoặc dán, hoặc nhập CSV) từng con; bò vào đàn và vào lô ngay.
 - Thiếu chỗ thì chọn chuồng trống **hoặc tạo chuồng mới ngay trong khung nhập**.
 - Thẻ tai chọn **theo từng con** (thẻ kho hay thẻ bò mang sẵn).
-- Một lần mua nhận **theo từng chuyến xe**; phiếu giữ thẻ và chỗ cho phần chưa về; kết thúc sớm khi bên bán giao thiếu.
+- Nhiệt **≥ 39,5 °C** thì con đó **không được Khoẻ** (5.7), ở mọi chỗ ghi tình trạng.
 - Chủ trại **được ghi thông số** (cân, nhiệt, tình trạng) cho bò bất kỳ, **không có ảnh**.
 - Gắn **file giấy mua / giấy bán** vào khung bằng một biểu tượng file.
 
 Không mục tiêu:
 - Hệ thống **không đọc** giấy của bên bán (không OCR, không đọc chữ trên ảnh). File chỉ để lưu đối chiếu.
 - Không đọc file `.xlsx` (không thêm thư viện); chỉ dán từ bảng tính và CSV.
-- Không đổi luật **1 chuồng = 1 lô đang nuôi**, **1 lô có thể trải nhiều chuồng**, **1 lô = 1 lần nhập** (đã chốt 2026-11-29).
-- Không đổi app nhân viên ngoài phần nhận theo chuyến (đợt 1c).
+- Không đổi luật **1 chuồng chỉ có đúng 1 lô** (không bao giờ 2), **1 lô có thể trải nhiều chuồng**, **1 lô do 1 hoặc 2 người quản lý**, **1 lô = 1 lần nhập** (đã chốt 2026-11-29, nhắc lại 2026-12-08).
+- Không nhận theo chuyến: một lần nhập là một chuyến.
+- Không đổi app nhân viên (luật khoá Khoẻ khi sốt đã có sẵn).
 - Không làm "nhập thêm vào lô đang nuôi" cho một lần mua khác (xem mục 9).
 
 Phản mục tiêu (làm đúng kỹ thuật mà vẫn là thất bại):
@@ -57,7 +58,8 @@ Nhận nhiều chuyến:
 
 | Cách | Đánh đổi | Chọn |
 |---|---|---|
-| **Một phiếu, nhận theo chuyến, mỗi chuyến duyệt riêng** | Thêm khái niệm chuyến; bò chuyến đầu vào đàn ngay | **Đề xuất** (chờ chốt, mục 9) |
+| **Một lần nhập = một chuyến** (như hôm nay) | Bò về trước chờ chuyến sau mới vào đàn | **Chọn** (chủ dự án chốt 2026-12-08) |
+| Một phiếu, nhận theo chuyến, mỗi chuyến duyệt riêng | Thêm khái niệm chuyến, đổi app nhân viên, migration | Không |
 | Tách phiếu cho phần chưa về | Hai phiếu cho một lần mua; sai quy ước 1 lô = 1 lần nhập | Không |
 
 Nhập nhiều dòng:
@@ -93,10 +95,9 @@ Ba phía:
 
 | Đợt | Chủ trại · Giao (Việc hôm nay) | Chủ trại · Tự nhập (thẻ chuồng) | Nhân viên |
 |---|---|---|---|
-| **1a** | Thiếu chỗ + tạo chuồng mới; thẻ chọn theo từng con | Nút trên thẻ chuồng + modal Tự nhập: thông tin chung, bảng từng con (gõ tay), thiếu chỗ, Lưu | **Không đổi gì.** Dòng "thẻ mang sẵn, chưa biết số" thì app vẫn bắt đọc thẻ như hôm nay |
+| **1a** | Thiếu chỗ + tạo chuồng mới (cách chọn thẻ của khung Giao giữ nguyên: đã trộn được thẻ kho và thẻ mang sẵn) | Nút trên thẻ chuồng + modal Tự nhập: thông tin chung, bảng từng con (gõ tay), thiếu chỗ, Lưu | **Không đổi gì** (khoá Khoẻ khi sốt đã có). Dòng "thẻ mang sẵn, chưa biết số" thì app vẫn bắt đọc thẻ như hôm nay |
 | **1b** | Biểu tượng file (giấy mua) | Dán từ bảng tính, CSV + file mẫu; biểu tượng file; hỏi giao cập nhật thông số | **Không đổi gì** |
-| **1c** | Duyệt **theo chuyến**; thẻ chuồng hiện chỗ đang giữ; lịch sử chuyến + Kết thúc phiếu | **Lưu theo chuyến**, dòng chưa về để xám | **Đổi**: nộp được khi xong các con của chuyến vừa về; phiếu vẫn mở cho chuyến sau |
-| **1d** | Trang con bò: "Ghi thông số" (không ảnh) | như cột trái | **Không đổi gì** |
+| **1c** | Trang con bò: "Ghi thông số" (không ảnh) | như cột trái | **Không đổi gì** |
 
 Khung **Giao** ở Việc hôm nay: giữ nguyên bố cục hiện có, chỉ thêm khối thiếu chỗ dưới hàng Chuồng (5.3) và "Đổi từng con ›" ở hàng Thẻ tai (5.4).
 
@@ -120,7 +121,7 @@ Modal **Tự nhập** mở từ thẻ chuồng:
 
 Số con = số dòng của bảng (không có ô Số con riêng).
 
-Màn **nhân viên**: giữ nguyên màn nhập bò hiện có (`IntakeRunScreen`) ở 1a, 1b, 1d. Đợt 1c chỉ thêm: thanh "Chuyến 1 · 25/50", nút "Nộp chuyến này" khi các con của chuyến đã ghi xong, các con chưa về để xám.
+Màn **nhân viên**: giữ nguyên màn nhập bò hiện có (`IntakeRunScreen`), ghi đủ mọi con rồi nộp một lần. Luật khoá Khoẻ khi sốt đã có sẵn.
 
 ### 5.1 Lối vào
 
@@ -163,11 +164,11 @@ Mỗi con một dòng, đúng thứ tự giấy:
 1   [VN-0101 ▾]      [ 412 ]   [  —  ]     [Khoẻ ▾]
 2   [Nhập mã thẻ]    [ 398 ]   [  —  ]     [Khoẻ ▾]
 …
-Còn 2 chỗ cần sửa: dòng 2 · dòng 3      [ Lưu chuyến 1 · 25 con ]
+Còn 2 chỗ cần sửa: dòng 2 · dòng 3      [ Lưu · nhập 25 con ]
 ```
 
 - **Cân** bắt buộc; **Nhiệt** và **Tình trạng** không bắt buộc (để trống = chưa đo).
-- Tình trạng dùng **bộ chọn Tình trạng dùng chung** (Khoẻ xoá triệu chứng; có triệu chứng thì khoá Khoẻ). Triệu chứng dễ lây → hỏi chuyển con đó sang Chuồng cách ly (vẫn ở lô).
+- Tình trạng dùng **bộ chọn Tình trạng dùng chung** (Khoẻ xoá triệu chứng; có triệu chứng thì khoá Khoẻ; nhiệt ≥ 39,5 °C cũng khoá Khoẻ, 5.7). Triệu chứng dễ lây → hỏi chuyển con đó sang Chuồng cách ly (vẫn ở lô).
 - Ba cách đổ số vào bảng, **đều chỉ điền bảng, chưa lưu**:
   1. Gõ tay.
   2. **Dán** (Ctrl+V) các cột chép từ Excel / Google Sheets / bảng trên Zalo: tách theo tab, bắt đầu từ ô đang chọn.
@@ -189,20 +190,19 @@ Chưa đo: nhiệt 25 · quét da 25
 
 - Một **biểu tượng file** trên dải xanh khung Nhập bò; có file thì hiện số nhỏ. `Tooltip` "Giấy mua bò".
 - Bấm → danh sách gọn các file đã gắn (bấm để xem) + dòng "+ Thêm file" (ảnh hoặc PDF; điện thoại mở camera).
-- File lưu vào **Giấy tờ lô** (attachment purpose `LOT_DOCUMENT`, loại Hoá đơn) và gắn theo **chuyến** (mỗi chuyến có thể có giấy cân riêng).
+- File lưu vào **Giấy tờ lô** (attachment purpose `LOT_DOCUMENT`, loại Hoá đơn) và gắn theo **phiếu nhập**.
 - Khung **Bán bò** có cùng biểu tượng cho **giấy bán**.
 - Thư mục Giấy tờ lô trên thẻ lô có thêm "+ Thêm file" cho chủ trại.
-- Thay đổi kỹ thuật: giấy tờ lô hôm nay gắn vào **việc nhập của nhân viên** (`/work-tasks/{task}/intake/documents`); Tự nhập không có việc → giấy gắn vào **phiếu nhập / chuyến**, rồi về lô như hiện tại.
+- Thay đổi kỹ thuật: giấy tờ lô hôm nay gắn vào **việc nhập của nhân viên** (`/work-tasks/{task}/intake/documents`); Tự nhập không có việc → giấy gắn vào **phiếu nhập**, rồi về lô như hiện tại.
 
-### 5.7 Nhiều chuyến xe (một phiếu, nhận theo chuyến)
+### 5.7 Nhiệt cao thì không Khoẻ
 
-- Phiếu nhập giữ **số con dự kiến**; mỗi lần nhận là một **chuyến** (giờ về, số con, người ghi, giấy kèm).
-- **Giao**: nhân viên mở phiếu, ghi các con của chuyến vừa về, **nộp chuyến** (không cần đủ cả phiếu). Mỗi chuyến là **một mục trong Duyệt việc** ("Nhập bò · Brahman · chuyến 1 · 25/50"), màn đối soát như hiện có cộng một thanh tiến độ; Đạt → các con đó vào đàn và vào lô ngay. *(chờ chốt, mục 9)*
-- **Tự nhập**: "Lưu chuyến N · x con"; các dòng còn lại để xám "chưa về"; mở lại khung để nhập chuyến sau.
-- Phiếu **giữ** thẻ tai và chỗ trong chuồng cho phần chưa về; thẻ chuồng hiện "giữ x chỗ cho chuyến sau" (khúc gạch chéo trên thanh sức chứa).
-- **Kết thúc phiếu · chỉ về x con**: trả thẻ chưa dùng về kho, nhả chỗ giữ, đóng phiếu. **Huỷ phần chưa về** tương tự khi chưa chuyến nào về.
-- Lô giữ ngày mở lô của chuyến đầu; **mỗi con có giờ về riêng** để lời lỗ/FCR theo con đúng.
-- Bảng bên của lô có lịch sử chuyến: giờ, số con, ai nhập, trạng thái duyệt, "Còn x con chưa về", và Thao tác Kết thúc/Huỷ.
+- Nhiệt **≥ 39,5 °C** (ngưỡng sốt `FEVER` đang có) → con đó tính là **không khoẻ**: ô Khoẻ bị khoá, như khi đã có triệu chứng. Nhiệt hạ dưới 39,5 °C thì mở lại.
+- Áp dụng ở **mọi chỗ** dùng bộ chọn Tình trạng: bảng Tự nhập, khung Giao, app nhân viên (nhập bò, Cập nhật thông số), chủ trại Ghi thông số (5.8).
+- Server kiểm tra lại: gửi Khoẻ kèm nhiệt ≥ 39,5 °C → lỗi 400 về đúng ô Tình trạng.
+- **Đã có sẵn** (V198/V199, kiểm lại 2026-12-08): server đã trả 400 cho Khoẻ kèm sốt ở việc nhập của nhân viên và Cập nhật thông số; app nhân viên đã khoá Khoẻ khi server thấy sốt. Đợt 1a chỉ làm cho bảng Tự nhập mới trên web (và 1c cho chủ trại ghi thông số).
+- Con sốt lúc nhập vẫn vào đàn và vào lô; hồ sơ Sổ bệnh mở như mọi con có tín hiệu sốt.
+- Không còn chuyện "hỏi lại" khi chọn Khoẻ lúc đang sốt.
 
 ### 5.8 Chủ trại ghi thông số (ngoài lúc nhập)
 
@@ -216,12 +216,11 @@ Chưa đo: nhiệt 25 · quét da 25
 
 | Đợt | Gồm | Ghi chú |
 |---|---|---|
-| **1a** | 5.1 nút trên thẻ chuồng · 5.2 modal Tự nhập (gõ tay) · 5.3 thiếu chỗ + tạo chuồng mới (cả khung Giao) · 5.4 thẻ theo từng con (cả khung Giao) | Endpoint mới tạo bò trực tiếp, dùng lại `IntakeAcceptance` |
+| **1a** | ~~5.1 nút trên thẻ chuồng~~ · 5.2 modal Tự nhập (gõ tay) · 5.3 thiếu chỗ + tạo chuồng mới (cả khung Giao) · 5.4 thẻ theo từng con (cả khung Giao) · 5.7 khoá Khoẻ khi sốt ở bảng Tự nhập (server + web) | Endpoint mới tạo bò trực tiếp, dùng lại `IntakeAcceptance` |
 | **1b** | 5.5 dán từ bảng tính + CSV + file mẫu · 5.6 biểu tượng file (Tự nhập và Giao) · hỏi giao Cập nhật thông số | Không đổi app nhân viên |
-| **1c** | 5.7 nhiều chuyến (web + app nhân viên + migration chuyến) | Đổi luật nộp/duyệt việc nhập |
-| **1d** | 5.8 chủ trại ghi thông số | Nối vào đường ghi số đang có của Cập nhật thông số |
+| **1c** | 5.8 chủ trại ghi thông số | Nối vào đường ghi số đang có của Cập nhật thông số |
 
-Mỗi đợt: test backend tích hợp, `typecheck`/`lint`/`test` web (và app ở 1c), cập nhật OpenAPI + bản dịch vi/en, `detect_changes` trước khi commit.
+Mỗi đợt: test backend tích hợp, `typecheck`/`lint`/`test` web, cập nhật OpenAPI + bản dịch vi/en, `detect_changes` trước khi commit.
 
 ## 7. Đã quyết
 
@@ -232,17 +231,19 @@ Mỗi đợt: test backend tích hợp, `typecheck`/`lint`/`test` web (và app �
 - Dán từ bảng tính + CSV, không `.xlsx`.
 - Chủ trại ghi cân/nhiệt/tình trạng, không ảnh; quét da vẫn giao.
 - Giấy mua/giấy bán gắn bằng một biểu tượng file trên dải xanh, lưu vào Giấy tờ lô.
+- **Một lần nhập = một chuyến** (2026-12-08): không nhận theo chuyến, không duyệt riêng từng chuyến.
+- **Nhiệt ≥ 39,5 °C → không khoẻ** (2026-12-08): khoá Khoẻ, không hỏi lại (5.7).
+- **Mua thêm đợt khác → mở lô mới** (2026-12-08), không gộp vào lô đang nuôi.
+- **Lô và chuồng** (nhắc lại 2026-12-08): 1 lô được trải nhiều chuồng; 1 lô do 1 hoặc 2 người quản lý; 1 chuồng chỉ có duy nhất 1 lô, không bao giờ 2.
 - Tên trên giao diện: "Giấy bên bán" (tờ giấy), "Nhập bò" (khung), "Cân (kg)" (cột), "Cân lúc mua · chủ trại nhập" (lịch sử).
 
 ## 8. Để người làm tự quyết
 
-- Tên endpoint và hình dạng DTO cho Tự nhập và cho chuyến; tên bảng migration chuyến.
+- Tên endpoint và hình dạng DTO cho Tự nhập.
 - Biểu tượng lucide cho nút Nhập bò và biểu tượng file.
 - Cách tô dòng lỗi và ô lỗi trong bảng (theo chuẩn form hiện có).
 - Khoảng hợp lệ của nhiệt độ (dùng khoảng đang có ở Cập nhật thông số).
 
 ## 9. Còn chờ chủ dự án
 
-1. **Duyệt từng chuyến** (chế độ Giao): mỗi chuyến chủ trại duyệt Đạt riêng để bò vào đàn ngay? Đề xuất: **có**.
-2. **Khoẻ khi nhiệt ≥ 39,5 °C** (cả chủ trại lẫn nhân viên): chặn hẳn, hay hỏi lại? Đề xuất: **hỏi lại** ("Nhiệt 39,8 °C mà chọn Khoẻ?").
-3. **Mua thêm một lần khác** rồi gộp vào lô đang nuôi: có cần không? Đề xuất: **không**, lần mua khác mở lô mới.
+Không còn câu nào. Ba câu cũ đã trả lời ngày 2026-12-08, xem mục 7.
