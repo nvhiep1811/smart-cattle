@@ -14,6 +14,13 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 class DiagnosisLesionRepository {
+    private static final String LOCATION_AUTHORITY = """
+            WHERE d.farm_id=? AND d.id=? AND m.farm_id=d.farm_id AND m.user_id=?
+                AND m.status='ACTIVE' AND f.status='ACTIVE' AND u.enabled=true AND u.email_verified=true
+                AND u.platform_role IS NULL AND u.token_version=?
+                AND (m.required_after_authentication_generation IS NULL OR m.required_after_authentication_generation<?)
+                AND (m.farm_role='FARM_OWNER' OR (m.farm_role='FIELD_WORKER' AND d.created_by=m.user_id))
+            """;
     private final JdbcTemplate jdbc;
 
     record Scan(String objectKey, String mediaType, UUID createdBy) { }
@@ -30,12 +37,15 @@ class DiagnosisLesionRepository {
         return jdbc.update("""
                 UPDATE diagnosis_records d SET body_side=?,body_region=?,body_x=?,body_y=?,located_by=?,located_at=?
                 FROM farm_memberships m JOIN farms f ON f.id=m.farm_id JOIN users u ON u.id=m.user_id
-                WHERE d.farm_id=? AND d.id=? AND m.farm_id=d.farm_id AND m.user_id=?
-                    AND m.status='ACTIVE' AND f.status='ACTIVE' AND u.enabled=true AND u.email_verified=true
-                    AND u.platform_role IS NULL AND u.token_version=?
-                    AND (m.required_after_authentication_generation IS NULL OR m.required_after_authentication_generation<?)
-                    AND (m.farm_role='FARM_OWNER' OR (m.farm_role='FIELD_WORKER' AND d.created_by=m.user_id))
-                """, location.side().name(), location.region().name(), location.x(), location.y(), actor,
+                """ + LOCATION_AUTHORITY, location.side().name(), location.region().name(), location.x(), location.y(), actor,
                 Timestamp.from(at), farm, id, actor, tokenVersion, generation) == 1;
+    }
+
+    boolean canLocate(UUID farm, UUID id, UUID actor, long tokenVersion, long generation) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM diagnosis_records d
+                    JOIN farm_memberships m ON m.farm_id=d.farm_id
+                    JOIN farms f ON f.id=m.farm_id JOIN users u ON u.id=m.user_id
+                """ + LOCATION_AUTHORITY + ")", Boolean.class, farm, id, actor, tokenVersion, generation));
     }
 }
