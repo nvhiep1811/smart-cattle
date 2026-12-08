@@ -2,6 +2,7 @@ package com.smartcattle.core_service.integration.agent;
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourceRepository;
 
 import com.smartcattle.core_service.testsupport.ai.AiUsageTestDatabase;
+import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.exception.AppException;
@@ -90,8 +91,13 @@ class AiMeteredAgentPersistenceIntegrationTest extends AiUsageTestDatabase {
         for (int i = 0; i < 12; i++) {
             conversations.saveExchange(farm, owner, conversation, "Later user message", TURN);
         }
-        jdbc.update("UPDATE service_plans SET entitlement_policy="
-                + "'{\"schemaVersion\":2,\"capabilities\":[],\"limits\":{\"activeCattle\":0,\"workerSeats\":0,\"aiAgentMonthly\":0,\"aiVisionMonthly\":0}}'::jsonb WHERE is_default");
+        EntitlementTestFixtures.setFreeAccountPolicy(jdbc, owner, """
+                {"schemaVersion":3,"capabilities":[],
+                 "limits":{"activeCattle":100,"workerSeats":5,"aiAgentMonthly":0,"aiVisionMonthly":0}}
+                """);
+        assertThatThrownBy(() -> usage.admit(request(owner, key())))
+                .isInstanceOfSatisfying(AppException.class,
+                        failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.FEATURE_NOT_INCLUDED));
         assertThat(conversations.get(farm, owner, conversation).messages())
                 .noneMatch(message -> message.id().equals(result.id()));
         var replay = (Replay) usage.admit(request);

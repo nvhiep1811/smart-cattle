@@ -68,8 +68,10 @@ class NotificationPreferenceIntegrationTest {
 
     @Test void workerPreferencesAreSeparateFromOwnerInSameFarm() throws Exception {
         var owner = owner(); var worker = owner();
-        jdbc.update("update farm_memberships set farm_role='FIELD_WORKER', farm_id=? where user_id=?",
-                UUID.fromString(farm(owner)), UUID.fromString(worker.path("user").path("id").asText()));
+        jdbc.update("""
+                INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status)
+                VALUES (?,?,?,'FIELD_WORKER','ACTIVE')
+                """, UUID.randomUUID(), UUID.fromString(farm(owner)), UUID.fromString(worker.at("/user/id").asText()));
         entityManager.clear();
         mvc.perform(put(URL).header("Authorization", bearer(worker)).header("X-Farm-Id", farm(owner))
                 .contentType("application/json").content(SETTINGS)).andExpect(status().isOk());

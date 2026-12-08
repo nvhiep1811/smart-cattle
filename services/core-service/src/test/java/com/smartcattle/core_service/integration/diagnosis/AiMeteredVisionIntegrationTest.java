@@ -4,6 +4,7 @@ import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabas
 
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase.Readiness;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -83,8 +84,8 @@ class AiMeteredVisionIntegrationTest {
     record Actor(UUID user, UUID farm, String bearer) {}
 
     @BeforeEach void fixtures() throws Exception {
-        policy(2, true);
         actor = owner();
+        policy(2, true);
         cattle = newCattle(actor);
         when(vision.diagnose(any(), anyString())).thenAnswer(invocation -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
@@ -413,7 +414,7 @@ class AiMeteredVisionIntegrationTest {
     }
 
     private void policy(long allowance, boolean enabled) {
-        jdbc.update("UPDATE service_plans SET entitlement_policy=?::jsonb,entitlement_policy_revision=entitlement_policy_revision+1 WHERE is_default",
+        EntitlementTestFixtures.setFreeAccountPolicy(jdbc, actor.user(),
                 "{\"schemaVersion\":2,\"capabilities\":" + (enabled ? "[\"AI_AGENT\",\"AI_VISION\"]" : "[]")
                         + ",\"limits\":{\"activeCattle\":50,\"workerSeats\":10,\"aiAgentMonthly\":" + (enabled ? 31 : 0)
                         + ",\"aiVisionMonthly\":" + allowance + "}}");
