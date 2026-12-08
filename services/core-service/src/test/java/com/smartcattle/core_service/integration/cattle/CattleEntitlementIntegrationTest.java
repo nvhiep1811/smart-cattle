@@ -13,7 +13,6 @@ import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementU
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +21,6 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,32 +61,12 @@ class CattleEntitlementIntegrationTest {
     @Autowired PlatformTransactionManager transactions;
     @Autowired EntitlementUsageRepository usage;
     @Autowired SubscriptionFeatureGuard features;
-    private final List<Actor> actors = new ArrayList<>();
-    private final List<UUID> plans = new ArrayList<>();
 
     record Actor(String token, UUID farm, UUID user) {}
 
     @BeforeEach void configureTestOnlyDefault() {
         assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).matches("agent_quota_it_[a-f0-9]{32}");
-        UUID id = jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default=true", UUID.class);
-        EntitlementTestFixtures.configure(jdbc, id);
-    }
-
-    @AfterEach void cleanOwnedFixtures() {
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : actors) {
-                for (String table : List.of("subscription_entitlement_legacy_inventory", "farm_worker_invitations", "care_records", "cattle_exit_records", "cattle_sale_items",
-                        "sale_previews", "sale_transactions", "cattle_batch_memberships",
-                        "operations_audit_logs", "expense_records", "cattle_command_receipts", "cattle_audit_logs",
-                        "growth_records", "cattle_intake_records", "cattle", "farm_entitlement_terms",
-                        "farm_subscriptions", "farm_memberships", "sync_change_logs", "sync_farm_counters")) {
-                    jdbc.update("DELETE FROM " + table + " WHERE farm_id=?", a.farm());
-                }
-                jdbc.update("DELETE FROM farms WHERE id=?", a.farm());
-                jdbc.update("DELETE FROM users WHERE id=?", a.user());
-            }
-            plans.forEach(id -> jdbc.update("DELETE FROM service_plans WHERE id=?", id));
-        });
+        EntitlementTestFixtures.configureDefaultFormula(jdbc, 50, 10, 31, 7, true);
     }
 
     @Test void twoCreatesCannotUseLastSlotTwice() throws Exception {
@@ -124,37 +102,20 @@ class CattleEntitlementIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts WHERE farm_id=?", Long.class, a.farm())).isEqualTo(1);
     }
 
-    @Test void capturedLegacyOnlyPreservesCapacityWithinItsPaidInterval() throws Exception {
-        Actor a = owner(); policy(a, 0L);
-        UUID plan = jdbc.queryForObject("SELECT service_plan_id FROM farm_entitlement_terms WHERE farm_id=?", UUID.class, a.farm());
-        UUID subscription = jdbc.queryForObject("SELECT id FROM farm_subscriptions WHERE farm_id=?", UUID.class, a.farm());
-        Instant cutoff = jdbc.queryForObject("SELECT migration_cutoff FROM subscription_entitlement_rollout WHERE id=1", Timestamp.class).toInstant();
-        Instant start = cutoff.minusSeconds(60), end = Instant.parse("2090-01-01T00:00:00Z");
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            jdbc.update("UPDATE farm_subscriptions SET service_plan_id=?,started_at=?,expires_at=? WHERE id=?",
-                    plan, Timestamp.from(start), Timestamp.from(end), subscription);
-            jdbc.update("""
-                    INSERT INTO subscription_entitlement_legacy_inventory(source_id,source_kind,farm_id,service_plan_id,
-                        subscription_id,effective_at,expires_at,reviewed_at) VALUES (?,'SUBSCRIPTION',?,?,?,?,?,?)
-                    """, subscription, a.farm(), plan, subscription, Timestamp.from(start), Timestamp.from(end), Timestamp.from(Instant.now()));
-            jdbc.update("""
-                    UPDATE farm_entitlement_terms SET subscription_id=?,effective_at=?,policy_origin='LEGACY_COMPAT',
-                        policy_snapshot=NULL,policy_revision=NULL WHERE farm_id=?
-                    """, subscription, Timestamp.from(start), a.farm());
-        });
-        assertThat(create(a, "LEGACY", "legacy").getStatus()).isEqualTo(201);
-        Instant expired = Instant.now().minusSeconds(1);
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            jdbc.update("UPDATE farm_subscriptions SET expires_at=? WHERE id=?", Timestamp.from(expired), subscription);
-            jdbc.update("UPDATE farm_entitlement_terms SET expires_at=? WHERE farm_id=?", Timestamp.from(expired), a.farm());
-            jdbc.update("""
-                    UPDATE service_plans SET entitlement_policy=
-                        '{"schemaVersion":1,"capabilities":[],"limits":{"activeCattle":0,"workerSeats":0}}'::jsonb,
-                        entitlement_policy_revision=1 WHERE is_default=true
-                    """);
-        });
+    @Test void paidAccountCapacitySurvivesGraceButReturnsToFreeAfterwards() throws Exception {
+        EntitlementTestFixtures.configureDefaultFormula(jdbc, 1, 10, 0, 0, false);
+        Actor a = owner(); policy(a, 3L);
+        assertThat(jdbc.update("""
+                UPDATE owner_plan_terms
+                SET price_vnd=1200000,effective_at=now()-INTERVAL '60 days',expires_at=now()+INTERVAL '30 days'
+                WHERE owner_user_id=? AND price_vnd=0
+                """, a.user())).isEqualTo(1);
+        assertThat(create(a, "PAID", "paid").getStatus()).isEqualTo(201);
+        jdbc.update("UPDATE owner_plan_terms SET expires_at=now()-INTERVAL '1 day' WHERE owner_user_id=?", a.user());
+        assertThat(create(a, "GRACE", "grace").getStatus()).isEqualTo(201);
+        jdbc.update("UPDATE owner_plan_terms SET expires_at=now()-INTERVAL '8 days' WHERE owner_user_id=?", a.user());
         assertThat(create(a, "AFTER", "after").getStatus()).isEqualTo(409);
-        assertThat(usage.count(a.farm(), Instant.now()).activeCattle()).isEqualTo(1);
+        assertThat(usage.count(a.farm(), Instant.now()).activeCattle()).isEqualTo(2);
     }
 
     @Test void replayAfterDowngradeReturnsReceiptButNewCapacityIsBlocked() throws Exception {
@@ -173,13 +134,19 @@ class CattleEntitlementIntegrationTest {
 
     @Test void missingPolicyFailsClosedWithoutDenyingOwnedReads() throws Exception {
         Actor a = owner();
-        UUID defaultId = jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default=true", UUID.class);
-        jdbc.update("UPDATE service_plans SET entitlement_policy=NULL,entitlement_policy_revision=0 WHERE id=?", defaultId);
-        var denied = create(a, "MISSING", "missing");
-        assertThat(denied.getStatus()).isEqualTo(503);
-        assertThat(denied.getContentAsString()).contains("SUBSCRIPTION_POLICY_UNAVAILABLE");
-        call(as(get("/cattle"), a), null, 200);
-        assertThat(activeCount(a)).isZero();
+        var formula = jdbc.queryForMap("SELECT formula::text AS formula,formula_revision FROM service_plans WHERE is_default");
+        jdbc.update("DELETE FROM owner_plan_terms WHERE owner_user_id=?", a.user());
+        jdbc.update("UPDATE service_plans SET formula=NULL,formula_revision=0 WHERE is_default");
+        try {
+            var denied = create(a, "MISSING", "missing");
+            assertThat(denied.getStatus()).isEqualTo(503);
+            assertThat(denied.getContentAsString()).contains("SUBSCRIPTION_POLICY_UNAVAILABLE");
+            call(as(get("/cattle"), a), null, 200);
+            assertThat(activeCount(a)).isZero();
+        } finally {
+            jdbc.update("UPDATE service_plans SET formula=?::jsonb,formula_revision=? WHERE is_default",
+                    formula.get("formula"), formula.get("formula_revision"));
+        }
     }
 
     @Test void historicalAndDeletedCattleReleaseActiveCapacity() throws Exception {
@@ -278,25 +245,19 @@ class CattleEntitlementIntegrationTest {
         String name = "quota_" + UUID.randomUUID().toString().replace("-", "");
         JsonNode data = call(post("/test/farms").with(r -> { r.setRemoteAddr(name); return r; }),
                 Map.of("username", name, "email", name + "@example.test", "password", "StrongPass!123", "farmName", name), 201);
-        Actor actor = new Actor(data.path("token").asText(), UUID.fromString(data.at("/user/memberships/0/farmId").asText()),
+        return new Actor(data.path("token").asText(), UUID.fromString(data.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(data.at("/user/id").asText()));
-        actors.add(actor); return actor;
     }
 
-    private void policy(Actor a, Long quota) {
-        UUID plan = UUID.randomUUID(); plans.add(plan);
-        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Quota fixture',10000,'VND',1,'ACTIVE')",
-                plan, "QUOTA_" + plan);
+    private void policy(Actor a, long quota) {
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, a.farm());
-            jdbc.update("DELETE FROM farm_entitlement_terms WHERE farm_id=?", a.farm());
-            jdbc.update("""
-                    INSERT INTO farm_entitlement_terms(id,farm_id,service_plan_id,effective_at,expires_at,
-                        policy_snapshot,policy_revision,policy_origin)
-                    VALUES (?,?,?,?,?,?::jsonb,1,'EXPLICIT')
-                    """, UUID.randomUUID(), a.farm(), plan, Timestamp.from(Instant.now().minusSeconds(60)),
-                    Timestamp.from(Instant.parse("2090-01-01T00:00:00Z")),
-                    "{\"schemaVersion\":1,\"capabilities\":[],\"limits\":{\"activeCattle\":" + quota + ",\"workerSeats\":10}}");
+            assertThat(jdbc.update("""
+                    UPDATE owner_plan_terms SET
+                        policy_snapshot=jsonb_set(policy_snapshot,'{limits,activeCattle}',to_jsonb(?::bigint)),
+                        herd_size=greatest(1,?::int)
+                    WHERE owner_user_id=? AND price_vnd=0 AND converted_at IS NULL
+                    """, quota, quota, a.user())).isEqualTo(1);
         });
     }
 
