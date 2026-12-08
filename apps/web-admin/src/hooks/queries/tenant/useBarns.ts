@@ -9,6 +9,8 @@ import {
   getBarnSlots,
   listAreaNorms,
   moveCattle,
+  moveCattleGroup,
+  type GroupMoveInput,
   updateBarn,
   type BarnInput,
   type MovementInput,
@@ -150,7 +152,34 @@ export const useMoveCattle = () => {
   return useMutation({
     mutationFn: ({ cattleId, body }: { cattleId: string; body: MovementInput }) =>
       moveCattle(farmId, cattleId, body, keyFor({ cattleId, body })),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: barnKeys.all(farmId) }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: barnKeys.all(farmId) }),
+        // An empty barn joins the cow's lot; an emptied one goes back (#22).
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'lots', farmId] }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'running-lots', farmId] }),
+      ]),
+  });
+};
+
+/**
+ * Owner only (#22): record that the owner moved several cows of one lot himself, all or nothing. Refreshes barns, lots
+ * (a barn may join or leave the lot) and the running lots by barn. Literal lot keys: useLots imports this module.
+ */
+export const useMoveCattleGroup = () => {
+  const farmId = useFarmId();
+  const queryClient = useQueryClient();
+  const keyFor = useCommandKey();
+  return useMutation({
+    mutationFn: (body: GroupMoveInput) => moveCattleGroup(farmId, body, keyFor(body)),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: barnKeys.all(farmId) }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'lots', farmId] }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'running-lots', farmId] }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'cattle'] }),
+        queryClient.invalidateQueries({ queryKey: ['tenant', 'cattle-twin', farmId] }),
+      ]),
   });
 };
 

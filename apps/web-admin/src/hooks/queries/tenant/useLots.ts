@@ -7,17 +7,18 @@ import {
   removeLotBarn,
 } from '@/api/tenant/herd';
 import { getCowLog, getLotLog } from '@/api/tenant/history';
-import { getLotEconomics } from '@/api/tenant/lotEconomics';
+import { getLotEconomics, getLotHerd } from '@/api/tenant/lotEconomics';
 import {
-  createProductionBatch,
+  completeProductionBatch,
+  deleteProductionBatch,
   getBatchFcr,
   getBatchFinancial,
   type BatchFinancial,
   type FcrAssessment,
-  type NewProductionBatch,
 } from '@/api/tenant/lots';
 import { useFarmSession } from '@/hooks/useFarmSession';
-import { barnKeys, useCommandKey } from './useBarns';
+import { barnKeys } from './useBarns';
+import { intakeKeys } from './useIntake';
 
 // Keys start with 'tenant' so switching farm drops them (FarmSessionContext.selectFarm).
 export const lotKeys = {
@@ -27,6 +28,7 @@ export const lotKeys = {
     [...lotKeys.all(farmId), 'money', lotId, from, to, owner] as const,
   economics: (farmId: string, lotId: string) =>
     [...lotKeys.all(farmId), 'economics', lotId] as const,
+  herd: (farmId: string, lotId: string) => [...lotKeys.all(farmId), 'herd', lotId] as const,
   lotLog: (farmId: string, lotId: string) => [...lotKeys.all(farmId), 'log', lotId] as const,
   cowLog: (farmId: string, cattleId: string) =>
     [...lotKeys.all(farmId), 'cow-log', cattleId] as const,
@@ -96,17 +98,30 @@ export const useLotMoney = (
   });
 };
 
-/** Owner only: open a new lot, then refresh the board. */
-export const useCreateLot = () => {
+/** Owner only: delete an unused lot created by mistake, releasing its barns immediately. */
+export const useDeleteLot = () => {
   const farmId = useFarmId();
   const queryClient = useQueryClient();
-  const keyFor = useCommandKey();
   return useMutation({
-    mutationFn: (body: NewProductionBatch) => createProductionBatch(farmId, body, keyFor(body)),
-    // The barn's animals join the new lot, so the barn reads change too.
+    mutationFn: (batchId: string) => deleteProductionBatch(farmId, batchId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: lotKeys.all(farmId) });
-      void queryClient.invalidateQueries({ queryKey: ['tenant', 'barns', farmId] });
+      void queryClient.invalidateQueries({ queryKey: barnKeys.all(farmId) });
+      void queryClient.invalidateQueries({ queryKey: intakeKeys.lots(farmId) });
+    },
+  });
+};
+
+/** Owner only: end a running lot with no active cattle, keeping its history and releasing its barns. */
+export const useCompleteLot = () => {
+  const farmId = useFarmId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (batchId: string) => completeProductionBatch(farmId, batchId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: lotKeys.all(farmId) });
+      void queryClient.invalidateQueries({ queryKey: barnKeys.all(farmId) });
+      void queryClient.invalidateQueries({ queryKey: intakeKeys.lots(farmId) });
     },
   });
 };
@@ -118,6 +133,16 @@ export const useLotEconomics = (lotId: string | null, owner: boolean) => {
     queryKey: lotKeys.economics(farmId, lotId ?? ''),
     queryFn: () => getLotEconomics(farmId, lotId!),
     enabled: !!farmId && !!lotId && owner,
+  });
+};
+
+/** A lot's cows without money, for every plan; money comes from `useLotEconomics` when the plan includes it. */
+export const useLotHerd = (lotId: string | null) => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: lotKeys.herd(farmId, lotId ?? ''),
+    queryFn: () => getLotHerd(farmId, lotId!),
+    enabled: !!farmId && !!lotId,
   });
 };
 

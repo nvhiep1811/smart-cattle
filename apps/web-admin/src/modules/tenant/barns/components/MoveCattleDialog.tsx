@@ -15,6 +15,7 @@ import { purposeLabel } from '../barnLabels';
 import { SlotPicker } from './SlotPicker';
 import { moveFrom, moveTitle } from '@/modules/tenant/tasks/taskLabels';
 import { lotBarnIds } from '@/api/tenant/herd';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 interface MoveCattleDialogProps {
   cow: SlotCattle;
@@ -36,6 +37,8 @@ const localNow = () => {
 const errorText = (error: unknown) => {
   if (!(error instanceof ApiError)) return t`Không chuyển được. Kiểm tra kết nối rồi thử lại.`;
   if (error.status === 403) return t`Chỉ chủ trại được chuyển bò.`;
+  if (error.code === 'BARN_HELD_BY_OTHER_LOT')
+    return t`Chuồng đến đang có lô khác. Chọn chuồng của lô này hoặc chuồng trống.`;
   if (error.status === 409)
     return t`Chuồng đích vừa đầy hoặc ô vừa có bò khác. Chọn lại rồi thử lần nữa.`;
   if (error.status === 400)
@@ -69,15 +72,16 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
   const assign = useAssignMove();
   const workers = useWorkers();
   const herd = useBarnHerd();
-  const [mode, setMode] = useState<Mode>('assign');
-  const [workerId, setWorkerId] = useState('');
-  const [startAt, setStartAt] = useState(nextSlot);
+  const draft = useDialogDraft(`move-cattle:${cow.id}`);
+  const [mode, setMode] = draft.useField<Mode>('mode', 'assign');
+  const [workerId, setWorkerId] = draft.useField('workerId', '');
+  const [startAt, setStartAt] = draft.useField('startAt', nextSlot);
   const active = (workers.data?.items ?? []).filter((w) => w.state === 'ACTIVE');
-  const [targetId, setTargetId] = useState<string | null>(initialTargetId ?? null);
-  const [movedAt, setMovedAt] = useState(localNow);
+  const [targetId, setTargetId] = draft.useField<string | null>('targetId', initialTargetId ?? null);
+  const [movedAt, setMovedAt] = draft.useField('movedAt', localNow);
   const [pickSlot, setPickSlot] = useState(false);
   const [slot, setSlot] = useState<number | null>(null);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = draft.useField('reason', '');
 
   const target = barns.find((b) => b.id === targetId) ?? null;
   // A barn holds one lot: the target barn's lot takes the animal; isolation keeps it in its own lot.
@@ -87,18 +91,20 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
   const currentId = herd.data?.cattle.find((c) => c.id === cow.id)?.productionBatchId ?? null;
   const current = lots.find((l) => l.id === currentId);
   const isolation = (b: BarnSummary) => b.layout.purpose === 'ISOLATION';
-  const nextLot = target && !isolation(target) ? lotIn(target.id) : undefined;
+  // 1 chuồng = 1 lô (#22): the cow keeps its lot. It may go to a barn of that lot or an empty barn no lot holds and no
+  // intake waits on (the barn then joins the lot); isolation keeps it in its lot. Another lot's barn is refused (409).
+  const heldElsewhere = (b: BarnSummary) =>
+    !isolation(b) &&
+    (b.lotId != null
+      ? b.lotId !== currentId
+      : b.occupancy > 0 || b.intakePending);
   const lotLine = !target
     ? null
     : isolation(target)
       ? current && t`Vẫn thuộc ${current.name} trong lúc cách ly`
-      : nextLot
-        ? nextLot.id === currentId
-          ? null
-          : t`Vào ${nextLot.name}`
-        : current?.barnId
-          ? t`Rời ${current.name}`
-          : null;
+      : target.lotId == null && current
+        ? t`${current.name} thêm chuồng này`
+        : null;
   const slotted = target != null && target.layout.layoutType !== 'GROUP';
   const canSave =
     mode === 'assign'
@@ -136,6 +142,7 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
             assignedMembershipId: workerId,
           },
         });
+        draft.clear();
         onClose();
       } catch {
         // Shown in the footer.
@@ -152,6 +159,7 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
           ...(slotted && pickSlot && slot != null ? { slotNo: slot } : {}),
         },
       });
+      draft.clear();
       onClose();
     } catch {
       // Shown in the footer from move.error.
@@ -220,13 +228,18 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
               const here = b.id === from.id;
               const full = b.occupancy >= b.capacity;
               const inactive = b.status !== 'ACTIVE';
-              const blocked = here || full || inactive;
+              const other = !here && heldElsewhere(b);
+              const blocked = here || full || inactive || other;
               const on = b.id === targetId;
               const note = here
                 ? t`Đang ở chuồng này`
                 : inactive
                   ? t`Ngừng dùng`
-                  : full
+                  : other
+                    ? b.lotId == null && b.occupancy === 0
+                      ? t`Chờ nhập bò`
+                      : t`Lô khác`
+                    : full
                     ? t`Đã đầy`
                     : null;
               return (

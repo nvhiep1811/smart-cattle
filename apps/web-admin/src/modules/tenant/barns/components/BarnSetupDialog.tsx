@@ -1,6 +1,6 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
-import React, { useId, useState } from 'react';
+import React, { useId } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
@@ -12,6 +12,7 @@ import { useEntitlements } from '@/hooks/queries/tenant/useWorkers';
 import { Link } from 'react-router-dom';
 import { PURPOSES } from '../barnLabels';
 import { BarnPlan } from './BarnPlan';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 const LAYOUTS: { key: BarnLayoutType; label: string; hint: string }[] = [
   {
@@ -183,24 +184,25 @@ interface BarnSetupDialogProps {
  */
 export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose }) => {
   const { t } = useLingui();
+  const draft = useDialogDraft(`barn-setup:${barn?.id ?? 'new'}`);
   const norms = useAreaNorms();
   const save = useSaveBarn();
   const overview = useBarnOverview();
   const entitlements = useEntitlements();
   const layout = barn?.layout;
-  const [name, setName] = useState(barn?.name ?? '');
+  const [name, setName] = draft.useField('name', barn?.name ?? '');
   // An existing barn without a purpose stays unset until the owner picks one.
-  const [purpose, setPurpose] = useState<BarnPurpose | null>(
+  const [purpose, setPurpose] = draft.useField<BarnPurpose | null>('purpose', 
     layout ? (layout.purpose ?? null) : 'FATTENING',
   );
-  const [type, setType] = useState<BarnLayoutType>(layout?.layoutType ?? 'GROUP');
-  const [length, setLength] = useState<number | null>(layout ? (layout.lengthM ?? null) : 20);
-  const [width, setWidth] = useState<number | null>(layout ? (layout.widthM ?? null) : 8);
-  const [rows, setRows] = useState(layout?.rowCount ?? 2);
-  const [perRow, setPerRow] = useState(
+  const [type, setType] = draft.useField<BarnLayoutType>('type', layout?.layoutType ?? 'GROUP');
+  const [length, setLength] = draft.useField<number | null>('length', layout ? (layout.lengthM ?? null) : 20);
+  const [width, setWidth] = draft.useField<number | null>('width', layout ? (layout.widthM ?? null) : 8);
+  const [rows, setRows] = draft.useField('rows', layout?.rowCount ?? 2);
+  const [perRow, setPerRow] = draft.useField('perRow', 
     layout?.slotsPerRow ?? Math.max(1, Math.ceil((barn?.capacity ?? 20) / 2)),
   );
-  const [groupCapacity, setGroupCapacity] = useState<number | null>(barn ? barn.capacity : null);
+  const [groupCapacity, setGroupCapacity] = draft.useField<number | null>('groupCapacity', barn ? barn.capacity : null);
 
   const norm = norms.data?.find((n) => n.purpose === purpose)?.areaPerHeadM2 ?? null;
   const area = length != null && width != null ? Math.round(length * width * 100) / 100 : null;
@@ -216,7 +218,14 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
     .filter((b) => b.id !== barn?.id && b.status === 'ACTIVE')
     .reduce((sum, b) => sum + b.capacity, 0);
   const farmPlaces = otherPlaces + capacity;
-  const planCattle = entitlements.data?.effective?.snapshot?.policy?.limits.activeCattle ?? null;
+  // The cattle limit is the owner account's, shared by all its farms: cattle kept on the other farms use part of it.
+  const accountLimit = entitlements.data?.effective?.snapshot?.policy?.limits.activeCattle ?? null;
+  const farmCattle = (overview.data?.barns ?? []).reduce((sum, b) => sum + b.occupancy, 0);
+  const otherFarmsCattle = Math.max(
+    0,
+    (entitlements.data?.usage?.activeCattle ?? farmCattle) - farmCattle,
+  );
+  const planCattle = accountLimit == null ? null : Math.max(0, accountLimit - otherFarmsCattle);
   const beyondPlan = planCattle != null && farmPlaces > planCattle;
   // More head than the floor holds at the purpose's m²/head: lengthen the barn to fit. Its width (the roof span)
   // stays; fewer head keep the size, a sparser barn is fine.
@@ -246,6 +255,7 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
           },
         },
       });
+      draft.clear();
       onClose();
     } catch {
       // Shown in the footer from save.error; the form keeps its values.
@@ -447,9 +457,18 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
             >
               <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
               <span>
-                <Trans>Cả trại</Trans> {farmPlaces} <Trans>chỗ, gói hiện tại chỉ cho nuôi</Trans>{' '}
+                <Trans>Cả trại</Trans> {farmPlaces}{' '}
+                {otherFarmsCattle > 0 ? (
+                  <Trans>chỗ, gói của tài khoản chỉ còn cho trại này nuôi</Trans>
+                ) : (
+                  <Trans>chỗ, gói hiện tại chỉ cho nuôi</Trans>
+                )}{' '}
                 {planCattle} <Trans>con.</Trans>{' '}
-                <Link to="/app/billing" onClick={onClose} className="underline underline-offset-2">
+                <Link
+                  to="/app/account?tab=plans"
+                  onClick={onClose}
+                  className="underline underline-offset-2"
+                >
                   <Trans>Nâng gói</Trans>
                 </Link>
               </span>

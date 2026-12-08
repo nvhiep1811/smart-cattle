@@ -1,7 +1,7 @@
-import { useLingui, Trans } from '@lingui/react/macro';
+import { useLingui } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React from 'react';
-import { CalendarDays, Layers } from 'lucide-react';
+import { CalendarDays, Layers, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CardStat } from '@/components/ui/CardStat';
 import { brandHeaderClass, glassIconButtonClass, panelClass } from '@/components/ui/classes';
@@ -19,11 +19,11 @@ import { SaleMark } from './SaleMark';
 interface LotCardProps {
   row: LotRow;
   info: LotInfo | undefined;
-  /** The barn the lot is placed in: one lot, one barn. */
-  barnName?: string;
   report: LotMoney | undefined;
   /** Money is the owner's; workers see FCR in its place. */
   owner: boolean;
+  /** Owner only, on an active lot with 0 cows: delete if unused or complete if it has history. */
+  onDelete?: () => void;
 }
 
 const num = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 0 });
@@ -41,14 +41,15 @@ const shipping = ({ left, lot, length, done }: LotRow) => {
 
 /**
  * One lot of the list (same build as a barn card): a green head band with the lot's colour tile, name and its
- * care-calendar button, its day of raising on a progress line, then four numbers.
+ * glass buttons, its day of raising on a progress line, keepers, the barns one per line, then four numbers pinned to
+ * the bottom so cards side by side line up.
  */
-export const LotCard: React.FC<LotCardProps> = ({ row, info, barnName, report, owner }) => {
+export const LotCard: React.FC<LotCardProps> = ({ row, info, report, owner, onDelete }) => {
   const { t } = useLingui();
   const { lot, done, day, length, left } = row;
+  const lotName = lot.name ?? '';
   const fin = report?.financial;
   const fcr = report?.fcr?.fcr;
-  const start = lot.startDate ? `${dayMonth(lot.startDate)}/${lot.startDate.slice(0, 4)}` : '—';
   const overdue = left != null && left < 0 && !done;
 
   return (
@@ -68,32 +69,24 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, barnName, report, o
         >
           {row.code}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <h3 className="m-0 truncate text-[15px] font-extrabold leading-5 text-white">
-            {row.barnIds.length > 0 ? (
-              <Link
-                to={`/app/barns?lot=${lot.id}`}
-                title={t`Xem các chuồng của lô`}
-                className="text-inherit no-underline hover:underline focus-visible:outline-2 focus-visible:outline-white"
-              >
-                {lot.name}
-              </Link>
-            ) : (
-              lot.name
-            )}
-          </h3>
-          <span className="truncate text-[12.5px] text-white/75">
-            <Trans>Từ</Trans> {start}
-            {length != null && t` · ${length} ngày`}
-            {barnName
-              ? ` · ${barnName}`
-              : row.barnIds.length > 0 && t` · ${row.barnIds.length} chuồng`}
-          </span>
-        </span>
+        {/* The name already says kind · intake day; the days and the barns are in the card body below. */}
+        <h3 className="m-0 min-w-0 flex-1 truncate text-[16px] font-extrabold leading-6 text-white">
+          {row.barnIds.length > 0 ? (
+            <Link
+              to={`/app/barns?lot=${lot.id}`}
+              title={t`Xem các chuồng của lô`}
+              className="text-inherit no-underline hover:underline focus-visible:outline-2 focus-visible:outline-white"
+            >
+              {lot.name}
+            </Link>
+          ) : (
+            lot.name
+          )}
+        </h3>
         <span className="flex shrink-0 items-center gap-2">
           {!done && (
             <MedicalStatusIcon
-              surface="brand"
+              glass
               status={row.awaitingCases > 0 ? 'urgent' : row.cases > 0 ? 'sick' : 'healthy'}
               size={16}
               label={
@@ -111,6 +104,18 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, barnName, report, o
           {owner && lot.id && <LotPapers lotId={lot.id} lotName={lot.name} />}
           {/* An open sale ticket: the truck and the buyer's day. */}
           {owner && lot.id && !done && <SaleMark lotId={lot.id} />}
+          {owner && lot.id && !done && row.heads === 0 && onDelete && (
+            <Tooltip label={t`Xoá hoặc kết thúc lô trống`} align="end">
+              <button
+                type="button"
+                onClick={onDelete}
+                aria-label={t`Xoá lô ${lotName}`}
+                className={glassIconButtonClass}
+              >
+                <Trash2 className="h-[17px] w-[17px]" aria-hidden />
+              </button>
+            </Tooltip>
+          )}
           {done ? (
             // A finished lot has no plan left to run: its cows' records instead (each sold or gone).
             <Tooltip label={t`Hồ sơ đàn bò của lô`} align="end">
@@ -163,7 +168,7 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, barnName, report, o
       {!done && lot.id && <LotKeepers lotId={lot.id} lotName={lot.name} owner={owner} />}
       {!done && lot.id && <LotBarns lot={lot} owner={owner} />}
 
-      <dl className="m-0 grid grid-cols-4">
+      <dl className="m-0 mt-auto grid grid-cols-4">
         <CardStat
           first
           label={t`Số con`}
