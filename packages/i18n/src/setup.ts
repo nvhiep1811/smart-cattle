@@ -29,13 +29,16 @@ export function createI18n(): I18n {
 /**
  * Loads the shared and the app catalog for `locale` and switches to it in one step, so the screen never shows
  * half-translated text. Production builds strip source text from the code: render only after the first call.
+ * A caller can skip activation when a newer choice supersedes this load.
  */
 export async function activateLocale(
   i18n: I18n,
   locale: SupportedLocale,
   app: CatalogLoader,
+  isCurrent?: () => boolean,
 ): Promise<void> {
   const [shared, own] = await Promise.all([SHARED[locale](), app(locale)]);
+  if (isCurrent && !isCurrent()) return;
   i18n.loadAndActivate({
     locale,
     locales: [intlLocale(locale)],

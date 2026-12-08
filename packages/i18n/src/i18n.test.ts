@@ -1,13 +1,33 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setupI18n, type Messages } from '@lingui/core';
 import { detectLocale, matchLocale } from './locale.ts';
 import { formatters } from './format.ts';
+import { activateLocale } from './setup.ts';
 
 test('a saved choice wins over the device, unknown languages fall back to Vietnamese', () => {
   assert.equal(detectLocale('en', 'vi-VN'), 'en');
   assert.equal(detectLocale(null, 'th-TH', 'en-GB'), 'en');
   assert.equal(detectLocale(null, 'th-TH'), 'vi');
   assert.equal(matchLocale('EN_us'), 'en');
+});
+
+test('a superseded catalog load does not replace the active navigation labels', async () => {
+  const i18n = setupI18n();
+  let resolveOldCatalog!: (catalog: Messages) => void;
+  const oldCatalog = new Promise<Messages>((resolve) => {
+    resolveOldCatalog = resolve;
+  });
+  let current = true;
+  const oldActivation = activateLocale(i18n, 'en', () => oldCatalog, () => current);
+  current = false;
+
+  await activateLocale(i18n, 'vi', () => ({ 'test.navigation.tasks': 'Việc' }), () => true);
+  resolveOldCatalog({ 'test.navigation.tasks': 'Tasks' });
+  await oldActivation;
+
+  assert.equal(i18n.locale, 'vi');
+  assert.equal(i18n._('test.navigation.tasks'), 'Việc');
 });
 
 test('money and weight follow the chosen language', () => {
