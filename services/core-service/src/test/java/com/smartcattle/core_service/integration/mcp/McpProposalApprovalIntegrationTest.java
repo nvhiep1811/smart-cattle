@@ -327,8 +327,10 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         String body = page.getContentAsString(StandardCharsets.UTF_8);
         var style = Pattern.compile("<style>(.*?)</style>", Pattern.DOTALL).matcher(body);
         assertThat(style.find()).isTrue();
+        // HTML parsing normalizes newlines before CSP hashes the inline style text.
+        String parsedStyle = style.group(1).replace("\r\n", "\n").replace('\r', '\n');
         String hash = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256")
-                .digest(style.group(1).getBytes(StandardCharsets.UTF_8)));
+                .digest(parsedStyle.getBytes(StandardCharsets.UTF_8)));
 
         assertThat(page.getHeaders("Content-Security-Policy")).hasSize(1);
         assertThat(page.getHeader("Content-Security-Policy")).contains("style-src 'sha256-" + hash + "'", "form-action 'self'")
