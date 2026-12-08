@@ -1,6 +1,16 @@
 # Chuyển chính sách Free theo tài khoản
 
-> Tài liệu lịch sử đến V261. Từ V262, xác nhận tài khoản cấp Free trực tiếp và migration đã bỏ bảng cutover. Chỉ dùng lệnh bên dưới để nghiên cứu hoặc thử lại trên schema lịch sử. Hợp đồng hiện hành và cách kiểm sau migration nằm trong [bàn giao #19](../superpowers/plans/goi-giao-tiep.md).
+> Từ V262, xác nhận tài khoản cấp Free trực tiếp và migration bỏ bảng cutover cũ. Hợp đồng hiện hành và cách kiểm sau migration nằm trong [bàn giao #19](../superpowers/plans/goi-giao-tiep.md).
+
+## Kiểm trước khi nâng cấp lên V262
+
+V261.1 dừng trước khi V262 xóa bảng nếu phát hiện kỳ trả phí theo trại còn hiệu lực hoặc đơn theo mô hình cũ chưa chốt. Dấu hiệu trong log là `LEGACY_PAID_COVERAGE_REQUIRES_REVIEW` hoặc `LEGACY_CHECKOUT_REQUIRES_REVIEW`. Không sửa lịch sử Flyway, xóa bản ghi hoặc ép hết hạn để vượt chốt. Đối soát thanh toán và chốt cách giữ quyền lợi đã trả trước khi chạy lại.
+
+Đây là chốt dừng, không phải bước quy đổi hoặc xác nhận dữ liệu đã an toàn. Kiểm kê khi đã dừng các writer cũ để dữ liệu không đổi giữa kiểm tra và cutover. Với DB đã qua V262, chốt mới không thể kiểm lại bảng cũ: đối chiếu snapshot trước cutover và quyền tài khoản hiện tại. Backup phải được [kiểm phục hồi vào DB riêng](postgresql-backup-restore-runbook.md); rollback image không khôi phục PostgreSQL.
+
+## Quy trình lịch sử đến V261
+
+Các lệnh dưới đây chỉ dùng để nghiên cứu hoặc thử lại trên schema lịch sử.
 
 Trạng thái: tooling/fixture đang được kiểm chứng trên database test. Chưa phải phê duyệt chạy dev/production hoặc bật luồng onboarding mới.
 
