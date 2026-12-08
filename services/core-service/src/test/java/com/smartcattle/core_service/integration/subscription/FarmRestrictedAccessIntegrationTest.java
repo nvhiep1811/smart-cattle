@@ -3,9 +3,7 @@ package com.smartcattle.core_service.integration.subscription;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
-import com.smartcattle.core_service.domain.subscription.service.SubscriptionCancellationActivationService;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
-import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,7 +37,6 @@ class FarmRestrictedAccessIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired UserRepository users;
     @Autowired JwtService tokens;
-    @Autowired SubscriptionCancellationActivationService cancellationActivation;
     private User owner;
     private User worker;
     private UUID farm;
@@ -48,109 +45,32 @@ class FarmRestrictedAccessIntegrationTest {
         owner = account(); worker = account(); farm = UUID.randomUUID();
         jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Restricted access fixture')", farm);
         membership(owner, "FARM_OWNER"); membership(worker, "FIELD_WORKER");
-        jdbc.update("""
-                UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,
-                    manifest_sha256=?,captured_farm_count=0,activated_at=CURRENT_TIMESTAMP WHERE singleton
-                """, "e".repeat(64));
-        EntitlementTestFixtures.configure(jdbc, jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default", UUID.class));
     }
 
-    @Test void expiredPaidFarmWithoutFreeHasExplicitReadOnlySummary() throws Exception {
-        expiredPaidSubscription("EXPIRED");
-        mvc.perform(get("/farms/{farm}/subscription/entitlements", farm).header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.accessState").value("READ_ONLY"))
-                .andExpect(jsonPath("$.data.effective").doesNotExist()).andExpect(jsonPath("$.data.aiUsage").doesNotExist());
-        mvc.perform(get("/farms/{farm}", farm).header("Authorization", bearer(owner))).andExpect(status().isOk());
-    }
-
-    @Test void workerCanSeeReadOnlyStateButDoesNotGainBillingPermission() throws Exception {
-        expiredPaidSubscription("EXPIRED");
-        mvc.perform(get("/farms/{farm}/subscription/entitlements", farm).header("Authorization", bearer(worker)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.accessState").value("READ_ONLY"));
-        mvc.perform(get("/farms/{farm}/subscription/active", farm).header("Authorization", bearer(worker)))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test void pendingSummaryIsOwnerOnlyAndDoesNotInventAnUnlimitedPolicy() throws Exception {
-        jdbc.update("UPDATE farms SET status='PENDING_ACTIVATION' WHERE id=?", farm);
-        mvc.perform(get("/farms/{farm}/subscription/entitlements", farm).header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.accessState").value("PENDING_PAYMENT"))
-                .andExpect(jsonPath("$.data.effective").doesNotExist()).andExpect(jsonPath("$.data.aiUsage").doesNotExist());
-        mvc.perform(get("/farms/{farm}/subscription/entitlements", farm).header("Authorization", bearer(worker)))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/farms/{farm}/subscription/entitlements", farm).header("Authorization", bearer(account())))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/farms/{farm}", farm).header("Authorization", bearer(owner))).andExpect(status().isForbidden());
-    }
-
-    @Test void allocatedFreeFarmStillHasEffectivePolicy() throws Exception {
-        allocateFree();
+    @Test void activeFarmUsesOwnerFreeCoverageWithoutAnOldFarmSubscription() throws Exception {
         mvc.perform(get("/farms/{farm}/subscription/entitlements", farm).header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.accessState").value("FREE"))
                 .andExpect(jsonPath("$.data.effective.state").value("EXPLICIT"));
-    }
-
-    @Test void pendingOwnerCanReadBillingLifecycleButWorkersCannot() throws Exception {
-        jdbc.update("UPDATE farms SET status='PENDING_ACTIVATION' WHERE id=?", farm);
-        mvc.perform(get("/farms/{farm}/subscription/lifecycle", farm).header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.active").doesNotExist())
-                .andExpect(jsonPath("$.data.scheduledChanges").isEmpty());
-        mvc.perform(get("/farms/{farm}/subscription/lifecycle", farm).header("Authorization", bearer(worker)))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/farms/{farm}/subscription/lifecycle", farm).header("Authorization", bearer(account())))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test void billingLifecycleAndCanonicalAccessSummaryDistinguishReadOnlyFromProvedFree() throws Exception {
-        mvc.perform(get("/farms/{farm}/subscription/lifecycle", farm).header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.active").doesNotExist());
-        mvc.perform(get("/farms/{farm}/subscription/entitlements", farm).header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.accessState").value("READ_ONLY"));
-        allocateFree();
-        mvc.perform(get("/farms/{farm}/subscription/lifecycle", farm).header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.active").doesNotExist());
-        mvc.perform(get("/farms/{farm}/subscription/entitlements", farm).header("Authorization", bearer(owner)))
+        mvc.perform(get("/farms/{farm}/subscription/entitlements", farm).header("Authorization", bearer(worker)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.accessState").value("FREE"));
+        mvc.perform(get("/farms/{farm}/subscription/orders", farm).header("Authorization", bearer(worker)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/farms/{farm}/subscription/entitlements", farm).header("Authorization", bearer(account())))
+                .andExpect(status().isForbidden());
     }
 
-    @Test void scheduledCancellationWithoutFreeDoesNotCreateDefaultSubscription() {
-        UUID cancellation = cancellation();
-        cancellationActivation.activateDue();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'", Integer.class, farm)).isZero();
-        assertThat(jdbc.queryForObject("SELECT resolution FROM farm_subscription_cancellations WHERE id=?", String.class, cancellation))
-                .isEqualTo("SUBSCRIPTION_ENDED");
-        assertThat(jdbc.queryForObject("SELECT status FROM farm_subscription_cancellations WHERE id=?", String.class, cancellation))
-                .isEqualTo("APPLIED");
-    }
-
-    @Test void cancellationWithFreeProofPreservesDefaultEnrollment() {
-        allocateFree();
-        UUID cancellation = cancellation();
-        cancellationActivation.activateDue();
-        assertThat(jdbc.queryForObject("""
-                SELECT count(*) FROM farm_subscriptions s JOIN service_plans p ON p.id=s.service_plan_id
-                WHERE s.farm_id=? AND s.status='ACTIVE' AND p.is_default
-                """, Integer.class, farm)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT resolution FROM farm_subscription_cancellations WHERE id=?", String.class, cancellation))
-                .isEqualTo("DEFAULT_ENROLLED");
-    }
-
-    @Test void pendingOwnerCanReadAndEditSetupWithoutActivatingFarm() throws Exception {
-        jdbc.update("UPDATE farms SET status='PENDING_ACTIVATION' WHERE id=?", farm);
+    @Test void ownerCanReadAndEditTheSetupOfAnActiveFarm() throws Exception {
         mvc.perform(get("/farms/{farm}/setup", farm).header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.version").value(0))
-                .andExpect(jsonPath("$.data.status").value("PENDING_ACTIVATION"));
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
         mvc.perform(patch("/farms/{farm}/setup", farm).header("Authorization", bearer(owner))
                         .header("Idempotency-Key", UUID.randomUUID()).contentType(APPLICATION_JSON)
                         .content("{\"expectedVersion\":0,\"name\":\"  Updated setup  \",\"address\":\"New address\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("Updated setup"))
-                .andExpect(jsonPath("$.data.version").value(1)).andExpect(jsonPath("$.data.status").value("PENDING_ACTIVATION"));
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions WHERE farm_id=?", Integer.class, farm)).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM owner_free_allocations WHERE farm_id=?", Integer.class, farm)).isZero();
+                .andExpect(jsonPath("$.data.version").value(1)).andExpect(jsonPath("$.data.status").value("ACTIVE"));
     }
 
-    @Test void setupIsDeniedToWorkersAndOtherAccountsEvenWithFreeProof() throws Exception {
-        allocateFree();
+    @Test void setupIsDeniedToWorkersAndOtherAccounts() throws Exception {
         for (User caller : new User[]{worker, account()}) {
             mvc.perform(get("/farms/{farm}/setup", farm).header("Authorization", bearer(caller))).andExpect(status().isForbidden());
             mvc.perform(patch("/farms/{farm}/setup", farm).header("Authorization", bearer(caller))
@@ -237,28 +157,6 @@ class FarmRestrictedAccessIntegrationTest {
         }
     }
 
-    private UUID cancellation() {
-        UUID subscription = expiredPaidSubscription("ACTIVE"), cancellation = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO farm_subscription_cancellations(id,farm_id,subscription_id,requested_by,effective_at,requested_at,status)
-                SELECT ?,farm_id,id,?,expires_at,started_at,'SCHEDULED' FROM farm_subscriptions WHERE id=?
-                """, cancellation, owner.getId(), subscription);
-        return cancellation;
-    }
-
-    private UUID expiredPaidSubscription(String status) {
-        UUID plan = UUID.randomUUID(), subscription = UUID.randomUUID();
-        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Paid fixture',10000,'VND',1,'ACTIVE')",
-                plan, "EXPIRED_" + plan);
-        EntitlementTestFixtures.configure(jdbc, plan);
-        jdbc.update("""
-                INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at)
-                VALUES (?,?,?,?,CURRENT_TIMESTAMP-INTERVAL '31 days',CURRENT_TIMESTAMP-INTERVAL '1 minute')
-                """, subscription, farm, plan, status);
-        return subscription;
-    }
-
-    private void allocateFree() { jdbc.update("INSERT INTO owner_free_allocations(owner_user_id,farm_id) VALUES (?,?)", owner.getId(), farm); }
     private User account() {
         String name = "read_" + UUID.randomUUID();
         return users.saveAndFlush(User.builder().username(name).email(name + "@example.test").password("fixture-only").build());

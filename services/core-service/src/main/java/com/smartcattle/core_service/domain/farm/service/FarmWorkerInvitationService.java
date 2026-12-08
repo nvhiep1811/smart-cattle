@@ -138,7 +138,7 @@ public class FarmWorkerInvitationService {
         Instant now = Instant.now(); // after all waits
         boolean reserved = previous != null && previous.userId().equals(membership.getUser().getId())
                 && previous.tokenExpiresAt().isAfter(now);
-        capacity.requireIncrease(farmId, reserved ? 0 : 1);
+        capacity.requireIncrease(farmId, reserved ? 0 : 1, membership.getUser().getId());
         if (previous != null) {
             outbox.cancel(previous.emailKey());
             invitations.revoke(previous.id(), now);

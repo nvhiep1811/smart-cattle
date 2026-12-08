@@ -76,14 +76,13 @@ app:
     # Side photos sent per person (and per address: workers on the farm's wifi share one) a minute: four a cow.
     intake-photos-per-minute: ${IMAGE_INTAKE_PHOTOS_PER_MINUTE:120}
   account-onboarding:
-    enabled: ${ACCOUNT_ONBOARDING_ENABLED:false}
+    enabled: ${ACCOUNT_ONBOARDING_ENABLED:true}
     cleanup-delay: ${ACCOUNT_ONBOARDING_CLEANUP_DELAY:PT1H}
   farm:
     existing-worker-invitations-enabled: ${FARM_EXISTING_WORKER_INVITATIONS_ENABLED:false}
     existing-invitation-cleanup-delay: ${FARM_EXISTING_INVITATION_CLEANUP_DELAY:PT1H}
   farm-creation:
-    enabled: ${FARM_CREATION_ENABLED:false}
-    max-owned-farms: ${FARM_CREATION_MAX_OWNED_FARMS:5}
+    enabled: ${FARM_CREATION_ENABLED:true}
   approvals:
     human:
       enabled: ${HUMAN_APPROVAL_ENABLED:false}
@@ -272,7 +271,6 @@ app:
       quote-ttl: ${SUBSCRIPTION_UPGRADE_QUOTE_TTL:PT15M}
     entitlements:
       mode: ${SUBSCRIPTION_ENTITLEMENTS_MODE:off}
-      legacy-review: ${SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW:none}
     email-reminders:
       scan-delay: ${EMAIL_SUBSCRIPTION_REMINDER_SCAN_DELAY:PT30M}
     renewal:

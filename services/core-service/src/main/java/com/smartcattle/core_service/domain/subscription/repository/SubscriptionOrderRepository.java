@@ -36,27 +36,32 @@ public class SubscriptionOrderRepository {
             SELECT o.*, s.status AS settlement_status
             FROM subscription_orders o
             LEFT JOIN subscription_payment_settlements s ON s.subscription_order_id = o.id
+            WHERE o.owner_user_id IS NOT NULL AND o.herd_size IS NOT NULL
+              AND o.operation IN ('PURCHASE','RENEW','CHANGE')
             """;
 
     public Optional<SubscriptionOrderDto> findByKey(UUID farm, UUID actor, String key, Instant now) {
-        return jdbc.query(SELECT_ORDER + " WHERE o.farm_id=? AND o.actor_id=? AND o.idempotency_key=?",
+        return jdbc.query(SELECT_ORDER + " AND o.farm_id=? AND o.actor_id=? AND o.idempotency_key=?",
                 (rs, row) -> map(rs, now), farm, actor, key).stream().findFirst();
     }
 
     public Optional<SubscriptionOrderDto> find(UUID farm, UUID id, Instant now) {
-        return jdbc.query(SELECT_ORDER + " WHERE o.farm_id=? AND o.id=?",
+        return jdbc.query(SELECT_ORDER + " AND o.farm_id=? AND o.id=?",
                 (rs, row) -> map(rs, now), farm, id).stream().findFirst();
     }
 
-    public List<SubscriptionOrderDto> list(UUID farm, Instant now, int size, long offset) {
+    public List<SubscriptionOrderDto> list(UUID farm, UUID owner, Instant now, int size, long offset) {
         return jdbc.query(SELECT_ORDER + """
-                WHERE o.farm_id=?
+                AND o.farm_id=? AND o.owner_user_id=?
                 ORDER BY o.created_at DESC,o.id DESC LIMIT ? OFFSET ?
-                """, (rs, row) -> map(rs, now), farm, size, offset);
+                """, (rs, row) -> map(rs, now), farm, owner, size, offset);
     }
 
-    public long count(UUID farm) {
-        return jdbc.queryForObject("SELECT count(*) FROM subscription_orders WHERE farm_id=?", Long.class, farm);
+    public long count(UUID farm, UUID owner) {
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM subscription_orders WHERE farm_id=? AND owner_user_id=? AND herd_size IS NOT NULL
+                    AND operation IN ('PURCHASE','RENEW','CHANGE')
+                """, Long.class, farm, owner);
     }
 
     public void expireLocalOrders(UUID farm, Instant now) {
@@ -87,6 +92,7 @@ public class SubscriptionOrderRepository {
                     SELECT 1
                     FROM subscription_orders o
                     WHERE o.farm_id=?
+                      AND o.owner_user_id IS NOT NULL AND o.herd_size IS NOT NULL
                       AND o.status IN ('PREPARED','CREATING','PENDING','RECONCILIATION_REQUIRED')
                       AND NOT EXISTS (
                           SELECT 1
@@ -104,31 +110,63 @@ public class SubscriptionOrderRepository {
                 """, Boolean.class, farm));
     }
 
-    /** Checked only for a cash upgrade, under the same farm lock as customer resolution. */
-    public boolean hasPaymentResolution(UUID farm, UUID order) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM subscription_payment_resolutions WHERE farm_id=? AND order_id=?)
-                """, Boolean.class, farm, order));
-    }
-
     public void requireExplicitPolicyForDispatch(UUID farm, UUID order) {
         var snapshots = jdbc.query("""
-                SELECT entitlement_policy_snapshot FROM subscription_orders
+                SELECT entitlement_policy_snapshot,CASE WHEN operation IN ('PURCHASE','RENEW','CHANGE') AND owner_user_id=actor_id
+                    AND herd_size IS NOT NULL THEN owner_user_id END AS purchase_owner,operation<>'PURCHASE' AS bound_term
+                FROM subscription_orders
                 WHERE id=? AND farm_id=? AND entitlement_policy_origin='EXPLICIT' AND entitlement_policy_revision>0
-                """, (rs, row) -> rs.getString(1), order, farm);
-        if (snapshots.size() != 1 || snapshots.getFirst() == null) {
+                """, (rs, row) -> new DispatchPolicy(rs.getString(1), rs.getObject(2, UUID.class), rs.getBoolean(3)), order, farm);
+        if (snapshots.size() != 1 || snapshots.getFirst().snapshot() == null) {
             throw new AppException(ErrorCode.CONFLICT, "A new payment dispatch requires an explicit purchased policy");
         }
-        if (policies.decode(snapshots.getFirst()).schemaVersion() != 2) {
-            throw new AppException(ErrorCode.CONFLICT, "A new payment dispatch requires a schema-2 purchased policy");
+        var policy = snapshots.getFirst();
+        int schema = policies.decode(policy.snapshot()).schemaVersion();
+        if (schema != 3 || policy.owner() == null) {
+            throw new AppException(ErrorCode.CONFLICT, "A new payment dispatch requires an owner plan snapshot");
+        }
+        // Hold the same lock as prepare until the dispatch intent commits, including at expiry.
+        OwnerPurchaseOrderRepository.lockPurchases(jdbc, policy.owner());
+        if (!OwnerPurchaseOrderRepository.isCurrentOwner(jdbc, farm, policy.owner())) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM subscription_orders o WHERE o.id=? AND o.farm_id=? AND o.owner_user_id=?
+                    AND o.status='PREPARED' AND o.expires_at>clock_timestamp()
+                    AND (o.operation='PURCHASE' OR EXISTS (
+                        SELECT 1 FROM owner_term_renewal_orders r
+                        JOIN owner_plan_terms t ON t.id=r.basis_term_id AND t.owner_user_id=o.owner_user_id
+                        LEFT JOIN owner_plan_scheduled_changes c ON c.basis_term_id=t.id
+                            AND c.cancelled_at IS NULL AND c.consumed_by_order_id IS NULL
+                        WHERE o.operation='RENEW' AND r.subscription_order_id=o.id
+                          AND c.id IS NOT DISTINCT FROM r.scheduled_change_id
+                          AND COALESCE(c.target_plan_id,t.service_plan_id)=o.plan_id
+                          AND COALESCE(c.herd_size,t.herd_size)=o.herd_size
+                          AND t.price_vnd>0 AND t.expires_at IS NOT NULL
+                          AND t.effective_at<=clock_timestamp()
+                          AND LEAST(t.expires_at,t.converted_at)=o.basis_expires_at
+                          AND o.basis_expires_at+INTERVAL '168 hours'>clock_timestamp()
+                        UNION ALL
+                        SELECT 1 FROM owner_term_upgrade_orders u
+                        JOIN owner_plan_terms t ON t.id=u.basis_term_id AND t.owner_user_id=o.owner_user_id
+                        WHERE o.operation='CHANGE' AND u.subscription_order_id=o.id
+                          AND t.price_vnd>0 AND t.price_vnd<u.annual_price_vnd AND t.expires_at IS NOT NULL
+                          AND t.effective_at<=clock_timestamp()
+                          AND LEAST(t.expires_at,t.converted_at)=o.basis_expires_at
+                          AND o.basis_expires_at>clock_timestamp()
+                          AND NOT EXISTS (SELECT 1 FROM owner_plan_scheduled_changes c WHERE c.basis_term_id=t.id
+                              AND c.cancelled_at IS NULL AND c.consumed_by_order_id IS NULL))))
+                """, Boolean.class, order, farm, policy.owner()))) {
+            if (policy.boundTerm()) {
+                throw new AppException(ErrorCode.SUBSCRIPTION_STATE_CHANGED, "The order expired or its owner term changed");
+            }
+            throw new AppException(ErrorCode.CONFLICT, "Local order expired");
         }
     }
 
-    public record Offer(ServicePlanDto plan, long version, String status) { }
+    private record DispatchPolicy(String snapshot, UUID owner, boolean boundTerm) {}
 
-    public boolean isDefaultPlan(UUID id) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT is_default FROM service_plans WHERE id=?", Boolean.class, id));
-    }
+    public record Offer(ServicePlanDto plan, long version, String status) { }
 
     public Offer lockOffer(UUID id) {
         return jdbc.query("""
@@ -141,20 +179,22 @@ public class SubscriptionOrderRepository {
     }
 
     public void insert(SubscriptionOrderDto order, UUID actor, String key, PolicySnapshot policy) {
-        if (policy == null || !order.offer().id().equals(policy.planId()) || policy.policyRevision() <= 0) {
+        if (policy == null || policy.policy().schemaVersion() != 3 || !order.offer().id().equals(policy.planId())
+                || policy.policyRevision() <= 0 || !actor.equals(order.ownerUserId()) || order.herdSize() == null
+                || order.herdSize() < 1 || order.herdSize() > 1_000) {
             throw new AppException(ErrorCode.CONFLICT, "Order policy does not match the selected plan");
         }
         try {
             jdbc.update("""
                     INSERT INTO subscription_orders(id,farm_id,actor_id,idempotency_key,plan_id,plan_version,
-                        operation,offer,basis_subscription_id,basis_expires_at,status,created_at,expires_at,
-                        entitlement_policy_snapshot,entitlement_policy_revision,entitlement_policy_origin)
-                    VALUES (?,?,?,?,?,?,?,?::jsonb,?,?,'PREPARED',?,?,?::jsonb,?,'EXPLICIT')
+                        operation,offer,basis_expires_at,status,created_at,expires_at,
+                        entitlement_policy_snapshot,entitlement_policy_revision,entitlement_policy_origin,owner_user_id,herd_size)
+                    VALUES (?,?,?,?,?,?,?,?::jsonb,?,'PREPARED',?,?,?::jsonb,?,'EXPLICIT',?,?)
                     """, order.id(), order.farmId(), actor, key, order.offer().id(), order.planVersion(),
-                    order.operation().name(), json.writeValueAsString(order.offer()), order.basisSubscriptionId(),
+                    order.operation().name(), json.writeValueAsString(order.offer()),
                     order.basisExpiresAt() == null ? null : Timestamp.from(order.basisExpiresAt()),
                     Timestamp.from(order.createdAt()), Timestamp.from(order.expiresAt()),
-                    policies.encode(policy.policy()), policy.policyRevision());
+                    policies.encode(policy.policy()), policy.policyRevision(), order.ownerUserId(), order.herdSize());
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Cannot encode order snapshot", exception);
         }
@@ -176,14 +216,14 @@ public class SubscriptionOrderRepository {
         Timestamp settled = rs.getTimestamp("settlement_applied_at");
         return new SubscriptionOrderDto(rs.getObject("id", UUID.class), rs.getObject("farm_id", UUID.class),
                 rs.getLong("plan_version"), Operation.valueOf(rs.getString("operation")), offer,
-                rs.getObject("basis_subscription_id", UUID.class), basisExpiry == null ? null : basisExpiry.toInstant(),
+                basisExpiry == null ? null : basisExpiry.toInstant(),
                 status, rs.getTimestamp("created_at").toInstant(), expiry,
                 PolicyState.valueOf(rs.getString("entitlement_policy_origin")),
                 policy == null ? null : new PolicySnapshot(offer.id(), rs.getLong("entitlement_policy_revision"), policies.decode(policy)),
-                rs.getObject("payable_vnd", Long.class), rs.getObject("upgrade_quote_id", UUID.class),
                 resolved == null ? null : resolved.toInstant(),
                 settled == null ? null : settled.toInstant(),
-                rs.getString("settlement_status"));
+                rs.getString("settlement_status"), rs.getObject("owner_user_id", UUID.class),
+                rs.getObject("herd_size", Integer.class));
     }
 
     private ServicePlanDto storedOffer(ResultSet rs) throws SQLException {

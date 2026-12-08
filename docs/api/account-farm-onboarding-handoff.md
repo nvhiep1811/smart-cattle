@@ -1,5 +1,7 @@
 # Bàn giao tài khoản, tạo trại và nhân viên đa trại
 
+> Phần tạo trại và cấp Free bên dưới mô tả bản đến V261. Với V262 trở lên, xem [bàn giao #19](../superpowers/plans/goi-giao-tiep.md) và [OpenAPI Core](openapi-core-v1.yaml) để nối đăng ký, thêm trại và thanh toán.
+
 Phạm vi: Core Modular Monolith, các consumer JWT/Sync/AI/MCP/human approval và gateway.
 Source đã bổ sung; các feature mới mặc định OFF. Tài liệu không tự cho phép migrate dev/prod,
 bật feature, gửi mail thật hoặc nghiệm thu FE. Không đọc/chỉnh `.env` trong lượt triển khai này.

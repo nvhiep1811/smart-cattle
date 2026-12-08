@@ -17,24 +17,34 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 @RequiredArgsConstructor
 public class NotificationInboxRepository {
+    private static final String VISIBLE_TO_RECIPIENT = """
+            recipient_user_id=? AND (
+                (related_resource_type IS DISTINCT FROM 'OWNER_PLAN_TERM' AND farm_id IS NOT DISTINCT FROM CAST(? AS uuid))
+                OR (related_resource_type='OWNER_PLAN_TERM' AND EXISTS (
+                    SELECT 1 FROM farm_memberships m
+                    WHERE m.user_id=notifications.recipient_user_id AND m.farm_id=?
+                        AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'
+                ))
+            )
+            """;
+
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
 
     public PageResponse<NotificationView> list(UUID user, UUID farm, boolean unreadOnly, int page, int size) {
-        String where = " WHERE recipient_user_id=? AND farm_id IS NOT DISTINCT FROM CAST(? AS uuid)"
+        String where = " WHERE " + VISIBLE_TO_RECIPIENT
                 + (unreadOnly ? " AND read_at IS NULL" : "");
-        long count = jdbc.queryForObject("SELECT count(*) FROM notifications" + where, Long.class, user, farm);
+        long count = jdbc.queryForObject("SELECT count(*) FROM notifications" + where, Long.class, user, farm, farm);
         var items = jdbc.query("SELECT * FROM notifications" + where + " ORDER BY sent_at DESC,id DESC LIMIT ? OFFSET ?",
-                this::map, user, farm, size, (long) page * size);
+                this::map, user, farm, farm, size, (long) page * size);
         return PageResponse.of(items, page, size, count);
     }
 
     public Optional<NotificationView> read(UUID user, UUID farm, UUID id) {
         return jdbc.query("""
                 UPDATE notifications SET read_at=COALESCE(read_at,CURRENT_TIMESTAMP)
-                WHERE id=? AND recipient_user_id=? AND farm_id IS NOT DISTINCT FROM CAST(? AS uuid)
-                RETURNING *
-                """, this::map, id, user, farm).stream().findFirst();
+                WHERE id=? AND
+                """ + VISIBLE_TO_RECIPIENT + "RETURNING *", this::map, id, user, farm, farm).stream().findFirst();
     }
 
     private NotificationView map(ResultSet row, int index) throws SQLException {

@@ -2,13 +2,9 @@ package com.smartcattle.core_service.domain.subscription.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.farm.api.FarmPaidActivation;
-import com.smartcattle.core_service.domain.farm.entity.Farm.Status;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentSettlementDto;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.VerifiedPaymentEvent;
-import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
-import com.smartcattle.core_service.domain.subscription.upgrade.UpgradeCashSettlementService;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
@@ -22,10 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PaymentSettlementService {
     private final PaymentSettlementRepository payments;
-    private final SubscriptionEntitlementService entitlements;
     private final PaymentReceiptEmailPublisher receipts;
-    private final FarmPaidActivation farms;
-    private final UpgradeCashSettlementService upgrades;
+    private final OwnerPurchaseService ownerPurchases;
 
     @Transactional
     public PaymentSettlementDto accept(String channel, VerifiedPaymentEvent event) {
@@ -94,7 +88,6 @@ public class PaymentSettlementService {
                 || existing.providerSuccess() != event.success()) {
             throw new AppException(ErrorCode.CONFLICT, "Provider reference was reused with different payment data");
         }
-        upgrades.observeTime(existing.result(),event);
         return existing.result();
     }
 
@@ -108,26 +101,21 @@ public class PaymentSettlementService {
         if (!"VERIFIED_PENDING_APPLY".equals(pending.status()) && !"RETRYABLE".equals(pending.status())) {
             return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), pending.status());
         }
-        if (pending.operation()==Operation.UPGRADE && !upgrades.applicationEnabled())
-            return new PaymentSettlementDto(pending.eventId(),pending.settlementId(),pending.orderId(),pending.status());
-        Status farmState = farms.lock(pending.farmId());
-        if (farmState == Status.SUSPENDED || farmState == Status.CLOSED) {
-            if (pending.operation()==Operation.UPGRADE) upgrades.defer(pending);
+        if (!pending.farmActive()) {
             payments.requireReconciliation(pending);
             return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "REQUIRES_RECONCILIATION");
         }
-        Instant upgradeAppliedAt=null;
-        if (pending.operation()==Operation.UPGRADE) {
-            var application=upgrades.apply(pending);
-            if (application.isEmpty()) {
-                payments.requireReconciliation(pending,"Upgrade evidence, timing or purchased basis requires operator reconciliation");
-                return new PaymentSettlementDto(pending.eventId(),pending.settlementId(),pending.orderId(),"REQUIRES_RECONCILIATION");
-            }
-            upgradeAppliedAt=application.get().effectiveAt();
-        } else entitlements.apply(pending);
-        farms.activatePending(pending.farmId());
-        if (upgradeAppliedAt==null) payments.markApplied(pending);
-        else payments.markApplied(pending,upgradeAppliedAt);
+        if (pending.operation() == null || pending.policySnapshot() == null
+                || pending.policySnapshot().policy().schemaVersion() != 3) {
+            payments.requireReconciliation(pending, "Verified payment for a retired farm plan requires operator reconciliation");
+            return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "REQUIRES_RECONCILIATION");
+        }
+        Optional<Instant> application = ownerPurchases.apply(pending);
+        if (application.isEmpty()) {
+            payments.requireReconciliation(pending, "Owner purchase evidence or coverage requires operator reconciliation");
+            return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "REQUIRES_RECONCILIATION");
+        }
+        payments.markApplied(pending, application.orElseThrow());
         receipts.publish(pending);
         return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "APPLIED");
     }

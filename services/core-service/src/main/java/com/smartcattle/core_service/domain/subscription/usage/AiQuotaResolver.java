@@ -2,44 +2,69 @@ package com.smartcattle.core_service.domain.subscription.usage;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capability;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EntitlementPolicy;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyLimits;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicySnapshot;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyState;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementUsageRepository;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiMeter;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiQuota;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiUsagePolicyState;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /** Uses the effective immutable purchased term, never a replacement catalog policy. */
 @Service
-@RequiredArgsConstructor
+@RequiredArgsConstructor(onConstructor_ = @Autowired)
 public class AiQuotaResolver {
     private final EntitlementResolver entitlements;
+    private final EntitlementUsageRepository usage;
+
+    public AiQuotaResolver(EntitlementResolver entitlements) {
+        this(entitlements, null);
+    }
 
     public AiQuota resolve(UUID farmId, AiMeter meter, Instant at) {
         if (farmId == null || meter == null || at == null) throw new AppException(ErrorCode.INVALID_INPUT);
         var effective = entitlements.resolve(farmId, at);
         var snapshot = effective.snapshot();
-        if (effective.state() == PolicyState.LEGACY_COMPAT) {
-            if (effective.effectiveAt() == null || effective.expiresAt() == null
-                    || at.isBefore(effective.effectiveAt()) || !at.isBefore(effective.expiresAt())) {
-                throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Purchased entitlement coverage requires review");
+        if (effective.state() == PolicyState.EXPLICIT && snapshot != null && snapshot.policy().schemaVersion() == 3) {
+            var limits = snapshot.policy().limits();
+            Long limit = meter == AiMeter.AGENT ? limits.aiAgentMonthly() : limits.aiVisionMonthly();
+            if (usage != null && effective.expiresAt() == null && meter == AiMeter.VISION
+                    && usage.countForOwner(entitlements.ownerOf(farmId), at, null).exceeds(limits)) {
+                limit = 0L;
             }
-            return new AiQuota(AiUsagePolicyState.LEGACY_UNMETERED, null, snapshot, effective.expiresAt());
-        }
-        if (effective.state() == PolicyState.EXPLICIT && snapshot != null) {
-            var policy = snapshot.policy();
-            if (policy.schemaVersion() == 2) {
-                Long limit = meter == AiMeter.AGENT ? policy.limits().aiAgentMonthly() : policy.limits().aiVisionMonthly();
-                return new AiQuota(AiUsagePolicyState.EXPLICIT, limit, snapshot, effective.expiresAt());
-            }
-            if (policy.schemaVersion() == 1 && effective.effectiveAt() != null && effective.expiresAt() != null
-                    && !at.isBefore(effective.effectiveAt()) && at.isBefore(effective.expiresAt())) {
-                return new AiQuota(AiUsagePolicyState.LEGACY_UNMETERED, null, snapshot, effective.expiresAt());
-            }
+            return new AiQuota(AiUsagePolicyState.EXPLICIT, limit, snapshot, effective.expiresAt());
         }
         return new AiQuota(AiUsagePolicyState.UNCONFIGURED, null, snapshot, null);
+    }
+
+    UUID ownerOf(UUID farm) {
+        return entitlements.ownerOf(farm);
+    }
+
+    static boolean usesOwnerTerm(AiQuota quota) {
+        return quota.snapshot() != null && quota.snapshot().policy().schemaVersion() == 3;
+    }
+
+    /** Farm operation receipts keep their existing metering-only snapshot format. */
+    static AiQuota ledgerQuota(AiQuota quota) {
+        if (!usesOwnerTerm(quota)) return quota;
+        var source = quota.snapshot();
+        var policy = source.policy();
+        var capabilities = EnumSet.of(Capability.AI_AGENT, Capability.AI_VISION);
+        capabilities.retainAll(policy.capabilities());
+        var limits = policy.limits();
+        var metering = new EntitlementPolicy(2, capabilities, new PolicyLimits(limits.activeCattle(),
+                limits.workerSeats(), limits.aiAgentMonthly(), limits.aiVisionMonthly()));
+        return new AiQuota(quota.state(), quota.limit(),
+                new PolicySnapshot(source.planId(), source.policyRevision(), metering), quota.purchasedCoverageEnd());
     }
 }

@@ -15,7 +15,6 @@ import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementU
 import com.smartcattle.core_service.integration.email.EmailOutboxPayloadCipher;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,7 +22,6 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,41 +64,16 @@ class WorkerEntitlementIntegrationTest {
     @Autowired FarmWorkerInvitationService invitations;
     @Autowired UserRepository users;
     @Autowired JwtService jwt;
-    private final List<Actor> actors = new ArrayList<>();
-    private final List<UUID> plans = new ArrayList<>();
-    private final List<String> usernames = new ArrayList<>();
 
     record Actor(String token, UUID farm, UUID user) {}
     record Worker(UUID membership, UUID user, String token, String emailKey) {}
 
-    @BeforeEach void configureOnlyTestPolicy() {
+    @BeforeEach void requireTestSchema() {
         assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).matches("agent_quota_it_[a-f0-9]{32}");
-        EntitlementTestFixtures.configure(jdbc,
-                jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default=true", UUID.class));
-    }
-
-    @AfterEach void cleanOwnedFixtures() {
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            usernames.forEach(name -> jdbc.update("""
-                    DELETE FROM user_status_audit_logs WHERE user_id IN (SELECT id FROM users WHERE username=?)
-                        OR actor_id IN (SELECT id FROM users WHERE username=?)
-                    """, name, name));
-            for (Actor a : actors) {
-                jdbc.update("DELETE FROM email_outbox WHERE idempotency_key IN (SELECT email_key FROM farm_worker_invitations WHERE farm_id=?)", a.farm());
-                for (String table : List.of("farm_worker_invitations", "operations_audit_logs", "farm_entitlement_terms",
-                        "farm_subscriptions", "farm_memberships", "sync_change_logs", "sync_farm_counters")) {
-                    jdbc.update("DELETE FROM " + table + " WHERE farm_id=?", a.farm());
-                }
-                jdbc.update("DELETE FROM farms WHERE id=?", a.farm());
-                jdbc.update("DELETE FROM users WHERE id=?", a.user());
-            }
-            usernames.forEach(name -> jdbc.update("DELETE FROM users WHERE username=?", name));
-            plans.forEach(id -> jdbc.update("DELETE FROM service_plans WHERE id=?", id));
-        });
     }
 
     @Test void twoCreatesCannotUseLastWorkerSeatTwice() throws Exception {
-        Actor a = owner(); policy(a, 1L);
+        Actor a = owner(); policy(a, 1);
         String first = username(), second = username();
         var results = concurrently(() -> create(a, first), () -> create(a, second));
         assertThat(results.stream().map(response -> response.getStatus()).toList()).containsExactlyInAnyOrder(201, 409);
@@ -113,7 +86,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void rejectedCreationLeavesNoAccountMembershipInvitationOrEmail() throws Exception {
-        Actor a = owner(); policy(a, 0L); String name = username();
+        Actor a = owner(); policy(a, 0); String name = username();
         var result = create(a, name);
         assertThat(result.getStatus()).isEqualTo(409);
         assertThat(result.getContentAsString()).contains("SUBSCRIPTION_LIMIT_EXCEEDED");
@@ -125,11 +98,11 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void acceptingReservedInviteDoesNotAddSeatEvenAfterDowngrade() throws Exception {
-        Actor a = owner(); policy(a, 1L);
+        Actor a = owner(); policy(a, 1);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isZero(); // owner excluded
         Worker worker = createWorker(a);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
-        policy(a, 0L);
+        policy(a, 0);
         assertThat(accept(worker.token()).getStatus()).isEqualTo(200);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT enabled AND email_verified FROM users WHERE id=?", Boolean.class, worker.user())).isTrue();
@@ -139,7 +112,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void validResendPreservesReservationAtZeroCapacityAndRevokesOldToken() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker old = createWorker(a); policy(a, 0L);
+        Actor a = owner(); policy(a, 1); Worker old = createWorker(a); policy(a, 0);
         assertThat(resend(a, old).getStatus()).isEqualTo(200);
         Worker replacement = pending(old.membership());
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
@@ -149,7 +122,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void expiredInviteFreesSeatWithoutSchedulerAndResendMustReacquireIt() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker expired = createWorker(a); expire(expired);
+        Actor a = owner(); policy(a, 1); Worker expired = createWorker(a); expire(expired);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isZero();
         assertThat(jdbc.queryForObject("SELECT status FROM farm_memberships WHERE id=?", String.class, expired.membership())).isEqualTo("ACTIVE");
         assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id=?", Boolean.class, expired.user())).isFalse();
@@ -165,7 +138,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void acceptedWorkerDisableReleasesSeatAndReactivationCannotOverflow() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker first = createWorker(a);
+        Actor a = owner(); policy(a, 1); Worker first = createWorker(a);
         assertThat(accept(first.token()).getStatus()).isEqualTo(200);
         assertThat(status(a, first, false).getStatus()).isEqualTo(200);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isZero();
@@ -179,7 +152,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void expiredUnacceptedReactivationDoesNotAllocateSeatOrEnableUser() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker first = createWorker(a); expire(first);
+        Actor a = owner(); policy(a, 1); Worker first = createWorker(a); expire(first);
         assertThat(status(a, first, false).getStatus()).isEqualTo(200);
         createWorker(a);
         assertThat(status(a, first, true).getStatus()).isEqualTo(200);
@@ -189,21 +162,21 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void reactivatingValidDisabledReservationRequiresCapacity() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker first = createWorker(a);
+        Actor a = owner(); policy(a, 1); Worker first = createWorker(a);
         // Historical disabled membership with a still-valid reservation. Public disable now revokes that invitation.
         jdbc.update("UPDATE farm_memberships SET status='DISABLED',version=version+1 WHERE id=?", first.membership());
-        policy(a, 0L);
+        policy(a, 0);
         assertThat(status(a, first, true).getStatus()).isEqualTo(409);
-        policy(a, 1L);
+        policy(a, 1);
         assertThat(status(a, first, true).getStatus()).isEqualTo(200);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
     }
 
     @Test void publicDisableReleasesTheReservationAndEnableCannotReviveTheOldActivationToken() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker first = createWorker(a);
+        Actor a = owner(); policy(a, 1); Worker first = createWorker(a);
         assertThat(status(a, first, false).getStatus()).isEqualTo(200);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isZero();
-        policy(a, 0L);
+        policy(a, 0);
         assertThat(status(a, first, true).getStatus()).isEqualTo(200); // No activated account or valid reservation adds a seat.
         assertThat(accept(first.token()).getStatus()).isEqualTo(400);
         assertThat(resend(a, first).getStatus()).isEqualTo(409);
@@ -212,7 +185,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void acceptanceChecksExpiryAfterWaitingForUserLock() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker worker = createWorker(a);
+        Actor a = owner(); policy(a, 1); Worker worker = createWorker(a);
         Instant expires = Instant.now().plusSeconds(3);
         jdbc.update("UPDATE farm_worker_invitations SET token_expires_at=? WHERE membership_id=?", Timestamp.from(expires), worker.membership());
         try (var pool = Executors.newSingleThreadExecutor()) {
@@ -232,7 +205,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void acceptAndResendDoNotDeadlockOrProduceTwoSeats() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker worker = createWorker(a);
+        Actor a = owner(); policy(a, 1); Worker worker = createWorker(a);
         var results = concurrently(() -> accept(worker.token()), () -> resend(a, worker));
         assertThat(results.get(0).getStatus()).isIn(200, 400);
         assertThat(results.get(1).getStatus()).isIn(200, 409);
@@ -242,7 +215,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void acceptAndDisableLeaveNoActiveSeatAfterDisable() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker worker = createWorker(a);
+        Actor a = owner(); policy(a, 1); Worker worker = createWorker(a);
         var results = concurrently(() -> accept(worker.token()), () -> status(a, worker, false));
         assertThat(results.get(0).getStatus()).isIn(200, 400);
         assertThat(results.get(1).getStatus()).isEqualTo(200);
@@ -251,7 +224,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void foreignOwnerCannotManageReservationsOrRevealQuota() throws Exception {
-        Actor a = owner(), foreign = owner(); policy(a, 1L); Worker worker = createWorker(a); policy(a, 0L);
+        Actor a = owner(), foreign = owner(); policy(a, 1); Worker worker = createWorker(a); policy(a, 0);
         Actor forged = new Actor(foreign.token(), a.farm(), foreign.user());
         assertThat(create(forged, username()).getStatus()).isEqualTo(403);
         var result = resend(forged, worker);
@@ -261,7 +234,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void acceptanceWaitsForFarmAndRechecksExpiryAfterFarmWait() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker worker = createWorker(a);
+        Actor a = owner(); policy(a, 1); Worker worker = createWorker(a);
         Instant expires = Instant.now().plusSeconds(3);
         jdbc.update("UPDATE farm_worker_invitations SET token_expires_at=? WHERE membership_id=?", Timestamp.from(expires), worker.membership());
         try (var pool = Executors.newSingleThreadExecutor()) {
@@ -281,7 +254,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void createAndExpiredResendCannotBothUseLastSeat() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker expired = createWorker(a); expire(expired);
+        Actor a = owner(); policy(a, 1); Worker expired = createWorker(a); expire(expired);
         String newName = username();
         var results = concurrently(() -> create(a, newName), () -> resend(a, expired));
         assertThat(results.get(0).getStatus()).isIn(201, 409);
@@ -295,19 +268,19 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void twoReactivationsCannotUseLastSeatTwice() throws Exception {
-        Actor a = owner(); policy(a, 2L); Worker first = createWorker(a), second = createWorker(a);
+        Actor a = owner(); policy(a, 2); Worker first = createWorker(a), second = createWorker(a);
         assertThat(accept(first.token()).getStatus()).isEqualTo(200);
         assertThat(accept(second.token()).getStatus()).isEqualTo(200);
         assertThat(status(a, first, false).getStatus()).isEqualTo(200);
         assertThat(status(a, second, false).getStatus()).isEqualTo(200);
-        policy(a, 1L);
+        policy(a, 1);
         var results = concurrently(() -> status(a, first, true), () -> status(a, second, true));
         assertThat(results.stream().map(response -> response.getStatus()).toList()).containsExactlyInAnyOrder(200, 409);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
     }
 
     @Test void cleanupAndExpiredResendDoNotInvertLocksOrReviveOldToken() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker expired = createWorker(a); expire(expired);
+        Actor a = owner(); policy(a, 1); Worker expired = createWorker(a); expire(expired);
         var results = concurrently(() -> { invitations.cleanupExpired(); return 200; }, () -> resend(a, expired).getStatus());
         assertThat(results).containsExactly(200, 200);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
@@ -317,7 +290,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void cleanupAndExpiredAcceptanceCannotEnableWorker() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker expired = createWorker(a); expire(expired);
+        Actor a = owner(); policy(a, 1); Worker expired = createWorker(a); expire(expired);
         var results = concurrently(() -> { invitations.cleanupExpired(); return 200; }, () -> accept(expired.token()).getStatus());
         assertThat(results).containsExactly(200, 400);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isZero();
@@ -325,15 +298,15 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void concurrentDowngradeDoesNotInvalidateReservedAcceptance() throws Exception {
-        Actor a = owner(); policy(a, 1L); Worker worker = createWorker(a);
-        var results = concurrently(() -> { policy(a, 0L); return 200; }, () -> accept(worker.token()).getStatus());
+        Actor a = owner(); policy(a, 1); Worker worker = createWorker(a);
+        var results = concurrently(() -> { policy(a, 0); return 200; }, () -> accept(worker.token()).getStatus());
         assertThat(results).containsExactly(200, 200);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
         assertThat(create(a, username()).getStatus()).isEqualTo(409);
     }
 
     @Test void platformReactivationCannotBypassWorkerCapacityOrMutateAuthStateOnRejection() throws Exception {
-        Actor a = owner(), admin = admin(); policy(a, 1L); Worker worker = createWorker(a);
+        Actor a = owner(), admin = admin(); policy(a, 1); Worker worker = createWorker(a);
         assertThat(accept(worker.token()).getStatus()).isEqualTo(200);
         assertThat(accountStatus(admin, worker.user(), false).getStatus()).isEqualTo(200);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isZero();
@@ -351,7 +324,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void platformReactivationKeepsValidReservationNeutralAndOwnerOutsideWorkerQuota() throws Exception {
-        Actor a = owner(), admin = admin(); policy(a, 1L); Worker worker = createWorker(a); policy(a, 0L);
+        Actor a = owner(), admin = admin(); policy(a, 1); Worker worker = createWorker(a); policy(a, 0);
         assertThat(accountStatus(admin, worker.user(), true).getStatus()).isEqualTo(200);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
         assertThat(accountStatus(admin, a.user(), false).getStatus()).isEqualTo(200);
@@ -360,7 +333,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void concurrentPlatformEnableAndCreateCannotAllocateLastSeatTwice() throws Exception {
-        Actor a = owner(), admin = admin(); policy(a, 1L); Worker worker = createWorker(a);
+        Actor a = owner(), admin = admin(); policy(a, 1); Worker worker = createWorker(a);
         assertThat(accept(worker.token()).getStatus()).isEqualTo(200);
         assertThat(accountStatus(admin, worker.user(), false).getStatus()).isEqualTo(200);
         String newName = username();
@@ -372,7 +345,7 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void globalEnableChecksEveryWorkerFarmAndRollsBackWhenOneHasNoSeat() throws Exception {
-        Actor a = owner(), b = owner(), admin = admin(); policy(a, 1L); policy(b, 0L);
+        Actor a = owner(), b = owner(), admin = admin(); policy(a, 1); policy(b, 0);
         Worker worker = createWorker(a); assertThat(accept(worker.token()).getStatus()).isEqualTo(200);
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FIELD_WORKER')",
                 UUID.randomUUID(), b.farm(), worker.user()); // existing/legacy multi-farm account, no new attach API
@@ -382,14 +355,14 @@ class WorkerEntitlementIntegrationTest {
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isZero();
         assertThat(usage.count(b.farm(), Instant.now()).workerSeats()).isZero();
         assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id=?", Boolean.class, worker.user())).isFalse();
-        policy(b, 1L);
+        policy(b, 1);
         assertThat(accountStatus(admin, worker.user(), true).getStatus()).isEqualTo(200);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
         assertThat(usage.count(b.farm(), Instant.now()).workerSeats()).isEqualTo(1);
     }
 
     @Test void concurrentAccountEnableAndReservedAcceptDoNotInvertFarmUserLocks() throws Exception {
-        Actor a = owner(), admin = admin(); policy(a, 1L); Worker worker = createWorker(a); policy(a, 0L);
+        Actor a = owner(), admin = admin(); policy(a, 1); Worker worker = createWorker(a); policy(a, 0);
         var results = concurrently(() -> accountStatus(admin, worker.user(), true), () -> accept(worker.token()));
         assertThat(results.get(0).getStatus()).isIn(200, 409);
         assertThat(results.get(1).getStatus()).isIn(200, 400);
@@ -398,18 +371,18 @@ class WorkerEntitlementIntegrationTest {
     }
 
     @Test void invitationAcceptanceCannotEnableUnreservedWorkersInAnotherFarm() throws Exception {
-        Actor a = owner(), b = owner(); policy(a, 1L); policy(b, 0L);
+        Actor a = owner(), b = owner(); policy(a, 1); policy(b, 0);
         Worker worker = createWorker(a);
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FIELD_WORKER')",
                 UUID.randomUUID(), b.farm(), worker.user()); // legacy multi-farm binding, not an attach endpoint
-        policy(a, 0L); // the existing invitation still reserves its original seat
+        policy(a, 0); // the existing invitation still reserves its original seat
         var rejected = accept(worker.token());
         assertThat(rejected.getStatus()).isEqualTo(409);
         assertThat(rejected.getContentAsString()).contains("SUBSCRIPTION_LIMIT_EXCEEDED");
         assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id=?", Boolean.class, worker.user())).isFalse();
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
         assertThat(usage.count(b.farm(), Instant.now()).workerSeats()).isZero();
-        policy(b, 1L);
+        policy(b, 1);
         assertThat(accept(worker.token()).getStatus()).isEqualTo(200);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
         assertThat(usage.count(b.farm(), Instant.now()).workerSeats()).isEqualTo(1);
@@ -421,9 +394,8 @@ class WorkerEntitlementIntegrationTest {
                 "password", "StrongPass!123", "farmName", name));
         assertThat(response.getStatus()).isEqualTo(201);
         JsonNode data = json.readTree(response.getContentAsString()).path("data");
-        Actor actor = new Actor(data.path("token").asString(), UUID.fromString(data.at("/user/memberships/0/farmId").asString()),
+        return new Actor(data.path("token").asString(), UUID.fromString(data.at("/user/memberships/0/farmId").asString()),
                 UUID.fromString(data.at("/user/id").asString()));
-        actors.add(actor); return actor;
     }
 
     private Actor admin() throws Exception {
@@ -439,23 +411,18 @@ class WorkerEntitlementIntegrationTest {
                 Map.of("enabled", enabled, "expectedVersion", version, "reason", "quota test"));
     }
 
-    private void policy(Actor a, Long quota) {
-        UUID plan = UUID.randomUUID(); plans.add(plan);
-        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Worker quota fixture',10000,'VND',1,'ACTIVE')",
-                plan, "WORKER_QUOTA_" + plan);
+    private void policy(Actor a, long quota) {
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, a.farm());
-            jdbc.update("DELETE FROM farm_entitlement_terms WHERE farm_id=?", a.farm());
-            jdbc.update("""
-                    INSERT INTO farm_entitlement_terms(id,farm_id,service_plan_id,effective_at,expires_at,
-                        policy_snapshot,policy_revision,policy_origin) VALUES (?,?,?,?,?,?::jsonb,1,'EXPLICIT')
-                    """, UUID.randomUUID(), a.farm(), plan, Timestamp.from(Instant.now().minusSeconds(60)),
-                    Timestamp.from(Instant.parse("2090-01-01T00:00:00Z")),
-                    "{\"schemaVersion\":1,\"capabilities\":[],\"limits\":{\"activeCattle\":50,\"workerSeats\":" + quota + "}}");
+            EntitlementTestFixtures.setFreeAccountPolicy(jdbc, a.user(), """
+                    {"schemaVersion":3,"capabilities":[],"limits":{"activeCattle":50,"workerSeats":%d,"aiAgentMonthly":0,"aiVisionMonthly":0}}
+                    """.formatted(quota));
         });
     }
 
-    private String username() { String name = "seat_" + UUID.randomUUID().toString().replace("-", ""); usernames.add(name); return name; }
+    private String username() {
+        return "seat_" + UUID.randomUUID().toString().replace("-", "");
+    }
     private String path(Actor a) { return "/farms/" + a.farm() + "/workers"; }
     private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, Actor a) {
         return request.header("Authorization", "Bearer " + a.token()).header("X-Farm-Id", a.farm());

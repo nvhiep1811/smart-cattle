@@ -44,9 +44,8 @@ public class PaymentSettlementRepository {
 
     public Optional<Binding> findBinding(String channel, long orderCode) {
         return jdbc.query("""
-                SELECT o.id,o.farm_id,o.provider_order_code,o.provider_request->>'amount' AS expected_amount,
-                       o.provider_link->>'paymentLinkId' AS payment_link_id,o.plan_id,o.operation,
-                       o.offer::text AS offer,o.basis_subscription_id,o.basis_expires_at
+                SELECT o.id,o.farm_id,o.provider_request->>'amount' AS expected_amount,
+                       o.provider_link->>'paymentLinkId' AS payment_link_id
                 FROM subscription_orders o
                 WHERE o.provider_channel=? AND o.provider_order_code=?
                   AND o.status IN ('CREATING','PENDING','RECONCILIATION_REQUIRED','PAYMENT_RESOLVED')
@@ -70,8 +69,9 @@ public class PaymentSettlementRepository {
                   AND (o.provider_link IS NULL OR o.provider_link->>'paymentLinkId'=e.payment_link_id)
                   AND length(btrim(e.provider_reference))>0 AND s.applied_at IS NULL AND o.settlement_applied_at IS NULL
                   AND o.status IN ('CREATING','PENDING','RECONCILIATION_REQUIRED')
-                  AND (s.status IN ('VERIFIED_PENDING_APPLY','RETRYABLE') OR
-                    (s.status='REQUIRES_RECONCILIATION' AND o.operation<>'UPGRADE' AND f.status IN ('ACTIVE','PENDING_ACTIVATION')))
+                  AND o.operation IN ('PURCHASE','RENEW','CHANGE') AND o.owner_user_id=o.actor_id AND o.herd_size IS NOT NULL
+                  AND o.entitlement_policy_snapshot->>'schemaVersion'='3' AND f.status='ACTIVE'
+                  AND s.status IN ('VERIFIED_PENDING_APPLY','RETRYABLE','REQUIRES_RECONCILIATION')
                   AND NOT EXISTS(SELECT 1 FROM subscription_payment_event_resolution_actions a WHERE a.payment_event_id=e.id)
                   AND NOT EXISTS(SELECT 1 FROM subscription_payment_resolutions p WHERE p.payment_event_id=e.id)
                 """,event)==1;
@@ -142,19 +142,31 @@ public class PaymentSettlementRepository {
         return jdbc.query("""
                 SELECT s.id AS settlement_id,s.subscription_order_id,s.payment_event_id,s.farm_id,s.status,
                        s.expected_amount,s.paid_amount,s.currency,e.state,e.provider_channel,e.provider_order_code,
-                       e.payment_link_id,e.provider_reference,o.operation,o.plan_id,o.offer::text AS offer,
-                       o.basis_subscription_id,o.basis_expires_at,o.entitlement_policy_origin,
-                       o.entitlement_policy_snapshot,o.entitlement_policy_revision
+                       e.payment_link_id,e.provider_reference,o.plan_id,o.offer::text AS offer,
+                       CASE WHEN o.operation IN ('PURCHASE','RENEW','CHANGE') THEN o.operation END AS operation,
+                       o.basis_expires_at,o.entitlement_policy_origin,
+                       CASE WHEN o.owner_user_id=o.actor_id AND o.herd_size IS NOT NULL
+                           AND o.entitlement_policy_snapshot->>'schemaVersion'='3'
+                           THEN o.entitlement_policy_snapshot END AS entitlement_policy_snapshot,
+                       o.entitlement_policy_revision,f.status='ACTIVE' AS farm_active
                 FROM subscription_payment_settlements s
                 JOIN subscription_payment_events e ON e.id=s.payment_event_id
                 JOIN subscription_orders o ON o.id=s.subscription_order_id
+                JOIN farms f ON f.id=s.farm_id
                 WHERE s.payment_event_id=? AND s.farm_id=? AND o.farm_id=s.farm_id
                 FOR UPDATE OF s,e,o
                 """, (rs, row) -> pending(rs), eventId, farm.get()).stream().findFirst();
     }
 
-    public void markApplied(PendingSettlement settlement) {
-        markApplied(settlement,Instant.now());
+    public record OwnerPurchase(UUID owner, int herdSize) {}
+
+    /** Reads metadata from the order already locked by lockForApply. */
+    public Optional<OwnerPurchase> lockedOwnerPurchase(UUID farm, UUID order) {
+        return jdbc.query("""
+                SELECT owner_user_id,herd_size FROM subscription_orders
+                WHERE farm_id=? AND id=? AND owner_user_id=actor_id AND herd_size IS NOT NULL
+                """, (rs, row) -> new OwnerPurchase(rs.getObject(1, UUID.class), rs.getInt(2)), farm, order)
+                .stream().findFirst();
     }
 
     public void markApplied(PendingSettlement settlement,Instant applicationTime) {
@@ -210,24 +222,22 @@ public class PaymentSettlementRepository {
 
     private Binding binding(ResultSet rs) throws SQLException {
         return new Binding(rs.getObject("id", UUID.class), rs.getObject("farm_id", UUID.class),
-                rs.getLong("provider_order_code"), Long.parseLong(rs.getString("expected_amount")),
-                rs.getString("payment_link_id"), rs.getObject("plan_id", UUID.class),
-                Operation.valueOf(rs.getString("operation")), decodeOffer(rs.getString("offer")),
-                rs.getObject("basis_subscription_id", UUID.class), instant(rs, "basis_expires_at"));
+                Long.parseLong(rs.getString("expected_amount")), rs.getString("payment_link_id"));
     }
 
     private PendingSettlement pending(ResultSet rs) throws SQLException {
+        String operation = rs.getString("operation");
         return new PendingSettlement(rs.getObject("settlement_id", UUID.class), rs.getObject("subscription_order_id", UUID.class),
                 rs.getObject("payment_event_id", UUID.class), rs.getObject("farm_id", UUID.class), rs.getString("status"),
                 rs.getLong("expected_amount"), rs.getLong("paid_amount"), rs.getString("currency"), rs.getString("state"),
                 rs.getString("provider_channel"), rs.getLong("provider_order_code"), rs.getString("payment_link_id"),
-                rs.getString("provider_reference"), Operation.valueOf(rs.getString("operation")),
+                rs.getString("provider_reference"), operation == null ? null : Operation.valueOf(operation),
                 rs.getObject("plan_id", UUID.class), decodeOffer(rs.getString("offer")),
-                rs.getObject("basis_subscription_id", UUID.class), instant(rs, "basis_expires_at"),
+                instant(rs, "basis_expires_at"),
                 PolicyState.valueOf(rs.getString("entitlement_policy_origin")),
                 rs.getString("entitlement_policy_snapshot") == null ? null
                     : new PolicySnapshot(rs.getObject("plan_id", UUID.class), rs.getLong("entitlement_policy_revision"),
-                        policies.decode(rs.getString("entitlement_policy_snapshot"))));
+                        policies.decode(rs.getString("entitlement_policy_snapshot"))), rs.getBoolean("farm_active"));
     }
 
     private Instant instant(ResultSet rs, String column) throws SQLException {
@@ -240,9 +250,7 @@ public class PaymentSettlementRepository {
         catch (JsonProcessingException failure) { throw new SQLException("Invalid payment offer snapshot", failure); }
     }
 
-    public record Binding(UUID orderId, UUID farmId, long providerOrderCode, long expectedAmount, String paymentLinkId,
-                          UUID planId, Operation operation, ServicePlanDto offer, UUID basisSubscriptionId,
-                          Instant basisExpiresAt) { }
+    public record Binding(UUID orderId, UUID farmId, long expectedAmount, String paymentLinkId) { }
 
     public record ExistingEvent(PaymentSettlementDto result, long orderCode, long amount, String currency,
                                 String paymentLinkId, String reference, String providerCode, boolean providerSuccess) { }
@@ -251,6 +259,6 @@ public class PaymentSettlementRepository {
                                     long expectedAmount, long paidAmount, String currency, String eventState,
                                     String providerChannel, long providerOrderCode, String paymentLinkId,
                                     String providerReference, Operation operation, UUID planId, ServicePlanDto offer,
-                                    UUID basisSubscriptionId, Instant basisExpiresAt,
-                                    PolicyState policyState, PolicySnapshot policySnapshot) { }
+                                    Instant basisExpiresAt, PolicyState policyState, PolicySnapshot policySnapshot,
+                                    boolean farmActive) { }
 }

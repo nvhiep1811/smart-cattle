@@ -1,6 +1,6 @@
 package com.smartcattle.core_service.contract;
 
-import com.smartcattle.core_service.domain.farm.dto.AccountOnboardingDto;
+import com.smartcattle.core_service.domain.farm.dto.FarmCreationDtos;
 import com.smartcattle.core_service.domain.farm.dto.ExistingWorkerInvitationDtos;
 import com.smartcattle.core_service.domain.farm.dto.FarmSetupDto;
 import com.smartcattle.core_service.domain.auth.api.AuthMembershipView;
@@ -26,8 +26,10 @@ class AccountOnboardingOpenApiContractTest {
         Map<?, ?> corePaths = map(read("openapi-core-v1.yaml"), "paths");
         Map<?, ?> contract = read(SUPPLEMENT), paths = map(contract, "paths");
         assertThat(contract.get("security").toString()).contains("bearerAuth");
+        assertThat(corePaths.get("/account/onboarding")).isNull();
+        assertThat(paths.get("/account/onboarding")).isNull();
         for (String route : List.of("/auth/registrations", "/auth/registrations/verify", "/auth/registrations/resend",
-                "/account/onboarding", "/farms/{farmId}/setup", "/farms/{farmId}/worker-invitations",
+                "/farms/{farmId}/setup", "/farms/{farmId}/worker-invitations",
                 "/farms/{farmId}/worker-invitations/{invitationId}", "/account/worker-invitations",
                 "/account/worker-invitations/accept", "/account/worker-invitations/{invitationId}/decline")) {
             assertThat(map(corePaths, route).get("$ref")).isEqualTo("./" + SUPPLEMENT + "#/paths/" + route.replace("/", "~1"));
@@ -42,7 +44,7 @@ class AccountOnboardingOpenApiContractTest {
 
     @Test void publishedResponseFieldsMatchTheActualNarrowRecords() throws Exception {
         Map<?, ?> schemas = map(map(read(SUPPLEMENT), "components"), "schemas");
-        Map<String, Class<?>> records = Map.of("AccountOnboarding", AccountOnboardingDto.class, "FarmSetup", FarmSetupDto.class,
+        Map<String, Class<?>> records = Map.of("FarmSetup", FarmSetupDto.class,
                 "MembershipInvitationIssued", ExistingWorkerInvitationDtos.Issued.class,
                 "MembershipInvitationAccepted", ExistingWorkerInvitationDtos.Accepted.class,
                 "MembershipInvitationInbox", ExistingWorkerInvitationDtos.Inbox.class,
@@ -63,27 +65,27 @@ class AccountOnboardingOpenApiContractTest {
                 .isEqualTo(Arrays.stream(AuthMembershipView.class.getRecordComponents()).map(c -> c.getName()).collect(Collectors.toSet()));
     }
 
-    @Test void canonicalSubscriptionSummaryExpressesRestrictedAndPendingStatesWithoutFabricatedPolicy() throws Exception {
+    @Test void canonicalSubscriptionSummaryUsesOnlyActiveAccountPlanStates() throws Exception {
         Map<?, ?> schemas = map(map(read("openapi-subscription-entitlements-v1.yaml"), "components"), "schemas");
         Map<?, ?> view = map(schemas, "EntitlementView"), properties = map(view, "properties");
         assertThat(view.get("required").toString()).contains("accessState");
-        assertThat(map(properties, "accessState").get("enum")).isEqualTo(List.of("FREE", "PAID", "PENDING_PAYMENT", "READ_ONLY"));
+        assertThat(map(properties, "accessState").get("enum")).isEqualTo(List.of("FREE", "PAID"));
         assertThat(map(properties, "effective").get("type")).isEqualTo(List.of("object", "null"));
         assertThat(map(properties, "aiUsage").get("oneOf")).isNotNull();
     }
 
-    @Test void rolloutFlagsAreOffByDefaultAndForwardedByBothComposeModes() throws Exception {
-        String example = Files.readString(ROOT.resolve(".env.example"));
-        String application = Files.readString(Path.of("src/main/resources/application.yaml"));
-        for (String flag : List.of("ACCOUNT_ONBOARDING_ENABLED", "FARM_EXISTING_WORKER_INVITATIONS_ENABLED")) {
-            assertThat(example).contains(flag + "=false");
-            assertThat(application).contains("${" + flag + ":false}");
-            for (String mode : List.of("dev", "prod")) assertThat(Files.readString(ROOT.resolve(
-                    "infrastructure/docker/docker-compose." + mode + ".yml"))).contains(flag + ": ${" + flag + ":-false}");
-        }
-        String handoff = Files.readString(DOCS.resolve("account-farm-onboarding-handoff.md"));
-        assertThat(handoff).contains("FARM_REAUTHENTICATION_REQUIRED", "READ_ONLY", "PENDING_PAYMENT", "CODE", "REGISTRATION",
-                "V151", "V158", "24", "90", "OFF", "FE", "MCP");
+    @Test void farmCreationContractUsesOnlyAccountQuotaAndActiveState() throws Exception {
+        Map<?, ?> schemas = map(map(read("openapi-multi-farm-v1.yaml"), "components"), "schemas");
+        Map<?, ?> request = map(map(schemas, "CreateAdditionalFarm"), "properties");
+        assertThat(request.keySet().stream().map(Object::toString).collect(Collectors.toSet()))
+                .isEqualTo(Arrays.stream(FarmCreationDtos.Request.class.getRecordComponents())
+                        .map(c -> c.getName()).collect(Collectors.toSet()));
+        Map<?, ?> data = map(map(map(schemas, "FarmCreationEnvelope"), "properties"), "data");
+        assertThat(map(map(data, "properties"), "farmStatus").get("const")).isEqualTo("ACTIVE");
+        assertThat(map(map(data, "properties"), "accessState").get("const")).isEqualTo("ACTIVE");
+        Map<?, ?> conflict = map(map(map(schemas, "FarmLimitEnvelope"), "properties"), "data");
+        assertThat(map(conflict, "properties").keySet().stream().map(Object::toString).collect(Collectors.toSet()))
+                .containsExactlyInAnyOrder("limit", "planName");
     }
 
     private Map<?, ?> read(String file) throws Exception {

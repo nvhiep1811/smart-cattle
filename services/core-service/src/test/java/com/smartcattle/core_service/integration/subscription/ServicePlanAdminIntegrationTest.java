@@ -71,7 +71,7 @@ class ServicePlanAdminIntegrationTest {
         jdbc.execute("ALTER TABLE " + schema + ".service_plan_audit_logs ADD CONSTRAINT " + constraint
                 + " CHECK (actor_id <> '" + actor.getId() + "'::uuid) NOT VALID");
         try {
-            CreateServicePlanRequest request = json.readValue(payload(code, 1000, 1), CreateServicePlanRequest.class);
+            CreateServicePlanRequest request = json.readValue(payload(code), CreateServicePlanRequest.class);
             assertThatThrownBy(() -> service.createDraft(request)).isInstanceOf(DataIntegrityViolationException.class);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM service_plans WHERE code=?", Integer.class, code)).isZero();
         } finally {
@@ -86,19 +86,19 @@ class ServicePlanAdminIntegrationTest {
                 .password("test-only-unused-hash").platformRole(admin ? PlatformRole.SUPER_ADMIN : null).build());
     }
 
-    private String payload(String code, Object price, Object period) throws Exception {
-        return json.writeValueAsString(Map.of("code", code, "name", "Gói thử nghiệm",
-                "price", price, "currency", "VND", "billingPeriodMonths", period,
-                "features", new String[]{"REPORTING"}, "limits", Map.of("cattle", 25)));
+    private String payload(String code) throws Exception {
+        return json.writeValueAsString(Map.of("code", code, "name", "Gói thử nghiệm"));
     }
 
     @Test void administratorCreatesUnpublishedOfferWithAudit() throws Exception {
         var admin = actor(true);
         String code = "TEST_" + UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT);
         String body = mvc.perform(post("/admin/service-plans").header("Authorization", "Bearer " + tokens.generateToken(admin))
-                .contentType("application/json").content(payload(code, 125000, 1)))
+                .contentType("application/json").content(payload(code)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.data.status").value("DISABLED"))
                 .andExpect(jsonPath("$.data.plan.currency").value("VND"))
+                .andExpect(jsonPath("$.data.plan.billingPeriodMonths").value(12))
+                .andExpect(jsonPath("$.data.plan.price").value(0))
                 .andReturn().getResponse().getContentAsString();
         UUID id = UUID.fromString(json.readTree(body).path("data").path("plan").path("id").asText());
         assertThat(jdbc.queryForObject("SELECT actor_id FROM service_plan_audit_logs WHERE plan_id=?", UUID.class, id))
@@ -116,22 +116,25 @@ class ServicePlanAdminIntegrationTest {
     @Test void rejectsAnonymousAndNonAdminReadsAndWrites() throws Exception {
         var ordinary = actor(false);
         mvc.perform(get("/admin/service-plans")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/admin/service-plans").contentType("application/json").content(payload("TEST", 1000, 1)))
+        mvc.perform(post("/admin/service-plans").contentType("application/json").content(payload("TEST")))
                 .andExpect(status().isUnauthorized());
         String token = "Bearer " + tokens.generateToken(ordinary);
         mvc.perform(get("/admin/service-plans").header("Authorization", token)).andExpect(status().isForbidden());
         mvc.perform(post("/admin/service-plans").header("Authorization", token)
-                .contentType("application/json").content(payload("TEST", 1000, 1))).andExpect(status().isForbidden());
+                .contentType("application/json").content(payload("TEST"))).andExpect(status().isForbidden());
     }
 
-    @Test void validatesPricePeriodAndDuplicateCodeWithoutExtraAudit() throws Exception {
+    @Test void rejectsLegacyPricingAndDuplicateCodeWithoutExtraAudit() throws Exception {
         String token = "Bearer " + tokens.generateToken(actor(true));
-        for (String invalid : new String[]{payload("TEST", -1, 1), payload("TEST", 10.5, 1), payload("TEST", 1000, 0)}) {
+        for (String invalid : List.of(payload("invalid-code"),
+                "{\"code\":\"TEST\",\"name\":\" \"}",
+                "{\"code\":\"TEST\",\"name\":\"Gói thử nghiệm\",\"price\":1000}",
+                "{\"code\":\"TEST\",\"name\":\"Gói thử nghiệm\",\"billingPeriodMonths\":12}")) {
             mvc.perform(post("/admin/service-plans").header("Authorization", token)
                     .contentType("application/json").content(invalid)).andExpect(status().isBadRequest());
         }
         String code = "TEST_" + UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT);
-        String valid = payload(code, 1000, 1);
+        String valid = payload(code);
         mvc.perform(post("/admin/service-plans").header("Authorization", token)
                 .contentType("application/json").content(valid)).andExpect(status().isCreated());
         mvc.perform(post("/admin/service-plans").header("Authorization", token)

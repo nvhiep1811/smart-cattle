@@ -1,15 +1,14 @@
 package com.smartcattle.core_service.integration.subscription;
 
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
-import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
-import com.smartcattle.core_service.domain.subscription.repository.DefaultSubscriptionRepository;
 import jakarta.persistence.EntityManager;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterAll;
@@ -24,6 +23,9 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import static com.smartcattle.core_service.integration.subscription.FormulaPlanAdminFixture.STANDARD_FORMULA;
+import static com.smartcattle.core_service.integration.subscription.FormulaPlanAdminFixture.STANDARD_POLICY;
+import static com.smartcattle.core_service.integration.subscription.FormulaPlanAdminFixture.STANDARD_STARTING_PRICE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -41,26 +43,28 @@ class EntitlementReadIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired UserRepository users;
     @Autowired JwtService tokens;
-    @Autowired DefaultSubscriptionRepository defaults;
     @Autowired EntityManager entities;
 
     record Actor(User user, UUID farm, String token) {
         String path() { return "/farms/" + farm + "/subscription/entitlements"; }
     }
 
-    @BeforeEach void explicitTestPolicy() {
+    @BeforeEach void isolatedSchema() {
         assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).matches("agent_quota_it_[a-f0-9]{32}");
-        EntitlementTestFixtures.configure(jdbc, defaultPlan());
     }
 
     @Test void ownerReceivesOnlyAggregatePolicyAndUsage() throws Exception {
         Actor owner = actor(null, "FARM_OWNER");
-        actor(owner.farm(), "FIELD_WORKER");
+        Actor worker = actor(owner.farm(), "FIELD_WORKER");
+        UUID otherFarm = UUID.randomUUID();
+        jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Same owner second farm')", otherFarm);
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER'),(?,?,?,'FIELD_WORKER')",
+                UUID.randomUUID(), otherFarm, owner.user().getId(), UUID.randomUUID(), otherFarm, worker.user().getId());
         String body = mvc.perform(get(owner.path()).header("Authorization", owner.token()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.data.effective.farmId").value(owner.farm().toString()))
                 .andExpect(jsonPath("$.data.effective.state").value("EXPLICIT"))
-                .andExpect(jsonPath("$.data.effective.snapshot.policy.schemaVersion").value(2))
+                .andExpect(jsonPath("$.data.effective.snapshot.policy.schemaVersion").value(3))
                 .andExpect(jsonPath("$.data.effective.snapshot.policy.limits.activeCattle").value(50))
                 .andExpect(jsonPath("$.data.usage.activeCattle").value(0))
                 .andExpect(jsonPath("$.data.usage.workerSeats").value(1))
@@ -100,13 +104,13 @@ class EntitlementReadIntegrationTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     }
 
-    @Test void unconfiguredPolicyIsDisclosedWithoutInventedUnlimitedLimits() throws Exception {
+    @Test void missingFreeFormulaReturnsPolicyUnavailable() throws Exception {
         Actor owner = actor(null, "FARM_OWNER");
-        jdbc.update("UPDATE service_plans SET entitlement_policy=NULL,entitlement_policy_revision=0 WHERE is_default");
+        jdbc.update("UPDATE service_plans SET formula=NULL,formula_revision=0 WHERE is_default");
         mvc.perform(get(owner.path()).header("Authorization", owner.token()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.effective.state").value("UNCONFIGURED"))
-                .andExpect(jsonPath("$.data.effective.snapshot").isEmpty())
-                .andExpect(jsonPath("$.data.usage.workerSeats").value(0));
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("SUBSCRIPTION_POLICY_UNAVAILABLE"))
+                .andExpect(jsonPath("$.data").isEmpty());
     }
 
     @Test void disabledMembershipCannotReadPolicy() throws Exception {
@@ -130,43 +134,29 @@ class EntitlementReadIntegrationTest {
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.data").isEmpty());
     }
 
-    @Test void legacyDisclosureHasFiniteExpiryAndNoFabricatedSnapshot() throws Exception {
+    @Test void paidOwnerSnapshotHasFiniteExpiryAndSurvivesCatalogChanges() throws Exception {
         Actor owner = actor(null, "FARM_OWNER");
         UUID paid = UUID.randomUUID();
-        jdbc.update("INSERT INTO service_plans(id,code,name,price,status) VALUES (?,?,'Legacy read fixture',10000,'DISABLED')",
-                paid, "READ_" + paid);
-        UUID subscription = jdbc.queryForObject("SELECT id FROM farm_subscriptions WHERE farm_id=?", UUID.class, owner.farm());
-        Instant start = jdbc.queryForObject("SELECT migration_cutoff FROM subscription_entitlement_rollout", Timestamp.class)
-                .toInstant().minusSeconds(60);
-        Instant end = Instant.parse("2090-01-01T00:00:00Z");
-        jdbc.update("UPDATE farm_subscriptions SET service_plan_id=?,started_at=?,expires_at=? WHERE id=?",
-                paid, Timestamp.from(start), Timestamp.from(end), subscription);
         jdbc.update("""
-                INSERT INTO subscription_entitlement_legacy_inventory(source_id,source_kind,farm_id,service_plan_id,
-                    subscription_id,effective_at,expires_at,reviewed_at) VALUES (?,'SUBSCRIPTION',?,?,?,?,?,?)
-                """, subscription, owner.farm(), paid, subscription, Timestamp.from(start), Timestamp.from(end), Timestamp.from(Instant.now()));
+                INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status,formula,formula_revision)
+                VALUES (?,?,'Standard read fixture',?,'VND',12,'ACTIVE',?::jsonb,1)
+                """, paid, "READ_" + paid, STANDARD_STARTING_PRICE, STANDARD_FORMULA);
+        Instant start = Instant.now().truncatedTo(ChronoUnit.SECONDS).minus(30, ChronoUnit.DAYS);
+        Instant end = start.plus(365, ChronoUnit.DAYS);
         jdbc.update("""
-                INSERT INTO farm_entitlement_terms(id,farm_id,service_plan_id,subscription_id,effective_at,expires_at,policy_origin)
-                    VALUES (?,?,?,?,?,?,'LEGACY_COMPAT')
-                """, UUID.randomUUID(), owner.farm(), paid, subscription, Timestamp.from(start), Timestamp.from(end));
-        mvc.perform(get(owner.path()).header("Authorization", owner.token()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.effective.state").value("LEGACY_COMPAT"))
-                .andExpect(jsonPath("$.data.effective.expiresAt").value("2090-01-01T00:00:00Z"))
-                .andExpect(jsonPath("$.data.effective.snapshot").isEmpty());
-    }
+                INSERT INTO owner_plan_terms(id,owner_user_id,service_plan_id,herd_size,price_vnd,effective_at,expires_at,
+                    policy_snapshot,policy_revision) VALUES (?,?,?,50,?,?,?,?::jsonb,1)
+                """, UUID.randomUUID(), owner.user().getId(), paid, STANDARD_STARTING_PRICE,
+                Timestamp.from(start), Timestamp.from(end), STANDARD_POLICY);
+        jdbc.update("UPDATE service_plans SET status='DISABLED',formula=NULL,formula_revision=2 WHERE id=?", paid);
 
-    @Test void missingPaidCoverageReturnsUnavailableRatherThanFreePolicy() throws Exception {
-        Actor owner = actor(null, "FARM_OWNER");
-        UUID paid = UUID.randomUUID();
-        jdbc.update("INSERT INTO service_plans(id,code,name,price,status) VALUES (?,?,'Missing paid read fixture',10000,'DISABLED')",
-                paid, "MISSING_" + paid);
-        jdbc.update("UPDATE farm_subscriptions SET service_plan_id=?,expires_at='2090-01-01Z' WHERE farm_id=?", paid, owner.farm());
         mvc.perform(get(owner.path()).header("Authorization", owner.token()))
-                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("SUBSCRIPTION_POLICY_UNAVAILABLE"));
-    }
-
-    private UUID defaultPlan() {
-        return jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default", UUID.class);
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.effective.state").value("EXPLICIT"))
+                .andExpect(jsonPath("$.data.effective.planId").value(paid.toString()))
+                .andExpect(jsonPath("$.data.effective.expiresAt").value(end.toString()))
+                .andExpect(jsonPath("$.data.effective.snapshot.policyRevision").value(1))
+                .andExpect(jsonPath("$.data.effective.snapshot.policy.schemaVersion").value(3))
+                .andExpect(jsonPath("$.data.effective.snapshot.policy.limits.farms").value(3));
     }
 
     private Actor actor(UUID farm, String role) {
@@ -176,7 +166,6 @@ class EntitlementReadIntegrationTest {
         if (farm == null) {
             farm = UUID.randomUUID();
             jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Entitlement read fixture')", farm);
-            defaults.enroll(farm);
         }
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,?)",
                 UUID.randomUUID(), farm, user.getId(), role);

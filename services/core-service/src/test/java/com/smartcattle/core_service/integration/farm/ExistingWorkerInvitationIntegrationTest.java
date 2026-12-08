@@ -334,13 +334,13 @@ class ExistingWorkerInvitationIntegrationTest extends FarmWorkerProfileTestFixtu
     }
 
     @Test @Transactional
-    void readOnlyFarmCannotConsumeReservedJoinSeatAndLeavesInvitationAndAuditUnchanged() throws Exception {
+    void suspendedFarmCannotConsumeReservedJoinSeatAndLeavesInvitationAndAuditUnchanged() throws Exception {
         Actor a = owner(), b = owner(), worker = worker(a);
         var issued = issueCode(b, username(worker), UUID.randomUUID().toString());
         UUID invitation = UUID.fromString(issued.path("id").asString());
         var before = jdbc.queryForMap("SELECT * FROM farm_membership_invitations WHERE id=?", invitation);
         long auditBefore = jdbc.queryForObject("SELECT count(*) FROM operations_audit_logs WHERE farm_id=?", Long.class, b.farm());
-        activateReadOnlyPolicy();
+        suspend(b.farm());
 
         accept(worker.bearer(), Map.of("code", issued.path("code").asString()), 403);
 
@@ -352,7 +352,7 @@ class ExistingWorkerInvitationIntegrationTest extends FarmWorkerProfileTestFixtu
     }
 
     @Test @Transactional
-    void readOnlyFarmCannotConsumeRehireReservationOrChangeEmployment() throws Exception {
+    void suspendedFarmCannotConsumeRehireReservationOrChangeEmployment() throws Exception {
         Actor a = owner(), worker = worker(a);
         mvc.perform(post("/farms/{farm}/workers/{member}/offboard", a.farm(), worker.membership())
                         .header("Authorization", a.bearer()).header("X-Farm-Id", a.farm())
@@ -374,7 +374,7 @@ class ExistingWorkerInvitationIntegrationTest extends FarmWorkerProfileTestFixtu
         var employmentBefore = jdbc.queryForMap("SELECT * FROM farm_worker_profiles WHERE membership_id=?", worker.membership());
         var invitationBefore = jdbc.queryForMap("SELECT * FROM farm_membership_invitations WHERE id=?",
                 UUID.fromString(issued.path("id").asString()));
-        activateReadOnlyPolicy();
+        suspend(a.farm());
 
         accept(fresh, Map.of("code", issued.path("code").asString()), 403);
 
@@ -389,13 +389,13 @@ class ExistingWorkerInvitationIntegrationTest extends FarmWorkerProfileTestFixtu
     }
 
     @Test @Transactional
-    void acceptedReplayStillWorksAfterReadOnlyTransitionWithoutAnotherSeatOrAudit() throws Exception {
+    void acceptedReplayStillWorksAfterReturningToFreeWithoutAnotherSeatOrAudit() throws Exception {
         Actor a = owner(), b = owner(), worker = worker(a);
         var issued = issueCode(b, username(worker), UUID.randomUUID().toString());
         var payload = Map.of("code", issued.path("code").asString());
         var accepted = accept(worker.bearer(), payload, 200);
         assertThat(usage.count(b.farm(), Instant.now()).workerSeats()).isEqualTo(1);
-        activateReadOnlyPolicy();
+        expiredPaidPlan(b.user());
 
         assertThat(accept(worker.bearer(), payload, 200)).isEqualTo(accepted);
 
@@ -405,10 +405,10 @@ class ExistingWorkerInvitationIntegrationTest extends FarmWorkerProfileTestFixtu
     }
 
     @Test @Transactional
-    void readOnlyOwnerCanStillRevokePendingInvitationAndReleaseItsSeat() throws Exception {
+    void ownerBackOnFreeCanRevokePendingInvitationAndReleaseItsSeat() throws Exception {
         Actor a = owner(), b = owner(), worker = worker(a);
         var issued = issueCode(b, username(worker), UUID.randomUUID().toString());
-        activateReadOnlyPolicy();
+        expiredPaidPlan(b.user());
         mvc.perform(delete("/farms/{farm}/worker-invitations/{id}", b.farm(), issued.path("id").asString())
                         .header("Authorization", b.bearer()).header("X-Farm-Id", b.farm()))
                 .andExpect(status().isOk());
@@ -417,11 +417,16 @@ class ExistingWorkerInvitationIntegrationTest extends FarmWorkerProfileTestFixtu
         assertThat(usage.count(b.farm(), Instant.now()).workerSeats()).isZero();
     }
 
-    private void activateReadOnlyPolicy() {
+    private void suspend(UUID farm) {
+        jdbc.update("UPDATE farms SET status='SUSPENDED' WHERE id=?", farm);
+    }
+
+    private void expiredPaidPlan(UUID owner) {
         jdbc.update("""
-                UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,
-                    manifest_sha256=?,captured_farm_count=0,activated_at=CURRENT_TIMESTAMP
-                WHERE singleton AND phase='LEGACY'
-                """, "b".repeat(64));
+                INSERT INTO owner_plan_terms(id,owner_user_id,service_plan_id,herd_size,price_vnd,
+                    effective_at,expires_at,policy_snapshot,policy_revision)
+                SELECT ?,?,plan_id,cows,1240000,CURRENT_TIMESTAMP-INTERVAL '373 days',
+                    CURRENT_TIMESTAMP-INTERVAL '8 days',policy,revision FROM owner_free_offer
+                """, UUID.randomUUID(), owner);
     }
 }

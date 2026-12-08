@@ -4,7 +4,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capability;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capacity;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.CapacityUsage;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementUsageRepository.OwnerUsage;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EffectivePolicy;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EntitlementPolicy;
@@ -23,12 +23,14 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /** Arithmetic/mode boundary only; SQL, authorization, rollback and serialization are integration tested. */
 class SubscriptionFeatureGuardTest {
     private final UUID farm = UUID.randomUUID();
+    private final UUID owner = UUID.randomUUID();
     private final UUID plan = UUID.randomUUID();
     private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
     private final EntitlementResolver resolver = mock(EntitlementResolver.class);
@@ -66,7 +68,7 @@ class SubscriptionFeatureGuardTest {
 
     @Test void workerLimitIsNotConfusedWithCattleLimit() {
         policy(100L, 0, Set.of());
-        when(usage.count(eq(farm), any())).thenReturn(new CapacityUsage(0, 10));
+        when(usage.countForOwner(eq(owner), any(), isNull())).thenReturn(new OwnerUsage(0, 10, 1, false));
         assertError(() -> guard(EnforcementMode.ENFORCE).requireIncrease(farm, Capacity.WORKER_SEATS, 1), ErrorCode.SUBSCRIPTION_LIMIT_EXCEEDED);
     }
 
@@ -110,10 +112,10 @@ class SubscriptionFeatureGuardTest {
         assertError(() -> guard(EnforcementMode.OFF).requireCapability(farm, null), ErrorCode.INVALID_INPUT);
     }
 
-    @Test void capturedLegacyPolicyPreservesExistingBehaviorForItsResolvedInterval() {
+    @Test void obsoleteCoverageCannotGrantOwnerRights() {
         when(resolver.resolve(eq(farm), any())).thenReturn(new EffectivePolicy(farm, plan, PolicyState.LEGACY_COMPAT, null, null, null));
-        assertThatCode(() -> guard(EnforcementMode.ENFORCE).requireCapability(farm, Capability.AI_VISION)).doesNotThrowAnyException();
-        assertThatCode(() -> guard(EnforcementMode.ENFORCE).requireIncrease(farm, Capacity.ACTIVE_CATTLE, Long.MAX_VALUE)).doesNotThrowAnyException();
+        assertError(() -> guard(EnforcementMode.ENFORCE).requireCapability(farm, Capability.AI_VISION), ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE);
+        assertError(() -> guard(EnforcementMode.ENFORCE).requireIncrease(farm, Capacity.ACTIVE_CATTLE, Long.MAX_VALUE), ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE);
     }
 
     private SubscriptionFeatureGuard guard(EnforcementMode mode) {
@@ -122,8 +124,9 @@ class SubscriptionFeatureGuardTest {
 
     private void policy(Long limit, long used, Set<Capability> capabilities) {
         when(resolver.resolve(eq(farm), any())).thenReturn(new EffectivePolicy(farm, plan, PolicyState.EXPLICIT,
-                new PolicySnapshot(plan, 1, new EntitlementPolicy(1, capabilities, new PolicyLimits(limit, 10L))), null, null));
-        when(usage.count(eq(farm), any())).thenReturn(new CapacityUsage(used, 0));
+                new PolicySnapshot(plan, 1, new EntitlementPolicy(3, capabilities, new PolicyLimits(limit, 10L, 0L, 0L, 3L))), null, null));
+        when(resolver.ownerOf(farm)).thenReturn(owner);
+        when(usage.countForOwner(eq(owner), any(), isNull())).thenReturn(new OwnerUsage(used, 0, 1, false));
     }
 
     private void assertError(Runnable action, ErrorCode code) {

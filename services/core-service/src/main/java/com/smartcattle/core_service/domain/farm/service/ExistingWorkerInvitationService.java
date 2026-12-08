@@ -93,7 +93,7 @@ public class ExistingWorkerInvitationService {
             // A duplicate/unknown/ineligible target gets the same neutral, bounded reservation, never a second grant.
             if (invitations.pendingTarget(farm, targetId, now)) targetId = null;
         }
-        capacity.requireIncrease(farm, 1);
+        capacity.requireIncrease(farm, 1, targetId);
         targetThrottle.requireAllowed(command.channel(), command.email() == null ? command.username() : command.email());
         String raw = command.channel() == Channel.CODE ? WorkerInvitationTokens.code() : WorkerInvitationTokens.token();
         UUID id = UUID.randomUUID();

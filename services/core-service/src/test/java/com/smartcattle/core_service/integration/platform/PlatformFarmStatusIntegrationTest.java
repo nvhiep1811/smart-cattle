@@ -52,11 +52,18 @@ class PlatformFarmStatusIntegrationTest {
                         Map.of("status", target, "expectedVersion", version, "reason", reason))));
     }
 
-    @Test void statusAndAuditAdvanceTogetherWithoutChangingSubscription() throws Exception {
+    @Test void statusAndAuditAdvanceTogetherWithoutChangingOwnerCoverage() throws Exception {
         UUID id = farm("ACTIVE");
-        UUID subscription = UUID.randomUUID();
-        jdbc.update("INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at) "
-                        + "VALUES (?,?,'00000000-0000-0000-0000-000000000001','ACTIVE',CURRENT_TIMESTAMP)", subscription, id);
+        User owner = actor(false);
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER')",
+                UUID.randomUUID(), id, owner.getId());
+        UUID term = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO owner_plan_terms(id,owner_user_id,service_plan_id,herd_size,price_vnd,effective_at,
+                                             policy_snapshot,policy_revision)
+                SELECT ?,?,plan_id,cows,0,CURRENT_TIMESTAMP,policy,revision FROM owner_free_offer
+                """, term, owner.getId());
+        var coverage = jdbc.queryForMap("SELECT * FROM owner_plan_terms WHERE id=?", term);
         User admin = actor(true);
         String token = "Bearer " + tokens.generateToken(admin);
         change(id, token, "SUSPENDED", 0, "  Review requested  ")
@@ -71,8 +78,7 @@ class PlatformFarmStatusIntegrationTest {
                 .andExpect(jsonPath("$.data.version").value(2));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_status_audit_logs WHERE farm_id=? AND created_at IS NOT NULL",
                 Integer.class, id)).isEqualTo(2);
-        assertThat(jdbc.queryForObject("SELECT status FROM farm_subscriptions WHERE id=?", String.class, subscription))
-                .isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForMap("SELECT * FROM owner_plan_terms WHERE id=?", term)).isEqualTo(coverage);
     }
 
     @Test void rejectsStaleVersionAndRepeatedTransitionWithoutAdditionalAudit() throws Exception {

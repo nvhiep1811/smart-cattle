@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"app.farm-creation.enabled=true", "app.farm-creation.max-owned-farms=5"})
+@SpringBootTest(properties = {"app.farm-creation.enabled=true"})
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
@@ -32,8 +32,8 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
 
-    @Test void verifiedOwnerCreatesAnIsolatedFarmWithDefaultSubscriptionAndCanListBoth() throws Exception {
-        Actor actor = actor("FARM_OWNER");
+    @Test void paidOwnerCreatesAnIsolatedActiveFarmAndCanListBoth() throws Exception {
+        Actor actor = paidOwner(2);
         JsonNode result = data(create(actor, UUID.randomUUID().toString(),
                 "{\"name\":\"  Second farm  \",\"address\":\" Road 2 \",\"provinceCode\":\"01\"}")
                 .andExpect(status().isCreated()));
@@ -44,8 +44,9 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
                 Integer.class, actor.user())).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT farm_id FROM farm_memberships WHERE id=? AND user_id=?",
                 UUID.class, membership, actor.user())).isEqualTo(created);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
-                Integer.class, created)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT status FROM farms WHERE id=?", String.class, created)).isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM owner_plan_terms WHERE owner_user_id=?",
+                Integer.class, actor.user())).isEqualTo(1);
         mvc.perform(get("/farms/{id}", created).header("Authorization", actor.bearer()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("Second farm"))
                 .andExpect(jsonPath("$.data.countryCode").value("VN"));
@@ -54,7 +55,7 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
     }
 
     @Test void replayReturnsTheSameIdsAndConflictingBodyDoesNotCreateAnotherFarm() throws Exception {
-        Actor actor = actor("FARM_OWNER");
+        Actor actor = paidOwner(2);
         String key = UUID.randomUUID().toString(), body = "{\"name\":\"Second\"}";
         JsonNode first = data(create(actor, key, body).andExpect(status().isCreated()));
         JsonNode second = data(create(actor, key, body).andExpect(status().isCreated()));
@@ -72,19 +73,20 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
                 Integer.class, actor.user())).isZero();
     }
 
-    @Test void capIncludesSuspendedClosedAndDisabledOwnerships() throws Exception {
-        Actor actor = actor("FARM_OWNER");
+    @Test void capCountsOnlyActiveOwnedFarms() throws Exception {
+        Actor actor = paidOwner(2);
         additional(actor, "SUSPENDED", "ACTIVE");
         additional(actor, "CLOSED", "ACTIVE");
         additional(actor, "ACTIVE", "DISABLED");
-        additional(actor, "ACTIVE", "ACTIVE");
-        create(actor, UUID.randomUUID().toString(), "{\"name\":\"Sixth\"}")
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FARM_OWNERSHIP_LIMIT_EXCEEDED"));
+        create(actor, UUID.randomUUID().toString(), "{\"name\":\"Adds second active farm\"}")
+                .andExpect(status().isCreated());
+        create(actor, UUID.randomUUID().toString(), "{\"name\":\"Too many active farms\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FARM_LIMIT_REACHED"));
         assertThat(owned(actor)).isEqualTo(5);
     }
 
     @Test void existingOwnersAboveCapRemainReadableAndReplayAtCapDoesNotCountAgain() throws Exception {
-        Actor actor = actor("FARM_OWNER");
+        Actor actor = paidOwner(2);
         String key = UUID.randomUUID().toString(), body = "{\"name\":\"Second\"}";
         JsonNode result = data(create(actor, key, body).andExpect(status().isCreated()));
         for (int i = 0; i < 4; i++) additional(actor, "ACTIVE", "ACTIVE");
@@ -122,7 +124,7 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
         }
     }
 
-    @Test void anonymousDisabledAndStaleTokensCannotCreateAndHeadersAreMandatory() throws Exception {
+    @Test void anonymousDisabledAndStaleTokensCannotCreateAndIdempotencyKeyIsMandatory() throws Exception {
         mvc.perform(post("/farms").contentType("application/json").content("{\"name\":\"No auth\"}"))
                 .andExpect(status().isUnauthorized());
         for (String change : new String[]{"enabled=false", "token_version=token_version+1"}) {
@@ -133,8 +135,8 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
         }
         Actor actor = actor("FARM_OWNER");
         mvc.perform(post("/farms").header("Authorization", actor.bearer()).header("Idempotency-Key", UUID.randomUUID())
-                .contentType("application/json").content("{\"name\":\"Missing farm\"}"))
-                .andExpect(status().isBadRequest());
+                .contentType("application/json").content("{\"name\":\"No farm selected\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FARM_LIMIT_REACHED"));
         mvc.perform(post("/farms").header("Authorization", actor.bearer()).header("X-Farm-Id", actor.farm())
                 .contentType("application/json").content("{\"name\":\"Missing key\"}"))
                 .andExpect(status().isBadRequest());
@@ -143,7 +145,7 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
     }
 
     @Test void foreignCountryAndNormalizedReplayUseTheExistingLocationPolicy() throws Exception {
-        Actor actor = actor("FARM_OWNER");
+        Actor actor = paidOwner(2);
         String key = UUID.randomUUID().toString();
         var first = data(create(actor, key, "{\"name\":\" New farm \",\"address\":\" \",\"countryCode\":\"TH\"}")
                 .andExpect(status().isCreated()));
@@ -155,7 +157,7 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
     }
 
     @Test void replayCannotBypassResultFarmRevocationAndExpiredKeysNeverExecuteAgain() throws Exception {
-        Actor actor = actor("FARM_OWNER");
+        Actor actor = paidOwner(2);
         String key = UUID.randomUUID().toString(), body = "{\"name\":\"Second\"}";
         var result = data(create(actor, key, body).andExpect(status().isCreated()));
         UUID resultFarm = UUID.fromString(result.path("farmId").asString());
@@ -187,7 +189,7 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
     }
 
     @Test void journalFailureRollsBackEverythingAndTheFarmStillHasAtMostOneOwner() throws Exception {
-        Actor actor = actor("FARM_OWNER");
+        Actor actor = paidOwner(2);
         int before = jdbc.queryForObject("SELECT count(*) FROM farms", Integer.class);
         String constraint = "fixture_creation_" + UUID.randomUUID().toString().replace("-", "");
         jdbc.execute("ALTER TABLE farm_creation_receipts ADD CONSTRAINT " + constraint
@@ -205,7 +207,7 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
     }
 
     @Test void creationReceiptIsMetadataOnlyAndImmutable() throws Exception {
-        Actor actor = actor("FARM_OWNER");
+        Actor actor = paidOwner(2);
         created(actor);
         assertThat(jdbc.queryForList("""
                 SELECT column_name FROM information_schema.columns
@@ -218,7 +220,7 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
     }
 
     @Test void successfulReplaysAreThrottledByActorEvenWhenTheIpChanges() throws Exception {
-        Actor actor = actor("FARM_OWNER");
+        Actor actor = paidOwner(2);
         String key = UUID.randomUUID().toString(), body = "{\"name\":\"Once\"}";
         for (int i = 0; i < 5; i++) create(actor, key, body).andExpect(status().isCreated());
         mvc.perform(post("/farms").header("Authorization", actor.bearer())

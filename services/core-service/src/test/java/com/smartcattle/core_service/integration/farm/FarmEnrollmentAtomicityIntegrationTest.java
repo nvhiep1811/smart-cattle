@@ -85,7 +85,10 @@ class FarmEnrollmentAtomicityIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE username=?", Integer.class, draft.username())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farms WHERE name=?", Integer.class, draft.farm())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_memberships m JOIN users u ON u.id=m.user_id WHERE u.username=?", Integer.class, draft.username())).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions s JOIN farms f ON f.id=s.farm_id WHERE f.name=?", Integer.class, draft.farm())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM owner_plan_terms t JOIN users u ON u.id=t.owner_user_id
+                WHERE u.username=? AND t.price_vnd=0 AND t.expires_at IS NULL
+                """, Integer.class, draft.username())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens r JOIN users u ON u.id=r.user_id WHERE u.username=?", Integer.class, draft.username())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_registration_drafts WHERE username=?", Integer.class, draft.username())).isZero();
         assertThat(jdbc.queryForObject("SELECT secret_payload FROM email_outbox WHERE idempotency_key=?", byte[].class, draft.emailKey())).isNull();

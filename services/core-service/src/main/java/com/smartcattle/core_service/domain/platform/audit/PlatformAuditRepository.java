@@ -37,26 +37,12 @@ public class PlatformAuditRepository {
                 FROM subscription_payment_settlements s
                 WHERE s.status='APPLIED' AND s.applied_at IS NOT NULL
                 UNION ALL
-                SELECT c.id, 'SUBSCRIPTION_CHANGE' AS source, c.id AS target_id, NULL::uuid AS actor_id,
+                SELECT id, source, id AS target_id, actor_id, action, created_at
+                FROM retired_subscription_lifecycle_audit
+                UNION ALL
+                SELECT c.id, 'SUBSCRIPTION_CHANGE' AS source, c.id AS target_id, t.owner_user_id AS actor_id,
                        'CHANGE_SCHEDULED' AS action, c.created_at
-                FROM farm_subscription_changes c
-                UNION ALL
-                SELECT c.id, 'SUBSCRIPTION_CHANGE_APPLIED' AS source, c.id AS target_id,
-                       NULL::uuid AS actor_id,
-                       'CHANGE_APPLIED' AS action, c.applied_at AS created_at
-                FROM farm_subscription_changes c
-                WHERE c.status='APPLIED' AND c.applied_at IS NOT NULL
-                UNION ALL
-                SELECT c.id, 'SUBSCRIPTION_CANCELLATION' AS source, c.id AS target_id, c.requested_by AS actor_id,
-                       'CANCELLATION_REQUESTED' AS action, c.requested_at AS created_at
-                FROM farm_subscription_cancellations c
-                UNION ALL
-                SELECT c.id, 'SUBSCRIPTION_CANCELLATION_RESOLVED' AS source, c.id AS target_id,
-                       NULL::uuid AS actor_id,
-                       CASE WHEN c.status='APPLIED' THEN 'CANCELLATION_APPLIED'
-                            ELSE 'CANCELLATION_SUPERSEDED' END AS action, c.resolved_at AS created_at
-                FROM farm_subscription_cancellations c
-                WHERE c.status IN ('APPLIED','SUPERSEDED') AND c.resolved_at IS NOT NULL
+                FROM owner_plan_scheduled_changes c JOIN owner_plan_terms t ON t.id=c.basis_term_id
                 UNION ALL
                 SELECT e.id, 'AGENT_ACTION' AS source, e.proposal_id AS target_id,
                        CASE WHEN e.event_type IN ('EXPIRE','EXEC_EXPIRE') THEN NULL::uuid

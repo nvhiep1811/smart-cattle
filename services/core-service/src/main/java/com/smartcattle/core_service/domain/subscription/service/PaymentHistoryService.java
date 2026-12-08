@@ -23,9 +23,9 @@ public class PaymentHistoryService {
     @Transactional(readOnly = true)
     public PageResponse<PaymentHistoryDto> list(UUID farm, int page, int size, Instant from, Instant to,
             Status status, Kind kind) {
-        access.require(farm);
+        UUID payer = access.require(farm);
         PageResponse.validate(page, size);
         if (from != null && to != null && !from.isBefore(to)) throw new AppException(ErrorCode.INVALID_INPUT);
-        return repository.list(farm, page, size, from, to, status, kind);
+        return repository.list(farm, payer, page, size, from, to, status, kind);
     }
 }

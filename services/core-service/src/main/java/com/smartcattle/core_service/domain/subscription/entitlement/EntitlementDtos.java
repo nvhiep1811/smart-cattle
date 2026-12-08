@@ -13,13 +13,18 @@ import java.util.UUID;
 public final class EntitlementDtos {
     private EntitlementDtos() {}
 
-    public enum Capability { AI_AGENT, AI_VISION }
-    public enum Capacity { ACTIVE_CATTLE, WORKER_SEATS }
+    public enum Capability { AI_AGENT, AI_VISION, FCR_REPORT, LOT_PROFIT }
+    public enum Capacity { ACTIVE_CATTLE, WORKER_SEATS, FARMS }
     public enum PolicyState { EXPLICIT, LEGACY_COMPAT, UNCONFIGURED }
     public enum EnforcementMode { OFF, OBSERVE, ENFORCE }
     public record PolicyLimits(Long activeCattle, Long workerSeats,
             @JsonInclude(JsonInclude.Include.NON_NULL) Long aiAgentMonthly,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Long aiVisionMonthly) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long aiVisionMonthly,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long farms) {
+        public PolicyLimits(Long activeCattle, Long workerSeats, Long aiAgentMonthly, Long aiVisionMonthly) {
+            this(activeCattle, workerSeats, aiAgentMonthly, aiVisionMonthly, null);
+        }
+
         public PolicyLimits(Long activeCattle, Long workerSeats) {
             this(activeCattle, workerSeats, null, null);
         }

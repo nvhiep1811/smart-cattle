@@ -28,7 +28,6 @@ import com.smartcattle.core_service.domain.farm.repository.FarmWorkerInvitationR
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerInvitationRepository.Invitation;
 import com.smartcattle.core_service.domain.farm.service.FarmWorkerInvitationService;
 import com.smartcattle.core_service.domain.farm.service.FarmWorkerService;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capacity;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementUsageRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
 import com.smartcattle.core_service.domain.sync.scope.SyncScopeVersionService;
@@ -88,6 +87,8 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
     private final FarmWorkerInvitationRepository invitations = mock(FarmWorkerInvitationRepository.class);
     private final SubscriptionFeatureGuard features = mock(SubscriptionFeatureGuard.class);
     private final EntitlementUsageRepository usage = mock(EntitlementUsageRepository.class);
+    private final SubscriptionWorkerCapacity capacity =
+            spy(new SubscriptionWorkerCapacity(usage, features, mock(FarmSubscriptionAccess.class)));
     private final FarmWorkerProfileRepository profiles = mock(FarmWorkerProfileRepository.class);
     private final WorkerTaskHandover handover = mock(WorkerTaskHandover.class);
     private final MembershipSessionAccess sessions = mock(MembershipSessionAccess.class);
@@ -167,12 +168,12 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
 
         invitationService().resend(FARM, MEMBER);
 
-        var order = inOrder(guard, memberships, users, invitations, features, outbox, jdbc);
+        var order = inOrder(guard, memberships, users, invitations, capacity, outbox, jdbc);
         order.verify(guard).lock(FARM, true);
         order.verify(memberships).findByIdAndFarmId(MEMBER, FARM);
         order.verify(users).findByIdForUpdate(WORKER);
         order.verify(invitations).lockPendingByMembership(FARM, MEMBER);
-        order.verify(features).requireIncrease(FARM, Capacity.WORKER_SEATS, 0);
+        order.verify(capacity).requireIncrease(FARM, 0, WORKER);
         order.verify(outbox).cancel(previous.emailKey());
         order.verify(invitations).revoke(eq(previous.id()), any(Instant.class));
         order.verify(invitations).insert(any(Invitation.class));
@@ -199,7 +200,7 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
         assertThat(membership.getUser().isEnabled()).isTrue();
         assertThat(membership.getUser().isEmailVerified()).isTrue();
         assertThat(membership.getUser().getPassword()).isEqualTo("encoded");
-        var order = inOrder(passwords, invitations, usage, memberships, users, features, outbox, jdbc);
+        var order = inOrder(passwords, invitations, usage, memberships, users, capacity, outbox, jdbc);
         order.verify(passwords).validateNewPassword("new-password");
         order.verify(invitations).findPendingByTokenHash(hash);
         order.verify(usage).lockWorkerFarms(WORKER, FARM);
@@ -207,9 +208,9 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
         order.verify(users).findByIdForUpdate(WORKER);
         order.verify(invitations).lockPendingByTokenHash(hash);
         order.verify(usage).workerSeatIncreaseOnAccountEnable(eq(otherFarm), eq(WORKER), any(Instant.class));
-        order.verify(features).requireIncrease(otherFarm, Capacity.WORKER_SEATS, 0);
+        order.verify(capacity).requireIncrease(otherFarm, 0, WORKER);
         order.verify(usage).workerSeatIncreaseOnAccountEnable(eq(FARM), eq(WORKER), any(Instant.class));
-        order.verify(features).requireIncrease(FARM, Capacity.WORKER_SEATS, 0);
+        order.verify(capacity).requireIncrease(FARM, 0, WORKER);
         order.verify(passwords).encode("new-password");
         order.verify(users).saveAndFlush(membership.getUser());
         order.verify(invitations).markAccepted(eq(invitation.id()), any(Instant.class));
@@ -247,7 +248,7 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
                         m.getFarmDisplayName(), null, null, null, null, null, null, null, null, List.of(), null, null,
                         null, null, null, null, null)));
         return new FarmWorkerService(access, guard, new UserAccountProvisioning(users, passwords, new MailboxProofRepository(jdbc), entities), memberships, scopes,
-                new FarmWorkerAuditRepository(jdbc), invitationService(), new SubscriptionWorkerCapacity(usage, features, mock(FarmSubscriptionAccess.class)),
+                new FarmWorkerAuditRepository(jdbc), invitationService(), capacity,
                 profiles, handover, mock(com.smartcattle.core_service.domain.farm.spi.WorkerLotHandover.class), sessions, clock, entities,
                 mock(FarmSubscriptionAccess.class),
                 mock(com.smartcattle.core_service.domain.auth.api.AuthWorkerPasswordResets.class),
@@ -257,7 +258,7 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
     private FarmWorkerInvitationService invitationService() {
         return new FarmWorkerInvitationService(invitations, memberships, new UserAccountProvisioning(users, passwords, new MailboxProofRepository(jdbc), entities), guard, outbox,
                 new EmailProperties("smtp", "", "", "https://app.example.test", "vi", null),
-                new FarmWorkerAuditRepository(jdbc), new SubscriptionWorkerCapacity(usage, features, mock(FarmSubscriptionAccess.class)), mock(FarmSubscriptionAccess.class));
+                new FarmWorkerAuditRepository(jdbc), capacity, mock(FarmSubscriptionAccess.class));
     }
 
     private FarmMembership membership(boolean enabled) {

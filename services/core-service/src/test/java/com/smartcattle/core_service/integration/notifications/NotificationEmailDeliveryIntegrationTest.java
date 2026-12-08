@@ -1,11 +1,14 @@
 package com.smartcattle.core_service.integration.notifications;
 
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.domain.notifications.api.WorkNotifications;
 import com.smartcattle.core_service.domain.notifications.api.NotificationEvents;
 import com.smartcattle.core_service.domain.notifications.api.NotificationEvent;
 import com.smartcattle.core_service.domain.notifications.api.NotificationEvent.Code;
 import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
 import com.smartcattle.core_service.domain.support.service.SupportTicketNotificationPublisher;
 import com.smartcattle.core_service.domain.support.service.SupportTicketNotificationPublisher.Event;
 import com.smartcattle.core_service.domain.notifications.delivery.NotificationEmailDispatcher;
@@ -44,7 +47,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -56,12 +58,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 
 @SpringBootTest(properties = {"app.notifications.email.enabled=true", "app.notifications.email.scheduling-enabled=false",
         "app.email.outbox.delivery-enabled=false", "app.email.public-web-origin=https://smartcattle.test"})
@@ -71,12 +77,6 @@ class NotificationEmailDeliveryIntegrationTest {
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     @DynamicPropertySource static void schema(DynamicPropertyRegistry r) { SCHEMA.bind(r); }
     @AfterAll static void drop(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
-    @BeforeAll static void policy(@Autowired JdbcTemplate jdbc) {
-        jdbc.update("""
-                UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,
-                    manifest_sha256=?,captured_farm_count=0,activated_at=CURRENT_TIMESTAMP WHERE singleton
-                """, "b".repeat(64));
-    }
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
     @Autowired WorkNotifications work;
@@ -93,6 +93,7 @@ class NotificationEmailDeliveryIntegrationTest {
     @Autowired TestRenderer observedRenderer;
     @Autowired TestClock clock;
     @Autowired FarmSubscriptionAccess access;
+    @MockitoSpyBean EntitlementResolver entitlements;
     @Autowired SupportTicketNotificationPublisher support;
     @Autowired NotificationEmailScheduler scheduler;
     @Autowired MeterRegistry meters;
@@ -156,6 +157,8 @@ class NotificationEmailDeliveryIntegrationTest {
     }
 
     @Test void supportUpdatesRemainDeliverableForAReadOnlyFarm() {
+        // V262 retired the cutover that put active farms into this state.
+        doThrow(new AppException(ErrorCode.SUBSCRIPTION_REQUIRED)).when(entitlements).resolve(eq(farm), any(Instant.class));
         assertThat(access.resolve(farm, clock.instant())).isEqualTo(FarmSubscriptionAccess.State.READ_ONLY);
         jdbc.update("UPDATE notification_preferences SET enabled_types='{SYSTEM}' WHERE farm_membership_id=?", member);
         UUID admin = UUID.randomUUID(), ticket = UUID.randomUUID();

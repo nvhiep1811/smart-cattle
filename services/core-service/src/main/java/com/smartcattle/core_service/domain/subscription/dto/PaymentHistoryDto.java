@@ -8,8 +8,7 @@ public record PaymentHistoryDto(String id, Kind kind, Status status, String reso
         Instant recordedAt, long amount, String currency, UUID orderId, UUID planId, Long planVersion,
         String planCode, String planName, String operation, String reference) {
     public enum Kind {
-        PROVIDER_PAYMENT, MANUAL_REFUND, CREDIT_CONVERSION, CREDIT_CHARGE, CREDIT_REVERSAL,
-        CREDIT_DELAY, CREDIT_PAID_RESOLUTION
+        PROVIDER_PAYMENT, MANUAL_REFUND
     }
     public enum Status { UNMATCHED, REJECTED, VERIFIED, APPLIED, REQUIRES_RECONCILIATION, RECORDED }
 }

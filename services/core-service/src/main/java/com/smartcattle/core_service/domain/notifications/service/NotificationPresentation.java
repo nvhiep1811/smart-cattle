@@ -18,7 +18,9 @@ import org.springframework.stereotype.Component;
 public class NotificationPresentation {
     private static final Set<String> SIMPLE = Set.of("WORK_ASSIGNED", "WORK_COMPLETED", "WORK_REPLAN_REQUIRED",
             "SUPPORT_REPLY", "SUPPORT_STATUS_CHANGED", "SUPPORT_AUTO_CLOSED", "DELEGATED_CREATED",
-            "DELEGATED_WITHDRAWN", "DELEGATED_DECIDED", "DELEGATED_SUCCEEDED", "VACCINATION_REVIEW");
+            "DELEGATED_WITHDRAWN", "DELEGATED_DECIDED", "DELEGATED_SUCCEEDED", "VACCINATION_REVIEW",
+            "SUBSCRIPTION_DOWNGRADE_CANCELLED", "SUBSCRIPTION_GRACE_STARTED",
+            "SUBSCRIPTION_RETURNED_TO_FREE", "SUBSCRIPTION_OVER_LIMIT");
     private final MessageSource messages;
 
     public NotificationView present(NotificationView value) {
@@ -70,6 +72,17 @@ public class NotificationPresentation {
                     String unit = required(params, "unit");
                     title = text(key + ".title", locale);
                     content = text(key + ".content", locale, itemName, onHand, threshold, unit);
+                }
+                case "SUBSCRIPTION_UPGRADED", "SUBSCRIPTION_DOWNGRADE_SCHEDULED" -> {
+                    title = text(key + ".title", locale);
+                    content = text(key + ".content", locale, required(params, "planName"), params.get("cows"));
+                }
+                case "SUBSCRIPTION_EXPIRY_REMINDER" -> {
+                    title = text(key + ".title", locale);
+                    content = text(key + ".content", locale, required(params, "planName"), params.get("days"));
+                    if (params.get("nextPlanName") instanceof String name && params.get("nextPriceVnd") instanceof Number price) {
+                        content += " " + text(key + ".scheduled", locale, name, params.get("nextCows"), price);
+                    }
                 }
                 default -> { return value; }
             }

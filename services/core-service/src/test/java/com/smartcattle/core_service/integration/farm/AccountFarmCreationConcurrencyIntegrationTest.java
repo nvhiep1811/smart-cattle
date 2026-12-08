@@ -12,7 +12,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -34,19 +33,13 @@ class AccountFarmCreationConcurrencyIntegrationTest {
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
-    @BeforeAll static void activateTestPolicy(@Autowired JdbcTemplate jdbc) {
-        jdbc.update("""
-                UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,
-                    manifest_sha256=?,captured_farm_count=0,activated_at=CURRENT_TIMESTAMP WHERE singleton
-                """, "a".repeat(64));
-    }
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired UserRepository users;
     @Autowired JwtService tokens;
     @Autowired DataSource database;
 
-    @Test void twoRequestsForFirstFreeFarmCannotAllocateTwice() throws Exception {
+    @Test void twoRequestsForFirstFarmCannotClaimTheSamePlanPlace() throws Exception {
         User owner = owner();
         String bearer = "Bearer " + tokens.generateToken(owner);
         CountDownLatch start = new CountDownLatch(1);
@@ -57,7 +50,7 @@ class AccountFarmCreationConcurrencyIntegrationTest {
             assertThat(new int[]{first.get(30, TimeUnit.SECONDS), second.get(30, TimeUnit.SECONDS)})
                     .containsExactlyInAnyOrder(201, 409);
         }
-        assertThat(count("owner_free_allocations", "owner_user_id", owner.getId())).isEqualTo(1);
+        assertThat(count("owner_free_allocations", "owner_user_id", owner.getId())).isZero();
         assertThat(count("farm_memberships", "user_id", owner.getId())).isEqualTo(1);
         assertThat(count("farm_creation_receipts", "user_id", owner.getId())).isEqualTo(1);
     }
@@ -93,7 +86,7 @@ class AccountFarmCreationConcurrencyIntegrationTest {
         }
     }
 
-    @Test void failedEnrollmentRollsBackFarmGrantMembershipAndReceipt() throws Exception {
+    @Test void missingPlanDoesNotCreateFarmMembershipOrReceipt() throws Exception {
         User owner = owner();
         int farms = jdbc.queryForObject("SELECT count(*) FROM farms", Integer.class);
         jdbc.update("UPDATE service_plans SET status='DISABLED' WHERE is_default=true");
@@ -119,7 +112,7 @@ class AccountFarmCreationConcurrencyIntegrationTest {
     private int create(User user, String bearer) throws Exception {
         return mvc.perform(post("/farms").header("Authorization", bearer).header("Idempotency-Key", UUID.randomUUID())
                 .with(request -> { request.setRemoteAddr(user.getId().toString()); return request; })
-                .contentType("application/json").content("{\"name\":\"New farm\",\"activationMode\":\"FREE\"}"))
+                .contentType("application/json").content("{\"name\":\"New farm\"}"))
                 .andReturn().getResponse().getStatus();
     }
 

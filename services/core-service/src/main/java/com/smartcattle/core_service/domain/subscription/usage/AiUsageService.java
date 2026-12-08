@@ -81,6 +81,19 @@ public class AiUsageService {
             now = aiUsageClock.instant();
             if (!key.month().equals(YearMonth.from(now.atOffset(ZoneOffset.UTC)))) throw new AppException(ErrorCode.CONFLICT);
             AiQuota quota = resolve(request, now);
+            if (AiQuotaResolver.usesOwnerTerm(quota)) {
+                UUID owner = quotas.ownerOf(request.farmId());
+                repository.lockOwnerBucket(owner, request.kind().meter(), period);
+                now = aiUsageClock.instant();
+                if (!key.month().equals(YearMonth.from(now.atOffset(ZoneOffset.UTC)))) {
+                    throw new AppException(ErrorCode.CONFLICT);
+                }
+                quota = resolve(request, now);
+                if (AiQuotaResolver.usesOwnerTerm(quota)) {
+                    if (!owner.equals(quotas.ownerOf(request.farmId()))) throw new AppException(ErrorCode.CONFLICT);
+                    bucket = repository.readOwnerBucket(owner, request.kind().meter(), period);
+                }
+            }
             if (quota.state() == AiUsagePolicyState.UNCONFIGURED) deny(ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE, request);
             if (quota.snapshot() != null) {
                 Capability capability = request.kind().meter() == AiUsageDtos.AiMeter.AGENT ? Capability.AI_AGENT : Capability.AI_VISION;
@@ -89,7 +102,8 @@ public class AiUsageService {
             if (quota.limit() != null && AiUsageDtos.remaining(quota.limit(), bucket.used(), bucket.reserved()) == 0L) {
                 deny(ErrorCode.AI_USAGE_LIMIT_EXCEEDED, request);
             }
-            return new Accepted(repository.reserve(request, key, period, quota, now, now.plus(properties.deadline())).handle());
+            return new Accepted(repository.reserve(request, key, period, AiQuotaResolver.ledgerQuota(quota),
+                    now, now.plus(properties.deadline())).handle());
         });
     }
 
@@ -184,7 +198,10 @@ public class AiUsageService {
     private AiQuota resolve(AiRequest request, Instant now) {
         try { return quotas.resolve(request.farmId(), request.kind().meter(), now); }
         catch (AppException failure) {
-            if (failure.getErrorCode() != ErrorCode.SERVICE_UNAVAILABLE) throw failure;
+            if (failure.getErrorCode() != ErrorCode.SERVICE_UNAVAILABLE
+                    && failure.getErrorCode() != ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE) {
+                throw failure;
+            }
             return new AiQuota(AiUsagePolicyState.UNCONFIGURED, null, null, null);
         }
     }

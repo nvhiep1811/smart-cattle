@@ -13,7 +13,6 @@ import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiRequ
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
@@ -43,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -156,19 +156,6 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertThat(usage.toString()).doesNotContain("prompt", "actor", "requestKey", "fingerprint", actor.user().toString());
     }
 
-    @Test void unconfiguredMonthlyPolicyIsNotImplicitUnlimitedOrZeroQuota() throws Exception {
-        jdbc.update("UPDATE service_plans SET entitlement_policy=NULL,entitlement_policy_revision=0 WHERE is_default");
-        JsonNode usage = entitlements(actor, 200).at("/data/aiUsage");
-        assertThat(usage.path("meters").size()).isEqualTo(2);
-        for (JsonNode meter : usage.path("meters")) {
-            assertThat(meter.path("state").asString()).isEqualTo("UNCONFIGURED");
-            assertThat(meter.path("limit").isNull()).isTrue();
-            assertThat(meter.path("remaining").isNull()).isTrue();
-            assertThat(meter.path("used").asLong()).isZero();
-            assertThat(meter.path("reserved").asLong()).isZero();
-        }
-    }
-
     @Test void actorCanPollOnlyTheirOwnOperationWithoutPromptOrFence() throws Exception {
         String key = key();
         Accepted admission = reserve(AiOperationKind.AGENT_MESSAGE, conversation, key,
@@ -277,7 +264,7 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
                         AiRequestFingerprint.agent(AiOperationKind.AGENT_MESSAGE, conversation, "second")));
             }
             return original;
-        }).when(capacities).count(eq(actor.farm()), any(Instant.class));
+        }).when(capacities).countForOwner(eq(actor.user()), any(Instant.class), isNull());
         JsonNode old = entitlements(actor, 200).at("/data/aiUsage/meters/0");
         assertThat(old.path("limit").asLong()).isEqualTo(31);
         assertThat(old.path("reserved").asLong()).isEqualTo(1);
@@ -286,24 +273,6 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertThat(current.path("limit").asLong()).isEqualTo(5);
         assertThat(current.path("reserved").asLong()).isEqualTo(2);
         assertThat(current.path("remaining").asLong()).isEqualTo(3);
-    }
-
-    @Test void finiteSchemaOnePaidCoverageDoesNotInventMonthlyLimits() throws Exception {
-        UUID plan = jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default", UUID.class);
-        Instant start = Instant.now().minusSeconds(3600);
-        Instant end = Instant.now().plusSeconds(86400);
-        jdbc.update("INSERT INTO farm_entitlement_terms(id,farm_id,service_plan_id,effective_at,expires_at,policy_snapshot,policy_revision,policy_origin) "
-                + "VALUES (?,?,?,?,?,?::jsonb,1,'EXPLICIT')", UUID.randomUUID(), actor.farm(), plan, Timestamp.from(start), Timestamp.from(end),
-                "{\"schemaVersion\":1,\"capabilities\":[\"AI_AGENT\",\"AI_VISION\"],\"limits\":{\"activeCattle\":100,\"workerSeats\":10}}");
-        Timestamp stored = jdbc.queryForObject("SELECT expires_at FROM farm_entitlement_terms WHERE farm_id=?", Timestamp.class, actor.farm());
-        JsonNode usage = entitlements(actor, 200).at("/data/aiUsage");
-        assertThat(usage.path("meters").size()).isEqualTo(2);
-        for (JsonNode meter : usage.path("meters")) {
-            assertThat(meter.path("state").asString()).isEqualTo("LEGACY_UNMETERED");
-            assertThat(meter.path("limit").isNull()).isTrue();
-            assertThat(meter.path("remaining").isNull()).isTrue();
-            assertThat(Instant.parse(meter.path("purchasedCoverageEnd").asString())).isEqualTo(stored.toInstant());
-        }
     }
 
     private JsonNode entitlements(Actor selected, int expected) throws Exception {
