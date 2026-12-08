@@ -2,15 +2,17 @@ package com.smartcattle.core_service.integration.operations.health;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import java.util.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,10 +27,18 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 
-@SpringBootTest(properties={"spring.flyway.default-schema=phase1d_health_verify",
-        "spring.jpa.properties.hibernate.default_schema=phase1d_health_verify", "spring.datasource.hikari.schema=phase1d_health_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class HealthVaccinationIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @TestConfiguration
     static class BusinessTime {
         @Bean @Primary
@@ -40,35 +50,12 @@ class HealthVaccinationIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     record Actor(String token, UUID farm, UUID user) {}
-    final List<Actor> owners=new ArrayList<>();
-    @AfterEach void cleanup() {
-        assertThat(jdbc.queryForObject("select current_database()",String.class)).isEqualTo("smartcattle_test");
-        assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase1d_health_verify");
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for(Actor a:owners) {
-                jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?",a.farm());
-                for(String t:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))jdbc.update("delete from "+t+" where farm_id=?",a.farm());
-                for(String t:List.of("notification_deliveries","notifications","notification_events","feed_completeness_confirmations","batch_feed_revisions","cattle_batch_memberships","expense_records","operations_audit_logs","work_tasks","vaccination_records","vaccination_targets","vaccination_schedules",
-                        "treatment_records","health_records","medications","care_records","care_schedules","daily_feed_logs","feeding_schedules","feed_types",
-                        "cattle_command_receipts","cattle_audit_logs","growth_records","cattle_movement_records","cattle_intake_records","cattle","barns","production_batches","farm_subscriptions","farm_memberships")) {
-                    if(Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null",Boolean.class,"phase1d_health_verify."+t)))
-                        jdbc.update("delete from "+t+" where farm_id=?",a.farm());
-                }
-                jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
-                jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
-                jdbc.update("delete from farms where id=?",a.farm());
-            }
-            for(Actor a:owners) jdbc.update("delete from users where id=?",a.user());
-        });
-    }
     Actor owner() throws Exception {
         String n="health_"+UUID.randomUUID().toString().replace("-","");
         var d=call(post("/test/farms").with(r->{r.setRemoteAddr(n);return r;}),
                 Map.of("username",n,"email",n+"@example.test","password","StrongPass!123","farmName",n),201);
-        Actor a=new Actor(d.path("token").asText(),UUID.fromString(d.at("/user/memberships/0/farmId").asText()),UUID.fromString(d.at("/user/id").asText()));
-        owners.add(a);return a;
+        return new Actor(d.path("token").asText(),UUID.fromString(d.at("/user/memberships/0/farmId").asText()),UUID.fromString(d.at("/user/id").asText()));
     }
     Actor worker(Actor a) throws Exception {
         Actor b=owner();
@@ -372,10 +359,13 @@ class HealthVaccinationIntegrationTest {
     }
     @Test void forcedLateAuditFailureRollsBackActualTargetTaskAndReceipt() throws Exception {
         Actor a=owner(),w=worker(a);String c=cattle(a,null),s=schedule(a,c,w);var b=linked(a,c,s);
-        assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase1d_health_verify");
+        assertThat(jdbc.queryForObject("select current_database()",String.class)).isEqualTo("smartcattle_test");
+        String schema = jdbc.queryForObject("select current_schema()", String.class);
+        assertThat(schema).matches("agent_quota_it_[a-f0-9]{32}");
         // A fixture-scoped database constraint forces failure after domain writes, without production mocks.
-        jdbc.execute("alter table phase1d_health_verify.operations_audit_logs add constraint health_test_failure check (farm_id <> '"+a.farm()+"'::uuid or source_type <> 'VACCINATION_RECORD') NOT VALID");
-        try {write(w,"/vaccination-records",b,409);} finally {jdbc.execute("alter table phase1d_health_verify.operations_audit_logs drop constraint health_test_failure");}
+        String auditTable = schema + ".operations_audit_logs";
+        jdbc.execute("alter table " + auditTable + " add constraint health_test_failure check (farm_id <> '"+a.farm()+"'::uuid or source_type <> 'VACCINATION_RECORD') NOT VALID");
+        try {write(w,"/vaccination-records",b,409);} finally {jdbc.execute("alter table " + auditTable + " drop constraint health_test_failure");}
         assertThat(jdbc.queryForObject("select count(*) from vaccination_records where farm_id=?",Integer.class,a.farm())).isZero();
         assertThat(targets(a,s).at("/items/0/status").asText()).isEqualTo("PENDING");
         assertThat(read(w,"/work-tasks").at("/items/0/status").asText()).isEqualTo("PLANNED");
