@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.agent;
 
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,12 +32,12 @@ import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
@@ -45,10 +46,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -78,13 +81,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Real tenant/policy/domain transactions; only external AI and storage ports are replaced. */
-@SpringBootTest(properties = {"spring.flyway.default-schema=entitlement_ai_verify",
-        "spring.jpa.properties.hibernate.default_schema=entitlement_ai_verify",
-        "spring.datasource.hikari.schema=entitlement_ai_verify",
-        "app.subscription.entitlements.mode=ENFORCE", "APP_AGENT_ACTIONS_ENABLED=true"})
+@SpringBootTest(properties = {"app.subscription.entitlements.mode=ENFORCE", "APP_AGENT_ACTIONS_ENABLED=true"})
 @AutoConfigureMockMvc
-@Import(EntitlementEnforceTestConfiguration.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AiEntitlementIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate jdbc;
@@ -99,7 +107,6 @@ class AiEntitlementIntegrationTest {
     @MockitoBean(answers = Answers.CALLS_REAL_METHODS) AgentActionDraftPlanner drafts;
     @MockitoBean VisionClient vision;
     @MockitoBean DiagnosisImageStorage storage;
-    private final List<Actor> actors = new ArrayList<>();
 
     record Actor(String token, UUID farm, UUID user) { }
 
@@ -109,9 +116,7 @@ class AiEntitlementIntegrationTest {
             return planner.plan(call.getArgument(1, String.class), call.getArgument(2));
         });
         when(generator.generate(any())).thenThrow(new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, AiFailureEvidence.NO_DISPATCH));
-        assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).isEqualTo("entitlement_ai_verify");
-        EntitlementTestFixtures.configure(jdbc,
-                jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default=true", UUID.class));
+        EntitlementTestFixtures.configureDefaultFormula(jdbc, 50, 10, 31, 7, true);
         when(planner.plan(anyString(), anyList())).thenReturn(advice());
         when(drafts.plan(anyString())).thenReturn(new AgentActionDraftChoice.NoAction(
                 AgentActionDraftChoice.Reason.MISSING_DETAILS, AgentActionDraftChoice.MissingField.MULTIPLE));
@@ -121,26 +126,8 @@ class AiEntitlementIntegrationTest {
                         ((byte[]) call.getArgument(1)).length));
     }
 
-    @AfterEach void cleanOnlyOwnedFixtures() {
+    @AfterEach void clearAuthentication() {
         SecurityContextHolder.clearContext();
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : actors) {
-                jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?",a.farm());
-                for(String table:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds","work_tasks"))jdbc.update("delete from "+table+" where farm_id=?",a.farm());
-                jdbc.update("DELETE FROM diagnosis_image_cleanup_tasks WHERE object_key LIKE ?", "farms/" + a.farm() + "/%");
-                jdbc.update("DELETE FROM agent_action_proposal_events WHERE proposal_id IN (SELECT id FROM agent_action_proposals WHERE farm_id=?)", a.farm());
-                for (String table : List.of("farm_ai_operations", "farm_ai_usage_buckets",
-                        "agent_action_proposals", "agent_conversations", "diagnosis_records",
-                        "diagnosis_previews", "care_records", "care_schedules", "operations_audit_logs", "expense_records",
-                        "cattle_batch_memberships", "cattle_command_receipts", "cattle_audit_logs", "growth_records",
-                        "cattle_intake_records", "cattle", "farm_entitlement_terms", "farm_subscriptions",
-                        "farm_memberships", "sync_change_logs", "sync_farm_counters")) {
-                    jdbc.update("DELETE FROM " + table + " WHERE farm_id=?", a.farm());
-                }
-                jdbc.update("DELETE FROM farms WHERE id=?", a.farm());
-            }
-            actors.forEach(a -> jdbc.update("DELETE FROM users WHERE id=?", a.user()));
-        });
     }
 
     @Test void missingAgentCapabilityDeniesConversationCreation() throws Exception {
@@ -304,14 +291,21 @@ class AiEntitlementIntegrationTest {
 
     @Test void missingPolicyFailsClosedButHistoryRemainsReadable() throws Exception {
         Actor a = owner(); UUID conversation = conversation(a), cattle = cattle(a);
-        jdbc.update("UPDATE service_plans SET entitlement_policy=NULL,entitlement_policy_revision=0 WHERE is_default=true");
-        request(as(post("/agent/conversations/{id}/messages", conversation), a), Map.of("content", "Chăm sóc"))
-                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("SUBSCRIPTION_POLICY_UNAVAILABLE"));
-        preview(a, cattle, png()).andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value("SUBSCRIPTION_POLICY_UNAVAILABLE"));
-        call(as(get("/agent/conversations/{id}", conversation), a), null, 200);
-        call(as(get("/diagnoses"), a), null, 200);
-        verifyNoInteractions(planner, drafts, vision, storage);
+        var formula = jdbc.queryForMap("SELECT formula::text AS formula,formula_revision FROM service_plans WHERE is_default");
+        jdbc.update("DELETE FROM owner_plan_terms WHERE owner_user_id=?", a.user());
+        jdbc.update("UPDATE service_plans SET formula=NULL,formula_revision=0 WHERE is_default");
+        try {
+            request(as(post("/agent/conversations/{id}/messages", conversation), a), Map.of("content", "Chăm sóc"))
+                    .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("SUBSCRIPTION_POLICY_UNAVAILABLE"));
+            preview(a, cattle, png()).andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("SUBSCRIPTION_POLICY_UNAVAILABLE"));
+            call(as(get("/agent/conversations/{id}", conversation), a), null, 200);
+            call(as(get("/diagnoses"), a), null, 200);
+            verifyNoInteractions(planner, drafts, vision, storage);
+        } finally {
+            jdbc.update("UPDATE service_plans SET formula=?::jsonb,formula_revision=? WHERE is_default",
+                    formula.get("formula"), formula.get("formula_revision"));
+        }
     }
 
     @Test void rateLimitingStillAppliesToCapabilityDeniedRequests() throws Exception {
@@ -444,7 +438,7 @@ class AiEntitlementIntegrationTest {
         JsonNode account = call(post("/test/farms").with(r -> { r.setRemoteAddr(name); return r; }),
                 Map.of("username", name, "email", name + "@example.test", "password", "StrongPass!123", "farmName", name), 201);
         Actor a = new Actor(account.path("token").asString(), id(account.at("/user/memberships/0"), "farmId"), id(account.path("user"), "id"));
-        actors.add(a); return a;
+        return a;
     }
 
     private Actor worker(Actor owner) throws Exception {
@@ -455,16 +449,13 @@ class AiEntitlementIntegrationTest {
     }
 
     private void policy(Actor a, List<String> capabilities) {
-        UUID plan = jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default=true", UUID.class);
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, a.farm());
-            jdbc.update("DELETE FROM farm_entitlement_terms WHERE farm_id=?", a.farm());
-            jdbc.update("""
-                    INSERT INTO farm_entitlement_terms(id,farm_id,service_plan_id,effective_at,expires_at,
-                        policy_snapshot,policy_revision,policy_origin) VALUES (?,?,?,?,?,?::jsonb,1,'EXPLICIT')
-                    """, UUID.randomUUID(), a.farm(), plan, Timestamp.from(Instant.now().minusSeconds(1)),
-                    Timestamp.from(Instant.parse("2090-01-01T00:00:00Z")), json.writeValueAsString(
-                            Map.of("schemaVersion", 1, "capabilities", capabilities, "limits", Map.of("activeCattle", 50, "workerSeats", 10))));
+            EntitlementTestFixtures.setFreeAccountPolicy(jdbc, a.user(), json.writeValueAsString(
+                    Map.of("schemaVersion", 3, "capabilities", capabilities, "limits",
+                            Map.of("activeCattle", 50, "workerSeats", 10,
+                                    "aiAgentMonthly", capabilities.contains("AI_AGENT") ? 31 : 0,
+                                    "aiVisionMonthly", capabilities.contains("AI_VISION") ? 7 : 0))));
         });
     }
 

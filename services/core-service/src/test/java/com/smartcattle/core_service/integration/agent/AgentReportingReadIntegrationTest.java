@@ -3,6 +3,7 @@ package com.smartcattle.core_service.integration.agent;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase.Actor;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.agent.api.AgentIntent;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -70,6 +72,16 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     static void cleanupSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
 
     @Autowired PlatformTransactionManager transactions;
+
+    @Override
+    @BeforeEach
+    protected void committedFixtures() throws Exception {
+        super.committedFixtures();
+        EntitlementTestFixtures.setFreeAccountPolicy(jdbc, actor.user(), """
+                {"schemaVersion":3,"capabilities":["AI_AGENT","AI_VISION","FCR_REPORT"],
+                 "limits":{"activeCattle":50,"workerSeats":10,"aiAgentMonthly":31,"aiVisionMonthly":7}}
+                """);
+    }
 
     record ReadInvocation(String name, JsonNode arguments, Boolean list) { }
 
@@ -265,8 +277,7 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     void growthRechecksLiveOwnerRoleInsteadOfTrustingIssuedToken() throws Exception {
         Map<String, Object> input = window("2026-02-01", "2026-03-01");
         read(actor, "growth.report", input, 200);
-        jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?",
-                actor.farm(), actor.user());
+        demoteActorKeepingFarmEligible();
         read(actor, "growth.report", input, 403);
     }
 
@@ -567,8 +578,7 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertPersistedSnapshot(saved);
         agentHistory(200);
 
-        jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?",
-                actor.farm(), actor.user());
+        demoteActorKeepingFarmEligible();
         // Keep the issued token: current role, not the role at planning/save time, owns authorization.
         message(key(), prompt, 403);
         message(requestKey, prompt, 403);
@@ -590,8 +600,7 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertAgentSnapshot(before, kind, "cattle.history");
         assertPersistedSnapshot(before);
 
-        jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?",
-                actor.farm(), actor.user());
+        demoteActorKeepingFarmEligible();
         JsonNode replay = message(requestKey, prompt, 201).path("data");
         assertThat(replay).isEqualTo(before);
         assertAgentSnapshot(replay, kind, "cattle.history");
@@ -725,6 +734,18 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
                 VALUES (?,?,?,'FIELD_WORKER','ACTIVE','PRIVATE_MEMBER_NAME')
                 """, UUID.randomUUID(), farmOwner.farm(), account.user());
         return new Actor(account.user(), farmOwner.farm(), account.bearer());
+    }
+
+    private void demoteActorKeepingFarmEligible() throws Exception {
+        Actor replacement = owner();
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?",
+                    actor.farm(), actor.user());
+            jdbc.update("""
+                    INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status)
+                    VALUES (?,?,?,'FARM_OWNER','ACTIVE')
+                    """, UUID.randomUUID(), actor.farm(), replacement.user());
+        });
     }
 
     private UUID membership(Actor who) {
