@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Lock, Package, ShieldAlert, Tag, Warehouse, Zap } from 'lucide-react-native';
@@ -25,6 +26,7 @@ import {
   Segmented,
   TextField,
 } from '@/components/ui';
+import type { SupplyMeasure } from '@/lib/supplyMeasure';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { useAsk, useTargetBarns } from '../hooks/useRequests';
@@ -58,13 +60,18 @@ export function AskScreen({
   code,
   fromBarnId,
   fromBarnName,
+  initialSupplyName,
+  initialSupplyMeasure,
 }: {
   type: RequestType;
   cattleId?: string;
   code?: string;
   fromBarnId?: string;
   fromBarnName?: string;
+  initialSupplyName?: string;
+  initialSupplyMeasure?: SupplyMeasure;
 }) {
+  const { t } = useLingui();
   const { u } = useDesign();
   const barns = useTargetBarns();
   const ask = useAsk();
@@ -73,9 +80,9 @@ export function AskScreen({
   const [moved, setMoved] = useState(false);
   const [urgency, setUrgency] = useState<Urgency>(type === 'ISOLATION' ? 'HIGH' : 'NORMAL');
   const [reason, setReason] = useState('');
-  const [supplyName, setSupplyName] = useState('');
-  const [quantity, setQuantity] = useState('');
-  const [unit, setUnit] = useState('bao');
+  const [supplyName, setSupplyName] = useState(initialSupplyName ?? '');
+  const [quantity, setQuantity] = useState(initialSupplyMeasure?.quantity ?? '');
+  const [unit, setUnit] = useState(initialSupplyMeasure?.unit ?? (initialSupplyName ? '' : 'bao'));
   const [error, setError] = useState<string | null>(null);
 
   const options = useMemo(
@@ -140,7 +147,7 @@ export function AskScreen({
       value={value}
       onChangeText={onChange}
       placeholder={placeholder}
-      placeholderTextColor={colors.faint}
+      placeholderTextColor={colors.inkMuted}
       maxFontSizeMultiplier={MAX_SCALE}
       style={{
         flex: 1,
@@ -157,6 +164,7 @@ export function AskScreen({
     <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <ScreenHeader
+        compact
         title={TITLE[type]}
         subtitle={supply ? fromBarnName : [code, fromBarnName].filter(Boolean).join(' · ')}
         back
@@ -175,7 +183,10 @@ export function AskScreen({
                 }}
               >
                 <IconTile icon={Package} />
-                {field(supplyName, setSupplyName, 'Nhập tên vật tư', { maxLength: 120 })}
+                {field(supplyName, setSupplyName, 'Nhập tên vật tư', {
+                  accessibilityLabel: 'Tên vật tư',
+                  maxLength: 120,
+                })}
               </View>
               <View
                 style={{
@@ -192,12 +203,17 @@ export function AskScreen({
                   SL
                 </Text>
                 {field(quantity, setQuantity, '0', {
+                  accessibilityLabel: 'Số lượng',
                   keyboardType: 'decimal-pad',
                   inputAccessoryViewID: Platform.OS === 'ios' ? KEYBOARD_DONE_ID : undefined,
                   maxLength: 9,
                 })}
-                <View style={{ width: u(90) }}>
-                  {field(unit, setUnit, 'Nhập đơn vị', { maxLength: 20, textAlign: 'right' })}
+                <View style={{ width: u(104) }}>
+                  {field(unit, setUnit, 'Đơn vị', {
+                    accessibilityLabel: 'Đơn vị',
+                    maxLength: 20,
+                    textAlign: 'right',
+                  })}
                 </View>
               </View>
             </Group>
@@ -258,9 +274,10 @@ export function AskScreen({
       </KeyboardAwareScrollView>
 
       <FooterBar
-        label="Xin làm"
+        safeBottom
+        label={t`Gửi yêu cầu`}
         icon={Lock}
-        tone="ink"
+        tone={supply ? 'brand' : 'ink'}
         onPress={send}
         loading={ask.isPending}
         note={error}

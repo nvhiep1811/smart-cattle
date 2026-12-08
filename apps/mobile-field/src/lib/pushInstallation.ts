@@ -113,38 +113,19 @@ export function revokeInstallation(deps: Deps): Promise<void> {
   return runExclusive(deps, () => revokeInstallationUnlocked(deps));
 }
 
-/** The member's notification choices (GET/PUT /notifications/preferences); only the channels are touched here. */
-export interface Preferences {
-  channels: string[];
-}
-
-/**
- * Allowing notifications on the phone is the worker's yes to push: the choices with PUSH added, or null when push is
- * already on. Types, quiet hours and the time zone stay as the person set them.
- */
-export function withPush<T extends Preferences>(prefs: T): T | null {
-  return prefs.channels.includes('PUSH')
-    ? null
-    : { ...prefs, channels: [...prefs.channels, 'PUSH'] };
-}
-
 export interface PushRegistrationTarget {
   userId?: string;
-  farmId: string;
   device: Device;
 }
 
 export interface SyncState {
   signature: string;
-  farmIds: string[];
 }
 
-export interface SyncDeps<TPrefs extends Preferences = Preferences> {
+export interface SyncDeps {
   installation: Deps;
   loadSyncState: () => Promise<SyncState | null>;
   saveSyncState: (state: SyncState | null) => Promise<void>;
-  getPreferences: (farmId: string) => Promise<TPrefs>;
-  savePreferences: (farmId: string, prefs: TPrefs) => Promise<unknown>;
 }
 
 /** Builds a deterministic fingerprint for the active account + device installation state. */
@@ -160,38 +141,26 @@ export function registrationSignature(device: Device, userId?: string): string {
 }
 
 /**
- * Synchronizes this phone's push installation and farm PUSH channel preference once per unchanged state,
- * skipping redundant PUT /notification-installations and preference calls across app restarts or overlapping events.
+ * Synchronizes this phone's installation without changing the member's notification preferences.
+ * Android/iOS permission and a registered token do not opt a member into the farm PUSH channel.
  */
-export async function syncPushRegistration<TPrefs extends Preferences>(
+export async function syncPushRegistration(
   target: PushRegistrationTarget,
-  deps: SyncDeps<TPrefs>,
+  deps: SyncDeps,
 ): Promise<void> {
   await runExclusive(deps.installation, async () => {
     const [saved, state] = await Promise.all([deps.installation.load(), deps.loadSyncState()]);
     const signature = registrationSignature(target.device, target.userId);
     const hasActiveSaved = Boolean(saved?.secret && saved.generation >= 1);
-    const unchanged = hasActiveSaved && state?.signature === signature;
-
-    let farmIds = unchanged && state ? state.farmIds : [];
-
-    if (!unchanged) {
-      await ensureRegisteredUnlocked(target.device, deps.installation);
-      farmIds = [];
-      await deps.saveSyncState({ signature, farmIds });
-    }
-
-    if (!farmIds.includes(target.farmId)) {
-      const next = withPush(await deps.getPreferences(target.farmId));
-      if (next) await deps.savePreferences(target.farmId, next);
-      await deps.saveSyncState({ signature, farmIds: [...farmIds, target.farmId] });
-    }
+    if (hasActiveSaved && state?.signature === signature) return;
+    await ensureRegisteredUnlocked(target.device, deps.installation);
+    await deps.saveSyncState({ signature });
   });
 }
 
 /** Revokes the active installation on sign-out and clears cached sync state so the next sign-in rebinds cleanly. */
-export async function revokeSyncedRegistration<TPrefs extends Preferences>(
-  deps: SyncDeps<TPrefs>,
+export async function revokeSyncedRegistration(
+  deps: SyncDeps,
 ): Promise<void> {
   await runExclusive(deps.installation, async () => {
     try {
@@ -206,8 +175,8 @@ export async function revokeSyncedRegistration<TPrefs extends Preferences>(
  * Clears cached sync state on remote session revocation or fresh login so the next sync rebinds
  * the active installation secret to the new server login generation.
  */
-export async function clearSyncedRegistrationState<TPrefs extends Preferences>(
-  deps: Pick<SyncDeps<TPrefs>, 'installation' | 'saveSyncState'>,
+export async function clearSyncedRegistrationState(
+  deps: Pick<SyncDeps, 'installation' | 'saveSyncState'>,
 ): Promise<void> {
   await runExclusive(deps.installation, async () => {
     await deps.saveSyncState(null);

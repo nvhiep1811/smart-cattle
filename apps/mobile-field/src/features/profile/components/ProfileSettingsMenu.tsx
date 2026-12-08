@@ -1,19 +1,24 @@
 import { memo } from 'react';
+import { useLingui } from '@lingui/react/macro';
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { ChevronRight, Globe, KeyRound } from 'lucide-react-native';
-import { colors, useDesign } from '@/constants';
+import { Bell, ChevronRight, Globe, KeyRound, UserPen } from 'lucide-react-native';
+import { colors, MAX_SCALE, useDesign } from '@/theme';
 
 interface ProfileSettingsMenuProps {
   locale: string;
   onToggleLocale: () => void;
+  onEditDisplayName: () => void;
 }
 
 export const ProfileSettingsMenu = memo(function ProfileSettingsMenu({
   locale,
   onToggleLocale,
+  onEditDisplayName,
 }: ProfileSettingsMenuProps) {
   const { u } = useDesign();
+  const { t } = useLingui();
+  const languageLabel = locale === 'vi' ? 'Tiếng Việt' : locale === 'en' ? 'English' : 'Pseudo';
 
   return (
     <View
@@ -25,13 +30,41 @@ export const ProfileSettingsMenu = memo(function ProfileSettingsMenu({
         overflow: 'hidden',
       }}
     >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t`Đổi tên hiển thị`}
+        onPress={onEditDisplayName}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          minHeight: 48,
+          paddingVertical: u(14),
+          paddingHorizontal: u(16),
+          borderBottomWidth: 1,
+          borderBottomColor: colors.line,
+          gap: u(12),
+        }}
+      >
+        <UserPen size={u(20)} color={colors.brand} />
+        <Text
+          maxFontSizeMultiplier={MAX_SCALE}
+          style={{ flex: 1, fontSize: u(15), color: colors.ink }}
+        >
+          {t`Đổi tên hiển thị`}
+        </Text>
+        <ChevronRight size={u(18)} color={colors.faint} />
+      </Pressable>
+
       {/* Switch language */}
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={t`Ngôn ngữ hiển thị`}
+        accessibilityValue={{ text: languageLabel }}
         onPress={onToggleLocale}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
+          minHeight: 48,
           paddingVertical: u(14),
           paddingHorizontal: u(16),
           borderBottomWidth: 1,
@@ -40,30 +73,64 @@ export const ProfileSettingsMenu = memo(function ProfileSettingsMenu({
         }}
       >
         <Globe size={u(20)} color={colors.brand} />
-        <Text style={{ flex: 1, fontSize: u(15), fontWeight: '400', color: '#111412' }}>
-          Ngôn ngữ hiển thị
+        <Text
+          maxFontSizeMultiplier={MAX_SCALE}
+          style={{ flex: 1, fontSize: u(15), color: colors.ink }}
+        >
+          {t`Ngôn ngữ hiển thị`}
         </Text>
-        <Text style={{ fontSize: u(13), color: '#6b716d', fontWeight: '400' }}>
-          {locale === 'vi' ? 'Tiếng Việt' : 'English'}
+        <Text
+          maxFontSizeMultiplier={MAX_SCALE}
+          style={{ flexShrink: 1, fontSize: u(13), color: colors.inkMuted }}
+        >
+          {languageLabel}
         </Text>
         <ChevronRight size={u(18)} color="#9ca3af" />
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t`Tùy chọn thông báo`}
+        onPress={() => router.push('/notification-preferences')}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          minHeight: 48,
+          paddingVertical: u(14),
+          paddingHorizontal: u(16),
+          borderBottomWidth: 1,
+          borderBottomColor: colors.line,
+          gap: u(12),
+        }}
+      >
+        <Bell size={u(20)} color={colors.brand} />
+        <Text maxFontSizeMultiplier={MAX_SCALE}
+          style={{ flex: 1, fontSize: u(15), color: colors.ink }}>
+          {t`Tùy chọn thông báo`}
+        </Text>
+        <ChevronRight size={u(18)} color={colors.faint} />
       </Pressable>
 
       {/* Change password */}
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={t`Đổi mật khẩu`}
         onPress={() => router.push('/change-password')}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
+          minHeight: 48,
           paddingVertical: u(14),
           paddingHorizontal: u(16),
           gap: u(12),
         }}
       >
         <KeyRound size={u(20)} color={colors.brand} />
-        <Text style={{ flex: 1, fontSize: u(15), fontWeight: '400', color: '#111412' }}>
-          Đổi mật khẩu
+        <Text
+          maxFontSizeMultiplier={MAX_SCALE}
+          style={{ flex: 1, fontSize: u(15), color: colors.ink }}
+        >
+          {t`Đổi mật khẩu`}
         </Text>
         <ChevronRight size={u(18)} color="#9ca3af" />
       </Pressable>

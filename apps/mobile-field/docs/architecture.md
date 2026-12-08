@@ -63,7 +63,6 @@ apps/mobile-field/
     ├── app/                    # Định tuyến (Routing) - Chỉ chứa Route & Layout của Expo Router
     │   ├── _layout.tsx         # Root layout: nạp font, gắn AppProviders, thiết lập Stack
     │   ├── index.tsx           # Entry điều hướng: kiểm tra phiên -> login / intro / ready / home
-    │   ├── dev.tsx             # Route màn hình Dev Console (chẩn đoán token, switch server)
     │   ├── +not-found.tsx      # Route hiển thị màn hình 404 fallback
     │   ├── (auth)/             # Route group xác thực người dùng
     │   │   ├── _layout.tsx     # Layout Stack cho nhóm auth
@@ -128,9 +127,8 @@ apps/mobile-field/
     │   ├── scan/               # Nghiệp vụ chẩn đoán: ScanScreen, useScanWorkflow, CowPicker, ResultCard
     │   ├── support/            # Nghiệp vụ vé hỗ trợ: SupportListScreen, TicketCard, CircularStepTimeline
     │   ├── assistant/          # Trợ lý AI: AssistantSheet mở từ vòng tròn đầu bò ở Việc hôm nay
-    │   ├── profile/            # Nghiệp vụ cá nhân: ProfileScreen, ProfileHeaderCard, ProfileShiftSummary
-    │   ├── onboarding/         # Nghiệp vụ hướng dẫn: OnboardingScreen, WelcomeScreen, useOnboardingState
-    │   └── dev/                # Bảng điều khiển kiểm thử: DevConsoleScreen, DevLogViewer
+    │   ├── profile/            # Nghiệp vụ cá nhân: ProfileScreen, ProfileHeaderCard, ProfilePoints
+    │   └── onboarding/         # Nghiệp vụ hướng dẫn: OnboardingScreen, WelcomeScreen
     │
     ├── components/
     │   └── ui/                 # Thư viện UI nguyên tử dùng chung (PrimaryButton, Card, TextField, TabBar...)
@@ -204,14 +202,16 @@ $$\text{Route (src/app/)} \longrightarrow \text{Screen / Hook (src/features/)} \
 - **Đăng xuất:** xoá dữ liệu màn hình đã lưu trên máy; hàng đợi của người đó được giữ, gửi khi chính họ đăng nhập lại.
 - **Phụ thuộc trong `sync/`:** `storage/` không phụ thuộc thư mục nào khác; `cache/`, `outbox/`, `snapshot/` dùng kiểu của `storage/types.ts`; `network/` dùng `outbox/`.
 
-- **Trợ lý AI không xếp hàng:** hỏi, soạn bản ghi và xác nhận ghi đều cần mạng; mất mạng thì khoá ô nhập, không đưa vào outbox (theo `docs/api/uc11-agent-completion.md`).
+- **Trợ lý AI không xếp hàng:** câu hỏi không được đưa vào outbox. Nếu Trợ lý mở một màn nghiệp vụ, thao tác tại màn đó tuân theo cơ chế đồng bộ riêng của màn.
+
+- **Tùy chọn thông báo:** tab Tôi chỉ cho bật/tắt kênh PUSH của thành viên tại trại đang chọn. App đọc cấu hình hiện tại trước khi lưu và không chỉnh các loại thông báo, hộp thư trong app, email hay giờ yên lặng. Đăng ký thiết bị, cấp quyền trên Android/iOS và làm mới token không còn tự thêm PUSH. Đổi tùy chọn cần có mạng, không đưa vào outbox.
 
 ### 4.5. Trợ Lý AI Cho Nhân Viên (`features/assistant/`)
-- Mở từ vòng tròn đầu bò ở Việc hôm nay: sheet nửa màn hình, kéo lên toàn màn, kéo xuống để đóng; lời chào là lời nhắc của ngày.
-- **Hỏi:** tra cứu dữ liệu trại theo quyền nhân viên (READ/ADVICE). App không hiện giá tiền dù công cụ có trả về.
-- **Ghi:** chỉ 4 bản ghi của nhân viên (chăm sóc, cho ăn, tiêm, cân). Agent soạn bản ghi → thẻ xem trước (hết hạn 10 phút) → nhân viên bấm **Xác nhận ghi** (confirm rồi execute) mới ghi vào sổ. Câu ghi được gắn ngày giờ tuyệt đối trước khi gửi ("hôm nay" → ngày cụ thể; không nói giờ thì lấy giờ hiện tại).
-- Mỗi lần gửi có `Idempotency-Key` dạng `YYYY-MM:uuid`; "Gửi lại" dùng đúng khoá cũ để server không hỏi model hai lần.
-- Hội thoại theo ngày: mở lại trong ngày thấy tiếp cuộc trò chuyện; ngày mới bắt đầu cuộc mới.
+- Mở từ nút **Trợ lý AI** trên thanh đầu màn **Việc** hoặc nút nổi trên các màn tra cứu được hỗ trợ. Lời chào trên màn Việc là lời nhắc của ca.
+- **Hỏi:** gửi câu tra cứu hoặc xin tư vấn qua API hội thoại; backend kiểm tra quyền nhân viên và phạm vi trại.
+- **Thao tác:** ứng dụng có thể mở màn hiện có để nhập số liệu, xin vật tư, báo việc hoặc nhận diện. Nếu có nhiều việc cùng loại, nhân viên chọn trong danh sách. Bấm thẻ chỉ điều hướng, không gửi phiếu, không ghi sổ và không duyệt thay người dùng.
+- Câu hỏi gửi lên server có `Idempotency-Key`. Khi gửi lại sau lỗi tạm thời, app giữ khóa cũ; nếu lỗi yêu cầu lượt mới, app tạo khóa mới.
+- Khi mở lại, app có thể dùng hội thoại gần nhất được cập nhật trong ngày. Các thẻ mở màn nghiệp vụ được giữ cục bộ trong phiên chạy ứng dụng.
 
 ### 4.6. Phân Định DTOs và UI Types
 - **Backend DTOs:** Đặt tại `src/api/*.api.ts` (ví dụ `WorkTask`, `CattleSummary`, `TicketDetail`). Đại diện chính xác cho cấu trúc dữ liệu JSON từ máy chủ Spring Boot/FastAPI.

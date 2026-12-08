@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import {
@@ -92,6 +93,7 @@ export function SmartMascotBubble({
   onPressMascot,
   onPressBubble,
 }: SmartMascotBubbleProps) {
+  const { t } = useLingui();
   const { u } = useDesign();
   const mascotSize = u(56);
   const marginX = u(8);
@@ -464,8 +466,8 @@ export function SmartMascotBubble({
           accessibilityElementsHidden={!visible}
           importantForAccessibility={visible ? 'yes' : 'no-hide-descendants'}
           accessibilityRole="button"
-          accessibilityLabel="Trợ lý thông minh SmartCattle"
-          accessibilityHint="Chạm để mở trợ lý, kéo để di chuyển nút sang cạnh khác"
+          accessibilityLabel={t`Trợ lý AI`}
+          accessibilityHint={t`Mở trợ lý. Kéo nút để đổi vị trí.`}
           onAccessibilityTap={handleTapMascot}
           style={[
             {

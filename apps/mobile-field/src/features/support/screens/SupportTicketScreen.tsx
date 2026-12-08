@@ -211,7 +211,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
   };
 
   const renderHeader = (title: string, subtitle?: string) => (
-    <ScreenHeader title={title} subtitle={subtitle} back={backToList} />
+    <ScreenHeader compact title={title} subtitle={subtitle} back={backToList} />
   );
 
   // 1. Loading state

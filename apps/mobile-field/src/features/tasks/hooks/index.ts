@@ -292,6 +292,9 @@ export function useTaskRun(id: string) {
   return {
     task,
     isLoading: isLoading || spec.isLoading || (!listed && byId.isLoading),
+    isReadPaused:
+      (!spec.data && spec.fetchStatus === 'paused') || (!task && byId.fetchStatus === 'paused'),
+    refetchRunData: () => Promise.all([spec.refetch(), listed ? undefined : byId.refetch()]),
     spec: spec.data ?? undefined,
     look: task ? describeTask(task.sourceType, spec.data ?? undefined, catalog.data) : null,
     submit,

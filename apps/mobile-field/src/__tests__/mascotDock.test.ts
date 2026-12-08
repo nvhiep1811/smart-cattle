@@ -4,7 +4,6 @@ import {
   bubblePlacement,
   defaultMascotDock,
   mascotBounds,
-  mascotBubbleAllowedForPath,
   mascotVisibleForPath,
   parseMascotDock,
   resolveMascotPosition,
@@ -139,12 +138,11 @@ test('parseMascotDock and serializeMascotDock round-trip and reject corrupt valu
 
 test('mascotVisibleForPath shows floating mascot only on lookup/coordination routes', () => {
   // Shown on main operational lookup & coordination screens
-  for (const path of ['/', '/home', '/herd', '/cow/abc-123', '/month', '/history', '/bell', '/ask']) {
+  for (const path of ['/herd', '/month', '/history', '/bell']) {
     assert.equal(mascotVisibleForPath(path), true, `expected visible on ${path}`);
   }
 
   // Trailing slashes and query strings normalize cleanly
-  assert.equal(mascotVisibleForPath('/home/'), true);
   assert.equal(mascotVisibleForPath('/month?d=2026-11-30'), true);
 
   // Hidden on camera, step-run tasks, forms, support chats, and profile settings
@@ -169,12 +167,20 @@ test('mascotVisibleForPath shows floating mascot only on lookup/coordination rou
   }
 });
 
-test('mascotBubbleAllowedForPath enables auto speech bubble only on Home', () => {
-  assert.equal(mascotBubbleAllowedForPath('/home'), true);
-  assert.equal(mascotBubbleAllowedForPath('/'), true);
-  assert.equal(mascotBubbleAllowedForPath('/home?tab=1'), true);
+test('mascotVisibleForPath keeps assigned work rows free of a floating launcher', () => {
+  for (const path of ['/', '/home', '/home/', '/home?tab=1']) {
+    assert.equal(mascotVisibleForPath(path), false, `no floating launcher over task rows on ${path}`);
+  }
+});
 
-  for (const path of ['/herd', '/cow/abc-123', '/month', '/history', '/bell', '/ask', '/scan']) {
-    assert.equal(mascotBubbleAllowedForPath(path), false, `bubble should stay collapsed on ${path}`);
+test('mascotVisibleForPath keeps the pinned submit button on request forms unobstructed', () => {
+  for (const path of ['/ask', '/ask?type=SUPPLY', '/ask/?type=CATTLE_MOVE', '/ask?type=ISOLATION']) {
+    assert.equal(mascotVisibleForPath(path), false, `expected hidden on ${path}`);
+  }
+});
+
+test('mascotVisibleForPath does not float over the cow detail footer', () => {
+  for (const path of ['/cow/abc-123', '/cow/abc-123/', '/cow/abc-123?tab=1']) {
+    assert.equal(mascotVisibleForPath(path), false, path);
   }
 });

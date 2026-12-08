@@ -2,13 +2,7 @@ import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react-native';
 import { Fragment, useMemo, useState } from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { ScreenHeader, Segmented, SkeletonListCard } from '@/components/ui';
 import { useProfile } from '@/features/auth';
 import { useMyPoints } from '@/features/health';
@@ -16,10 +10,12 @@ import { useSafeRefresh } from '@/hooks/useSafeRefresh';
 import { useI18n } from '@/i18n';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
+import { PointsLoadNotice } from '../components/PointsLoadNotice';
 import {
   describePointLine,
   filterPointLines,
   formatMonthLabel,
+  monthPointsView,
   shiftMonth,
   summarizePoints,
   type DescribedPointLine,
@@ -60,12 +56,13 @@ export function PointsDetailScreen() {
   const visible = useMemo(() => filterPointLines(described, filter), [described, filter]);
   const minusCount = useMemo(() => described.filter((l) => l.points < 0).length, [described]);
   const plusCount = useMemo(() => described.filter((l) => l.points > 0).length, [described]);
-  const total = query.data?.total ?? summary.total;
+  const { status, total } = monthPointsView(query.data, query.isError, query.fetchStatus);
   const canNextMonth = month < thisMonth;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <ScreenHeader
+        compact
         title={t`Chi tiết điểm`}
         back={() => (router.canGoBack() ? router.back() : router.replace('/me'))}
       />
@@ -146,88 +143,95 @@ export function PointsDetailScreen() {
           </Pressable>
         </View>
 
+        {status === 'loading' ? (
+          <SkeletonListCard rows={4} />
+        ) : status !== 'ready' ? (
+          <PointsLoadNotice status={status} retry={() => void refresh()} />
+        ) : null}
         {/* Clean summary card */}
-        <View
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: u(18),
-            borderWidth: 1,
-            borderColor: '#eef0ee',
-            overflow: 'hidden',
-          }}
-        >
+        {total !== null ? (
           <View
             style={{
-              flexDirection: 'row',
-              alignItems: 'baseline',
-              justifyContent: 'space-between',
-              paddingHorizontal: u(16),
-              paddingVertical: u(14),
+              backgroundColor: '#ffffff',
+              borderRadius: u(18),
+              borderWidth: 1,
+              borderColor: '#eef0ee',
+              overflow: 'hidden',
             }}
           >
-            <Text
-              maxFontSizeMultiplier={MAX_SCALE}
-              style={{ fontSize: u(14), fontWeight: '500', color: colors.inkMuted }}
-            >
-              {t`Tổng điểm`}
-            </Text>
-            <Text
-              maxFontSizeMultiplier={MAX_SCALE}
+            <View
               style={{
-                fontSize: u(32),
-                fontWeight: '700',
-                letterSpacing: -0.8,
-                color: total < 0 ? colors.danger : total > 0 ? colors.brand : colors.ink,
-                fontVariant: ['tabular-nums'],
+                flexDirection: 'row',
+                alignItems: 'baseline',
+                justifyContent: 'space-between',
+                paddingHorizontal: u(16),
+                paddingVertical: u(14),
               }}
             >
-              {signed(total)}
-            </Text>
-          </View>
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{ fontSize: u(14), fontWeight: '500', color: colors.inkMuted }}
+              >
+                {t`Tổng điểm`}
+              </Text>
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{
+                  fontSize: u(32),
+                  fontWeight: '700',
+                  letterSpacing: -0.8,
+                  color: total < 0 ? colors.danger : total > 0 ? colors.brand : colors.ink,
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {signed(total)}
+              </Text>
+            </View>
 
-          <View
-            style={{
-              flexDirection: 'row',
-              borderTopWidth: 1,
-              borderTopColor: '#f1f3f1',
-            }}
-          >
-            <StatColumn
-              label={t`Được cộng`}
-              value={summary.earned > 0 ? `+${summary.earned}` : '0'}
-              color={summary.earned > 0 ? colors.brand : colors.ink}
-            />
-            <View style={{ width: 1, backgroundColor: '#f1f3f1' }} />
-            <StatColumn
-              label={t`Bị trừ`}
-              value={summary.deducted < 0 ? String(summary.deducted) : '0'}
-              color={summary.deducted < 0 ? colors.danger : colors.ink}
-            />
-            <View style={{ width: 1, backgroundColor: '#f1f3f1' }} />
-            <StatColumn
-              label={t`Quá hạn`}
-              value={t`${summary.overdueCount} việc`}
-              color={summary.overdueCount > 0 ? colors.danger : colors.ink}
-            />
+            <View
+              style={{
+                flexDirection: 'row',
+                borderTopWidth: 1,
+                borderTopColor: '#f1f3f1',
+              }}
+            >
+              <StatColumn
+                label={t`Được cộng`}
+                value={summary.earned > 0 ? `+${summary.earned}` : '0'}
+                color={summary.earned > 0 ? colors.brand : colors.ink}
+              />
+              <View style={{ width: 1, backgroundColor: '#f1f3f1' }} />
+              <StatColumn
+                label={t`Bị trừ`}
+                value={summary.deducted < 0 ? String(summary.deducted) : '0'}
+                color={summary.deducted < 0 ? colors.danger : colors.ink}
+              />
+              <View style={{ width: 1, backgroundColor: '#f1f3f1' }} />
+              <StatColumn
+                label={t`Quá hạn`}
+                value={t`${summary.overdueCount} việc`}
+                color={summary.overdueCount > 0 ? colors.danger : colors.ink}
+              />
+            </View>
           </View>
-        </View>
+        ) : null}
 
         {/* Quick filter */}
-        <Segmented<PointFilter>
-          label={t`Lọc danh sách điểm`}
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { key: 'all', label: t`Tất cả`, count: described.length },
-            { key: 'minus', label: t`Bị trừ`, count: minusCount },
-            { key: 'plus', label: t`Được cộng`, count: plusCount },
-          ]}
-        />
+        {total !== null ? (
+          <Segmented<PointFilter>
+            label={t`Lọc danh sách điểm`}
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { key: 'all', label: t`Tất cả`, count: described.length },
+              { key: 'minus', label: t`Bị trừ`, count: minusCount },
+              { key: 'plus', label: t`Được cộng`, count: plusCount },
+            ]}
+          />
+        ) : null}
 
         {/* Grouped entries list */}
-        {query.isLoading ? (
-          <SkeletonListCard rows={4} />
-        ) : visible.length === 0 ? (
+        {total === null ? null : visible.length === 0 ? (
           <View
             style={{
               backgroundColor: '#ffffff',

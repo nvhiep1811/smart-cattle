@@ -83,7 +83,7 @@ export function I18nProvider({
   const [locale, setLocaleState] = useState<SupportedLocale>(
     () => initialLocale ?? detectLocale(deviceLocale()),
   );
-  const [ready, setReady] = useState(false);
+  const [activeLocale, setActiveLocale] = useState<SupportedLocale | null>(null);
 
   // On sign-in the account's saved language wins (adjusted while rendering, so no flash of the old one).
   const [seenAccount, setSeenAccount] = useState<string | null>(null);
@@ -126,9 +126,9 @@ export function I18nProvider({
   }, [onLocaleChanged]);
   useEffect(() => {
     let current = true;
-    void activateLocale(i18n, locale, (l) => CATALOGS[l]).then(() => {
+    void activateLocale(i18n, locale, (l) => CATALOGS[l], () => current).then(() => {
       if (!current) return;
-      setReady(true);
+      setActiveLocale(locale);
       // Requests now carry the new Accept-Language; the first activation has nothing stale to replace.
       if (activated.current && activated.current !== locale) changed.current?.();
       activated.current = locale;
@@ -152,14 +152,20 @@ export function I18nProvider({
     persist(next);
   }, [locale, persist]);
 
-  // Changes only with the language, so no screen re-renders because of this provider otherwise.
+  // Show the active catalog's language, not a preference that is still loading.
+  const displayedLocale = activeLocale ?? SOURCE_LOCALE;
   const value = useMemo<I18nContextValue>(
-    () => ({ locale, setLocale, toggleLocale, format: formatters(locale) }),
-    [locale, setLocale, toggleLocale],
+    () => ({
+      locale: displayedLocale,
+      setLocale,
+      toggleLocale,
+      format: formatters(displayedLocale),
+    }),
+    [displayedLocale, setLocale, toggleLocale],
   );
 
   // Production builds strip source text from the code: wait for the first catalog (one microtask).
-  if (!ready) return null;
+  if (!activeLocale) return null;
   return (
     <I18nContext.Provider value={value}>
       <LinguiProvider i18n={i18n}>{children}</LinguiProvider>

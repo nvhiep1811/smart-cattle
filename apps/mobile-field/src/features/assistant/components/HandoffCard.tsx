@@ -11,28 +11,13 @@ import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import type { FieldHandoff, HandoffKind } from '../utils/fieldHandoff';
 
-const ACCENT: Record<HandoffKind, { bg: string; badgeBg: string; badgeText: string }> = {
-  TASK: { bg: colors.brand, badgeBg: 'rgba(255,255,255,0.2)', badgeText: '#ffffff' },
-  SCAN: { bg: colors.brand, badgeBg: 'rgba(255,255,255,0.2)', badgeText: '#ffffff' },
-  READINGS: { bg: '#b45309', badgeBg: 'rgba(255,255,255,0.2)', badgeText: '#ffffff' },
-  SELF_REPORT: { bg: '#b45309', badgeBg: 'rgba(255,255,255,0.2)', badgeText: '#ffffff' },
-  FIELD_REQUEST: { bg: '#1d4ed8', badgeBg: 'rgba(255,255,255,0.2)', badgeText: '#ffffff' },
-};
-
-function KindIcon({ kind, size }: { kind: HandoffKind; size: number }) {
-  switch (kind) {
-    case 'TASK':
-      return <ClipboardCheck size={size} color="#ffffff" />;
-    case 'READINGS':
-      return <Scale size={size} color="#ffffff" />;
-    case 'SELF_REPORT':
-      return <FileCheck2 size={size} color="#ffffff" />;
-    case 'FIELD_REQUEST':
-      return <Send size={size} color="#ffffff" />;
-    case 'SCAN':
-      return <Camera size={size} color="#ffffff" />;
-  }
-}
+const ICON = {
+  TASK: ClipboardCheck,
+  READINGS: Scale,
+  SELF_REPORT: FileCheck2,
+  FIELD_REQUEST: Send,
+  SCAN: Camera,
+} satisfies Record<HandoffKind, typeof ArrowRight>;
 
 /**
  * Audited workflow handoff card: routes workers straight into the approved SmartCattle screen
@@ -46,7 +31,7 @@ export function HandoffCard({
   onOpen: (handoff: FieldHandoff) => void;
 }) {
   const { u } = useDesign();
-  const tone = ACCENT[handoff.kind];
+  const Icon = ICON[handoff.kind];
 
   return (
     <View
@@ -62,11 +47,10 @@ export function HandoffCard({
       <View
         style={{
           flexDirection: 'row',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           gap: u(10),
           paddingHorizontal: u(14),
           paddingVertical: u(12),
-          backgroundColor: tone.bg,
         }}
       >
         <View
@@ -74,18 +58,17 @@ export function HandoffCard({
             width: u(34),
             height: u(34),
             borderRadius: u(9),
-            backgroundColor: 'rgba(255,255,255,0.18)',
+            backgroundColor: colors.brandSoft,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <KindIcon kind={handoff.kind} size={u(18)} />
+          <Icon size={u(18)} color={colors.brandInk} />
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: u(2) }}>
           <Text
-            numberOfLines={1}
             maxFontSizeMultiplier={MAX_SCALE}
-            style={[iosText(u, 'headline'), { color: '#ffffff' }]}
+            style={[iosText(u, 'headline'), { color: colors.ink }]}
           >
             {handoff.title}
           </Text>
@@ -95,13 +78,12 @@ export function HandoffCard({
               paddingHorizontal: u(7),
               paddingVertical: u(2),
               borderRadius: u(6),
-              backgroundColor: tone.badgeBg,
+              backgroundColor: colors.fill,
             }}
           >
             <Text
-              numberOfLines={1}
               maxFontSizeMultiplier={MAX_SCALE}
-              style={[iosText(u, 'caption2', '600'), { color: tone.badgeText }]}
+              style={[iosText(u, 'caption2', '600'), { color: colors.ink }]}
             >
               {handoff.badge}
             </Text>
@@ -160,11 +142,13 @@ export function HandoffCard({
           accessibilityRole="button"
           accessibilityLabel={handoff.ctaLabel}
           onPress={() => onOpen(handoff)}
+          android_ripple={{ color: colors.lineStrong }}
           style={{
-            minHeight: Math.max(44, u(44)),
+            minHeight: Math.max(48, u(48)),
             paddingHorizontal: u(14),
+            paddingVertical: u(8),
             borderRadius: u(10),
-            backgroundColor: tone.bg,
+            backgroundColor: colors.brandSoft,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
@@ -173,11 +157,11 @@ export function HandoffCard({
         >
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
-            style={[iosText(u, 'subheadline', '600'), { color: '#ffffff' }]}
+            style={[iosText(u, 'subheadline', '600'), { color: colors.brandInk, flexShrink: 1 }]}
           >
             {handoff.ctaLabel}
           </Text>
-          <ArrowRight size={u(16)} color="#ffffff" strokeWidth={2.5} />
+          <ArrowRight size={u(16)} color={colors.brandInk} strokeWidth={2.5} />
         </Pressable>
       </View>
     </View>

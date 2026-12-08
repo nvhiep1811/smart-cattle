@@ -24,10 +24,12 @@ type Titled = Pick<
 >;
 
 export function requestTitle(r: Titled): string {
-  if (r.type === 'SUPPLY')
-    return `Xin ${r.supplyQuantity ?? ''} ${r.supplyUnit ?? ''} ${r.supplyName ?? ''}`
+  if (r.type === 'SUPPLY') {
+    const quantity = String(r.supplyQuantity ?? '').replace('.', ',');
+    return `Xin ${quantity} ${r.supplyUnit ?? ''} ${r.supplyName ?? ''}`
       .replace(/\s+/g, ' ')
       .trim();
+  }
   const who = r.cattle.length === 1 ? r.cattle[0].code : `${r.cattle.length} con`;
   return r.type === 'ISOLATION'
     ? `Cách ly ${who} sang ${r.toBarnName ?? ''}`.trim()

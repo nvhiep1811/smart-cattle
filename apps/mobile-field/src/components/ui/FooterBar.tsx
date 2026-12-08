@@ -22,6 +22,8 @@ type Props = {
   note?: string | null;
   /** A square button left of the main one (scan, camera). */
   leading?: ReactNode;
+  /** Let the label wrap beside a sibling button instead of clipping. */
+  wrapLabel?: boolean;
   /** Off when the tab bar sits under it and already keeps clear of the home indicator. */
   safeBottom?: boolean;
 };
@@ -36,6 +38,7 @@ export function FooterBar({
   loading,
   note,
   leading,
+  wrapLabel,
   safeBottom = false,
 }: Props) {
   const { u } = useDesign();
@@ -80,7 +83,14 @@ export function FooterBar({
           cssInterop={false}
           style={({ pressed }) => ({
             flex: 1,
-            height: Math.max(52, u(52)),
+            ...(wrapLabel
+              ? {
+                  minHeight: Math.max(52, u(52)),
+                  minWidth: 0,
+                  paddingVertical: u(8),
+                  paddingHorizontal: u(10),
+                }
+              : { height: Math.max(52, u(52)) }),
             borderRadius: u(14),
             flexDirection: 'row',
             alignItems: 'center',
@@ -97,7 +107,11 @@ export function FooterBar({
               {Icon && <Icon size={u(19)} strokeWidth={2} color="#fff" />}
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={[iosText(u, 'headline'), { color: '#fff' }]}
+                style={[
+                  iosText(u, 'headline'),
+                  { color: '#fff' },
+                  wrapLabel && { minWidth: 0, flex: 1, textAlign: 'center' },
+                ]}
               >
                 {label}
               </Text>

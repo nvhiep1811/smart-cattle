@@ -12,13 +12,14 @@ import {
 } from 'react-native';
 import { ApiError } from '@/api/errors';
 import { changePassword } from '@/api/auth.api';
-import { KeyboardAwareView, PrimaryButton, ScreenHeader } from '@/components/ui';
+import { FooterBar, KeyboardAwareView, ScreenHeader } from '@/components/ui';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import { errorFeedback, successFeedback } from '@/utils/motion';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
-import { PasswordStrengthMeter, Rule } from '../components/PasswordRule';
 import { useProfile, useSession } from '../hooks/session';
 import { evaluatePasswordChange, PASSWORD_MIN_LENGTH } from '../utils/passwordRules';
+
+type PasswordField = 'current' | 'new' | 'confirm';
 
 function changePasswordError(err: unknown): { message: string; isOldPassword: boolean } {
   if (err instanceof ApiError) {
@@ -63,7 +64,7 @@ export function ChangePasswordScreen() {
   const [current, setCurrent] = useState('');
   const [nextPass, setNextPass] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [shown, setShown] = useState(false);
+  const [shown, setShown] = useState<PasswordField | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,6 +77,11 @@ export function ChangePasswordScreen() {
   const sameAsCurrent = nextPass.length > 0 && !checks.differsFromCurrent;
   const mismatch = confirm.length > 0 && !checks.matchesConfirm;
   const canSubmit = checks.valid && !busy;
+  const newPasswordError = overLimit
+    ? 'Mật khẩu quá dài. Hãy rút ngắn bớt.'
+    : sameAsCurrent
+      ? 'Hãy đặt mật khẩu khác mật khẩu hiện tại.'
+      : null;
 
   const submit = async () => {
     if (!canSubmit) return;
@@ -118,6 +124,21 @@ export function ChangePasswordScreen() {
     paddingRight: u(8),
   };
   const divider = { borderBottomWidth: 1, borderBottomColor: colors.line };
+  const hint = type(u, 13, 18);
+  const visibilityButton = (key: PasswordField, name: string) => {
+    const visible = shown === key;
+    const Icon = visible ? EyeOff : Eye;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${visible ? 'Ẩn' : 'Hiện'} ${name}`}
+        onPress={() => setShown((previous) => (previous === key ? null : key))}
+        style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Icon size={u(20)} strokeWidth={1.6} color={colors.inkMuted} />
+      </Pressable>
+    );
+  };
 
   return (
     <KeyboardAwareView
@@ -129,14 +150,14 @@ export function ChangePasswordScreen() {
         alignSelf: 'center',
       }}
     >
-      <ScreenHeader title="Đổi mật khẩu" back />
+      <ScreenHeader compact title="Đổi mật khẩu" back />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{
           flexGrow: 1,
           paddingHorizontal: u(20),
           paddingTop: u(8),
-          paddingBottom: u(32),
+          paddingBottom: u(20),
           gap: u(16),
         }}
         keyboardShouldPersistTaps="handled"
@@ -145,8 +166,7 @@ export function ChangePasswordScreen() {
         scrollEventThrottle={16}
       >
         <Text maxFontSizeMultiplier={MAX_SCALE} style={[type(u, 15, 21), { color: colors.inkSoft }]}>
-          Nhập mật khẩu đang dùng và đặt mật khẩu mới. Sau khi đổi, mọi máy đang đăng nhập sẽ đăng
-          xuất để bạn đăng nhập lại bằng mật khẩu mới.
+          Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên mọi thiết bị.
         </Text>
 
         <View
@@ -171,13 +191,12 @@ export function ChangePasswordScreen() {
                   setCurrent(v);
                   if (error) setError(null);
                 }}
-                placeholder="Nhập mật khẩu hiện tại"
-                placeholderTextColor={colors.inkMuted}
-                secureTextEntry={!shown}
+                secureTextEntry={shown !== 'current'}
                 autoComplete="current-password"
                 textContentType="password"
                 returnKeyType="next"
                 submitBehavior="submit"
+                onFocus={() => scrollToFocused()}
                 onSubmitEditing={() => {
                   nextRef.current?.focus();
                   scrollToFocused();
@@ -187,18 +206,7 @@ export function ChangePasswordScreen() {
                 style={field}
               />
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={shown ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-              onPress={() => setShown((v) => !v)}
-              style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
-            >
-              {shown ? (
-                <EyeOff size={u(20)} strokeWidth={1.6} color={colors.inkMuted} />
-              ) : (
-                <Eye size={u(20)} strokeWidth={1.6} color={colors.inkMuted} />
-              )}
-            </Pressable>
+            {visibilityButton('current', 'mật khẩu hiện tại')}
           </View>
 
           <View style={[row, divider]}>
@@ -214,9 +222,7 @@ export function ChangePasswordScreen() {
                   setNextPass(v);
                   if (error) setError(null);
                 }}
-                placeholder="Nhập mật khẩu mới"
-                placeholderTextColor={colors.inkMuted}
-                secureTextEntry={!shown}
+                secureTextEntry={shown !== 'new'}
                 autoComplete="new-password"
                 textContentType="newPassword"
                 returnKeyType="next"
@@ -230,7 +236,15 @@ export function ChangePasswordScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={field}
               />
+              <Text
+                accessibilityLiveRegion="polite"
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[hint, { color: newPasswordError ? colors.danger : colors.inkMuted }]}
+              >
+                {newPasswordError ?? `Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`}
+              </Text>
             </View>
+            {visibilityButton('new', 'mật khẩu mới')}
           </View>
 
           <View style={row}>
@@ -246,9 +260,7 @@ export function ChangePasswordScreen() {
                   setConfirm(v);
                   if (error) setError(null);
                 }}
-                placeholder="Nhập lại mật khẩu mới"
-                placeholderTextColor={colors.inkMuted}
-                secureTextEntry={!shown}
+                secureTextEntry={shown !== 'confirm'}
                 autoComplete="new-password"
                 textContentType="newPassword"
                 returnKeyType="go"
@@ -258,29 +270,17 @@ export function ChangePasswordScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={field}
               />
+              {mismatch ? (
+                <Text
+                  accessibilityLiveRegion="polite"
+                  maxFontSizeMultiplier={MAX_SCALE}
+                  style={[hint, { color: colors.danger }]}
+                >
+                  Chưa khớp với mật khẩu mới.
+                </Text>
+              ) : null}
             </View>
-          </View>
-        </View>
-
-        <View style={{ marginHorizontal: u(4), gap: u(10) }}>
-          <PasswordStrengthMeter d={d} password={nextPass} username={profile.username} />
-          <View style={{ gap: u(8) }}>
-            <Rule d={d} ok={checks.longEnough} label={`Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`} />
-            {overLimit && (
-              <Rule d={d} ok={false} warn label="Mật khẩu quá dài, vui lòng rút ngắn bớt." />
-            )}
-            <Rule
-              d={d}
-              ok={checks.differsFromCurrent}
-              warn={sameAsCurrent}
-              label="Khác mật khẩu hiện tại"
-            />
-            <Rule
-              d={d}
-              ok={checks.matchesConfirm}
-              warn={mismatch}
-              label="Hai lần nhập mới giống nhau"
-            />
+            {visibilityButton('confirm', 'mật khẩu nhập lại')}
           </View>
         </View>
 
@@ -293,14 +293,15 @@ export function ChangePasswordScreen() {
             {error}
           </Text>
         )}
-
-        <PrimaryButton
-          label="Lưu mật khẩu mới"
-          onPress={() => void submit()}
-          loading={busy}
-          disabled={!canSubmit}
-        />
       </ScrollView>
+      <FooterBar
+        safeBottom
+        wrapLabel
+        label="Lưu mật khẩu mới"
+        onPress={() => void submit()}
+        loading={busy}
+        disabled={!canSubmit}
+      />
     </KeyboardAwareView>
   );
 }

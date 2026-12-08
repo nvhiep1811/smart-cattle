@@ -437,7 +437,7 @@ export function ReportScreen({
   return (
     <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
-      <ScreenHeader title="Báo bất thường" subtitle={barn ? `${code} · ${barn}` : code} back />
+      <ScreenHeader compact title="Báo bất thường" subtitle={barn ? `${code} · ${barn}` : code} back />
       <KeyboardAwareScrollView contentContainerStyle={{ padding: u(20), gap: u(22) }}>
         {symptoms}
         {photoStrip}
@@ -488,6 +488,7 @@ export function ReportScreen({
       </KeyboardAwareScrollView>
 
       <FooterBar
+        safeBottom
         label={sent ? (shots.length > 0 ? 'Gửi ảnh' : 'Gửi lại') : save ? 'Lưu' : 'Gửi ngay'}
         icon={save ? Check : Zap}
         tone={save ? 'brand' : result.level === 'NOTE' ? 'ink' : 'danger'}

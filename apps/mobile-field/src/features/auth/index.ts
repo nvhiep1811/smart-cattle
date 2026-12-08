@@ -6,7 +6,8 @@
 
 // 1. Session Context & Hooks (Public API needed early by AppProviders & consumers)
 export { SessionProvider, useSession, useProfile } from './hooks/session';
-export { toProfile, NoFarmError, type Profile } from './hooks/profile';
+export { normalizeDisplayName, toProfile, NoFarmError, type Profile } from './hooks/profile';
+export { useAccountDisplayName, useSaveAccountDisplayName } from './hooks/useAccountDisplayName';
 
 // 2. Screens for Expo Router routes
 export { LoginScreen } from './screens/LoginScreen';

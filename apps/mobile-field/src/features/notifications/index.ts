@@ -5,3 +5,4 @@
 export { BellScreen } from './screens/BellScreen';
 export { useUnreadCount } from './hooks/useNotices';
 export { PushNotifications } from './hooks/usePush';
+export { useDevicePushPermission } from './hooks/useDevicePushPermission';

@@ -3,7 +3,7 @@ import { libraryAllowed } from '../utils/livePhotos';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, Image as ImageIcon, MapPin, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert, Keyboard, Platform } from 'react-native';
 import { ApiError } from '@/api/errors';
 import type { Photo } from '@/api/scan.api';
 import { preparePhoto } from '@/features/scan';
@@ -192,9 +192,15 @@ export function SkinSetCapture({
     setTimeout(next, AFTER_CLOSE_MS);
   };
 
+  const openCamera = (target: Target) => {
+    // The camera owns a different native window; release the form field before opening it.
+    Keyboard.dismiss();
+    setAsked(target);
+  };
+
   const onSide = (side: Side) => {
     if (sideShot(set, side)) setViewing({ kind: 'side', side });
-    else setAsked({ kind: 'side', side });
+    else openCamera({ kind: 'side', side });
   };
 
   const place = (c: CloseShot) =>
@@ -221,7 +227,7 @@ export function SkinSetCapture({
   const seenClose =
     viewing?.kind === 'close' ? (set.closeUps.find((c) => c.key === viewing.key) ?? null) : null;
   const again = (target: Target): ShotAction[] => [
-    { label: 'Chụp lại', icon: Camera, onPress: () => thenClose(() => setAsked(target)) },
+    { label: 'Chụp lại', icon: Camera, onPress: () => thenClose(() => openCamera(target)) },
     ...(LIBRARY
       ? [
           {
@@ -303,7 +309,7 @@ export function SkinSetCapture({
         disabled={disabled}
         onSide={onSide}
         onCloseUp={onCloseUp}
-        onNewCloseUp={() => setAsked({ kind: 'close' })}
+        onNewCloseUp={() => openCamera({ kind: 'close' })}
       />
       <PinSheet
         open={pinning != null}

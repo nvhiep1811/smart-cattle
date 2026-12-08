@@ -25,6 +25,7 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -318,13 +319,15 @@ const Conversation = memo(function Conversation({
             <Pressable
               key={s.text}
               accessibilityRole="button"
+              accessibilityState={{ disabled: !online }}
               disabled={!online}
               onPress={() => onPick(s)}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: u(6),
-                minHeight: Math.max(40, u(40)),
+                minHeight: Math.max(48, u(48)),
+                maxWidth: '100%',
                 paddingHorizontal: u(12),
                 paddingVertical: u(8),
                 borderRadius: u(10),
@@ -337,7 +340,7 @@ const Conversation = memo(function Conversation({
               <s.icon size={u(16)} color={s.tone} />
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={[iosText(u, 'subheadline', '600'), { color: colors.ink }]}
+                style={[iosText(u, 'subheadline', '600'), { color: colors.ink, minWidth: 0, flexShrink: 1 }]}
               >
                 {s.text}
               </Text>
@@ -358,7 +361,7 @@ const Conversation = memo(function Conversation({
         return (
           <View key={h.id} style={{ gap: u(12) }}>
             <UserBubble text={h.userText} />
-            <AssistantTurn label="Chuyển sang đúng màn duyệt">
+            <AssistantTurn label={t`Tiếp theo`}>
               <HandoffCard handoff={h.handoff} onOpen={onOpenHandoff} />
             </AssistantTurn>
           </View>
@@ -550,7 +553,7 @@ function SheetHead({
           maxFontSizeMultiplier={MAX_SCALE}
           style={[iosText(u, 'headline'), { color: colors.ink, flex: 1 }]}
         >
-          {t`Trợ lý`}
+          {t`Trợ lý AI`}
         </Text>
         {hasTurns && (
           <Pressable
@@ -642,6 +645,7 @@ function Sheet({
   onClearContext,
   onClosed,
   composerRef,
+  initialDraft,
 }: {
   greeting: string;
   screenContext?: AssistantScreenContext | null;
@@ -651,6 +655,7 @@ function Sheet({
   onClearContext: () => void;
   onClosed: () => void;
   composerRef: RefObject<ComposerHandle | null>;
+  initialDraft: string;
 }) {
   const { t } = useLingui();
   const { u } = useDesign();
@@ -815,6 +820,7 @@ function Sheet({
         />
         <Composer
           ref={composer}
+          initialDraft={initialDraft}
           online={online}
           sending={a.sending}
           bottom={keyboardOpen ? u(8) : Math.max(insets.bottom, 12) + u(4)}
@@ -849,6 +855,7 @@ export const AssistantSheet = memo(function AssistantSheet({
   const online = useOnline();
   const composerRef = useRef<ComposerHandle>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanDraft, setScanDraft] = useState<{ farmId: typeof farmId; text: string }>();
   const [overrideContext, setOverrideContext] = useState<AssistantScreenContext | null | undefined>(
     undefined,
   );
@@ -900,6 +907,10 @@ export const AssistantSheet = memo(function AssistantSheet({
   const handleTagFound = useCallback(
     (code: string) => {
       setScannerOpen(false);
+      const prefillTagIfEmpty = () => {
+        const composer = composerRef.current;
+        if (composer && !composer.getDraft().trim()) composer.prefill(`${code} `);
+      };
       const cached = cattleByCode.get(code.trim().toLowerCase());
       if (cached) {
         setOverrideContext({
@@ -911,7 +922,7 @@ export const AssistantSheet = memo(function AssistantSheet({
         return;
       }
       if (!farmId || !online) {
-        setTimeout(() => composerRef.current?.prefill(`${code} `), 120);
+        setTimeout(prefillTagIfEmpty, 120);
         return;
       }
       void listCattle(farmId, code)
@@ -926,15 +937,18 @@ export const AssistantSheet = memo(function AssistantSheet({
               barnName: hit.barnId ? (barnNameById.get(hit.barnId) ?? null) : null,
             });
           } else {
-            composerRef.current?.prefill(`${code} `);
+            prefillTagIfEmpty();
           }
         })
-        .catch(() => {
-          composerRef.current?.prefill(`${code} `);
-        });
+        .catch(prefillTagIfEmpty);
     },
     [farmId, online, cattleByCode, barnNameById],
   );
+
+  const closeAssistant = useCallback(() => {
+    setScanDraft(undefined);
+    onClose();
+  }, [onClose]);
 
   return (
     <>
@@ -942,7 +956,14 @@ export const AssistantSheet = memo(function AssistantSheet({
         visible={open && !scannerOpen}
         transparent
         animationType="none"
-        onRequestClose={onClose}
+        onRequestClose={() => {
+          // Android's native Modal can receive Back before the IME consumes it.
+          if (Platform.OS === 'android' && Keyboard.isVisible()) {
+            Keyboard.dismiss();
+            return;
+          }
+          closeAssistant();
+        }}
         statusBarTranslucent
         navigationBarTranslucent
       >
@@ -954,8 +975,14 @@ export const AssistantSheet = memo(function AssistantSheet({
               openTasks={openTasks}
               overrideContext={overrideContext}
               onClearContext={() => setOverrideContext(null)}
-              onOpenScanner={() => setScannerOpen(true)}
-              onClosed={onClose}
+              onOpenScanner={() => {
+                // The native scanner replaces the composer modal; carry only its unsent text over.
+                setScanDraft({ farmId, text: composerRef.current?.getDraft() ?? '' });
+                Keyboard.dismiss();
+                setScannerOpen(true);
+              }}
+              onClosed={closeAssistant}
+              initialDraft={scanDraft?.farmId === farmId ? (scanDraft?.text ?? '') : ''}
               composerRef={composerRef}
             />
           )}

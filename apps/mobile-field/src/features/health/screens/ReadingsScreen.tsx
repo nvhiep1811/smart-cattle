@@ -80,15 +80,11 @@ export function ReadingsScreen(props: Props) {
   const before = useTaskReadings(props.taskId);
   if (props.taskId && before.isLoading)
     return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: colors.ground,
-        }}
-      >
-        <ActivityIndicator color={colors.brand} />
+      <View style={{ flex: 1, backgroundColor: colors.ground }}>
+        <ScreenHeader compact title="Cập nhật thông số" back />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={colors.brand} />
+        </View>
       </View>
     );
   return <Form {...props} before={before.data ?? null} />;
@@ -136,7 +132,7 @@ export function ReadingsPickScreen({ barnId, barn }: { barnId: string; barn?: st
       ) : (
         <View style={{ flex: 1, backgroundColor: colors.ground }}>
           <StatusBar style="dark" />
-          <ScreenHeader title="Cập nhật thông số" subtitle={barn} back />
+          <ScreenHeader compact title="Cập nhật thông số" subtitle={barn} wrapSubtitle back />
           <View style={{ padding: u(16), paddingTop: u(4) }}>{row}</View>
         </View>
       )}
@@ -333,8 +329,10 @@ function Form({
     <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <ScreenHeader
+        compact
         title={recheck ? 'Kiểm tra lại' : sale ? 'Cân & giao bò' : 'Cập nhật thông số'}
         subtitle={barn ? `${code} · ${barn}` : code}
+        wrapSubtitle
         back
       />
       <KeyboardAwareScrollView

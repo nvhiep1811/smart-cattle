@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Redirect } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
 import { useSession } from '@/features/auth';
 import { hasOnboarded } from '@/features/onboarding';
 import { bootLog } from '@/lib/boot';
 import { prefetchHomeData } from '@/lib/homePrefetch';
 import { COLD_LAUNCH_MAX_HOLD_MS } from '@/lib/launchTransitionTiming';
+import { nativeSplashHandoff } from '@/lib/nativeSplash';
 import { useLaunchTransition } from '@/providers';
 
 /**
@@ -38,17 +38,9 @@ export default function Entry() {
         () => prefetchHomeData(queryClient, profile, { timeoutMs: COLD_LAUNCH_MAX_HOLD_MS }),
         { immediate: true, minVisibleMs: 360, maxHoldMs: COLD_LAUNCH_MAX_HOLD_MS },
       );
-      requestAnimationFrame(() => {
-        SplashScreen.hideAsync().catch((err: unknown) =>
-          console.warn('Could not hide the splash.', err),
-        );
-      });
-      return;
     }
 
-    SplashScreen.hideAsync().catch((err: unknown) =>
-      console.warn('Could not hide the splash.', err),
-    );
+    nativeSplashHandoff.afterEntry();
   }, [ready, state, onboarded, queryClient, runTransition]);
 
   if (!ready) return null;

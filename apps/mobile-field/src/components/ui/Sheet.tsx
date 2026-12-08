@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { useEffect, type ReactNode } from 'react';
-import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Keyboard, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
@@ -27,7 +27,7 @@ type Props = {
 
 /**
  * Bottom sheet over a dimmed screen (rate a ticket, give a reason…): grab handle, title, content.
- * Tapping the scrim, dragging the handle downward, or pressing Android back closes it smoothly;
+ * Tapping the scrim, dragging the handle downward, or pressing Android Back with the IME hidden closes it;
  * `KeyboardAwareView` lifts it at 60–120fps while `computeSheetBounds` prevents clipping behind Status Bar.
  */
 export function Sheet({ open, onClose, title, description, children }: Props) {
@@ -76,7 +76,14 @@ export function Sheet({ open, onClose, title, description, children }: Props) {
       visible={open}
       transparent
       animationType="slide"
-      onRequestClose={onClose}
+      onRequestClose={() => {
+        // Android's native Modal can receive Back before the IME consumes it.
+        if (Platform.OS === 'android' && Keyboard.isVisible()) {
+          Keyboard.dismiss();
+          return;
+        }
+        onClose();
+      }}
       statusBarTranslucent
       navigationBarTranslucent
     >

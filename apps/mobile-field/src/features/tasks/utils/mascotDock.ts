@@ -141,8 +141,7 @@ export function parseMascotDock(raw: string | null | undefined): MascotDock | nu
   }
 }
 
-const MASCOT_STATIC_ROUTES = new Set(['/', '/home', '/herd', '/month', '/history', '/bell', '/ask']);
-const MASCOT_COW_DETAIL_ROUTE = /^\/cow\/[^/]+$/;
+const MASCOT_STATIC_ROUTES = new Set(['/herd', '/month', '/history', '/bell']);
 
 function normalizeRoutePath(pathname: string | null | undefined): string {
   if (!pathname) return '';
@@ -154,17 +153,9 @@ function normalizeRoutePath(pathname: string | null | undefined): string {
 }
 
 /**
- * Floating draggable mascot appears only on operational lookup & coordination routes; hidden on camera,
- * step-run tasks, forms, support chats, and settings so it never obstructs primary field controls.
+ * Float only on lookup screens without a pinned primary action.
  */
 export function mascotVisibleForPath(pathname: string | null | undefined): boolean {
   const path = normalizeRoutePath(pathname);
-  if (!path) return false;
-  return MASCOT_STATIC_ROUTES.has(path) || MASCOT_COW_DETAIL_ROUTE.test(path);
-}
-
-/** Auto-pop reminder speech bubble only on Home so switching tabs keeps a quiet compact button. */
-export function mascotBubbleAllowedForPath(pathname: string | null | undefined): boolean {
-  const path = normalizeRoutePath(pathname);
-  return path === '/' || path === '/home';
+  return MASCOT_STATIC_ROUTES.has(path);
 }

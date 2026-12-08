@@ -1,13 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, RefreshControl, ScrollView, type ScrollViewInstance, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AppState,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  type ScrollViewInstance,
+  View,
+} from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { Mascot } from '@/features/assistant/components/Turns';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { useProfile } from '@/features/auth';
 import { useI18n } from '@/i18n';
 import { setTodayTasksContext } from '@/lib/assistantContext';
+import { AssistantLauncher } from '@/lib/assistantLauncher';
 import { withTimeout } from '@/lib/timeout';
 import { probeNow, requestFarmSync } from '@/sync';
 import { colors, useDesign } from '@/theme';
@@ -38,7 +46,7 @@ const CLOCK_TITLE = {
  * Fully driven by real database work_tasks and dynamic calendar.
  */
 export function HomeScreen() {
-  const insets = useSafeAreaInsets();
+  const openAssistant = useContext(AssistantLauncher);
   const { u, width } = useDesign();
   const { format } = useI18n();
   const { t } = useLingui();
@@ -81,14 +89,7 @@ export function HomeScreen() {
     const scheduleMidnight = () => {
       if (midnightTimer) clearTimeout(midnightTimer);
       const now = new Date();
-      const nextMidnight = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + 1,
-        0,
-        0,
-        1,
-      );
+      const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
       const delay = Math.max(1000, nextMidnight.getTime() - now.getTime());
       midnightTimer = setTimeout(() => {
         checkDateRoll();
@@ -295,6 +296,9 @@ export function HomeScreen() {
   // Max width constraint for iPad and large tablet screens
   const isTablet = width > 540;
   const containerMaxWidth = isTablet ? 500 : undefined;
+  const launcherSize = 56;
+  const launcherBottom = u(8);
+  const launcherRight = u(16) + (containerMaxWidth ? (width - containerMaxWidth) / 2 : 0);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
@@ -302,9 +306,10 @@ export function HomeScreen() {
 
       <ScrollView
         ref={scrollRef}
+        style={{ flex: 1 }}
         contentContainerStyle={{
           paddingTop: u(6),
-          paddingBottom: Math.max(insets.bottom, u(24)) + u(72),
+          paddingBottom: u(16) + (openAssistant ? launcherSize + launcherBottom : 0),
           paddingHorizontal: u(16),
           maxWidth: containerMaxWidth,
           width: '100%',
@@ -387,6 +392,23 @@ export function HomeScreen() {
           onSelectTask={handleSelectUpcomingTask}
         />
       </ScrollView>
+
+      {openAssistant ? (
+        <Pressable
+          cssInterop={false}
+          accessibilityRole="button"
+          accessibilityLabel={t`Mở Trợ lý AI`}
+          onPress={openAssistant}
+          style={({ pressed }) => ({
+            position: 'absolute',
+            right: launcherRight,
+            bottom: launcherBottom,
+            opacity: pressed ? 0.72 : 1,
+          })}
+        >
+          <Mascot size={launcherSize} />
+        </Pressable>
+      ) : null}
 
       {/* First-run guide panel anchored flush beneath AppTopBar so it glides down without shifting content */}
       <HomeGuideBanner maxWidth={containerMaxWidth} />

@@ -34,7 +34,7 @@ export function SupportHistoryScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
-      <ScreenHeader title="Lịch sử hỗ trợ" back />
+      <ScreenHeader compact title="Lịch sử hỗ trợ" back />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

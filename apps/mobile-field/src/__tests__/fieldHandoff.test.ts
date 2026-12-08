@@ -31,6 +31,116 @@ test('planFieldHandoff leaves read and advice questions untouched (returns null)
   assert.equal(planFieldHandoff('Tồn kho cám hỗn hợp còn bao nhiêu?'), null);
 });
 
+test('planFieldHandoff does not turn unpunctuated lookups into action cards', () => {
+  for (const text of [
+    'Lịch sử chuyển chuồng của BL-005',
+    'Danh sách bò đang cách ly',
+    'Xem ảnh lần quét da gần nhất',
+    'Tồn kho chuồng B sắp hết cám loại nào',
+    'Bò nào đang cách ly',
+    'Làm sao biết bò có cần cách ly',
+  ]) {
+    assert.equal(planFieldHandoff(text), null, text);
+  }
+});
+
+test('planFieldHandoff distinguishes asking if a task is done from reporting it', () => {
+  const openTasks = [{ id: 'task-feed', title: 'Cho ăn sáng', status: 'PLANNED' }];
+  for (const text of ['Đã cho ăn chuồng B11 chưa?', 'Đã cho ăn chuồng B11 chưa', 'Đã cho ăn chuồng B11?']) {
+    assert.equal(planFieldHandoff(text, null, openTasks), null, text);
+  }
+  assert.equal(planFieldHandoff('Đã cho ăn chuồng B11 5 bao.', null, openTasks)?.params?.id, 'task-feed');
+});
+
+test('planFieldHandoff keeps explicit requests even when phrased politely as a question', () => {
+  assert.equal(planFieldHandoff('Xin thêm cám được không?')?.params?.type, 'SUPPLY');
+  assert.equal(planFieldHandoff('Đề xuất chuyển chuồng cho bò này được không?')?.params?.type, 'CATTLE_MOVE');
+  assert.equal(planFieldHandoff('Mở quét da giúp tôi nhé?')?.pathname, '/scan');
+});
+
+test('planFieldHandoff carries a clearly named supply without setting a quantity or unit', () => {
+  for (const [prompt, supplyName] of [
+    ['Xin thêm cám được không?', 'cám'],
+    ['Xin thêm cám viên nhé', 'cám viên'],
+    ['Cần thêm thức ăn', 'thức ăn'],
+    ['Xin thêm rơm', 'rơm'],
+  ]) {
+    const handoff = planFieldHandoff(prompt);
+    assert.equal(handoff?.pathname, '/ask', prompt);
+    assert.deepEqual(handoff?.params, { type: 'SUPPLY', supplyName }, prompt);
+  }
+});
+
+test('planFieldHandoff keeps the explicit supply amount and unit in an editable draft', () => {
+  for (const [prompt, supplyName, supplyQuantity, supplyUnit] of [
+    ['Xin thêm 5 bao cám', 'cám', '5', 'bao'],
+    ['Xin thêm 2,5 kg cám viên được không?', 'cám viên', '2,5', 'kg'],
+    ['Cần thêm 0,01 tấn rơm', 'rơm', '0,01', 'tấn'],
+    ['Xin thêm 100000 kg rơm', 'rơm', '100000', 'kg'],
+  ]) {
+    const handoff = planFieldHandoff(prompt);
+    assert.equal(handoff?.pathname, '/ask', prompt);
+    assert.equal(handoff?.badge, 'Chưa gửi', prompt);
+    assert.deepEqual(handoff?.params, { type: 'SUPPLY', supplyName, supplyQuantity, supplyUnit }, prompt);
+  }
+});
+
+test('planFieldHandoff previews the supply values that will be filled in the form', () => {
+  for (const [prompt, expected] of [
+    ['Xin thêm 5 bao cám', [{ label: 'Vật tư', value: '5 bao cám' }]],
+    ['Xin thêm 2,5 kg cám viên được không?', [{ label: 'Vật tư', value: '2,5 kg cám viên' }]],
+    ['Xin thêm cám', [{ label: 'Vật tư', value: 'cám' }]],
+    ['Xin thêm 0 bao cám', [{ label: 'Vật tư', value: 'cám' }]],
+    ['Xin thêm cám hoặc cỏ', [{ label: 'Loại yêu cầu', value: 'Cấp vật tư' }]],
+  ] as const) {
+    const handoff = planFieldHandoff(prompt, { barnName: 'B11' });
+    assert.equal(handoff?.title, 'Xin vật tư / thức ăn', prompt);
+    assert.equal(handoff?.ctaLabel, 'Mở phiếu vật tư', prompt);
+    assert.deepEqual(handoff?.facts, [{ label: 'Chuồng', value: 'B11' }, ...expected], prompt);
+    assert.equal(handoff?.badge, 'Chưa gửi', prompt);
+  }
+});
+
+test('planFieldHandoff leaves invalid quantity and unit unfilled', () => {
+  for (const quantity of ['0', '-5', '100000,01', '1,000', '1.000']) {
+    const prompt = `Xin thêm ${quantity} bao cám`;
+    assert.deepEqual(planFieldHandoff(prompt)?.params, { type: 'SUPPLY', supplyName: 'cám' }, prompt);
+  }
+  assert.equal(planFieldHandoff('Xin thêm 2 bao cám hoặc 3 bó cỏ')?.params?.supplyQuantity, undefined);
+  assert.equal(planFieldHandoff('Xin thêm 2 cám')?.params?.supplyUnit, undefined);
+  assert.equal(planFieldHandoff('Tồn kho 5 bao cám còn không?'), null);
+});
+
+test('planFieldHandoff still opens a blank supply draft when the item cannot be isolated safely', () => {
+  for (const prompt of [
+    'Xin thêm cám hoặc cỏ',
+    'Xin thêm vật tư',
+    'Xin thêm cám nhãn A',
+    'Chuồng B hết cám hỗn hợp, xin thêm 10 bao',
+  ]) {
+    assert.deepEqual(planFieldHandoff(prompt)?.params, { type: 'SUPPLY' }, prompt);
+  }
+  assert.equal(planFieldHandoff('Tồn kho cám viên còn bao nhiêu?'), null);
+});
+
+test('planFieldHandoff labels unsent forms as not submitted, not awaiting review', () => {
+  const cow = { cattleId: 'cow-1', cattleCode: 'BL-001' };
+  const cases = [
+    { text: 'Xin thêm cám được không?', pathname: '/ask' },
+    { text: 'Xin cách ly con này', pathname: '/ask' },
+    { text: 'Đề xuất chuyển chuồng cho bò này', pathname: '/ask' },
+    { text: 'Ghi cân bò 395 kg', context: cow, pathname: '/readings/[id]' },
+    { text: 'Ghi cân bò 395 kg', pathname: '/herd' },
+    { text: 'Đã dọn chuồng B11', pathname: '/act' },
+  ];
+
+  for (const { text, context, pathname } of cases) {
+    const handoff = planFieldHandoff(text, context);
+    assert.equal(handoff?.pathname, pathname, text);
+    assert.equal(handoff?.badge, 'Chưa gửi', text);
+  }
+});
+
 test('planFieldHandoff routes weight/temperature updates to audited ReadingsScreen', () => {
   const withCow = planFieldHandoff('Ghi cân bò 395 kg', {
     cattleId: 'cow-3',
@@ -75,6 +185,27 @@ test('planFieldHandoff matches open today WorkTask before falling back to SelfRe
     code: 'BL-001',
     barnName: 'Chuồng A',
   });
+});
+
+test('planFieldHandoff opens the work list rather than choosing the first of multiple matching assigned tasks', () => {
+  const feedA = { id: 'feed-a', title: 'Cho ăn chuồng A', sourceType: 'FEEDING', status: 'PLANNED' };
+  const feedB = { id: 'feed-b', title: 'Cho ăn chuồng B11', sourceType: 'FEEDING', status: 'IN_PROGRESS' };
+  for (const tasks of [[feedA, feedB], [feedB, feedA]]) {
+    const handoff = planFieldHandoff('Đã cho ăn chuồng B11 5 bao', null, tasks);
+    assert.equal(handoff?.kind, 'TASK');
+    assert.equal(handoff?.pathname, '/home');
+    assert.equal(handoff?.params?.id, undefined);
+  }
+});
+
+test('planFieldHandoff still opens a unique matching task when other candidates are closed or unrelated', () => {
+  const handoff = planFieldHandoff('Đã cho ăn chuồng B11 5 bao', null, [
+    { id: 'old-feed', title: 'Cho ăn chuồng A', sourceType: 'FEEDING', status: 'CANCELLED' },
+    { id: 'open-care', title: 'Tắm bò', sourceType: 'CARE', status: 'PLANNED' },
+    { id: 'open-feed', title: 'Cho ăn chuồng B11', sourceType: 'FEEDING', status: 'PLANNED' },
+  ]);
+  assert.equal(handoff?.pathname, '/task/[id]');
+  assert.equal(handoff?.params?.id, 'open-feed');
 });
 
 test('planFieldHandoff routes isolation, cattle move, supply, and skin scan to exact audited tabs', () => {

@@ -1,7 +1,27 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toProfile, NoFarmError } from '../features/auth/hooks/profile.ts';
+import {
+  accountDisplayName,
+  normalizeDisplayName,
+  toProfile,
+  NoFarmError,
+} from '../features/auth/hooks/profile.ts';
 import type { AuthUser } from '../api/auth.api.ts';
+
+test('display names trim outer whitespace, keep accents and reject invalid input', () => {
+  assert.equal(normalizeDisplayName('  Lô Văn A  '), 'Lô Văn A');
+  assert.equal(normalizeDisplayName('    '), null);
+  assert.equal(normalizeDisplayName('A\nB'), null);
+  assert.equal(normalizeDisplayName('A'.repeat(151)), null);
+  assert.equal(normalizeDisplayName('A'.repeat(150)), 'A'.repeat(150));
+});
+
+test('an account label comes only from the response for the same signed-in user', () => {
+  const account = { id: 'worker-a', username: 'worker', displayName: 'Tên mới' };
+  assert.equal(accountDisplayName('worker-a', account), 'Tên mới');
+  assert.equal(accountDisplayName('worker-a', { ...account, displayName: null }), 'worker');
+  assert.throws(() => accountDisplayName('worker-b', account));
+});
 
 test('toProfile selects FIELD_WORKER membership when multiple active memberships exist', () => {
   const user: AuthUser = {

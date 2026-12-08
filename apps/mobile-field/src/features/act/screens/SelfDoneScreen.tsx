@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Camera, Clock, Hash, Send } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
-import { Platform, Switch, Text, TextInput, View } from 'react-native';
+import { Keyboard, Platform, Switch, Text, TextInput, View } from 'react-native';
 import { ApiError } from '@/api/errors';
 import type { EvidenceValue } from '@/api/acceptance.api';
 import {
@@ -132,10 +132,18 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
     checkpointRef.current.uploadedByUri.delete(uri);
   };
 
+  const openCamera = () => {
+    // A native Modal can hide the IME without blurring the underlying note.
+    // Release its focus before handing the window over to the camera.
+    Keyboard.dismiss();
+    setShooting(true);
+  };
+
   return (
     <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <ScreenHeader
+        compact
         title={title || 'Việc khác'}
         subtitle={code ? `${code}${barnName ? ` · ${barnName}` : ''}` : barnName}
         back
@@ -168,10 +176,13 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
                 ? `${place} · ${new Date(photos.at(-1)!.takenAt).toTimeString().slice(0, 5)}`
                 : undefined
             }
-            onShoot={() => setShooting(true)}
+            onShoot={openCamera}
             onOpen={({ photo }) => {
               const found = photo && photos.find((p) => p.uri === photo.uri);
-              if (found) setViewing(found);
+              if (found) {
+                Keyboard.dismiss();
+                setViewing(found);
+              }
             }}
           />
         </View>
@@ -190,6 +201,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
       </KeyboardAwareScrollView>
 
       <FooterBar
+        safeBottom
         label={submitOther.isPending ? otherWorkStageLabel(stage) : 'Gửi duyệt'}
         icon={Send}
         tone="brand"
@@ -222,7 +234,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
           viewing
             ? () => {
                 removePhoto(viewing.uri);
-                setTimeout(() => setShooting(true), 350);
+                setTimeout(openCamera, 350);
               }
             : undefined
         }
@@ -288,7 +300,7 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
   return (
     <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
-      <ScreenHeader title={title} subtitle={code ? `${code} · ${barnName ?? ''}` : barnName} back />
+      <ScreenHeader compact title={title} subtitle={code ? `${code} · ${barnName ?? ''}` : barnName} back />
       <KeyboardAwareScrollView contentContainerStyle={{ padding: u(20), gap: u(22) }}>
         <View style={{ gap: u(10) }}>
           <GroupTitle right={<Clock size={u(15)} strokeWidth={2} color={colors.inkMuted} />}>
@@ -396,6 +408,7 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
         />
       </KeyboardAwareScrollView>
       <FooterBar
+        safeBottom
         label="Gửi duyệt"
         icon={Send}
         tone="brand"

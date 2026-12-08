@@ -15,8 +15,10 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowRight, Camera, ImagePlus, MessageCircle, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
+  Keyboard,
   Linking,
   Platform,
   Pressable,
@@ -70,6 +72,7 @@ function Label({ children }: { children: string }) {
 /** "Bạn cần hỗ trợ gì?": category, impact, title, description, optional photos, then send. */
 export function SupportNewScreen() {
   const { u } = useDesign();
+  const { bottom } = useSafeAreaInsets();
   const { farmId } = useProfile();
   const tickets = useTickets();
   const quota = useQuota();
@@ -93,6 +96,8 @@ export function SupportNewScreen() {
   const canSend = valid && !uploading && (limit?.canCreate ?? true) && !create.isPending;
 
   const addPhoto = async (source: 'camera' | 'library') => {
+    // Neither the picker nor its permission dialog should inherit the form's focused field.
+    Keyboard.dismiss();
     const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
     const permission =
       source === 'camera'
@@ -159,13 +164,13 @@ export function SupportNewScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
-      <ScreenHeader title="Bạn cần hỗ trợ gì?" back />
+      <ScreenHeader compact title="Bạn cần hỗ trợ gì?" back />
       <KeyboardAwareView style={{ flex: 1 }}>
         <KeyboardAwareScrollView
           contentContainerStyle={{
             padding: u(16),
             gap: u(16),
-            paddingBottom: u(24),
+            paddingBottom: Math.max(bottom, u(24)),
           }}
         >
           <Text
