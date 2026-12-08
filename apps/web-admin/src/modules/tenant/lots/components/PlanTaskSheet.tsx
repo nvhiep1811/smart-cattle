@@ -29,6 +29,7 @@ import {
 } from '../careCalendar';
 import { addDays, dayMonth } from '../lotLabels';
 import { SaleMenuItem } from '@/modules/tenant/tasks/components/SaleMenuItem';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 /** Types dosed from a medicine of the stock book, a dose a head. */
 const MEDICINE_TYPES = new Set(['vacc', 'deworm']);
@@ -429,6 +430,7 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
   const stock = useInventory().data ?? [];
   // A drug's withdrawal days next to its name (`days` is this sheet's span of days).
   const medDays = useMedicationDays();
+  const draft = useDialogDraft(`plan-task:${lotName}:${editing?.key ?? initialType ?? 'new'}`);
   const feeds = stock.filter((i) => i.kind === 'FEED' && i.unit.trim().toLowerCase() === 'bao');
   const medicines = stock.filter((i) => i.kind === 'MEDICATION');
   const { ref: typeRef, close: closeType, onToggle: toggleType } = useDetailsDismiss();
@@ -438,9 +440,9 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
     : initialType && PLAN_TYPE[initialType]
       ? initialType
       : 'feed';
-  const [type, setType] = useState<string>(type0);
-  const [title, setTitle] = useState(editing?.title ?? PLAN_TYPE[type0].title);
-  const [meals, setMeals] = useState<{ time: string; minutes: number }[]>(
+  const [type, setType] = draft.useField<string>('type', type0);
+  const [title, setTitle] = draft.useField('title', editing?.title ?? PLAN_TYPE[type0].title);
+  const [meals, setMeals] = draft.useField<{ time: string; minutes: number }[]>('meals', 
     editing
       ? [{ time: hhmm(editing.time), minutes: editing.durationMinutes }]
       : day
@@ -450,10 +452,10 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
             { time: '16:00', minutes: 30 },
           ],
   );
-  const [amount, setAmount] = useState(editing?.quantity ?? 1);
-  const [feedId, setFeedId] = useState(editing?.feedTypeId ?? '');
-  const [medicineId, setMedicineId] = useState(editing?.medicationId ?? '');
-  const [steps, setSteps] = useState<Evidence[] | null>(editing?.evidence ?? null);
+  const [amount, setAmount] = draft.useField('amount', editing?.quantity ?? 1);
+  const [feedId, setFeedId] = draft.useField('feedId', editing?.feedTypeId ?? '');
+  const [medicineId, setMedicineId] = draft.useField('medicineId', editing?.medicationId ?? '');
+  const [steps, setSteps] = draft.useField<Evidence[] | null>('steps', editing?.evidence ?? null);
   const [from, setFrom] = useState(from0);
   const [to, setTo] = useState(to0);
   const [reach, setReach] = useState(to0);
@@ -524,6 +526,7 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
     if (!ready) return;
     const kind = PLAN_TYPE[type]?.kind ?? 'CARE';
     const dose = isFeed || isMedicine ? amount : 0;
+    draft.clear();
     onSave(
       (isFeed ? meals : meals.slice(0, 1)).map((m) => ({
         key: editing?.key ?? newKey(),

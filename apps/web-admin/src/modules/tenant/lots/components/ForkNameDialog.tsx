@@ -1,9 +1,10 @@
 import { Trans, useLingui } from '@lingui/react/macro';
-import React, { useState } from 'react';
+import React from 'react';
 import { GitBranch } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 /**
  * The first change to a lot's cow work makes it differ from the method it follows (design: tách phương pháp một lần):
@@ -16,8 +17,9 @@ export const ForkNameDialog: React.FC<{
   onSave: (name: string) => void;
   onClose: () => void;
 }> = ({ method, suggested, busy, onSave, onClose }) => {
+  const draft = useDialogDraft(`fork-name:${method}`);
   const { t } = useLingui();
-  const [name, setName] = useState(suggested);
+  const [name, setName] = draft.useField('name', suggested);
   const ready = name.trim() !== '' && !busy;
   return (
     <Dialog
@@ -35,7 +37,11 @@ export const ForkNameDialog: React.FC<{
             size="compact"
             disabled={!ready}
             icon={<GitBranch className="h-4 w-4" aria-hidden />}
-            onClick={() => ready && onSave(name.trim())}
+            onClick={() => {
+              if (!ready) return;
+              draft.clear();
+              onSave(name.trim());
+            }}
           >
             <Trans>Lưu và giao</Trans>
           </Button>

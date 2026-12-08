@@ -11,6 +11,7 @@ import type { LeaveReason, Worker } from '@/api/tenant/workers';
 import { useOffboardWorker, useWorkerSummary, useWorkers } from '@/hooks/queries/tenant/useWorkers';
 import { LEAVE_META, LEAVE_ORDER, barnMark, nameOf, todayIso } from '../staffLabels';
 import { Avatar, EmploymentText } from './StaffBits';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 /** Records that a worker left: reason, date, who takes over their open tasks; history is kept. */
 export const OffboardDialog: React.FC<{
@@ -19,20 +20,21 @@ export const OffboardDialog: React.FC<{
   onDone?: () => void;
 }> = ({ worker, onClose, onDone }) => {
   const { t } = useLingui();
+  const draft = useDialogDraft(`offboard:${worker.id}`);
   const offboard = useOffboardWorker();
   const summary = useWorkerSummary(worker.id);
   const workers = useWorkers();
-  const [reason, setReason] = useState<LeaveReason>(
+  const [reason, setReason] = draft.useField<LeaveReason>('reason', 
     worker.employmentType === 'SEASONAL' ? 'SEASON_ENDED' : 'RESIGNED',
   );
-  const [leftOn, setLeftOn] = useState(
+  const [leftOn, setLeftOn] = draft.useField('leftOn', 
     worker.endDate && worker.endDate >= todayIso() ? worker.endDate : todayIso(),
   );
-  const [note, setNote] = useState('');
+  const [note, setNote] = draft.useField('note', '');
   const colleagues = (workers.data?.items ?? []).filter(
     (w) => w.id !== worker.id && w.state === 'ACTIVE',
   );
-  const [handover, setHandover] = useState<string>('');
+  const [handover, setHandover] = draft.useField<string>('handover', '');
   const open = summary.data?.openStandaloneTasks ?? 0;
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +53,7 @@ export const OffboardDialog: React.FC<{
         },
       });
       dialog?.close();
+      draft.clear();
       onDone?.();
     } catch (err) {
       setError(

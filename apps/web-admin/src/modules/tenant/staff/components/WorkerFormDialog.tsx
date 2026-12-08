@@ -41,6 +41,7 @@ import {
 import { purposeLabel } from '../../barns/barnLabels';
 import { EMPLOYMENT_META, EMPLOYMENT_ORDER, barnMark, barnTitle, todayIso } from '../staffLabels';
 import { ActivationPanel, type ActivationPanelHandle } from './ActivationPanel';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 type Form = {
   name: string;
@@ -461,6 +462,7 @@ export const WorkerFormDialog: React.FC<{
   /** Told once the profile is saved, or once a new worker is created (with them). */
   onSaved?: (worker: Worker) => void;
 }> = ({ worker, onClose, onSaved }) => {
+  const draft = useDialogDraft(`worker-form:${worker?.id ?? 'new'}`);
   const { t } = useLingui();
   const editing = !!worker;
   const create = useCreateWorker();
@@ -470,7 +472,7 @@ export const WorkerFormDialog: React.FC<{
   const barns = useBarnOverview();
   const team = useWorkers();
   const panel = useRef<ActivationPanelHandle>(null);
-  const [form, setForm] = useState<Form>(() => formOf(worker ?? null));
+  const [form, setForm] = draft.useField<Form>('form', () => formOf(worker ?? null));
   const [errors, setErrors] = useState<Errors>({});
   const [created, setCreated] = useState<Worker | null>(null);
   const [code, setCode] = useState<ActivationCode | null>(null);
@@ -524,6 +526,7 @@ export const WorkerFormDialog: React.FC<{
             ...profileOf(form),
           },
         });
+        draft.clear();
         onSaved?.(saved);
         (e.target as HTMLElement).closest('dialog')?.close();
       } else {
@@ -535,6 +538,7 @@ export const WorkerFormDialog: React.FC<{
         });
         setCreated(made);
         setCode(made.activationCode ?? null);
+        draft.clear();
         onSaved?.(made);
       }
     } catch (err) {

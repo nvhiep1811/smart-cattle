@@ -10,6 +10,7 @@ import { closeDialog } from '@/components/ui/dialogActions';
 import { FieldLabel, Textarea } from '@/components/ui/Input';
 import { TextField } from '@/components/ui/TextField';
 import { useSaveMedication } from '@/hooks/queries/tenant/useMedications';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 const errorText = (error: unknown) => {
   if (!(error instanceof ApiError)) return t`Không lưu được. Kiểm tra kết nối rồi thử lại.`;
@@ -31,15 +32,16 @@ export const MedicationDialog: React.FC<{ medication?: Medication; onClose: () =
   onClose,
 }) => {
   const { t } = useLingui();
+  const draft = useDialogDraft(`medication:${medication?.id ?? 'new'}`);
   const save = useSaveMedication();
-  const [name, setName] = useState(medication?.name ?? '');
-  const [form, setForm] = useState(medication?.dosageForm ?? '');
-  const [unit, setUnit] = useState(medication?.unit ?? '');
-  const [days, setDays] = useState(
+  const [name, setName] = draft.useField('name', medication?.name ?? '');
+  const [form, setForm] = draft.useField('form', medication?.dosageForm ?? '');
+  const [unit, setUnit] = draft.useField('unit', medication?.unit ?? '');
+  const [days, setDays] = draft.useField('days', 
     medication != null ? String(medication.withdrawalPeriodDays) : '',
   );
-  const [price, setPrice] = useState(medication != null ? String(medication.referencePrice) : '');
-  const [use, setUse] = useState(medication?.basicInstructions ?? '');
+  const [price, setPrice] = draft.useField('price', medication != null ? String(medication.referencePrice) : '');
+  const [use, setUse] = draft.useField('use', medication?.basicInstructions ?? '');
   const [confirmJump, setConfirmJump] = useState(false);
 
   // Same unit, price moved more than 3× either way: most likely a typo, so the owner confirms it (server: PATCH guard).
@@ -74,6 +76,7 @@ export const MedicationDialog: React.FC<{ medication?: Medication; onClose: () =
           ...(isPriceJump && confirmJump ? { confirmPriceJump: true } : {}),
         },
       });
+      draft.clear();
       onClose();
     } catch {
       // Shown in the footer from save.error.

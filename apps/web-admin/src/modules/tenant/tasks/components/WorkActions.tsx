@@ -17,6 +17,7 @@ import { useWorkTaskActions } from '@/hooks/queries/tenant/useTaskPlan';
 import { useExcuseLate } from '@/hooks/queries/tenant/useTaskReviews';
 import type { Person } from '../dayModel';
 import { PersonPicker } from './PersonPicker';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 const fieldClass =
   'h-10 min-w-0 rounded-[10px] border-0 bg-surface-sunken px-3 text-[15px] text-ink outline-none placeholder:text-ink-placeholder focus-visible:outline-2 focus-visible:outline-focus';
@@ -266,15 +267,16 @@ const MoveDialog: React.FC<{
   onSave: (at: string) => void;
 }> = ({ task, length, fromPlan, busy, onClose, onSave }) => {
   const { t } = useLingui();
+  const draft = useDialogDraft(`task-move:${task.id}`);
   const now = new Date();
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const start = task.plannedStartsAt ?? task.scheduledAt;
   // Work left from a day before moves to today by default; work of a plan keeps its own day.
-  const [date, setDate] = useState(
+  const [date, setDate] = draft.useField('date', 
     fromPlan || start.slice(0, 10) >= today ? start.slice(0, 10) : today,
   );
   // A time already past today becomes the next quarter hour.
-  const [time, setTime] = useState(() => {
+  const [time, setTime] = draft.useField('time', () => {
     const was = start.slice(11, 16);
     if (date !== today) return was;
     const soon = Math.ceil((now.getHours() * 60 + now.getMinutes() + 1) / 15) * 15;
@@ -290,6 +292,7 @@ const MoveDialog: React.FC<{
       as="form"
       onSubmit={(e) => {
         e.preventDefault();
+        draft.clear();
         onSave(`${date}T${time}:00`);
       }}
       bodyClassName="flex flex-col gap-5 bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]"
@@ -345,7 +348,8 @@ const CancelDialog: React.FC<{
   onSave: (reason: string) => void;
 }> = ({ task, fromPlan, missedOn, busy, onClose, onSave }) => {
   const { t } = useLingui();
-  const [reason, setReason] = useState(missedOn ? t`Lỡ ngày ${missedOn}` : '');
+  const draft = useDialogDraft(`task-cancel:${task.id}`);
+  const [reason, setReason] = draft.useField('reason', missedOn ? t`Lỡ ngày ${missedOn}` : '');
   return (
     <Dialog
       title={missedOn ? t`Bỏ việc đã lỡ` : fromPlan ? t`Huỷ, trả về chưa giao` : t`Huỷ việc`}
@@ -355,6 +359,7 @@ const CancelDialog: React.FC<{
       as="form"
       onSubmit={(e) => {
         e.preventDefault();
+        draft.clear();
         onSave(reason.trim());
       }}
       bodyClassName="flex flex-col gap-5 bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]"
@@ -394,8 +399,9 @@ const ExcuseDialog: React.FC<{
   onSave: (reason: LateExcuse, note: string | null) => void;
 }> = ({ task, busy, onClose, onSave }) => {
   const { t } = useLingui();
-  const [reason, setReason] = useState<LateExcuse>('WEATHER');
-  const [note, setNote] = useState('');
+  const draft = useDialogDraft(`task-excuse:${task.id}`);
+  const [reason, setReason] = draft.useField<LateExcuse>('reason', 'WEATHER');
+  const [note, setNote] = draft.useField('note', '');
   const written = note.trim();
   return (
     <Dialog
@@ -406,6 +412,7 @@ const ExcuseDialog: React.FC<{
       as="form"
       onSubmit={(e) => {
         e.preventDefault();
+        draft.clear();
         onSave(reason, written || null);
       }}
       bodyClassName="flex flex-col gap-5 bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]"

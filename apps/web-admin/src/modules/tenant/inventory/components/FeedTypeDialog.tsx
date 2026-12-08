@@ -9,6 +9,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
 import { TextField } from '@/components/ui/TextField';
 import { useSaveFeedType } from '@/hooks/queries/tenant/useFeedTypes';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 const errorText = (error: unknown) => {
   if (!(error instanceof ApiError)) return t`Không lưu được. Kiểm tra kết nối rồi thử lại.`;
@@ -34,11 +35,12 @@ export const FeedTypeDialog: React.FC<{ item?: StockItem; onClose: () => void }>
   onClose,
 }) => {
   const { t } = useLingui();
+  const draft = useDialogDraft(`feed-type:${item?.itemId ?? 'new'}`);
   const save = useSaveFeedType();
-  const [name, setName] = useState(item?.name ?? '');
-  const [unit, setUnit] = useState(item?.unit ?? 'bao');
-  const [kg, setKg] = useState(item?.kgPerUnit != null ? String(item.kgPerUnit) : '');
-  const [price, setPrice] = useState(
+  const [name, setName] = draft.useField('name', item?.name ?? '');
+  const [unit, setUnit] = draft.useField('unit', item?.unit ?? 'bao');
+  const [kg, setKg] = draft.useField('kg', item?.kgPerUnit != null ? String(item.kgPerUnit) : '');
+  const [price, setPrice] = draft.useField('price', 
     item?.referencePrice != null ? String(item.referencePrice) : '',
   );
   const [confirmJump, setConfirmJump] = useState(false);
@@ -94,6 +96,7 @@ export const FeedTypeDialog: React.FC<{ item?: StockItem; onClose: () => void }>
           },
         });
       }
+      draft.clear();
       onClose();
     } catch {
       // Shown in the footer from save.error.

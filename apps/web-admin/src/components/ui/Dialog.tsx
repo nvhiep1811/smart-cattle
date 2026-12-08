@@ -116,10 +116,29 @@ export const Dialog: React.FC<DialogProps> = ({
     </>
   );
 
+  // A press on the dim backdrop closes the dialog like the close button (same single exit, onClose). The press must
+  // start and end outside the sheet, so selecting text that drags past the edge never closes it; menus portalled into
+  // the dialog are its children, never the dialog itself, so a pick in them never closes it either.
+  const pressedOutside = useRef(false);
+  const outside = (
+    e: React.PointerEvent<HTMLDialogElement> | React.MouseEvent<HTMLDialogElement>,
+  ) => {
+    if (e.target !== e.currentTarget) return false;
+    const r = e.currentTarget.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+
   return (
     <dialog
       ref={dialog}
       onClose={onClose}
+      onPointerDown={(e) => {
+        pressedOutside.current = outside(e);
+      }}
+      onClick={(e) => {
+        if (pressedOutside.current && outside(e)) e.currentTarget.close();
+        pressedOutside.current = false;
+      }}
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
       style={{ width: `min(${width ?? WIDTH[size]}, calc(100vw - 32px))`, height }}
