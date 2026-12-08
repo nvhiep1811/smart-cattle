@@ -135,8 +135,9 @@ class OwnerPlanTermIntegrationTest {
     void plansSeedIsIdempotent() throws Exception {
         jdbc.update("""
                 INSERT INTO users(id,username,email,password)
-                VALUES ('10000000-0000-0000-0000-000000000002','demo.owner','owner@example.test',?)
-                """, UUID.randomUUID().toString());
+                VALUES ('10000000-0000-0000-0000-000000000002','demo.owner','owner@example.test',?),
+                       ('10000000-0000-0000-0000-000000000003','demo.worker1','worker1@example.test',?)
+                """, UUID.randomUUID().toString(), UUID.randomUUID().toString());
         jdbc.update("""
                 INSERT INTO farms(id,name)
                 VALUES ('20000000-0000-0000-0000-000000000001','Trang trại Đồng Xanh')
