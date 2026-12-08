@@ -1,9 +1,10 @@
 import { useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import React, { useMemo, useRef, useState } from 'react';
-import { CircleCheck, Clock } from 'lucide-react';
-import { newIdempotencyKey } from '@/api/http';
-import { createFarm, type AccountOnboarding, type NewFarm } from '@/api/tenant/farms';
+import { CircleCheck, CircleAlert } from 'lucide-react';
+import { ApiError, newIdempotencyKey } from '@/api/http';
+import type { AccountMeter } from '@/api/tenant/account';
+import { createFarm, type NewFarm } from '@/api/tenant/farms';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Select } from '@/components/ui/Select';
@@ -12,27 +13,32 @@ import { controlClass } from '@/components/ui/classes';
 import { useProvinceNames } from '@/hooks/queries/tenant/useMyFarms';
 import { useLanguage } from '@/hooks/useLanguage';
 import { countries } from '@/modules/auth/geo/countries';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
-// Design: "SmartCattle Gói theo trại" · A4 — a new farm for the signed-in account. The account has one Free
-// allocation: the first farm uses it, a later one waits for its first payment before anyone can work in it.
+// A new farm for the signed-in owner. The owner's plan covers every farm, so a farm within the plan's farm count works
+// at once; a full count sends the owner to the plans instead (the server refuses it too).
 
 const NO_PROVINCE = '';
 
 export const AddFarmDialog: React.FC<{
-  account: AccountOnboarding | null;
+  /** The owner's farm meter from the account overview; null while it loads. */
+  farms: AccountMeter | null;
+  planName: string;
   onClose: () => void;
   onCreated: (farm: NewFarm) => void;
-}> = ({ account, onClose, onCreated }) => {
+  onSeePlans: () => void;
+}> = ({ farms, planName, onClose, onCreated, onSeePlans }) => {
   const { t } = useLingui();
+  const draft = useDialogDraft('add-farm');
   const { language } = useLanguage();
   const { data: provinces } = useProvinceNames();
-  const [name, setName] = useState('');
-  const [country, setCountry] = useState('VN');
-  const [province, setProvince] = useState(NO_PROVINCE);
+  const [name, setName] = draft.useField('name', '');
+  const [country, setCountry] = draft.useField('country', 'VN');
+  const [province, setProvince] = draft.useField('province', NO_PROVINCE);
   // Outside Vietnam there is no region catalogue: the typed state / province leads the address, as at sign-up.
-  const [region, setRegion] = useState('');
+  const [region, setRegion] = draft.useField('region', '');
   const inVietnam = country === 'VN';
-  const [address, setAddress] = useState('');
+  const [address, setAddress] = draft.useField('address', '');
   const [touched, setTouched] = useState(false);
   // One creation intent per open dialog; a retry reuses it so the farm is never created twice.
   const key = useRef(newIdempotencyKey());
@@ -50,7 +56,10 @@ export const AddFarmDialog: React.FC<{
         },
         key.current,
       ),
-    onSuccess: onCreated,
+    onSuccess: (...args: Parameters<typeof onCreated>) => {
+      draft.clear();
+      onCreated(...args);
+    },
   });
 
   // "Thành phố Hà Nội" reads as "Hà Nội · Thành phố", sorted by name the way people look for it.
@@ -84,13 +93,17 @@ export const AddFarmDialog: React.FC<{
         : t`Nhập bang / tỉnh, thành phố`
       : undefined;
   const placeOk = inVietnam ? !!province : !!region.trim();
-  // The server says whether this account may add a farm; only a full count means "đã đủ". Any other refusal
-  // (farm creation switched off, the Free policy not active, an account not yet allowed to own farms) is told as such.
-  const blocked = account ? !account.canCreateFarm : false;
-  const cap = account?.maxOwnedFarms ?? 0;
-  const owned = account?.ownedFarmCount ?? 0;
-  const atCap = !!account && owned >= cap;
-  const full = blocked;
+  // The server has the last word: a 409 FARM_LIMIT_REACHED names the limit and plan even when the meter was stale.
+  const refused =
+    create.error instanceof ApiError && create.error.code === 'FARM_LIMIT_REACHED'
+      ? (create.error.data as { limit?: number; planName?: string } | null)
+      : null;
+  const cap = refused?.limit ?? farms?.limit ?? null;
+  const owned = refused ? (refused.limit ?? 0) : (farms?.used ?? 0);
+  const full = !!refused || (cap != null && owned >= cap);
+  const plan = refused?.planName ?? planName;
+  const left = cap == null ? 0 : cap - owned;
+  const next = owned + 1;
 
   return (
     <Dialog
@@ -104,9 +117,10 @@ export const AddFarmDialog: React.FC<{
         if (name.trim() && placeOk && !full) create.mutate();
       }}
       header={
-        account && (
+        cap != null &&
+        !full && (
           <span className="rounded-full bg-white/18 px-2.5 py-1 text-xs font-bold text-white ring-1 ring-inset ring-white/22">
-            {account.ownedFarmCount + 1}/{account.maxOwnedFarms}
+            {next}/{cap}
           </span>
         )
       }
@@ -181,44 +195,32 @@ export const AddFarmDialog: React.FC<{
           onChange={(e) => setAddress(e.target.value)}
         />
 
-        {account && (
+        {cap != null && (
           <div className="flex items-center gap-3 rounded-xl bg-surface px-3.5 py-3 ring-1 ring-line">
             <span
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
-                account.freeAvailable
-                  ? 'bg-brand-soft text-brand'
-                  : 'bg-[#b45309]/12 text-[#b45309] dark:text-[#fbbf24]'
+                full
+                  ? 'bg-[#b45309]/12 text-[#b45309] dark:text-[#fbbf24]'
+                  : 'bg-brand-soft text-brand'
               }`}
             >
-              {account.freeAvailable ? (
-                <CircleCheck className="h-[18px] w-[18px]" aria-hidden />
+              {full ? (
+                <CircleAlert className="h-[18px] w-[18px]" aria-hidden />
               ) : (
-                <Clock className="h-[18px] w-[18px]" aria-hidden />
+                <CircleCheck className="h-[18px] w-[18px]" aria-hidden />
               )}
             </span>
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <b className="text-[14px] font-bold text-ink">
-                {full
-                  ? atCap
-                    ? t`Đã đủ ${cap} trại`
-                    : t`Chưa mở tạo thêm trại`
-                  : account.freeAvailable
-                    ? t`Dùng suất Miễn phí của tài khoản`
-                    : t`Chờ kích hoạt sau khi tạo`}
-              </b>
-              <span className="text-[12.5px] text-ink-muted">
-                {full
-                  ? atCap
-                    ? t`Mỗi tài khoản sở hữu tối đa ${cap} trại.`
-                    : t`Tài khoản này đang dùng ${owned}/${cap} trại nhưng hệ thống chưa cho tạo thêm. Gửi yêu cầu ở mục Hỗ trợ để được mở.`
-                  : account.freeAvailable
-                    ? t`Mỗi tài khoản có một trại miễn phí.`
-                    : t`Chọn gói và thanh toán để bắt đầu dùng trại này.`}
-              </span>
-            </span>
+            <b className="min-w-0 flex-1 text-[14px] font-bold text-ink">
+              {full ? t`Đã đủ ${cap} trại của gói ${plan}` : t`Còn ${left} trại trong gói ${plan}`}
+            </b>
+            {full && (
+              <Button type="button" variant="secondary" size="compact" onClick={onSeePlans}>
+                {t`Xem các gói`}
+              </Button>
+            )}
           </div>
         )}
-        {create.error && (
+        {create.error && !refused && (
           <p role="alert" className="m-0 text-[13px] font-semibold text-danger">
             {create.error.message}
           </p>

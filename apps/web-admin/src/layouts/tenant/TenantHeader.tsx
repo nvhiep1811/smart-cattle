@@ -69,7 +69,7 @@ export const TenantHeader = ({
       </div>
       <div className={`ml-auto flex items-center gap-2 ${overPhoto ? clearControls(night) : ''}`}>
         <ThemeToggle />
-        <Link to="/app/settings" aria-label={t`Cài đặt`} title={t`Cài đặt`} className={iconButton}>
+        <Link to="/app/account" aria-label={t`Cài đặt`} title={t`Cài đặt`} className={iconButton}>
           <Settings className="h-[17px] w-[17px]" aria-hidden />
         </Link>
         <LanguageSwitcher variant="app" />

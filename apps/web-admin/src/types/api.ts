@@ -14,8 +14,8 @@ export interface FarmMembershipSummary {
   farmId: string;
   role: FarmRole;
   status: 'ACTIVE' | 'DISABLED';
-  /** The farm's own state; PENDING_ACTIVATION until its first payment (sent by the server's membership summary). */
-  farmStatus?: 'ACTIVE' | 'PENDING_ACTIVATION' | 'SUSPENDED' | 'CLOSED';
+  /** The farm's own state (sent by the server's membership summary). */
+  farmStatus?: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
 }
 
 export interface ApiUser {

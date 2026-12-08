@@ -6,10 +6,8 @@ import type { PlatformFarmStatus } from '@/api/admin/farms';
 
 type FarmStatusLook = { label: () => string; dot: string; text: string };
 
-/** Also PENDING_ACTIVATION: a farm created after the first one, waiting for its first payment. */
-export const FARM_STATUS: Record<PlatformFarmStatus | 'PENDING_ACTIVATION', FarmStatusLook> = {
+export const FARM_STATUS: Record<PlatformFarmStatus, FarmStatusLook> = {
   ACTIVE: { label: () => t`Đang hoạt động`, dot: 'bg-success', text: 'text-success' },
-  PENDING_ACTIVATION: { label: () => t`Chờ kích hoạt`, dot: 'bg-warning', text: 'text-warning' },
   SUSPENDED: { label: () => t`Tạm ngưng`, dot: 'bg-warning', text: 'text-warning' },
   CLOSED: { label: () => t`Đã đóng`, dot: 'bg-ink-muted', text: 'text-ink-muted' },
 };

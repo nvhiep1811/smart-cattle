@@ -1,55 +1,79 @@
+import { useMemo } from 'react';
 import type { ServicePlan } from '@/api/tenant/subscription';
-import { useFarmsBilling, useServicePlans } from './useFarmsBilling';
+import { useAuth } from '@/hooks/useAuth';
+import { formulaQuote, gainLines, herdFor } from '@/modules/tenant/account/components/planItems';
+import { useAccountOverview, usePlanQuote } from './useAccount';
+import { useOpenOrders, useServicePlans } from './useFarmsBilling';
 
 export type UpgradeOffer =
-  /** A plan above the farm's current one that is on sale. */
+  /** The next plan on sale above the owner's, priced for the herd they have now. */
   | {
       kind: 'upgrade';
       key: string;
       currentPlanName: string;
       plan: ServicePlan;
+      /** Yearly price for the herd the owner keeps (the server's quote). */
+      price: number;
       highlights: string[];
     }
-  /** An order the farm started and has not paid yet: finish it, do not sell another plan on top. */
-  | { kind: 'pending'; key: string; planName: string; price: number; billingPeriodMonths: number };
+  /** An order the owner started and has not paid yet: finish it, do not sell another plan on top. */
+  | { kind: 'pending'; key: string; farmId: string; planName: string; price: number };
 
 /**
- * What the sidebar card suggests, from the same billing reads as the Gói cước page (shared cache):
- * - an open order → "continue paying" for that plan;
- * - otherwise the cheapest plan on sale above the current one, or nothing when the farm is already on the top plan.
- * The current plan is matched by id, then by code (plans are versioned, so an older subscription's id is not in
- * today's catalog). When it cannot be matched at all, nothing is suggested rather than guessing "free".
+ * What the sidebar card suggests, read from the owner's account (the plan covers every farm):
+ * - an order waiting for payment on any owned farm → "continue paying" it;
+ * - otherwise the cheapest plan on sale above the current one, with only what it adds;
+ * - nothing on the top plan, while a cheaper plan is booked for the renewal, or in the grace week (renewing comes
+ *   first; the server refuses an upgrade then), and nothing until the server has priced it for the owner's herd.
  */
 export const useUpgradeOffer = (farmId: string | null): UpgradeOffer | null => {
-  const billing = useFarmsBilling(farmId ? [farmId] : []).byFarm.get(farmId ?? '');
+  const { apiUser } = useAuth();
+  const ownedIds = useMemo(
+    () =>
+      (apiUser?.memberships ?? [])
+        .filter((m) => m.status === 'ACTIVE' && m.role === 'FARM_OWNER')
+        .map((m) => m.farmId),
+    [apiUser],
+  );
+  const open = useOpenOrders(ownedIds);
+  const overview = useAccountOverview(farmId).data;
   const plans = useServicePlans().data;
-  if (!billing || !plans) return null;
 
-  const order = billing.openOrders[0];
-  if (order)
+  const current = plans?.find((p) => p.id === overview?.plan.id);
+  const next =
+    overview && plans && !overview.scheduledChange && overview.plan.state !== 'GRACE'
+      ? plans
+          .filter((p) => p.purchasable && p.formula && p.price > (current?.price ?? 0))
+          .sort((a, b) => a.price - b.price)[0]
+      : undefined;
+  // Priced for the herd the owner keeps now (over-limit owners keep more than their plan), rounded up to a size the
+  // next plan sells.
+  const kept = Math.max(
+    overview?.plan.cows ?? 0,
+    overview?.meters.find((m) => m.key === 'cows')?.used ?? 0,
+  );
+  const cows = next ? herdFor(next, kept) : null;
+  const quote = usePlanQuote(farmId, next?.id ?? null, cows).data;
+
+  const pending = open.orders[0];
+  if (pending)
     return {
       kind: 'pending',
-      key: order.id,
-      planName: order.offer.name,
-      price: order.offer.price,
-      billingPeriodMonths: order.offer.billingPeriodMonths,
+      key: pending.order.id,
+      farmId: pending.farmId,
+      planName: pending.order.offer.name,
+      price: pending.order.offer.price,
     };
-
-  const active = billing.active;
-  if (!active) return null;
-  const current =
-    plans.find((p) => p.id === active.planId) ?? plans.find((p) => p.code === active.planCode);
-  if (!current) return null;
-
-  const next = plans
-    .filter((p) => p.purchasable && p.billingPeriodMonths !== null && p.price > current.price)
-    .sort((a, b) => a.price - b.price)[0];
-  if (!next) return null;
+  if (!overview || !next || !quote) return null;
+  const nextQuote = formulaQuote(next, cows);
   return {
     kind: 'upgrade',
     key: next.id,
-    currentPlanName: active.planName,
+    currentPlanName: overview.plan.name,
     plan: next,
-    highlights: next.features.filter((f): f is string => typeof f === 'string').slice(0, 3),
+    price: quote.quote.priceVnd,
+    highlights: nextQuote
+      ? gainLines(nextQuote, current ? formulaQuote(current, cows) : null).slice(0, 3)
+      : [],
   };
 };

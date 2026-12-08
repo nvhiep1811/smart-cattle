@@ -7,7 +7,6 @@ import {
   CreditCard,
   LoaderCircle,
   QrCode,
-  RefreshCw,
   TriangleAlert,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -22,13 +21,8 @@ import { Button } from '@/components/ui/Button';
 import { IosRow } from '@/components/ui/IosPanel';
 import { groupedListClass } from '@/components/ui/classes';
 import { useConfirm } from '@/components/ui/useConfirm';
-import {
-  billingKeys,
-  useFarmsBilling,
-  useRefreshBilling,
-} from '@/hooks/queries/tenant/useFarmsBilling';
+import { billingKeys, useOpenOrders, useRefreshBilling } from '@/hooks/queries/tenant/useFarmsBilling';
 import { useAuth } from '@/hooks/useAuth';
-import { useFarmSession } from '@/hooks/useFarmSession';
 import { formatDate, formatVnd } from '@/utils/format';
 import { isOpenOrder, isOrderSettled } from '../billingModel';
 import {
@@ -44,14 +38,12 @@ const AUTO_RECONCILE_MS = 35_000;
 interface ResolvedTarget {
   farmId: string;
   orderId: string;
-  farmName: string;
   planName: string;
 }
 
 export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mode }) => {
   const { t } = useLingui();
   const { apiUser } = useAuth();
-  const { farms } = useFarmSession();
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -74,7 +66,7 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
         .map((m) => m.farmId),
     [apiUser],
   );
-  const billing = useFarmsBilling(ownedIds);
+  const open = useOpenOrders(ownedIds);
 
   // Lock the matched target once found so clearing localStorage after settlement keeps the receipt on screen.
   const [lockedTarget, setLockedTarget] = useState<ResolvedTarget | null>(null);
@@ -82,42 +74,31 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
 
   const candidateTarget = useMemo<ResolvedTarget | null>(() => {
     if (ownedIds.length === 0) return null;
-    const farmNameOf = (farmId: string, fallback = '') =>
-      farms.find((f) => f.id === farmId)?.name ?? fallback;
-
     const hint = readPendingCheckout(ownedIds, urlLinkId);
     if (hint) {
       return {
         farmId: hint.farmId,
         orderId: hint.orderId,
-        farmName: farmNameOf(hint.farmId, hint.farmName),
         planName: hint.planName,
       };
     }
 
-    if (billing.isLoading) return null;
+    if (open.isLoading) return null;
 
-    const openEntries: ResolvedTarget[] = [];
-    for (const farmId of ownedIds) {
-      const fb = billing.byFarm.get(farmId);
-      for (const order of fb?.openOrders ?? []) {
-        openEntries.push({
-          farmId,
-          orderId: order.id,
-          farmName: farmNameOf(farmId),
-          planName: order.offer.name,
-        });
-      }
-    }
+    const openEntries: ResolvedTarget[] = open.orders.map(({ farmId, order }) => ({
+      farmId,
+      orderId: order.id,
+      planName: order.offer.name,
+    }));
     return openEntries.length === 1 ? openEntries[0] : null;
-  }, [billing.byFarm, billing.isLoading, farms, ownedIds, urlLinkId]);
+  }, [open.orders, open.isLoading, ownedIds, urlLinkId]);
 
   const target = lockedTarget ?? candidateTarget;
   if (!lockedTarget && candidateTarget) {
     setLockedTarget(candidateTarget);
   }
 
-  const resolvingTarget = !target && (!apiUser || billing.isLoading);
+  const resolvingTarget = !target && (!apiUser || open.isLoading);
 
   useEffect(() => {
     if (!resolvingTarget && !target && !fallbackRefreshedRef.current) {
@@ -127,9 +108,6 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
   }, [refresh, resolvingTarget, target]);
 
   const [latestCheckout, setLatestCheckout] = useState<Checkout | null>(null);
-  const [waitUntil, setWaitUntil] = useState(0);
-  const [rateLimitedNotice, setRateLimitedNotice] = useState(false);
-  const [manualError, setManualError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const cooldownUntilRef = useRef(0);
@@ -191,16 +169,13 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
   const underpaid = !applied && !activating && !needsSupport && providerStatus === 'UNDERPAID';
   const terminal = applied || endedUnpaid || needsSupport;
 
-  const reconcile = useMutation<Checkout, Error, { silent: boolean }>({
+  // Every check is automatic; a failed or rate-limited one simply waits for the next turn.
+  const reconcile = useMutation<Checkout, Error>({
     mutationFn: () => reconcileOrder(target!.farmId, target!.orderId),
     onSuccess: (c) => {
       setLatestCheckout(c);
-      setManualError(null);
-      setRateLimitedNotice(false);
       const ts = Date.now();
-      const next = ts + COOLDOWN_S * 1000;
-      cooldownUntilRef.current = next;
-      setWaitUntil(next);
+      cooldownUntilRef.current = ts + COOLDOWN_S * 1000;
       lastAutoCheckRef.current = ts;
       if (target) {
         void queryClient.invalidateQueries({
@@ -208,23 +183,10 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
         });
       }
     },
-    onError: (err, vars) => {
+    onError: (err) => {
       const ts = Date.now();
       lastAutoCheckRef.current = ts;
-      if (err instanceof ApiError && err.status === 429) {
-        const next = ts + COOLDOWN_S * 1000;
-        cooldownUntilRef.current = next;
-        setWaitUntil(next);
-        if (!vars.silent) {
-          setRateLimitedNotice(true);
-          setManualError(null);
-        }
-        return;
-      }
-      if (!vars.silent) {
-        setRateLimitedNotice(false);
-        setManualError(err instanceof Error ? err.message : t`Không thể kiểm tra thanh toán lúc này.`);
-      }
+      if (err instanceof ApiError && err.status === 429) cooldownUntilRef.current = ts + COOLDOWN_S * 1000;
     },
   });
 
@@ -236,7 +198,7 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
     if (ts < cooldownUntilRef.current) return;
     cooldownUntilRef.current = ts + COOLDOWN_S * 1000;
     lastAutoCheckRef.current = ts;
-    runReconcile({ silent: true });
+    runReconcile();
   }, [runReconcile, target]);
 
   // Run one initial backend reconciliation as soon as the local order snapshot loads (if still open).
@@ -263,7 +225,7 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
     }
   }, [activating, isReconciling, mode, now, order, target, terminal, triggerAutoReconcile]);
 
-  // Clean localStorage hint and refresh billing board when settlement or unpaid closure is confirmed.
+  // Clean localStorage hint and refresh the owner's plan when settlement or unpaid closure is confirmed.
   useEffect(() => {
     if (applied && target && !settledHandledRef.current) {
       settledHandledRef.current = true;
@@ -297,7 +259,7 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
   const askCancel = async () => {
     const ok = await ask({
       title: t`Huỷ đơn thanh toán?`,
-      body: t`Mã QR sẽ không dùng được nữa và trại có thể chọn gói khác. Nếu bạn đã chuyển khoản, hệ thống vẫn ghi nhận và không huỷ.`,
+      body: t`Mã QR sẽ không dùng được nữa và bạn có thể chọn gói khác. Nếu bạn đã chuyển khoản, hệ thống vẫn ghi nhận và không huỷ.`,
       confirm: t`Huỷ đơn`,
       cancel: t`Giữ đơn`,
       danger: true,
@@ -305,14 +267,16 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
     if (ok) cancel.mutate();
   };
 
-  const wait = Math.max(0, Math.ceil((waitUntil - now) / 1000));
-  const farmName = target?.farmName || t`Trang trại của bạn`;
+  const appliedOn = formatDate(settlementAppliedAt ?? new Date(now).toISOString());
+  // The plan belongs to the owner's account and covers all of its farms.
+  const accountName = apiUser?.displayName || apiUser?.username || '—';
   const planName = order?.offer.name || target?.planName || '—';
-  const amount = latestCheckout?.amount ?? order?.payableVnd ?? order?.offer.price ?? null;
-  const billingHref = target ? `/app/billing?farm=${target.farmId}` : '/app/billing';
+  const amount = latestCheckout?.amount ?? order?.offer.price ?? null;
+  // The plan is the owner's, shown on Tài khoản; an open order is resumed there.
+  const billingHref = '/app/account';
   const resumeHref = target
-    ? `/app/billing?farm=${target.farmId}&resume=${target.orderId}`
-    : '/app/billing';
+    ? `/app/account?farm=${target.farmId}&resume=${target.orderId}`
+    : '/app/account';
 
   return (
     <div className="flex min-h-full items-center justify-center bg-ground p-6 md:p-10">
@@ -341,13 +305,13 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
                   : t`Trạng thái thanh toán được cập nhật từ hệ thống`}
               </h1>
               <p className="m-0 text-[13.5px] leading-relaxed text-ink-muted">
-                {t`Mở trang Gói dịch vụ để xem trạng thái gói mới nhất hoặc tiếp tục đơn đang chờ của trang trại.`}
+                {t`Mở Tài khoản để xem gói mới nhất hoặc tiếp tục đơn đang chờ.`}
               </p>
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
-              <Button variant="brand" size="compact" onClick={() => navigate('/app/billing', { replace: true })}>
+              <Button variant="brand" size="compact" onClick={() => navigate(billingHref, { replace: true })}>
                 <ArrowLeft className="h-4 w-4" aria-hidden />
-                {t`Xem gói các trang trại`}
+                {t`Về Tài khoản`}
               </Button>
             </div>
           </div>
@@ -359,11 +323,11 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
                 {t`Đã thanh toán thành công`}
               </h1>
               <p className="m-0 text-[14px] text-ink-muted">
-                {t`${farmName} đã lên gói ${planName}. Ghi nhận ngày ${formatDate(settlementAppliedAt ?? new Date(now).toISOString())}.`}
+                {t`Tài khoản đã lên gói ${planName}. Ghi nhận ngày ${appliedOn}.`}
               </p>
             </div>
             <div className={`${groupedListClass} w-full text-left`}>
-              <IosRow label={t`Trang trại`}>{farmName}</IosRow>
+              <IosRow label={t`Tài khoản`}>{accountName}</IosRow>
               <IosRow label={t`Gói`}>{planName}</IosRow>
               {amount !== null && (
                 <IosRow label={t`Số tiền`}>
@@ -376,7 +340,7 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
               size="compact"
               onClick={() => navigate(billingHref, { replace: true })}
             >
-              {t`Về trang Gói dịch vụ`}
+              {t`Về Tài khoản`}
             </Button>
           </div>
         ) : activating ? (
@@ -387,11 +351,11 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
                 {t`Đã nhận thanh toán · Đang kích hoạt gói…`}
               </h1>
               <p className="m-0 text-[13.5px] text-ink-muted">
-                {t`Tiền đã được hệ thống ghi nhận cho ${farmName}. Trang này sẽ tự động cập nhật trong vài giây.`}
+                {t`Tiền đã được hệ thống ghi nhận cho tài khoản. Trang này sẽ tự động cập nhật trong vài giây.`}
               </p>
             </div>
             <div className={`${groupedListClass} w-full text-left`}>
-              <IosRow label={t`Trang trại`}>{farmName}</IosRow>
+              <IosRow label={t`Tài khoản`}>{accountName}</IosRow>
               <IosRow label={t`Gói`}>{planName}</IosRow>
               {amount !== null && (
                 <IosRow label={t`Số tiền`}>
@@ -404,7 +368,7 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
               size="compact"
               onClick={() => navigate(billingHref, { replace: true })}
             >
-              {t`Về trang Gói dịch vụ`}
+              {t`Về Tài khoản`}
             </Button>
           </div>
         ) : needsSupport || underpaid ? (
@@ -418,8 +382,8 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
               </h1>
               <p className="m-0 text-[13.5px] text-ink-muted">
                 {underpaid
-                  ? t`Hệ thống ghi nhận giao dịch cho ${farmName} nhưng số tiền chưa khớp đơn hàng. Vui lòng liên hệ Hỗ trợ để xử lý.`
-                  : t`Đã ghi nhận chuyển khoản cho ${farmName} nhưng cần bộ phận Hỗ trợ đối soát để kích hoạt gói.`}
+                  ? t`Hệ thống ghi nhận giao dịch cho tài khoản nhưng số tiền chưa khớp đơn hàng. Vui lòng liên hệ Hỗ trợ để xử lý.`
+                  : t`Đã ghi nhận chuyển khoản cho tài khoản nhưng cần bộ phận Hỗ trợ đối soát để kích hoạt gói.`}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -435,7 +399,7 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
                 size="compact"
                 onClick={() => navigate(billingHref, { replace: true })}
               >
-                {t`Về trang Gói dịch vụ`}
+                {t`Về Tài khoản`}
               </Button>
             </div>
           </div>
@@ -450,12 +414,12 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
               </h1>
               <p className="m-0 text-[13.5px] text-ink-muted">
                 {mode === 'cancel'
-                  ? t`Đơn hàng của ${farmName} đã được đóng. Bạn có thể chọn gói mới bất cứ lúc nào.`
-                  : t`Chưa ghi nhận chuyển khoản cho đơn này của ${farmName}. Bạn có thể quay lại tạo đơn mới.`}
+                  ? t`Đơn hàng đã được đóng. Bạn có thể chọn gói mới bất cứ lúc nào.`
+                  : t`Chưa ghi nhận chuyển khoản cho đơn này. Bạn có thể quay lại tạo đơn mới.`}
               </p>
             </div>
             <div className={`${groupedListClass} w-full text-left`}>
-              <IosRow label={t`Trang trại`}>{farmName}</IosRow>
+              <IosRow label={t`Tài khoản`}>{accountName}</IosRow>
               <IosRow label={t`Gói`}>{planName}</IosRow>
               {amount !== null && (
                 <IosRow label={t`Số tiền`}>
@@ -487,14 +451,14 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
                 </h1>
                 <p className="m-0 text-[13.5px] text-ink-muted">
                   {mode === 'cancel'
-                    ? t`PayOS chưa ghi nhận huỷ hoặc chuyển khoản cho ${farmName}. Bạn có thể tiếp tục quét mã QR hoặc huỷ đơn để chọn gói khác.`
-                    : t`Nếu bạn vừa chuyển khoản cho ${farmName}, hệ thống sẽ tự động cập nhật ngay khi ngân hàng và PayOS đối soát xong.`}
+                    ? t`PayOS chưa ghi nhận huỷ hoặc chuyển khoản cho đơn này. Bạn có thể tiếp tục quét mã QR hoặc huỷ đơn để chọn gói khác.`
+                    : t`Nếu bạn vừa chuyển khoản, hệ thống sẽ tự động cập nhật ngay khi ngân hàng và PayOS đối soát xong.`}
                 </p>
               </div>
             </div>
 
             <div className={groupedListClass}>
-              <IosRow label={t`Trang trại`}>{farmName}</IosRow>
+              <IosRow label={t`Tài khoản`}>{accountName}</IosRow>
               <IosRow label={t`Gói`}>{planName}</IosRow>
               {amount !== null && (
                 <IosRow label={t`Số tiền`}>
@@ -503,16 +467,6 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
               )}
             </div>
 
-            {rateLimitedNotice && wait > 0 && (
-              <p role="status" className="m-0 text-center text-[12.5px] text-ink-muted">
-                {t`Hệ thống vừa kiểm tra trạng thái. Bạn có thể bấm kiểm tra lại sau ${wait} giây.`}
-              </p>
-            )}
-            {manualError && (
-              <p role="alert" className="m-0 text-center text-[13px] font-semibold text-danger">
-                {manualError}
-              </p>
-            )}
             {cancel.error && (
               <p role="alert" className="m-0 text-center text-[13px] font-semibold text-danger">
                 {cancel.error.message}
@@ -541,40 +495,21 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
                   </Button>
                 </>
               ) : (
-                <>
-                  <Button
-                    variant="secondary"
-                    size="compact"
-                    onClick={() => navigate(resumeHref, { replace: true })}
-                  >
-                    <QrCode className="h-4 w-4" aria-hidden />
-                    {t`Mở lại mã QR`}
-                  </Button>
-                  <Button
-                    variant="brand"
-                    size="compact"
-                    disabled={isReconciling || wait > 0}
-                    onClick={() => {
-                      setRateLimitedNotice(false);
-                      setManualError(null);
-                      runReconcile({ silent: false });
-                    }}
-                  >
-                    <RefreshCw className={`h-4 w-4 ${isReconciling ? 'animate-spin' : ''}`} aria-hidden />
-                    {isReconciling
-                      ? t`Đang kiểm tra…`
-                      : wait > 0
-                        ? t`Kiểm tra lại sau ${wait} giây`
-                        : t`Kiểm tra lại`}
-                  </Button>
-                </>
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  onClick={() => navigate(resumeHref, { replace: true })}
+                >
+                  <QrCode className="h-4 w-4" aria-hidden />
+                  {t`Mở lại mã QR`}
+                </Button>
               )}
               <Button
                 variant="secondary"
                 size="compact"
                 onClick={() => navigate(billingHref, { replace: true })}
               >
-                {t`Về trang Gói dịch vụ`}
+                {t`Về Tài khoản`}
               </Button>
             </div>
           </div>

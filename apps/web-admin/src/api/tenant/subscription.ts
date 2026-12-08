@@ -1,20 +1,15 @@
 import type { components } from '@/api/generated/core';
-import type { components as Lifecycles } from '@/api/generated/subscription-lifecycle';
 import type { components as Orders } from '@/api/generated/subscription-orders';
 import { apiRequest, type PageResponse } from '@/api/http';
 
 // Contracts: docs/api/openapi-core-v1.yaml (subscription read + public plan catalog),
-// openapi-subscription-orders-v1.yaml and openapi-subscription-lifecycle-v1.yaml. Every route names its farm in
-// the path, so an owner can read and pay for any of their farms without switching the portal to it.
-export type ActiveSubscription = components['schemas']['ActiveSubscription'];
+// and openapi-subscription-orders-v1.yaml. Orders name one of the owner's farms in
+// the path; the plan they pay for covers the whole account.
 export type ServicePlan = components['schemas']['ServicePlan'];
 export type SubscriptionOrder = Orders['schemas']['Order'];
 export type Checkout = Orders['schemas']['Checkout'];
 export type OrderOperation = SubscriptionOrder['operation'];
-export type Lifecycle = Lifecycles['schemas']['Lifecycle'];
 
-export const getActiveSubscription = (farmId: string) =>
-  apiRequest<ActiveSubscription>(`/farms/${farmId}/subscription/active`, { farmId });
 
 export const listServicePlans = () =>
   apiRequest<ServicePlan[]>('/service-plans', { anonymous: true });
@@ -32,7 +27,13 @@ export const getSubscriptionOrder = (farmId: string, orderId: string) =>
 
 export const prepareSubscriptionOrder = (
   farmId: string,
-  body: { planId: string; expectedPlanVersion: number; operation: OrderOperation },
+  body: {
+    planId: string;
+    expectedPlanVersion: number;
+    operation: OrderOperation;
+    /** Owner-account purchase (Free to a paid plan): the herd size the plan is bought for. */
+    herdSize?: number;
+  },
   idempotencyKey: string,
 ) =>
   apiRequest<SubscriptionOrder>(`/farms/${farmId}/subscription/orders`, {
@@ -66,18 +67,4 @@ export const cancelOrder = (farmId: string, orderId: string) =>
     farmId,
   });
 
-export const getLifecycle = (farmId: string) =>
-  apiRequest<Lifecycle>(`/farms/${farmId}/subscription/lifecycle`, { farmId });
 
-/** Stops renewal at the end of the paid term; nothing is refunded. */
-export const scheduleCancellation = (
-  farmId: string,
-  active: ActiveSubscription,
-  idempotencyKey: string,
-) =>
-  apiRequest<Lifecycles['schemas']['Cancellation']>(`/farms/${farmId}/subscription/cancellation`, {
-    method: 'POST',
-    farmId,
-    body: { subscriptionId: active.id, expectedExpiresAt: active.expiresAt },
-    idempotencyKey,
-  });

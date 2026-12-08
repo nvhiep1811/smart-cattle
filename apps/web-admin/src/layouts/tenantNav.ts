@@ -5,7 +5,6 @@ import {
   CalendarRange,
   ClipboardCheck,
   ClipboardList,
-  CreditCard,
   Layers,
   Package,
   LayoutDashboard,
@@ -45,7 +44,6 @@ export const tenantNav: TenantNavGroup[] = [
       { to: '/app/reports', label: msg`Báo cáo & tăng trọng`, icon: BarChart3 },
       { to: '/app/assistant', label: msg`Trợ lý AI`, icon: Sparkles },
       { to: '/app/staff', label: msg`Nhân viên`, icon: Smartphone },
-      { to: '/app/billing', label: msg`Gói cước & hạn mức`, icon: CreditCard },
     ],
   },
   {

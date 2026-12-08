@@ -1,12 +1,11 @@
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { useEffect, useRef, useState } from 'react';
-import { Fingerprint, KeyRound, LogOut } from 'lucide-react';
+import { CreditCard, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useAccountOverview } from '@/hooks/queries/tenant/useAccount';
 import { useAuth } from '@/hooks/useAuth';
 import { useFarmSession } from '@/hooks/useFarmSession';
-import { ChangePasswordDialog } from './ChangePasswordDialog';
-import { PasskeyDialog } from './PasskeyDialog';
 
 const ROLE_LABEL = { FARM_OWNER: msg`Chủ trại`, FIELD_WORKER: msg`Nhân viên` } as const;
 
@@ -22,12 +21,11 @@ const initialsOf = (name: string) =>
 /** The signed-in person at the right end of the top bar: their initials, opening who they are and Đăng xuất. */
 export const UserMenu = () => {
   const { user, logout } = useAuth();
-  const { role } = useFarmSession();
+  const { role, currentFarmId } = useFarmSession();
+  const account = useAccountOverview(role === 'FARM_OWNER' ? currentFarmId : null).data;
   const navigate = useNavigate();
   const { t } = useLingui();
   const [open, setOpen] = useState(false);
-  const [passkeys, setPasskeys] = useState(false);
-  const [changingPassword, setChangingPassword] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -48,6 +46,18 @@ export const UserMenu = () => {
   const initials = initialsOf(user.fullName);
   const roleText = role ? t(ROLE_LABEL[role]) : '';
   const name = user.fullName;
+  const planName = account?.plan.name ?? '';
+  const days = account?.plan.daysLeft ?? 0;
+  const state = account?.plan.state;
+  const planLine = !account
+    ? ''
+    : state === 'OVER_LIMIT'
+      ? t`${planName} · vượt hạn mức`
+      : state === 'GRACE'
+        ? t`${planName} · đang ân hạn`
+        : account.isFree
+          ? t`${planName} · không hạn`
+          : t`${planName} · còn ${days} ngày`;
 
   return (
     <div ref={root} className="relative">
@@ -82,30 +92,25 @@ export const UserMenu = () => {
               </span>
             </span>
           </div>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              setPasskeys(true);
-            }}
-            className="flex cursor-pointer items-center gap-2.5 border-0 border-t border-line bg-transparent px-4 py-3 text-left text-[14px] font-semibold text-ink hover:bg-surface-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-          >
-            <Fingerprint className="h-4 w-4" aria-hidden />
-            {t`Passkey`}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              setChangingPassword(true);
-            }}
-            className="flex cursor-pointer items-center gap-2.5 border-0 border-t border-line bg-transparent px-4 py-3 text-left text-[14px] font-semibold text-ink hover:bg-surface-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-          >
-            <KeyRound className="h-4 w-4" aria-hidden />
-            {t`Đổi mật khẩu`}
-          </button>
+          {role === 'FARM_OWNER' && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                navigate('/app/account');
+              }}
+              className="flex cursor-pointer items-center gap-2.5 border-0 border-t border-line bg-transparent px-4 py-3 text-left text-[14px] font-semibold text-ink hover:bg-surface-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+            >
+              <CreditCard className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span>{t`Tài khoản`}</span>
+                {planLine && (
+                  <span className="truncate text-[12.5px] font-medium text-ink-muted">{planLine}</span>
+                )}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"
@@ -121,8 +126,6 @@ export const UserMenu = () => {
           </button>
         </div>
       )}
-      {passkeys && <PasskeyDialog onClose={() => setPasskeys(false)} />}
-      {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
     </div>
   );
 };

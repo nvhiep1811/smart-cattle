@@ -15,7 +15,7 @@ export const useMyFarms = (farmIds: string[]) =>
   useQueries({
     queries: farmIds.map((id) => ({
       queryKey: tenantFarmKeys.detail(id),
-      // A farm waiting for its first payment refuses the full read; its setup still names and places it.
+      // A farm whose full read is refused still shows its setup, which names and places it.
       queryFn: () =>
         getFarm(id).catch((e: unknown) => {
           if (e instanceof ApiError && e.status === 403) return getFarmSetup(id);
