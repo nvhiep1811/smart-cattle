@@ -134,3 +134,32 @@ export function signalWords(
   }
   return [...temp, ...(seen.length ? [seen.join(', ')] : []), ...rest].join(' · ');
 }
+
+/** Maps a failed POST /work-tasks/readings error to an accurate Vietnamese worker message. */
+export function readingsSubmitError(error: unknown): string {
+  const status =
+    typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'
+      ? error.status
+      : null;
+  const message =
+    typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+      ? error.message
+      : '';
+  if (status === 400) return 'Phiếu chưa hợp lệ. Kiểm tra lại số đo rồi gửi.';
+  if (status === 403) {
+    if (/diagnosis preview/i.test(message)) {
+      return 'Ảnh AI cận da đã hết hạn (quá 15 phút). Chạm vào ảnh cận da để quét lại rồi gửi.';
+    }
+    return 'Bạn không có quyền gửi phiếu này hoặc ảnh AI đã hết hạn. Kiểm tra lại rồi gửi.';
+  }
+  if (status === 404) {
+    return 'Ảnh chụp không còn trên máy chủ (đã quá hạn). Chạm vào ảnh để gửi lại.';
+  }
+  if (status === 409) {
+    return 'Phiếu này đã được gửi trước đó hoặc chuồng cách ly đã thay đổi. Kiểm tra lại.';
+  }
+  if (status != null && status >= 500) {
+    return 'Máy chủ đang bận. Thử gửi lại sau vài giây.';
+  }
+  return 'Chưa gửi được. Kiểm tra mạng rồi thử lại.';
+}

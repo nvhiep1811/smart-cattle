@@ -26,7 +26,7 @@ async function upload(farmId: string, recordId: string, photo: Photo): Promise<s
   );
   if (!meta.uploadPath || !meta.statusPath) throw new Error('Upload path missing');
   await putContent(farmId, meta.uploadPath, bytes, 'image/jpeg');
-  for (let attempt = 0, delay = 800; attempt < 16; attempt++, delay = Math.min(delay * 1.6, 5000)) {
+  for (let attempt = 0, delay = 250; attempt < 65; attempt++, delay = Math.min(Math.round(delay * 1.4), 1000)) {
     const status = await getAttachment(farmId, meta.statusPath);
     if (status.state === 'READY' || status.state === 'BOUND') return meta.id;
     if (status.state === 'REJECTED' || status.state === 'DELETED')
@@ -36,9 +36,11 @@ async function upload(farmId: string, recordId: string, photo: Photo): Promise<s
   throw new Error('Photo scan timed out');
 }
 
+const MAX_CONCURRENT_UPLOADS = 3;
+
 /**
- * Uploads the report's photos and binds them, five at a time. Returns how many went up. Each photo waits for the
- * server's virus scan, so `onProgress` reports how many are through.
+ * Uploads the report's photos concurrently (up to 3 at a time) and binds them, five at a time. Returns how many went up.
+ * Each photo waits for the server's virus scan, so `onProgress` reports how many are through.
  */
 export async function sendReportPhotos(
   farmId: string,
@@ -46,12 +48,21 @@ export async function sendReportPhotos(
   photos: Photo[],
   onProgress?: (done: number) => void,
 ): Promise<number> {
-  const ids: string[] = [];
-  for (const p of photos) {
-    onProgress?.(ids.length);
-    ids.push(await upload(farmId, recordId, p));
-  }
-  onProgress?.(ids.length);
+  const ids: string[] = new Array(photos.length);
+  let next = 0;
+  let completed = 0;
+  onProgress?.(0);
+  const worker = async () => {
+    while (next < photos.length) {
+      const idx = next++;
+      ids[idx] = await upload(farmId, recordId, photos[idx]);
+      completed += 1;
+      onProgress?.(completed);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(MAX_CONCURRENT_UPLOADS, photos.length) }, () => worker()),
+  );
   for (let i = 0; i < ids.length; i += 5)
     await bindReportPhotos(farmId, recordId, ids.slice(i, i + 5));
   return ids.length;

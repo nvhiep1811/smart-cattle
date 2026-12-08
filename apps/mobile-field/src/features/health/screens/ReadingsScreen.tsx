@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { CircleAlert, Send, ShieldAlert, Tag, Truck } from 'lucide-react-native';
+import { CircleAlert, RotateCcw, Send, ShieldAlert, Tag, Truck } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   Text,
   View,
@@ -44,9 +45,15 @@ import {
 import { UrgentSheet } from '../components/UrgentSheet';
 import { settle, type Condition } from '../utils/condition';
 import { dropDraft, loadDraft, saveDraft } from '../utils/readingsDraft';
-import { readingsBody, signalWords, triageBody } from '../utils/readings';
+import { readingsBody, readingsSubmitError, signalWords, triageBody } from '../utils/readings';
 import { placeOf, separationPlaces } from '../utils/separation';
-import { emptySet, skinMissing, skinReady, type SkinSetDraft } from '../utils/skinSet';
+import {
+  emptySet,
+  isPreviewExpired,
+  skinMissing,
+  skinReady,
+  type SkinSetDraft,
+} from '../utils/skinSet';
 import { useProfile } from '@/hooks/useAuth';
 
 type Props = {
@@ -200,6 +207,7 @@ function Form({
   const [proof, setProof] = useState<Photo | null>(kept?.proof ?? null);
   const [choosingPlace, setChoosingPlace] = useState(false);
   const [holding, setHolding] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // One key per body: a retry of the same readings is answered once, changed readings are new.
   const sent = useRef<{ json: string; key: string } | null>(null);
@@ -271,6 +279,7 @@ function Form({
   };
 
   // What keeps the full check from going: a number a cow cannot have, else the parts still missing.
+  const skinFailed = [...skin.sides, ...skin.closeUps].some((s) => s.state === 'error');
   const invalid =
     'error' in draft
       ? draft.error === 'temp'
@@ -279,17 +288,88 @@ function Form({
       : 'missing' in draft
         ? `Còn thiếu: ${draft.missing
             .map((m) =>
-              m === 'skin' ? skinMissing(skin).join(' · ') || 'Ảnh da đang tải' : MISSING[m],
+              m === 'skin'
+                ? skinMissing(skin).join(' · ') ||
+                  (skinFailed ? 'Có ảnh chưa gửi/hết hạn · chạm ảnh để gửi lại' : 'Ảnh da đang tải')
+                : MISSING[m],
             )
             .join(' · ')}`
         : null;
 
   // Urgent readings go with the worker's choice: sent at once (the cow is separated now) or held with a reason.
-  const submit = (choice: 'SEND' | 'HOLD' | null = null, reason: string | null = null) => {
-    if (!('body' in draft)) return;
+  const submit = async (choice: 'SEND' | 'HOLD' | null = null, reason: string | null = null) => {
+    if (!('body' in draft) || refreshing || send.isPending) return;
     setError(null);
+    let closeUpsBody = draft.body.closeUps;
+    // Temporary AI previews live 15 minutes on the server: if any elapsed while the form stayed open, refresh
+    // automatically from the saved local photo before submitting instead of hitting HTTP 403.
+    const expired = skin.closeUps.filter((c) => !c.out && isPreviewExpired(c));
+    if (expired.length > 0) {
+      setRefreshing(true);
+      try {
+        let nextSkin = skin;
+        for (const c of expired) {
+          const fresh = await look.mutateAsync(c.photo);
+          const nextLabel = fresh.result.predictedLabel;
+          const keepPin = nextLabel === 'LSD' && c.side && c.pin;
+          nextSkin = {
+            ...nextSkin,
+            closeUps: nextSkin.closeUps.map((x) =>
+              x.key === c.key
+                ? {
+                    ...x,
+                    state: 'done' as const,
+                    id: fresh.id,
+                    expiresAt: fresh.expiresAt,
+                    label: nextLabel,
+                    confidence: fresh.result.confidence,
+                    out: null,
+                    side: keepPin ? x.side : null,
+                    pin: keepPin ? x.pin : null,
+                  }
+                : x,
+            ),
+          };
+          if (nextLabel === 'LSD' && !keepPin) {
+            setSkin(nextSkin);
+            setError('Ảnh cận da vừa quét lại nghi LSD. Chạm vào ảnh để chọn vị trí rồi gửi.');
+            return;
+          }
+        }
+        setSkin(nextSkin);
+        closeUpsBody = nextSkin.closeUps.flatMap((c) =>
+          c.id && !c.out
+            ? [
+                c.side && c.pin
+                  ? { previewId: c.id, side: c.side, pinX: c.pin.x, pinY: c.pin.y }
+                  : { previewId: c.id },
+              ]
+            : [],
+        );
+      } catch (e) {
+        setSkin((d) => ({
+          ...d,
+          closeUps: d.closeUps.map((c) =>
+            expired.some((ex) => ex.key === c.key)
+              ? { ...c, state: 'error', id: null, expiresAt: null }
+              : c,
+          ),
+        }));
+        setError(readingsSubmitError(e));
+        return;
+      } finally {
+        setRefreshing(false);
+      }
+    }
+
     const sending = choice === 'SEND';
-    const body = { ...draft.body, choice, reason, separation: sending ? place.separation : null };
+    const body = {
+      ...draft.body,
+      closeUps: closeUpsBody,
+      choice,
+      reason,
+      separation: sending ? place.separation : null,
+    };
     const json = JSON.stringify(body);
     const key = sent.current?.json === json ? sent.current.key : scanKey();
     sent.current = { json, key };
@@ -305,11 +385,19 @@ function Form({
         onError: (e) => {
           setHolding(0);
           if (e instanceof ApiError && e.status === 400 && urgent === false) void triage.refetch();
-          setError(
-            e instanceof ApiError && e.status === 400
-              ? 'Phiếu chưa hợp lệ. Kiểm tra lại số đo rồi gửi.'
-              : 'Chưa gửi được. Kiểm tra mạng rồi thử lại.',
-          );
+          if (
+            e instanceof ApiError &&
+            e.status === 403 &&
+            /diagnosis preview/i.test(e.message)
+          ) {
+            setSkin((d) => ({
+              ...d,
+              closeUps: d.closeUps.map((c) =>
+                c.out ? c : { ...c, state: 'error', id: null, expiresAt: null },
+              ),
+            }));
+          }
+          setError(readingsSubmitError(e));
         },
       },
     );
@@ -320,13 +408,56 @@ function Form({
   const port: SkinSetPort = {
     side: (side, photo, key) => uploadSidePhoto(farmId, cattleId, side, photo, key),
     dropSide: (shot) =>
-      shot.id ? dropSidePhoto(farmId, shot.id).then(() => undefined) : Promise.resolve(),
+      shot.id
+        ? dropSidePhoto(farmId, shot.id)
+            .then(() => undefined)
+            .catch((e) => {
+              if (e instanceof ApiError && e.status === 404) return undefined;
+              throw e;
+            })
+        : Promise.resolve(),
     closeUp: async (photo) => {
       const p = await look.mutateAsync(photo);
-      return { id: p.id, label: p.result.predictedLabel, confidence: p.result.confidence };
+      return {
+        id: p.id,
+        label: p.result.predictedLabel,
+        confidence: p.result.confidence,
+        expiresAt: p.expiresAt,
+      };
     },
     place: async () => undefined,
     dropCloseUp: async () => undefined,
+  };
+
+  const hasDraftContent =
+    Boolean(tempText || kgText || condition.well || picked.length || extra.length || note.trim()) ||
+    skin.sides.length > 0 ||
+    skin.closeUps.length > 0 ||
+    proof != null;
+
+  const resetForm = () => {
+    const apply = () => {
+      for (const s of skin.sides) {
+        if (s.id) void dropSidePhoto(farmId, s.id).catch(() => undefined);
+      }
+      dropDraft(cattleId, taskId);
+      setTempText(before?.temperature != null ? one(before.temperature) : '');
+      setKgText(before?.weightKg != null ? one(before.weightKg) : '');
+      setCondition({
+        well: before?.healthy === true,
+        signs: before?.signs ?? [],
+        extra: before?.otherSigns ?? [],
+      });
+      setNote(before?.note ?? '');
+      setSkin(emptySet());
+      setPlaceKey(null);
+      setProof(null);
+      setError(null);
+    };
+    Alert.alert('Làm mới phiếu này?', 'Xoá toàn bộ ảnh và số đo đang nhập để chụp mới.', [
+      { text: 'Giữ lại', style: 'cancel' },
+      { text: 'Xoá & chụp mới', style: 'destructive', onPress: apply },
+    ]);
   };
 
   return (
@@ -336,6 +467,33 @@ function Form({
         title={recheck ? 'Kiểm tra lại' : sale ? 'Cân & giao bò' : 'Cập nhật thông số'}
         subtitle={barn ? `${code} · ${barn}` : code}
         back
+        actions={
+          hasDraftContent ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Làm mới phiếu"
+              onPress={resetForm}
+              hitSlop={8}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: u(4),
+                paddingHorizontal: u(10),
+                height: u(34),
+                borderRadius: u(17),
+                backgroundColor: colors.fill,
+              }}
+            >
+              <RotateCcw size={u(14)} strokeWidth={2.2} color={colors.inkMuted} />
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{ fontSize: u(13), fontWeight: '600', color: colors.inkMuted }}
+              >
+                Làm mới
+              </Text>
+            </Pressable>
+          ) : undefined
+        }
       />
       <KeyboardAwareScrollView
         contentContainerStyle={{ padding: u(16), paddingTop: u(4), gap: u(22) }}
@@ -390,6 +548,7 @@ function Form({
           port={port}
           pictureOf={(shot) => shot.photo}
           uriOf={(shot) => shot.photo.uri}
+          allowRetakePinnedSide
         />
 
         <ConditionGroup
@@ -426,17 +585,17 @@ function Form({
           label="Gửi"
           icon={ShieldAlert}
           tone="danger"
-          onPress={() => submit('SEND')}
+          onPress={() => void submit('SEND')}
           disabled={
             !('body' in draft) || waiting || triage.pending || !proof || !barns.data || !cow
           }
-          loading={send.isPending}
+          loading={send.isPending || refreshing}
           note={error ?? invalid}
           leading={
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Không gửi"
-              disabled={send.isPending}
+              disabled={send.isPending || refreshing}
               onPress={() => setHolding((n) => n + 1)}
               cssInterop={false}
               style={({ pressed }) => ({
@@ -470,9 +629,9 @@ function Form({
                 : 'Gửi chủ trại duyệt'
           }
           icon={sale && !flagged ? Truck : Send}
-          onPress={() => submit()}
+          onPress={() => void submit()}
           disabled={!('body' in draft) || waiting || triage.pending}
-          loading={send.isPending}
+          loading={send.isPending || refreshing}
           note={error ?? invalid}
         />
       )}
@@ -490,8 +649,8 @@ function Form({
         open={holding > 0}
         words={words}
         start="hold"
-        busy={send.isPending}
-        onHold={(reason) => submit('HOLD', reason)}
+        busy={send.isPending || refreshing}
+        onHold={(reason) => void submit('HOLD', reason)}
         onClose={() => setHolding(0)}
       />
     </KeyboardAwareView>

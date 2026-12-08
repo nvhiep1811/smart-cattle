@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   looksSick,
   readingsBody,
+  readingsSubmitError,
   signalWords,
   triageBody,
   weightChange,
@@ -180,5 +181,19 @@ describe('Cập nhật thông số: what the server saw, in words', () => {
       ),
       'Sốt 39,6 °C · Chảy nước mắt · AI hơi nghi 62%',
     );
+  });
+});
+
+describe('readingsSubmitError: accurate Vietnamese messages instead of blanket network errors', () => {
+  it('distinguishes expired AI preview 403, missing 404, conflict 409, validation 400, 5xx, and network errors', () => {
+    assert.match(
+      readingsSubmitError({ status: 403, message: 'Diagnosis preview is not accessible' }),
+      /hết hạn.*15 phút/i,
+    );
+    assert.match(readingsSubmitError({ status: 400, message: 'Invalid' }), /chưa hợp lệ/i);
+    assert.match(readingsSubmitError({ status: 404, message: 'Not found' }), /quá hạn/i);
+    assert.match(readingsSubmitError({ status: 409, message: 'Conflict' }), /trước đó|cách ly/i);
+    assert.match(readingsSubmitError({ status: 503, message: 'Unavailable' }), /bận/i);
+    assert.match(readingsSubmitError({ status: 0, message: 'fetch failed' }), /Kiểm tra mạng/i);
   });
 });

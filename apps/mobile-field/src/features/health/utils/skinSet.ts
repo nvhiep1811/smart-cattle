@@ -32,11 +32,63 @@ export type CloseShot = {
   photo: Photo;
   state: ShotState;
   id: string | null;
+  /** Server expiry timestamp (ISO-8601) for temporary diagnosis previews (15m TTL). */
+  expiresAt?: string | null;
   label?: 'LSD' | 'HEALTHY' | null;
   confidence?: number | null;
   /** The AI could not read it (not cow skin, no AI left): it must be taken again. */
   out?: string | null;
 };
+
+/** Safety buffer before server preview TTL elapses so submit never races expiry. */
+export const PREVIEW_EXPIRY_BUFFER_MS = 30_000;
+/** Legacy drafts saved before expiresAt existed: conservatively treat as expired after 14 minutes. */
+export const LEGACY_PREVIEW_TTL_MS = 14 * 60 * 1000;
+
+/** True when a close-up holds a temporary preview id whose server TTL has elapsed (or is about to). */
+export function isPreviewExpired(
+  shot: Pick<CloseShot, 'id' | 'expiresAt'>,
+  nowMs = Date.now(),
+  bufferMs = PREVIEW_EXPIRY_BUFFER_MS,
+): boolean {
+  if (!shot.id || !shot.expiresAt) return false;
+  const expiresMs = Date.parse(shot.expiresAt);
+  return Number.isFinite(expiresMs) && expiresMs <= nowMs + bufferMs;
+}
+
+/**
+ * Sanitizes a persisted skin-set draft when reopened:
+ * 1) Never restores orphaned 'wait' states (no upload is active after unmount/restart → avoids infinite spinners).
+ * 2) Drops expired temporary AI previews (and legacy previews without expiresAt older than 14m)
+ *    so stale close-ups never block the two close-up slots or lock retaking side photos.
+ */
+export function sanitizeRestoredSkinSet(
+  d: SkinSetDraft,
+  savedAt: number,
+  nowMs = Date.now(),
+): SkinSetDraft {
+  const legacyExpired = Number.isFinite(savedAt) && nowMs - savedAt >= LEGACY_PREVIEW_TTL_MS;
+  return {
+    sides: d.sides.map((s) => (s.state === 'wait' ? { ...s, state: 'error' as const } : s)),
+    closeUps: d.closeUps.flatMap((c) => {
+      if (c.state === 'wait') return [{ ...c, state: 'error' as const }];
+      if (c.state === 'done' && c.id && !c.out) {
+        const expired = c.expiresAt ? isPreviewExpired(c, nowMs) : legacyExpired;
+        if (expired) return [];
+      }
+      return [c];
+    }),
+  };
+}
+
+/** Clears pins placed on a side whose photo was just retaken so the close-up is re-pinned on the new photo. */
+export function unpinSide(d: SkinSetDraft, side: Side): SkinSetDraft {
+  if (!d.closeUps.some((c) => c.side === side)) return d;
+  return {
+    ...d,
+    closeUps: d.closeUps.map((c) => (c.side === side ? { ...c, side: null, pin: null } : c)),
+  };
+}
 
 export type SkinSetDraft = { sides: SideShot[]; closeUps: CloseShot[] };
 

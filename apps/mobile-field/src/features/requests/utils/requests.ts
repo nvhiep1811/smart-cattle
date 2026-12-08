@@ -3,6 +3,28 @@
 
 import type { FieldRequest, NewFieldRequest, RequestStatus } from '../../../api/requests.api';
 
+interface TargetBarn {
+  id: string;
+  occupancy: number;
+  layout?: { purpose?: string | null } | null;
+  lotId?: string | null;
+  intakePending?: boolean;
+}
+
+/**
+ * Where a worker may ask to move a cow (1 chuồng = 1 lô, #22): a barn of the lot the cow's barn holds, or an empty barn
+ * no lot holds and no intake waits for. Never the isolation barn (isolating is its own request). Before the server
+ * sends lotId every ordinary barn is offered, as before; the server decides either way.
+ */
+export function moveTargets<B extends TargetBarn>(barns: B[], fromBarnId?: string): B[] {
+  const ordinary = barns.filter((b) => b.id !== fromBarnId && b.layout?.purpose !== 'ISOLATION');
+  if (!barns.some((b) => b.lotId !== undefined)) return ordinary;
+  const lot = barns.find((b) => b.id === fromBarnId)?.lotId ?? null;
+  return ordinary.filter((b) =>
+    b.lotId ? b.lotId === lot : b.occupancy === 0 && !b.intakePending,
+  );
+}
+
 export function checkRequest(
   r: Partial<NewFieldRequest> & { type: NewFieldRequest['type'] },
 ): string | null {
