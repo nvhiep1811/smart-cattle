@@ -10,16 +10,31 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
-@SpringBootTest(properties = {"spring.flyway.default-schema=growth_correction_verify",
-        "spring.jpa.properties.hibernate.default_schema=growth_correction_verify", "spring.datasource.hikari.schema=growth_correction_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class GrowthCorrectionConcurrencyIntegrationTest extends GrowthCorrectionTestFixture {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     private int raw(Actor a, UUID cow, UUID id, String key, Map<String,Object> body) throws Exception {
         return mvc.perform(as(patch(route(cow,id)),a).header("Idempotency-Key",key).contentType("application/json")
                 .content(json.writeValueAsString(body))).andReturn().getResponse().getStatus();
@@ -95,15 +110,16 @@ class GrowthCorrectionConcurrencyIntegrationTest extends GrowthCorrectionTestFix
         }
     }
     @Test void auditOrFeedFailureRollsBackAndSameKeyCanRetry() throws Exception {
+        String schema = currentFixtureSchema();
         for(String table:List.of("cattle_audit_logs","sync_change_logs")) {
             Actor a=owner(); UUID cow=cattle(a),id=growth(a,cow,"2026-01-11T09:00:00",220);
             int events=count("sync_change_logs",a.farm());
             String constraint="gc_failure_"+UUID.randomUUID().toString().replace("-","");
             // Test-only, fixture-scoped failure at a real DB sink; never alter application databases.
-            jdbc.execute("alter table growth_correction_verify."+table+" add constraint "+constraint+
+            jdbc.execute("alter table "+schema+"."+table+" add constraint "+constraint+
                     " check (farm_id <> '"+a.farm()+"'::uuid) not valid");
             try { correct(a,cow,id,"retry",correction("2026-01-11T09:00:00",230,0),409); }
-            finally { jdbc.execute("alter table growth_correction_verify."+table+" drop constraint "+constraint); }
+            finally { jdbc.execute("alter table "+schema+"."+table+" drop constraint "+constraint); }
             assertThat(jdbc.queryForObject("select version from growth_records where id=?",Long.class,id)).isZero();
             assertThat(jdbc.queryForObject("select weight_kg from growth_records where id=?",String.class,id)).isEqualTo("220.000");
             assertThat(count("growth_record_corrections",a.farm())).isZero();

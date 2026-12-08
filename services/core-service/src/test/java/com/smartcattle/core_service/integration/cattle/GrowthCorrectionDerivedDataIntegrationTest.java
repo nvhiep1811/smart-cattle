@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import static com.smartcattle.core_service.testsupport.catalog.LotFixtures.existingLot;
@@ -26,14 +27,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class GrowthCorrectionDerivedDataIntegrationTest extends GrowthCorrectionTestFixture {
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
-
-    @Override void cleanupOwnedFixtures() {
-        // The test schema owns the immutable Free allocation records.
-    }
 
     private JsonNode list(Actor a,UUID cow) throws Exception {
         return call(as(get("/cattle/"+cow+"/growth-records"),a),null,200).path("items");

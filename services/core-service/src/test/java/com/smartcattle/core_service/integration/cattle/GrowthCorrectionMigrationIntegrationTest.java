@@ -10,7 +10,13 @@ import java.util.Map;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -18,14 +24,23 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-@SpringBootTest(properties = {"spring.flyway.default-schema=growth_correction_verify",
-        "spring.jpa.properties.hibernate.default_schema=growth_correction_verify", "spring.datasource.hikari.schema=growth_correction_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class GrowthCorrectionMigrationIntegrationTest extends GrowthCorrectionTestFixture {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired DataSource dataSource;
 
     @Test void upgradesLegacyGrowthWithoutChangingIdentityAndEnforcesScopedJournal() throws Exception {
         Actor a=owner(); UUID cow=cattle(a),id=growth(a,cow,"2026-01-11T09:00:00",220);
+        String source = currentFixtureSchema();
         String schema="growth_correction_upgrade_"+UUID.randomUUID().toString().replace("-","");
         try {
             try(var connection=dataSource.getConnection()) {
@@ -50,18 +65,18 @@ class GrowthCorrectionMigrationIntegrationTest extends GrowthCorrectionTestFixtu
                         }
                     }
                     try(var statement=connection.createStatement()) {
-                        statement.executeUpdate("insert into "+schema+"."+table+"("+columns+") select "+columns+" from growth_correction_verify."+table+" where "+predicate);
+                        statement.executeUpdate("insert into "+schema+"."+table+"("+columns+") select "+columns+" from "+source+"."+table+" where "+predicate);
                     }
                 }
                 try(var statement=connection.createStatement()) {
                     statement.executeUpdate("insert into "+schema+".growth_records(id,farm_id,cattle_id,measured_at,weight_kg,note,created_at,created_by) "
                             +"select id,farm_id,cattle_id,measured_at,weight_kg,note,'2020-01-01T00:00:00Z'::timestamptz,created_by "
-                            +"from growth_correction_verify.growth_records where id='"+id+"'");
+                            +"from "+source+".growth_records where id='"+id+"'");
                     // V88 has no retention marker added by V95. Copy its exact
                     // historical projection rather than every current column.
                     String receiptColumns="farm_id,user_id,method,route,command_key,request_hash,response,created_at";
                     statement.executeUpdate("insert into "+schema+".cattle_command_receipts("+receiptColumns+") select "+receiptColumns
-                            +" from growth_correction_verify.cattle_command_receipts where farm_id='"+a.farm()+"'");
+                            +" from "+source+".cattle_command_receipts where farm_id='"+a.farm()+"'");
                 }
                 connection.commit();
             }
