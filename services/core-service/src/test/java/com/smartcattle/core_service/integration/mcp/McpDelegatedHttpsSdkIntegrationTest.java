@@ -292,6 +292,17 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
     @ValueSource(strings = {"cattle_history", "growth_report", "fcr_summary", "work_availability"})
     void sdkReportingReadsPreserveRoleDiscoveryProjectionAndIndependentGrantRevocation(String name) throws Exception {
         Map<String, Object> arguments = reportingArguments(name);
+        if ("fcr_summary".equals(name)) {
+            int updated = jdbc.update("""
+                    UPDATE owner_plan_terms
+                    SET policy_snapshot=jsonb_set(policy_snapshot,'{capabilities}',
+                        CASE WHEN policy_snapshot->'capabilities' @> '["FCR_REPORT"]'::jsonb
+                        THEN policy_snapshot->'capabilities'
+                        ELSE (policy_snapshot->'capabilities') || '["FCR_REPORT"]'::jsonb END)
+                    WHERE owner_user_id=? AND price_vnd=0 AND converted_at IS NULL
+                    """, actor.user());
+            assertThat(updated).isEqualTo(1);
+        }
         UUID workerGrant = grant;
         String workerBearer = token(Instant.now().plusSeconds(240), CLIENT);
 

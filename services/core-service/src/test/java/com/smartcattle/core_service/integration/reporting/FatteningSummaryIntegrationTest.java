@@ -14,6 +14,7 @@ import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementD
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
+import com.smartcattle.core_service.testsupport.catalog.LotFixtures;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.AfterAll;
@@ -161,15 +162,22 @@ class FatteningSummaryIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     }
 
     private void plan(boolean paid) {
-        jdbc.update("""
-                INSERT INTO owner_plan_terms(id,owner_user_id,service_plan_id,herd_size,price_vnd,effective_at,expires_at,
-                  policy_snapshot,policy_revision)
-                SELECT ?,?,plan_id,CASE WHEN ? THEN 200 ELSE cows END,CASE WHEN ? THEN 3490000 ELSE 0 END,
-                  now()-INTERVAL '12 days',CASE WHEN ? THEN now()+INTERVAL '353 days' END,
-                  CASE WHEN ? THEN '{"schemaVersion":3,"capabilities":["FCR_REPORT","LOT_PROFIT"],
+        plan(actor, paid);
+    }
+
+    private void plan(Actor account, boolean paid) {
+        int updated = jdbc.update("""
+                UPDATE owner_plan_terms t
+                SET herd_size=CASE WHEN ? THEN 200 ELSE o.cows END,
+                    price_vnd=CASE WHEN ? THEN 3490000 ELSE 0 END,
+                    expires_at=CASE WHEN ? THEN now()+INTERVAL '353 days' END,
+                    policy_snapshot=CASE WHEN ? THEN '{"schemaVersion":3,"capabilities":["FCR_REPORT","LOT_PROFIT"],
                       "limits":{"activeCattle":200,"workerSeats":7,"aiAgentMonthly":0,"aiVisionMonthly":0,"farms":3}}'::jsonb
-                  ELSE policy END,revision FROM owner_free_offer
-                """, UUID.randomUUID(), actor.user(), paid, paid, paid, paid);
+                    ELSE o.policy END,
+                    policy_revision=o.revision
+                FROM owner_free_offer o WHERE t.owner_user_id=? AND t.price_vnd=0 AND t.converted_at IS NULL
+                """, paid, paid, paid, paid, account.user());
+        assertThat(updated).isEqualTo(1);
     }
 
     private void inMode(EnforcementMode mode, org.junit.jupiter.api.function.Executable work) throws Exception {
@@ -186,6 +194,7 @@ class FatteningSummaryIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     @Test
     void ownerReadsCompositeFatteningSummaryAcrossRestToolAndGroundingWhileWorkerRemainsForbidden() throws Exception {
         UUID batch = batch(actor);
+        plan(true);
         UUID c1 = cattle(actor, batch, 200);
         UUID c2 = cattle(actor, batch, 220);
 
@@ -254,6 +263,7 @@ class FatteningSummaryIntegrationTest extends AiMeteredAgentHttpTestDatabase {
 
         // Cross-farm batch returns 404
         Actor other = owner();
+        plan(other, true);
         mvc.perform(as(get("/production-batches/" + batch + "/fattening")
                         .queryParam("from", FROM).queryParam("to", TO), other))
                 .andExpect(status().isNotFound());
@@ -281,6 +291,7 @@ class FatteningSummaryIntegrationTest extends AiMeteredAgentHttpTestDatabase {
 
     @Test
     void midWindowBatchTransferAttributesHealthEventsByEventTimestamp() throws Exception {
+        plan(true);
         UUID batchA = batch(actor);
         UUID batchB = batch(actor);
         UUID cow = cattle(actor, batchA, 220);
@@ -338,10 +349,9 @@ class FatteningSummaryIntegrationTest extends AiMeteredAgentHttpTestDatabase {
                 .andExpect(status().is(expected)).andReturn().getResponse().getContentAsString()).path("data");
     }
 
-    private UUID batch(Actor caller) throws Exception {
-        return UUID.fromString(write(caller, "/production-batches", Map.of(
-                "name", "FatBatch-" + UUID.randomUUID().toString().substring(0, 6),
-                "startDate", "2026-01-01", "status", "ACTIVE"), 201).path("id").asString());
+    private UUID batch(Actor caller) {
+        return LotFixtures.existingLot(jdbc, caller.farm(),
+                "FatBatch-" + UUID.randomUUID().toString().substring(0, 6), "2026-01-01");
     }
 
     private UUID cattle(Actor caller, UUID batch, int initialWeight) throws Exception {
