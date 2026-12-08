@@ -50,20 +50,11 @@ paths:
       operationId: getFarmSubscriptionEntitlements
       summary: Read effective policy and aggregate capacity/monthly AI usage
       description: |
-        Requires enabled account and ACTIVE membership. ACTIVE farm permits OWNER/FIELD_WORKER;
-        PENDING_ACTIVATION permits only its Owner, SUSPENDED/CLOSED deny access.
-        accessState is FREE, PAID, PENDING_PAYMENT or READ_ONLY. The latter two return no effective
-        commercial policy or aiUsage; missing values never mean unlimited. READ_ONLY preserves authorized
-        history and support writes (including authorized attachments), not chat/AI/business writes.
-        X-Farm-Id is optional but must equal farmId when supplied. No worker identities or payment details are returned.
-        Policy and counts use the same read snapshot and server evaluation time. This read does not reserve capacity.
-        UNCONFIGURED has a null snapshot, never implicit unlimited. LEGACY_COMPAT preserves reviewed, finite purchased
-        coverage without invented numeric limits. Missing or ambiguous paid coverage returns 503, not default rights.
-        OFF/OBSERVE are advisory, not a claim that commercial blocking is active. Ordinary authorization always applies.
-        aiUsage uses the server's UTC calendar month and the same policy/count snapshot.
-        Missing buckets mean zero used/reserved; absent monthly policy means UNCONFIGURED,
-        not unlimited. Finite schema-1 purchased coverage is LEGACY_UNMETERED with null
-        monthly limit/remaining and purchasedCoverageEnd. No member identities or prompts.
+        Requires enabled account, ACTIVE membership and ACTIVE farm. The policy and limits come from the owner's
+        account term, including Free or grace coverage. Usage is shared across farms of that owner.
+        X-Farm-Id is optional and must equal farmId. The read does not reserve capacity or expose member identities.
+        AI usage runs by UTC calendar month. Missing buckets mean zero used and reserved.
+        OFF and OBSERVE retain their existing advisory behavior for commercial entitlement checks.
       parameters:
         - name: farmId
           in: path
@@ -139,47 +130,6 @@ paths:
         '503':
           $ref: './openapi-core-v1.yaml#/components/responses/ExternalUnavailable'
           description: SERVICE_UNAVAILABLE; ledger/Redis unavailable, no private metadata
-  /admin/service-plans/{id}/policy:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema: {type: string, format: uuid}
-    get:
-      operationId: getAdminServicePlanPolicy
-      summary: Read typed policy independently of marketing metadata
-      description: SUPER_ADMIN only. Default and subscribed plans can be inspected; absent policy is UNCONFIGURED.
-      responses:
-        '200': {$ref: '#/components/responses/PlanPolicy'}
-        '401': {description: UNAUTHORIZED}
-        '403': {description: SUPER_ADMIN required}
-        '404': {description: SERVICE_PLAN_NOT_FOUND}
-    put:
-      operationId: updateAdminServicePlanPolicy
-      summary: Configure a versioned capability/capacity policy
-      description: |
-        SUPER_ADMIN only. Locks the catalog row, validates expectedVersion, increments catalog version and policyRevision,
-        and records before/after audit atomically. Default and subscribed plan policies can be edited without changing
-        price, status or marketing metadata. Existing paid snapshots do not change. Default policy edits apply to
-        default rights immediately. Missing/duplicate/unknown JSON keys and duplicate/unknown capabilities are rejected.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [expectedVersion, policy]
-              properties:
-                expectedVersion: {type: integer, format: int64, minimum: 0}
-                policy: {$ref: '#/components/schemas/EntitlementPolicy'}
-      responses:
-        '200': {$ref: '#/components/responses/PlanPolicy'}
-        '400': {description: INVALID_INPUT; invalid version, policy or raw JSON}
-        '401': {description: UNAUTHORIZED}
-        '403': {description: SUPER_ADMIN required}
-        '404': {description: SERVICE_PLAN_NOT_FOUND}
-        '409': {description: CONFLICT; stale expectedVersion, with no policy/audit mutation}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -270,6 +220,27 @@ components:
             workerSeats: {type: [integer, 'null'], format: int64, minimum: 0, maximum: 9223372036854775807}
             aiAgentMonthly: {type: integer, format: int64, minimum: 0, maximum: 9223372036854775807}
             aiVisionMonthly: {type: integer, format: int64, minimum: 0, maximum: 9223372036854775807}
+    EntitlementPolicyV3:
+      type: object
+      additionalProperties: false
+      required: [schemaVersion, capabilities, limits]
+      properties:
+        schemaVersion: {type: integer, const: 3}
+        capabilities:
+          type: array
+          uniqueItems: true
+          maxItems: 4
+          items: {type: string, enum: [AI_AGENT, AI_VISION, FCR_REPORT, LOT_PROFIT]}
+        limits:
+          type: object
+          additionalProperties: false
+          required: [activeCattle, workerSeats, aiAgentMonthly, aiVisionMonthly]
+          properties:
+            activeCattle: {type: [integer, 'null'], format: int64, minimum: 0}
+            workerSeats: {type: [integer, 'null'], format: int64, minimum: 0}
+            aiAgentMonthly: {type: integer, format: int64, minimum: 0}
+            aiVisionMonthly: {type: integer, format: int64, minimum: 0}
+            farms: {type: [integer, 'null'], format: int64, minimum: 0, description: An absent value means unlimited.}
     PolicySnapshot:
       type: object
       required: [planId, policyRevision, policy]
@@ -277,6 +248,13 @@ components:
         planId: {type: string, format: uuid}
         policyRevision: {type: integer, format: int64, minimum: 1}
         policy: {$ref: '#/components/schemas/EntitlementPolicy'}
+    OwnerPolicySnapshot:
+      type: object
+      required: [planId, policyRevision, policy]
+      properties:
+        planId: {type: string, format: uuid}
+        policyRevision: {type: integer, format: int64, minimum: 1}
+        policy: {$ref: '#/components/schemas/EntitlementPolicyV3'}
     NullablePolicy:
       anyOf:
         - $ref: '#/components/schemas/EntitlementPolicy'
@@ -284,6 +262,7 @@ components:
     NullableSnapshot:
       anyOf:
         - $ref: '#/components/schemas/PolicySnapshot'
+        - $ref: '#/components/schemas/OwnerPolicySnapshot'
         - type: 'null'
     PolicyState:
       type: string
@@ -301,7 +280,7 @@ components:
       type: object
       required: [usage, mode, accessState]
       properties:
-        accessState: {type: string, enum: [FREE, PAID, PENDING_PAYMENT, READ_ONLY]}
+        accessState: {type: string, enum: [FREE, PAID]}
         aiUsage:
           oneOf:
             - {$ref: '#/components/schemas/AiUsageView'}

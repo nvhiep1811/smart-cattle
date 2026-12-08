@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Textarea } from '@/components/ui/Input';
 import { ticketErrorText } from '../errors';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 const ratingLabel = (n: number) =>
   ['', t`Rất tệ`, t`Chưa tốt`, t`Tạm được`, t`Tốt`, t`Tuyệt vời`][n];
@@ -18,8 +19,9 @@ interface RateTicketDialogProps {
 /** Confirm "Đã ổn": optional 1–5 stars and comment, then the ticket closes. The rating cannot be changed later. */
 export const RateTicketDialog: React.FC<RateTicketDialogProps> = ({ onConfirm, onClose }) => {
   const { t } = useLingui();
-  const [rating, setRating] = useState(0);
-  const [comment, setComment] = useState('');
+  const draft = useDialogDraft('rate-ticket');
+  const [rating, setRating] = draft.useField('rating', 0);
+  const [comment, setComment] = draft.useField('comment', '');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -31,6 +33,7 @@ export const RateTicketDialog: React.FC<RateTicketDialogProps> = ({ onConfirm, o
         withRating && rating ? rating : undefined,
         withRating && rating && comment.trim() ? comment.trim() : undefined,
       );
+      draft.clear();
       onClose();
     } catch (err) {
       setError(err);

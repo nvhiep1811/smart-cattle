@@ -34,6 +34,26 @@ public class CattleRepository {
         return jdbc.query(SELECT + " WHERE c.farm_id=? AND c.id=? AND c.deleted_at IS NULL", mapper, farm,id)
                 .stream().findFirst().orElseThrow(CattleNotFoundException::new);
     }
+    /** Farm-scoped barn state for movement validation under the farm write lock. */
+    public record MovementDestination(boolean active, boolean isolation, int capacity, long occupancy, UUID lotId,
+            boolean intakePending) { }
+
+    public Optional<MovementDestination> movementDestination(UUID farm, UUID barn) {
+        return jdbc.query("""
+                SELECT b.status='ACTIVE' AS active, b.purpose='ISOLATION' AS isolation, b.capacity, p.id AS lot_id,
+                  EXISTS(SELECT 1 FROM pending_intake_barns i WHERE i.farm_id=b.farm_id AND i.barn_id=b.id) AS intake_pending,
+                  (SELECT count(*) FROM cattle c WHERE c.farm_id=b.farm_id AND c.barn_id=b.id
+                    AND c.status='ACTIVE' AND c.deleted_at IS NULL) AS occupancy
+                FROM barns b
+                LEFT JOIN lot_barns lb ON lb.farm_id=b.farm_id AND lb.barn_id=b.id
+                LEFT JOIN production_batches p ON p.farm_id=lb.farm_id AND p.id=lb.production_batch_id AND p.status='ACTIVE'
+                WHERE b.farm_id=? AND b.id=?
+                """, (row, index) -> new MovementDestination(row.getBoolean("active"), row.getBoolean("isolation"),
+                row.getInt("capacity"), row.getLong("occupancy"), row.getObject("lot_id", UUID.class),
+                row.getBoolean("intake_pending")), farm, barn).stream().findFirst();
+    }
+
+
     public PageResponse<CattleResponse> list(UUID farm, CattleFilter f, int page, int size) {
         StringBuilder where = new StringBuilder(" WHERE c.farm_id=? AND c.deleted_at IS NULL");
         List<Object> args = new ArrayList<>(); args.add(farm);

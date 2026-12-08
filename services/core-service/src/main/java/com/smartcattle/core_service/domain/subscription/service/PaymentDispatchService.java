@@ -11,7 +11,6 @@ import com.smartcattle.core_service.config.properties.PayOsReconciliationPropert
 import com.smartcattle.core_service.domain.subscription.repository.PaymentDispatchRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionOrderRepository;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
-import com.smartcattle.core_service.domain.subscription.upgrade.UpgradeCheckoutService;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.Ticket;
 import java.net.URI;
 import java.text.Normalizer;
@@ -31,17 +30,16 @@ public class PaymentDispatchService {
     private final SubscriptionOrderRepository orders;
     private final PaymentDispatchRepository dispatches;
     private final PayOsReconciliationProperties reconciliationProperties;
-    private final UpgradeCheckoutService upgrades;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Ticket begin(UUID farm, UUID order, String channel, URI cancelUrl, URI returnUrl) {
-        access.lock(farm);
+        UUID actor = access.lock(farm);
         if (channel == null || !channel.matches("[A-Za-z0-9._:-]{1,128}") || !callback(cancelUrl) || !callback(returnUrl)) {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
         var current = orders.find(farm, order, Instant.now()).orElseThrow(() -> new AppException(ErrorCode.SUBSCRIPTION_ORDER_NOT_FOUND));
-        if ("PAYMENT_RESOLVED".equals(current.status())
-                || (current.operation() == Operation.UPGRADE && orders.hasPaymentResolution(farm, order))) {
+        requireOrderOwner(actor, current.ownerUserId());
+        if ("PAYMENT_RESOLVED".equals(current.status())) {
             throw new AppException(ErrorCode.CONFLICT, "This payment is already in the resolution process");
         }
         Ticket prior = dispatches.read(farm, order);
@@ -52,7 +50,7 @@ public class PaymentDispatchService {
         if (!"PREPARED".equals(current.status())) throw new AppException(ErrorCode.CONFLICT, "Local order expired");
         orders.requireExplicitPolicyForDispatch(farm, order);
         long amount;
-        try { amount = current.operation()==Operation.UPGRADE ? upgrades.requireDispatchAmount(current) : current.offer().price().longValueExact(); }
+        try { amount = current.offer().price().longValueExact(); }
         catch (ArithmeticException invalid) { throw new AppException(ErrorCode.INVALID_INPUT); }
         if (amount <= 0 || amount > 9007199254740991L || !"VND".equals(current.offer().currency())
                 || current.expiresAt().getEpochSecond() > Integer.MAX_VALUE) throw new AppException(ErrorCode.INVALID_INPUT);
@@ -93,9 +91,10 @@ public class PaymentDispatchService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Ticket beginReconciliation(UUID farm, UUID order) {
-        access.lock(farm);
-        orders.find(farm, order, Instant.now())
+        UUID actor = access.lock(farm);
+        var current = orders.find(farm, order, Instant.now())
                 .orElseThrow(() -> new AppException(ErrorCode.SUBSCRIPTION_ORDER_NOT_FOUND));
+        requireOrderOwner(actor, current.ownerUserId());
         Ticket stored = dispatches.read(farm, order);
         if (stored.token() == null || stored.request() == null
                 || !Set.of("CREATING", "PENDING", "RECONCILIATION_REQUIRED").contains(stored.status())) {
@@ -114,9 +113,10 @@ public class PaymentDispatchService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Ticket beginCancellation(UUID farm, UUID order) {
-        access.lock(farm);
+        UUID actor = access.lock(farm);
         var current = orders.find(farm, order, Instant.now())
                 .orElseThrow(() -> new AppException(ErrorCode.SUBSCRIPTION_ORDER_NOT_FOUND));
+        requireOrderOwner(actor, current.ownerUserId());
         Ticket stored = dispatches.read(farm, order);
         if (stored.token() == null) {
             if ("PREPARED".equals(current.status())) orders.expireUnsent(farm, order);
@@ -138,7 +138,6 @@ public class PaymentDispatchService {
             throw new AppException(ErrorCode.CONFLICT, "Provider link identity does not match dispatch");
         }
         dispatches.recordObservation(stored, observation);
-        upgrades.releaseResolved(ticket.farmId(), ticket.orderId());
         return dispatches.read(ticket.farmId(), ticket.orderId());
     }
 
@@ -165,6 +164,10 @@ public class PaymentDispatchService {
         return stored;
     }
 
+    private void requireOrderOwner(UUID actor, UUID owner) {
+        if (!actor.equals(owner)) throw new AppException(ErrorCode.FORBIDDEN);
+    }
+
     private boolean callback(URI uri) {
         return uri != null && "https".equals(uri.getScheme()) && uri.getHost() != null
                 && uri.getUserInfo() == null && uri.getFragment() == null && (uri.getPort() == -1 || uri.getPort() == 443);
@@ -184,7 +187,6 @@ public class PaymentDispatchService {
             }
             case RENEW -> "SmartCattle Gia han " + code;
             case CHANGE -> "SmartCattle Doi goi " + code;
-            case UPGRADE -> "SmartCattle Nang cap " + code;
         };
         if (preferred.length() <= maxLen) return preferred;
         String compact = "SmartCattle " + code;

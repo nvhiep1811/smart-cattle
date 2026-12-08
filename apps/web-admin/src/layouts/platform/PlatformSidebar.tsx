@@ -54,7 +54,7 @@ const NavItem: React.FC<{
         {badge != null && badge > 0 && (
           <span
             aria-label={t`${badge} mới`}
-            className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-white shadow-[0_0_0_2px_var(--color-nav)]"
+            className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-white shadow-[0_0_0_2px_var(--color-brand-header)]"
           />
         )}
       </NavLink>
@@ -136,7 +136,7 @@ export const PlatformSidebar: React.FC<PlatformSidebarProps> = ({
     return (
       <aside
         aria-label={t`Điều hướng quản trị`}
-        className="flex max-h-full w-[60px] flex-col items-center rounded-full bg-nav/92 py-3 text-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.58),inset_0_0_0_1px_rgba(255,255,255,0.2)] backdrop-blur-md"
+        className="flex max-h-full w-[60px] flex-col items-center rounded-full bg-brand-header/92 py-3 text-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.58),inset_0_0_0_1px_rgba(255,255,255,0.2)] backdrop-blur-md"
       >
         <Link
           to="/dashboard"
@@ -203,7 +203,7 @@ export const PlatformSidebar: React.FC<PlatformSidebarProps> = ({
   }
 
   return (
-    <aside className="flex h-full w-64 flex-col bg-nav text-white">
+    <aside className="flex h-full w-64 flex-col bg-brand-header text-white">
       <Link
         to="/dashboard"
         onClick={onNavigate}

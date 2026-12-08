@@ -18,7 +18,7 @@ class EmailDeploymentConfigurationTest {
     @Test void emailRelatedOpenApiPathsResolveAndDescribeCurrentContracts() throws IOException {
         Map<?, ?> core = document(API.resolve("openapi-core-v1.yaml"));
         Map<?, ?> workers = document(API.resolve("openapi-farm-workers-v1.yaml"));
-        document(API.resolve("openapi-subscription-lifecycle-v1.yaml"));
+        document(API.resolve("openapi-subscription-orders-v1.yaml"));
         document(API.resolve("openapi-support-v1.yaml"));
         Map<?, ?> paths = map(core.get("paths"));
         for (Object entry : paths.values()) {

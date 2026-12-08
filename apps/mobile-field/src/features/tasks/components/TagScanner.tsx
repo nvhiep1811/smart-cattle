@@ -5,7 +5,6 @@ import { ChevronRight, X, Zap, ZapOff } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -14,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardAwareView, PrimaryButton } from '@/components/ui';
+import { CameraPermission, KeyboardAwareView } from '@/components/ui';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { findTags, matchTag, readTagCode, searchFarmTags } from '../utils/intakeRun';
 
@@ -124,19 +123,15 @@ export function TagScanner({
             onBarcodeScanned={open ? read : undefined}
           />
         ) : (
-          <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: u(28), gap: u(16) }}>
-            <Text maxFontSizeMultiplier={MAX_SCALE} style={[text(17), { textAlign: 'center' }]}>
-              {canOpenSettings
+          <CameraPermission
+            message={
+              canOpenSettings
                 ? t`Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc gõ mã thẻ tai bên dưới.`
-                : t`Cần quyền camera để quét thẻ tai.`}
-            </Text>
-            <PrimaryButton
-              label={canOpenSettings ? t`Mở Cài đặt` : t`Cho phép dùng camera`}
-              onPress={() =>
-                canOpenSettings ? void Linking.openSettings() : void requestPermission()
-              }
-            />
-          </View>
+                : t`Cần quyền camera để quét thẻ tai.`
+            }
+            canOpenSettings={canOpenSettings}
+            onAllow={() => void requestPermission()}
+          />
         )}
 
         <View
@@ -193,20 +188,22 @@ export function TagScanner({
           </Pressable>
         </View>
 
-        {/* The tag's code goes inside the frame. */}
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            left: u(48),
-            right: u(48),
-            top: '34%',
-            height: u(150),
-            borderRadius: u(18),
-            borderWidth: 2,
-            borderColor: miss ? '#fda4af' : 'rgba(255,255,255,0.9)',
-          }}
-        />
+        {/* The tag's code goes inside the frame (only over a running camera, never over the permission ask). */}
+        {open && permission?.granted && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: u(48),
+              right: u(48),
+              top: '34%',
+              height: u(150),
+              borderRadius: u(18),
+              borderWidth: 2,
+              borderColor: miss ? '#fda4af' : 'rgba(255,255,255,0.9)',
+            }}
+          />
+        )}
 
         <View
           style={{

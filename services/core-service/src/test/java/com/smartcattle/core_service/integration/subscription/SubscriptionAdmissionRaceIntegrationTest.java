@@ -1,7 +1,6 @@
 package com.smartcattle.core_service.integration.subscription;
 
 import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
-import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -68,9 +67,7 @@ class SubscriptionAdmissionRaceIntegrationTest {
         jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Admission race')", farm);
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER')",
                 UUID.randomUUID(), farm, owner.getId());
-        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Paid',10000,'VND',1,'ACTIVE')",
-                plan, "RACE_" + plan);
-        EntitlementTestFixtures.configure(jdbc, plan);
+        OwnerPlanPaymentFixture.plan(jdbc, plan, "RACE_" + plan, "Paid", 10000);
     }
 
     @AfterEach void cleanup() {
@@ -192,7 +189,7 @@ class SubscriptionAdmissionRaceIntegrationTest {
 
     private UUID prepare() {
         return orders.prepare(farm, "race-prepare",
-                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)).id();
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE, 50)).id();
     }
 
     private void awaitLock(int blocker, Future<?> pending) {

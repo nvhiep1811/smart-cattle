@@ -100,11 +100,18 @@ const KINDS: Record<string, Kind> = {
     tileClass: 'bg-sky-600 text-white shadow-sm ring-1 ring-white/20',
     to: (id) => `/app/support/${id}`,
   },
+  // The owner's plan: upgrades, booked downgrades, expiry reminders, grace, back to Free, over the limit.
+  OWNER_PLAN_TERM: {
+    icon: CreditCard,
+    tone: 'plain',
+    tileClass: 'bg-amber-700 text-white shadow-sm ring-1 ring-white/20',
+    to: () => '/app/account',
+  },
   FARM: {
     icon: CreditCard,
     tone: 'plain',
     tileClass: 'bg-amber-700 text-white shadow-sm ring-1 ring-white/20',
-    to: () => '/app/billing',
+    to: () => '/app/account',
   },
 };
 const FALLBACK: Kind = {

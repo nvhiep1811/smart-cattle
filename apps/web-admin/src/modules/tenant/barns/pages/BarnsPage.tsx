@@ -14,8 +14,10 @@ import {
   useBarnOverview,
   type BarnBulkAction,
 } from '@/hooks/queries/tenant/useBarns';
+import { useRunningLots } from '@/hooks/queries/tenant/useIntake';
 import { useFarmSession } from '@/hooks/useFarmSession';
 import { useHideOnScroll } from '@/hooks/useHideOnScroll';
+import { freeLotBarns } from '@/modules/tenant/tasks/intakeBarns';
 import { barnHerd, lotPalette } from '../barnLabels';
 import { BarnCard } from '../components/BarnCard';
 import { BarnKpis } from '../components/BarnKpis';
@@ -23,6 +25,7 @@ import { BarnSetupDialog } from '../components/BarnSetupDialog';
 import { BarnTabs } from '../components/BarnTabs';
 import { BarnToolbar } from '../components/BarnToolbar';
 import { DeleteBarnsDialog } from '../components/DeleteBarnsDialog';
+import { SelfIntakeDrawer } from '../components/SelfIntakeDrawer';
 
 // Design: "SmartCattle Cổng trang trại" · Barns board — https://claude.ai/artifact/JChZ4szwARiAswdmpKQmQN
 // One 52px tab bar, the glass number widgets and toolbar (search, lot filter, add), then the barns two by
@@ -33,9 +36,12 @@ const BarnsPage: React.FC = () => {
   const { currentFarmId, isLoading: farmLoading, role } = useFarmSession();
   const overview = useBarnOverview();
   const herd = useBarnHerd();
+  const runningLots = useRunningLots();
   const owner = role === 'FARM_OWNER';
   // null: closed; 'new': adding a barn; otherwise the barn being set up.
   const [setup, setSetup] = useState<BarnSummary | 'new' | null>(null);
+  // Owner self-intake drawer opened from an empty eligible BarnCard.
+  const [intakeBarn, setIntakeBarn] = useState<BarnSummary | null>(null);
   const [query, setQuery] = useState('');
   // 'all', 'none' (cattle outside any lot) or a lot id; a lot card links here with ?lot=<id>.
   const [params] = useSearchParams();
@@ -56,6 +62,23 @@ const BarnsPage: React.FC = () => {
     if (!overview.data || !herd.data) return null;
     return new Map(overview.data.barns.map((b) => [b.id, barnHerd(b.id, herd.data, b.attention)]));
   }, [overview.data, herd.data]);
+
+  const freeBarnIds = useMemo(() => {
+    if (!overview.data || !runningLots.data) return new Set<string>();
+    return new Set(freeLotBarns(overview.data.barns, runningLots.data).map((b) => b.id));
+  }, [overview.data, runningLots.data]);
+
+  // Why a barn's intake button is dimmed (1 chuồng = 1 lô); undefined while the barns and lots still load.
+  const intakeBlockedReason = (barn: BarnSummary): string | undefined => {
+    if (!overview.data || !runningLots.data) return undefined;
+    if (barn.status !== 'ACTIVE') return t`Chuồng đang tạm ngưng`;
+    if (barn.layout?.purpose === 'ISOLATION') return t`Chuồng cách ly không nhận lô mới`;
+    const lotName = runningLots.data.get(barn.id)?.name;
+    if (lotName) return t`Chuồng đang có lô ${lotName}`;
+    if (barn.occupancy > 0) return t`Chuồng đang có bò`;
+    if (barn.capacity <= 0) return t`Chuồng chưa có chỗ nuôi`;
+    return t`Chuồng chưa nhận được lô mới`;
+  };
 
   // Per barn: the lots its cattle belong to ('none' for cattle outside a lot) and their codes, for the
   // toolbar's lot filter and search.
@@ -253,24 +276,39 @@ const BarnsPage: React.FC = () => {
               </BarnToolbar>
               {/* iOS-rounded barn sheets on the ground, the same gutter as the barn page. */}
               <div className="grid content-start gap-4 px-4 pb-4 pt-1 lg:grid-cols-2">
-                {barns.map((barn) => (
-                  <BarnCard
-                    key={barn.id}
-                    barn={barn}
-                    herd={herdByBarn?.get(barn.id)}
-                    onSetup={owner ? () => setSetup(barn) : undefined}
-                    pick={
-                      picking
-                        ? {
-                            action: picking,
-                            picked: picked.has(barn.id),
-                            blocked: blockedFor(barn),
-                            onToggle: () => toggle(barn.id),
-                          }
-                        : undefined
-                    }
-                  />
-                ))}
+                {barns.map((barn) => {
+                  const barnHerdData = herdByBarn?.get(barn.id);
+                  const heldLot = barn.occupancy === 0 ? runningLots.data?.get(barn.id) : undefined;
+                  return (
+                    <BarnCard
+                      key={barn.id}
+                      barn={barn}
+                      herd={barnHerdData}
+                      onSetup={owner ? () => setSetup(barn) : undefined}
+                      onIntake={
+                        owner && !picking && freeBarnIds.has(barn.id)
+                          ? () => setIntakeBarn(barn)
+                          : undefined
+                      }
+                      intakeBlocked={
+                        owner && !freeBarnIds.has(barn.id) ? intakeBlockedReason(barn) : undefined
+                      }
+                      emptyLot={
+                        heldLot?.id && heldLot.name ? { id: heldLot.id, name: heldLot.name } : null
+                      }
+                      pick={
+                        picking
+                          ? {
+                              action: picking,
+                              picked: picked.has(barn.id),
+                              blocked: blockedFor(barn),
+                              onToggle: () => toggle(barn.id),
+                            }
+                          : undefined
+                      }
+                    />
+                  );
+                })}
               </div>
               {barns.length === 0 && (
                 <div className="px-4 pb-8">
@@ -296,6 +334,13 @@ const BarnsPage: React.FC = () => {
         <BarnSetupDialog
           barn={setup === 'new' ? undefined : setup}
           onClose={() => setSetup(null)}
+        />
+      )}
+      {intakeBarn && (
+        <SelfIntakeDrawer
+          barn={intakeBarn}
+          onDone={(text) => setNotice(text)}
+          onClose={() => setIntakeBarn(null)}
         />
       )}
     </section>

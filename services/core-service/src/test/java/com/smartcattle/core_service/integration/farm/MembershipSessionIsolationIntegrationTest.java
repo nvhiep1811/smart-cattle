@@ -174,19 +174,14 @@ class MembershipSessionIsolationIntegrationTest extends FarmWorkerProfileTestFix
     }
 
     @Test @Transactional
-    void readOnlyEntitlementSummaryAlsoRejectsTheRevokedMembershipOrigin() throws Exception {
+    void freePlanEntitlementSummaryRejectsTheRevokedMembershipOrigin() throws Exception {
         Actor a = owner(), b = owner(), worker = worker(a);
         actor(worker.user(), b.farm(), "FIELD_WORKER");
         AuthResponse session = login(worker.user());
-        jdbc.update("""
-                UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,
-                    manifest_sha256=?,captured_farm_count=0,activated_at=CURRENT_TIMESTAMP
-                WHERE singleton AND phase='LEGACY'
-                """, "b".repeat(64));
         var before = mvc.perform(get("/farms/{farm}/subscription/entitlements", a.farm())
                         .header("Authorization", bearer(session))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(json.readTree(before).at("/data/accessState").asString()).isEqualTo("READ_ONLY");
+        assertThat(json.readTree(before).at("/data/accessState").asString()).isEqualTo("FREE");
         signOut(a, worker.membership());
         assertThat(jdbc.queryForObject("SELECT required_after_authentication_generation FROM farm_memberships WHERE id=?",
                 Long.class, worker.membership())).isEqualTo(jdbc.queryForObject(

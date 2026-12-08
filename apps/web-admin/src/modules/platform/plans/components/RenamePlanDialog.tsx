@@ -1,12 +1,13 @@
 import { useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
-import React, { useState } from 'react';
+import React from 'react';
 import { ApiError } from '@/api/http';
 import { renamePlan, type AdminPlan } from '@/api/admin/servicePlans';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { TextField } from '@/components/ui/TextField';
 import { closeDialog } from '@/components/ui/dialogActions';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 // A plan on sale keeps its price, code and limits; only the name farm owners read changes, at once, on every card.
 // Orders already placed keep the name they were placed with.
@@ -16,12 +17,16 @@ export const RenamePlanDialog: React.FC<{
   onClose: () => void;
   onRenamed: () => void;
 }> = ({ plan, onClose, onRenamed }) => {
+  const draft = useDialogDraft(`rename-plan:${plan.plan.id}`);
   const { t } = useLingui();
-  const [name, setName] = useState(plan.plan.name);
+  const [name, setName] = draft.useField('name', plan.plan.name);
   const trimmed = name.trim();
   const rename = useMutation({
     mutationFn: () => renamePlan(plan.plan.id, plan.version, trimmed),
-    onSuccess: onRenamed,
+    onSuccess: (...args: Parameters<typeof onRenamed>) => {
+      draft.clear();
+      onRenamed(...args);
+    },
   });
   const valid = trimmed !== '' && trimmed !== plan.plan.name;
   const error = rename.error

@@ -44,20 +44,11 @@ export interface paths {
     };
     /**
      * Read effective policy and aggregate capacity/monthly AI usage
-     * @description Requires enabled account and ACTIVE membership. ACTIVE farm permits OWNER/FIELD_WORKER;
-     *     PENDING_ACTIVATION permits only its Owner, SUSPENDED/CLOSED deny access.
-     *     accessState is FREE, PAID, PENDING_PAYMENT or READ_ONLY. The latter two return no effective
-     *     commercial policy or aiUsage; missing values never mean unlimited. READ_ONLY preserves authorized
-     *     history and support writes (including authorized attachments), not chat/AI/business writes.
-     *     X-Farm-Id is optional but must equal farmId when supplied. No worker identities or payment details are returned.
-     *     Policy and counts use the same read snapshot and server evaluation time. This read does not reserve capacity.
-     *     UNCONFIGURED has a null snapshot, never implicit unlimited. LEGACY_COMPAT preserves reviewed, finite purchased
-     *     coverage without invented numeric limits. Missing or ambiguous paid coverage returns 503, not default rights.
-     *     OFF/OBSERVE are advisory, not a claim that commercial blocking is active. Ordinary authorization always applies.
-     *     aiUsage uses the server's UTC calendar month and the same policy/count snapshot.
-     *     Missing buckets mean zero used/reserved; absent monthly policy means UNCONFIGURED,
-     *     not unlimited. Finite schema-1 purchased coverage is LEGACY_UNMETERED with null
-     *     monthly limit/remaining and purchasedCoverageEnd. No member identities or prompts.
+     * @description Requires enabled account, ACTIVE membership and ACTIVE farm. The policy and limits come from the owner's
+     *     account term, including Free or grace coverage. Usage is shared across farms of that owner.
+     *     X-Farm-Id is optional and must equal farmId. The read does not reserve capacity or expose member identities.
+     *     AI usage runs by UTC calendar month. Missing buckets mean zero used and reserved.
+     *     OFF and OBSERVE retain their existing advisory behavior for commercial entitlement checks.
      */
     get: operations['getFarmSubscriptionEntitlements'];
     put?: never;
@@ -89,35 +80,6 @@ export interface paths {
      */
     get: operations['getOwnAiRequestStatus'];
     put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/admin/service-plans/{id}/policy': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    /**
-     * Read typed policy independently of marketing metadata
-     * @description SUPER_ADMIN only. Default and subscribed plans can be inspected; absent policy is UNCONFIGURED.
-     */
-    get: operations['getAdminServicePlanPolicy'];
-    /**
-     * Configure a versioned capability/capacity policy
-     * @description SUPER_ADMIN only. Locks the catalog row, validates expectedVersion, increments catalog version and policyRevision,
-     *     and records before/after audit atomically. Default and subscribed plan policies can be edited without changing
-     *     price, status or marketing metadata. Existing paid snapshots do not change. Default policy edits apply to
-     *     default rights immediately. Missing/duplicate/unknown JSON keys and duplicate/unknown capabilities are rejected.
-     */
-    put: operations['updateAdminServicePlanPolicy'];
     post?: never;
     delete?: never;
     options?: never;
@@ -199,6 +161,26 @@ export interface components {
         aiVisionMonthly: number;
       };
     };
+    EntitlementPolicyV3: {
+      /** @constant */
+      schemaVersion: 3;
+      capabilities: ('AI_AGENT' | 'AI_VISION' | 'FCR_REPORT' | 'LOT_PROFIT')[];
+      limits: {
+        /** Format: int64 */
+        activeCattle: number | null;
+        /** Format: int64 */
+        workerSeats: number | null;
+        /** Format: int64 */
+        aiAgentMonthly: number;
+        /** Format: int64 */
+        aiVisionMonthly: number;
+        /**
+         * Format: int64
+         * @description An absent value means unlimited.
+         */
+        farms?: number | null;
+      };
+    };
     PolicySnapshot: {
       /** Format: uuid */
       planId: string;
@@ -206,8 +188,16 @@ export interface components {
       policyRevision: number;
       policy: components['schemas']['EntitlementPolicy'];
     };
+    OwnerPolicySnapshot: {
+      /** Format: uuid */
+      planId: string;
+      /** Format: int64 */
+      policyRevision: number;
+      policy: components['schemas']['EntitlementPolicyV3'];
+    };
     NullablePolicy: components['schemas']['EntitlementPolicy'] | null;
-    NullableSnapshot: components['schemas']['PolicySnapshot'] | null;
+    NullableSnapshot:
+      components['schemas']['PolicySnapshot'] | components['schemas']['OwnerPolicySnapshot'] | null;
     /** @enum {string} */
     PolicyState: 'EXPLICIT' | 'LEGACY_COMPAT' | 'UNCONFIGURED';
     PlanPolicyView: {
@@ -223,7 +213,7 @@ export interface components {
     };
     EntitlementView: {
       /** @enum {string} */
-      accessState: 'FREE' | 'PAID' | 'PENDING_PAYMENT' | 'READ_ONLY';
+      accessState: 'FREE' | 'PAID';
       aiUsage?: components['schemas']['AiUsageView'] | null;
       /** @enum {string} */
       mode: 'OFF' | 'OBSERVE' | 'ENFORCE';
@@ -581,98 +571,6 @@ export interface operations {
       429: components['responses']['TooManyRequests'];
       /** @description SERVICE_UNAVAILABLE; ledger/Redis unavailable, no private metadata */
       503: components['responses']['ExternalUnavailable'];
-    };
-  };
-  getAdminServicePlanPolicy: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: components['responses']['PlanPolicy'];
-      /** @description UNAUTHORIZED */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description SUPER_ADMIN required */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description SERVICE_PLAN_NOT_FOUND */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  updateAdminServicePlanPolicy: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': {
-          /** Format: int64 */
-          expectedVersion: number;
-          policy: components['schemas']['EntitlementPolicy'];
-        };
-      };
-    };
-    responses: {
-      200: components['responses']['PlanPolicy'];
-      /** @description INVALID_INPUT; invalid version */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description UNAUTHORIZED */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description SUPER_ADMIN required */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description SERVICE_PLAN_NOT_FOUND */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description CONFLICT; stale expectedVersion */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
     };
   };
 }

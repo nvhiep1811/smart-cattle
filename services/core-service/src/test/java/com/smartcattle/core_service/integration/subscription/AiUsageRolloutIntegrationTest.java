@@ -2,14 +2,13 @@ package com.smartcattle.core_service.integration.subscription;
 
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisImageStorage;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
 import com.smartcattle.core_service.integration.ai.VisionClient;
 import com.smartcattle.core_service.integration.ai.VisionResult;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +31,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -125,7 +123,10 @@ abstract class AiUsageRolloutSupport extends AiMeteredAgentHttpTestDatabase {
     }
 
     @Test void onlyEnforceNumericallyDeniesWhileObserveRecordsProjectedDenials() throws Exception {
-        jdbc.update("UPDATE service_plans SET entitlement_policy=jsonb_set(jsonb_set(entitlement_policy,'{limits,aiAgentMonthly}','0'),'{limits,aiVisionMonthly}','0') WHERE is_default");
+        EntitlementTestFixtures.setFreeAccountPolicy(jdbc, actor.user(), """
+                {"schemaVersion":2,"capabilities":["AI_AGENT","AI_VISION"],
+                 "limits":{"activeCattle":50,"workerSeats":10,"aiAgentMonthly":0,"aiVisionMonthly":0}}
+                """);
         double before = denials();
         boolean enforced = mode.mode().name().equals("ENFORCE");
         int expected = enforced ? 409 : 201;
@@ -136,24 +137,6 @@ abstract class AiUsageRolloutSupport extends AiMeteredAgentHttpTestDatabase {
         assertThat(counter("used")).isEqualTo(enforced ? 0 : 2);
         assertThat(denials() - before).isEqualTo(mode.mode().name().equals("OBSERVE") ? 3 : 0);
         if (enforced) verifyNoInteractions(planner, drafts, vision, storage);
-    }
-
-    @Test void finitePurchasedSchemaOneRightsSurviveActivationWithoutInventedLimits() throws Exception {
-        UUID plan = jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default", UUID.class);
-        String snapshot = "{\"schemaVersion\":1,\"capabilities\":[\"AI_AGENT\",\"AI_VISION\"],\"limits\":{\"activeCattle\":100,\"workerSeats\":10}}";
-        jdbc.update("INSERT INTO farm_entitlement_terms(id,farm_id,service_plan_id,effective_at,expires_at,policy_snapshot,policy_revision,policy_origin) "
-                + "VALUES (?,?,?,?,?,?::jsonb,1,'EXPLICIT')", UUID.randomUUID(), actor.farm(), plan,
-                Timestamp.from(Instant.now().minusSeconds(3600)), Timestamp.from(Instant.now().plusSeconds(86400)), snapshot);
-        message(key(), "advice", 201);
-        draft(key(), "care", 201);
-        preview(key(), 201);
-        JsonNode usage = call(as(get("/farms/{id}/subscription/entitlements", actor.farm()), actor), null, 200).at("/data/aiUsage");
-        for (JsonNode meter : usage.path("meters")) {
-            assertThat(meter.path("state").asString()).isEqualTo("LEGACY_UNMETERED");
-            assertThat(meter.path("limit").isNull()).isTrue();
-            assertThat(meter.path("purchasedCoverageEnd").isString()).isTrue();
-        }
-        assertThat(jdbc.queryForObject("SELECT policy_snapshot->>'schemaVersion' FROM farm_entitlement_terms WHERE farm_id=?", String.class, actor.farm())).isEqualTo("1");
     }
 
     private JsonNode preview(String key, int expected) throws Exception {

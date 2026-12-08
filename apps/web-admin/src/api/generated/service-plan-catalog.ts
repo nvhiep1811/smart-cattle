@@ -13,13 +13,8 @@ export interface paths {
     };
     /**
      * List published service plans
-     * @description Returns ACTIVE plans with complete VND billing metadata, default first then code.
-     *     A free default has no billing period; paid plans have a positive calendar-month period.
-     *     Disabled, incomplete and fractional-dong offers are omitted. Empty catalog returns [].
-     *     Accept-Language does not change currency, price or period. Name is stored fallback text.
-     *     Features and limits are descriptive metadata, not proof of enforced entitlements.
-     *     Typed policy is returned separately. Existing unconfigured offers may remain visible with purchasable=false;
-     *     only configured, complete ACTIVE paid offers are purchasable. Default is never a paid checkout offer.
+     * @description Returns published ACTIVE VND formula plans, default first then code. The free default has no billing period.
+     *     Purchasable means a supported paid herd size is available. Empty catalog returns [].
      */
     get: operations['listPublicServicePlans'];
     put?: never;
@@ -44,57 +39,45 @@ export interface components {
       version: number;
       code: string;
       name: string;
+      /** @description Annual VND price at minCows. */
       price: number;
       /** @constant */
       currency: 'VND';
       /** @description Calendar months for a paid plan; null for the non-expiring free default. */
       billingPeriodMonths: number | null;
       defaultPlan: boolean;
-      /** @enum {string} */
-      policyState: 'EXPLICIT' | 'UNCONFIGURED';
-      /** Format: int64 */
-      policyRevision: number;
-      policy: components['schemas']['NullablePolicy'];
-      /** @description Computed new-offer eligibility; unrelated to validity of existing purchased history */
+      /** @description Catalog eligibility for a paid order. The order still validates the herd size and account. */
       purchasable: boolean;
+      formula: components['schemas']['PlanFormula'];
+      /** @description Smallest valid herd size in the formula and the basis for the annual catalog price. */
+      minCows: number;
       /** @description Configured descriptive metadata; an empty array means no feature metadata was supplied. */
       features: unknown[];
-      /** @description Configured descriptive metadata; an empty object does not mean unlimited quotas. */
-      limits: {
-        [key: string]: unknown;
-      };
     };
-    EntitlementPolicyV1: {
-      /** @constant */
-      schemaVersion: 1;
-      capabilities: ('AI_AGENT' | 'AI_VISION')[];
-      /** @description Both keys must be present. Null is explicit unlimited; zero permits no new capacity. Not monthly quotas. */
-      limits: {
-        /** Format: int64 */
-        activeCattle: number | null;
-        /** Format: int64 */
-        workerSeats: number | null;
-      };
+    PlanFormula: {
+      /** Format: int64 */
+      baseFeeVnd: number;
+      /** Format: int64 */
+      perCowVnd: number;
+      freeCows: number;
+      staffBase: number;
+      /** @description Additional seats for each 50 cows. */
+      staffPerStep: number;
+      farms: number;
+      scanOn: boolean;
+      /** Format: double */
+      scanBase: number;
+      /** Format: double */
+      scanPerCow: number;
+      botOn: boolean;
+      /** Format: double */
+      botBase: number;
+      /** Format: double */
+      botPerCow: number;
+      fcrReport: boolean;
+      lotProfit: boolean;
+      stepCows: number;
     };
-    EntitlementPolicyV2: {
-      /** @constant */
-      schemaVersion: 2;
-      capabilities: ('AI_AGENT' | 'AI_VISION')[];
-      /** @description Capacity null means explicit unlimited. Monthly AI limits must be finite nonnegative integers; zero forbids new usage in ENFORCE. A capability not included must have a zero monthly limit. Agent messages and natural-language drafts share one farm meter; Vision uses a separate meter. No per-worker quota. */
-      limits: {
-        /** Format: int64 */
-        activeCattle: number | null;
-        /** Format: int64 */
-        workerSeats: number | null;
-        /** Format: int64 */
-        aiAgentMonthly: number;
-        /** Format: int64 */
-        aiVisionMonthly: number;
-      };
-    };
-    EntitlementPolicy:
-      components['schemas']['EntitlementPolicyV1'] | components['schemas']['EntitlementPolicyV2'];
-    NullablePolicy: components['schemas']['EntitlementPolicy'] | null;
   };
   responses: never;
   parameters: never;

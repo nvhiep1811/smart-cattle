@@ -1,10 +1,11 @@
 import { useLingui, Trans } from '@lingui/react/macro';
-import React, { useState } from 'react';
+import React from 'react';
 import { Copy } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
 import { TextField } from '@/components/ui/TextField';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 /**
  * Duplicating a method asks for a new name, and refuses one already used, so two methods never read the same in
@@ -17,9 +18,10 @@ export const DuplicateMethodDialog: React.FC<{
   onConfirm: (name: string) => void;
   onClose: () => void;
 }> = ({ source, taken, busy, onConfirm, onClose }) => {
+  const draft = useDialogDraft(`duplicate-method:${source}`);
   const { t } = useLingui();
   // A free name from the start, so the dialog never opens on an error: "<source> (bản sao)", then 2, 3…
-  const [name, setName] = useState(() => {
+  const [name, setName] = draft.useField('name', () => {
     const free = (n: string) =>
       !taken.some((t) => t.trim().toLocaleLowerCase('vi') === n.toLocaleLowerCase('vi'));
     const base = t`${source.trim()} (bản sao)`;
@@ -40,7 +42,10 @@ export const DuplicateMethodDialog: React.FC<{
       as="form"
       onSubmit={(e) => {
         e.preventDefault();
-        if (ok) onConfirm(clean);
+        if (ok) {
+          draft.clear();
+          onConfirm(clean);
+        }
       }}
       footer={
         <div className="flex w-full items-center justify-end gap-2">

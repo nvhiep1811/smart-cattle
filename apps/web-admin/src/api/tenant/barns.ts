@@ -63,6 +63,15 @@ export const moveCattle = (
     idempotencyKey,
   });
 
+export type GroupMoveInput = components['schemas']['CreateCattleGroupMovementRequest'];
+
+/**
+ * Owner only (#22): the owner moved several cows of one lot himself. All or nothing: same lot, a barn of that lot or an
+ * empty one (it joins the lot), room for all; an emptied barn leaves the lot.
+ */
+export const moveCattleGroup = (farmId: string, body: GroupMoveInput, idempotencyKey: string) =>
+  apiRequest<Movement[]>(`/cattle/movements`, { method: 'POST', farmId, body, idempotencyKey });
+
 /** Owner only. Another free slot of the animal's own barn. */
 export const changeCattleSlot = (
   farmId: string,

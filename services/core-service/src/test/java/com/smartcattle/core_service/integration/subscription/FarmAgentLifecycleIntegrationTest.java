@@ -13,6 +13,7 @@ import com.smartcattle.core_service.domain.business_tool.execution.BusinessActio
 import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -64,10 +65,10 @@ class FarmAgentLifecycleIntegrationTest {
                 INSERT INTO cattle_intake_records(id,farm_id,cattle_id,source,entry_date,purchase_price,initial_weight_kg,initial_health_status,created_by)
                 VALUES (?,?,?,'Fixture',DATE '2026-01-01',1000,250,'Normal',?)
                 """, UUID.randomUUID(), farm, cattle, owner.getId());
-        jdbc.update("""
-                UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,manifest_sha256=?,
-                    captured_farm_count=0,activated_at=CURRENT_TIMESTAMP WHERE singleton
-                """, "d".repeat(64));
+        EntitlementTestFixtures.setFreeAccountPolicy(jdbc, owner.getId(), """
+                {"schemaVersion":3,"capabilities":["AI_AGENT"],
+                  "limits":{"activeCattle":50,"workerSeats":1,"aiAgentMonthly":31,"aiVisionMonthly":0}}
+                """);
         request = new ServletRequestAttributes(new MockHttpServletRequest());
         RequestContextHolder.setRequestAttributes(request);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(owner, null, List.of()));
@@ -77,29 +78,31 @@ class FarmAgentLifecycleIntegrationTest {
         SecurityContextHolder.clearContext(); RequestContextHolder.resetRequestAttributes(); request.requestCompleted();
     }
 
-    @Test void readOnlyCannotStartNewAgentConversationEvenWithQuotaOff() {
+    @Test void suspendedFarmCannotStartNewAgentConversationEvenWithQuotaOff() {
+        suspend();
         restricted(() -> conversations.create(farm));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_conversations WHERE farm_id=?", Integer.class, farm)).isEqualTo(1);
     }
 
-    @Test void readOnlyCannotCreateManualActionProposalWithoutCallingAnAiProvider() {
+    @Test void suspendedFarmCannotCreateManualActionProposal() {
+        suspend();
         restricted(() -> proposals.create(farm, conversation, command()));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=?", Integer.class, farm)).isZero();
     }
 
-    @Test void readOnlyCannotBypassManualProposalAdmissionThroughTypedEntryPoint() {
+    @Test void suspendedFarmCannotBypassManualProposalAdmissionThroughTypedEntryPoint() {
         var action = registry.validateCommand(farm, owner.getId(), "care_schedule.create", new CareSchedule(command()));
+        suspend();
         restricted(() -> proposals.createTyped(farm, conversation, "care_schedule.create", action));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=?", Integer.class, farm)).isZero();
     }
 
-    @Test void existingHistoryAndUserOwnedTitleRemainAvailableInReadOnly() {
+    @Test void freeAccountCanReadHistoryAndRenameOwnedConversation() {
         assertThat(conversations.get(farm, conversation).id()).isEqualTo(conversation);
         assertThat(conversations.rename(farm, conversation, new ConversationTitleRequest("Farm history")).title()).isEqualTo("Farm history");
     }
 
-    @Test void freeProofAllowsConversationAndProposalButDoesNotExecuteBusinessAction() {
-        jdbc.update("INSERT INTO owner_free_allocations(owner_user_id,farm_id) VALUES (?,?)", owner.getId(), farm);
+    @Test void freeAccountAllowsConversationAndProposalButDoesNotExecuteBusinessAction() {
         assertThat(conversations.create(farm).id()).isNotNull();
         assertThat(proposals.create(farm, conversation, command()).proposalId()).isNotNull();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Integer.class, farm)).isZero();
@@ -109,8 +112,12 @@ class FarmAgentLifecycleIntegrationTest {
         return new CreateRequest(null, cattle, "Inspect skin", clock.now().plusDays(1).withNano(0), Priority.NORMAL, null, 30);
     }
 
+    private void suspend() {
+        jdbc.update("UPDATE farms SET status='SUSPENDED' WHERE id=?", farm);
+    }
+
     private void restricted(Runnable action) {
         assertThatThrownBy(action::run).isInstanceOfSatisfying(AppException.class,
-                failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.SUBSCRIPTION_REQUIRED));
+                failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
     }
 }

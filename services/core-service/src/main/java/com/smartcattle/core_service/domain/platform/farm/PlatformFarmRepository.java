@@ -16,13 +16,12 @@ public class PlatformFarmRepository {
             + "f.province_code, p.name AS province_name, f.country_code, "
             + "o.id AS owner_id, coalesce(o.display_name, o.username) AS owner_name, o.email AS owner_email, "
             + "(SELECT count(*) FROM farm_memberships m WHERE m.farm_id = f.id AND m.status = 'ACTIVE') AS member_count, "
-            + "sp.name AS plan_name, coalesce(sp.price, 0) > 0 AS plan_paid";
+            + "sp.name AS plan_name, coalesce(fs.price_vnd, 0) > 0 AS plan_paid";
     private static final String LOCATION_JOIN = " FROM farms f LEFT JOIN provinces p ON p.code = f.province_code"
             + " LEFT JOIN LATERAL (SELECT u.id, u.display_name, u.username, u.email FROM farm_memberships m"
             + " JOIN users u ON u.id = m.user_id WHERE m.farm_id = f.id AND m.farm_role = 'FARM_OWNER'"
             + " AND m.status = 'ACTIVE' ORDER BY m.created_at ASC LIMIT 1) o ON TRUE"
-            + " LEFT JOIN LATERAL (SELECT s.service_plan_id FROM farm_subscriptions s WHERE s.farm_id = f.id"
-            + " AND s.status = 'ACTIVE' ORDER BY s.started_at DESC LIMIT 1) fs ON TRUE"
+            + " LEFT JOIN farm_current_owner_plan fs ON fs.farm_id = f.id"
             + " LEFT JOIN service_plans sp ON sp.id = fs.service_plan_id";
     private static final String FILTER = " WHERE strpos(lower(f.name), lower(?)) > 0 AND (? = '' OR f.status = ?)";
     private static final RowMapper<PlatformFarmView> MAPPER = (rs, row) -> new PlatformFarmView(

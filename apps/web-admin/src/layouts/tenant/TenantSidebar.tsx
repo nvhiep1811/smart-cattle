@@ -198,9 +198,8 @@ export const TenantSidebar = ({
         ))}
       </nav>
 
-      {/* The billing board already offers every plan; the card would only repeat it. */}
-      {/* Not beside the billing page itself (Gói cước, and Cài đặt which opens it). */}
-      {!pathname.startsWith('/app/billing') && !pathname.startsWith('/app/settings') && (
+      {/* Tài khoản already offers every plan; the card would only repeat it there. */}
+      {!pathname.startsWith('/app/account') && !pathname.startsWith('/app/billing') && (
         // Folds its height too (grid rows 1fr → 0fr), so the menu above grows smoothly.
         <div
           inert={collapsed}

@@ -77,6 +77,8 @@ export const useDecideFieldRequest = () => {
         client.invalidateQueries({ queryKey: fieldRequestKeys.all(farmId) }),
         client.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] }),
         client.invalidateQueries({ queryKey: ['tenant', 'barns'] }),
+        client.invalidateQueries({ queryKey: ['tenant', 'lots'] }),
+        client.invalidateQueries({ queryKey: ['tenant', 'running-lots', farmId] }),
         client.invalidateQueries({ queryKey: ['tenant', 'notifications', farmId] }),
       ]),
   });

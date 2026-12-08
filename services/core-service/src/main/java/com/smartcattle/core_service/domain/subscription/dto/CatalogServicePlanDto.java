@@ -1,9 +1,11 @@
 package com.smartcattle.core_service.domain.subscription.dto;
 
-import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EntitlementPolicy;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyState;
+import com.smartcattle.core_service.domain.subscription.pricing.PlanFormula;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
 
-/** Public response only; never used to deserialize historical payment offers. */
-public record CatalogServicePlanDto(@JsonUnwrapped ServicePlanDto plan, PolicyState policyState,
-        long policyRevision, EntitlementPolicy policy, boolean purchasable) {}
+/** Public formula catalog. Purchased orders retain their own offer and policy snapshots. */
+public record CatalogServicePlanDto(UUID id, String code, String name, BigDecimal price, String currency,
+        Integer billingPeriodMonths, boolean defaultPlan, List<Object> features, long version,
+        boolean purchasable, PlanFormula formula, int minCows) {}

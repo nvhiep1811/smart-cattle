@@ -4,35 +4,6 @@
  */
 
 export interface paths {
-  '/admin/service-plans/{id}/policy': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    /**
-     * Read typed policy independently of marketing metadata
-     * @description SUPER_ADMIN only. Default and subscribed plans can be inspected; absent policy is UNCONFIGURED.
-     */
-    get: operations['getAdminServicePlanPolicy'];
-    /**
-     * Configure a versioned capability/capacity policy
-     * @description SUPER_ADMIN only. Locks the catalog row, validates expectedVersion, increments catalog version and policyRevision,
-     *     and records before/after audit atomically. Default and subscribed plan policies can be edited without changing
-     *     price, status or marketing metadata. Existing paid snapshots do not change. Default policy edits apply to
-     *     default rights immediately. Missing/duplicate/unknown JSON keys and duplicate/unknown capabilities are rejected.
-     */
-    put: operations['updateAdminServicePlanPolicy'];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/admin/service-plans': {
     parameters: {
       query?: never;
@@ -47,9 +18,10 @@ export interface paths {
     get: operations['listAdminServicePlans'];
     put?: never;
     /**
-     * Create an unpublished paid service plan
+     * Create an unpublished service plan
      * @description Requires SUPER_ADMIN. Always creates a non-default DISABLED offer and an audit record atomically.
-     *     Does not publish the offer, change subscriptions, or enforce entitlements.
+     *     Omit both price and billingPeriodMonths for a formula draft. It defaults to VND and 12 months.
+     *     A legacy draft supplies both values with its existing configuration.
      *     Code is unique; resubmitting an existing code returns 409 with no extra audit row.
      */
     post: operations['createServicePlanDraft'];
@@ -96,8 +68,8 @@ export interface paths {
     head?: never;
     /**
      * Publish or disable a service plan
-     * @description Requires SUPER_ADMIN and an expectedVersion. ACTIVE validates complete paid VND configuration and explicit typed policy. DISABLED
-     *     changes catalog availability only and does not cancel or rewrite existing farm subscriptions. The default plan
+     * @description Requires SUPER_ADMIN and an expectedVersion. ACTIVE validates the pricing formula and publishes its annual price.
+     *     DISABLED changes catalog availability only. Existing owner terms retain their purchased snapshot. The default plan
      *     is protected. A successful status change increments version and writes an audit record; repeating the current
      *     status is an idempotent no-op.
      */
@@ -127,29 +99,6 @@ export interface paths {
     patch: operations['renameServicePlan'];
     trace?: never;
   };
-  '/admin/service-plans/{id}/price': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    /**
-     * Update the VND price of a paid service plan
-     * @description Requires SUPER_ADMIN and an expectedVersion. Updates price on any non-default VND plan (active, disabled, or
-     *     already subscribed). Existing subscriptions, prepared orders and settlements keep their own immutable snapshots;
-     *     incrementing version prevents stale checkout/upgrade requests from using the old price. Same price is an
-     *     idempotent no-op without bumping version or adding an audit row.
-     */
-    patch: operations['updateServicePlanPrice'];
-    trace?: never;
-  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -161,22 +110,20 @@ export interface components {
       code: 'SUCCESS';
       message: string;
     };
-    CreatePlan: {
+    CreateFormulaDraft: {
       code: string;
       name: string;
-      price: number;
       /** @constant */
-      currency: 'VND';
-      billingPeriodMonths: number;
-      features: string[];
-      limits: {
+      currency?: 'VND';
+      features?: string[];
+      limits?: {
         [key: string]: number;
       };
     };
     UpdatePlan: {
       /** Format: int64 */
       expectedVersion: number;
-      configuration: components['schemas']['CreatePlan'];
+      configuration: components['schemas']['CreateFormulaDraft'];
     };
     ChangePlanStatus: {
       /** Format: int64 */
@@ -188,11 +135,6 @@ export interface components {
       /** Format: int64 */
       expectedVersion: number;
       name: string;
-    };
-    UpdatePlanPrice: {
-      /** Format: int64 */
-      expectedVersion: number;
-      price: number;
     };
     AdminPlan: {
       /** @enum {string} */
@@ -206,7 +148,7 @@ export interface components {
       policy: components['schemas']['NullablePolicy'];
       /** @description Computed eligibility for a new paid offer */
       purchasable: boolean;
-      /** @description True when any farm subscription or order references this plan; draft PUT edits are blocked while rename */
+      /** @description True when an owner plan term or subscription order references this plan. A plan with history cannot be edited through the draft PUT endpoint. */
       hasSubscriptionHistory: boolean;
       plan: {
         /** Format: uuid */
@@ -257,31 +199,69 @@ export interface components {
     EntitlementPolicy:
       components['schemas']['EntitlementPolicyV1'] | components['schemas']['EntitlementPolicyV2'];
     NullablePolicy: components['schemas']['EntitlementPolicy'] | null;
-    PlanPolicyView: {
-      /** Format: uuid */
-      planId: string;
+    'schemas-AdminPlan': {
+      /** @enum {string} */
+      status: 'ACTIVE' | 'DISABLED';
       /** Format: int64 */
-      planVersion: number;
+      version: number;
+      /** @enum {string} */
+      policyState: 'EXPLICIT' | 'UNCONFIGURED';
       /** Format: int64 */
       policyRevision: number;
-      /** @enum {string} */
-      state: 'EXPLICIT' | 'UNCONFIGURED';
       policy: components['schemas']['NullablePolicy'];
-    };
-  };
-  responses: {
-    /** @description Typed policy state */
-    PlanPolicy: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        'application/json': components['schemas']['Envelope'] & {
-          data: components['schemas']['PlanPolicyView'];
+      /** @description Computed eligibility for a new paid offer */
+      purchasable: boolean;
+      /** @description True when an owner plan term or subscription order references this plan. A plan with history cannot be edited through the draft PUT endpoint. */
+      hasSubscriptionHistory: boolean;
+      plan: {
+        /** Format: uuid */
+        id: string;
+        /** Format: int64 */
+        version: number;
+        code: string;
+        name: string;
+        price: number;
+        /** @enum {string|null} */
+        currency: 'VND' | null;
+        billingPeriodMonths: number | null;
+        defaultPlan: boolean;
+        features: unknown[];
+        limits: {
+          [key: string]: unknown;
         };
       };
     };
+    PlanFormula: {
+      /** Format: int64 */
+      baseFeeVnd: number;
+      /** Format: int64 */
+      perCowVnd: number;
+      freeCows: number;
+      staffBase: number;
+      /** @description Additional seats for each 50 cows. */
+      staffPerStep: number;
+      farms: number;
+      scanOn: boolean;
+      /** Format: double */
+      scanBase: number;
+      /** Format: double */
+      scanPerCow: number;
+      botOn: boolean;
+      /** Format: double */
+      botBase: number;
+      /** Format: double */
+      botPerCow: number;
+      fcrReport: boolean;
+      lotProfit: boolean;
+      stepCows: number;
+    };
+    AdminPlanWithFormula: components['schemas']['schemas-AdminPlan'] & {
+      formula: components['schemas']['PlanFormula'] | null;
+      /** Format: int64 */
+      formulaRevision: number;
+    };
   };
+  responses: never;
   parameters: never;
   requestBodies: never;
   headers: never;
@@ -289,98 +269,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-  getAdminServicePlanPolicy: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: components['responses']['PlanPolicy'];
-      /** @description UNAUTHORIZED */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description SUPER_ADMIN required */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description SERVICE_PLAN_NOT_FOUND */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  updateAdminServicePlanPolicy: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': {
-          /** Format: int64 */
-          expectedVersion: number;
-          policy: components['schemas']['EntitlementPolicy'];
-        };
-      };
-    };
-    responses: {
-      200: components['responses']['PlanPolicy'];
-      /** @description INVALID_INPUT; invalid version */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description UNAUTHORIZED */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description SUPER_ADMIN required */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description SERVICE_PLAN_NOT_FOUND */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description CONFLICT; stale expectedVersion */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
   listAdminServicePlans: {
     parameters: {
       query?: never;
@@ -397,7 +285,7 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Envelope'] & {
-            data: components['schemas']['AdminPlan'][];
+            data: components['schemas']['AdminPlanWithFormula'][];
           };
         };
       };
@@ -426,7 +314,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['CreatePlan'];
+        'application/json': components['schemas']['CreateFormulaDraft'];
       };
     };
     responses: {
@@ -652,69 +540,6 @@ export interface operations {
         content?: never;
       };
       /** @description Stale version */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  updateServicePlanPrice: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['UpdatePlanPrice'];
-      };
-    };
-    responses: {
-      /** @description Price updated or already at requested amount */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Envelope'] & {
-            data: components['schemas']['AdminPlan'];
-          };
-        };
-      };
-      /** @description Missing version or invalid VND price */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Missing or invalid authentication */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description SUPER_ADMIN required */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Service plan not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Stale version or protected default plan */
       409: {
         headers: {
           [name: string]: unknown;

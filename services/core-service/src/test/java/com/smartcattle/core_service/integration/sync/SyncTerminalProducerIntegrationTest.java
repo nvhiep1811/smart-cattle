@@ -1,13 +1,15 @@
 package com.smartcattle.core_service.integration.sync;
 
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -15,8 +17,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -27,16 +27,17 @@ class SyncTerminalProducerIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     record Actor(String token, UUID farm, UUID user) { }
-    private final List<Actor> actors = new ArrayList<>();
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     Actor owner() throws Exception {
         String n = "producer_" + UUID.randomUUID().toString().replace("-", "");
         var data = call(post("/test/farms").with(r -> {r.setRemoteAddr(n); return r;}),
                 Map.of("username", n, "email", n + "@example.test", "password", "StrongPass!123", "farmName", n), 201);
         var actor = new Actor(data.path("token").asText(), UUID.fromString(data.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(data.at("/user/id").asText()));
-        actors.add(actor); return actor;
+        return actor;
     }
     JsonNode call(MockHttpServletRequestBuilder request, Object body, int expected) throws Exception {
         if (body != null) request.contentType("application/json").content(json.writeValueAsString(body));
@@ -50,20 +51,6 @@ class SyncTerminalProducerIntegrationTest {
                 "entryDate", "2026-01-01", "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "HEALTHY");
     }
     long watermark(Actor a) {return jdbc.queryForObject("select coalesce((select last_sequence from sync_farm_counters where farm_id=?),0)", Long.class, a.farm());}
-    @AfterEach void cleanup() {
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : actors) {
-                for (String table : List.of("sync_change_logs", "sync_farm_counters", "sync_push_receipts", "sale_previews", "cattle_sale_items", "sale_transactions", "sale_plan_items", "sale_plans", "cattle_exit_records", "cattle_batch_memberships",
-                        "expense_records", "operations_audit_logs", "cattle_command_receipts", "cattle_audit_logs", "growth_records",
-                        "cattle_movement_records", "cattle_intake_records", "cattle", "barns", "production_batches", "farm_subscriptions"))
-                    jdbc.update("delete from " + table + " where farm_id=?", a.farm());
-                jdbc.update("delete from sync_devices where user_id=?", a.user());
-                jdbc.update("delete from farm_memberships where farm_id=?", a.farm());
-                jdbc.update("delete from farms where id=?", a.farm());
-                jdbc.update("delete from users where id=?", a.user());
-            }
-        });
-    }
     private String cow(Actor a,String code) throws Exception {
         var body=new HashMap<String,Object>(cattleBody()); body.put("code",code);
         return call(as(post("/cattle"),a,code),body,201).path("id").asText();

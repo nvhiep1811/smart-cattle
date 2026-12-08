@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.operations.acceptance;
 
+import com.smartcattle.core_service.domain.cattle.api.CattleMovementCheck;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -61,6 +62,7 @@ public class TaskTargetService {
     private final TenantContext tenant;
     private final AcceptanceRepository tasks;
     private final TaskTargetRepository targets;
+    private final CattleMovementCheck movementCheck;
     private final CattleWeighIns weighIns;
     private final OperationsClock clock;
 
@@ -110,6 +112,8 @@ public class TaskTargetService {
         if (targets.activeCount(farm, cattle) != cattle.size())
             throw new AppException(ErrorCode.INVALID_INPUT, "Every cow must be active in this farm");
         if (targets.anyDone(farm, task)) throw new AppException(ErrorCode.CONFLICT, "Cows already recorded keep the list");
+        if ("move".equals(spec.taskType()) && spec.toBarnId() != null)
+            movementCheck.validateMoveGroup(farm, cattle, spec.toBarnId());
         targets.replace(farm, task, cattle);
     }
 

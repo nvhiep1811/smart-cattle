@@ -137,10 +137,13 @@ public class AttachmentBindingService implements AttachmentBindings {
         for(var file:files.values()) {
             if(file.state()!=State.READY || !file.expiresAt().isAfter(now) || file.actualBytes()==null
                     || file.actualBytes()!=file.expectedBytes() || !file.declaredMediaType().equals(file.verifiedMediaType())) throw conflict();
-            if(!"image/png".equals(file.verifiedMediaType()) && !"image/jpeg".equals(file.verifiedMediaType())) throw new AppException(ErrorCode.INVALID_INPUT);
+            boolean okType = "image/png".equals(file.verifiedMediaType()) || "image/jpeg".equals(file.verifiedMediaType())
+                    || (target.purpose() == Purpose.LOT_DOCUMENT && "application/pdf".equals(file.verifiedMediaType()));
+            if(!okType) throw new AppException(ErrorCode.INVALID_INPUT);
             bytes+=file.actualBytes();
         }
-        if(bytes>20L*1024*1024) throw new AppException(ErrorCode.INVALID_INPUT);
+        long maxTotal = target.purpose() == Purpose.LOT_DOCUMENT ? 50L * 1024 * 1024 : 20L * 1024 * 1024;
+        if(bytes>maxTotal) throw new AppException(ErrorCode.INVALID_INPUT);
         for(var file:files.values()) {
             manifests.recordBinding(file.id(), target.farmId(), target.purpose());
             if(manifests.bindReady(file.id(), target.farmId())!=1) throw conflict();
@@ -176,11 +179,72 @@ public class AttachmentBindingService implements AttachmentBindings {
     /** Must be called only inside the successful create action, never before receipt replay. */
     @Transactional(propagation = Propagation.MANDATORY)
     public List<FileSummary> bindDraft(Caller caller, BindingTarget target, UUID draftId, List<UUID> ids) {
+        if (draftId != null && target != null && target.purpose() == Purpose.LOT_DOCUMENT) {
+            return bindLotDocumentDraft(caller, target, draftId, ids);
+        }
         if(draftId!=null && target!=null && target.purpose()==Purpose.SUPPORT_TICKET_MESSAGE) return ticketBindings.bind(caller,target,draftId,ids);
         if (draftId == null || target == null || target.purpose() != Purpose.SUPPORT_CONVERSATION_MESSAGE) {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
         return bindSupportConversation(caller, target, draftId, ids);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void consumeDraft(Caller caller, Purpose purpose, UUID draftId) {
+        if (draftId == null || purpose != Purpose.LOT_DOCUMENT_CREATE) throw new AppException(ErrorCode.INVALID_INPUT);
+        if (!properties.enabled()) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Attachments are disabled");
+        authorizer.authorizeIntent(caller, new IntentRequest(purpose, null, draftId, null, null, 0));
+        if (manifests.consumeDraft(draftId) != 1) throw conflict();
+    }
+
+    private List<FileSummary> bindLotDocumentDraft(Caller caller, BindingTarget target, UUID draftId, List<UUID> ids) {
+        if (target.resourceId() == null || ids == null || ids.isEmpty() || ids.size() > 20
+                || ids.stream().anyMatch(id -> id == null) || new HashSet<>(ids).size() != ids.size()) {
+            throw new AppException(ErrorCode.INVALID_INPUT);
+        }
+        if (!properties.enabled()) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Attachments are disabled");
+        if (caller.channel() != AccessChannel.TENANT) throw new AppException(ErrorCode.FORBIDDEN);
+        var scope = authorizer.authorizeIntent(caller, new IntentRequest(Purpose.LOT_DOCUMENT_CREATE, null, draftId, null, null, 0));
+        if (!scope.farmId().equals(target.farmId())) throw notFound();
+        var handler = purposes.require(Purpose.LOT_DOCUMENT);
+        handler.authorizeBinding(caller, target);
+        manifests.lockCapacity(target.farmId());
+        Map<UUID, Manifest> files = new LinkedHashMap<>();
+        for (UUID id : ids.stream().sorted(Comparator.naturalOrder()).toList()) {
+            Manifest file = manifests.lockForBinding(target.farmId(), id).orElseThrow(this::notFound);
+            if (!file.scope().uploaderId().equals(caller.userId())
+                    || file.scope().purpose() != Purpose.LOT_DOCUMENT_CREATE
+                    || !draftId.equals(file.scope().draftId())) {
+                throw notFound();
+            }
+            files.put(id, file);
+        }
+        Instant now = Instant.now();
+        long bytes = 0;
+        for (Manifest file : files.values()) {
+            if (file.state() != State.READY || !file.expiresAt().isAfter(now)
+                    || file.actualBytes() == null || file.actualBytes() != file.expectedBytes()
+                    || file.verifiedMediaType() == null || !file.declaredMediaType().equals(file.verifiedMediaType())) {
+                throw conflict();
+            }
+            boolean okType = "image/png".equals(file.verifiedMediaType())
+                    || "image/jpeg".equals(file.verifiedMediaType())
+                    || "application/pdf".equals(file.verifiedMediaType());
+            if (!okType) throw new AppException(ErrorCode.INVALID_INPUT);
+            bytes += file.actualBytes();
+        }
+        if (bytes > 50L * 1024 * 1024) throw new AppException(ErrorCode.INVALID_INPUT);
+        for (Manifest file : files.values()) {
+            manifests.recordBinding(file.id(), target.farmId(), Purpose.LOT_DOCUMENT_CREATE);
+            if (manifests.bindReady(file.id(), target.farmId()) != 1) throw conflict();
+        }
+        handler.link(caller, target, ids);
+        return ids.stream().map(id -> {
+            Manifest file = files.get(id);
+            return new FileSummary(id, file.fileName(), file.verifiedMediaType(), file.actualBytes(), State.BOUND,
+                    AttachmentLinks.path(caller, id) + "/content");
+        }).toList();
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

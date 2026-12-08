@@ -43,8 +43,8 @@ async function uploadPhoto(
   );
   if (!meta.uploadPath || !meta.statusPath) throw new Error('Upload path missing');
   await putContent(farmId, meta.uploadPath, bytes, 'image/jpeg');
-  // The scan takes seconds: ask often (every 1.5 s at most) so a ready photo is bound at once, for up to about 90 s.
-  for (let attempt = 0, delay = 500; attempt < 60; attempt++, delay = Math.min(delay * 1.5, 1500)) {
+  // The server triggers scanning right after upload: poll quickly at first (250 ms → 1 s cap) for up to ~90 s.
+  for (let attempt = 0, delay = 250; attempt < 95; attempt++, delay = Math.min(Math.round(delay * 1.4), 1000)) {
     const status = await getAttachment(farmId, meta.statusPath);
     if (status.state === 'READY' || status.state === 'BOUND') return meta.id;
     if (status.state === 'REJECTED' || status.state === 'DELETED')

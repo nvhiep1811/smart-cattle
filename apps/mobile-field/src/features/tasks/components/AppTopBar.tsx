@@ -7,7 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccountDisplayName, useProfile } from '@/features/auth';
 import { useUnreadCount } from '@/features/notifications';
 import { useI18n } from '@/i18n';
-import { useLaunchTransition } from '@/providers';
 import { useOnline, useOutbox } from '@/sync';
 import { colors, MAX_SCALE, useDesign } from '@/theme';
 import { OutboxSheet } from './OutboxSheet';
@@ -29,7 +28,6 @@ export function AppTopBar() {
   const insets = useSafeAreaInsets();
   const { u, width } = useDesign();
   const { locale, toggleLocale } = useI18n();
-  const { runTransition } = useLaunchTransition();
   const unread = useUnreadCount();
   const profile = useProfile();
   const queue = useOutbox(profile?.farmId);
@@ -38,14 +36,8 @@ export function AppTopBar() {
   const [queueOpen, setQueueOpen] = useState(false);
   const name = useAccountDisplayName(profile) || profile?.username || t`Nhân viên`;
 
-  const switchLanguage = () => {
-    void runTransition(
-      async () => {
-        toggleLocale();
-      },
-      { minVisibleMs: 320, maxHoldMs: 500 },
-    );
-  };
+  // The words change in place: no launch splash over a language switch.
+  const switchLanguage = toggleLocale;
 
   return (
     <View

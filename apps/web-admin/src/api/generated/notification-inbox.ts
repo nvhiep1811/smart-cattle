@@ -11,6 +11,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** @description The selected farm shows the recipient's notifications for that farm. An active farm owner also sees their own OWNER_PLAN_TERM notifications across all farms they own. Pagination and unread filtering apply to the same visible items. */
     get: operations['listNotifications'];
     put?: never;
     post?: never;
@@ -33,6 +34,7 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
+    /** @description An owner may mark their OWNER_PLAN_TERM notification as read from any farm they actively own. The notification has one shared readAt across those farms. Other notifications remain scoped to their original inbox. */
     patch: operations['markNotificationRead'];
     trace?: never;
   };

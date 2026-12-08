@@ -4,6 +4,7 @@ import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantContext;
+import com.smartcattle.core_service.domain.catalog.api.LotOpening;
 import com.smartcattle.core_service.domain.cattle.api.EarTagStock;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.operations.acceptance.AcceptanceService;
@@ -33,8 +34,10 @@ public class IntakeOrderService {
     private final TenantContext tenant;
     private final IntakeOrderRepository repo;
     private final EarTagStock tags;
+    private final LotOpening lots;
     private final WorkTaskLifecycleService work;
     private final AcceptanceService acceptance;
+    private final LotDocumentService documents;
 
     @Transactional
     public Order create(UUID farm, String key, CreateRequest r) {
@@ -63,11 +66,18 @@ public class IntakeOrderService {
             if (r.moreBarnIds() != null) barnIds.addAll(r.moreBarnIds());
             if (barnIds.stream().distinct().count() != barnIds.size()) throw invalid("Each barn is named once");
             var names = new ArrayList<String>();
-            var places = new ArrayList<UUID>();
             for (UUID b : barnIds) {
                 names.add(repo.lotBarn(farm, b).orElseThrow(() -> invalid("The cows go into a barn in use, not an isolation barn")));
                 if (!repo.empty(farm, b))
                     throw new AppException(ErrorCode.CONFLICT, "Cows come in only into an empty barn: one barn holds one lot");
+            }
+            if (r.newBarn() != null) {
+                String newName = r.newBarn().name().strip();
+                barnIds.add(lots.openBarn(farm, newName, r.newBarn().capacity()));
+                names.add(newName);
+            }
+            var places = new ArrayList<UUID>();
+            for (UUID b : barnIds) {
                 int free = Math.max(0, repo.free(farm, b));
                 for (int i = 0; i < free && places.size() < head; i++) places.add(b);
             }
@@ -90,7 +100,10 @@ public class IntakeOrderService {
                     about.isEmpty() ? null : String.join(" · ", about), r.scheduledAt(),
                     r.dueAt() == null ? r.busyUntil() : r.dueAt(), Priority.NORMAL, r.assignedMembershipId(), r.busyUntil()));
             acceptance.attachIntake(farm, task.id(), helpers);
-            repo.insert(farm, task.id(), r, stock, own, unknown, places, actor);
+            UUID orderId = repo.insert(farm, task.id(), r, stock, own, unknown, places, actor);
+            if (r.documents() != null && !r.documents().isEmpty()) {
+                documents.attachFromDraft(farm, actor, orderId, task.id(), null, r.documentDraftId(), r.documents());
+            }
             return repo.byTask(farm, task.id()).orElseThrow();
         });
     }

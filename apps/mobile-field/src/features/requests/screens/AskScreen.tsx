@@ -30,7 +30,7 @@ import type { SupplyMeasure } from '@/lib/supplyMeasure';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { useAsk, useTargetBarns } from '../hooks/useRequests';
-import { checkRequest } from '../utils/requests';
+import { checkRequest, moveTargets } from '../utils/requests';
 
 const TITLE: Record<RequestType, string> = {
   CATTLE_MOVE: 'Xin chuyển chuồng',
@@ -87,13 +87,12 @@ export function AskScreen({
 
   const options = useMemo(
     () =>
-      (barns.data ?? [])
-        .filter((b) => b.id !== fromBarnId)
-        .filter((b) =>
-          type === 'ISOLATION'
-            ? b.layout?.purpose === 'ISOLATION'
-            : b.layout?.purpose !== 'ISOLATION',
-        )
+      (type === 'ISOLATION'
+        ? (barns.data ?? []).filter(
+            (b) => b.id !== fromBarnId && b.layout?.purpose === 'ISOLATION',
+          )
+        : moveTargets(barns.data ?? [], fromBarnId)
+      )
         .map((b) => {
           const room = b.capacity - b.occupancy;
           return {

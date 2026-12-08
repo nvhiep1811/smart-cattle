@@ -2,10 +2,10 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { StatusBar } from 'expo-status-bar';
 import { Image as ImageIcon, Sparkles, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Linking, Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Photo } from '@/api/scan.api';
-import { PrimaryButton } from '@/components/ui';
+import { CameraPermission } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 
@@ -78,22 +78,15 @@ export function SkinSetCamera({
         {open && permission?.granted ? (
           <CameraView ref={camera} animateShutter style={{ position: 'absolute', inset: 0 }} />
         ) : (
-          <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: u(28), gap: u(16) }}>
-            <Text
-              maxFontSizeMultiplier={MAX_SCALE}
-              style={{ color: '#fff', fontSize: u(17), fontWeight: '400', textAlign: 'center' }}
-            >
-              {canOpenSettings
+          <CameraPermission
+            message={
+              canOpenSettings
                 ? 'Quyền camera đang tắt. Mở Cài đặt để cho phép chụp da bò.'
-                : 'Cần quyền camera để chụp da bò.'}
-            </Text>
-            <PrimaryButton
-              label={canOpenSettings ? 'Mở Cài đặt' : 'Cho phép dùng camera'}
-              onPress={() =>
-                canOpenSettings ? void Linking.openSettings() : void requestPermission()
-              }
-            />
-          </View>
+                : 'Cần quyền camera để chụp da bò.'
+            }
+            canOpenSettings={canOpenSettings}
+            onAllow={() => void requestPermission()}
+          />
         )}
 
         <View
@@ -141,21 +134,23 @@ export function SkinSetCamera({
           </Pressable>
         </View>
 
-        {/* The frame of the part asked: the whole cow wide, or the skin near and square. */}
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            left: close ? u(48) : u(16),
-            right: close ? u(48) : u(16),
-            top: close ? '22%' : '26%',
-            aspectRatio: close ? 1 : 4 / 3,
-          }}
-        >
-          {(['tl', 'tr', 'bl', 'br'] as const).map((p) => (
-            <View key={p} style={corner(p)} />
-          ))}
-        </View>
+        {/* The frame of the part asked: the whole cow wide, or the skin near and square (over a running camera). */}
+        {open && permission?.granted && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: close ? u(48) : u(16),
+              right: close ? u(48) : u(16),
+              top: close ? '22%' : '26%',
+              aspectRatio: close ? 1 : 4 / 3,
+            }}
+          >
+            {(['tl', 'tr', 'bl', 'br'] as const).map((p) => (
+              <View key={p} style={corner(p)} />
+            ))}
+          </View>
+        )}
 
         <View
           style={{

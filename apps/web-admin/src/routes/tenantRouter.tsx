@@ -1,5 +1,6 @@
 import { Suspense, lazy, type ReactNode } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
+import { RequirePlanFeature } from '../modules/tenant/account/components/RequirePlanFeature';
 import { PageSkeleton } from '../components/ui/PageSkeleton';
 import { NotFound } from '../components/ui/NotFound';
 import { ThemeProvider } from '../contexts/ThemeContext';
@@ -74,10 +75,8 @@ const lazyPage = {
   CowTwinPage: lazy(() =>
     import('../modules/tenant/cattle/pages/CowTwinPage').then((m) => ({ default: m.CowTwinPage })),
   ),
-  SubscriptionPage: lazy(() =>
-    import('../modules/tenant/billing/pages/SubscriptionPage').then((m) => ({
-      default: m.SubscriptionPage,
-    })),
+  AccountPage: lazy(() =>
+    import('../modules/tenant/account/pages/AccountPage').then((m) => ({ default: m.AccountPage })),
   ),
   PayOsCallbackPage: lazy(() =>
     import('../modules/tenant/billing/pages/PayOsCallbackPage').then((m) => ({
@@ -206,7 +205,11 @@ export const createTenantRouter = (surface: 'tenant' | 'combined' = 'combined') 
         { path: 'health', element: page(<lazyPage.HealthBookPage />) },
         {
           path: 'reports',
-          element: page(<lazyPage.ReportsAnalyticsPage />),
+          element: page(
+            <RequirePlanFeature feature="fcrReport">
+              <lazyPage.ReportsAnalyticsPage />
+            </RequirePlanFeature>,
+          ),
         },
         {
           path: 'ai-scan',
@@ -217,10 +220,9 @@ export const createTenantRouter = (surface: 'tenant' | 'combined' = 'combined') 
           element: page(<lazyPage.StaffManagementPage />),
         },
         { path: 'staff/:workerId', element: page(<lazyPage.StaffProfilePage />) },
-        {
-          path: 'billing',
-          element: page(<lazyPage.SubscriptionPage />),
-        },
+        { path: 'account', element: page(<lazyPage.AccountPage />) },
+        // Plans are bought per owner account now; the old per-farm board (and its ?add=1) opens Tài khoản.
+        { path: 'billing', element: <RedirectPreservingSearch to="/app/account" /> },
         {
           path: 'billing/return',
           element: page(<lazyPage.PayOsCallbackPage mode="return" />),
@@ -229,16 +231,20 @@ export const createTenantRouter = (surface: 'tenant' | 'combined' = 'combined') 
           path: 'billing/cancel',
           element: page(<lazyPage.PayOsCallbackPage mode="cancel" />),
         },
-        {
-          path: 'settings',
-          element: page(<lazyPage.SubscriptionPage />),
-        },
+        { path: 'settings', element: <RedirectPreservingSearch to="/app/account" /> },
         { path: 'barns', element: page(<lazyPage.BarnsPage />) },
         { path: 'barns/:barnId', element: page(<lazyPage.BarnDetailPage />) },
         { path: 'lots', element: page(<lazyPage.LotsPage />) },
         { path: 'lots/methods', element: page(<lazyPage.CareMethodsPage />) },
         { path: 'tasks', element: page(<lazyPage.TodayTasksPage />) },
-        { path: 'lots/profit', element: page(<lazyPage.LotProfitPage />) },
+        {
+          path: 'lots/profit',
+          element: page(
+            <RequirePlanFeature feature="lotProfit">
+              <lazyPage.LotProfitPage />
+            </RequirePlanFeature>,
+          ),
+        },
         { path: 'lots/sale', element: page(<lazyPage.LotSalePage />) },
         { path: 'lots/plan', element: page(<lazyPage.LotPlanPage />) },
         { path: 'lots/plan/:lotId', element: page(<lazyPage.LotPlanPage />) },

@@ -30,8 +30,12 @@ public class SubscriptionFeatureGuard {
         if (farm == null || capability == null) throw new AppException(ErrorCode.INVALID_INPUT);
         if (properties.mode() == EnforcementMode.OFF) return;
         EffectivePolicy effective = policy(farm, Instant.now(), capability.name());
-        if (effective == null || effective.state() == PolicyState.LEGACY_COMPAT) return;
+        if (effective == null) return;
         if (!effective.snapshot().policy().capabilities().contains(capability)) {
+            deny(ErrorCode.FEATURE_NOT_INCLUDED, capability.name());
+        } else if ((capability == Capability.FCR_REPORT || capability == Capability.LOT_PROFIT)
+                && effective.expiresAt() == null && usage.countForOwner(resolver.ownerOf(farm), Instant.now(), null)
+                        .exceeds(effective.snapshot().policy().limits())) {
             deny(ErrorCode.FEATURE_NOT_INCLUDED, capability.name());
         }
     }
@@ -39,17 +43,43 @@ public class SubscriptionFeatureGuard {
     /** Farm serialization and the actual increment belong to the same caller transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireIncrease(UUID farm, Capacity capacity, long delta) {
+        requireIncrease(farm, capacity, delta, null);
+    }
+
+    void requireIncrease(UUID farm, Capacity capacity, long delta, UUID worker) {
         if (farm == null || capacity == null || delta < 0) throw new AppException(ErrorCode.INVALID_INPUT);
         if (delta == 0 || properties.mode() == EnforcementMode.OFF) return;
         jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, farm);
         Instant at = Instant.now();
         EffectivePolicy effective = policy(farm, at, capacity.name());
-        if (effective == null || effective.state() == PolicyState.LEGACY_COMPAT) return;
+        if (effective == null) return;
+        UUID owner = resolver.ownerOf(farm);
+        usage.lockOwner(owner);
+        at = Instant.now();
+        effective = policy(farm, at, capacity.name());
+        if (effective == null) return;
         var limits = effective.snapshot().policy().limits();
-        Long limit = capacity == Capacity.ACTIVE_CATTLE ? limits.activeCattle() : limits.workerSeats();
+        Long limit = switch (capacity) {
+            case ACTIVE_CATTLE -> limits.activeCattle();
+            case WORKER_SEATS -> limits.workerSeats();
+            case FARMS -> limits.farms();
+        };
         if (limit == null) return; // Explicit unlimited, never missing-policy fallback.
-        var current = usage.count(farm, at);
-        long used = capacity == Capacity.ACTIVE_CATTLE ? current.activeCattle() : current.workerSeats();
+        var current = usage.countForOwner(owner, at, worker);
+        if (capacity == Capacity.WORKER_SEATS && current.workerCounted()) return;
+        if (effective.expiresAt() == null && current.exceeds(limits)) {
+            deny(ErrorCode.SUBSCRIPTION_LIMIT_EXCEEDED, capacity.name());
+            return;
+        }
+        long used = switch (capacity) {
+            case ACTIVE_CATTLE -> current.activeCattle();
+            case WORKER_SEATS -> current.workerSeats();
+            case FARMS -> current.farms();
+        };
+        requireAvailable(used, delta, limit, capacity);
+    }
+
+    private void requireAvailable(long used, long delta, long limit, Capacity capacity) {
         // Subtract only after checking overage; adding delta could overflow Long.MAX_VALUE.
         if (used > limit || delta > limit - used) deny(ErrorCode.SUBSCRIPTION_LIMIT_EXCEEDED, capacity.name());
     }
@@ -57,14 +87,14 @@ public class SubscriptionFeatureGuard {
     private EffectivePolicy policy(UUID farm, Instant at, String target) {
         try {
             EffectivePolicy effective = resolver.resolve(farm, at);
-            if (effective.state() == PolicyState.UNCONFIGURED
-                    || (effective.state() == PolicyState.EXPLICIT && effective.snapshot() == null)) {
+            if (effective.state() != PolicyState.EXPLICIT || !EntitlementResolver.usesOwnerTerm(effective)) {
                 deny(ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE, target);
                 return null;
             }
             return effective;
         } catch (AppException failure) {
-            if (failure.getErrorCode() != ErrorCode.SERVICE_UNAVAILABLE) throw failure;
+            if (failure.getErrorCode() != ErrorCode.SERVICE_UNAVAILABLE
+                    && failure.getErrorCode() != ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE) throw failure;
             deny(ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE, target);
             return null;
         }

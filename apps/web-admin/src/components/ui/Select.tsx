@@ -21,6 +21,7 @@ interface SelectProps<T extends string> {
   /** Lets a `<label htmlFor>` name the control. */
   id?: string;
   'aria-label'?: string;
+  'aria-invalid'?: boolean;
   /** Muted text in front of the value inside the trigger: "Loại  Kỹ thuật". */
   prefix?: React.ReactNode;
   /** Icon at the start of the trigger. */
@@ -80,6 +81,7 @@ export function Select<T extends string>({
   options,
   id,
   'aria-label': ariaLabel,
+  'aria-invalid': ariaInvalid,
   prefix,
   leading,
   placeholder,
@@ -268,6 +270,7 @@ export function Select<T extends string>({
         type="button"
         role="combobox"
         aria-label={ariaLabel}
+        aria-invalid={ariaInvalid || undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}

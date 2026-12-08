@@ -3,6 +3,7 @@ package com.smartcattle.core_service.domain.cattle.dto;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.*;
+import java.util.List;
 import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -34,6 +35,8 @@ public final class CattleDtos {
             @NotBlank @Size(max=1000) String reason, @JsonInclude(JsonInclude.Include.NON_NULL) @Min(1) Integer slotNo) {
         public MovementRequest(UUID toBarnId, LocalDateTime movedAt, String reason) { this(toBarnId,movedAt,reason,null); }
     }
+    public record GroupMovementRequest(@NotEmpty List<@NotNull UUID> cattleIds, @NotNull UUID toBarnId,
+            @NotNull @PastOrPresent LocalDateTime movedAt, @Size(max=1000) String reason) { }
     public record GrowthRequest(@NotNull @PastOrPresent LocalDateTime measuredAt,
             @NotNull @DecimalMin(value="0",inclusive=false) @Digits(integer=9,fraction=3) BigDecimal weightKg,
             @Size(max=1000) String note) { }

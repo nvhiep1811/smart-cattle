@@ -15,14 +15,12 @@ paths:
     get:
       operationId: listSubscriptionPayments
       tags: [Subscriptions]
-      summary: Owner payment and credit transaction history
+      summary: Owner payment and refund history
       description: >-
-        Requires the current active Owner membership through FarmBillingAccess.
-        Business READ_ONLY entitlement does not prevent this billing read.
-        Existing ACTIVE/PENDING_ACTIVATION farm rules remain unchanged; stopped farms are not newly admitted.
-        Unknown events without a persisted order binding cannot be scoped and are omitted.
-        Order/plan display comes from stored order or quote snapshots, never the current catalog.
-        No payment/provider reconciliation, refund execution, credit posting, audit or Sync writes occur.
+        Requires a current Owner membership in the selected active farm.
+        Only orders placed by the viewing account in that farm are included.
+        Unbound events cannot be attributed and are omitted.
+        Plan display comes from the stored order snapshot. The endpoint reads recorded events and refunds.
         Sort is recordedAt DESC, id DESC; offset pagination is stable for an unchanged dataset,
         not an immutable multi-request snapshot while new records arrive.
       parameters:
@@ -74,7 +72,7 @@ components:
   schemas:
     Kind:
       type: string
-      enum: [PROVIDER_PAYMENT, MANUAL_REFUND, CREDIT_CONVERSION, CREDIT_CHARGE, CREDIT_REVERSAL, CREDIT_DELAY, CREDIT_PAID_RESOLUTION]
+      enum: [PROVIDER_PAYMENT, MANUAL_REFUND]
     Status:
       type: string
       enum: [UNMATCHED, REJECTED, VERIFIED, APPLIED, REQUIRES_RECONCILIATION, RECORDED]
@@ -86,7 +84,7 @@ components:
         id:
           type: string
           description: Stable unique namespaced source identity; independent of state or paging.
-          examples: ['payment:aa32e35c-cc4a-40be-bb8d-f89908ac39da', 'refund:aa32e35c-cc4a-40be-bb8d-f89908ac39da:2', 'credit:aa32e35c-cc4a-40be-bb8d-f89908ac39da']
+          examples: ['payment:aa32e35c-cc4a-40be-bb8d-f89908ac39da', 'refund:aa32e35c-cc4a-40be-bb8d-f89908ac39da:2']
         kind: {$ref: '#/components/schemas/Kind'}
         status: {$ref: '#/components/schemas/Status'}
         resolutionState:
@@ -96,16 +94,15 @@ components:
         recordedAt:
           type: string
           format: date-time
-          description: Server received_at (provider event), recorded_at (refund action) or created_at (credit journal); never provider-supplied raw time.
+          description: Server received_at (provider event), or recorded_at (refund action), never provider-supplied time.
         amount:
           type: integer
           format: int64
           description: >-
             Provider event reported amount is positive, even when rejected (not proof of a successful receipt).
-            Recorded refund is negative cash. Credit uses the signed journal delta, including zero entries.
-            Never sum these kinds into cash/revenue totals or infer receipts from credit-funded orders.
-        currency: {type: string, description: 'Stored event currency; VND for recorded refunds/credit.'}
-        orderId: {type: [string, 'null'], format: uuid, description: 'Nullable for credit without a related order.'}
+            A recorded refund is a negative amount. Event amounts alone do not establish net revenue.
+        currency: {type: string, description: 'Stored event currency; VND for recorded refunds.'}
+        orderId: {type: [string, 'null'], format: uuid}
         planId: {type: [string, 'null'], format: uuid}
         planVersion: {type: [integer, 'null'], format: int64}
         planCode: {type: [string, 'null'], description: 'Stored snapshot code; null if unavailable, never reconstructed from the live catalog.'}

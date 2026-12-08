@@ -39,7 +39,7 @@ public class FarmBillingAccessRepository {
     public void updateSetup(FarmSetupDto next, long expectedVersion) {
         int updated = jdbc.update("""
                 UPDATE farms SET name=?,address=?,country_code=?,province_code=?,version=version+1
-                WHERE id=? AND version=? AND status IN ('ACTIVE','PENDING_ACTIVATION')
+                WHERE id=? AND version=? AND status='ACTIVE'
                 """, next.name(), next.address(), next.countryCode(), next.provinceCode(), next.id(), expectedVersion);
         if (updated != 1) throw new AppException(ErrorCode.CONFLICT);
     }
@@ -59,7 +59,7 @@ public class FarmBillingAccessRepository {
         return jdbc.query("""
                 SELECT m.id,m.farm_role,f.status FROM farm_memberships m JOIN farms f ON f.id=m.farm_id
                 JOIN users u ON u.id=m.user_id WHERE m.farm_id=? AND m.user_id=? AND m.status='ACTIVE'
-                  AND (f.status='ACTIVE' OR (f.status='PENDING_ACTIVATION' AND m.farm_role='FARM_OWNER'))
+                  AND f.status='ACTIVE'
                   AND u.enabled=true AND u.platform_role IS NULL AND u.token_version=?
                 """, (row, index) -> new SummaryAccess(row.getObject("id", UUID.class), Status.valueOf(row.getString("status")),
                 FarmRole.valueOf(row.getString("farm_role"))), farm, user, tokenVersion).stream().findFirst();
@@ -69,7 +69,7 @@ public class FarmBillingAccessRepository {
         return jdbc.query("""
                 SELECT m.id FROM farm_memberships m JOIN farms f ON f.id=m.farm_id JOIN users u ON u.id=m.user_id
                 WHERE m.farm_id=? AND m.user_id=? AND m.status='ACTIVE' AND m.farm_role='FARM_OWNER'
-                  AND f.status IN ('ACTIVE','PENDING_ACTIVATION') AND u.enabled=true
+                  AND f.status='ACTIVE' AND u.enabled=true
                   AND u.platform_role IS NULL AND u.token_version=?
                 """, (row, index) -> row.getObject(1, UUID.class), farm, user, tokenVersion).stream().findFirst();
     }
@@ -85,10 +85,5 @@ public class FarmBillingAccessRepository {
     public Status lockFarm(UUID farm) {
         return jdbc.query("SELECT status FROM farms WHERE id=? FOR UPDATE", (row, index) -> Status.valueOf(row.getString(1)), farm)
                 .stream().findFirst().orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN));
-    }
-
-    public void activatePending(UUID farm) {
-        int changed = jdbc.update("UPDATE farms SET status='ACTIVE',version=version+1 WHERE id=? AND status='PENDING_ACTIVATION'", farm);
-        if (changed == 0 && lockFarm(farm) != Status.ACTIVE) throw new AppException(ErrorCode.FORBIDDEN);
     }
 }

@@ -1,5 +1,6 @@
 -- SmartCattle development/demo seed data.
 -- Run only against a local development database AFTER Core Service has completed Flyway.
+-- Then run seed-dev-account.sql, seed-dev-barns.sql and seed-dev-support.sql in that order.
 -- This script is transactional and idempotent for its fixed demo IDs. Re-running resets those demo rows;
 -- do not reuse the demo accounts or farm for real/shared data.
 -- PowerShell from repository root (adjust DB/user if your compose env overrides defaults):
@@ -44,14 +45,6 @@ VALUES
 ON CONFLICT (id) DO UPDATE SET farm_id = EXCLUDED.farm_id, user_id = EXCLUDED.user_id,
     farm_role = EXCLUDED.farm_role, status = EXCLUDED.status;
 
--- The default free plan is inserted by Flyway V2 and retains this stable ID.
-INSERT INTO farm_subscriptions (id, farm_id, service_plan_id, status, started_at, expires_at, auto_renew)
-VALUES ('22000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001',
-        '00000000-0000-0000-0000-000000000001', 'ACTIVE', now() - interval '90 days', NULL, FALSE)
-ON CONFLICT (id) DO UPDATE SET farm_id = EXCLUDED.farm_id, service_plan_id = EXCLUDED.service_plan_id,
-    status = EXCLUDED.status, started_at = EXCLUDED.started_at, expires_at = EXCLUDED.expires_at,
-    auto_renew = EXCLUDED.auto_renew;
-
 INSERT INTO barns (id, farm_id, name, capacity, status, description)
 VALUES
     ('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Chuồng A - Bò vỗ béo', 30, 'ACTIVE', 'Khu chuồng chính, có máng ăn và khu theo dõi riêng.'),
@@ -59,11 +52,11 @@ VALUES
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, capacity = EXCLUDED.capacity,
     status = EXCLUDED.status, description = EXCLUDED.description;
 
--- One lot, one barn: each running lot is placed in its barn (V131).
+-- The main barns anchor the demo lots. The intake history is seeded after the rest of their cattle.
 INSERT INTO production_batches (id, farm_id, name, start_date, expected_end_date, status, note, barn_id)
 VALUES
-    ('31000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Lứa vỗ béo tháng này', CURRENT_DATE - 75, CURRENT_DATE + 45, 'ACTIVE', 'Lứa mẫu phục vụ theo dõi tăng trưởng và lập kế hoạch xuất bán.', '30000000-0000-0000-0000-000000000001'),
-    ('31000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'Lứa bò tơ đầu năm', CURRENT_DATE - 180, NULL, 'ACTIVE', 'Nhóm bò tơ đang được theo dõi riêng.', '30000000-0000-0000-0000-000000000002')
+    ('31000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Vỗ béo · ' || to_char(CURRENT_DATE - 75, 'DD/MM/YYYY'), CURRENT_DATE - 75, CURRENT_DATE + 45, 'ACTIVE', 'Lô mẫu theo dõi tăng trưởng và lập kế hoạch xuất bán.', '30000000-0000-0000-0000-000000000001'),
+    ('31000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'Bò tơ · ' || to_char(CURRENT_DATE - 180, 'DD/MM/YYYY'), CURRENT_DATE - 180, NULL, 'ACTIVE', 'Nhóm bò tơ đang được theo dõi riêng.', '30000000-0000-0000-0000-000000000002')
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, start_date = EXCLUDED.start_date,
     expected_end_date = EXCLUDED.expected_end_date, status = EXCLUDED.status, note = EXCLUDED.note, barn_id = EXCLUDED.barn_id;
 
@@ -235,7 +228,7 @@ VALUES
     ('70000000-0000-0000-0000-000000000010', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', NULL, NULL, 'FEED', 333000, CURRENT_DATE - 1, 'Chi phí thức ăn theo nhật ký cho ăn.', '50000000-0000-0000-0000-000000000001', NULL, NULL, '10000000-0000-0000-0000-000000000003', 'FEED', '52000000-0000-0000-0000-000000000002', 'ACTIVE'),
     ('70000000-0000-0000-0000-000000000011', '20000000-0000-0000-0000-000000000001', NULL, NULL, '31000000-0000-0000-0000-000000000001', 'FEED', 300000, CURRENT_DATE - 3, 'Chi phí cám hỗn hợp theo nhật ký cho ăn.', '50000000-0000-0000-0000-000000000002', NULL, NULL, '10000000-0000-0000-0000-000000000003', 'FEED', '52000000-0000-0000-0000-000000000003', 'ACTIVE'),
     ('70000000-0000-0000-0000-000000000012', '20000000-0000-0000-0000-000000000001', NULL, '40000000-0000-0000-0000-000000000002', NULL, 'TREATMENT', 28500, CURRENT_DATE - 5, 'Chi phí chăm sóc sức khỏe mẫu.', NULL, '60000000-0000-0000-0000-000000000001', NULL, '10000000-0000-0000-0000-000000000003', 'TREATMENT', '62000000-0000-0000-0000-000000000001', 'ACTIVE'),
-    ('70000000-0000-0000-0000-000000000013', '20000000-0000-0000-0000-000000000001', NULL, NULL, '31000000-0000-0000-0000-000000000001', 'TRANSPORT', 420000, CURRENT_DATE - 60, 'Chi phí vận chuyển lứa bò mẫu.', NULL, NULL, NULL, '10000000-0000-0000-0000-000000000002', NULL, NULL, 'ACTIVE')
+    ('70000000-0000-0000-0000-000000000013', '20000000-0000-0000-0000-000000000001', NULL, NULL, '31000000-0000-0000-0000-000000000001', 'TRANSPORT', 420000, CURRENT_DATE - 60, 'Chi phí vận chuyển lô bò mẫu.', NULL, NULL, NULL, '10000000-0000-0000-0000-000000000002', NULL, NULL, 'ACTIVE')
 ON CONFLICT (id) DO UPDATE SET barn_id = EXCLUDED.barn_id, cattle_id = EXCLUDED.cattle_id,
     production_batch_id = EXCLUDED.production_batch_id, category = EXCLUDED.category, amount = EXCLUDED.amount,
     incurred_date = EXCLUDED.incurred_date, description = EXCLUDED.description, feed_type_id = EXCLUDED.feed_type_id,
@@ -244,7 +237,7 @@ ON CONFLICT (id) DO UPDATE SET barn_id = EXCLUDED.barn_id, cattle_id = EXCLUDED.
     status = EXCLUDED.status;
 
 INSERT INTO sale_plans (id, farm_id, name, expected_sale_date, selection_criteria, note, status, created_by)
-VALUES ('71000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Kế hoạch xuất bán lứa tháng này',
+VALUES ('71000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Kế hoạch xuất bán lô vỗ béo',
         CURRENT_DATE + 45, 'Bò đạt từ 320 kg trở lên, sức khỏe ổn định.', 'Kế hoạch mẫu; chưa phải giao dịch bán thực tế.',
         'PLANNED', '10000000-0000-0000-0000-000000000002')
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, expected_sale_date = EXCLUDED.expected_sale_date,
@@ -319,7 +312,7 @@ VALUES ('91000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-0000000
     '10000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002')
 ON CONFLICT (id) DO NOTHING;
 
--- Lứa vỗ béo tháng này runs that method (today is its day 12); Lứa bò tơ đầu năm is left without one to apply.
+-- The finishing lot runs the method (today is day 12). A method can still be applied to the young-cattle lot.
 INSERT INTO production_batch_care_plans (production_batch_id, farm_id, template_id, template_name, length_days,
     start_date, phases, tasks, applied_by, applied_at)
 SELECT '31000000-0000-0000-0000-000000000001', farm_id, id, name, length_days, CURRENT_DATE - 11, phases, tasks,
@@ -366,24 +359,34 @@ INSERT INTO farm_worker_barns (farm_id, membership_id, barn_id)
 VALUES ('20000000-0000-0000-0000-000000000001', '21000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000001')
 ON CONFLICT DO NOTHING;
 
--- Every animal standing in a placed lot's barn belongs to the lot, as V132 does for existing farms.
-CREATE TEMP TABLE lot_barn_joins ON COMMIT DROP AS
-SELECT c.farm_id, c.id AS cattle_id, pb.id AS lot, statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh' AS at
-FROM cattle c JOIN production_batches pb ON pb.farm_id = c.farm_id AND pb.barn_id = c.barn_id AND pb.status = 'ACTIVE'
-WHERE c.status = 'ACTIVE' AND c.deleted_at IS NULL AND c.production_batch_id IS DISTINCT FROM pb.id;
+-- A fresh dev database can still share the same PayOS merchant as the previous reset.
+-- Start its sequence at the current Unix time in milliseconds and keep it on subsequent seed runs.
+DO $dev_payment_order_codes$
+DECLARE
+    first_dev_code CONSTANT bigint := 1000000000000;
+    next_code bigint;
+BEGIN
+    IF current_database() <> 'smartcattle_db' THEN
+        RETURN;
+    END IF;
 
-UPDATE cattle_batch_memberships m SET effective_to = greatest(m.effective_from, j.at)
-FROM lot_barn_joins j
-WHERE m.farm_id = j.farm_id AND m.cattle_id = j.cattle_id AND m.effective_to IS NULL;
+    IF (SELECT last_value FROM subscription_provider_order_code_seq) >= first_dev_code THEN
+        RETURN;
+    END IF;
 
-INSERT INTO cattle_batch_memberships(id, farm_id, cattle_id, production_batch_id, effective_from, source)
-SELECT gen_random_uuid(), j.farm_id, j.cattle_id, j.lot,
-       greatest(j.at, coalesce((SELECT max(m.effective_to) FROM cattle_batch_memberships m
-                                WHERE m.farm_id = j.farm_id AND m.cattle_id = j.cattle_id), j.at)), 'REASSIGN'
-FROM lot_barn_joins j;
+    -- Take the sequence lock before checking again in case another seed is running.
+    ALTER SEQUENCE subscription_provider_order_code_seq CACHE 1;
+    IF (SELECT last_value FROM subscription_provider_order_code_seq) >= first_dev_code THEN
+        RETURN;
+    END IF;
 
-UPDATE cattle c SET production_batch_id = j.lot, updated_at = now()
-FROM lot_barn_joins j
-WHERE c.farm_id = j.farm_id AND c.id = j.cattle_id;
+    SELECT greatest(floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint,
+                    coalesce(max(provider_order_code), 0) + 1)
+    INTO next_code
+    FROM subscription_orders;
+
+    EXECUTE format('ALTER SEQUENCE subscription_provider_order_code_seq RESTART WITH %s', next_code);
+END
+$dev_payment_order_codes$;
 
 COMMIT;

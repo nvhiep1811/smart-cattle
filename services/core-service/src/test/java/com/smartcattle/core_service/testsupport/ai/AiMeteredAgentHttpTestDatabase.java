@@ -16,8 +16,6 @@ import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import com.smartcattle.core_service.integration.ai.gateway.AiInvocationContext;
 import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.AdviceRequest;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
-import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewService;
-import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewRepository;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.Map;
@@ -73,7 +71,6 @@ public abstract class AiMeteredAgentHttpTestDatabase {
                 JdbcTemplate fixtureJdbc = new JdbcTemplate(flyway.getConfiguration().getDataSource());
                 fixtureJdbc.queryForList("SELECT id FROM service_plans WHERE is_default OR (status='ACTIVE' AND price>0)", UUID.class)
                         .forEach(plan -> EntitlementTestFixtures.configure(fixtureJdbc, plan));
-                new LegacyEntitlementReviewService(new LegacyEntitlementReviewRepository(fixtureJdbc), new EntitlementPolicyCodec()).review();
             };
         }
     }
@@ -113,9 +110,11 @@ public abstract class AiMeteredAgentHttpTestDatabase {
 
     protected void policy(long allowance, boolean enabled) {
         String capabilities = enabled ? "[\"AI_AGENT\",\"AI_VISION\"]" : "[]";
-        jdbc.update("UPDATE service_plans SET entitlement_policy=?::jsonb,entitlement_policy_revision=entitlement_policy_revision+1 WHERE is_default",
-                "{\"schemaVersion\":2,\"capabilities\":" + capabilities + ",\"limits\":{\"activeCattle\":50,\"workerSeats\":10,\"aiAgentMonthly\":"
-                        + allowance + ",\"aiVisionMonthly\":" + (enabled ? 7 : 0) + "}}");
+        String snapshot = "{\"schemaVersion\":2,\"capabilities\":" + capabilities
+                + ",\"limits\":{\"activeCattle\":50,\"workerSeats\":10,\"aiAgentMonthly\":"
+                + allowance + ",\"aiVisionMonthly\":" + (enabled ? 7 : 0) + "}}";
+        EntitlementTestFixtures.configureDefaultFormula(jdbc, 50, 10, allowance, enabled ? 7 : 0, enabled);
+        if (actor != null) EntitlementTestFixtures.setFreeAccountPolicy(jdbc, actor.user(), snapshot);
     }
 
     protected JsonNode message(String key, String content, int expected) throws Exception { return submit("messages", key, content, expected); }

@@ -371,7 +371,7 @@ export interface paths {
     get: operations['listWorkTaskTargets'];
     /**
      * The owner names the cows of per-animal work, in order
-     * @description Owner only, before any cow is recorded (409 after). Every cow active in the farm, none twice.
+     * @description Owner only, before any cow is recorded. Every cow is active in the farm and appears once. A movement task requires one lot for the group (400 otherwise) and enough space in the destination. A barn held by another lot or occupied without a lot returns 409 with code `BARN_HELD_BY_OTHER_LOT`.
      */
     put: operations['nameWorkTaskTargets'];
     post?: never;
@@ -468,7 +468,7 @@ export interface paths {
     put?: never;
     /**
      * Owner decides on handed-in work
-     * @description ACCEPT completes the task at its hand-in time. ACCEPT_ANYWAY does the same and needs a note (accepted despite warnings). RETURN needs a note, may set redoDueAt, puts the task in RETURNED and notifies the assignee, who can add evidence and hand it in again.
+     * @description ACCEPT completes the task at its hand-in time. ACCEPT_ANYWAY does the same and needs a note (accepted despite warnings). RETURN needs a note, may set redoDueAt, puts the task in RETURNED and notifies the assignee, who can add evidence and hand it in again. Accepting a movement checks the destination and space for the entire group again. A 409 keeps the task SUBMITTED and every cow in place.
      */
     post: operations['reviewWorkTask'];
     delete?: never;
@@ -786,6 +786,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/cattle/{cattleId}/owner-readings': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        cattleId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner records weight, temperature, and condition for an active cow (strictly no photos)
+     * @description Takes effect immediately with no review step, writes history heading "Chủ trại ghi · không ảnh · HH:mm", opens or updates a health case when fever or symptoms are present, and optionally moves a symptomatic cow into an active isolation barn while keeping its lot.
+     */
+    post: operations['recordOwnerReading'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/intake-orders/self': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner enters 1 to 50 cows directly from the seller's sheet in one transaction
+     * @description Records a self-entered intake order (no work task, no review step), opens an optional new barn, starts a new lot on the empty barns, admits each cow, and writes initial health readings when temperature or condition is provided.
+     */
+    post: operations['enterSelfIntake'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/work-tasks/{id}/intake': {
     parameters: {
       query?: never;
@@ -898,7 +950,8 @@ export interface paths {
     /** Owner, the lot's papers (tủ hồ sơ), from the intakes accepted into it */
     get: operations['listLotDocuments'];
     put?: never;
-    post?: never;
+    /** Owner attaches purchase or sale papers (images or PDF) directly into a lot's cabinet */
+    post: operations['createLotDocument'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1783,7 +1836,15 @@ export interface components {
       kind: 'INVOICE' | 'CONTRACT' | 'QUARANTINE' | 'OTHER';
       attachmentIds: string[];
     };
-    /** @description A purchase paper: kind INVOICE (hoá đơn), CONTRACT (hợp đồng), QUARANTINE (giấy kiểm dịch), OTHER. lotId is the lot whose papers it is once the intake is accepted, null before. Its pages in order, each read at its downloadPath. */
+    LotDocumentCreateRequest: {
+      /** Format: uuid */
+      draftId: string;
+      name: string;
+      /** @enum {string} */
+      kind: 'INVOICE' | 'CONTRACT' | 'QUARANTINE' | 'OTHER';
+      attachmentIds: string[];
+    };
+    /** @description A purchase or sale paper: kind INVOICE (hoá đơn), CONTRACT (hợp đồng), QUARANTINE (giấy kiểm dịch), OTHER. intakeTaskId is null for owner self-intake or papers added directly to a lot; intakeOrderId links to the intake order when present; lotId is set once the paper belongs to a lot. */
     LotDocument: {
       /** Format: uuid */
       id: string;
@@ -1791,7 +1852,9 @@ export interface components {
       /** @enum {string} */
       kind: 'INVOICE' | 'CONTRACT' | 'QUARANTINE' | 'OTHER';
       /** Format: uuid */
-      intakeTaskId: string;
+      intakeTaskId: string | null;
+      /** Format: uuid */
+      intakeOrderId?: string | null;
       /** Format: uuid */
       lotId: string | null;
       /** @description Who kept it */
@@ -1803,6 +1866,8 @@ export interface components {
         attachmentId: string;
         position: number;
         downloadPath: string;
+        fileName?: string | null;
+        mediaType?: string | null;
       }[];
     };
     IntakeOrder: {
@@ -1946,7 +2011,7 @@ export interface components {
       /** Format: uuid */
       cattleId: string;
       /** Format: uuid */
-      workTaskId: string;
+      workTaskId: string | null;
       /** Format: date */
       entryDate?: string | null;
       breed: string;
@@ -1959,6 +2024,73 @@ export interface components {
       recordedAt?: string | null;
       recordedByName?: string | null;
       scans: components['schemas']['IntakeScan'][];
+    };
+    NewBarn: {
+      name: string;
+      capacity: number;
+    };
+    SelfCow: {
+      /** @enum {string} */
+      tagSource: 'STOCK' | 'ON_COW';
+      earTagCode: string;
+      weightKg: number;
+      temperature?: number | null;
+      healthy?: boolean | null;
+      signs?: string[] | null;
+      otherSigns?: string[] | null;
+      /** Format: uuid */
+      isolationBarnId?: string | null;
+    };
+    SelfIntakeRequest: {
+      breed: string;
+      /** Format: uuid */
+      careTemplateId?: string | null;
+      ageMonths: number;
+      /** @enum {string|null} */
+      sex?: 'MALE' | 'FEMALE' | null;
+      pricePerHead: number;
+      source?: string | null;
+      /** Format: uuid */
+      barnId: string;
+      moreBarnIds?: string[] | null;
+      newBarn?: components['schemas']['NewBarn'] | null;
+      keeperMembershipIds?: string[] | null;
+      cows: components['schemas']['SelfCow'][];
+      /** Format: uuid */
+      documentDraftId?: string | null;
+      documents?: components['schemas']['LotDocumentRequest'][] | null;
+    };
+    OwnerReadingRequest: {
+      weightKg?: number | null;
+      temperature?: number | null;
+      healthy?: boolean | null;
+      signs?: string[] | null;
+      otherSigns?: string[] | null;
+      /** Format: uuid */
+      isolationBarnId?: string | null;
+      note?: string | null;
+    };
+    OwnerReadingResult: {
+      /** Format: uuid */
+      cattleId: string;
+      /** Format: uuid */
+      healthRecordId?: string | null;
+      /** Format: uuid */
+      isolationBarnId?: string | null;
+      caseOpened: boolean;
+      /** @description Local business date-time */
+      recordedAt: string;
+    };
+    SelfIntakeResult: {
+      /** Format: uuid */
+      orderId: string;
+      /** Format: uuid */
+      lotId: string;
+      lotName: string;
+      cows: number;
+      barnNames: string[];
+      withoutTemperature: number;
+      withoutCondition: number;
     };
     Keeper: {
       /** Format: uuid */
@@ -2273,7 +2405,7 @@ export interface operations {
           evidence?: components['schemas']['Evidence'][];
           /**
            * Format: uuid
-           * @description A move only: the barn the task's named cows (PUT /work-tasks/{id}/targets) go to. They move when the owner accepts the handed-in work, at the time it was handed in; a returned task moves nothing.
+           * @description A move only: the barn the task's named cows (PUT /work-tasks/{id}/targets) go to. They move when the owner accepts the handed-in work, at the time it was handed in. Cows must share a lot. The destination must be in the same lot or vacant and unreserved, with room for the whole group.
            */
           toBarnId?: string | null;
           /**
@@ -2297,6 +2429,7 @@ export interface operations {
       400: components['responses']['InvalidInput'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
     };
   };
   submitWorkTaskEvidence: {
@@ -2701,6 +2834,8 @@ export interface operations {
         };
         content?: never;
       };
+      400: components['responses']['InvalidInput'];
+      409: components['responses']['Conflict'];
     };
   };
   photographTarget: {
@@ -2863,12 +2998,14 @@ export interface operations {
         content?: never;
       };
       404: components['responses']['NotFound'];
-      /** @description The task is not waiting for review */
+      /** @description The task is not waiting for review, or the move's destination is no longer allowed or has insufficient space. */
       409: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiResponse'];
+        };
       };
     };
   };
@@ -3445,6 +3582,8 @@ export interface operations {
           barnId: string;
           /** @description More empty barns when barnId cannot hold them all: the cows fill barnId first, then these in order (409 when they still do not fit, 400 when a barn named takes none); one lot */
           moreBarnIds?: string[];
+          /** @description Optional new active barn opened in the same step when the selected empty barns cannot hold all the cows */
+          newBarn?: components['schemas']['NewBarn'] | null;
           source?: string | null;
           /** @description What one cow costs, 0 for cows given free: each cow's purchase price, counted in the lot's profit */
           pricePerHead: number;
@@ -3460,6 +3599,12 @@ export interface operations {
           assignedMembershipId: string;
           helperMembershipIds?: string[];
           note?: string | null;
+          /**
+           * Format: uuid
+           * @description Optional LOT_DOCUMENT_CREATE draft holding uploaded purchase papers
+           */
+          documentDraftId?: string | null;
+          documents?: components['schemas']['LotDocumentRequest'][] | null;
         };
       };
     };
@@ -3490,6 +3635,119 @@ export interface operations {
         content?: never;
       };
       /** @description A tag that is not free in the stock */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  recordOwnerReading: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        cattleId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OwnerReadingRequest'];
+      };
+    };
+    responses: {
+      /** @description Readings recorded */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['OwnerReadingResult'];
+          };
+        };
+      };
+      /** @description Invalid input (e.g. healthy: fever cannot be healthy, isolationBarnId:, or empty reading) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Cattle not found in selected farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Cattle not active or isolation barn full/inactive */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  enterSelfIntake: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SelfIntakeRequest'];
+      };
+    };
+    responses: {
+      /** @description Cows entered into the herd and new lot */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['SelfIntakeResult'];
+          };
+        };
+      };
+      /** @description Validation error (row errors formatted as cows[i].field: reason, keeperMembershipIds:, barnId:, or newBarn:) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Tag not free / already known / on another open intake */
       409: {
         headers: {
           [name: string]: unknown;
@@ -3730,6 +3988,66 @@ export interface operations {
       };
       /** @description Not the farm's owner */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  createLotDocument: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        lot: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LotDocumentCreateRequest'];
+      };
+    };
+    responses: {
+      /** @description The paper kept in the lot's cabinet */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['LotDocument'];
+          };
+        };
+      };
+      /** @description Invalid paper name */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the farm's owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Lot or draft attachment not found in selected farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Attachment not ready or draft already consumed */
+      409: {
         headers: {
           [name: string]: unknown;
         };

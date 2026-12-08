@@ -2,16 +2,18 @@ package com.smartcattle.core_service.domain.catalog.service;
 
 import com.smartcattle.core_service.domain.catalog.api.CatalogChangePublisher;
 import com.smartcattle.core_service.domain.catalog.api.CatalogLookup;
+import com.smartcattle.core_service.domain.catalog.api.LotBarnMovements;
 import com.smartcattle.core_service.domain.catalog.api.LotCompletion;
 
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.*;
 import com.smartcattle.core_service.domain.catalog.repository.CatalogRepository;
+import com.smartcattle.core_service.domain.catalog.spi.LotCompletionEffects;
 import com.smartcattle.core_service.domain.catalog.spi.LotPlacementEffects;
 import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.common.exception.*;
 import com.smartcattle.core_service.common.paging.PageResponse;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,9 +25,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 @Transactional(readOnly=true)
-public class CatalogService implements CatalogLookup, LotCompletion, com.smartcattle.core_service.domain.catalog.api.LotOpening {
+public class CatalogService implements CatalogLookup, LotCompletion, LotBarnMovements, com.smartcattle.core_service.domain.catalog.api.LotOpening {
     private final CatalogChangePublisher changes;
     private final FarmCommandGuard guard;
     private final CatalogRepository repo;
@@ -33,6 +34,27 @@ public class CatalogService implements CatalogLookup, LotCompletion, com.smartca
     private final BarnSlotService slots;
     private final LotPlacementEffects placement;
     private final FarmSubscriptionAccess lifecycle;
+    private final Optional<LotCompletionEffects> completionEffects;
+
+    public CatalogService(CatalogChangePublisher changes, FarmCommandGuard guard, CatalogRepository repo,
+            BarnAreaProperties areaProperties, BarnSlotService slots, LotPlacementEffects placement,
+            FarmSubscriptionAccess lifecycle) {
+        this(changes, guard, repo, areaProperties, slots, placement, lifecycle, Optional.empty());
+    }
+
+    @Autowired
+    public CatalogService(CatalogChangePublisher changes, FarmCommandGuard guard, CatalogRepository repo,
+            BarnAreaProperties areaProperties, BarnSlotService slots, LotPlacementEffects placement,
+            FarmSubscriptionAccess lifecycle, Optional<LotCompletionEffects> completionEffects) {
+        this.changes = changes;
+        this.guard = guard;
+        this.repo = repo;
+        this.areaProperties = areaProperties;
+        this.slots = slots;
+        this.placement = placement;
+        this.lifecycle = lifecycle;
+        this.completionEffects = completionEffects == null ? Optional.empty() : completionEffects;
+    }
     public BarnResponse barn(UUID farm,UUID id) { guard.authorize(farm,false); return repo.barn(farm,id); }
     public BatchResponse batch(UUID farm,UUID id) { guard.authorize(farm,false); return repo.batch(farm,id); }
     @Override public BarnResponse requireBarn(UUID farm,UUID id) { return barn(farm,id); }
@@ -137,6 +159,11 @@ public class CatalogService implements CatalogLookup, LotCompletion, com.smartca
     @Override
     @Transactional
     public void addBarn(UUID farm,UUID lot,UUID barn) { addLotBarn(farm,lot,barn); }
+    @Override
+    @Transactional
+    public UUID openBarn(UUID farm,String name,int capacity) {
+        return createBarn(farm,new CreateBarnRequest(name,capacity,BarnStatus.ACTIVE,null,null)).id();
+    }
     @Transactional
     public BatchResponse updateBatch(UUID farm,UUID id,UpdateBatchRequest r) {
         UUID actor=guard.lock(farm,true); var old=repo.batch(farm,id);
@@ -145,6 +172,9 @@ public class CatalogService implements CatalogLookup, LotCompletion, com.smartca
         dates(start,end); BatchStatus status=r.status()==null?old.status():r.status();
         if(status==BatchStatus.COMPLETED && repo.activeBatchOccupancy(farm,id)>0)
             throw new AppException(ErrorCode.CONFLICT,"Active cattle prevent batch completion");
+        boolean completing=status==BatchStatus.COMPLETED && old.status()!=BatchStatus.COMPLETED;
+        if(completing && repo.hasOpenSalePlan(farm,id))
+            throw new AppException(ErrorCode.CONFLICT,"An open sale plan prevents batch completion");
         if(!start.equals(old.startDate()) && repo.activeBatchOccupancy(farm,id)>0)
             throw new AppException(ErrorCode.CONFLICT,"Cannot change start date of an occupied batch");
         UUID barn=r.barnId()==null?old.barnId():r.barnId();
@@ -154,7 +184,22 @@ public class CatalogService implements CatalogLookup, LotCompletion, com.smartca
         if(barn!=null && (moved || (status==BatchStatus.ACTIVE && old.status()!=BatchStatus.ACTIVE))) placeable(farm,id,barn,status);
         var result=repo.updateBatch(farm,id,name(r.name(),old.name()),start,end,status,r.note()==null?old.note():r.note(),barn);
         if(barn!=null && moved && status==BatchStatus.ACTIVE) placement.placed(farm,actor,id,barn);
+        if(completing) completionEffects.ifPresent(effects->effects.completed(farm,id));
         changes.batch(actor,result); return result;
+    }
+    /**
+     * Owner only: removes a lot created by mistake. One that ever held cattle, feed logs, expenses, sale plans,
+     * documents, FCR closes or non-cancelled work keeps its history, so it is refused (409) and can be completed instead.
+     */
+    @Transactional
+    public BatchResponse deleteBatch(UUID farm,UUID id) {
+        UUID actor=guard.lock(farm,true);
+        lifecycle.requireWriteAdmission(farm);
+        var old=repo.batch(farm,id);
+        if(repo.activeBatchOccupancy(farm,id)>0 || repo.batchInUse(farm,id))
+            throw new AppException(ErrorCode.CONFLICT,"Only an unused lot can be deleted; complete it instead");
+        repo.deleteBatch(farm,id);
+        changes.deletedBatch(farm,actor,id); return old;
     }
     /**
      * A running lot takes one more barn when its barn is too small: one in use, not for isolation, with no running lot
@@ -172,11 +217,38 @@ public class CatalogService implements CatalogLookup, LotCompletion, com.smartca
             throw new AppException(ErrorCode.INVALID_INPUT,"An isolation barn holds no lot");
         if(barn.status()!=BarnStatus.ACTIVE) throw new AppException(ErrorCode.CONFLICT,"The barn is not in use");
         if(repo.runningLot(farm,barnId).isPresent()) throw new AppException(ErrorCode.CONFLICT,"The barn already has a running lot");
-        if(old.barnId()==null) repo.updateBatch(farm,lot,old.name(),old.startDate(),old.expectedEndDate(),old.status(),old.note(),barnId);
-        else repo.addLotBarn(farm,lot,barnId);
+        addBarnToLot(farm,old,barnId);
         placement.placed(farm,actor,lot,barnId);
         var result=repo.batch(farm,lot); changes.batch(actor,result); return result;
     }
+    @Override
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void claimVacantBarn(UUID farm, UUID lot, UUID barn, UUID actor) {
+        var current = repo.batch(farm, lot);
+        if (current.status() != BatchStatus.ACTIVE)
+            throw new AppException(ErrorCode.CONFLICT, "Only a running lot takes a barn");
+        addBarnToLot(farm, current, barn);
+        changes.batch(actor, repo.batch(farm, lot));
+    }
+
+    private void addBarnToLot(UUID farm, BatchResponse current, UUID barn) {
+        if (current.barnId() == null)
+            repo.updateBatch(farm, current.id(), current.name(), current.startDate(), current.expectedEndDate(),
+                    current.status(), current.note(), barn);
+        else repo.addLotBarn(farm, current.id(), barn);
+    }
+
+    @Override
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void releaseAfterDeparture(UUID farm, UUID lot, UUID barn, UUID actor) {
+        if (lot == null || barn == null) return;
+        var current = repo.batch(farm, lot);
+        if (current.status() != BatchStatus.ACTIVE || current.barnIds().size() < 2 || !current.barnIds().contains(barn)
+                || repo.lotAnimalsIn(farm, lot, barn) > 0 || !repo.hasOccupiedLotBarnElsewhere(farm, lot, barn)) return;
+        repo.removeLotBarn(farm, lot, barn);
+        changes.batch(actor, repo.batch(farm, lot));
+    }
+
     /** A barn the running lot no longer uses: none of its animals stand there, and the lot keeps at least one barn. */
     @Transactional
     public BatchResponse removeLotBarn(UUID farm,UUID lot,UUID barnId) {

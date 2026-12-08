@@ -233,7 +233,7 @@ export interface paths {
     put?: never;
     /**
      * Hand out walking a recovered cow back from isolation (owner)
-     * @description Only for a CLOSED case that ended RECOVERED or NOT_SICK (or was closed before the book, no outcome) whose cow stands in an isolation barn. The cow goes back to its lot's barn (homeBarnId) when it has one, else to any barn not for isolation. A "move" work task (ear tag as evidence) goes to the person; the cow is moved only when the owner accepts the handed-in task (at the time it was handed in), and not if its case reopened meanwhile. The case's log gets RETURN, then RETURNED.
+     * @description Only for a CLOSED case that ended RECOVERED or NOT_SICK (or was closed before the book, no outcome) whose cow stands in isolation. The cow can return to a barn of its lot or a vacant, unreserved ordinary barn. A barn held by another lot or occupied without a lot returns 409 with code `BARN_HELD_BY_OTHER_LOT`. A "move" work task (ear tag as evidence) goes to the person; the cow is moved only when the owner accepts the handed-in task (at the time it was handed in), and not if its case reopened meanwhile. The case's log gets RETURN, then RETURNED.
      */
     post: operations['giveCaseReturn'];
     delete?: never;
@@ -305,7 +305,7 @@ export interface components {
       cattleId: string;
       cattleCode: string;
       barnName?: string | null;
-      /** @description The cow is in an isolation barn (it keeps its lot) */
+      /** @description The cow is in a dedicated or borrowed isolation barn and keeps its lot */
       isolated: boolean;
       lotName?: string | null;
       status: components['schemas']['CaseStatus'];
@@ -1014,7 +1014,7 @@ export interface operations {
           };
         };
       };
-      /** @description An isolation barn, or not the lot's barn */
+      /** @description Unknown or isolation barn */
       400: {
         headers: {
           [name: string]: unknown;
@@ -1028,12 +1028,14 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description The case is open or ended otherwise, the cow is not in isolation, the barn is not in use, or it is handed out already */
+      /** @description The case cannot be handed out or the destination is not available. */
       409: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiResponse'];
+        };
       };
     };
   };

@@ -49,7 +49,9 @@ public class AiUsageReadService {
                     if (failure.getErrorCode() != ErrorCode.SERVICE_UNAVAILABLE) throw failure;
                     throw new AppException(ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE);
                 }
-                var bucket = repository.readBucket(farmId, meter, period);
+                var bucket = AiQuotaResolver.usesOwnerTerm(quota)
+                        ? repository.readOwnerBucket(quotas.ownerOf(farmId), meter, period)
+                        : repository.readBucket(farmId, meter, period);
                 meters.add(new AiMeterUsage(meter, quota.state(), quota.limit(), bucket.used(), bucket.reserved(),
                         AiUsageDtos.remaining(quota.limit(), bucket.used(), bucket.reserved()), quota.purchasedCoverageEnd()));
             }

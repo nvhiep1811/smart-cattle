@@ -16,7 +16,6 @@ import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchS
 import com.smartcattle.core_service.domain.subscription.service.PaymentReconciliationCoordinator;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionOrderService;
 import com.smartcattle.core_service.integration.payment.PayOsPaymentEvidence;
-import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,9 +67,7 @@ class PaymentCancellationIntegrationTest {
         jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Cancel test')", farm);
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER')",
                 UUID.randomUUID(), farm, owner.getId());
-        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Paid',?,'VND',1,'ACTIVE')",
-                plan, "CANCEL_" + plan, PRICE);
-        EntitlementTestFixtures.configure(jdbc, plan);
+        OwnerPlanPaymentFixture.plan(jdbc, plan, "CANCEL_" + plan, "Paid", PRICE);
         authenticate(owner);
         order = prepare();
     }
@@ -149,7 +146,7 @@ class PaymentCancellationIntegrationTest {
 
     private UUID prepare() {
         return orders.prepare(farm, UUID.randomUUID().toString(),
-                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)).id();
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE, 50)).id();
     }
 
     private PaymentReconciliationCoordinator coordinator(BiFunction<Long, Long, Observation> lookup) {

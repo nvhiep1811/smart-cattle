@@ -130,7 +130,7 @@ export function SkinSetGroup({
                 : `Chụp mặt ${SIDE_LABEL[side].toLowerCase()}`,
               shot ? (
                 <View style={{ flex: 1 }}>
-                  {uri && <Image source={{ uri }} style={{ flex: 1 }} contentFit="cover" />}
+                  {uri && <Image key={uri} source={{ uri }} style={{ flex: 1 }} contentFit="cover" />}
                   {status(shot.state)}
                 </View>
               ) : (
@@ -180,7 +180,7 @@ export function SkinSetGroup({
                     : ', nghi bệnh, chưa chọn vị trí'
               }`,
               <View style={{ flex: 1 }}>
-                {uri && <Image source={{ uri }} style={{ flex: 1 }} contentFit="cover" />}
+                {uri && <Image key={uri} source={{ uri }} style={{ flex: 1 }} contentFit="cover" />}
                 {said && (
                   <View
                     style={{

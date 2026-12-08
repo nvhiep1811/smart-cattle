@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { newIdempotencyKey } from '@/api/http';
 import {
+  createLotDocument,
   getIntakeDocuments,
   getLotDocuments,
   renameLotDocument,
   type LotDocument,
+  type LotDocumentCreateRequest,
 } from '@/api/tenant/taskAcceptance';
 import { useFarmSession } from '@/hooks/useFarmSession';
 
@@ -34,6 +36,23 @@ export const useIntakeDocuments = (taskId: string | null) => {
     queryKey: keys.intake(farmId, taskId ?? ''),
     queryFn: () => getIntakeDocuments(farmId, taskId!),
     enabled: !!farmId && !!taskId,
+  });
+};
+
+/** Owner: attach purchase/sale papers directly into an existing lot's cabinet. */
+export const useCreateLotDocument = () => {
+  const farmId = useFarmId();
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: ({ lotId, body }: { lotId: string; body: LotDocumentCreateRequest }) =>
+      createLotDocument(farmId, lotId, body, newIdempotencyKey()),
+    onSuccess: (doc, vars) => {
+      client.setQueryData<LotDocument[]>(keys.lot(farmId, vars.lotId), (list) =>
+        list ? [...list, doc] : [doc],
+      );
+      void client.invalidateQueries({ queryKey: keys.lot(farmId, vars.lotId) });
+    },
   });
 };
 

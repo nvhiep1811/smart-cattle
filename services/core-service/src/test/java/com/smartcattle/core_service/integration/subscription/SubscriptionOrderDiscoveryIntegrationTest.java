@@ -10,7 +10,6 @@ import com.smartcattle.core_service.domain.subscription.service.PaymentSettlemen
 import com.smartcattle.core_service.integration.payment.PayOsPaymentEvidence;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.farm.MultiFarmTestFixture;
-import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 import jakarta.persistence.EntityManager;
 import java.net.URI;
 import java.util.List;
@@ -86,8 +85,8 @@ class SubscriptionOrderDiscoveryIntegrationTest extends MultiFarmTestFixture {
         assertThat(found.path("id").asString()).isEqualTo(id.toString());
         assertThat(found.path("status").asString()).isEqualTo("PENDING");
         assertThat(found.propertyNames()).containsExactlyInAnyOrder("id", "farmId", "planVersion", "operation",
-                "offer", "basisSubscriptionId", "basisExpiresAt", "status", "createdAt", "expiresAt",
-                "policyState", "policySnapshot", "checkoutResolvedAt", "settlementAppliedAt", "settlementStatus");
+                "offer", "basisExpiresAt", "status", "createdAt", "expiresAt",
+                "policyState", "policySnapshot", "checkoutResolvedAt", "settlementAppliedAt", "settlementStatus", "ownerUserId", "herdSize");
         assertThat(found.path("settlementStatus").isNull()).isTrue();
         assertThat(found.path("settlementAppliedAt").isNull()).isTrue();
         assertThat(page.toString()).doesNotContain("private-link-id", "private-qr", "providerRequest",
@@ -198,14 +197,10 @@ class SubscriptionOrderDiscoveryIntegrationTest extends MultiFarmTestFixture {
 
     private UUID prepare(Actor owner) throws Exception {
         UUID plan = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status)
-                VALUES (?,?,'Discovery offer',10000,'VND',1,'ACTIVE')
-                """, plan, "DISCOVERY_" + plan);
-        EntitlementTestFixtures.configure(jdbc, plan);
+        OwnerPlanPaymentFixture.plan(jdbc, plan, "DISCOVERY_" + plan, "Discovery offer", 10_000);
         return UUID.fromString(data(mvc.perform(post(route(owner)).header("Authorization", owner.bearer())
                 .header("Idempotency-Key", UUID.randomUUID().toString()).contentType("application/json")
-                .content(json.writeValueAsString(Map.of("planId", plan, "expectedPlanVersion", 0, "operation", "PURCHASE"))))
+                .content(json.writeValueAsString(Map.of("planId", plan, "expectedPlanVersion", 0, "operation", "PURCHASE", "herdSize", 50))))
                 .andExpect(status().isOk())).path("id").asString());
     }
 

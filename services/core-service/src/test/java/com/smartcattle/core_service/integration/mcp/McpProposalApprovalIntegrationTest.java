@@ -152,21 +152,19 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         return tool("care_schedule_propose_create", Map.of("idempotencyKey", key.toString(), "arguments", arguments), false);
     }
 
-    @Test void readOnlyFarmKeepsMcpProposalReplayAndStatusButCannotCreateNewProposal() {
+    @Test void unavailablePlanKeepsMcpProposalReplayAndStatusButCannotCreateNewProposal() {
         UUID key = UUID.randomUUID();
         var arguments = care("Previously accepted proposal");
         var accepted = propose(key, arguments);
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            tx.setRollbackOnly(); // Restore the policy singleton even if an assertion fails.
-            jdbc.update("""
-                    UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,manifest_sha256=?,
-                        captured_farm_count=0,activated_at=CURRENT_TIMESTAMP WHERE singleton
-                    """, "c".repeat(64));
+            tx.setRollbackOnly(); // Restore the test owner's term and default plan after this scenario.
+            jdbc.update("DELETE FROM owner_plan_terms WHERE owner_user_id=?", actor.user());
+            jdbc.update("UPDATE service_plans SET formula=NULL,formula_revision=0 WHERE is_default");
             assertThat(propose(key, arguments).path("proposalId").asString()).isEqualTo(accepted.path("proposalId").asString());
             tool("proposal_get_status", Map.of("proposalId", accepted.path("proposalId").asString()), false);
             var denied = tool("care_schedule_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(),
                     "arguments", care("New unpaid proposal")), true);
-            assertThat(denied.path("code").asString()).isEqualTo("SUBSCRIPTION_REQUIRED");
+            assertThat(denied.path("code").asString()).isEqualTo("SUBSCRIPTION_POLICY_UNAVAILABLE");
             assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=?", Integer.class, actor.farm())).isEqualTo(1);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Integer.class, actor.farm())).isZero();
         });
@@ -455,9 +453,12 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     }
 
     @Test void listedBatchAndTrackedStockIdsResolveToDetailsLedgerAndFatteningReports() throws Exception {
-        var batch = createReadFixture("/production-batches", Map.of(
-                "name", "MCP round-trip batch", "startDate", "2026-01-01", "status", "ACTIVE"));
-        var batchId = batch.path("id").asString();
+        UUID lot = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO production_batches(id,farm_id,name,start_date,status)
+                VALUES (?,?,'MCP round-trip batch',DATE '2026-01-01','ACTIVE')
+                """, lot, actor.farm());
+        String batchId = lot.toString();
         var animal = createReadFixture("/cattle", Map.of(
                 "code", "MCP-ROUND-TRIP", "breed", "Brahman", "sex", "FEMALE", "birthDate", "2024-01-01",
                 "productionBatchId", batchId, "source", "Fixture", "entryDate", "2026-01-01",

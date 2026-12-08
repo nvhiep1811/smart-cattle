@@ -25,17 +25,7 @@ public class PaymentHistoryRepository {
     private static final String SOURCES = """
             WITH scoped_orders AS (
                 SELECT id,farm_id,plan_id,plan_version,operation,offer
-                FROM subscription_orders WHERE farm_id=?
-            ), credit_sources AS (
-                SELECT j.id,j.farm_id,j.kind,j.delta_vnd,j.created_at,
-                    coalesce(j.source_term_id,original.source_term_id) AS source_term_id,
-                    coalesce(j.reservation_id,original.reservation_id) AS reservation_id,
-                    coalesce(j.adjustment_quote_id,original.adjustment_quote_id) AS adjustment_quote_id,
-                    coalesce(j.payment_resolution_id,original.payment_resolution_id) AS payment_resolution_id
-                FROM subscription_credit_journal j
-                LEFT JOIN subscription_credit_journal original ON original.id=j.reverses_entry_id
-                    AND original.farm_id=j.farm_id
-                WHERE j.farm_id=?
+                FROM subscription_orders WHERE farm_id=? AND actor_id=?
             ), history AS (
                 SELECT 'payment:'||e.id AS id,'PROVIDER_PAYMENT' AS kind,e.state AS status,
                     coalesce(r.state,er.state) AS resolution_state,e.received_at AS recorded_at,e.amount,e.currency,
@@ -65,27 +55,13 @@ public class PaymentHistoryRepository {
                 FROM scoped_orders o
                 JOIN subscription_payment_event_resolution_actions a ON a.order_id=o.id AND a.farm_id=o.farm_id
                 WHERE a.state='REFUND_RECORDED'
-                UNION ALL
-                SELECT 'credit:'||c.id,'CREDIT_'||c.kind,'RECORDED',NULL::text,
-                    c.created_at,c.delta_vnd,'VND',o.id,
-                    coalesce(o.plan_id,q.target_plan_id,t.service_plan_id),
-                    coalesce(o.plan_version,q.target_plan_version),
-                    coalesce(o.offer->>'code',q.target_offer->>'code'),
-                    coalesce(o.offer->>'name',q.target_offer->>'name'),
-                    coalesce(o.operation,CASE WHEN q.id IS NOT NULL THEN 'UPGRADE' END)
-                FROM credit_sources c
-                LEFT JOIN farm_entitlement_terms t ON t.id=c.source_term_id AND t.farm_id=c.farm_id
-                LEFT JOIN subscription_upgrade_quotes q ON q.id=coalesce(c.reservation_id,c.adjustment_quote_id)
-                    AND q.farm_id=c.farm_id
-                LEFT JOIN subscription_payment_resolutions r ON r.id=c.payment_resolution_id AND r.farm_id=c.farm_id
-                LEFT JOIN scoped_orders o ON o.id=coalesce(t.source_order_id,q.checkout_order_id,r.order_id)
             ), filtered AS (
                 SELECT * FROM history WHERE true
             """;
 
-    public PageResponse<PaymentHistoryDto> list(UUID farm, int page, int size, Instant from, Instant to,
+    public PageResponse<PaymentHistoryDto> list(UUID farm, UUID payer, int page, int size, Instant from, Instant to,
             Status status, Kind kind) {
-        List<Object> args = new ArrayList<>(List.of(farm, farm));
+        List<Object> args = new ArrayList<>(List.of(farm, payer));
         StringBuilder sql = new StringBuilder(SOURCES);
         if (from != null) { sql.append(" AND recorded_at>=?"); args.add(boundary(from)); }
         if (to != null) { sql.append(" AND recorded_at<?"); args.add(boundary(to)); }

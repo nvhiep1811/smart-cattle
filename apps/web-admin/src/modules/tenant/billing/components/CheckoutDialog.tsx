@@ -18,6 +18,7 @@ import { IosRow } from '@/components/ui/IosPanel';
 import { groupedListClass } from '@/components/ui/classes';
 import { QueryState } from '@/components/ui/QueryState';
 import { useConfirm } from '@/components/ui/useConfirm';
+import { useAuth } from '@/hooks/useAuth';
 import { billingKeys } from '@/hooks/queries/tenant/useFarmsBilling';
 import { formatDate, formatTime, formatVnd } from '@/utils/format';
 import { isOpenOrder, isOrderSettled } from '../billingModel';
@@ -27,9 +28,9 @@ import {
   savePendingCheckout,
 } from '../pendingCheckout';
 
-// Design: "SmartCattle Gói theo trại" · A3 — pay one farm's order by PayOS QR. The dialog polls the cheap local order
-// route every 3.5 s (reflecting PayOS webhooks immediately without touching PayOS rate limits) and falls back to the
-// server's 30 s-rate-limited reconcile on tab return, every 35 s, and at expiry.
+// Pay the owner account's plan order by PayOS QR. It completes on its own, with no check button: the dialog polls the
+// cheap local order route every 3.5 s (reflecting PayOS webhooks at once without touching PayOS rate limits) and falls
+// back to the server's 30 s-rate-limited reconcile on tab return, every 35 s, and at expiry.
 
 const COOLDOWN_S = 30;
 const ORDER_POLL_MS = 3500;
@@ -46,6 +47,8 @@ export const CheckoutDialog: React.FC<{
   onCancelled: () => void;
 }> = ({ farmName, order, onClose, onPaid, onCancelled }) => {
   const { t } = useLingui();
+  const { apiUser } = useAuth();
+  const accountName = apiUser?.displayName || apiUser?.username || '—';
   const queryClient = useQueryClient();
   // Starting checkout again returns the same link; always fetch fresh state on open so reopened dialogs never show stale data.
   const checkout = useQuery({
@@ -56,9 +59,6 @@ export const CheckoutDialog: React.FC<{
     retry: 1,
   });
   const [latest, setLatest] = useState<Checkout | null>(null);
-  const [waitUntil, setWaitUntil] = useState(0);
-  const [rateLimitedNotice, setRateLimitedNotice] = useState(false);
-  const [manualError, setManualError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
@@ -149,7 +149,6 @@ export const CheckoutDialog: React.FC<{
   const underpaid = !applied && !activating && !needsSupport && providerStatus === 'UNDERPAID';
   const terminal = applied || failed || needsSupport;
 
-  const wait = Math.max(0, Math.ceil((waitUntil - now) / 1000));
   const expiresAt = info?.expiresAt ?? order.expiresAt;
   const left = Math.max(0, Math.floor((new Date(expiresAt).getTime() - now) / 1000));
   const leftText = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
@@ -176,36 +175,20 @@ export const CheckoutDialog: React.FC<{
     });
   }, [farmName, info?.checkoutUrl, order.farmId, order.id, plan, terminal]);
 
-  const reconcile = useMutation<Checkout, Error, { silent: boolean }>({
+  // Every check is automatic; a failed or rate-limited one simply waits for the next turn.
+  const reconcile = useMutation<Checkout, Error>({
     mutationFn: () => reconcileOrder(order.farmId, order.id),
     onSuccess: (c) => {
       setLatest(c);
-      setManualError(null);
-      setRateLimitedNotice(false);
       const ts = Date.now();
-      const next = ts + COOLDOWN_S * 1000;
-      cooldownUntilRef.current = next;
-      setWaitUntil(next);
+      cooldownUntilRef.current = ts + COOLDOWN_S * 1000;
       lastAutoCheckRef.current = ts;
       void queryClient.invalidateQueries({ queryKey: billingKeys.order(order.farmId, order.id) });
     },
-    onError: (e, vars) => {
+    onError: (e) => {
       const ts = Date.now();
       lastAutoCheckRef.current = ts;
-      if (e instanceof ApiError && e.status === 429) {
-        const next = ts + COOLDOWN_S * 1000;
-        cooldownUntilRef.current = next;
-        setWaitUntil(next);
-        if (!vars.silent) {
-          setRateLimitedNotice(true);
-          setManualError(null);
-        }
-        return;
-      }
-      if (!vars.silent) {
-        setRateLimitedNotice(false);
-        setManualError(e instanceof Error ? e.message : t`Không thể kiểm tra thanh toán lúc này.`);
-      }
+      if (e instanceof ApiError && e.status === 429) cooldownUntilRef.current = ts + COOLDOWN_S * 1000;
     },
   });
 
@@ -217,7 +200,7 @@ export const CheckoutDialog: React.FC<{
     if (ts < cooldownUntilRef.current) return;
     cooldownUntilRef.current = ts + COOLDOWN_S * 1000;
     lastAutoCheckRef.current = ts;
-    runReconcile({ silent: true });
+    runReconcile();
   }, [runReconcile]);
 
   // The create response was lost: ask PayOS once for the link it holds instead of showing an empty QR.
@@ -286,7 +269,7 @@ export const CheckoutDialog: React.FC<{
   const askCancel = async () => {
     const ok = await ask({
       title: t`Huỷ đơn thanh toán?`,
-      body: t`Mã QR sẽ không dùng được nữa và trại có thể chọn gói khác. Nếu bạn đã chuyển khoản, hệ thống vẫn ghi nhận và không huỷ.`,
+      body: t`Mã QR sẽ không dùng được nữa và bạn có thể chọn gói khác. Nếu bạn đã chuyển khoản, hệ thống vẫn ghi nhận và không huỷ.`,
       confirm: t`Huỷ đơn`,
       cancel: t`Giữ đơn`,
       danger: true,
@@ -309,7 +292,7 @@ export const CheckoutDialog: React.FC<{
       >
         <div className="flex flex-col items-center gap-3 py-6 text-center">
           <CircleCheck className="h-14 w-14 text-brand" aria-hidden />
-          <p className="m-0 text-lg font-extrabold text-ink">{t`${farmName} đã lên ${plan}`}</p>
+          <p className="m-0 text-lg font-extrabold text-ink">{t`Tài khoản đã lên gói ${plan}`}</p>
           <p className="m-0 text-[13px] text-ink-muted">
             {t`Ghi nhận ngày ${from}. Gói và hạn mức mới đã được áp dụng.`}
           </p>
@@ -328,7 +311,7 @@ export const CheckoutDialog: React.FC<{
 
   return (
     <Dialog
-      title={t`Thanh toán · ${farmName}`}
+      title={t`Thanh toán gói`}
       onClose={onClose}
       width="760px"
       footer={
@@ -346,26 +329,6 @@ export const CheckoutDialog: React.FC<{
           <Button variant="secondary" size="compact" onClick={onClose}>
             {failed ? t`Đóng` : t`Để sau`}
           </Button>
-          {!failed && !needsSupport && (
-            <Button
-              variant="brand"
-              size="compact"
-              disabled={!info || isReconciling || wait > 0 || activating}
-              onClick={() => {
-                setRateLimitedNotice(false);
-                setManualError(null);
-                runReconcile({ silent: false });
-              }}
-            >
-              {activating
-                ? t`Đang kích hoạt…`
-                : isReconciling
-                  ? t`Đang kiểm tra…`
-                  : wait > 0
-                    ? t`Kiểm tra lại sau ${wait} giây`
-                    : t`Kiểm tra thanh toán`}
-            </Button>
-          )}
         </>
       }
     >
@@ -408,7 +371,7 @@ export const CheckoutDialog: React.FC<{
                     ? t`Mở trang thanh toán để lấy mã`
                     : isReconciling
                       ? t`Đang lấy mã từ PayOS…`
-                      : t`PayOS chưa trả mã. Bấm Kiểm tra thanh toán sau ít phút.`}
+                      : t`Đang lấy mã từ PayOS…`}
                 </div>
               )}
             </div>
@@ -439,7 +402,7 @@ export const CheckoutDialog: React.FC<{
           </div>
           <div className="flex flex-col gap-4">
             <div className={groupedListClass}>
-              <IosRow label={t`Trang trại`}>{farmName}</IosRow>
+              <IosRow label={t`Tài khoản`}>{accountName}</IosRow>
               <IosRow label={t`Gói`}>{plan}</IosRow>
               <IosRow label={t`Số tiền`}>
                 <span className="text-[17px] font-extrabold tabular-nums">
@@ -464,8 +427,13 @@ export const CheckoutDialog: React.FC<{
             >
               {failed || underpaid || needsSupport || (locallyExpired && !isReconciling) ? (
                 <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
-              ) : (
+              ) : activating || isReconciling ? (
                 <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+              ) : (
+                <span className="relative mx-1 flex h-2 w-2 shrink-0" aria-hidden>
+                  <span className="absolute inset-0 animate-ping rounded-full bg-current opacity-60" />
+                  <span className="relative h-2 w-2 rounded-full bg-current" />
+                </span>
               )}
               {activating
                 ? t`Đã nhận thanh toán · Đang kích hoạt gói…`
@@ -481,21 +449,11 @@ export const CheckoutDialog: React.FC<{
                           : t`Mã QR đã hết hạn. Đóng lại và tạo đơn mới.`
                         : t`Đang chờ chuyển khoản · Tự động cập nhật`}
             </p>
-            {rateLimitedNotice && wait > 0 && !terminal && (
-              <p role="status" className="m-0 text-[12.5px] text-ink-muted">
-                {t`Hệ thống vừa tự kiểm tra trạng thái. Bạn có thể bấm kiểm tra thủ công sau ${wait} giây.`}
-              </p>
-            )}
-            {manualError && (
-              <p role="alert" className="m-0 text-[13px] font-semibold text-danger">
-                {manualError}
-              </p>
-            )}
             {(cancel.error || (cancel.data && isOpenOrder(cancel.data))) && (
               <p role="alert" className="m-0 text-[13px] font-semibold text-danger">
                 {cancel.error
                   ? cancel.error.message
-                  : t`PayOS chưa xác nhận huỷ, có thể tiền đã chuyển. Bấm Kiểm tra thanh toán.`}
+                  : t`PayOS chưa xác nhận huỷ, có thể tiền đã chuyển. Hệ thống đang tự kiểm tra lại.`}
               </p>
             )}
           </div>

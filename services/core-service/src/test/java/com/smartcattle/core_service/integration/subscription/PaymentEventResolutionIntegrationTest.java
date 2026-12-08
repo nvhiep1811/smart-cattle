@@ -18,7 +18,6 @@ import com.smartcattle.core_service.domain.subscription.service.PaymentRecoveryS
 import com.smartcattle.core_service.domain.subscription.service.PaymentSettlementService;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionOrderService;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
-import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
@@ -82,16 +81,12 @@ class PaymentEventResolutionIntegrationTest {
         jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Financial resolution fixture')", farm);
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER')",
                 UUID.randomUUID(), farm, owner.getId());
-        jdbc.update("INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at) "
-                + "SELECT ?,?,id,'ACTIVE',now() FROM service_plans WHERE is_default=true", UUID.randomUUID(), farm);
-        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) "
-                + "VALUES (?,?,'Financial resolution plan',10000,'VND',1,'ACTIVE')", plan, "FUNDS_" + plan);
-        EntitlementTestFixtures.configure(jdbc, plan);
+        OwnerPlanPaymentFixture.plan(jdbc, plan, "FUNDS_" + plan, "Financial resolution plan", 10000);
         attributes = new ServletRequestAttributes(new MockHttpServletRequest());
         RequestContextHolder.setRequestAttributes(attributes);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(owner, null, List.of()));
         order = orders.prepare(farm, UUID.randomUUID().toString(),
-                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)).id();
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE, 50)).id();
         var ticket = dispatch.begin(farm, order, "funds-fixture", URI.create("https://example.test/cancel"), URI.create("https://example.test/return"));
         orderCode = ticket.request().orderCode();
         dispatch.complete(ticket, new PaymentLink(orderCode, 10000, "funds-" + order,
@@ -119,7 +114,7 @@ class PaymentEventResolutionIntegrationTest {
         assertThat(settlementState(paid)).isEqualTo("APPLIED");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_event_resolution_actions WHERE payment_event_id=?",
                 Integer.class, paid.eventId())).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_entitlement_terms WHERE source_order_id=?",
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM owner_plan_terms WHERE source_order_id=?",
                 Integer.class, order)).isEqualTo(1);
     }
 
@@ -137,7 +132,7 @@ class PaymentEventResolutionIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.state").value("REFUND_RECORDED"));
         assertThat(settlementState(paid)).isEqualTo("RESOLVED_WITHOUT_APPLICATION");
         assertThat(jdbc.queryForObject("SELECT status FROM subscription_orders WHERE id=?", String.class, order)).isEqualTo("PAYMENT_RESOLVED");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_entitlement_terms WHERE source_order_id=?", Integer.class, order)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM owner_plan_terms WHERE source_order_id=?", Integer.class, order)).isZero();
         command(paid.eventId(), "record", "RECORD_REFUND", 1, "outbound-" + order).andExpect(status().isOk());
     }
 
@@ -151,7 +146,7 @@ class PaymentEventResolutionIntegrationTest {
         command(extra.eventId(), "record-extra", "RECORD_REFUND", 1, "extra-outbound-" + order).andExpect(status().isOk());
         assertThat(settlementState(first)).isEqualTo("APPLIED");
         assertThat(jdbc.queryForObject("SELECT state FROM subscription_payment_events WHERE id=?", String.class, first.eventId())).isEqualTo("APPLIED");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_entitlement_terms WHERE source_order_id=?", Integer.class, order)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM owner_plan_terms WHERE source_order_id=?", Integer.class, order)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT amount FROM subscription_payment_events WHERE id=?", Long.class, extra.eventId())).isEqualTo(10000L);
     }
 

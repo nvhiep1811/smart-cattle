@@ -405,8 +405,19 @@ const TodayTasksPage: React.FC = () => {
   // Two ways to look at the day: by the lots' plans, or by person on one time axis ("?view=people").
   const [params, setParams] = useSearchParams();
   const byPeople = params.get('view') === 'people';
-  // "Giao việc cho con này" from a barn lands here with the cow (?cow=<id>) and opens Việc mới for it.
+  // "Giao việc cho con này" (?cow=<id>) or "Giao cập nhật thông số cho cả lô" (?lot=<id>) opens Việc mới pre-filled.
   const forCow = owner ? params.get('cow') : null;
+  const forLot = owner ? params.get('lot') : null;
+  const lotCattleIds = useMemo(
+    () =>
+      forLot
+        ? (herd.data?.cattle ?? [])
+            .filter((c) => c.productionBatchId === forLot)
+            .map((c) => c.id)
+        : [],
+    [forLot, herd.data],
+  );
+  const targetCattleIds = forCow ? [forCow] : lotCattleIds.length > 0 ? lotCattleIds : undefined;
   const setView = (people: boolean) =>
     setParams(people ? { view: 'people' } : {}, { replace: true });
 
@@ -1150,10 +1161,10 @@ const TodayTasksPage: React.FC = () => {
         )}
       </QueryState>
 
-      {giving && !forCow && giving.type === 'sell' ? (
+      {giving && !targetCattleIds && giving.type === 'sell' ? (
         // Xuất bán: a ticket of a lot's cows and its Cân & giao bò, at the buyer's time.
         <SaleTicketSheet date={date} people={people} onClose={() => setGiving(null)} />
-      ) : giving && !forCow && DAY_PLAN_TYPES.has(giving.type ?? 'feed') ? (
+      ) : giving && !targetCattleIds && DAY_PLAN_TYPES.has(giving.type ?? 'feed') ? (
         // Giao việc mới opens as the calendar's sheet does (Cho ăn), its date locked to this day.
         <DayPlanSheet
           date={date}
@@ -1165,19 +1176,19 @@ const TodayTasksPage: React.FC = () => {
           onClose={() => setGiving(null)}
         />
       ) : (
-        (giving || forCow) && (
+        (giving || targetCattleIds) && (
           <NewTaskSheet
             date={date}
             nowMin={nowMin}
             people={people}
             workerId={giving?.workerId}
             start={giving?.start}
-            cattleIds={forCow ? [forCow] : undefined}
-            type={giving?.type}
-            onLotWork={forCow ? undefined : (type) => setGiving({ ...giving, type })}
+            cattleIds={targetCattleIds}
+            type={giving?.type ?? (targetCattleIds ? 'readings' : undefined)}
+            onLotWork={targetCattleIds ? undefined : (type) => setGiving({ ...giving, type })}
             onClose={() => {
               setGiving(null);
-              if (forCow) setParams({}, { replace: true });
+              if (forCow || forLot) setParams({}, { replace: true });
             }}
           />
         )

@@ -9,6 +9,7 @@ import com.smartcattle.core_service.domain.cattle.api.CattleWeighIns;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.*;
 import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
 import com.smartcattle.core_service.domain.catalog.api.CatalogLookup;
+import com.smartcattle.core_service.domain.catalog.api.LotBarnMovements;
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.*;
 import com.smartcattle.core_service.domain.catalog.api.BarnSlotAllocation;
 import com.smartcattle.core_service.common.exception.*;
@@ -32,6 +33,8 @@ public class CattleService implements CattleIsolation, CattleWeighIns, com.smart
     private final FarmCommandGuard guard;
     private final CattleRepository repo;
     private final CatalogLookup catalogs;
+    private final LotBarnMovements lotBarns;
+    private final CattleMovementValidation movementValidation;
     private final CattleIntakeEffects effects;
     private final BarnSlotAllocation slots;
     private final SubscriptionFeatureGuard features;
@@ -103,19 +106,47 @@ public class CattleService implements CattleIsolation, CattleWeighIns, com.smart
     public MovementResponse move(UUID farm,UUID id,String key,MovementRequest r) {
         return guard.execute(farm,true,"POST","/cattle/"+id+"/movements",key,r,MovementResponse.class,()->{
             var old=active(farm,id);
-            if(Objects.equals(old.barnId(),r.toBarnId())) throw new AppException(ErrorCode.CONFLICT,"Cattle is already in this barn");
-            LocalDateTime previous=repo.lastMovement(farm,id);
-            if(r.movedAt().toLocalDate().isBefore(old.entryDate()) || (previous!=null && r.movedAt().isBefore(previous)))
-                throw new AppException(ErrorCode.INVALID_INPUT,"Movement cannot precede intake or last movement");
-            var target=allocate(farm,r.toBarnId());
-            Integer slot=slots.entering(farm,target,r.slotNo());
-            UUID user=guard.authorize(farm,true);
-            var moved=repo.move(farm,id,user,old.barnId(),r,slot); repo.audit(farm,id,user,"MOVEMENT");
-            // Isolation keeps a sick animal in its own lot while it is watched.
-            if(!isolation(target)) joinBarnLot(farm,id,target,old);
-            changes.cattle(user,repo.get(farm,id)); return moved;
+            requireMovableAt(farm, old, r.toBarnId(), r.movedAt());
+            var target = catalogs.requireBarn(farm, r.toBarnId());
+            return moveToBarn(farm, old, target, guard.authorize(farm, true), r);
         });
     }
+    private record GroupMovementReceipt(List<MovementResponse> movements) { }
+
+    @Transactional
+    public List<MovementResponse> moveGroup(UUID farm, String key, GroupMovementRequest r) {
+        return guard.execute(farm, true, "POST", "/cattle/movements", key, r, GroupMovementReceipt.class, () -> {
+            if (new HashSet<>(r.cattleIds()).size() != r.cattleIds().size())
+                throw new AppException(ErrorCode.INVALID_INPUT, "A cow is listed twice");
+            var cows = r.cattleIds().stream().map(id -> active(farm, id)).toList();
+            UUID lot = movementValidation.commonLot(cows);
+            if (lot == null) throw new AppException(ErrorCode.INVALID_INPUT, "The cattle must belong to a lot");
+
+            for (var cow : cows) requireMovableAt(farm, cow, r.toBarnId(), r.movedAt());
+            var target = catalogs.requireBarn(farm, r.toBarnId());
+            boolean vacant = movementValidation.validateDestination(farm, target.id(), lot, cows.size());
+            UUID actor = guard.authorize(farm, true);
+            if (vacant) lotBarns.claimVacantBarn(farm, lot, target.id(), actor);
+
+            String reason = r.reason() == null || r.reason().isBlank() ? "Chuyển chuồng" : r.reason().strip();
+            var request = new MovementRequest(target.id(), r.movedAt(), reason);
+            var movements = new ArrayList<MovementResponse>(cows.size());
+            for (var cow : cows) {
+                Integer slot = slots.entering(farm, target, null);
+                movements.add(recordMovement(farm, cow, actor, request, slot));
+            }
+            return new GroupMovementReceipt(movements);
+        }).movements();
+    }
+
+    private void requireMovableAt(UUID farm, CattleResponse cow, UUID barn, LocalDateTime movedAt) {
+        if (Objects.equals(cow.barnId(), barn))
+            throw new AppException(ErrorCode.CONFLICT, "Cattle is already in this barn");
+        LocalDateTime previous = repo.lastMovement(farm, cow.id());
+        if (movedAt.toLocalDate().isBefore(cow.entryDate()) || (previous != null && movedAt.isBefore(previous)))
+            throw new AppException(ErrorCode.INVALID_INPUT, "Movement cannot precede intake or last movement");
+    }
+
     @Override
     @Transactional(propagation=Propagation.MANDATORY)
     public void isolate(UUID farm,UUID id,UUID isolationBarn,UUID actor,LocalDateTime at,String reason) {
@@ -128,6 +159,7 @@ public class CattleService implements CattleIsolation, CattleWeighIns, com.smart
         allocate(farm,isolationBarn);
         Integer slot=slots.entering(farm,target,null);
         repo.move(farm,id,actor,old.barnId(),new MovementRequest(isolationBarn,at,reason),slot); repo.audit(farm,id,actor,"MOVEMENT");
+        lotBarns.releaseAfterDeparture(farm, old.productionBatchId(), old.barnId(), actor);
         changes.cattle(actor,repo.get(farm,id));
     }
     @Transactional
@@ -175,11 +207,7 @@ public class CattleService implements CattleIsolation, CattleWeighIns, com.smart
     public void relocate(UUID farm,UUID id,UUID barn,UUID actor,LocalDateTime at,String reason) {
         var cow=repo.get(farm,id);
         if(cow.status()!=Status.ACTIVE || Objects.equals(cow.barnId(),barn)) return;
-        var target=allocate(farm,barn);
-        Integer slot=slots.entering(farm,target,null);
-        repo.move(farm,id,actor,cow.barnId(),new MovementRequest(barn,at,reason),slot); repo.audit(farm,id,actor,"MOVEMENT");
-        if(!isolation(target)) joinBarnLot(farm,id,target,cow);
-        changes.cattle(actor,repo.get(farm,id));
+        moveToBarn(farm, cow, catalogs.requireBarn(farm, barn), actor, new MovementRequest(barn, at, reason));
     }
     @Override
     @Transactional(propagation=Propagation.MANDATORY)
@@ -187,20 +215,29 @@ public class CattleService implements CattleIsolation, CattleWeighIns, com.smart
         var target=catalogs.requireBarn(farm,barn);
         if(isolation(target)) throw new AppException(ErrorCode.INVALID_INPUT,"Return to a barn that is not for isolation");
         var old=active(farm,id);
-        if(Objects.equals(old.barnId(),barn)) return;
-        allocate(farm,barn);
-        Integer slot=slots.entering(farm,target,null);
-        repo.move(farm,id,actor,old.barnId(),new MovementRequest(barn,at,reason),slot); repo.audit(farm,id,actor,"MOVEMENT");
-        joinBarnLot(farm,id,target,old);
-        changes.cattle(actor,repo.get(farm,id));
-    }
-    /** Another barn means that barn's lot (a barn holds one lot): the animal joins it, or leaves a lot that has a barn. */
-    private void joinBarnLot(UUID farm,UUID id,BarnResponse target,CattleResponse old) {
-        UUID lot=catalogs.runningLot(farm,target.id()).map(BatchResponse::id).orElse(null),current=old.productionBatchId();
-        if(!Objects.equals(lot,current) && (lot!=null || catalogs.requireBatch(farm,current).barnId()!=null)) {
-            effects.reassign(farm,id,lot); repo.setLot(farm,id,lot);
+        if (Objects.equals(old.barnId(), barn)) {
+            if (old.productionBatchId() != null) movementValidation.validateMoveGroup(farm, List.of(id), barn);
+            return;
         }
+        moveToBarn(farm, old, target, actor, new MovementRequest(barn, at, reason));
     }
+
+    private MovementResponse moveToBarn(UUID farm, CattleResponse cow, BarnResponse target, UUID actor, MovementRequest request) {
+        boolean vacant = movementValidation.validateDestination(farm, target.id(), cow.productionBatchId());
+        Integer slot = slots.entering(farm, target, request.slotNo());
+        if (vacant && cow.productionBatchId() != null)
+            lotBarns.claimVacantBarn(farm, cow.productionBatchId(), target.id(), actor);
+        return recordMovement(farm, cow, actor, request, slot);
+    }
+
+    private MovementResponse recordMovement(UUID farm, CattleResponse cow, UUID actor, MovementRequest request, Integer slot) {
+        var moved = repo.move(farm, cow.id(), actor, cow.barnId(), request, slot);
+        repo.audit(farm, cow.id(), actor, "MOVEMENT");
+        lotBarns.releaseAfterDeparture(farm, cow.productionBatchId(), cow.barnId(), actor);
+        changes.cattle(actor, repo.get(farm, cow.id()));
+        return moved;
+    }
+
     private static boolean isolation(BarnResponse barn) {
         return barn.layout()!=null && barn.layout().purpose()==BarnPurpose.ISOLATION;
     }

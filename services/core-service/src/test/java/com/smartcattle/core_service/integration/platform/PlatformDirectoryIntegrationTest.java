@@ -68,15 +68,26 @@ class PlatformDirectoryIntegrationTest {
 
     private UUID paidPlan(long price) {
         UUID id = UUID.randomUUID();
-        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) "
-                + "VALUES (?,?,?,?,'VND',3,'ACTIVE')", id, "DIR_" + id.toString().substring(0, 8), "Gói thư mục", price);
+        jdbc.update("""
+                INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status,formula,formula_revision)
+                VALUES (?,?,?,?,'VND',12,'ACTIVE', jsonb_build_object(
+                    'baseFeeVnd', ?::bigint, 'perCowVnd', 0, 'freeCows', 0, 'stepCows', 50,
+                    'staffBase', 3, 'staffPerStep', 0, 'farms', 3, 'scanOn', false,
+                    'scanBase', 0, 'scanPerCow', 0, 'botOn', false, 'botBase', 0, 'botPerCow', 0,
+                    'fcrReport', false, 'lotProfit', false), 1)
+                """, id, "DIR_" + id.toString().substring(0, 8), "Gói thư mục", price, price);
         return id;
     }
 
-    private void subscribe(UUID farm, UUID plan) {
-        jdbc.update("INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at) "
-                + "VALUES (?,?,?,'ACTIVE',CURRENT_TIMESTAMP-INTERVAL '1 day',CURRENT_TIMESTAMP+INTERVAL '60 days')",
-                UUID.randomUUID(), farm, plan);
+    private void subscribe(User owner, UUID plan) {
+        jdbc.update("""
+                INSERT INTO owner_plan_terms(id,owner_user_id,service_plan_id,herd_size,price_vnd,effective_at,
+                                             expires_at,policy_snapshot,policy_revision)
+                SELECT ?,?,id,50,price,CURRENT_TIMESTAMP-INTERVAL '1 day',CURRENT_TIMESTAMP+INTERVAL '60 days',
+                       '{"schemaVersion":3,"capabilities":[],"limits":{"activeCattle":50,"workerSeats":3,
+                         "aiAgentMonthly":0,"aiVisionMonthly":0,"farms":3}}'::jsonb,formula_revision
+                FROM service_plans WHERE id=?
+                """, UUID.randomUUID(), owner.getId(), plan);
     }
 
     private UUID order(User actor, UUID farm, String offer, Instant createdAt) {
@@ -116,7 +127,7 @@ class PlatformDirectoryIntegrationTest {
         UUID farm = farm("Trại thư mục");
         member(farm, owner, "FARM_OWNER");
         member(farm, worker, "FIELD_WORKER");
-        subscribe(farm, paidPlan(900000));
+        subscribe(owner, paidPlan(900000));
 
         mvc.perform(as(get("/admin/users").param("query", owner.getUsername()), admin))
                 .andExpect(status().isOk())
@@ -151,7 +162,7 @@ class PlatformDirectoryIntegrationTest {
         UUID farm = farm("Trại có chủ");
         member(farm, owner, "FARM_OWNER");
         member(farm, worker, "FIELD_WORKER");
-        subscribe(farm, paidPlan(300000));
+        subscribe(owner, paidPlan(300000));
         UUID orphan = farm("Trại chưa có chủ");
 
         mvc.perform(as(get("/admin/farms/{id}", farm), admin))
@@ -181,24 +192,26 @@ class PlatformDirectoryIntegrationTest {
 
         User owner = account(false);
         UUID farm = farm("Trại trả phí");
+        UUID secondFarm = farm("Trại thứ hai cùng tài khoản");
         member(farm, owner, "FARM_OWNER");
-        subscribe(farm, paidPlan(900000));
-        applied(admin, farm, 900000, month.atDay(1).atStartOfDay(VN).toInstant().plusSeconds(3600));
-        applied(admin, farm, 5000, month.minusMonths(3).atDay(2).atStartOfDay(VN).toInstant());
+        member(secondFarm, owner, "FARM_OWNER");
+        subscribe(owner, paidPlan(900000));
+        applied(owner, farm, 900000, month.atDay(1).atStartOfDay(VN).toInstant().plusSeconds(3600));
+        applied(owner, farm, 5000, month.minusMonths(3).atDay(2).atStartOfDay(VN).toInstant());
 
         JsonNode after = data(as(get("/admin/stats/overview").param("from", from).param("to", to), admin));
         assertThat(after.path("from").asText()).isEqualTo(from);
-        assertThat(after.path("totalFarms").asLong() - before.path("totalFarms").asLong()).isEqualTo(1);
-        assertThat(after.path("newFarms").asLong() - before.path("newFarms").asLong()).isEqualTo(1);
+        assertThat(after.path("totalFarms").asLong() - before.path("totalFarms").asLong()).isEqualTo(2);
+        assertThat(after.path("newFarms").asLong() - before.path("newFarms").asLong()).isEqualTo(2);
         assertThat(after.path("totalAccounts").asLong() - before.path("totalAccounts").asLong()).isEqualTo(1);
         assertThat(after.path("customerAccounts").asLong() - before.path("customerAccounts").asLong()).isEqualTo(1);
         assertThat(after.path("customerOwnerAccounts").asLong()
                 + after.path("customerWorkerAccounts").asLong()
                 + after.path("unassignedAccounts").asLong()).isEqualTo(after.path("customerAccounts").asLong());
         assertThat(after.path("ownerAccounts").asLong() - before.path("ownerAccounts").asLong()).isEqualTo(1);
-        assertThat(after.path("payingFarms").asLong() - before.path("payingFarms").asLong()).isEqualTo(1);
+        assertThat(after.path("payingFarms").asLong() - before.path("payingFarms").asLong()).isEqualTo(2);
         assertThat(after.path("freeFarms").asLong()).isEqualTo(before.path("freeFarms").asLong());
-        assertThat(after.path("mrrVnd").asLong() - before.path("mrrVnd").asLong()).isEqualTo(300000);
+        assertThat(after.path("mrrVnd").asLong() - before.path("mrrVnd").asLong()).isEqualTo(75000);
         assertThat(after.path("revenueVnd").asLong() - before.path("revenueVnd").asLong()).isEqualTo(900000);
         assertThat(after.path("ytdPaidCount").asLong() - before.path("ytdPaidCount").asLong()).isGreaterThanOrEqualTo(1);
         assertThat(after.path("revenueByMonth").size()).isEqualTo(2);

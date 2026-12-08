@@ -49,7 +49,7 @@ export interface paths {
     put?: never;
     /**
      * Owner approves a PENDING move and creates a work task for the chosen member
-     * @description Not allowed when the worker already moved the cattle (record instead). The owner picks the member; nothing is auto-assigned.
+     * @description The owner picks the member. If the cattle already moved, use record. For a move, the cows must share a lot and the destination must fit the whole group. A destination held by another lot, or occupied without a lot, returns 409 with code `BARN_HELD_BY_OTHER_LOT`. The destination is checked again on approval.
      */
     post: operations['assignFieldRequest'];
     delete?: never;

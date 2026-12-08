@@ -4,8 +4,10 @@ import {
   fetchScanImage,
   getCattleTwin,
   recordHealth,
+  recordOwnerReading,
   recordWeight,
   type HealthInput,
+  type OwnerReadingRequest,
 } from '@/api/tenant/cattleTwin';
 import { useFarmSession } from '@/hooks/useFarmSession';
 
@@ -39,6 +41,9 @@ const useRefresh = (id: string) => {
   return () => {
     void queryClient.invalidateQueries({ queryKey: twinKeys.one(farmId, id) });
     void queryClient.invalidateQueries({ queryKey: ['tenant', 'barns'] });
+    // A move or an exit can add a barn to the cow's lot or hand an emptied one back (#22).
+    void queryClient.invalidateQueries({ queryKey: ['tenant', 'lots'] });
+    void queryClient.invalidateQueries({ queryKey: ['tenant', 'running-lots', farmId] });
   };
 };
 
@@ -58,5 +63,21 @@ export const useRecordHealth = (id: string) => {
   return useMutation({
     mutationFn: (v: { body: HealthInput; key: string }) => recordHealth(farmId, id, v.body, v.key),
     onSuccess: refresh,
+  });
+};
+
+/** Owner only: record weight, temperature, and condition directly (no photos); refreshes twin, barns, and cases. */
+export const useRecordOwnerReading = (id: string) => {
+  const farmId = useFarmId();
+  const queryClient = useQueryClient();
+  const refresh = useRefresh(id);
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: (v: { body: OwnerReadingRequest; key: string }) =>
+      recordOwnerReading(farmId, id, v.body, v.key),
+    onSuccess: () => {
+      refresh();
+      void queryClient.invalidateQueries({ queryKey: ['tenant', 'health-cases', farmId] });
+    },
   });
 };

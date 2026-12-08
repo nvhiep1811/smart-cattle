@@ -1,12 +1,15 @@
 package com.smartcattle.core_service.integration.subscription;
 
 import com.smartcattle.core_service.testsupport.ai.AiUsageTestDatabase;
+import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
+import java.sql.Timestamp;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
-import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
+import com.smartcattle.core_service.domain.subscription.entitlement.FarmOwnerLookup;
+import com.smartcattle.core_service.domain.subscription.entitlement.OwnerPlanTermRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
 import com.smartcattle.core_service.domain.subscription.usage.AiQuotaResolver;
@@ -79,7 +82,7 @@ class AiUsageBoundaryIntegrationTest extends AiUsageTestDatabase {
     @Test void disabledCapabilityRemainsDistinctFromZeroMonthlyAllowance() {
         String withoutAgent = "{\"schemaVersion\":2,\"capabilities\":[\"AI_VISION\"],\"limits\":{\"activeCattle\":100,"
                 + "\"workerSeats\":5,\"aiAgentMonthly\":0,\"aiVisionMonthly\":1}}";
-        jdbc.update("UPDATE service_plans SET entitlement_policy=?::jsonb WHERE is_default", withoutAgent);
+        EntitlementTestFixtures.setFreeAccountPolicy(jdbc, owner, withoutAgent);
         assertThatThrownBy(() -> usage.admit(request(owner, key()))).isInstanceOfSatisfying(AppException.class,
                 e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FEATURE_NOT_INCLUDED));
         assertThat(counter("reserved")).isZero();
@@ -157,6 +160,8 @@ class AiUsageBoundaryIntegrationTest extends AiUsageTestDatabase {
 
     @Test void unavailableCommercialPolicyIsObservedOnlyOncePerAdmission() {
         usage = service(EnforcementMode.OBSERVE);
+        jdbc.update("UPDATE owner_plan_terms SET converted_at=? WHERE owner_user_id=?",
+                Timestamp.from(clock.instant()), owner);
         jdbc.update("UPDATE service_plans SET status='DISABLED' WHERE is_default");
         try {
             assertThat(usage.admit(request(owner, key()))).isInstanceOf(Accepted.class);
@@ -169,7 +174,7 @@ class AiUsageBoundaryIntegrationTest extends AiUsageTestDatabase {
         var commits = new AmbiguousCommitManager(new DataSourceTransactionManager(jdbc.getDataSource()));
         var codec = new EntitlementPolicyCodec();
         usage = new AiUsageService(new AiUsageRepository(jdbc, codec),
-                new AiQuotaResolver(new EntitlementResolver(jdbc, codec, new OwnerFreeAllocationRepository(jdbc))), new SubscriptionPolicyProperties(EnforcementMode.ENFORCE),
+                new AiQuotaResolver(new EntitlementResolver(jdbc, new FarmOwnerLookup(jdbc), new OwnerPlanTermRepository(jdbc, codec))), new SubscriptionPolicyProperties(EnforcementMode.ENFORCE),
                 new AiUsageProperties(Duration.ofMinutes(15), Duration.ofMinutes(1), 100, 10), clock, metrics, commits, membershipSessions());
         return commits;
     }

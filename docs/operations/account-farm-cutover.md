@@ -1,5 +1,7 @@
 # Chuyển chính sách Free theo tài khoản
 
+> Tài liệu lịch sử đến V261. Từ V262, xác nhận tài khoản cấp Free trực tiếp và migration đã bỏ bảng cutover. Chỉ dùng lệnh bên dưới để nghiên cứu hoặc thử lại trên schema lịch sử. Hợp đồng hiện hành và cách kiểm sau migration nằm trong [bàn giao #19](../superpowers/plans/goi-giao-tiep.md).
+
 Trạng thái: tooling/fixture đang được kiểm chứng trên database test. Chưa phải phê duyệt chạy dev/production hoặc bật luồng onboarding mới.
 
 ## Nguyên tắc

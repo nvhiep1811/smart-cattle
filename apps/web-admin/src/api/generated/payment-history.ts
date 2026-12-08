@@ -12,8 +12,8 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Owner payment and credit transaction history
-     * @description Requires the current active Owner membership through FarmBillingAccess. Business READ_ONLY entitlement does not prevent this billing read. Existing ACTIVE/PENDING_ACTIVATION farm rules remain unchanged; stopped farms are not newly admitted. Unknown events without a persisted order binding cannot be scoped and are omitted. Order/plan display comes from stored order or quote snapshots, never the current catalog. No payment/provider reconciliation, refund execution, credit posting, audit or Sync writes occur. Sort is recordedAt DESC, id DESC; offset pagination is stable for an unchanged dataset, not an immutable multi-request snapshot while new records arrive.
+     * Owner payment and refund history
+     * @description Requires a current Owner membership in the selected active farm. Only orders placed by the viewing account in that farm are included. Unbound events cannot be attributed and are omitted. Plan display comes from the stored order snapshot. The endpoint reads recorded events and refunds. Sort is recordedAt DESC, id DESC; offset pagination is stable for an unchanged dataset, not an immutable multi-request snapshot while new records arrive.
      */
     get: operations['listSubscriptionPayments'];
     put?: never;
@@ -29,14 +29,7 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     /** @enum {string} */
-    Kind:
-      | 'PROVIDER_PAYMENT'
-      | 'MANUAL_REFUND'
-      | 'CREDIT_CONVERSION'
-      | 'CREDIT_CHARGE'
-      | 'CREDIT_REVERSAL'
-      | 'CREDIT_DELAY'
-      | 'CREDIT_PAID_RESOLUTION';
+    Kind: 'PROVIDER_PAYMENT' | 'MANUAL_REFUND';
     /** @enum {string} */
     Status:
       'UNMATCHED' | 'REJECTED' | 'VERIFIED' | 'APPLIED' | 'REQUIRES_RECONCILIATION' | 'RECORDED';
@@ -45,7 +38,6 @@ export interface components {
        * @description Stable unique namespaced source identity; independent of state or paging.
        * @example payment:aa32e35c-cc4a-40be-bb8d-f89908ac39da
        * @example refund:aa32e35c-cc4a-40be-bb8d-f89908ac39da:2
-       * @example credit:aa32e35c-cc4a-40be-bb8d-f89908ac39da
        */
       id: string;
       kind: components['schemas']['Kind'];
@@ -58,20 +50,17 @@ export interface components {
         'REQUESTED' | 'CREDITED' | 'APPLIED' | 'REFUND_APPROVED' | 'REFUND_RECORDED' | null;
       /**
        * Format: date-time
-       * @description Server received_at (provider event), recorded_at (refund action) or created_at (credit journal); never provider-supplied raw time.
+       * @description Server received_at (provider event), or recorded_at (refund action), never provider-supplied time.
        */
       recordedAt: string;
       /**
        * Format: int64
-       * @description Provider event reported amount is positive, even when rejected (not proof of a successful receipt). Recorded refund is negative cash. Credit uses the signed journal delta, including zero entries. Never sum these kinds into cash/revenue totals or infer receipts from credit-funded orders.
+       * @description Provider event reported amount is positive, even when rejected (not proof of a successful receipt). A recorded refund is a negative amount. Event amounts alone do not establish net revenue.
        */
       amount: number;
-      /** @description Stored event currency; VND for recorded refunds/credit. */
+      /** @description Stored event currency; VND for recorded refunds. */
       currency: string;
-      /**
-       * Format: uuid
-       * @description Nullable for credit without a related order.
-       */
+      /** Format: uuid */
       orderId?: string | null;
       /** Format: uuid */
       planId?: string | null;

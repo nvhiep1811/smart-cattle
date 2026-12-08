@@ -23,21 +23,29 @@ export interface paths {
      *     Expired PREPARED orders are mapped to EXPIRED without updating the row.
      *     This GET never calls a provider, creates/cancels checkout, or applies payment.
      *     No provider request, observation, identity, dispatch token or idempotency key is exposed.
-     *     There is no unresolvedOnly filter; pagination covers all orders in the farm.
+     *     There is no unresolvedOnly filter. Pagination covers the current owner's account orders for the selected farm.
      */
     get: operations['listSubscriptionOrders'];
     put?: never;
     /**
      * Prepare an immutable paid-offer snapshot
-     * @description FARM_OWNER of an active farm required. Same farm/actor/key and identical plan/version/operation
+     * @description FARM_OWNER of an active farm required. Same farm/actor/key and identical plan/version/operation/herd size
      *     returns the existing order even after catalog changes or expiry. A different payload returns 409.
-     *     Only one unexpired local order per farm. Price and terms come from the server catalog.
-     *     Every new preparation requires an explicit typed entitlement policy even in
-     *     OFF/OBSERVE, otherwise 409 CONFLICT. policyState/policySnapshot disclose the
-     *     frozen purchased revision; later catalog changes never replace this snapshot.
-     *     PURCHASE requires no effective paid subscription and no purchased plan change awaiting activation;
-     *     an elapsed paid term does not block a new purchase. RENEW requires the same finite active paid plan;
-     *     CHANGE requires a different paid plan. Neither operation changes subscription rights here.
+     *     PURCHASE requires herdSize and prepares a 12-month account purchase from free coverage.
+     *     Only one unresolved account order can exist across the owner's farms. The server validates
+     *     current usage and the purchase step, then freezes the formula price and policy v3 snapshot.
+     *     RENEW requires a paid owner term within its renewal window
+     *     or seven-day grace period, and its
+     *     current or scheduled planId. Omit herdSize to use that selection's herd size, or send that same size.
+     *     The response basisExpiresAt is the paid term effective end.
+     *     The new term begins at basisExpiresAt after payment settles. For an early attempt the
+     *     SUBSCRIPTION_STATE_CHANGED message includes the UTC opening timestamp.
+     *     CHANGE requires herdSize and prepares an immediate paid account upgrade. offer.price is the prorated
+     *     cash due after the configured minimum. The new term keeps basisExpiresAt. A pending account
+     *     downgrade must be cancelled first.
+     *     policyState/policySnapshot disclose the frozen purchased revision. Catalog changes do not replace it.
+     *     PURCHASE requires no current paid coverage. RENEW uses the same term or the scheduled selection.
+     *     CHANGE must increase the annual price relative to the current term. Preparing an order does not activate coverage.
      */
     post: operations['prepareSubscriptionOrder'];
     delete?: never;
@@ -178,10 +186,17 @@ export interface components {
       id: string;
       /** Format: uuid */
       farmId: string;
+      /**
+       * Format: uuid
+       * @description Owner account for an account purchase.
+       */
+      ownerUserId: string;
+      /** @description Quoted herd size for the owner plan. */
+      herdSize: number;
       /** Format: int64 */
       planVersion: number;
       policyState: components['schemas']['PolicyState'];
-      /** @description Immutable purchased policy, independent of offer marketing metadata; null for legacy/unconfigured history, never implicit unlimited */
+      /** @description Immutable schema-3 purchased policy for the owner account. */
       policySnapshot: components['schemas']['NullableSnapshot'];
       /**
        * Format: date-time
@@ -190,7 +205,7 @@ export interface components {
       checkoutResolvedAt?: string | null;
       /**
        * Format: date-time
-       * @description Set once verified payment settlement has been applied to the farm subscription and entitlements.
+       * @description Set once verified payment has been applied to the purchased account coverage.
        */
       settlementAppliedAt?: string | null;
       /**
@@ -198,9 +213,14 @@ export interface components {
        * @enum {string|null}
        */
       settlementStatus?:
-        'VERIFIED_PENDING_APPLY' | 'RETRYABLE' | 'APPLIED' | 'REQUIRES_RECONCILIATION' | null;
+        | 'VERIFIED_PENDING_APPLY'
+        | 'RETRYABLE'
+        | 'APPLIED'
+        | 'REQUIRES_RECONCILIATION'
+        | 'RESOLVED_WITHOUT_APPLICATION'
+        | null;
       /** @enum {string} */
-      operation: 'PURCHASE' | 'RENEW' | 'CHANGE' | 'UPGRADE';
+      operation: 'PURCHASE' | 'RENEW' | 'CHANGE';
       offer: {
         /** Format: uuid */
         id: string;
@@ -219,13 +239,13 @@ export interface components {
           [key: string]: unknown;
         };
       };
-      /** Format: uuid */
-      basisSubscriptionId: string | null;
       /** Format: date-time */
       basisExpiresAt: string | null;
       /**
-       * @description Remote dispatch states do not prove payment. Local expiresAt never automatically terminates a dispatched order.
-       *     PAYMENT_RESOLVED means verified cash was resolved separately without applying this upgrade; do not show a payment link.
+       * @description Dispatch state. PENDING can remain after the purchase has been applied. A non-null settlementAppliedAt
+       *     or settlementStatus=APPLIED confirms that the purchase has been applied. Local expiresAt never
+       *     automatically terminates a dispatched order.
+       *     PAYMENT_RESOLVED means verified cash was resolved separately without applying account coverage; do not show a payment link.
        * @enum {string}
        */
       status:
@@ -234,22 +254,11 @@ export interface components {
         | 'CREATING'
         | 'PENDING'
         | 'RECONCILIATION_REQUIRED'
-        | 'CREDIT_APPLIED'
         | 'PAYMENT_RESOLVED';
       /** Format: date-time */
       createdAt: string;
       /** Format: date-time */
       expiresAt: string;
-      /**
-       * Format: int64
-       * @description Present for upgrade orders; distinct from offer.price, which retains the full catalog offer.
-       */
-      payableVnd?: number;
-      /**
-       * Format: uuid
-       * @description Present for source-bound upgrade history; not accepted by plain order preparation.
-       */
-      upgradeQuoteId?: string;
     };
     Checkout: {
       /** Format: uuid */
@@ -270,7 +279,12 @@ export interface components {
         'PENDING' | 'PROCESSING' | 'UNDERPAID' | 'PAID' | 'CANCELLED' | 'EXPIRED' | 'FAILED' | null;
       /** @enum {string|null} */
       settlementStatus?:
-        'VERIFIED_PENDING_APPLY' | 'RETRYABLE' | 'APPLIED' | 'REQUIRES_RECONCILIATION' | null;
+        | 'VERIFIED_PENDING_APPLY'
+        | 'RETRYABLE'
+        | 'APPLIED'
+        | 'REQUIRES_RECONCILIATION'
+        | 'RESOLVED_WITHOUT_APPLICATION'
+        | null;
       /** Format: date-time */
       settlementAppliedAt?: string | null;
     };
@@ -313,7 +327,35 @@ export interface components {
       policyRevision: number;
       policy: components['schemas']['EntitlementPolicy'];
     };
-    NullableSnapshot: components['schemas']['PolicySnapshot'] | null;
+    EntitlementPolicyV3: {
+      /** @constant */
+      schemaVersion: 3;
+      capabilities: ('AI_AGENT' | 'AI_VISION' | 'FCR_REPORT' | 'LOT_PROFIT')[];
+      limits: {
+        /** Format: int64 */
+        activeCattle: number | null;
+        /** Format: int64 */
+        workerSeats: number | null;
+        /** Format: int64 */
+        aiAgentMonthly: number;
+        /** Format: int64 */
+        aiVisionMonthly: number;
+        /**
+         * Format: int64
+         * @description An absent value means unlimited.
+         */
+        farms?: number | null;
+      };
+    };
+    OwnerPolicySnapshot: {
+      /** Format: uuid */
+      planId: string;
+      /** Format: int64 */
+      policyRevision: number;
+      policy: components['schemas']['EntitlementPolicyV3'];
+    };
+    NullableSnapshot:
+      components['schemas']['PolicySnapshot'] | components['schemas']['OwnerPolicySnapshot'] | null;
     PageMetadata: {
       page: number;
       size: number;
@@ -464,6 +506,8 @@ export interface operations {
           expectedPlanVersion: number;
           /** @enum {string} */
           operation: 'PURCHASE' | 'RENEW' | 'CHANGE';
+          /** @description Required with PURCHASE and CHANGE. With RENEW, omit or send the current or scheduled herd size. */
+          herdSize?: number | null;
         };
       };
     };

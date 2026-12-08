@@ -3,9 +3,9 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Image as ImageIcon, SwitchCamera, X, Zap, ZapOff } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
-import { colors, MAX_SCALE, type, useDesign } from '@/theme';
-import { PrimaryButton } from '@/components/ui';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { MAX_SCALE, type, useDesign } from '@/theme';
+import { CameraPermission } from '@/components/ui';
 import { CowPicker } from '../components/CowPicker';
 import { scanError } from '../utils/labels';
 import { ErrorCard, PendingCard, ResultCard } from '../components/ResultCard';
@@ -101,30 +101,15 @@ function Scan({ opened }: { opened: Opened }) {
             style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
           />
         ) : (
-          <View
-            style={{
-              flex: 1,
-              justifyContent: 'center',
-              paddingHorizontal: u(28),
-              gap: u(16),
-            }}
-          >
-            <Text
-              maxFontSizeMultiplier={MAX_SCALE}
-              style={[type(u, 20, 25), { color: '#fff', textAlign: 'center' }]}
-            >
-              {canOpenSettings
+          <CameraPermission
+            message={
+              canOpenSettings
                 ? 'Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc chọn ảnh có sẵn từ thư viện.'
-                : 'Cần quyền camera để chụp vùng da của bò.'}
-            </Text>
-            <PrimaryButton
-              label={canOpenSettings ? 'Mở Cài đặt' : 'Cho phép dùng camera'}
-              onPress={() =>
-                canOpenSettings ? void Linking.openSettings() : void requestPermission()
-              }
-              style={{ backgroundColor: colors.brand }}
-            />
-          </View>
+                : 'Cần quyền camera để chụp vùng da của bò.'
+            }
+            canOpenSettings={canOpenSettings}
+            onAllow={() => void requestPermission()}
+          />
         )}
 
         {/* Top: cow chip on the left, torch and close on the right, cleared below status bar. */}

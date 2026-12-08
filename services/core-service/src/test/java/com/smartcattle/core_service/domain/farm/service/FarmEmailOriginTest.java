@@ -19,7 +19,6 @@ import com.smartcattle.core_service.domain.farm.repository.FarmRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerAuditRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerInvitationRepository;
 import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionEnrollment;
-import com.smartcattle.core_service.domain.farm.spi.FarmFreeEligibility;
 import com.smartcattle.core_service.domain.farm.spi.WorkerCapacity;
 import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.domain.geo.policy.CountryCodePolicy;
@@ -105,7 +104,7 @@ class FarmEmailOriginTest {
     private FarmEmailVerificationService verification(String origin) {
         when(drafts.insert(any(Draft.class))).thenReturn(true);
         return new FarmEmailVerificationService(drafts, accounts, mock(FarmRepository.class),
-                mock(FarmMembershipRepository.class), mock(FarmSubscriptionEnrollment.class), mock(FarmFreeEligibility.class), countries,
+                mock(FarmMembershipRepository.class), mock(FarmSubscriptionEnrollment.class), countries,
                 mock(ProvinceService.class), mock(VerifiedAccountSessions.class), outbox, properties(origin),
                 mock(RegistrationEmailThrottle.class));
     }

@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.operations.careplan;
 
+import com.smartcattle.core_service.domain.catalog.spi.LotCompletionEffects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,8 +17,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class LotWorkAfterExit {
+public class LotWorkAfterExit implements LotCompletionEffects {
     private final PlanHandOutService handOut;
+
+    @Override
+    public void completed(UUID farm, UUID lot) {
+        cowsLeft(farm, lot, true);
+    }
 
     /** Owner's command only (the hand-out acts as the owner). ended: this exit ended the lot. */
     public void cowsLeft(UUID farm, UUID lot, boolean ended) {

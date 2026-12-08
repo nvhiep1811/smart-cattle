@@ -19,14 +19,9 @@ public class FarmCreationRepository {
     public record Receipt(String requestHash, int fingerprintVersion, Created result, boolean expired) { }
 
     public Actor lockActor(UUID user) {
-        return actor(user, true);
-    }
-
-    public Actor actor(UUID user) { return actor(user, false); }
-
-    private Actor actor(UUID user, boolean lock) {
-        return jdbc.query("SELECT enabled,email_verified,token_version,platform_role FROM users WHERE id=?"
-                + (lock ? " FOR UPDATE" : ""), (row, index) -> new Actor(row.getBoolean("enabled"), row.getBoolean("email_verified"),
+        return jdbc.query("""
+                SELECT enabled,email_verified,token_version,platform_role FROM users WHERE id=? FOR UPDATE
+                """, (row, index) -> new Actor(row.getBoolean("enabled"), row.getBoolean("email_verified"),
                 row.getLong("token_version"), row.getString("platform_role")), user).stream().findFirst()
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
     }
@@ -34,22 +29,9 @@ public class FarmCreationRepository {
     public boolean ownsActiveFarm(UUID user, UUID farm) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM farm_memberships m JOIN farms f ON f.id=m.farm_id
-                WHERE m.user_id=? AND m.farm_id=? AND m.farm_role='FARM_OWNER'
+                WHERE m.user_id=? AND (?::uuid IS NULL OR m.farm_id=?) AND m.farm_role='FARM_OWNER'
                   AND m.status='ACTIVE' AND f.status='ACTIVE')
-                """, Boolean.class, user, farm));
-    }
-
-    public long countOwned(UUID user) {
-        return jdbc.queryForObject("SELECT count(*) FROM farm_memberships WHERE user_id=? AND farm_role='FARM_OWNER'",
-                Long.class, user);
-    }
-
-    public boolean ownsSelectableFarm(UUID user, UUID farm) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM farm_memberships m JOIN farms f ON f.id=m.farm_id
-                WHERE m.user_id=? AND m.farm_id=? AND m.farm_role='FARM_OWNER'
-                  AND m.status='ACTIVE' AND f.status IN ('ACTIVE','PENDING_ACTIVATION'))
-                """, Boolean.class, user, farm));
+                """, Boolean.class, user, farm, farm));
     }
 
     public Optional<Receipt> receipt(UUID user, UUID key) {
@@ -68,7 +50,7 @@ public class FarmCreationRepository {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM farm_memberships m JOIN farms f ON f.id=m.farm_id
                 WHERE m.id=? AND m.farm_id=? AND m.user_id=? AND m.farm_role='FARM_OWNER'
-                  AND m.status='ACTIVE' AND f.status IN ('ACTIVE','PENDING_ACTIVATION'))
+                  AND m.status='ACTIVE' AND f.status='ACTIVE')
                 """, Boolean.class, result.membershipId(), result.farmId(), user));
     }
 

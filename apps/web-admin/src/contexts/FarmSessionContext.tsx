@@ -32,13 +32,8 @@ export const FarmSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setPicked(readStored());
   }
 
-  // Work happens on a farm that is running: a farm still waiting for its first payment has every operation locked
-  // (the server answers 403), so it is never the working farm while a running one exists. It still lists in the
-  // switcher and on Gói cước, where it gets paid for.
-  const running = memberships.filter((m) => m.farmStatus !== 'PENDING_ACTIVATION');
-  const choosable = running.length ? running : memberships;
   const currentFarmId =
-    choosable.find((m) => m.farmId === picked)?.farmId ?? choosable[0]?.farmId ?? null;
+    memberships.find((m) => m.farmId === picked)?.farmId ?? memberships[0]?.farmId ?? null;
   const { farms, isLoading } = useMyFarms(memberships.map((m) => m.farmId));
 
   const selectFarm = useCallback(

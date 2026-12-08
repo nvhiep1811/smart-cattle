@@ -29,8 +29,8 @@ class NotificationEventMappingTest {
         when(row.getTimestamp("sent_at")).thenReturn(Timestamp.from(Instant.parse("2026-10-27T00:00:00Z")));
         when(row.getString("event_code")).thenReturn("WORK_ASSIGNED");
         when(row.getString("event_params")).thenReturn("{}");
-        when(jdbc.queryForObject(anyString(), eq(Long.class), eq(user), eq(farm))).thenReturn(1L);
-        when(jdbc.query(anyString(), ArgumentMatchers.<RowMapper<?>>any(), eq(user), eq(farm), eq(20), eq(0L)))
+        when(jdbc.queryForObject(anyString(), eq(Long.class), eq(user), eq(farm), eq(farm))).thenReturn(1L);
+        when(jdbc.query(anyString(), ArgumentMatchers.<RowMapper<?>>any(), eq(user), eq(farm), eq(farm), eq(20), eq(0L)))
                 .thenAnswer(call -> List.of(((RowMapper<?>) call.getArgument(1)).mapRow(row, 0)));
         var page = new NotificationInboxRepository(jdbc, JsonMapper.builder().build()).list(user, farm, false, 0, 20);
         var value = JsonMapper.builder().build().valueToTree(page.items().getFirst());

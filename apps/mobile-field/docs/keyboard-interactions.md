@@ -65,3 +65,12 @@ Kết quả không thay thế kiểm tra Android hãng khác, iOS, cỡ chữ t�
 Đối chứng APK nội bộ 1.0.0 (build 2) trên Pixel 7, chưa đăng nhập: mở bằng launcher thấy màn giới thiệu. Mở lạnh bằng `smartcattle://home` thì cây trợ năng đã có màn đăng nhập nhưng ảnh chụp vẫn chỉ thấy logo native. Route trực tiếp bỏ qua màn Entry, nơi trước đây sở hữu lệnh ẩn splash.
 
 Bản sửa giữ hiệu ứng và chuyển hướng của Entry, đồng thời cho phép layout gốc ẩn splash khi route trực tiếp đã có navigation state và khôi phục xong phiên. Pixel 7 với Expo Go và dữ liệu QA đã hiện đúng màn Việc ở cả hai đường mở lạnh; cần build lại APK nội bộ rồi lặp lại đối chứng native để chốt.
+
+### Nghiệm thu riêng trên iOS và Android
+
+Export bundle iOS thành công chỉ xác nhận mã và asset đóng gói được; không thay thế chạy bản cài trên iPhone. Khi nghiệm thu cùng một commit, ghi riêng thiết bị, phiên bản OS và kết quả từng nền tảng:
+
+- Mở lạnh từ icon rồi mở thẳng `smartcattle://home`, cả khi chưa đăng nhập và khi có phiên; kiểm logo thực sự biến mất, không chỉ nhìn cây trợ năng. Đổi ngôn ngữ tại màn Việc mà không hiện lại splash.
+- Nhập Ghi chú, mở camera hoặc picker, hủy rồi thử chọn ảnh; giữ nội dung, không tự mở lại bàn phím và kiểm CTA không bị đẩy lên. Thử riêng phím Xong và kéo ẩn bàn phím trên iOS, nút Back trên Android.
+- Màn Quét và Bộ ảnh da: thử quyền lần đầu, từ chối, cấp lại trong Cài đặt và mở lại app. Kiểm khung ngắm chỉ hiện khi có camera, và nhánh thư viện vẫn dùng được. Trên iPhone, thử cả ảnh HEIC và quyền thư viện giới hạn.
+- Tăng cỡ chữ, kiểm nút Trợ lý không che mục cuối, form vẫn cuộn được và thao tác bằng VoiceOver hoặc TalkBack.

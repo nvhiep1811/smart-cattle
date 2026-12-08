@@ -8,13 +8,16 @@ import { appLink, appOrigin } from '@/config/hosts';
 import { PriceShelf } from '@/components/domain/PriceShelf';
 import type { CardAction, PriceItem } from '@/components/domain/PriceCard';
 import { listServicePlans } from '@/api/tenant/subscription';
-import { planLimits } from '@/modules/tenant/billing/billingModel';
+import { formatVnd } from '@/utils/format';
+import { formulaQuote, limitLines } from '@/modules/tenant/account/components/planItems';
 
 type LandingPlan = PriceItem & {
   features: string[];
   actionLabel: string;
   href: string;
   priceLabel?: string;
+  /** The price is the lowest one: the plan is priced by herd size. */
+  from?: boolean;
 };
 
 const COW_MASK: React.CSSProperties = {
@@ -23,8 +26,8 @@ const COW_MASK: React.CSSProperties = {
 };
 
 /**
- * The plans on sale, read from the public catalog (GET /service-plans): name, price, and what each allows (cattle,
- * workers, AI scans and assistant questions a month). Nothing is written here; a new plan shows up on its own.
+ * The plans on sale, read from the public catalog (GET /service-plans): name, starting yearly price and what each
+ * allows, worked out from its published formula. Nothing is written here; a new plan shows up on its own.
  */
 export const MarketingPricingCarousel: React.FC<{ isDark: boolean }> = ({ isDark }) => {
   const { t } = useLingui();
@@ -32,40 +35,31 @@ export const MarketingPricingCarousel: React.FC<{ isDark: boolean }> = ({ isDark
   const [picked, setPicked] = useState<string | null>(null);
   const plans: LandingPlan[] = (catalog.data ?? [])
     .filter((plan) => plan.defaultPlan || plan.purchasable)
-    .map((plan) => {
-      const limits = planLimits(plan);
-      const months = plan.billingPeriodMonths ?? 1;
-      return {
-        id: plan.id,
-        name: plan.name,
-        sub: plan.defaultPlan
-          ? t`Gói mặc định khi tạo trại`
-          : (plan.billingPeriodMonths ?? 1) === 1
-            ? t`Thanh toán hằng tháng`
-            : t`Thanh toán mỗi ${months} tháng`,
-        price: plan.price,
-        billingPeriodMonths: plan.billingPeriodMonths ?? null,
-        limits: null,
-        priceLabel: plan.price > 0 ? undefined : t`Miễn phí`,
-        features: limits
-          ? [
-              limits.activeCattle != null
-                ? t`Tối đa ${limits.activeCattle} con bò`
-                : t`Không giới hạn số bò`,
-              limits.workerSeats != null
-                ? t`${limits.workerSeats} tài khoản nhân viên`
-                : t`Không giới hạn nhân viên`,
-              ...(limits.aiVisionMonthly != null
-                ? [t`${limits.aiVisionMonthly} lượt quét da AI / tháng`]
-                : []),
-              ...(limits.aiAgentMonthly != null
-                ? [t`${limits.aiAgentMonthly} lượt hỏi trợ lý AI / tháng`]
-                : []),
-            ]
-          : [],
-        actionLabel: plan.price > 0 ? t`Đăng ký` : t`Bắt đầu miễn phí`,
-        href: '/register',
-      };
+    .sort((a, b) => Number(b.defaultPlan) - Number(a.defaultPlan) || a.price - b.price)
+    .flatMap((plan) => {
+      const quote = formulaQuote(plan);
+      if (!quote) return [];
+      const { cows } = quote;
+      const perCow = formatVnd(plan.formula!.perCowVnd);
+      const paid = plan.price > 0;
+      return [
+        {
+          id: plan.id,
+          name: plan.name,
+          sub: plan.defaultPlan ? t`Gói mặc định khi tạo trại` : t`Theo số bò, thanh toán theo năm`,
+          price: plan.price,
+          billingPeriodMonths: 12,
+          limits: null,
+          priceLabel: paid ? undefined : t`Miễn phí`,
+          from: paid,
+          features: [
+            paid ? t`${cows} con bò, thêm ${perCow} mỗi con` : t`Miễn phí đến ${cows} con bò`,
+            ...limitLines(quote),
+          ],
+          actionLabel: paid ? t`Đăng ký` : t`Bắt đầu miễn phí`,
+          href: '/register',
+        },
+      ];
     });
   const selectedId = picked ?? plans.find((p) => p.price > 0)?.id ?? plans[0]?.id ?? '';
 
@@ -83,6 +77,10 @@ export const MarketingPricingCarousel: React.FC<{ isDark: boolean }> = ({ isDark
     );
   }
 
+  const periodOf = (plan: LandingPlan) => {
+    const months = plan.billingPeriodMonths ?? 1;
+    return months === 1 ? t`/tháng` : months === 12 ? t`/năm` : t`/${months} tháng`;
+  };
   const actionOf = (plan: LandingPlan): CardAction => ({ label: plan.actionLabel });
   const priceLabelOf = (plan: LandingPlan) =>
     plan.priceLabel ?? `${plan.price.toLocaleString('vi-VN')} ₫`;
@@ -144,6 +142,9 @@ export const MarketingPricingCarousel: React.FC<{ isDark: boolean }> = ({ isDark
                 <div className="mt-4 flex h-10 items-baseline justify-center gap-1 whitespace-nowrap">
                   {plan.price > 0 ? (
                     <>
+                      {plan.from && (
+                        <span className="mr-1 text-[12.5px] text-ink-muted">{t`Từ`}</span>
+                      )}
                       <b
                         className={`text-[30px] font-extrabold leading-10 tracking-[-0.03em] ${hot ? 'text-brand-ink' : ''}`}
                       >
@@ -152,7 +153,7 @@ export const MarketingPricingCarousel: React.FC<{ isDark: boolean }> = ({ isDark
                       <span className={`text-base font-bold ${hot ? 'text-brand-ink' : ''}`}>
                         ₫
                       </span>
-                      <span className="ml-1 text-[12.5px] text-ink-muted">{t`/tháng`}</span>
+                      <span className="ml-1 text-[12.5px] text-ink-muted">{periodOf(plan)}</span>
                     </>
                   ) : (
                     <b className="text-[30px] font-extrabold leading-10 tracking-[-0.03em]">

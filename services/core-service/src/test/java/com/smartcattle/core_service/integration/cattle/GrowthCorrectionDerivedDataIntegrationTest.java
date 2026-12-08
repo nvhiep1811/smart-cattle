@@ -3,6 +3,7 @@ package com.smartcattle.core_service.integration.cattle;
 import com.smartcattle.core_service.integration.cattle.GrowthCorrectionTestFixture.Actor;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import java.io.ByteArrayInputStream;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -10,17 +11,30 @@ import java.util.UUID;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import static com.smartcattle.core_service.testsupport.catalog.LotFixtures.existingLot;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"spring.flyway.default-schema=growth_correction_verify",
-        "spring.jpa.properties.hibernate.default_schema=growth_correction_verify", "spring.datasource.hikari.schema=growth_correction_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
 class GrowthCorrectionDerivedDataIntegrationTest extends GrowthCorrectionTestFixture {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
+    @Override void cleanupOwnedFixtures() {
+        // The test schema owns the immutable Free allocation records.
+    }
+
     private JsonNode list(Actor a,UUID cow) throws Exception {
         return call(as(get("/cattle/"+cow+"/growth-records"),a),null,200).path("items");
     }
@@ -71,8 +85,7 @@ class GrowthCorrectionDerivedDataIntegrationTest extends GrowthCorrectionTestFix
                 .andReturn().getResponse().getContentAsByteArray();
     }
     @Test void boundaryCorrectionChangesFcrAndMovingItMakesBoundaryMissing() throws Exception {
-        Actor a=owner(); UUID batch=UUID.fromString(call(as(post("/production-batches"),a),
-                Map.of("name","Batch "+UUID.randomUUID(),"startDate","2026-01-01"),201).path("id").asText());
+        Actor a=owner(); UUID batch=existingLot(jdbc, a.farm(), "Batch "+UUID.randomUUID(), "2026-01-01");
         UUID cow=cattle(a,batch); growth(a,cow,"2026-09-01T00:00:00",220);
         UUID end=growth(a,cow,"2026-09-02T00:00:00",240);
         UUID feed=UUID.fromString(call(as(post("/feed-types"),a).header("Idempotency-Key",UUID.randomUUID()),Map.of("name","Feed "+UUID.randomUUID(),"unit","kg","referencePrice",2),201).path("id").asText());

@@ -66,6 +66,7 @@ export function PinSheet({
       <View style={{ gap: u(14) }}>
         {closeUp && (
           <Image
+            key={closeUp}
             source={{ uri: closeUp }}
             accessibilityLabel="Ảnh AI cận da vừa chụp"
             style={{ width: u(64), height: u(64), borderRadius: u(10), alignSelf: 'center' }}
@@ -111,6 +112,7 @@ export function PinSheet({
             }}
           >
             <Image
+              key={picture.uri}
               source={{ uri: picture.uri }}
               style={{ width: '100%', height: '100%' }}
               contentFit="fill"

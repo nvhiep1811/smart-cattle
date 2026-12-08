@@ -30,8 +30,8 @@ class AiQuotaResolverTest {
     private final Instant start = Instant.parse("2026-10-01T00:00:00Z");
     private final Instant end = Instant.parse("2026-11-01T00:00:00Z");
 
-    @Test void schemaTwoUsesSeparateExplicitPoolsIncludingZero() {
-        var snapshot = snapshot(2);
+    @Test void ownerTermUsesSeparateExplicitPoolsIncludingZero() {
+        var snapshot = snapshot(3);
         effective(PolicyState.EXPLICIT, snapshot, start, end);
         var agent = quotas.resolve(farm, AiMeter.AGENT, at);
         assertThat(agent.state()).isEqualTo(AiUsagePolicyState.EXPLICIT);
@@ -39,23 +39,6 @@ class AiQuotaResolverTest {
         assertThat(agent.snapshot()).isEqualTo(snapshot);
         assertThat(agent.purchasedCoverageEnd()).isEqualTo(end);
         assertThat(quotas.resolve(farm, AiMeter.VISION, at).limit()).isZero();
-    }
-
-    @Test void purchasedSchemaOneKeepsFiniteUnmeteredBoundary() {
-        var snapshot = snapshot(1);
-        effective(PolicyState.EXPLICIT, snapshot, start, end);
-        var quota = quotas.resolve(farm, AiMeter.AGENT, at);
-        assertThat(quota.state()).isEqualTo(AiUsagePolicyState.LEGACY_UNMETERED);
-        assertThat(quota.limit()).isNull();
-        assertThat(quota.snapshot()).isEqualTo(snapshot);
-        assertThat(quota.purchasedCoverageEnd()).isEqualTo(end);
-    }
-
-    @Test void finiteReviewedLegacyCoverageRemainsUnmetered() {
-        effective(PolicyState.LEGACY_COMPAT, null, start, end);
-        var quota = quotas.resolve(farm, AiMeter.VISION, at);
-        assertThat(quota.state()).isEqualTo(AiUsagePolicyState.LEGACY_UNMETERED);
-        assertThat(quota.purchasedCoverageEnd()).isEqualTo(end);
     }
 
     @Test void schemaOneDefaultDoesNotManufactureMonthlyUnlimited() {
@@ -69,12 +52,6 @@ class AiQuotaResolverTest {
         assertThat(quotas.resolve(farm, AiMeter.AGENT, at).state()).isEqualTo(AiUsagePolicyState.UNCONFIGURED);
     }
 
-    @Test void unknownLegacyDurationFailsClosedRatherThanUnlimited() {
-        effective(PolicyState.LEGACY_COMPAT, null, start, null);
-        assertThatThrownBy(() -> quotas.resolve(farm, AiMeter.AGENT, at))
-                .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
-    }
-
     @Test void unresolvedCoverageFailureIsNotSwallowed() {
         when(entitlements.resolve(farm, at)).thenThrow(new AppException(ErrorCode.SERVICE_UNAVAILABLE));
         assertThatThrownBy(() -> quotas.resolve(farm, AiMeter.VISION, at))
@@ -83,7 +60,7 @@ class AiQuotaResolverTest {
 
     private PolicySnapshot snapshot(int version) {
         return new PolicySnapshot(plan, 4, new EntitlementPolicy(version, Set.of(Capability.AI_AGENT),
-                version == 1 ? new PolicyLimits(100L, null) : new PolicyLimits(100L, null, 31L, 0L)));
+                version == 1 ? new PolicyLimits(100L, null) : new PolicyLimits(100L, null, 31L, 0L, 3L)));
     }
 
     private void effective(PolicyState state, PolicySnapshot snapshot, Instant from, Instant until) {

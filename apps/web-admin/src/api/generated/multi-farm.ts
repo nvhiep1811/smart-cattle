@@ -15,25 +15,12 @@ export interface paths {
     get: operations['listFarms'];
     put?: never;
     /**
-     * Create an isolated first or additional farm for an eligible account
-     * @description Opt-in FARM_CREATION_ENABLED; disabled by default. After reviewed cutover, also requires
-     *     ACCOUNT_ONBOARDING_ENABLED and verified REGISTRATION proof or frozen legacy Owner inventory.
-     *     No source farm is required. Optional X-Farm-Id must still be an owned selectable farm.
-     *     Worker-origin accounts (including EMAIL-activated ones) and SUPER_ADMIN cannot create owned farms.
-     *     Before cutover, the legacy adapter still requires an ACTIVE owned source farm and AUTO activation.
-     *     Default ownership cap is 5, configurable; suspended/closed farms and disabled Owner
-     *     memberships still count. Existing data above the cap remains accessible under normal rights.
-     *     Creates farm, Owner membership and immutable receipt atomically. AUTO chooses eligible Free,
-     *     otherwise PENDING_ACTIVATION/PENDING_PAYMENT. Explicit FREE with no allocation returns 409;
-     *     PAID preserves any unused Free allocation. Only a proved Free farm gets DEFAULT enrollment.
-     *     Pending paid farms have Owner setup/billing access only until verified settlement activates them.
-     *     No source data, staff, paid subscription, AI credentials, usage, MCP grants or devices are copied.
-     *     Canonical UUID Idempotency-Key is scoped to the account across source farms. Successful replay
-     *     returns the original IDs/state snapshot with 201 after checking current result/optional source rights, even at the cap.
-     *     Same key with a different normalized body is CONFLICT; after 90 days the key remains consumed
-     *     and returns IDEMPOTENCY_REPLAY_EXPIRED. Failed transactions do not consume the key.
-     *     Default body limit 16 KiB; unknown properties, non-string field values and controls are rejected.
-     *     Default actor/IP limit 5 requests per minute, including replay. No implicit AI/MCP creation tool.
+     * Create a farm in the authenticated owner's plan
+     * @description An authorized owner may add a farm up to the farm limit in the current account plan.
+     *     The new farm starts ACTIVE as soon as the transaction commits. A Free owner in OVER_LIMIT may not add farms.
+     *     The optional X-Farm-Id selector must still be a farm the owner may select.
+     *     A successful replay preserves the same farm after checking current access; failed attempts do not consume the key.
+     *     The request contains the farm name, optional address and location. Activation is decided by the server.
      */
     post: operations['createFarmForAccount'];
     delete?: never;
@@ -58,12 +45,6 @@ export interface components {
       countryCode: string | null;
       /** @description Optional known province code; only accepted with VN. Uses the existing province catalog. */
       provinceCode?: string | null;
-      /**
-       * @description AUTO uses an available allocation, otherwise pending paid. PAID preserves any unused Free allocation. FREE without eligibility returns 409.
-       * @default AUTO
-       * @enum {string}
-       */
-      activationMode: 'AUTO' | 'FREE' | 'PAID';
     };
     FarmCreationEnvelope: {
       /** @constant */
@@ -74,13 +55,23 @@ export interface components {
         farmId: string;
         /** Format: uuid */
         membershipId: string;
-        /** @enum {string} */
-        farmStatus: 'ACTIVE' | 'PENDING_ACTIVATION';
+        /** @constant */
+        farmStatus: 'ACTIVE';
         /**
-         * @description Creation snapshot only; current access is the subscription entitlements API
-         * @enum {string}
+         * @description Creation snapshot. Use subscription entitlements for current limits.
+         * @constant
          */
-        accessState: 'FREE' | 'PENDING_PAYMENT';
+        accessState: 'ACTIVE';
+      };
+    };
+    FarmLimitEnvelope: {
+      /** @constant */
+      code: 'FARM_LIMIT_REACHED';
+      message: string;
+      data: {
+        /** Format: int64 */
+        limit: number;
+        planName: string;
       };
     };
     ApiResponse: {
@@ -101,7 +92,7 @@ export interface components {
       /** Format: date-time */
       createdAt?: string;
       /** @enum {string} */
-      status: 'ACTIVE' | 'PENDING_ACTIVATION' | 'SUSPENDED' | 'CLOSED';
+      status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
     };
     PageMetadata: {
       page: number;
@@ -119,6 +110,18 @@ export interface components {
     ErrorResponse: components['schemas']['ApiResponse'] & {
       /** @constant */
       success?: false;
+    };
+    FarmLimitReached: {
+      /** @constant */
+      success: false;
+      /** @constant */
+      code: 'FARM_LIMIT_REACHED';
+      message: string;
+      data: {
+        /** Format: int64 */
+        limit: number;
+        planName: string;
+      };
     };
   };
   responses: {
@@ -215,12 +218,15 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description FREE_ALLOCATION_UNAVAILABLE, FARM_OWNERSHIP_LIMIT_EXCEEDED, CONFLICT or IDEMPOTENCY_REPLAY_EXPIRED; do not blindly retry with a new key */
+      /** @description The account plan's farm limit is reached or the idempotency key conflicts. */
       409: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json':
+            components['schemas']['FarmLimitReached'] | components['schemas']['ErrorResponse'];
+        };
       };
       /** @description REQUEST_TOO_LARGE; creation body exceeds configured small JSON limit */
       413: {

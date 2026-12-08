@@ -15,7 +15,7 @@ export interface paths {
     put?: never;
     /**
      * Request verification for an account without creating a farm
-     * @description ACCOUNT_ONBOARDING_ENABLED defaults false (route absent). Draft TTL 7 days; email token 24 hours.
+     * @description ACCOUNT_ONBOARDING_ENABLED defaults to true. Draft TTL is 7 days. The email token is valid for 24 hours.
      *     Same neutral 202 for an existing or unavailable identity; never resets or attaches it.
      *     No user, farm, membership, subscription or Free allocation before confirmation.
      *     Body limit 16 KiB. IP and normalized-email throttles are cumulative.
@@ -39,7 +39,7 @@ export interface paths {
     /**
      * Confirm the mailbox and issue a session with no farm membership
      * @description Single-use account-registration token, not a Worker activation/join/reset token.
-     *     Creates REGISTRATION proof and account atomically, not a global Owner role or farm.
+     *     Creates the account, REGISTRATION proof and its Free account term in one transaction.
      *     New user.memberships is an empty array; login, refresh and self-profile remain available.
      */
     post: operations['verifyOwnerAccountRegistration'];
@@ -66,26 +66,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/account/onboarding': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Read memberships and durable farm-creation eligibility without a selected farm
-     * @description Hints only; subsequent commands recheck current authorization, ownership cap and allocation atomically.
-     */
-    get: operations['getOwnAccountOnboarding'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/farms/{farmId}/setup': {
     parameters: {
       query?: never;
@@ -96,7 +76,7 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Read owned farm setup, including PENDING_ACTIVATION
+     * Read active farm setup for its owner
      * @description Route identifies the farm; active Owner membership required. Does not grant business access. Stopped farms denied.
      */
     get: operations['getOwnFarmSetup'];
@@ -253,21 +233,6 @@ export interface components {
       password: string;
       displayName?: string | null;
     };
-    AccountOnboarding: {
-      memberships: components['schemas']['FarmMembershipSummary'][];
-      /** @description Current advisory result including cutover */
-      canCreateFarm: boolean;
-      /** @description One unused allocation and currently permitted to create; never derived from membership count */
-      freeAvailable: boolean;
-      /** Format: uuid */
-      allocatedFreeFarmId?: string | null;
-      /** @description Frozen legacy inventory */
-      legacyOwner: boolean;
-      /** Format: int64 */
-      ownedFarmCount: number;
-      /** @default 5 */
-      maxOwnedFarms: number;
-    };
     FarmSetup: {
       /** Format: uuid */
       id: string;
@@ -276,7 +241,7 @@ export interface components {
       countryCode?: string | null;
       provinceCode?: string | null;
       /** @enum {string} */
-      status: 'ACTIVE' | 'PENDING_ACTIVATION' | 'SUSPENDED' | 'CLOSED';
+      status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
       /** Format: int64 */
       version: number;
     };
@@ -412,7 +377,7 @@ export interface components {
       /** @enum {string} */
       status: 'ACTIVE' | 'DISABLED';
       /** @enum {string} */
-      farmStatus: 'ACTIVE' | 'PENDING_ACTIVATION' | 'SUSPENDED' | 'CLOSED';
+      farmStatus: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
     };
     User: {
       /** Format: uuid */
@@ -630,31 +595,6 @@ export interface operations {
       202: components['responses']['VerificationPending'];
       400: components['responses']['InvalidInput'];
       413: components['responses']['RequestTooLarge'];
-      429: components['responses']['TooManyRequests'];
-      503: components['responses']['ExternalUnavailable'];
-    };
-  };
-  getOwnAccountOnboarding: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Own onboarding state, including an empty memberships array */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Envelope'] & {
-            data?: components['schemas']['AccountOnboarding'];
-          };
-        };
-      };
-      401: components['responses']['Unauthorized'];
       429: components['responses']['TooManyRequests'];
       503: components['responses']['ExternalUnavailable'];
     };

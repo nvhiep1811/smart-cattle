@@ -50,7 +50,7 @@ export const LotKeepers: React.FC<{ lotId: string; lotName: string; owner: boole
 
   return (
     <div className="flex min-h-12 items-center gap-3 border-b border-line py-2 pl-6 pr-5">
-      <span className="text-[13px] font-semibold text-ink-muted">
+      <span className="w-[72px] shrink-0 text-[13px] font-semibold text-ink-muted">
         <Trans>Phụ trách</Trans>
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
@@ -86,7 +86,7 @@ export const LotKeepers: React.FC<{ lotId: string; lotName: string; owner: boole
           onClick={() => setEditing(true)}
           className="shrink-0 cursor-pointer rounded-lg border-0 bg-surface-sunken px-3 py-1.5 text-[13px] font-bold text-brand-ink hover:bg-line"
         >
-          {now.length ? t`Đổi` : t`Chọn người`}
+          {now.length ? t`Bàn giao` : t`Chọn người`}
         </button>
       )}
       {editing && (

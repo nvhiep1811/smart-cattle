@@ -10,6 +10,9 @@ export type IntakeOrder = components['schemas']['IntakeOrder'];
 export type IntakeLine = components['schemas']['IntakeLine'];
 export type IntakeScan = components['schemas']['IntakeScan'];
 export type CattleIntake = components['schemas']['CattleIntake'];
+export type SelfIntakeRequest = components['schemas']['SelfIntakeRequest'];
+export type SelfCow = components['schemas']['SelfCow'];
+export type SelfIntakeResult = components['schemas']['SelfIntakeResult'];
 
 export interface NewIntake {
   breed: string;
@@ -24,6 +27,8 @@ export interface NewIntake {
   barnId: string;
   /** More empty barns when barnId cannot hold them all: filled after it, in order; one lot. */
   moreBarnIds?: string[];
+  /** Optional new barn opened in the same transaction, filled after barnId and moreBarnIds. */
+  newBarn?: { name: string; capacity: number } | null;
   source?: string | null;
   /** What one cow costs (0 for cows given free): each cow's purchase price, counted in the lot's profit. */
   pricePerHead: number;
@@ -33,11 +38,26 @@ export interface NewIntake {
   assignedMembershipId: string;
   helperMembershipIds?: string[];
   note?: string | null;
+  documentDraftId?: string | null;
+  documents?: {
+    name: string;
+    kind: 'INVOICE' | 'CONTRACT' | 'QUARANTINE' | 'OTHER';
+    attachmentIds: string[];
+  }[];
 }
 
 /** Owner only: the intake task with its lines; its tags of the stock are held for it. */
 export const giveIntake = (farmId: string, body: NewIntake, idempotencyKey: string) =>
   apiRequest<IntakeOrder>('/intake-orders', { method: 'POST', farmId, body, idempotencyKey });
+
+/** Owner only: enter 1–50 cows directly from the seller's sheet; they join a new lot immediately. */
+export const enterIntake = (farmId: string, body: SelfIntakeRequest, idempotencyKey: string) =>
+  apiRequest<SelfIntakeResult>('/intake-orders/self', {
+    method: 'POST',
+    farmId,
+    body,
+    idempotencyKey,
+  });
 
 /** The intake of a task (the owner, or the people doing it). */
 export const getTaskIntake = (farmId: string, taskId: string) =>

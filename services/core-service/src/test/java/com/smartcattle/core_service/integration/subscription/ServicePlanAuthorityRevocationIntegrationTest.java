@@ -12,8 +12,7 @@ import com.smartcattle.core_service.domain.platform.account.PlatformAccountServi
 import com.smartcattle.core_service.domain.subscription.dto.ChangeServicePlanStatusRequest;
 import com.smartcattle.core_service.domain.subscription.dto.CreateServicePlanRequest;
 import com.smartcattle.core_service.domain.subscription.dto.UpdateServicePlanRequest;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
-import com.smartcattle.core_service.domain.subscription.entitlement.PlanPolicyService;
+import com.smartcattle.core_service.domain.subscription.dto.PlanFormulaRequests;
 import com.smartcattle.core_service.domain.subscription.service.ServicePlanAdminService;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import java.util.List;
@@ -53,11 +52,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class ServicePlanAuthorityRevocationIntegrationTest {
-    enum Command { CREATE, UPDATE_DRAFT, STATUS, POLICY }
+    enum Command { CREATE, UPDATE_DRAFT, STATUS, FORMULA }
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
-    private static final String POLICY_UPDATE = """
-            {"expectedVersion":0,"policy":{"schemaVersion":2,"capabilities":["AI_AGENT"],
-             "limits":{"activeCattle":25,"workerSeats":5,"aiAgentMonthly":30,"aiVisionMonthly":0}}}
+    private static final String FORMULA_UPDATE = """
+            {"expectedRevision":0,"formula":{"baseFeeVnd":490000,"perCowVnd":15000,"freeCows":0,
+             "staffBase":3,"staffPerStep":1,"farms":3,"scanOn":true,"scanBase":0,"scanPerCow":1.5,
+             "botOn":true,"botBase":0,"botPerCow":1,"fcrReport":true,"lotProfit":true,"stepCows":50}}
             """;
 
     @DynamicPropertySource static void ownedSchema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
@@ -69,8 +69,6 @@ class ServicePlanAuthorityRevocationIntegrationTest {
     @Autowired JwtService jwt;
     @Autowired ObjectMapper json;
     @Autowired ServicePlanAdminService catalog;
-    @Autowired PlanPolicyService policies;
-    @Autowired EntitlementPolicyCodec codec;
     @Autowired PlatformAccountService accounts;
     @Autowired PlatformTransactionManager transactions;
 
@@ -116,7 +114,9 @@ class ServicePlanAuthorityRevocationIntegrationTest {
         assertThat(response).isEqualTo(command == Command.CREATE ? 201 : 200);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM service_plan_audit_logs WHERE actor_id=?",
                 Integer.class, actor.getId())).isEqualTo(1);
-        if (command != Command.CREATE) {
+        if (command == Command.FORMULA) {
+            assertThat(jdbc.queryForObject("SELECT formula_revision FROM service_plans WHERE id=?", Long.class, plan)).isEqualTo(1L);
+        } else if (command != Command.CREATE) {
             assertThat(jdbc.queryForObject("SELECT version FROM service_plans WHERE id=?", Long.class, plan)).isEqualTo(1L);
         }
     }
@@ -156,7 +156,7 @@ class ServicePlanAuthorityRevocationIntegrationTest {
             case CREATE -> post("/admin/service-plans").content(configuration(plan));
             case UPDATE_DRAFT -> put(path).content("{\"expectedVersion\":0,\"configuration\":" + configuration(plan) + "}");
             case STATUS -> patch(path + "/status").content("{\"expectedVersion\":0,\"status\":\"DISABLED\"}");
-            case POLICY -> put(path + "/policy").content(POLICY_UPDATE);
+            case FORMULA -> put(path + "/formula").content(FORMULA_UPDATE);
         };
         return mvc.perform(request.header("Authorization", "Bearer " + jwt.generateToken(actor))
                 .contentType("application/json")).andReturn().getResponse().getStatus();
@@ -168,7 +168,7 @@ class ServicePlanAuthorityRevocationIntegrationTest {
             case UPDATE_DRAFT -> catalog.update(plan, new UpdateServicePlanRequest(0L,
                     json.readValue(configuration(plan), CreateServicePlanRequest.class)));
             case STATUS -> catalog.changeStatus(plan, new ChangeServicePlanStatusRequest(0L, "DISABLED"));
-            case POLICY -> policies.update(plan, codec.decodeUpdate(POLICY_UPDATE));
+            case FORMULA -> catalog.updateFormula(plan, json.readValue(FORMULA_UPDATE, PlanFormulaRequests.Update.class));
         };
     }
 
@@ -184,8 +184,7 @@ class ServicePlanAuthorityRevocationIntegrationTest {
     }
 
     private String configuration(UUID id) {
-        return "{\"code\":\"" + code(id) + "\",\"name\":\"F03 after\",\"price\":125000,"
-                + "\"currency\":\"VND\",\"billingPeriodMonths\":1,\"features\":[],\"limits\":{\"cattle\":25}}";
+        return "{\"code\":\"" + code(id) + "\",\"name\":\"F03 after\"}";
     }
 
     private String code(UUID id) { return "F03_" + id.toString().replace("-", "").toUpperCase(Locale.ROOT); }

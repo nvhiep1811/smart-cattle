@@ -62,7 +62,8 @@ export const PriceCard: React.FC<{
   const free = item.price <= 0;
   const lit = hot && !item.muted;
   const months = item.billingPeriodMonths;
-  const per = !months || months === 1 ? t`/tháng` : t`/${months} tháng`;
+  const per =
+    !months || months === 1 ? t`/tháng` : months === 12 ? t`/ năm` : t`/${months} tháng`;
   const cells: [string, string][] = [
     [l ? limitText(l.activeCattle) : '', t`bò đang nuôi`],
     [l ? limitText(l.workerSeats) : '', t`nhân viên`],

@@ -64,7 +64,7 @@ public class PaymentEventResolutionService {
                 || !source.identityValid() || repository.upgradeResolution(event)) throw PaymentEventResolutionRepository.conflict();
         String state;
         if(request.action()==Action.APPLY) {
-            if(previous!=null || !source.primary() || "UPGRADE".equals(source.operation())
+            if(previous!=null || !source.primary()
                     || !payments.resumeOrdinaryReconciliation(event)) throw PaymentEventResolutionRepository.conflict();
             if(!"APPLIED".equals(settlements.apply(event).state())) throw PaymentEventResolutionRepository.conflict();
             repository.fence(order);
@@ -83,7 +83,7 @@ public class PaymentEventResolutionService {
     }
 
     private boolean refundable(Source source) {
-        if(source.primary()) return !"UPGRADE".equals(source.operation()) && !source.orderApplied()
+        if(source.primary()) return !source.orderApplied()
                 && "VERIFIED".equals(source.eventState())
                 && Set.of("VERIFIED_PENDING_APPLY","RETRYABLE","REQUIRES_RECONCILIATION").contains(source.settlementStatus());
         return Set.of("REQUIRES_RECONCILIATION","REJECTED").contains(source.eventState());

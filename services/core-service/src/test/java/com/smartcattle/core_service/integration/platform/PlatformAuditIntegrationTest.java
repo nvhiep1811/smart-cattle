@@ -112,35 +112,39 @@ class PlatformAuditIntegrationTest {
                     '2026-01-02T00:00:00Z'::timestamptz,'2026-01-03T00:00:00Z'::timestamptz)
                 """, settlementId, orderId, eventId, farmId);
         UUID changeId = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO farm_subscription_changes(id,farm_id,source_order_id,service_plan_id,effective_at,
-                    expires_at,status,created_at,applied_at)
-                VALUES (?,?,?,?,'2026-01-08T00:00:00Z'::timestamptz,
-                    '2026-02-08T00:00:00Z'::timestamptz,'APPLIED',
-                    '2026-01-04T00:00:00Z'::timestamptz,'2026-01-05T00:00:00Z'::timestamptz)
-                """, changeId, farmId, orderId, planId);
-        UUID subscriptionId = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at)
-                VALUES (?,?,?,'ACTIVE','2026-01-01T00:00:00Z'::timestamptz,
-                    '2026-02-01T00:00:00Z'::timestamptz)
-                """, subscriptionId, farmId, planId);
         UUID cancellationId = UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO farm_subscription_cancellations(id,farm_id,subscription_id,requested_by,effective_at,
-                    requested_at,status,resolved_at,resolution)
-                VALUES (?,?,?,?,'2026-02-01T00:00:00Z'::timestamptz,
-                    '2026-01-06T00:00:00Z'::timestamptz,'APPLIED',
-                    '2026-01-07T00:00:00Z'::timestamptz,'DEFAULT_ENROLLED')
-                """, cancellationId, farmId, subscriptionId, owner.getId());
+                INSERT INTO retired_subscription_lifecycle_audit(id,source,actor_id,action,created_at)
+                VALUES (?,'SUBSCRIPTION_CHANGE',null,'CHANGE_SCHEDULED','2026-01-04T00:00:00Z'),
+                       (?,'SUBSCRIPTION_CHANGE_APPLIED',null,'CHANGE_APPLIED','2026-01-05T00:00:00Z'),
+                       (?,'SUBSCRIPTION_CANCELLATION',?,'CANCELLATION_REQUESTED','2026-01-06T00:00:00Z'),
+                       (?,'SUBSCRIPTION_CANCELLATION_RESOLVED',null,'CANCELLATION_APPLIED','2026-01-07T00:00:00Z')
+                """, changeId, changeId, cancellationId, owner.getId(), cancellationId);
+        UUID ownerTerm = UUID.randomUUID();
+        UUID ownerChange = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO owner_plan_terms(id,owner_user_id,service_plan_id,herd_size,price_vnd,effective_at,
+                                             expires_at,policy_snapshot,policy_revision)
+                VALUES (?,?,?,50,1000,'2026-01-03T00:00:00Z','2027-01-03T00:00:00Z',
+                        '{"schemaVersion":3,"capabilities":[],"limits":{"activeCattle":50,"workerSeats":3,
+                         "aiAgentMonthly":0,"aiVisionMonthly":0,"farms":1}}'::jsonb,1)
+                """, ownerTerm, owner.getId(), planId);
+        jdbc.update("""
+                INSERT INTO owner_plan_scheduled_changes(id,basis_term_id,target_plan_id,herd_size,created_at)
+                VALUES (?,?,?,25,'2026-01-08T00:00:00Z')
+                """, ownerChange, ownerTerm, planId);
 
         String token = "Bearer " + tokens.generateToken(admin);
         mvc.perform(get("/admin/audit-logs").param("actorId", owner.getId().toString())
                         .header("Authorization", token))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(2))
-                .andExpect(jsonPath("$.data.page.totalElements").value(2))
-                .andExpect(jsonPath("$.data.items[0].source").value("SUBSCRIPTION_CANCELLATION"))
-                .andExpect(jsonPath("$.data.items[1].source").value("SUBSCRIPTION_ORDER"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(3))
+                .andExpect(jsonPath("$.data.page.totalElements").value(3))
+                .andExpect(jsonPath("$.data.items[0].source").value("SUBSCRIPTION_CHANGE"))
+                .andExpect(jsonPath("$.data.items[0].targetId").value(ownerChange.toString()))
+                .andExpect(jsonPath("$.data.items[0].actorId").value(owner.getId().toString()))
+                .andExpect(jsonPath("$.data.items[0]", aMapWithSize(6)))
+                .andExpect(jsonPath("$.data.items[1].source").value("SUBSCRIPTION_CANCELLATION"))
+                .andExpect(jsonPath("$.data.items[2].source").value("SUBSCRIPTION_ORDER"));
         mvc.perform(get("/admin/audit-logs").param("source", "PAYMENT_EVENT")
                         .param("targetId", eventId.toString()).header("Authorization", token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(1))
