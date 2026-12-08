@@ -2,6 +2,7 @@ package com.smartcattle.core_service.integration.operations.fcr;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.testsupport.catalog.LotFixtures;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -259,8 +260,8 @@ class ExpenseFcrIntegrationTest {
     }
     @Test void fcrWithoutConfirmationIsNullAndExplainsWhy() throws Exception {
         Actor a=owner();
-        var batch=write(a,"/production-batches",Map.of("name","Batch "+UUID.randomUUID(),"startDate","2026-01-01"),201);
-        var result=call(as(get("/production-batches/"+batch.path("id").asText()+"/fcr")
+        var batch=LotFixtures.existingLot(jdbc,a.farm(),"Batch "+UUID.randomUUID(),"2026-01-01");
+        var result=call(as(get("/production-batches/"+batch+"/fcr")
                 .param("from","2026-09-01T00:00:00").param("to","2026-09-02T00:00:00"),a),null,200);
         assertThat(result.path("fcr").isNull()).isTrue();
         assertThat(result.path("reasons").toString()).contains("FEED_NOT_CONFIRMED");
@@ -272,7 +273,7 @@ class ExpenseFcrIntegrationTest {
         assertThat(initial.get("production_batch_id")).isNull();
         assertThat(initial.get("source")).isEqualTo("INTAKE");
         assertThat(initial.get("effective_from").toString()).startsWith("2026-01-01 00:00:00");
-        var batch=write(a,"/production-batches",Map.of("name","History"+UUID.randomUUID(),"startDate","2026-01-01"),201).path("id").asText();
+        var batch=LotFixtures.existingLot(jdbc,a.farm(),"History"+UUID.randomUUID(),"2026-01-01").toString();
         change(a,"/cattle/"+c,Map.of("productionBatchId",batch),200);
         var rows=jdbc.queryForList("select * from cattle_batch_memberships where farm_id=? and cattle_id=? order by effective_from",a.farm(),UUID.fromString(c));
         assertThat(rows).hasSize(2);
@@ -285,7 +286,7 @@ class ExpenseFcrIntegrationTest {
     @Test void membershipRejectsOverlapAndForeignBatchAtDatabaseBoundary() throws Exception {
         assertThat(jdbc.queryForObject("select to_regclass('cattle_batch_memberships')::text",String.class)).isNotNull();
         Actor a=owner(),foreign=owner();String c=cattle(a);
-        UUID foreignBatch=UUID.fromString(write(foreign,"/production-batches",Map.of("name","Other"+UUID.randomUUID(),"startDate","2026-01-01"),201).path("id").asText());
+        UUID foreignBatch=LotFixtures.existingLot(jdbc,foreign.farm(),"Other"+UUID.randomUUID(),"2026-01-01");
         assertThatThrownBy(()->jdbc.update("insert into cattle_batch_memberships(id,farm_id,cattle_id,effective_from,effective_to,source) values (?,?,?,'2026-02-01','2026-03-01','REASSIGN')",UUID.randomUUID(),a.farm(),UUID.fromString(c)))
                 .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(()->jdbc.update("insert into cattle_batch_memberships(id,farm_id,cattle_id,production_batch_id,effective_from,effective_to,source) values (?,?,?,?,'2025-01-01','2025-02-01','REASSIGN')",UUID.randomUUID(),a.farm(),UUID.fromString(c),foreignBatch))
@@ -293,7 +294,7 @@ class ExpenseFcrIntegrationTest {
     }
     @Test void membershipReassignmentReplayDoesNotDuplicateHistory() throws Exception {
         Actor a=owner();String c=cattle(a);
-        String batch=write(a,"/production-batches",Map.of("name","Replay"+UUID.randomUUID(),"startDate","2026-01-01"),201).path("id").asText();
+        String batch=LotFixtures.existingLot(jdbc,a.farm(),"Replay"+UUID.randomUUID(),"2026-01-01").toString();
         var body=Map.of("productionBatchId",batch);String route="/cattle/"+c;
         var first=call(as(patch(route),a).header("Idempotency-Key","batch-retry"),body,200);
         assertThat(call(as(patch(route),a).header("Idempotency-Key","batch-retry"),body,200)).isEqualTo(first);
@@ -312,7 +313,7 @@ class ExpenseFcrIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from cattle_command_receipts where farm_id=?",Integer.class,a.farm())).isZero();
     }
     @Test void confirmationReplayDisclosesStaleStateAfterFeedAdditionAndVoid() throws Exception {
-        Actor a=owner();String batch=write(a,"/production-batches",Map.of("name","Confirm"+UUID.randomUUID(),"startDate","2026-01-01"),201).path("id").asText();
+        Actor a=owner();String batch=LotFixtures.existingLot(jdbc,a.farm(),"Confirm"+UUID.randomUUID(),"2026-01-01").toString();
         String route="/production-batches/"+batch+"/feed-completeness-confirmations",f=feedType(a);
         var body=Map.of("from","2026-09-01T00:00:00","to","2026-09-02T00:00:00","confirmed",true);
         var first=call(as(post(route),a).header("Idempotency-Key","attest"),body,201);
@@ -328,7 +329,7 @@ class ExpenseFcrIntegrationTest {
         assertThat(call(as(post(route),a).header("Idempotency-Key","attest-new"),body,201).path("current").asBoolean()).isFalse();
     }
     @Test void confirmationExcludesPeriodEndAndRejectsUnauthorizedOrInvalidRequests() throws Exception {
-        Actor a=owner(),w=worker(a),foreign=owner();String batch=write(a,"/production-batches",Map.of("name","Period"+UUID.randomUUID(),"startDate","2026-01-01"),201).path("id").asText();
+        Actor a=owner(),w=worker(a),foreign=owner();String batch=LotFixtures.existingLot(jdbc,a.farm(),"Period"+UUID.randomUUID(),"2026-01-01").toString();
         String route="/production-batches/"+batch+"/feed-completeness-confirmations",f=feedType(a);
         var body=Map.of("from","2026-09-01T00:00:00","to","2026-09-02T00:00:00","confirmed",true);
         write(w,route,body,403);write(foreign,route,body,404);
@@ -340,7 +341,7 @@ class ExpenseFcrIntegrationTest {
         assertThat(call(as(post(route),a).header("Idempotency-Key","period"),body,201).path("current").asBoolean()).isTrue();
     }
     @Test void fcrUsesActualBatchEvidenceAndRechecksAfterMutation() throws Exception {
-        Actor a=owner();String batch=write(a,"/production-batches",Map.of("name","FCR"+UUID.randomUUID(),"startDate","2026-01-01"),201).path("id").asText();
+        Actor a=owner();String batch=LotFixtures.existingLot(jdbc,a.farm(),"FCR"+UUID.randomUUID(),"2026-01-01").toString();
         var cattleBody=new HashMap<String,Object>(Map.of("code","F"+UUID.randomUUID(),"breed","Brahman","sex","MALE","birthDate","2024-01-01",
                 "source","Purchased","entryDate","2026-01-01","purchasePrice",1000,"initialWeightKg",200,"initialHealthStatus","HEALTHY"));
         cattleBody.put("productionBatchId",batch);
@@ -365,7 +366,7 @@ class ExpenseFcrIntegrationTest {
     }
     record FcrFixture(Actor actor,String batch,String cattle,String query,Map<String,Object> period) {}
     FcrFixture fcrFixture() throws Exception {
-        Actor a=owner();String batch=write(a,"/production-batches",Map.of("name","Edges"+UUID.randomUUID(),"startDate","2026-01-01"),201).path("id").asText();
+        Actor a=owner();String batch=LotFixtures.existingLot(jdbc,a.farm(),"Edges"+UUID.randomUUID(),"2026-01-01").toString();
         var body=new HashMap<String,Object>(Map.of("code","E"+UUID.randomUUID(),"breed","Brahman","sex","MALE","birthDate","2024-01-01",
                 "source","Purchased","entryDate","2026-01-01","purchasePrice",1000,"initialWeightKg",200,"initialHealthStatus","HEALTHY"));
         body.put("productionBatchId",batch);String c=write(a,"/cattle",body,201).path("id").asText();

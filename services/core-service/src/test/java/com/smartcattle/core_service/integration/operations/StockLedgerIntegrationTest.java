@@ -13,6 +13,7 @@ import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Co
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolCatalog;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolReadDispatcher;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
+import com.smartcattle.core_service.testsupport.catalog.LotFixtures;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -443,10 +444,9 @@ class StockLedgerIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         return new Actor(account.user(), owner.farm(), account.bearer());
     }
 
-    private UUID batch(Actor owner) throws Exception {
-        return UUID.fromString(postJson(owner, "/production-batches", UUID.randomUUID().toString(), Map.of(
-                "name", "StockBatch-" + UUID.randomUUID().toString().substring(0, 6),
-                "startDate", "2026-01-01", "status", "ACTIVE"), 201).path("id").asString());
+    private UUID batch(Actor owner) {
+        return LotFixtures.existingLot(jdbc, owner.farm(),
+                "StockBatch-" + UUID.randomUUID().toString().substring(0, 6), "2026-01-01");
     }
 
     private UUID cattle(Actor owner, UUID batchId) throws Exception {

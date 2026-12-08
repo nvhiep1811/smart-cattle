@@ -2,6 +2,7 @@ package com.smartcattle.core_service.integration.reporting;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.testsupport.catalog.LotFixtures;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.ss.usermodel.CellType;
@@ -331,8 +332,7 @@ class ReportExportIntegrationTest {
 
     ExportFcrFixture fcrExportFixture() throws Exception {
         Actor a = owner();
-        String batch = create(a, "/production-batches", Map.of("name", "FCR export " + UUID.randomUUID(),
-                "startDate", "2026-01-01")).path("id").asText();
+        String batch = LotFixtures.existingLot(jdbc, a.farm(), "FCR export " + UUID.randomUUID(), "2026-01-01").toString();
         var animal = new HashMap<String, Object>(Map.of("code", "EF" + UUID.randomUUID(), "breed", "Brahman",
                 "sex", "MALE", "birthDate", "2024-01-01", "source", "Purchased", "entryDate", "2026-01-01",
                 "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"));
@@ -376,8 +376,8 @@ class ReportExportIntegrationTest {
         }
 
         Actor ineligibleActor = owner();
-        String emptyBatch = create(ineligibleActor, "/production-batches", Map.of("name", "Ineligible " + UUID.randomUUID(),
-                "startDate", "2026-01-01")).path("id").asText();
+        String emptyBatch = LotFixtures.existingLot(jdbc, ineligibleActor.farm(),
+                "Ineligible " + UUID.randomUUID(), "2026-01-01").toString();
         JsonNode ineligible = fcrReport(ineligibleActor, emptyBatch, eligible.from(), eligible.to());
         assertThat(ineligible.path("fcr").isNull()).isTrue();
         String query = "?batchId=" + emptyBatch + "&from=" + eligible.from() + "&to=" + eligible.to() + "&format=xlsx";

@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.integration.operations.feeding;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.smartcattle.core_service.testsupport.catalog.LotFixtures;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -34,8 +35,7 @@ class CancelledFeedReplacementIntegrationTest extends LifecycleTestSupport {
 
     private Fixture fixture(boolean voided) throws Exception {
         Actor owner = owner(), worker = worker(owner);
-        UUID batch = UUID.fromString(write(owner, "/production-batches", Map.of("name", "Replacement " + UUID.randomUUID(),
-                "startDate", "2026-01-01"), 201).path("id").asText());
+        UUID batch = LotFixtures.existingLot(jdbc, owner.farm(), "Replacement " + UUID.randomUUID(), "2026-01-01");
         var cow = new HashMap<String, Object>(Map.of("code", "R" + UUID.randomUUID().toString().substring(0, 8),
                 "breed", "Brahman", "sex", "MALE", "birthDate", "2024-01-01", "source", "Purchased",
                 "entryDate", "2026-01-01", "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"));
