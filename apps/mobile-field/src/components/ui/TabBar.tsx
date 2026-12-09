@@ -18,30 +18,27 @@ interface TabItemConfig {
   label: MessageDescriptor;
   icon: LucideIcon;
   route?: string;
-  isSpecialAi?: boolean;
 }
 
 /**
  * Exact tab order and icons matching the reference design (SupportList.dc.html & screenshot):
  * 1. Việc -> ListCheck (3 lines + checkmark)
  * 2. Bò -> Tag (cattle ear tag with hole)
- * 3. Nhận diện AI -> Camera (always emerald green)
+ * 3. Nhận diện AI -> camera shortcut, not a navigation destination
  * 4. Hỗ trợ -> LifeBuoy (support ring with badge 1)
  * 5. Tôi -> User (worker profile)
  */
 const ITEMS: TabItemConfig[] = [
   { key: 'home', label: msg`Việc`, icon: ListCheck, route: 'home' },
   { key: 'herd', label: msg`Bò`, icon: Tag, route: 'herd' },
-  { key: 'scan', label: msg`Nhận diện AI`, icon: Camera, isSpecialAi: true },
+  { key: 'scan', label: msg`Nhận diện AI`, icon: Camera },
   { key: 'support', label: msg`Hỗ trợ`, icon: LifeBuoy, route: 'support' },
   { key: 'me', label: msg`Tôi`, icon: User, route: 'me' },
 ];
 
 /**
  * Bottom Navigation Bar:
- * White bar with 1px top border (#e6e8e6), clean borderless icon above 12px label.
- * Active / AI tint: colors.brand (#00875a)
- * Inactive tint: #6b716d (neutral warm slate)
+ * Selected destination uses the brand tint and stronger icon and label weights.
  * Badge: 18x18 green circle (#00875a) with white text '1'.
  */
 export function TabBar({
@@ -73,6 +70,7 @@ export function TabBar({
     'support/history': 'support',
     'support/new': 'support',
     'change-password': 'me',
+    'notification-preferences': 'me',
     points: 'me',
   };
   const { t } = useLingui();
@@ -93,21 +91,20 @@ export function TabBar({
         paddingHorizontal: u(4),
       }}
     >
-      {ITEMS.map(({ key, label: labelMessage, icon: Icon, route, isSpecialAi }) => {
+      {ITEMS.map(({ key, label: labelMessage, icon: Icon, route }) => {
         const here = route === current;
-        const active = here || (!!current && litFor[current] === route);
+        const active = route !== undefined && (here || (!!current && litFor[current] === route));
         const label = t(labelMessage);
 
-        // Active tab uses brand green; AI camera stands out with a soft emerald pill rather than looking "active".
-        const tint = active ? colors.brand : isSpecialAi ? colors.brandDeep : '#6b716d';
-        const strokeWidth = active ? 2.2 : isSpecialAi ? 2 : 1.7;
-        const fontWeight = active || isSpecialAi ? '600' : '500';
+        const tint = active ? colors.brandInk : colors.inkMuted;
+        const strokeWidth = active ? 2.2 : 1.8;
+        const fontWeight = active ? '600' : '500';
 
         return (
           <Pressable
             key={key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
+            accessibilityRole={route ? 'tab' : 'button'}
+            accessibilityState={route ? { selected: active } : undefined}
             accessibilityLabel={label}
             android_ripple={{ color: 'rgba(0,0,0,0.06)', borderless: true }}
             onPress={() => {
@@ -138,11 +135,10 @@ export function TabBar({
               gap: u(4),
             }}
           >
-            {/* Icon Container — clean borderless icon aligned with every other tab */}
             <View
               style={{
-                width: u(25),
-                height: u(25),
+                width: u(44),
+                height: u(30),
                 alignItems: 'center',
                 justifyContent: 'center',
                 position: 'relative',

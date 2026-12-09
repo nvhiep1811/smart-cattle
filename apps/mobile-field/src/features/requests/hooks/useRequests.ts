@@ -15,11 +15,12 @@ const keys = {
   barns: (farmId: string) => ['cattle-barns', farmId] as const,
 };
 
-export function useMyRequests() {
+export function useMyRequests(enabled: boolean) {
   const { farmId } = useProfile();
   return useQuery({
     queryKey: keys.mine(farmId),
     queryFn: async () => (await listMyRequests(farmId)).items,
+    enabled,
     refetchInterval: 60_000,
   });
 }

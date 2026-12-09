@@ -17,8 +17,8 @@ const readDismissed = () => {
 };
 
 /**
- * Plan suggestion above the user row: "continue paying" while an order is open, otherwise the next plan on sale;
- * hidden once dismissed (per plan or order) and when the farm is already on the top plan.
+ * Plan suggestion above the user row: "continue paying" while an order is open, otherwise the next plan on sale
+ * priced for the owner's herd; hidden once dismissed (per plan or order) and on the top plan.
  * Always a light card on the green column in both themes, so it uses fixed colours instead of theme tokens.
  */
 export const UpgradeCard = () => {
@@ -30,10 +30,12 @@ export const UpgradeCard = () => {
   if (!offer || dismissed === offer.key) return null;
   const pending = offer.kind === 'pending';
   const name = pending ? offer.planName : offer.plan.name;
-  const price = pending ? offer.price : offer.plan.price;
-  const period = pending ? offer.billingPeriodMonths : offer.plan.billingPeriodMonths;
   const highlights = pending ? [] : offer.highlights;
   const currentPlan = pending ? '' : offer.currentPlanName;
+  // An open order reopens its own checkout on Tài khoản; an upgrade opens the plan list there.
+  const href = pending
+    ? `/app/account?farm=${offer.farmId}&resume=${offer.key}`
+    : '/app/account?tab=plans';
 
   const dismiss = () => {
     setDismissed(offer.key);
@@ -76,11 +78,9 @@ export const UpgradeCard = () => {
         </div>
         <div className="flex items-baseline gap-1">
           <span className="text-[22px] font-extrabold leading-[26px] tracking-[-0.02em] text-brand-ink tabular-nums">
-            {formatVnd(price)}
+            {formatVnd(offer.price)}
           </span>
-          <span className="text-[11px] text-ink-muted">
-            /{period === 1 ? t`tháng` : t`${period} tháng`}
-          </span>
+          {!pending && <span className="text-[11px] text-ink-muted">{t`/năm`}</span>}
         </div>
         {highlights.length > 0 && (
           <ul className="m-0 flex list-none flex-col gap-[7px] p-0">
@@ -95,7 +95,7 @@ export const UpgradeCard = () => {
           </ul>
         )}
         <Link
-          to="/app/billing"
+          to={href}
           className="mt-0.5 flex h-[38px] items-center justify-center gap-1.5 rounded-full bg-action text-[13px] font-bold text-on-action no-underline shadow-[0_6px_14px_-6px_rgba(0,0,0,0.45)] hover:bg-action-hover"
         >
           {pending ? <Trans>Tiếp tục thanh toán</Trans> : <Trans>Nâng cấp ngay</Trans>}

@@ -179,11 +179,10 @@ class PlatformNetworkRepository {
 
     private static final String FARM_COLUMNS = """
             SELECT f.id, f.name, f.status, f.province_code, p.name AS province_name, f.country_code, f.created_at,
-                   sp.name AS plan_name, coalesce(sp.price, 0) > 0 AS plan_paid
+                   sp.name AS plan_name, coalesce(fs.price_vnd, 0) > 0 AS plan_paid
             FROM farms f
             LEFT JOIN provinces p ON p.code=f.province_code
-            LEFT JOIN LATERAL (SELECT s.service_plan_id FROM farm_subscriptions s WHERE s.farm_id=f.id
-                               AND s.status='ACTIVE' ORDER BY s.started_at DESC LIMIT 1) fs ON TRUE
+            LEFT JOIN farm_current_owner_plan fs ON fs.farm_id=f.id
             LEFT JOIN service_plans sp ON sp.id=fs.service_plan_id
             """;
 

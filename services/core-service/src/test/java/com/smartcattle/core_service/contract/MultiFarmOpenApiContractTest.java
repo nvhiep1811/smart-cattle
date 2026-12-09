@@ -33,18 +33,23 @@ class MultiFarmOpenApiContractTest {
         var request = (Map<?, ?>) schemas.get("CreateAdditionalFarm");
         assertThat(request.get("additionalProperties")).isEqualTo(false);
         assertThat(((Map<?, ?>) request.get("properties")).keySet().toString())
-                .contains("name", "address", "countryCode", "provinceCode", "activationMode").doesNotContain("owner", "plan");
+                .contains("name", "address", "countryCode", "provinceCode")
+                .doesNotContain("activationMode", "owner", "plan");
+        assertThat(post.get("description").toString()).contains("limit in the current account plan", "starts ACTIVE");
     }
 
-    @Test void deploymentDefaultsDoNotActivateTheFeatureAndForwardTheOwnershipCap() throws Exception {
+    @Test void deploymentDefaultsKeepAccountOnboardingAndFarmCreationOptIn() throws Exception {
         String example = Files.readString(ROOT.resolve(".env.example"));
-        assertThat(example).contains("FARM_CREATION_ENABLED=false", "FARM_CREATION_MAX_OWNED_FARMS=5");
+        assertThat(example).contains("FARM_CREATION_ENABLED=false", "ACCOUNT_ONBOARDING_ENABLED=false")
+                .doesNotContain("FARM_CREATION_MAX_OWNED_FARMS");
         String application = Files.readString(Path.of("src/main/resources/application.yaml"));
-        assertThat(application).contains("${FARM_CREATION_ENABLED:false}", "${FARM_CREATION_MAX_OWNED_FARMS:5}");
+        assertThat(application).contains("${FARM_CREATION_ENABLED:false}", "${ACCOUNT_ONBOARDING_ENABLED:false}")
+                .doesNotContain("FARM_CREATION_MAX_OWNED_FARMS");
         for (String mode : List.of("dev", "prod")) {
             String compose = Files.readString(ROOT.resolve("infrastructure/docker/docker-compose." + mode + ".yml"));
             assertThat(compose).contains("FARM_CREATION_ENABLED: ${FARM_CREATION_ENABLED:-false}",
-                    "FARM_CREATION_MAX_OWNED_FARMS: ${FARM_CREATION_MAX_OWNED_FARMS:-5}");
+                    "ACCOUNT_ONBOARDING_ENABLED: ${ACCOUNT_ONBOARDING_ENABLED:-false}")
+                    .doesNotContain("FARM_CREATION_MAX_OWNED_FARMS");
             read(ROOT.resolve("infrastructure/docker/docker-compose." + mode + ".yml"));
         }
     }

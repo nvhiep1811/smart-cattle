@@ -6,6 +6,8 @@ import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisPreview;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisPreviewCleanupTask;
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisPreviewRepository;
 import com.smartcattle.core_service.integration.ai.VisionResult;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +16,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -32,17 +37,24 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"spring.flyway.default-schema=phase1e_preview_verify",
-    "spring.jpa.properties.hibernate.default_schema=phase1e_preview_verify",
-    "spring.datasource.hikari.schema=phase1e_preview_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class DiagnosisPreviewPersistenceIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired DiagnosisPreviewRepository repository;
     @Autowired PlatformTransactionManager transactions;
-    private final List<Owner> owners = new ArrayList<>();
+    private final List<UUID> fixtureFarms = new ArrayList<>();
     private static final Instant NOW = Instant.parse("2026-09-11T12:00:00Z");
     private record Owner(UUID farm, UUID user, String token, UUID cattle) {}
 
@@ -56,7 +68,7 @@ class DiagnosisPreviewPersistenceIntegrationTest {
         UUID farm = UUID.fromString(account.at("/user/memberships/0/farmId").asText());
         UUID user = UUID.fromString(account.at("/user/id").asText());
         String token = account.path("token").asText();
-        owners.add(new Owner(farm, user, token, null));
+        fixtureFarms.add(farm);
         JsonNode cattle = json.readTree(mvc.perform(post("/cattle").header("Authorization", "Bearer " + token)
                 .header("X-Farm-Id", farm).header("Idempotency-Key", UUID.randomUUID()).contentType("application/json")
                 .content(json.writeValueAsString(Map.of("code", name, "breed", "Brahman", "sex", "MALE",
@@ -73,19 +85,8 @@ class DiagnosisPreviewPersistenceIntegrationTest {
     }
 
     @AfterEach void cleanup() {
-        assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("phase1e_preview_verify");
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Owner owner : owners) {
-                for (String table : List.of("diagnosis_previews", "expense_records", "operations_audit_logs", "cattle_batch_memberships", "cattle_audit_logs",
-                    "cattle_command_receipts", "cattle_intake_records", "cattle", "farm_subscriptions", "farm_memberships")) {
-                    jdbc.update("delete from " + table + " where farm_id=?", owner.farm());
-                }
-                jdbc.update("delete from sync_change_logs where farm_id=?", owner.farm());
-                jdbc.update("delete from sync_farm_counters where farm_id=?", owner.farm());
-                jdbc.update("delete from farms where id=?", owner.farm());
-                jdbc.update("delete from users where id=?", owner.user());
-            }
-        });
+        // Queue queries intentionally see the whole schema, so remove each test's preview rows.
+        fixtureFarms.forEach(farm -> jdbc.update("DELETE FROM diagnosis_previews WHERE farm_id=?", farm));
     }
 
     @Test void roundTripPreservesSnapshotAndQueriesAreScopedToFarmAndInitiator() throws Exception {

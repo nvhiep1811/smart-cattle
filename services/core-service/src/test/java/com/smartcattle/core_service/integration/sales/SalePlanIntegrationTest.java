@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.*;
 import org.springframework.dao.DataIntegrityViolationException;
+import static com.smartcattle.core_service.testsupport.catalog.LotFixtures.existingLot;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -62,8 +63,8 @@ class SalePlanIntegrationTest {
     JsonNode create(Actor a,List<Map<String,Object>> items) throws Exception {return write(a,post("/sale-plans"),plan(items),201);}
 
     String lot(Actor a) throws Exception {
-        return write(a,post("/production-batches"),Map.of("name","Lô "+UUID.randomUUID().toString().substring(0,6),
-                "startDate","2026-01-01"),201).path("id").asText();
+        return existingLot(jdbc, a.farm(), "Lô " + UUID.randomUUID().toString().substring(0,6),
+                "2026-01-01").toString();
     }
     void inLot(String cattle,String lot) {
         jdbc.update("update cattle set production_batch_id=?::uuid where id=?::uuid",lot,cattle);

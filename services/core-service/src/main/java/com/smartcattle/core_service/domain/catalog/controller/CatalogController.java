@@ -35,10 +35,6 @@ public class CatalogController {
     public ApiResponse<BarnResponse> deleteBarn(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id) {
         return ok(service.deleteBarn(farm,id));
     }
-    @PostMapping("/production-batches") @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<BatchResponse> createBatch(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@Valid @RequestBody CreateBatchRequest r) {
-        return ok(service.createBatch(farm,r));
-    }
     @GetMapping("/production-batches")
     public ApiResponse<PageResponse<BatchResponse>> batches(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,
             @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) { return ok(service.batches(farm,page,size)); }
@@ -47,6 +43,10 @@ public class CatalogController {
     @PatchMapping("/production-batches/{id}")
     public ApiResponse<BatchResponse> updateBatch(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
             @Valid @RequestBody UpdateBatchRequest r) { return ok(service.updateBatch(farm,id,r)); }
+    @DeleteMapping("/production-batches/{id}")
+    public ApiResponse<BatchResponse> deleteBatch(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id) {
+        return ok(service.deleteBatch(farm,id));
+    }
     /** One more barn for a running lot (a barn holds one lot, a lot may need several barns). */
     @PutMapping("/production-batches/{id}/barns/{barnId}")
     public ApiResponse<BatchResponse> addLotBarn(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,

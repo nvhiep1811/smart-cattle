@@ -6,7 +6,3 @@ export function calculateInitials(name?: string | null): string {
   }
   return (name.slice(0, 2) || 'NV').toUpperCase();
 }
-
-export function formatWorkerRole(username: string): string {
-  return `@${username} · Nhân viên hiện trường`;
-}

@@ -22,11 +22,18 @@ import java.util.UUID;
 public class CatalogRepository {
     private final JdbcTemplate jdbc;
     private static final String BARNS = """
-            SELECT b.*,(SELECT count(*) FROM cattle c WHERE c.farm_id=b.farm_id AND c.barn_id=b.id AND c.status='ACTIVE' AND c.deleted_at IS NULL) occupancy FROM barns b
+            SELECT b.*, p.id AS lot_id,
+                EXISTS(SELECT 1 FROM pending_intake_barns i WHERE i.farm_id=b.farm_id AND i.barn_id=b.id) AS intake_pending,
+                (SELECT count(*) FROM cattle c WHERE c.farm_id=b.farm_id AND c.barn_id=b.id
+                    AND c.status='ACTIVE' AND c.deleted_at IS NULL) AS occupancy
+            FROM barns b
+            LEFT JOIN lot_barns lb ON lb.farm_id=b.farm_id AND lb.barn_id=b.id
+            LEFT JOIN production_batches p ON p.farm_id=lb.farm_id AND p.id=lb.production_batch_id AND p.status='ACTIVE'
             """;
     private final RowMapper<BarnResponse> barnMapper=(r,n)->new BarnResponse(r.getObject("id",UUID.class),r.getObject("farm_id",UUID.class),
             r.getString("name"),r.getInt("capacity"),BarnStatus.valueOf(r.getString("status")),r.getString("description"),
-            r.getLong("occupancy"),instant(r,"created_at"),instant(r,"updated_at"),layout(r));
+            r.getLong("occupancy"),instant(r,"created_at"),instant(r,"updated_at"),layout(r),
+            r.getObject("lot_id",UUID.class),r.getBoolean("intake_pending"));
     /** Reads the V118 setup columns of a barns row. */
     public static BarnLayout layout(ResultSet r) throws SQLException {
         String purpose=r.getString("purpose");
@@ -124,6 +131,39 @@ public class CatalogRepository {
                 name,start,end,status.name(),note,barn,farm,id);
         return batch(farm,id);
     }
+    /**
+     * Whether any business history or active work ever pointed at the lot: cattle (any status, including sold/exited/deleted),
+     * batch memberships, feeding schedules/logs/revisions/confirmations, expenses, sale plans, vaccine deferrals, lot documents,
+     * FCR closes, or non-cancelled work tasks. Configuration links (lot_barns, care plan, keepers, troughs, appetite) cascade on delete.
+     */
+    public boolean batchInUse(UUID farm,UUID id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM cattle WHERE farm_id=? AND production_batch_id=?)
+                    OR EXISTS(SELECT 1 FROM cattle_batch_memberships WHERE farm_id=? AND production_batch_id=?)
+                    OR EXISTS(SELECT 1 FROM daily_feed_logs WHERE farm_id=? AND production_batch_id=?)
+                    OR EXISTS(SELECT 1 FROM feeding_schedules WHERE farm_id=? AND production_batch_id=?)
+                    OR EXISTS(SELECT 1 FROM batch_feed_revisions WHERE farm_id=? AND production_batch_id=?)
+                    OR EXISTS(SELECT 1 FROM feed_completeness_confirmations WHERE farm_id=? AND production_batch_id=?)
+                    OR EXISTS(SELECT 1 FROM expense_records WHERE farm_id=? AND production_batch_id=?)
+                    OR EXISTS(SELECT 1 FROM sale_plans WHERE farm_id=? AND production_batch_id=?)
+                    OR EXISTS(SELECT 1 FROM vaccine_deferrals WHERE farm_id=? AND production_batch_id=?)
+                    OR EXISTS(SELECT 1 FROM lot_documents WHERE farm_id=? AND production_batch_id=?)
+                    OR EXISTS(SELECT 1 FROM fcr_period_closes WHERE farm_id=? AND production_batch_id=?)
+                    OR EXISTS(SELECT 1 FROM work_task_specs s
+                              JOIN work_tasks w ON w.farm_id=s.farm_id AND w.id=s.work_task_id
+                              WHERE s.farm_id=? AND s.production_batch_id=? AND w.status<>'CANCELLED')
+                """,Boolean.class,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id,farm,id));
+    }
+    /** Whether an open sale ticket (PLANNED or PARTIALLY_SOLD) still targets this lot. */
+    public boolean hasOpenSalePlan(UUID farm,UUID id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM sale_plans
+                              WHERE farm_id=? AND production_batch_id=? AND status IN ('PLANNED','PARTIALLY_SOLD'))
+                """,Boolean.class,farm,id));
+    }
+    public void deleteBatch(UUID farm,UUID id) {
+        jdbc.update("DELETE FROM production_batches WHERE farm_id=? AND id=?",farm,id);
+    }
     private static Instant instant(ResultSet row,String column) throws SQLException {
         Timestamp value=row.getTimestamp(column);
         return value==null?null:value.toInstant();
@@ -152,6 +192,16 @@ public class CatalogRepository {
                 SELECT count(*) FROM cattle WHERE farm_id=? AND production_batch_id=? AND barn_id=? AND status='ACTIVE' AND deleted_at IS NULL
                 """,Long.class,farm,lot,barn);
     }
+    public boolean hasOccupiedLotBarnElsewhere(UUID farm, UUID lot, UUID barn) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(
+                    SELECT 1 FROM cattle c
+                    JOIN lot_barns lb ON lb.farm_id=c.farm_id AND lb.barn_id=c.barn_id AND lb.production_batch_id=c.production_batch_id
+                    WHERE c.farm_id=? AND c.production_batch_id=? AND c.barn_id<>? AND c.status='ACTIVE' AND c.deleted_at IS NULL
+                )
+                """, Boolean.class, farm, lot, barn));
+    }
+
     /** Active animals of a lot standing in another barn than this one, isolation aside. */
     public long animalsElsewhere(UUID farm,UUID lot,UUID barn) {
         return jdbc.queryForObject("""

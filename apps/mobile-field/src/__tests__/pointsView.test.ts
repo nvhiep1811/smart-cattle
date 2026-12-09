@@ -5,6 +5,7 @@ import {
   filterPointLines,
   formatDelayMinutes,
   formatMonthLabel,
+  monthPointsView,
   shiftMonth,
   summarizePoints,
   type RawPointLine,
@@ -29,6 +30,18 @@ const base = (overrides: Partial<RawPointLine>): RawPointLine => ({
 });
 
 describe('worker points user-facing view helpers', () => {
+  it('withholds the score until the API confirms a record for the member', () => {
+    assert.deepEqual(monthPointsView(undefined, false, 'fetching'), { status: 'loading', total: null });
+    assert.deepEqual(monthPointsView(undefined, false, 'paused'), { status: 'offline', total: null });
+    assert.deepEqual(monthPointsView(undefined, true, 'idle'), { status: 'unavailable', total: null });
+    assert.deepEqual(monthPointsView(null, false, 'idle'), { status: 'unavailable', total: null });
+    assert.deepEqual(monthPointsView({ total: 0 }, false, 'idle'), { status: 'ready', total: 0 });
+  });
+
+  it('keeps confirmed points visible when a refresh fails or is waiting for connectivity', () => {
+    assert.deepEqual(monthPointsView({ total: -3 }, true, 'idle'), { status: 'cached', total: -3 });
+    assert.deepEqual(monthPointsView({ total: 2 }, false, 'paused'), { status: 'cached', total: 2 });
+  });
   it('formats delay minutes into natural Vietnamese durations', () => {
     assert.equal(formatDelayMinutes(0), null);
     assert.equal(formatDelayMinutes(42), 'trễ 42 phút');

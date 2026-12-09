@@ -3,6 +3,6 @@ package com.smartcattle.core_service.config.properties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/** Entry-point switch only; never disables an already-activated eligibility cutover. */
+/** Switch for the account-only registration entry point. */
 @ConfigurationProperties("app.account-onboarding")
-public record AccountOnboardingProperties(@DefaultValue("false") boolean enabled) { }
+public record AccountOnboardingProperties(@DefaultValue("true") boolean enabled) { }

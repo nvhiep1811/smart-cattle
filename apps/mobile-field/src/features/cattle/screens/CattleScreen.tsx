@@ -127,10 +127,9 @@ export function CattleScreen() {
             accessibilityRole="button"
             accessibilityLabel={`${barnName}, đổi chuồng`}
             onPress={() => setPicking(true)}
-            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: u(6) }}
+            style={{ flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: u(6) }}
           >
             <Text
-              numberOfLines={1}
               maxFontSizeMultiplier={MAX_SCALE}
               style={{
                 fontSize: u(28),

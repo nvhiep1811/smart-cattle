@@ -5,9 +5,12 @@ import { useCallback, useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useProfile } from '@/features/auth';
 import { useMyPoints } from '@/features/health';
+import { useSafeRefresh } from '@/hooks/useSafeRefresh';
+import { useI18n } from '@/i18n';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
-import { summarizePoints } from '../utils/pointsView';
+import { formatMonthLabel, monthPointsView, summarizePoints } from '../utils/pointsView';
+import { PointsLoadNotice } from './PointsLoadNotice';
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
@@ -17,12 +20,15 @@ const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
  */
 export function ProfilePoints() {
   const { t } = useLingui();
+  const { locale } = useI18n();
   const { u } = useDesign();
   const { membershipId } = useProfile();
   const now = new Date();
   const monthNum = now.getMonth() + 1;
   const month = `${now.getFullYear()}-${String(monthNum).padStart(2, '0')}`;
-  const { data: mine, refetch } = useMyPoints(month, membershipId);
+  const { data: mine, refetch, isError, fetchStatus } = useMyPoints(month, membershipId);
+  const { refresh } = useSafeRefresh(refetch, { label: 'Profile points retry' });
+  const monthLabel = formatMonthLabel(month, locale === 'en' ? 'en' : 'vi', now);
 
   // Tabs keeps Profile mounted: refresh monthly points whenever the worker returns to Profile.
   useFocusEffect(
@@ -33,7 +39,7 @@ export function ProfilePoints() {
 
   const lines = useMemo(() => mine?.lines ?? [], [mine?.lines]);
   const summary = useMemo(() => summarizePoints(lines), [lines]);
-  const total = mine?.total ?? summary.total;
+  const { status, total } = monthPointsView(mine, isError, fetchStatus);
 
   const summaryParts: { text: string; tone: 'danger' | 'brand' | 'muted' }[] = [];
   if (summary.overdueCount > 0) {
@@ -77,10 +83,13 @@ export function ProfilePoints() {
               letterSpacing: 0.3,
             }}
           >
-            {t`Điểm tháng ${monthNum}`}
+            {t`Điểm · ${monthLabel}`}
           </Text>
 
-          {lines.length === 0 ? (
+          {status !== 'ready' ? (
+            <PointsLoadNotice status={status} retry={() => void refresh()} />
+          ) : null}
+          {total === null ? null : lines.length === 0 ? (
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ fontSize: u(14), color: colors.inkMuted }}
@@ -114,23 +123,25 @@ export function ProfilePoints() {
           )}
         </View>
 
-        <Text
-          maxFontSizeMultiplier={MAX_SCALE}
-          style={{
-            fontSize: u(30),
-            fontWeight: '700',
-            letterSpacing: -0.8,
-            color: total < 0 ? colors.danger : total > 0 ? colors.brand : colors.ink,
-            fontVariant: ['tabular-nums'],
-          }}
-        >
-          {signed(total)}
-        </Text>
+        {total !== null ? (
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE}
+            style={{
+              fontSize: u(30),
+              fontWeight: '700',
+              letterSpacing: -0.8,
+              color: total < 0 ? colors.danger : total > 0 ? colors.brand : colors.ink,
+              fontVariant: ['tabular-nums'],
+            }}
+          >
+            {signed(total)}
+          </Text>
+        ) : null}
       </View>
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t`Xem chi tiết điểm tháng ${monthNum}`}
+        accessibilityLabel={t`Xem chi tiết điểm · ${monthLabel}`}
         onPress={() => router.push('/points')}
         cssInterop={false}
         style={({ pressed }) => ({

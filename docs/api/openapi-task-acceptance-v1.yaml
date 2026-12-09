@@ -137,7 +137,8 @@ paths:
                   format: uuid
                   description: >-
                     A move only: the barn the task's named cows (PUT /work-tasks/{id}/targets) go to. They move when the
-                    owner accepts the handed-in work, at the time it was handed in; a returned task moves nothing.
+                    owner accepts the handed-in work, at the time it was handed in. Cows must share a lot. The
+                    destination must be in the same lot or vacant and unreserved, with room for the whole group.
                 medicationId:
                   type: [string, 'null']
                   format: uuid
@@ -153,6 +154,7 @@ paths:
         '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
         '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
         '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
   /work-tasks/{id}/evidence:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -438,7 +440,10 @@ paths:
       operationId: nameWorkTaskTargets
       tags: [TaskAcceptance]
       summary: The owner names the cows of per-animal work, in order
-      description: Owner only, before any cow is recorded (409 after). Every cow active in the farm, none twice.
+      description: >-
+        Owner only, before any cow is recorded. Every cow is active in the farm and appears once. A movement task
+        requires one lot for the group (400 otherwise) and enough space in the destination. A barn held by another lot
+        or occupied without a lot returns 409 with code `BARN_HELD_BY_OTHER_LOT`.
       requestBody:
         required: true
         content:
@@ -449,6 +454,8 @@ paths:
               properties: {cattleIds: {type: array, minItems: 1, maxItems: 500, items: {type: string, format: uuid}}}
       responses:
         '200': {description: Cows in order}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
   /work-tasks/{id}/targets/{cattleId}/photos:
     post:
       operationId: photographTarget
@@ -577,7 +584,8 @@ paths:
       description: >-
         ACCEPT completes the task at its hand-in time. ACCEPT_ANYWAY does the same and needs a note (accepted despite
         warnings). RETURN needs a note, may set redoDueAt, puts the task in RETURNED and notifies the assignee, who can
-        add evidence and hand it in again.
+        add evidence and hand it in again. Accepting a movement checks the destination and space for the entire group
+        again. A 409 keeps the task SUBMITTED and every cow in place.
       requestBody:
         required: true
         content:
@@ -592,7 +600,11 @@ paths:
         '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
         '403': {description: Not the farm owner}
         '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
-        '409': {description: The task is not waiting for review}
+        '409':
+          description: The task is not waiting for review, or the move's destination is no longer allowed or has insufficient space.
+          content:
+            application/json:
+              schema: {$ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'}
   /work-tasks/{id}/blocked:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -983,6 +995,11 @@ paths:
                 ownTagsUnknown: {type: integer, minimum: 0, maximum: 50, description: Cows arriving with tags read on arrival}
                 barnId: {type: string, format: uuid, description: The barn the cows go into (a lot's barn, not isolation)}
                 moreBarnIds: {type: array, maxItems: 4, items: {type: string, format: uuid}, description: "More empty barns when barnId cannot hold them all: the cows fill barnId first, then these in order (409 when they still do not fit, 400 when a barn named takes none); one lot"}
+                newBarn:
+                  oneOf:
+                    - $ref: '#/components/schemas/NewBarn'
+                    - type: 'null'
+                  description: Optional new active barn opened in the same step when the selected empty barns cannot hold all the cows
                 source: {type: [string, 'null'], maxLength: 200}
                 pricePerHead: {type: number, minimum: 0, maximum: 999999999999.99, description: "What one cow costs, 0 for cows given free: each cow's purchase price, counted in the lot's profit"}
                 sex: {type: [string, 'null'], enum: [MALE, FEMALE, null]}
@@ -992,6 +1009,8 @@ paths:
                 assignedMembershipId: {type: string, format: uuid}
                 helperMembershipIds: {type: array, maxItems: 1, items: {type: string, format: uuid}}
                 note: {type: [string, 'null'], maxLength: 500}
+                documentDraftId: {type: [string, 'null'], format: uuid, description: Optional LOT_DOCUMENT_CREATE draft holding uploaded purchase papers}
+                documents: {type: [array, 'null'], maxItems: 20, items: {$ref: '#/components/schemas/LotDocumentRequest'}}
       responses:
         '201':
           description: The intake with its lines
@@ -1005,6 +1024,67 @@ paths:
         '400': {description: A tag twice, an unknown method, an isolation or unknown barn, or the second person not another field worker}
         '403': {description: Not the farm owner}
         '409': {description: A tag that is not free in the stock, the barn without room for them, or the assignee is busy then}
+  /cattle/{cattleId}/owner-readings:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: cattleId, in: path, required: true, schema: {type: string, format: uuid}}
+      - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+    post:
+      operationId: recordOwnerReading
+      tags: [TaskAcceptance]
+      summary: Owner records weight, temperature, and condition for an active cow (strictly no photos)
+      description: >-
+        Takes effect immediately with no review step, writes history heading "Chủ trại ghi · không ảnh · HH:mm",
+        opens or updates a health case when fever or symptoms are present, and optionally moves a symptomatic cow
+        into an active isolation barn while keeping its lot.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OwnerReadingRequest'}
+      responses:
+        '201':
+          description: Readings recorded
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/OwnerReadingResult'}}
+        '400': {description: "Invalid input (e.g. healthy: fever cannot be healthy, isolationBarnId:, or empty reading)"}
+        '403': {description: Not the farm owner}
+        '404': {description: Cattle not found in selected farm}
+        '409': {description: Cattle not active or isolation barn full/inactive}
+  /intake-orders/self:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+    post:
+      operationId: enterSelfIntake
+      tags: [TaskAcceptance]
+      summary: Owner enters 1 to 50 cows directly from the seller's sheet in one transaction
+      description: >-
+        Records a self-entered intake order (no work task, no review step), opens an optional new barn, starts a new lot
+        on the empty barns, admits each cow, and writes initial health readings when temperature or condition is provided.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SelfIntakeRequest'}
+      responses:
+        '201':
+          description: Cows entered into the herd and new lot
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/SelfIntakeResult'}}
+        '400': {description: "Validation error (row errors formatted as cows[i].field: reason, keeperMembershipIds:, barnId:, or newBarn:)"}
+        '403': {description: Not the farm owner}
+        '409': {description: Tag not free / already known / on another open intake, barn not empty or short on room, or subscription cattle limit exceeded}
   /work-tasks/{id}/intake:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -1143,6 +1223,31 @@ paths:
                   - type: object
                     properties: {data: {type: array, items: {$ref: '#/components/schemas/LotDocument'}}}
         '403': {description: Not the farm's owner}
+    post:
+      operationId: createLotDocument
+      tags: [TaskAcceptance]
+      summary: Owner attaches purchase or sale papers (images or PDF) directly into a lot's cabinet
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LotDocumentCreateRequest'}
+      responses:
+        '201':
+          description: The paper kept in the lot's cabinet
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/LotDocument'}}
+        '400': {description: Invalid paper name, kind, or attachment list}
+        '403': {description: Not the farm's owner}
+        '404': {description: Lot or draft attachment not found in selected farm}
+        '409': {description: Attachment not ready or draft already consumed}
   /lot-documents/{documentId}:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -1980,17 +2085,27 @@ components:
         name: {type: string, minLength: 1, maxLength: 120}
         kind: {type: string, enum: [INVOICE, CONTRACT, QUARANTINE, OTHER]}
         attachmentIds: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+    LotDocumentCreateRequest:
+      type: object
+      required: [draftId, name, kind, attachmentIds]
+      properties:
+        draftId: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 120}
+        kind: {type: string, enum: [INVOICE, CONTRACT, QUARANTINE, OTHER]}
+        attachmentIds: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
     LotDocument:
       type: object
       description: >-
-        A purchase paper: kind INVOICE (hoá đơn), CONTRACT (hợp đồng), QUARANTINE (giấy kiểm dịch), OTHER. lotId is the lot
-        whose papers it is once the intake is accepted, null before. Its pages in order, each read at its downloadPath.
+        A purchase or sale paper: kind INVOICE (hoá đơn), CONTRACT (hợp đồng), QUARANTINE (giấy kiểm dịch), OTHER.
+        intakeTaskId is null for owner self-intake or papers added directly to a lot; intakeOrderId links to the intake
+        order when present; lotId is set once the paper belongs to a lot.
       required: [id, name, kind, intakeTaskId, lotId, createdBy, createdAt, pages]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
         kind: {type: string, enum: [INVOICE, CONTRACT, QUARANTINE, OTHER]}
-        intakeTaskId: {type: string, format: uuid}
+        intakeTaskId: {type: [string, 'null'], format: uuid}
+        intakeOrderId: {type: [string, 'null'], format: uuid}
         lotId: {type: [string, 'null'], format: uuid}
         createdBy: {type: string, description: Who kept it, by their name on the farm.}
         createdAt: {type: string, format: date-time}
@@ -2003,6 +2118,8 @@ components:
               attachmentId: {type: string, format: uuid}
               position: {type: integer, minimum: 0, maximum: 19}
               downloadPath: {type: string}
+              fileName: {type: [string, 'null']}
+              mediaType: {type: [string, 'null']}
     IntakeOrder:
       type: object
       required: [id, workTaskId, breed, createdAt, barns, lines]
@@ -2092,7 +2209,7 @@ components:
       required: [cattleId, workTaskId, breed, signs, otherSigns, scans]
       properties:
         cattleId: {type: string, format: uuid}
-        workTaskId: {type: string, format: uuid}
+        workTaskId: {type: [string, 'null'], format: uuid}
         entryDate: {type: [string, 'null'], format: date}
         breed: {type: string}
         weightKg: {type: [number, 'null']}
@@ -2104,6 +2221,74 @@ components:
         recordedAt: {type: [string, 'null']}
         recordedByName: {type: [string, 'null']}
         scans: {type: array, items: {$ref: '#/components/schemas/IntakeScan'}}
+    NewBarn:
+      type: object
+      required: [name, capacity]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 150}
+        capacity: {type: integer, minimum: 1, maximum: 1000}
+    SelfCow:
+      type: object
+      required: [tagSource, earTagCode, weightKg]
+      properties:
+        tagSource: {type: string, enum: [STOCK, ON_COW]}
+        earTagCode: {type: string, minLength: 1, maxLength: 80, pattern: '^\s*[A-Za-z0-9][A-Za-z0-9-]*\s*$'}
+        weightKg: {type: number, minimum: 30, maximum: 1500}
+        temperature: {type: [number, 'null'], minimum: 30, maximum: 45}
+        healthy: {type: [boolean, 'null']}
+        signs: {type: [array, 'null'], maxItems: 12, items: {type: string}}
+        otherSigns: {type: [array, 'null'], maxItems: 5, items: {type: string, maxLength: 60}}
+        isolationBarnId: {type: [string, 'null'], format: uuid}
+    SelfIntakeRequest:
+      type: object
+      required: [breed, ageMonths, pricePerHead, barnId, cows]
+      properties:
+        breed: {type: string, minLength: 1, maxLength: 100}
+        careTemplateId: {type: [string, 'null'], format: uuid}
+        ageMonths: {type: integer, minimum: 0, maximum: 240}
+        sex: {type: [string, 'null'], enum: [MALE, FEMALE, null]}
+        pricePerHead: {type: number, minimum: 0, maximum: 999999999999.99}
+        source: {type: [string, 'null'], maxLength: 200}
+        barnId: {type: string, format: uuid}
+        moreBarnIds: {type: [array, 'null'], maxItems: 4, items: {type: string, format: uuid}}
+        newBarn:
+          oneOf:
+            - $ref: '#/components/schemas/NewBarn'
+            - type: 'null'
+        keeperMembershipIds: {type: [array, 'null'], maxItems: 2, items: {type: string, format: uuid}}
+        cows: {type: array, minItems: 1, maxItems: 50, items: {$ref: '#/components/schemas/SelfCow'}}
+        documentDraftId: {type: [string, 'null'], format: uuid}
+        documents: {type: [array, 'null'], maxItems: 20, items: {$ref: '#/components/schemas/LotDocumentRequest'}}
+    OwnerReadingRequest:
+      type: object
+      properties:
+        weightKg: {type: [number, 'null'], minimum: 30, maximum: 1500}
+        temperature: {type: [number, 'null'], minimum: 30, maximum: 45}
+        healthy: {type: [boolean, 'null']}
+        signs: {type: [array, 'null'], maxItems: 12, items: {type: string}}
+        otherSigns: {type: [array, 'null'], maxItems: 5, items: {type: string, maxLength: 60}}
+        isolationBarnId: {type: [string, 'null'], format: uuid}
+        note: {type: [string, 'null'], maxLength: 500}
+    OwnerReadingResult:
+      type: object
+      required: [cattleId, caseOpened, recordedAt]
+      properties:
+        cattleId: {type: string, format: uuid}
+        healthRecordId: {type: [string, 'null'], format: uuid}
+        isolationBarnId: {type: [string, 'null'], format: uuid}
+        caseOpened: {type: boolean}
+        recordedAt: {type: string, description: Local business date-time}
+    SelfIntakeResult:
+      type: object
+      required: [orderId, lotId, lotName, cows, barnNames, withoutTemperature, withoutCondition]
+      properties:
+        orderId: {type: string, format: uuid}
+        lotId: {type: string, format: uuid}
+        lotName: {type: string}
+        cows: {type: integer}
+        barnNames: {type: array, items: {type: string}}
+        withoutTemperature: {type: integer}
+        withoutCondition: {type: integer}
     Keeper:
       type: object
       required: [membershipId, role, fromDate]

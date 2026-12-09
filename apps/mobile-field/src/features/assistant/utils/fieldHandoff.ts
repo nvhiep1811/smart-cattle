@@ -1,4 +1,5 @@
 import type { ScreenContext } from '../../../api/agent.api.ts';
+import { readSupplyMeasure } from '../../../lib/supplyMeasure.ts';
 
 /**
  * Pure field-worker assistant routing & context helpers.
@@ -25,9 +26,11 @@ export interface TodayTaskHint {
 
 export type HandoffKind = 'TASK' | 'READINGS' | 'SELF_REPORT' | 'FIELD_REQUEST' | 'SCAN';
 
+const UNSUBMITTED_BADGE = 'Chưa gửi';
+
 export interface FieldHandoff {
   kind: HandoffKind;
-  pathname: '/task/[id]' | '/readings/[id]' | '/act' | '/ask' | '/scan' | '/herd';
+  pathname: '/task/[id]' | '/readings/[id]' | '/act' | '/ask' | '/scan' | '/herd' | '/home';
   params?: Record<string, string>;
   badge: string;
   title: string;
@@ -53,8 +56,11 @@ export function toApiScreenContext(
   return out.cattleId || out.barnId || out.taskId ? out : undefined;
 }
 
-const QUESTION_CUE =
-  /^\s*(lịch sử|danh sách|bao nhiêu|mấy con|bò nào|con nào|xem |tra |kiểm tra lịch|tồn kho|lịch |có những|khi nào|ở đâu)\b|\?\s*$/iu;
+// JavaScript's \b is not a word boundary for Vietnamese letters such as ử or ở.
+const LOOKUP_PREFIX =
+  /^(lịch sử|danh sách|bao nhiêu|mấy con|bò nào|con nào|xem|tra|kiểm tra lịch|tồn kho|lịch|có những|khi nào|ở đâu|làm sao|vì sao|tại sao)(?![\p{L}\p{M}\p{N}_])/iu;
+const ACTION_PREFIX = /^(ghi|xin|đề xuất|cập nhật|tự báo|mở)(?![\p{L}\p{M}\p{N}_])/iu;
+const QUESTION_ENDING = /\?[?!]*$|(?:^|[\s,])chưa[.!?]*$/iu;
 
 const SKIN_SCAN_INTENT =
   /(mở\s+)?(chụp|quét|nhận diện|sàng lọc|kiểm tra)\s+(da|bệnh da|nổi cục|viêm da|lsd)|bị nổi cục|nghi\s+(viêm da|lsd|nổi cục)/iu;
@@ -67,6 +73,10 @@ const MOVE_INTENT =
 
 const SUPPLY_INTENT =
   /(hết|thiếu|sắp hết|cạn|xin thêm|cần thêm|nhập thêm|báo hết|yêu cầu)\s+(cám|thức ăn|thuốc|vắc[- ]?xin|vật tư|rơm|cỏ)/iu;
+
+// Seed only unmistakable item names in short requests, not partial names from richer prompts.
+const SUPPLY_NAME_REQUEST =
+  /^(?:xin|cần|nhập)\s+thêm\s+(?:(?<quantity>-?\d+(?:[.,]\d+)?)\s*(?<unit>bao|kg|ký|tấn|bó|chai|lọ|hộp|liều)\s+)?(?<name>cám(?:\s+(?:viên|hỗn hợp))?|thức ăn|thuốc|vắc[- ]?xin|rơm|cỏ)(?:\s+(?:được không|nhé|ạ))?[.!?]*$/iu;
 
 const READINGS_INTENT =
   /(ghi\s*(nhận\s*)?cân|cập nhật\s*(cân|thông số|nhiệt)|đã cân|cân bò|đo nhiệt|ghi nhiệt|báo\s*(cân|sốt|nhiệt))/iu;
@@ -87,7 +97,10 @@ function isOpenTask(t: TodayTaskHint): boolean {
   return t.status !== 'COMPLETED' && t.status !== 'CANCELLED';
 }
 
-function matchTodayTask(text: string, openTasks: readonly TodayTaskHint[]): TodayTaskHint | null {
+function matchTodayTask(
+  text: string,
+  openTasks: readonly TodayTaskHint[],
+): TodayTaskHint | 'AMBIGUOUS' | null {
   const active = openTasks.filter(isOpenTask);
   if (active.length === 0) return null;
   const lower = text.toLowerCase();
@@ -95,16 +108,15 @@ function matchTodayTask(text: string, openTasks: readonly TodayTaskHint[]): Toda
   const wantsVacc = /tiêm|vắc[- ]?xin/.test(lower);
   const wantsCare = /chăm sóc|tắm|dọn|vệ sinh/.test(lower);
 
-  return (
-    active.find((t) => {
-      const src = (t.sourceType ?? '').toUpperCase();
-      const title = t.title.toLowerCase();
-      if (wantsFeed) return src.includes('FEED') || title.includes('cho ăn');
-      if (wantsVacc) return src.includes('VACC') || title.includes('tiêm');
-      if (wantsCare) return src.includes('CARE') || /tắm|dọn|vệ sinh|chăm/.test(title);
-      return false;
-    }) ?? null
-  );
+  const matches = active.filter((t) => {
+    const src = (t.sourceType ?? '').toUpperCase();
+    const title = t.title.toLowerCase();
+    if (wantsFeed) return src.includes('FEED') || title.includes('cho ăn');
+    if (wantsVacc) return src.includes('VACC') || title.includes('tiêm');
+    if (wantsCare) return src.includes('CARE') || /tắm|dọn|vệ sinh|chăm/.test(title);
+    return false;
+  });
+  return matches.length > 1 ? 'AMBIGUOUS' : (matches[0] ?? null);
 }
 
 /**
@@ -116,11 +128,11 @@ export function planFieldHandoff(
   context?: AssistantScreenContext | null,
   openTasks: readonly TodayTaskHint[] = [],
 ): FieldHandoff | null {
-  const text = rawText.trim();
+  const text = rawText.trim().normalize('NFC');
   if (!text) return null;
 
-  // Read/lookup questions always go to the backend AI agent.
-  if (QUESTION_CUE.test(text) && !/^(ghi|đã|xin|đề xuất|cập nhật|tự báo|mở)\b/iu.test(text)) {
+  // "Đã ... chưa" asks for status; "Xin ... được không?" still asks to open a workflow.
+  if (LOOKUP_PREFIX.test(text) || (QUESTION_ENDING.test(text) && !ACTION_PREFIX.test(text))) {
     return null;
   }
 
@@ -152,7 +164,7 @@ export function planFieldHandoff(
       kind: 'FIELD_REQUEST',
       pathname: '/ask',
       params,
-      badge: 'Chờ chủ trại duyệt',
+      badge: UNSUBMITTED_BADGE,
       title: 'Gửi yêu cầu cách ly',
       description: 'Tạo phiếu yêu cầu cách ly gửi thẳng lên hàng đợi duyệt của chủ trang trại.',
       ctaLabel: 'Mở phiếu cách ly',
@@ -170,7 +182,7 @@ export function planFieldHandoff(
       kind: 'FIELD_REQUEST',
       pathname: '/ask',
       params,
-      badge: 'Chờ chủ trại duyệt',
+      badge: UNSUBMITTED_BADGE,
       title: 'Gửi yêu cầu chuyển chuồng',
       description: 'Gửi đề xuất điều chuyển bò để chủ trang trại xác nhận và cập nhật sổ chuồng.',
       ctaLabel: 'Mở phiếu chuyển chuồng',
@@ -178,19 +190,30 @@ export function planFieldHandoff(
     };
   }
 
-  if (SUPPLY_INTENT.test(text)) {
+  const supplied = SUPPLY_NAME_REQUEST.exec(text)?.groups;
+  if (supplied || SUPPLY_INTENT.test(text)) {
     const params: Record<string, string> = { type: 'SUPPLY' };
+    const supplyName = supplied?.name?.replace(/\s+/g, ' ');
+    if (supplyName) params.supplyName = supplyName;
+    const measure = readSupplyMeasure(supplied?.quantity, supplied?.unit);
+    if (measure) {
+      params.supplyQuantity = measure.quantity;
+      params.supplyUnit = measure.unit;
+    }
     if (context?.barnId) params.fromBarnId = context.barnId;
     if (context?.barnName) params.fromBarnName = context.barnName;
+    const supplyFact = supplyName
+      ? { label: 'Vật tư', value: measure ? `${measure.quantity} ${measure.unit} ${supplyName}` : supplyName }
+      : { label: 'Loại yêu cầu', value: 'Cấp vật tư' };
     return {
       kind: 'FIELD_REQUEST',
       pathname: '/ask',
       params,
-      badge: 'Chờ chủ trại duyệt',
-      title: 'Gửi yêu cầu vật tư / thức ăn',
+      badge: UNSUBMITTED_BADGE,
+      title: 'Xin vật tư / thức ăn',
       description: 'Báo thiếu cám, thuốc hoặc vật tư lên cổng chủ trang trại để duyệt cấp bổ sung.',
       ctaLabel: 'Mở phiếu vật tư',
-      facts: [...baseFacts, { label: 'Loại yêu cầu', value: 'Cấp vật tư' }],
+      facts: [...baseFacts, supplyFact],
     };
   }
 
@@ -210,7 +233,7 @@ export function planFieldHandoff(
         kind: 'READINGS',
         pathname: '/readings/[id]',
         params,
-        badge: 'Chờ chủ trại duyệt',
+        badge: UNSUBMITTED_BADGE,
         title: `Cập nhật thông số${context.cattleCode ? ` · ${context.cattleCode}` : ''}`,
         description:
           'Cân nặng và nhiệt độ từ nhân viên cần gửi qua màn Cập nhật thông số để chủ trại duyệt.',
@@ -221,7 +244,7 @@ export function planFieldHandoff(
     return {
       kind: 'READINGS',
       pathname: '/herd',
-      badge: 'Chờ chủ trại duyệt',
+      badge: UNSUBMITTED_BADGE,
       title: 'Cập nhật cân nặng / nhiệt độ',
       description:
         'Quét thẻ tai ngay trong khung chat hoặc chọn con bò trong tab Bò để gửi thông số chờ chủ trại duyệt.',
@@ -230,9 +253,20 @@ export function planFieldHandoff(
     };
   }
 
-  // 4. Operational work logs -> match today's assigned WorkTask first, else audited SelfReport (/act)
+  // 4. Operational work logs -> today's assigned work, or audited SelfReport (/act) if none match.
   if (WORK_RECORD_INTENT.test(text)) {
     const matched = matchTodayTask(text, openTasks);
+    if (matched === 'AMBIGUOUS') {
+      return {
+        kind: 'TASK',
+        pathname: '/home',
+        badge: 'Việc được giao',
+        title: 'Chọn việc đã làm',
+        description: 'Bạn có nhiều việc cùng loại hôm nay. Chọn đúng việc trước khi nhập số liệu.',
+        ctaLabel: 'Mở danh sách việc',
+        facts: [],
+      };
+    }
     if (matched) {
       const facts = [{ label: 'Việc hôm nay', value: matched.title }, ...baseFacts];
       return {
@@ -255,7 +289,7 @@ export function planFieldHandoff(
       kind: 'SELF_REPORT',
       pathname: '/act',
       params: Object.keys(params).length > 0 ? params : undefined,
-      badge: 'Chờ chủ trại duyệt',
+      badge: UNSUBMITTED_BADGE,
       title: 'Tự báo việc ngoài lịch',
       description:
         'Nhân viên không ghi tắt trực tiếp vào sổ. Mở luồng Tự báo việc để nộp minh chứng chờ chủ trại duyệt.',

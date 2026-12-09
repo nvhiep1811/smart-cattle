@@ -20,6 +20,7 @@ import { ApiError } from '@/api/http';
 import type { Evidence, EvidenceKind, ReviewLevel } from '@/api/tenant/taskAcceptance';
 import { menuItemClass, menuPanelClass } from '@/components/ui/classes';
 import { Button } from '@/components/ui/Button';
+import { PaperAttachButton, type PaperAttachValue } from '@/components/domain/PaperAttachButton';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
 import { useDetailsDismiss } from '@/components/ui/useDetailsDismiss';
@@ -60,7 +61,9 @@ import {
   typeLook,
 } from '../taskLabels';
 import { PersonMark } from './TeamFreePanel';
-import { barnTaken, freeLotBarns, lotBarnsOf } from '../intakeBarns';
+import { barnTaken, freeLotBarns, lotBarnsOf, moveTargetsOf } from '../intakeBarns';
+import { barnPlan } from '@/modules/tenant/barns/selfIntake/rows';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { SaleMenuItem } from './SaleMenuItem';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { EarTagIcon } from '@/components/domain/EarTagIcon';
@@ -105,8 +108,12 @@ const parseClock = (text: string): number | null => {
 
 const LAST = 23 * 60 + 59;
 
-const errorText = (e: unknown) => {
+const errorText = (e: unknown, move = false) => {
   if (!(e instanceof ApiError)) return t`Không giao được. Kiểm tra kết nối rồi thử lại.`;
+  if (e.code === 'BARN_HELD_BY_OTHER_LOT')
+    return t`Chuồng đến đang có lô khác. Chọn chuồng của lô này hoặc chuồng trống.`;
+  if (move && e.status === 409)
+    return t`Chuồng đến vừa hết chỗ hoặc đang chờ nhập bò. Chọn lại chuồng.`;
   if (e.code === 'WORK_TASK_TIME_CONFLICT')
     return t`Người này đã có việc trùng giờ. Đổi giờ hoặc người.`;
   if (e.code === 'WORK_TASK_TIME_UNVERIFIED')
@@ -203,6 +210,8 @@ export const NewTaskSheet: React.FC<{
   cattleIds?: string[];
   /** The type it opens as (back from the lot's day sheet). */
   type?: string;
+  /** A move's target barn, already picked (the lot card's "Chuyển bò"). */
+  toBarnId?: string;
   /** A lot's care picked as the type: written into the lot's plan instead (DayPlanSheet). */
   onLotWork?: (type: string) => void;
   /**
@@ -221,6 +230,7 @@ export const NewTaskSheet: React.FC<{
   start: startAt,
   cattleIds,
   type: type0,
+  toBarnId: toBarn0,
   onLotWork,
   cull,
   onClose,
@@ -292,7 +302,7 @@ export const NewTaskSheet: React.FC<{
   );
   const [cows, setCows] = useState<string[]>(s0?.cows ?? cattleIds ?? []);
   const [cowQuery, setCowQuery] = useState('');
-  const [toBarnId, setToBarnId] = useState(s0?.toBarnId ?? '');
+  const [toBarnId, setToBarnId] = useState(s0?.toBarnId ?? toBarn0 ?? '');
   // Nhập bò: the breed and its method, how many cows (the stock's first free tags, or the ones picked), the barn.
   const [breed, setBreed] = useState(s0?.breed ?? '');
   const [methodId, setMethodId] = useState(s0?.methodId ?? '');
@@ -306,6 +316,8 @@ export const NewTaskSheet: React.FC<{
   const [intakeBarn, setIntakeBarn] = useState(s0?.intakeBarn ?? '');
   // A small barn: more empty barns for the same intake (one lot), filled after the first in this order.
   const [moreBarns, setMoreBarns] = useState<string[]>([]);
+  const [newBarn, setNewBarn] = useState<{ name: string; capacity: string } | null>(null);
+  const [papers, setPapers] = useState<PaperAttachValue>({ draftId: null, files: [] });
   const [age, setAge] = useState(s0?.age ?? '');
   const [source, setSource] = useState(s0?.source ?? '');
   const [price, setPrice] = useState(s0?.price ?? '');
@@ -542,6 +554,10 @@ export const NewTaskSheet: React.FC<{
       ? people.filter((p) => keeping?.some((k) => k.productionBatchId === lot && k.membershipId === p.id))
       : [];
   const pickedLots = new Set(picked.map((c) => c.productionBatchId).filter(Boolean));
+  // A move takes cows of one lot, to a barn of that lot or an empty one (1 chuồng = 1 lô).
+  const moveLots = [...pickedLots] as string[];
+  const mixedLots = isMove && moveLots.length > 1;
+  const moveTargets = isMove && !mixedLots ? moveTargetsOf(barns, lots, moveLots[0], fromIds) : [];
   const isKeeper = (p: Person) =>
     !!keeping?.some((k) => k.membershipId === p.id && pickedLots.has(k.productionBatchId));
   const ordered = [...people].sort((a, b) => Number(isKeeper(b)) - Number(isKeeper(a)));
@@ -587,7 +603,9 @@ export const NewTaskSheet: React.FC<{
     setLevel(null);
     setEvidence(null);
   };
-  const moveReady = !isMove || (!!toBarnId && picked.length > 0);
+  const moveReady =
+    !isMove ||
+    (picked.length > 0 && !mixedLots && moveTargets.some((x) => x.barn.id === toBarnId));
   // A check of cows names at least one.
   const isMedicine = MEDICINE_TYPES.has(type);
   const isStockIn = type === 'stockin';
@@ -692,18 +710,37 @@ export const NewTaskSheet: React.FC<{
     { key: 'lot', title: t`Đang có lô`, rows: lotBarns.filter(taken) },
   ].filter((g) => g.rows.length > 0);
   const pen = lotBarns.find((b) => b.id === intakeBarn);
-  // The barns the cows fill in turn, and how many go into each; barns not needed any more drop off.
+  const newBarnCap = newBarn ? Number(newBarn.capacity) : 0;
+  const newBarnValid =
+    newBarn != null &&
+    newBarn.name.trim() !== '' &&
+    Number.isInteger(newBarnCap) &&
+    newBarnCap >= 1 &&
+    newBarnCap <= 1000;
+  const parsedNewBarn =
+    newBarn != null
+      ? {
+          name: newBarn.name.trim(),
+          capacity: Number.isInteger(newBarnCap) && newBarnCap >= 1 && newBarnCap <= 1000 ? newBarnCap : 0,
+        }
+      : null;
+  // The barns the cows fill in turn (existing empty barns, then optional new barn); unused barns drop off.
   const penPlan = (() => {
-    const out: { barn: (typeof lotBarns)[number]; cows: number }[] = [];
-    let left = need;
-    for (const id of pen ? [pen.id, ...moreBarns] : []) {
+    const rooms = (pen ? [pen.id, ...moreBarns] : []).flatMap((id) => {
       const b = lotBarns.find((x) => x.id === id);
-      if (!b || taken(b) || left <= 0) continue;
-      const cows = Math.min(left, roomOf(b));
-      if (cows > 0) out.push({ barn: b, cows });
-      left -= cows;
-    }
-    return { rows: out, short: Math.max(0, left) };
+      return b && !taken(b) ? [{ id: b.id, name: b.name, free: roomOf(b), capacity: b.capacity }] : [];
+    });
+    const byId = new Map(rooms.map((r) => [r.id, r]));
+    const planned = barnPlan(need, rooms, parsedNewBarn);
+    return {
+      rows: planned.rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        cows: r.cows,
+        capacity: r.id === 'new' ? (parsedNewBarn?.capacity ?? 1) : (byId.get(r.id)?.capacity ?? 1),
+      })),
+      short: planned.short,
+    };
   })();
   const spareBarns = lotBarns.filter(
     (b) => !taken(b) && roomOf(b) > 0 && b.id !== intakeBarn && !moreBarns.includes(b.id),
@@ -735,8 +772,10 @@ export const NewTaskSheet: React.FC<{
       ageOk &&
       !!pen &&
       !taken(pen) &&
+      (newBarn == null || newBarnValid) &&
       penPlan.short === 0);
-  const busy = create.isPending || give.isPending || decide.isPending || giveCull.isPending;
+  const uploadingPapers = isIntake && papers.files.some((f) => f.status === 'uploading');
+  const busy = create.isPending || give.isPending || decide.isPending || giveCull.isPending || uploadingPapers;
   const canSave =
     !!who &&
     end > start &&
@@ -779,6 +818,10 @@ export const NewTaskSheet: React.FC<{
     }
     if (isIntake) {
       try {
+        const readyIds = papers.files
+          .filter((f) => f.status === 'ready' && f.attachmentId != null)
+          .map((f) => f.attachmentId as string);
+        const hasPapers = readyIds.length > 0 && papers.draftId != null;
         await give.mutateAsync({
           breed: breed.trim(),
           careTemplateId: methodId || null,
@@ -787,7 +830,14 @@ export const NewTaskSheet: React.FC<{
           ownTagCodes: tagMode === 'OWN' ? ownList : [],
           ownTagsUnknown: tagMode === 'OWN' && !restFromStock ? ownRest : 0,
           barnId: intakeBarn,
-          moreBarnIds: penPlan.rows.slice(1).map((r) => r.barn.id),
+          moreBarnIds: penPlan.rows
+            .slice(1)
+            .filter((r) => r.id !== 'new')
+            .map((r) => r.id),
+          newBarn:
+            penPlan.rows.some((r) => r.id === 'new') && parsedNewBarn && newBarnValid
+              ? { name: parsedNewBarn.name, capacity: parsedNewBarn.capacity }
+              : null,
           source: source.trim() || null,
           pricePerHead: Number(price),
           scheduledAt: local(date, start),
@@ -795,6 +845,10 @@ export const NewTaskSheet: React.FC<{
           dueAt: local(date, deadline),
           assignedMembershipId: who,
           note: note.trim() || null,
+          documentDraftId: hasPapers ? papers.draftId : null,
+          documents: hasPapers
+            ? [{ name: t`Giấy mua bò`, kind: 'INVOICE', attachmentIds: readyIds }]
+            : undefined,
         });
         given();
         const n = head;
@@ -863,12 +917,22 @@ export const NewTaskSheet: React.FC<{
       bodyFlush
       tone="plain"
       header={
-        <span className="inline-flex h-7 max-w-full items-center gap-1.5 truncate rounded-full bg-white/15 px-2.5 text-[13px] font-semibold text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.22)]">
-          <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span className="truncate">
-            {nowMin != null ? t`Hôm nay · ${dayMonth(date)}` : dayMonth(date)}
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-7 max-w-full items-center gap-1.5 truncate rounded-full bg-white/15 px-2.5 text-[13px] font-semibold text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.22)]">
+            <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="truncate">
+              {nowMin != null ? t`Hôm nay · ${dayMonth(date)}` : dayMonth(date)}
+            </span>
           </span>
-        </span>
+          {isIntake && (
+            <PaperAttachButton
+              label={t`Giấy mua bò`}
+              value={papers}
+              onChange={setPapers}
+              disabled={busy}
+            />
+          )}
+        </div>
       }
       footer={
         <div className="flex w-full flex-col gap-2">
@@ -880,7 +944,7 @@ export const NewTaskSheet: React.FC<{
                 ? tagMode === 'OWN'
                   ? t`Có số thẻ trại đã có, hoặc phiếu nhập khác đang mang số đó. Kiểm tra lại số thẻ.`
                   : t`Có thẻ tai vừa được dùng hoặc giữ cho phiếu khác. Chọn lại thẻ.`
-                : errorText(create.error ?? give.error ?? decide.error ?? giveCull.error)}
+                : errorText(create.error ?? give.error ?? decide.error ?? giveCull.error, isMove)}
             </p>
           )}
           <div className="flex w-full items-center gap-2.5">
@@ -1215,9 +1279,9 @@ export const NewTaskSheet: React.FC<{
                   </span>
                   <span className={box}>
                     <span
-                      className={`truncate ${toBarn ? 'font-semibold text-ink' : 'text-brand-ink'}`}
+                      className={`truncate ${mixedLots ? 'font-semibold text-danger' : toBarn ? 'font-semibold text-ink' : 'text-brand-ink'}`}
                     >
-                      {toBarn?.name ?? t`Chọn chuồng`}
+                      {mixedLots ? t`Bò phải cùng một lô` : (toBarn?.name ?? t`Chọn chuồng`)}
                     </span>
                     <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-ink-muted" aria-hidden />
                   </span>
@@ -1227,9 +1291,12 @@ export const NewTaskSheet: React.FC<{
                   aria-label={t`Chuyển đến`}
                   className={`${menuPanelClass} right-0 w-[300px]`}
                 >
-                  {barns
-                    .filter((b) => b.status === 'ACTIVE' && !fromIds.includes(b.id))
-                    .map((b) => {
+                  {moveTargets.length === 0 && (
+                    <span className="block px-3 py-2.5 text-[13px] text-ink-muted">
+                      {mixedLots ? t`Bò phải cùng một lô` : t`Không còn chuồng của lô hay chuồng trống`}
+                    </span>
+                  )}
+                  {moveTargets.map(({ barn: b, empty }) => {
                       const free = b.capacity - b.occupancy;
                       const full = free < Math.max(1, picked.length);
                       return (
@@ -1247,7 +1314,7 @@ export const NewTaskSheet: React.FC<{
                         >
                           <span className="flex-1 truncate">{b.name}</span>
                           <span className="text-xs text-ink-muted tabular-nums">
-                            {full ? t`đầy` : t`còn ${free} chỗ`}
+                            {full ? t`đầy` : empty ? t`trống · ${free} chỗ` : t`còn ${free} chỗ`}
                           </span>
                           {b.id === toBarnId && (
                             <Check className="h-4 w-4 text-brand-ink" aria-hidden />
@@ -1711,70 +1778,104 @@ export const NewTaskSheet: React.FC<{
                 </details>
                 {pen && (
                   <div className="flex flex-col gap-1.5 pl-[128px]">
-                    {penPlan.rows.map(({ barn: b, cows }, i) => (
-                      <div key={b.id} className="flex items-center gap-2.5">
-                        <span className="w-[92px] truncate text-[13px] font-semibold text-ink">
-                          {b.name}
-                        </span>
-                        <span className="flex h-2 flex-1 overflow-hidden rounded bg-line">
-                          <span
-                            className="bg-brand"
-                            style={{ width: `${(cows / Math.max(1, b.capacity)) * 100}%` }}
-                          />
-                        </span>
-                        <span className="w-[58px] text-right text-[13px] font-bold tabular-nums text-brand-ink">
-                          {t`${cows} con`}
-                        </span>
-                        {i > 0 ? (
-                          <button
-                            type="button"
-                            aria-label={t`Bỏ ${b.name}`}
-                            onClick={() => setMoreBarns((list) => list.filter((id) => id !== b.id))}
-                            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-ink-muted hover:bg-surface-sunken hover:text-ink"
-                          >
-                            <X className="h-3.5 w-3.5" aria-hidden />
-                          </button>
-                        ) : (
-                          <span className="w-6" aria-hidden />
-                        )}
-                      </div>
-                    ))}
-                    {penPlan.short > 0 ? (
-                      <details ref={refMorePen} onToggle={toggleMorePen} className="relative">
-                        <summary
-                          className={`${summaryReset} inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-bold text-[#b45309] dark:text-[#fbbf24]`}
-                        >
-                          <Plus className="h-3.5 w-3.5" aria-hidden />
-                          {spareBarns.length
-                            ? t`Thêm chuồng cho ${penPlan.short} con còn lại`
-                            : t`Thiếu ${penPlan.short} chỗ · không còn chuồng trống`}
-                        </summary>
-                        {spareBarns.length > 0 && (
-                          <div
-                            role="menu"
-                            aria-label={t`Chuồng thêm`}
-                            className={`${menuPanelClass} left-0 max-h-[300px] w-[340px] overflow-y-auto`}
-                          >
-                            {spareBarns.map((b) => (
+                    {penPlan.rows.map((row, i) => {
+                      const isNew = row.id === 'new';
+                      const rowName = row.name.trim() || t`Chuồng mới`;
+                      const rowCows = row.cows;
+                      return (
+                        <div key={row.id} className="flex items-center gap-2.5">
+                          <span className="flex w-[110px] items-center gap-1 truncate text-[13px] font-semibold text-ink">
+                            <span className="truncate">{rowName}</span>
+                            {isNew && (
+                              <span className="shrink-0 text-[11.5px] font-semibold text-brand-ink">
+                                · {t`mới`}
+                              </span>
+                            )}
+                          </span>
+                          <span className="flex h-2 flex-1 overflow-hidden rounded bg-line">
+                            <span
+                              className="bg-brand"
+                              style={{ width: `${(row.cows / Math.max(1, row.capacity)) * 100}%` }}
+                            />
+                          </span>
+                          <span className="w-[58px] text-right text-[13px] font-bold tabular-nums text-brand-ink">
+                            {t`${rowCows} con`}
+                          </span>
+                          {i > 0 ? (
+                            <Tooltip label={isNew ? t`Bỏ chuồng mới` : t`Bỏ ${rowName}`}>
                               <button
-                                key={b.id}
                                 type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  closeMorePen();
-                                  setMoreBarns((list) => [...list, b.id]);
-                                }}
-                                className={`${menuItemClass} justify-between bg-transparent text-ink`}
+                                aria-label={isNew ? t`Bỏ chuồng mới` : t`Bỏ ${rowName}`}
+                                onClick={() =>
+                                  isNew
+                                    ? setNewBarn(null)
+                                    : setMoreBarns((list) => list.filter((id) => id !== row.id))
+                                }
+                                className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-ink-muted hover:bg-surface-sunken hover:text-ink"
                               >
-                                <span className="truncate text-[14px] font-semibold">{b.name}</span>
-                                <span className="text-[12.5px] font-bold text-brand-ink">
-                                  {t`trống · ${roomOf(b)} chỗ`}
-                                </span>
+                                <X className="h-3.5 w-3.5" aria-hidden />
                               </button>
-                            ))}
-                          </div>
-                        )}
-                      </details>
+                            </Tooltip>
+                          ) : (
+                            <span className="w-6" aria-hidden />
+                          )}
+                        </div>
+                      );
+                    })}
+                    {penPlan.short > 0 ? (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <details ref={refMorePen} onToggle={toggleMorePen} className="relative">
+                            <summary
+                              className={`${summaryReset} inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-bold text-[#b45309] dark:text-[#fbbf24]`}
+                            >
+                              <Plus className="h-3.5 w-3.5" aria-hidden />
+                              {spareBarns.length
+                                ? t`Thêm chuồng cho ${penPlan.short} con còn lại`
+                                : t`Thiếu ${penPlan.short} chỗ · không còn chuồng trống`}
+                            </summary>
+                            {spareBarns.length > 0 && (
+                              <div
+                                role="menu"
+                                aria-label={t`Chuồng thêm`}
+                                className={`${menuPanelClass} left-0 max-h-[300px] w-[340px] overflow-y-auto`}
+                              >
+                                {spareBarns.map((b) => (
+                                  <button
+                                    key={b.id}
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      closeMorePen();
+                                      setMoreBarns((list) => [...list, b.id]);
+                                    }}
+                                    className={`${menuItemClass} justify-between bg-transparent text-ink`}
+                                  >
+                                    <span className="truncate text-[14px] font-semibold">
+                                      {b.name}
+                                    </span>
+                                    <span className="text-[12.5px] font-bold text-brand-ink">
+                                      {t`trống · ${roomOf(b)} chỗ`}
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </details>
+                          {newBarn == null && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewBarn({ name: '', capacity: String(penPlan.short) })
+                              }
+                              className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-[13px] font-bold text-brand-ink hover:underline"
+                            >
+                              <Plus className="h-3.5 w-3.5" aria-hidden />
+                              {t`Tạo chuồng mới`}
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[13px] font-bold text-brand-ink">
                         <Check className="h-3.5 w-3.5" aria-hidden />
@@ -1782,6 +1883,63 @@ export const NewTaskSheet: React.FC<{
                           ? t`Một lô mới “${newLotName}” ở ${penPlan.rows.length} chuồng`
                           : t`Chuồng trống · lô mới “${newLotName}” · còn ${roomOf(pen) - need} chỗ`}
                       </span>
+                    )}
+                    {newBarn != null && (
+                      <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface-sunken/60 p-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[12.5px] font-semibold text-ink">
+                            {t`Tạo chuồng mới`}
+                          </span>
+                          <Tooltip label={t`Bỏ chuồng mới`}>
+                            <button
+                              type="button"
+                              aria-label={t`Bỏ chuồng mới`}
+                              onClick={() => setNewBarn(null)}
+                              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-ink-muted hover:bg-surface hover:text-ink"
+                            >
+                              <X className="h-3.5 w-3.5" aria-hidden />
+                            </button>
+                          </Tooltip>
+                        </div>
+                        <div className="grid grid-cols-[minmax(0,1fr)_116px] gap-2">
+                          <input
+                            type="text"
+                            value={newBarn.name}
+                            maxLength={150}
+                            aria-label={t`Tên chuồng mới`}
+                            aria-invalid={newBarn.name.trim() === '' || undefined}
+                            onChange={(e) => setNewBarn({ ...newBarn, name: e.target.value })}
+                            placeholder={t`Nhập tên chuồng`}
+                            className={`h-8 rounded-lg border bg-surface px-2.5 text-[13px] font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-placeholder focus:border-focus ${
+                              newBarn.name.trim() === '' ? 'border-danger' : 'border-line-strong'
+                            }`}
+                          />
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={newBarn.capacity}
+                            aria-label={t`Sức chứa chuồng mới`}
+                            aria-invalid={
+                              !Number.isInteger(newBarnCap) ||
+                              newBarnCap < 1 ||
+                              newBarnCap > 1000 ||
+                              undefined
+                            }
+                            onChange={(e) =>
+                              setNewBarn({
+                                ...newBarn,
+                                capacity: e.target.value.replace(/\D/g, '').slice(0, 4),
+                              })
+                            }
+                            placeholder={t`Nhập sức chứa`}
+                            className={`h-8 rounded-lg border bg-surface px-2.5 text-right text-[13px] font-semibold text-ink tabular-nums outline-none placeholder:font-normal placeholder:text-ink-placeholder focus:border-focus ${
+                              !Number.isInteger(newBarnCap) || newBarnCap < 1 || newBarnCap > 1000
+                                ? 'border-danger'
+                                : 'border-line-strong'
+                            }`}
+                          />
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}

@@ -13,13 +13,8 @@ paths:
       summary: List published service plans
       security: []
       description: |
-        Returns ACTIVE plans with complete VND billing metadata, default first then code.
-        A free default has no billing period; paid plans have a positive calendar-month period.
-        Disabled, incomplete and fractional-dong offers are omitted. Empty catalog returns [].
-        Accept-Language does not change currency, price or period. Name is stored fallback text.
-        Features and limits are descriptive metadata, not proof of enforced entitlements.
-        Typed policy is returned separately. Existing unconfigured offers may remain visible with purchasable=false;
-        only configured, complete ACTIVE paid offers are purchasable. Default is never a paid checkout offer.
+        Returns published ACTIVE VND formula plans, default first then code. The free default has no billing period.
+        Purchasable means a supported paid herd size is available. Empty catalog returns [].
       responses:
         '200':
           description: Published service plans
@@ -39,7 +34,7 @@ components:
   schemas:
     ServicePlan:
       type: object
-      required: [id, code, name, price, currency, billingPeriodMonths, defaultPlan, features, limits, version, policyState, policyRevision, policy, purchasable]
+      required: [id, code, name, price, currency, billingPeriodMonths, defaultPlan, features, version, purchasable, formula, minCows]
       properties:
         id: {type: string, format: uuid}
         version:
@@ -49,22 +44,27 @@ components:
           description: Send as expectedPlanVersion when preparing an order; reload catalog on stale-version conflict.
         code: {type: string}
         name: {type: string}
-        price: {type: number, minimum: 0, multipleOf: 1}
+        price:
+          type: number
+          minimum: 0
+          multipleOf: 1
+          description: Annual VND price at minCows.
         currency: {type: string, const: VND}
         billingPeriodMonths:
           type: [integer, 'null']
           minimum: 1
           description: Calendar months for a paid plan; null for the non-expiring free default.
         defaultPlan: {type: boolean}
-        policyState: {type: string, enum: [EXPLICIT, UNCONFIGURED]}
-        policyRevision: {type: integer, format: int64, minimum: 0}
-        policy: {$ref: './openapi-subscription-entitlements-v1.yaml#/components/schemas/NullablePolicy'}
-        purchasable: {type: boolean, description: Computed new-offer eligibility; unrelated to validity of existing purchased history}
+        purchasable:
+          type: boolean
+          description: Catalog eligibility for a paid order. The order still validates the herd size and account.
+        formula:
+          $ref: './openapi-core-v1.yaml#/components/schemas/PlanFormula'
+        minCows:
+          type: integer
+          minimum: 1
+          description: Smallest valid herd size in the formula and the basis for the annual catalog price.
         features:
           type: array
           items: {}
           description: Configured descriptive metadata; an empty array means no feature metadata was supplied.
-        limits:
-          type: object
-          additionalProperties: true
-          description: Configured descriptive metadata; an empty object does not mean unlimited quotas.

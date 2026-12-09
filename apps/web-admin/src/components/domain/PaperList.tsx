@@ -1,9 +1,11 @@
 import { useLingui } from '@lingui/react/macro';
 import React, { useState } from 'react';
-import { Check, Pencil, X } from 'lucide-react';
+import { Check, ExternalLink, FileText, Pencil, X } from 'lucide-react';
+import { openProtectedAttachment } from '@/api/tenant/lotPaperUpload';
 import type { LotDocument } from '@/api/tenant/taskAcceptance';
 import { PhotoViewer, type PileShot } from '@/components/domain/PhotoPile';
 import { ShotImage } from '@/components/domain/ShotParts';
+import { useFarmSession } from '@/hooks/useFarmSession';
 import { useRenameLotDocument } from '@/hooks/queries/tenant/useLotDocuments';
 import { PAPER_ICON, usePaperKind } from './paperKinds';
 
@@ -29,20 +31,32 @@ const PaperRow: React.FC<{ paper: LotDocument; first: boolean; renaming: boolean
   renaming,
 }) => {
   const { t } = useLingui();
+  const farmId = useFarmSession().currentFarmId ?? '';
   const kindOf = usePaperKind();
   const rename = useRenameLotDocument();
   const [editing, setEditing] = useState<string | null>(null);
   const [seen, setSeen] = useState(false);
   const Icon = PAPER_ICON[paper.kind];
-  const shots: PileShot[] = paper.pages.map((g) => ({
+  const pdfPages = paper.pages.filter((g) => g.mediaType === 'application/pdf');
+  const imagePages = paper.pages.filter((g) => g.mediaType !== 'application/pdf');
+  const shots: PileShot[] = imagePages.map((g) => ({
     key: g.attachmentId,
     kind: 'proof',
     downloadPath: g.downloadPath,
   }));
+  const firstIsPdf = paper.pages[0]?.mediaType === 'application/pdf';
   const pages = paper.pages.length;
   const name = paper.name;
   const kind = kindOf(paper.kind);
   const by = paper.createdBy;
+  const openPaper = () => {
+    if (imagePages.length > 0 && !firstIsPdf) {
+      setSeen(true);
+      return;
+    }
+    const first = paper.pages[0];
+    if (first && farmId) void openProtectedAttachment(farmId, first.downloadPath);
+  };
   const save = () => {
     const next = editing?.trim();
     if (!next || next === name) return setEditing(null);
@@ -55,7 +69,7 @@ const PaperRow: React.FC<{ paper: LotDocument; first: boolean; renaming: boolean
       {/* The first page as a sheet of paper, the others stacked behind it. */}
       <button
         type="button"
-        onClick={() => setSeen(true)}
+        onClick={openPaper}
         aria-label={t`Xem ${pages} trang của ${name}`}
         className="group relative h-[58px] w-[42px] shrink-0 cursor-zoom-in border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
@@ -65,8 +79,12 @@ const PaperRow: React.FC<{ paper: LotDocument; first: boolean; renaming: boolean
             className="absolute inset-0 translate-x-[3px] -translate-y-[3px] rounded-[4px] bg-surface shadow-[0_0_0_1px_var(--color-line)]"
           />
         )}
-        <span className="absolute inset-0 overflow-hidden rounded-[4px] bg-white shadow-[0_0_0_1px_var(--color-line),0_2px_6px_rgba(15,23,42,0.12)] transition-transform group-hover:-translate-y-0.5">
-          {shots[0] && <ShotImage shot={shots[0]} edge={160} />}
+        <span className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-[4px] bg-white shadow-[0_0_0_1px_var(--color-line),0_2px_6px_rgba(15,23,42,0.12)] transition-transform group-hover:-translate-y-0.5">
+          {firstIsPdf ? (
+            <FileText className="h-5 w-5 text-danger" aria-hidden />
+          ) : (
+            shots[0] && <ShotImage shot={shots[0]} edge={160} />
+          )}
         </span>
         <span className="absolute -bottom-1.5 -right-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink px-1 text-[10.5px] font-bold text-white tabular-nums">
           {pages}
@@ -115,6 +133,22 @@ const PaperRow: React.FC<{ paper: LotDocument; first: boolean; renaming: boolean
             {kind} · {by}
           </span>
         </span>
+        {pdfPages.length > 0 && (
+          <span className="flex flex-wrap gap-1.5 pt-0.5">
+            {pdfPages.map((pg) => (
+              <button
+                key={pg.attachmentId}
+                type="button"
+                onClick={() => farmId && void openProtectedAttachment(farmId, pg.downloadPath)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-line bg-surface-sunken px-2 py-0.5 text-[11.5px] font-semibold text-ink hover:bg-surface"
+              >
+                <FileText className="h-3 w-3 text-danger" aria-hidden />
+                <span className="max-w-[160px] truncate">{pg.fileName || 'PDF'}</span>
+                <ExternalLink className="h-3 w-3 text-ink-muted" aria-hidden />
+              </button>
+            ))}
+          </span>
+        )}
       </span>
       {renaming && editing == null && (
         <button

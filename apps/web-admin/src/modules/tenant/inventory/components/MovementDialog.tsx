@@ -17,6 +17,7 @@ import { Segmented } from '@/modules/tenant/barns/components/Segmented';
 import { qty } from '../inventoryLabels';
 import { normalizeItemName } from '../itemSearch';
 import { ItemCombobox, type ItemSelection } from './ItemCombobox';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 type Mode = 'in' | 'out';
 type OutKind = 'ISSUE' | 'LOSS';
@@ -78,6 +79,7 @@ export const MovementDialog: React.FC<{
   const setPrice = useSetPrice();
   const saveFeed = useSaveFeedType();
   const saveMed = useSaveMedication();
+  const draft = useDialogDraft(`stock-movement:${mode}:${initialItem ?? ''}`);
 
   const [reprice, setReprice] = useState(true);
   const [confirmPriceJump, setConfirmPriceJump] = useState(false);
@@ -89,27 +91,27 @@ export const MovementDialog: React.FC<{
     initialItem && items.some((i) => i.itemId === initialItem)
       ? initialItem
       : (items[0]?.itemId ?? '');
-  const [selection, setSelection] = useState<ItemSelection>(() =>
+  const [selection, setSelection] = draft.useField<ItemSelection>('selection', () =>
     mode === 'in' && initialExistingId === ''
       ? { kind: 'new', name: '' }
       : { kind: 'existing', itemId: initialExistingId },
   );
 
   // New-item inline fields (used only when mode === 'in' and selection.kind === 'new').
-  const [newKind, setNewKind] = useState<ItemKind>('FEED');
-  const [newFeedUnit, setNewFeedUnit] = useState(() => t`bao`);
-  const [newFeedKg, setNewFeedKg] = useState('');
-  const [newMedUnit, setNewMedUnit] = useState(() => t`lọ`);
-  const [newMedForm, setNewMedForm] = useState('');
-  const [newMedDays, setNewMedDays] = useState('');
-  const [newMedUse, setNewMedUse] = useState('');
+  const [newKind, setNewKind] = draft.useField<ItemKind>('newKind', 'FEED');
+  const [newFeedUnit, setNewFeedUnit] = draft.useField('newFeedUnit', () => t`bao`);
+  const [newFeedKg, setNewFeedKg] = draft.useField('newFeedKg', '');
+  const [newMedUnit, setNewMedUnit] = draft.useField('newMedUnit', () => t`lọ`);
+  const [newMedForm, setNewMedForm] = draft.useField('newMedForm', '');
+  const [newMedDays, setNewMedDays] = draft.useField('newMedDays', '');
+  const [newMedUse, setNewMedUse] = draft.useField('newMedUse', '');
 
   // Movement fields.
-  const [kind, setKind] = useState<OutKind>('ISSUE');
-  const [amount, setAmount] = useState(initialQty != null ? String(initialQty) : '');
-  const [price, setPriceText] = useState('');
-  const [at, setAt] = useState(localNow);
-  const [note, setNote] = useState('');
+  const [kind, setKind] = draft.useField<OutKind>('kind', 'ISSUE');
+  const [amount, setAmount] = draft.useField('amount', initialQty != null ? String(initialQty) : '');
+  const [price, setPriceText] = draft.useField('price', '');
+  const [at, setAt] = draft.useField('at', localNow);
+  const [note, setNote] = draft.useField('note', '');
 
   const isCreatingNew = mode === 'in' && selection.kind === 'new';
   const existingItem =
@@ -240,6 +242,7 @@ export const MovementDialog: React.FC<{
         });
       }
 
+draft.clear();
       onBooked?.(targetId);
       onClose();
     } catch {

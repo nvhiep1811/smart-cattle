@@ -117,7 +117,7 @@ export function MeasureGroup({
                 ? colors.brandInk
                 : toneColor(tempTone)
           }
-          right={number(tempText, onTemp, '°C', 'Nhiệt độ', toneColor(tempTone))}
+          right={number(tempText, onTemp, '°C', 'Nhiệt độ, độ C', toneColor(tempTone))}
         />
         <GroupRow
           icon={Scale}
@@ -140,7 +140,7 @@ export function MeasureGroup({
                   ? colors.danger
                   : colors.brandInk
           }
-          right={number(kgText, onKg, 'kg', 'Cân nặng', colors.ink)}
+          right={number(kgText, onKg, 'kg', 'Cân nặng, kilôgam', colors.ink)}
         />
       </Group>
     </View>

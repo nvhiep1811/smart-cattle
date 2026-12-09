@@ -25,21 +25,20 @@ class DiagnosisLifecycleAdmissionIntegrationTest extends DiagnosisAssessmentTest
 
     @Test void previouslyAdmittedPreviewMayFinishButNewClinicalAnnotationNeedsCurrentRights() throws Exception {
         UUID id = UUID.fromString(preview(key()).path("id").asString());
-        jdbc.update("""
-                UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,
-                    manifest_sha256=?,captured_farm_count=0,activated_at=CURRENT_TIMESTAMP
-                WHERE singleton AND phase='LEGACY'
-                """, "a".repeat(64));
+        var formula = jdbc.queryForMap("SELECT formula::text AS formula,formula_revision FROM service_plans WHERE is_default");
+        jdbc.update("DELETE FROM owner_plan_terms WHERE owner_user_id=?", actor.user());
+        jdbc.update("UPDATE service_plans SET formula=NULL,formula_revision=0 WHERE is_default");
         // A valid admitted preview may finish within its original actor/state/TTL boundary.
         assertThat(save(id).path("id").asString()).isEqualTo(id.toString());
         String location = "{\"side\":\"LEFT\",\"region\":\"FLANK\",\"x\":0.3214,\"y\":0.6546}";
         var denied = mvc.perform(as(put("/diagnoses/{id}/location", id), actor)
                 .contentType("application/json").content(location)).andReturn().getResponse();
-        assertThat(denied.getStatus()).isEqualTo(403);
-        assertThat(json.readTree(denied.getContentAsString()).path("code").asString()).isEqualTo("SUBSCRIPTION_REQUIRED");
+        assertThat(denied.getStatus()).isEqualTo(503);
+        assertThat(json.readTree(denied.getContentAsString()).path("code").asString()).isEqualTo("SUBSCRIPTION_POLICY_UNAVAILABLE");
         assertThat(jdbc.queryForObject("SELECT located_at IS NULL FROM diagnosis_records WHERE id=?", Boolean.class, id)).isTrue();
 
-        jdbc.update("INSERT INTO owner_free_allocations(owner_user_id,farm_id) VALUES (?,?)", actor.user(), actor.farm());
+        jdbc.update("UPDATE service_plans SET formula=?::jsonb,formula_revision=? WHERE is_default",
+                formula.get("formula"), formula.get("formula_revision"));
         var allowed = mvc.perform(as(put("/diagnoses/{id}/location", id), actor)
                 .contentType("application/json").content(location)).andReturn().getResponse();
         assertThat(allowed.getStatus()).isEqualTo(200);

@@ -1,13 +1,19 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import type { Photo, Preview } from '@/api/scan.api';
-import { addCloseUp, emptySet, type SkinSetDraft } from './skinSet';
+import {
+  addCloseUp,
+  CLOSE_UPS,
+  emptySet,
+  sanitizeRestoredSkinSet,
+  type SkinSetDraft,
+} from './skinSet';
 
-// The readings being typed for a cow, kept while the worker walks away (to take a sick cow apart, before sending) and
-// across the app closing: in memory, and on disk where there is a file system — photos copied into the app's documents,
-// as a camera cache file can be cleared. The web preview keeps them for the session, the typed values in its storage.
-// Kept twelve hours; sending drops them.
+// The readings being typed for a cow, kept briefly while the worker walks away (to take a sick cow apart, before
+// sending) and across the app closing: in memory, and on disk where there is a file system — photos copied into the
+// app's documents, as a camera cache file can be cleared. Kept 15 minutes (matching the server's AI preview TTL) so
+// abandoned drafts from earlier sessions never pollute a new check with old photos.
 
-const KEEP_MS = 12 * 60 * 60 * 1000;
+const KEEP_MS = 15 * 60 * 1000;
 
 /** A skin scan taken on the AI tab, carried into the cow's readings. */
 export type DraftShot = {
@@ -84,9 +90,15 @@ export function loadDraft(cattleId: string, taskId?: string): ReadingsDraft | nu
       // Nothing kept.
     }
   }
-  if (!draft || Date.now() - draft.savedAt > KEEP_MS) return null;
+  if (!draft) return null;
+  if (Date.now() - draft.savedAt > KEEP_MS) {
+    memory.set(key, draft);
+    dropDraft(cattleId, taskId);
+    return null;
+  }
   // A draft kept before skin sets has none: its set is taken again.
-  if (!draft.skin) draft = { ...draft, skin: emptySet() };
+  const skin = draft.skin ? sanitizeRestoredSkinSet(draft.skin, draft.savedAt) : emptySet();
+  draft = { ...draft, skin };
   memory.set(key, draft);
   return draft;
 }
@@ -161,18 +173,24 @@ export function keepScan(cattleId: string, taskId: string | undefined, shot: Dra
     proof: null,
   };
   if (base.skin.closeUps.some((c) => c.key === shot.key)) return;
-  const skin = addCloseUp(base.skin, {
+  // Never silently discard a brand-new scan: if the draft already holds two close-ups, replace the oldest one.
+  const trimmedSkin: SkinSetDraft =
+    base.skin.closeUps.length >= CLOSE_UPS
+      ? { ...base.skin, closeUps: base.skin.closeUps.slice(1) }
+      : base.skin;
+  const skin = addCloseUp(trimmedSkin, {
     key: shot.key,
     side: null,
     pin: null,
     photo: shot.photo,
     state: shot.preview || shot.out ? 'done' : 'error',
     id: shot.preview?.id ?? null,
+    expiresAt: shot.preview?.expiresAt ?? null,
     label: shot.preview?.result.predictedLabel ?? null,
     confidence: shot.preview?.result.confidence ?? null,
     out: shot.out ?? null,
   });
-  if (skin === base.skin) return;
+  if (skin === trimmedSkin) return;
   saveDraft(cattleId, taskId, { ...base, skin });
 }
 

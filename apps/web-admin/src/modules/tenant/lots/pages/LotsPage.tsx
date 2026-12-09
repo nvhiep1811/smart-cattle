@@ -1,27 +1,27 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { CalendarCheck, CalendarClock, CalendarRange, Layers, Plus, Settings } from 'lucide-react';
-import { ActionMenu } from '@/components/ui/ActionMenu';
-import { Button } from '@/components/ui/Button';
-import { glassBackdropClass } from '@/components/ui/classes';
+import { Link } from 'react-router-dom';
+import { CalendarCheck, CalendarClock, CalendarRange, Layers, Warehouse } from 'lucide-react';
+import { buttonClasses, glassBackdropClass } from '@/components/ui/classes';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterMenu } from '@/components/ui/FilterMenu';
-import { GlassToolbar, glassRoundClass } from '@/components/ui/GlassToolbar';
+import { GlassToolbar } from '@/components/ui/GlassToolbar';
 import { QueryState } from '@/components/ui/QueryState';
 import { useLotBoard, useLotMoney } from '@/hooks/queries/tenant/useLots';
 import { useFarmSession } from '@/hooks/useFarmSession';
 import { useHideOnScroll } from '@/hooks/useHideOnScroll';
 import { lotPalette } from '@/modules/tenant/barns/barnLabels';
-import { CreateLotDialog } from '../components/CreateLotDialog';
+import { DeleteLotDialog } from '../components/DeleteLotDialog';
 import { LotCard } from '../components/LotCard';
 import { LotKpis } from '../components/LotKpis';
 import { LotTabs } from '../components/LotTabs';
-import { lotRows, lotTotals, reportWindow } from '../lotLabels';
+import { lotRows, lotTotals, reportWindow, type LotRow } from '../lotLabels';
 import { lotBarnIds } from '@/api/tenant/herd';
 
 // Design: "SmartCattle Cổng trang trại" · Lô nuôi / Danh sách lô — https://claude.ai/artifact/JChZ4szwARiAswdmpKQmQN
 // Same build as the barns overview: the tab bar, then one scroller with the glass numbers on a colour field, the
-// sticky glass toolbar (search, filter, tools) that slides away while scrolling down, and the lots two by two.
+// sticky glass toolbar (search, filter) that slides away while scrolling down, and the lots two by two.
+// A lot is born only from a cattle intake (one lot = one intake), so this page never opens an empty lot.
 
 type LotFilterValue = 'all' | 'active' | 'done';
 
@@ -38,7 +38,7 @@ const LotsPage: React.FC = () => {
   const board = useLotBoard();
   const [tab, setTab] = useState<LotFilterValue>('all');
   const [query, setQuery] = useState('');
-  const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<{ row: LotRow; barnName?: string } | null>(null);
   const today = localToday();
   const kpis = useRef<HTMLDivElement>(null);
   const stuckAt = useCallback(() => kpis.current?.offsetHeight ?? 0, []);
@@ -98,16 +98,15 @@ const LotsPage: React.FC = () => {
         empty={{
           icon: <CalendarRange />,
           title: t`Chưa có lô nuôi nào`,
-          description: t`Tạo lô đầu tiên để theo dõi ngày nuôi, tăng trọng và chi phí.`,
+          description: t`Lô tự mở khi bạn nhập bò vào chuồng.`,
           action: owner ? (
-            <Button
-              variant="brand"
-              size="compact"
-              onClick={() => setCreating(true)}
-              icon={<Plus className="h-4 w-4" aria-hidden />}
+            <Link
+              to="/app/barns"
+              className={`${buttonClasses({ variant: 'brand', size: 'compact' })} no-underline`}
             >
-              {t`Nhập lô mới`}
-            </Button>
+              <Warehouse className="h-4 w-4" aria-hidden />
+              {t`Đến Chuồng`}
+            </Link>
           ) : undefined,
         }}
       >
@@ -148,42 +147,30 @@ const LotsPage: React.FC = () => {
                 ]}
               />
             }
-            actions={
-              owner && (
-                <ActionMenu
-                  label={t`Thiết lập lô`}
-                  icon={Settings}
-                  triggerClassName={glassRoundClass}
-                  items={[
-                    {
-                      key: 'add',
-                      label: t`Nhập lô mới`,
-                      icon: Plus,
-                      onSelect: () => setCreating(true),
-                      primary: true,
-                    },
-                  ]}
-                />
-              )
-            }
           />
           {/* iOS-rounded lot cards two by two, the same gutter as the barns. */}
           <div className="grid content-start gap-4 px-4 pb-4 pt-1 lg:grid-cols-2">
-            {shown.map((row) => (
-              <LotCard
-                key={row.lot.id}
-                row={row}
-                info={palette.get(row.lot.id)}
-                barnName={
-                  lotBarnIds(row.lot)
-                    .map((id) => board.data?.barnNames.get(id))
-                    .filter(Boolean)
-                    .join(', ') || undefined
-                }
-                report={row.lot.id ? money.get(row.lot.id) : undefined}
-                owner={owner}
-              />
-            ))}
+            {shown.map((row) => {
+              const barnName =
+                lotBarnIds(row.lot)
+                  .map((id) => board.data?.barnNames.get(id))
+                  .filter(Boolean)
+                  .join(', ') || undefined;
+              return (
+                <LotCard
+                  key={row.lot.id}
+                  row={row}
+                  info={palette.get(row.lot.id)}
+                  report={row.lot.id ? money.get(row.lot.id) : undefined}
+                  owner={owner}
+                  onDelete={
+                    owner && !row.done && row.heads === 0
+                      ? () => setDeleting({ row, barnName })
+                      : undefined
+                  }
+                />
+              );
+            })}
           </div>
           {shown.length === 0 && (
             <div className="px-4 pb-8">
@@ -202,7 +189,7 @@ const LotsPage: React.FC = () => {
                   needle
                     ? t`Thử tên khác, hoặc bỏ bộ lọc.`
                     : tab !== 'done' && owner
-                      ? t`Mở một lô để theo dõi ngày nuôi, tăng trọng và chi phí theo từng lô.`
+                      ? t`Lô tự mở khi bạn nhập bò vào chuồng.`
                       : undefined
                 }
               />
@@ -211,7 +198,14 @@ const LotsPage: React.FC = () => {
         </div>
       </QueryState>
 
-      {creating && <CreateLotDialog onClose={() => setCreating(false)} />}
+      {deleting?.row.lot.id && (
+        <DeleteLotDialog
+          lotId={deleting.row.lot.id}
+          lotName={deleting.row.lot.name ?? ''}
+          barnName={deleting.barnName}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </section>
   );
 };

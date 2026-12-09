@@ -1,5 +1,10 @@
 package com.smartcattle.core_service.integration.catalog;
 
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+import static com.smartcattle.core_service.testsupport.catalog.LotFixtures.existingLot;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,13 +18,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,13 +37,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /** Each animal in a tie-stall or pen barn sits in one numbered slot (row by row, from 1). */
-@SpringBootTest(properties = {"spring.flyway.default-schema=barn_slot_verify",
-        "spring.jpa.properties.hibernate.default_schema=barn_slot_verify",
-        "spring.datasource.hikari.schema=barn_slot_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
 class BarnSlotIntegrationTest {
     /** Business today is 2026-09-30, so the 14-day health window starts 2026-09-17. */
@@ -52,32 +54,10 @@ class BarnSlotIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     record Actor(String token, UUID farm, UUID user) { }
-    final List<Actor> owners = new ArrayList<>();
-
-    @AfterEach
-    void cleanup() {
-        assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("barn_slot_verify");
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : owners) {
-                for (String t : List.of("diagnosis_records", "diagnosis_previews",
-                        "vaccination_records", "vaccination_targets", "vaccination_schedules", "notifications", "notification_deliveries",
-                        "notification_events", "feed_completeness_confirmations", "batch_feed_revisions",
-                        "cattle_batch_memberships", "expense_records", "operations_audit_logs", "work_tasks", "health_records",
-                        "cattle_command_receipts", "cattle_audit_logs", "growth_records", "cattle_movement_records",
-                        "cattle_intake_records", "cattle", "barns", "production_batches", "farm_subscriptions", "farm_memberships")) {
-                    if (Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null", Boolean.class, "barn_slot_verify." + t))) {
-                        jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-                    }
-                }
-                jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
-                jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
-                jdbc.update("delete from farms where id=?", a.farm());
-            }
-            for (Actor a : owners) jdbc.update("delete from users where id=?", a.user());
-        });
-    }
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
 
     @Test
     void newCattleTakeTheLowestFreeSlotAndTheBarnListsThem() throws Exception {
@@ -113,6 +93,7 @@ class BarnSlotIntegrationTest {
         Actor a = owner();
         String group = groupBarn(a, "Chuồng chung", 10);
         String pen = slotted(a, "Chuồng ô", 2, 3);
+        existingLot(jdbc, a.farm(), "Slot movement", LocalDate.of(2026, 1, 1), null, UUID.fromString(group));
         String x = cattle(a, "X-01", group);
         String y = cattle(a, "Y-01", group);
         String z = cattle(a, "Z-01", group);
@@ -261,7 +242,6 @@ class BarnSlotIntegrationTest {
                 Map.of("username", n, "email", n + "@example.test", "password", "StrongPass!123", "farmName", n), 201);
         Actor a = new Actor(d.path("token").asText(), UUID.fromString(d.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(d.at("/user/id").asText()));
-        owners.add(a);
         return a;
     }
 

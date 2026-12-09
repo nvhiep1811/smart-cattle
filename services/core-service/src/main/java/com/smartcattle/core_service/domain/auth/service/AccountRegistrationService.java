@@ -4,6 +4,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.config.properties.AccountOnboardingProperties;
 import com.smartcattle.core_service.domain.auth.api.AuthRegistrationAccounts;
+import com.smartcattle.core_service.domain.auth.api.OwnerRegistrationEnrollment;
 import com.smartcattle.core_service.domain.auth.api.VerifiedAccountSessions;
 import com.smartcattle.core_service.domain.auth.dto.AccountRegistrationDtos.Register;
 import com.smartcattle.core_service.domain.auth.dto.AuthResponse;
@@ -33,6 +34,7 @@ public class AccountRegistrationService {
     private final AccountOnboardingProperties properties;
     private final AccountRegistrationRepository drafts;
     private final AuthRegistrationAccounts accounts;
+    private final OwnerRegistrationEnrollment enrollment;
     private final VerifiedAccountSessions sessions;
     private final AccountEmailRequestThrottle throttle;
     private final EmailOutboxService outbox;
@@ -74,6 +76,7 @@ public class AccountRegistrationService {
         }
         try {
             var user = accounts.createVerified(draft.username(), draft.email(), draft.passwordHash(), draft.displayName());
+            enrollment.grantFreeTerm(user.getId());
             outbox.cancel(draft.emailKey());
             drafts.delete(draft.id());
             return sessions.issue(user.getId(), persistent);

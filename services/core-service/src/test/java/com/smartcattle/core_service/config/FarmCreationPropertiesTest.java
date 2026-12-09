@@ -18,19 +18,12 @@ class FarmCreationPropertiesTest {
     @EnableConfigurationProperties(FarmCreationProperties.class)
     static class Config { }
 
-    @Test void disabledByDefaultWithFiveFarmsAndConfigurablePositiveLimit() {
+    @Test void enabledByDefaultWithExplicitKillSwitch() {
         runner.run(context -> assertThat(context.getBean(FarmCreationProperties.class))
-                .isEqualTo(new FarmCreationProperties(false, 5)));
-        runner.withPropertyValues("app.farm-creation.enabled=true", "app.farm-creation.max-owned-farms=9")
+                .isEqualTo(new FarmCreationProperties(true)));
+        runner.withPropertyValues("app.farm-creation.enabled=false")
                 .run(context -> assertThat(context.getBean(FarmCreationProperties.class))
-                        .isEqualTo(new FarmCreationProperties(true, 9)));
-    }
-
-    @Test void nonPositiveOwnershipLimitFailsConfigurationBinding() {
-        for (String value : new String[]{"0", "-1", "not-a-number"}) {
-            runner.withPropertyValues("app.farm-creation.max-owned-farms=" + value)
-                    .run(context -> assertThat(context).hasFailed());
-        }
+                        .isEqualTo(new FarmCreationProperties(false)));
     }
 
     @Test void strictJsonTypesAndAllowedFieldsWorkWithBothInstalledJacksonGenerations() throws Exception {
@@ -40,7 +33,7 @@ class FarmCreationPropertiesTest {
         assertThat(jackson2.readValue(valid, Request.class)).isEqualTo(new Request("Farm", null, "VN", null));
         assertThat(jackson3.readValue(valid, Request.class)).isEqualTo(new Request("Farm", null, "VN", null));
         for (String invalid : new String[]{"[]", "{\"name\":12}", "{\"name\":\"Farm\",\"ownerId\":null}",
-                "{\"name\":\"Farm\",\"address\":[]}"}) {
+                "{\"name\":\"Farm\",\"address\":[]}", "{\"name\":\"Farm\",\"activationMode\":\"PAID\"}"}) {
             assertThatThrownBy(() -> jackson2.readValue(invalid, Request.class)).isInstanceOf(Exception.class);
             assertThatThrownBy(() -> jackson3.readValue(invalid, Request.class)).isInstanceOf(Exception.class);
         }

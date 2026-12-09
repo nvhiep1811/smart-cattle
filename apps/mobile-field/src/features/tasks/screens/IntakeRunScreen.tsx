@@ -15,17 +15,17 @@ import {
 } from 'lucide-react-native';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
-  ActivityIndicator,
   Platform,
   Pressable,
   ScrollView,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/errors';
 import { formatClock } from '@/utils/formatClock';
 import { intakeScanImageUrl, type IntakeLine } from '@/api/intake.api';
-import { FooterBar, Group, GroupRow, GroupTitle, KeyboardAwareView, RunHeader } from '@/components/ui';
+import { FooterBar, Group, GroupRow, GroupTitle, KeyboardAwareView, RunHeader, ScreenHeader } from '@/components/ui';
 import {
   ConditionGroup,
   emptySet,
@@ -42,6 +42,7 @@ import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { PapersCard } from '../components/PapersCard';
 import { TagScanner } from '../components/TagScanner';
+import { WorkDataNotice } from '../components/WorkDataNotice';
 import { BarnMenu, CowRow, Panel, type LocalPhotos } from '../components/IntakeParts';
 import { useTaskRun } from '../hooks';
 import {
@@ -106,7 +107,7 @@ const draftOf = (l: IntakeLine): Draft => ({
 export function IntakeRunScreen({ id }: { id: string }) {
   const { t } = useLingui();
   const { u } = useDesign();
-  const { task, spec, start, handIn } = useTaskRun(id);
+  const { task, spec, start, handIn, isLoading, isReadPaused, refetchRunData } = useTaskRun(id);
   const intake = useIntake(id);
   const signs = useHealthSigns();
   const record = useRecordLine(id);
@@ -164,12 +165,26 @@ export function IntakeRunScreen({ id }: { id: string }) {
     ? (sets[line.position] ?? intakeSet(line.scans, (sid) => local[sid] ?? ''))
     : emptySet();
 
-  if (intake.isLoading || !spec || !order)
+  if (!task || !spec || !order)
     return (
       <View style={{ flex: 1, backgroundColor: colors.ground }}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.brand} />
-        </View>
+        <ScreenHeader
+          compact
+          title={t`Nhập bò`}
+          back={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
+        />
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+          <WorkDataNotice
+            status={
+              isReadPaused || intake.fetchStatus === 'paused'
+                ? 'offline'
+                : isLoading || intake.isFetching
+                  ? 'loading'
+                  : 'error'
+            }
+            onRetry={() => void Promise.all([refetchRunData(), intake.refetch()])}
+          />
+        </ScrollView>
       </View>
     );
 
@@ -472,13 +487,15 @@ export function IntakeRunScreen({ id }: { id: string }) {
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <View ref={body} style={{ flex: 1 }}>
-        <RunHeader
-          caption={[t`Nhập bò`, formatClock(task?.scheduledAt), sub].filter(Boolean).join(' · ')}
-          title={task?.title ?? t`Nhập bò`}
-          at={1}
-          total={1}
-          onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
-        />
+        <SafeAreaView edges={['top', 'left', 'right']}>
+          <RunHeader
+            caption={[t`Nhập bò`, formatClock(task?.scheduledAt), sub].filter(Boolean).join(' · ')}
+            title={task?.title ?? t`Nhập bò`}
+            at={1}
+            total={1}
+            onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
+          />
+        </SafeAreaView>
         {progressRow}
 
         {line && d ? (

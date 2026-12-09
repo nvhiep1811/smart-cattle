@@ -3,6 +3,7 @@ package com.smartcattle.core_service.domain.operations.intake;
 import com.smartcattle.core_service.common.ApiResponse;
 import com.smartcattle.core_service.domain.operations.intake.LotDocumentDtos.CreateRequest;
 import com.smartcattle.core_service.domain.operations.intake.LotDocumentDtos.Document;
+import com.smartcattle.core_service.domain.operations.intake.LotDocumentDtos.LotCreateRequest;
 import com.smartcattle.core_service.domain.operations.intake.LotDocumentDtos.PagesRequest;
 import com.smartcattle.core_service.domain.operations.intake.LotDocumentDtos.RenameRequest;
 import jakarta.validation.Valid;
@@ -53,6 +54,14 @@ public class LotDocumentController {
     @GetMapping("/production-batches/{lot}/documents")
     public ApiResponse<List<Document>> ofLot(@RequestHeader(value = "X-Farm-Id", required = false) UUID farm, @PathVariable UUID lot) {
         return ApiResponse.success("SUCCESS", "Papers retrieved", documents.ofLot(farm, lot));
+    }
+
+    @PostMapping("/production-batches/{lot}/documents")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<Document> createForLot(@RequestHeader(value = "X-Farm-Id", required = false) UUID farm,
+            @PathVariable UUID lot, @RequestHeader(value = "Idempotency-Key", required = false) String key,
+            @Valid @RequestBody LotCreateRequest r) {
+        return ApiResponse.success("SUCCESS", "Paper kept", documents.createForLot(farm, lot, key, r));
     }
 
     @PatchMapping("/lot-documents/{id}")

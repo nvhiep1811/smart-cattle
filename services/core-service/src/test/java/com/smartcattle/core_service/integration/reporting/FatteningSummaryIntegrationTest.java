@@ -10,8 +10,13 @@ import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolCatalog;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolReadDispatcher;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
+import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
+import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
+import com.smartcattle.core_service.testsupport.catalog.LotFixtures;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +24,8 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -39,6 +46,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 @Import(FatteningSummaryIntegrationTest.Endpoints.class)
 class FatteningSummaryIntegrationTest extends AiMeteredAgentHttpTestDatabase {
@@ -56,6 +64,8 @@ class FatteningSummaryIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     @Autowired BusinessToolCatalog catalog;
     @Autowired AgentAdviceGrounding grounding;
     @Autowired AgentAdviceSourcePolicy sourcePolicy;
+    @Autowired SubscriptionFeatureGuard subscriptionGuard;
+    @Autowired MeterRegistry metrics;
 
     record ReadCall(String name, JsonNode arguments, Boolean list) { }
 
@@ -80,8 +90,111 @@ class FatteningSummaryIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     }
 
     @Test
+    void fcrIsRefusedOnABasicPlanInEnforce() throws Exception {
+        UUID batch = batch(actor);
+        plan(false);
+        inMode(EnforcementMode.ENFORCE, () -> {
+            mvc.perform(as(get("/production-batches/" + batch + "/fcr")
+                            .queryParam("from", FROM).queryParam("to", TO), actor))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FEATURE_NOT_INCLUDED"));
+            for (String tool : List.of("fcr.summary", "fattening.summary")) {
+                callTool(actor, new ReadCall(tool,
+                        json.valueToTree(Map.of("resourceId", batch.toString(), "from", FROM, "to", TO)), false), 403);
+            }
+        });
+    }
+
+    @Test
+    void lotProfitIsRefusedOnABasicPlanInEnforce() throws Exception {
+        UUID batch = batch(actor);
+        plan(false);
+        inMode(EnforcementMode.ENFORCE, () -> mvc.perform(as(get("/production-batches/" + batch + "/economics"), actor))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FEATURE_NOT_INCLUDED")));
+    }
+
+    @Test
+    void basicPlanStillSeesLotCowsWithoutMoney() throws Exception {
+        UUID batch = batch(actor);
+        UUID cow = cattle(actor, batch, 200);
+        growth(actor, cow, "2026-01-11T00:00:00", 230);
+        plan(false);
+        inMode(EnforcementMode.ENFORCE, () -> {
+            String path = "/production-batches/" + batch + "/herd";
+            mvc.perform(as(get(path), actor)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.cows.length()").value(1))
+                    .andExpect(jsonPath("$.data.cows[0].cattleId").value(cow.toString()))
+                    .andExpect(jsonPath("$.data.cows[0].intakeWeightKg").value(200))
+                    .andExpect(jsonPath("$.data.cows[0].lastWeightKg").value(230))
+                    .andExpect(jsonPath("$.data.cows[0].adgKgPerDay").value(3))
+                    .andExpect(jsonPath("$.data.cows[0].status").value("ACTIVE"))
+                    .andExpect(jsonPath("$.data.cows[0].purchasePrice").doesNotHaveJsonPath())
+                    .andExpect(jsonPath("$.data.cows[0].saleAmount").doesNotHaveJsonPath())
+                    .andExpect(jsonPath("$.data.cows[0].salePricePerKg").doesNotHaveJsonPath())
+                    .andExpect(jsonPath("$.data.cows[0].sharedCost").doesNotHaveJsonPath())
+                    .andExpect(jsonPath("$.data.cows[0].directCost").doesNotHaveJsonPath())
+                    .andExpect(jsonPath("$.data.priceHistory").doesNotHaveJsonPath());
+            mvc.perform(as(get("/production-batches/" + UUID.randomUUID() + "/herd"), actor))
+                    .andExpect(status().isNotFound());
+        });
+    }
+
+    @Test
+    void observeModeNeverBlocks() throws Exception {
+        UUID batch = batch(actor);
+        plan(false);
+        var metric = metrics.counter("smartcattle.subscription.would_deny", "reason", "FEATURE_NOT_INCLUDED",
+                "target", "FCR_REPORT");
+        double before = metric.count();
+        inMode(EnforcementMode.OBSERVE, () -> mvc.perform(as(get("/production-batches/" + batch + "/fcr")
+                        .queryParam("from", FROM).queryParam("to", TO), actor)).andExpect(status().isOk()));
+        assertThat(metric.count()).isEqualTo(before + 1);
+    }
+
+    @Test
+    void paidPlanStillSeesReports() throws Exception {
+        UUID batch = batch(actor);
+        plan(true);
+        inMode(EnforcementMode.ENFORCE, () -> {
+            mvc.perform(as(get("/production-batches/" + batch + "/fattening")
+                    .queryParam("from", FROM).queryParam("to", TO), actor)).andExpect(status().isOk());
+            mvc.perform(as(get("/production-batches/" + batch + "/economics"), actor)).andExpect(status().isOk());
+        });
+    }
+
+    private void plan(boolean paid) {
+        plan(actor, paid);
+    }
+
+    private void plan(Actor account, boolean paid) {
+        int updated = jdbc.update("""
+                UPDATE owner_plan_terms t
+                SET herd_size=CASE WHEN ? THEN 200 ELSE o.cows END,
+                    price_vnd=CASE WHEN ? THEN 3490000 ELSE 0 END,
+                    expires_at=CASE WHEN ? THEN now()+INTERVAL '353 days' END,
+                    policy_snapshot=CASE WHEN ? THEN '{"schemaVersion":3,"capabilities":["FCR_REPORT","LOT_PROFIT"],
+                      "limits":{"activeCattle":200,"workerSeats":7,"aiAgentMonthly":0,"aiVisionMonthly":0,"farms":3}}'::jsonb
+                    ELSE o.policy END,
+                    policy_revision=o.revision
+                FROM owner_free_offer o WHERE t.owner_user_id=? AND t.price_vnd=0 AND t.converted_at IS NULL
+                """, paid, paid, paid, paid, account.user());
+        assertThat(updated).isEqualTo(1);
+    }
+
+    private void inMode(EnforcementMode mode, org.junit.jupiter.api.function.Executable work) throws Exception {
+        var target = AopTestUtils.getUltimateTargetObject(subscriptionGuard);
+        Object before = ReflectionTestUtils.getField(target, "properties");
+        ReflectionTestUtils.setField(target, "properties", new SubscriptionPolicyProperties(mode));
+        try {
+            org.junit.jupiter.api.Assertions.assertDoesNotThrow(work);
+        } finally {
+            ReflectionTestUtils.setField(target, "properties", before);
+        }
+    }
+
+    @Test
     void ownerReadsCompositeFatteningSummaryAcrossRestToolAndGroundingWhileWorkerRemainsForbidden() throws Exception {
         UUID batch = batch(actor);
+        plan(true);
         UUID c1 = cattle(actor, batch, 200);
         UUID c2 = cattle(actor, batch, 220);
 
@@ -150,6 +263,7 @@ class FatteningSummaryIntegrationTest extends AiMeteredAgentHttpTestDatabase {
 
         // Cross-farm batch returns 404
         Actor other = owner();
+        plan(other, true);
         mvc.perform(as(get("/production-batches/" + batch + "/fattening")
                         .queryParam("from", FROM).queryParam("to", TO), other))
                 .andExpect(status().isNotFound());
@@ -177,6 +291,7 @@ class FatteningSummaryIntegrationTest extends AiMeteredAgentHttpTestDatabase {
 
     @Test
     void midWindowBatchTransferAttributesHealthEventsByEventTimestamp() throws Exception {
+        plan(true);
         UUID batchA = batch(actor);
         UUID batchB = batch(actor);
         UUID cow = cattle(actor, batchA, 220);
@@ -234,10 +349,9 @@ class FatteningSummaryIntegrationTest extends AiMeteredAgentHttpTestDatabase {
                 .andExpect(status().is(expected)).andReturn().getResponse().getContentAsString()).path("data");
     }
 
-    private UUID batch(Actor caller) throws Exception {
-        return UUID.fromString(write(caller, "/production-batches", Map.of(
-                "name", "FatBatch-" + UUID.randomUUID().toString().substring(0, 6),
-                "startDate", "2026-01-01", "status", "ACTIVE"), 201).path("id").asString());
+    private UUID batch(Actor caller) {
+        return LotFixtures.existingLot(jdbc, caller.farm(),
+                "FatBatch-" + UUID.randomUUID().toString().substring(0, 6), "2026-01-01");
     }
 
     private UUID cattle(Actor caller, UUID batch, int initialWeight) throws Exception {

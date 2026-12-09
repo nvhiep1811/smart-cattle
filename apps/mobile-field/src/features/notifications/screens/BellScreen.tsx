@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import {
   Bell,
@@ -18,7 +19,8 @@ import {
   Segmented,
   type TileTone,
 } from '@/components/ui';
-import { MyRequests } from '@/features/requests';
+import { MyRequests, useMyRequests } from '@/features/requests';
+import { listReadState } from '@/lib/listReadState';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { useMarkRead, useNotices } from '../hooks/useNotices';
@@ -45,6 +47,7 @@ function when(iso: string, now = new Date()) {
 
 /** Chuông của nhân viên: what the owner and the system sent, and the worker's own requests with their answers. */
 export function BellScreen({ tab: initial }: { tab?: Tab }) {
+  const { t } = useLingui();
   const { u, contentMaxWidth } = useDesign();
   const notices = useNotices();
   const markRead = useMarkRead();
@@ -54,7 +57,10 @@ export function BellScreen({ tab: initial }: { tab?: Tab }) {
     setPrevInitial(initial);
     setTab(initial ?? 'unread');
   }
+  const requests = useMyRequests(tab === 'requests');
+  const activeQuery = tab === 'requests' ? requests : notices;
   const rows = notices.data?.items ?? [];
+  const readStatus = listReadState(notices);
   const unread = rows.filter((n) => !n.readAt);
   const shown = tab === 'unread' ? unread : rows;
   const { now, rest } = splitNotices(shown);
@@ -113,14 +119,14 @@ export function BellScreen({ tab: initial }: { tab?: Tab }) {
         alignSelf: 'center',
       }}
     >
-      <ScreenHeader title="Thông báo" back />
+      <ScreenHeader compact title="Thông báo" back />
       <View style={{ paddingHorizontal: u(20), paddingTop: u(14) }}>
         <Segmented
           label="Lọc thông báo"
           value={tab}
           onChange={setTab}
           options={[
-            { key: 'unread', label: 'Chưa đọc', count: unread.length },
+            { key: 'unread', label: 'Chưa đọc', count: notices.data ? unread.length : undefined },
             { key: 'all', label: 'Tất cả' },
             { key: 'requests', label: 'Yêu cầu' },
           ]}
@@ -130,17 +136,18 @@ export function BellScreen({ tab: initial }: { tab?: Tab }) {
         contentContainerStyle={{ padding: u(20), paddingBottom: u(40) }}
         refreshControl={
           <RefreshControl
-            refreshing={notices.isRefetching}
-            onRefresh={() => void notices.refetch()}
+            refreshing={activeQuery.isRefetching}
+            onRefresh={() => void activeQuery.refetch()}
           />
         }
       >
         {tab === 'requests' ? (
-          <MyRequests />
-        ) : notices.isLoading ? (
+          <MyRequests query={requests} />
+        ) : readStatus === 'loading' ? (
           <ActivityIndicator color={colors.brand} style={{ marginTop: u(32) }} />
         ) : shown.length === 0 ? (
           <Text
+            accessibilityLiveRegion="polite"
             maxFontSizeMultiplier={MAX_SCALE}
             style={{
               textAlign: 'center',
@@ -149,11 +156,13 @@ export function BellScreen({ tab: initial }: { tab?: Tab }) {
               color: colors.inkMuted,
             }}
           >
-            {notices.isError
-              ? 'Chưa tải được. Kéo xuống để thử lại.'
-              : tab === 'unread'
-                ? 'Đã đọc hết'
-                : 'Chưa có thông báo'}
+            {readStatus === 'offline'
+              ? t`Kết nối mạng để tải thông báo.`
+              : readStatus === 'error'
+                ? t`Chưa tải được. Kéo xuống để thử lại.`
+                : tab === 'unread'
+                  ? t`Đã đọc hết`
+                  : t`Chưa có thông báo`}
           </Text>
         ) : (
           <View style={{ gap: u(22) }}>

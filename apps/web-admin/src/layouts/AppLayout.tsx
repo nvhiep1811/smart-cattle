@@ -30,7 +30,7 @@ const TOKEN_PAGES = [
   '/app/health',
   '/app/cattle',
   '/app/billing',
-  '/app/settings',
+  '/app/account',
   '/app/reports',
 ];
 

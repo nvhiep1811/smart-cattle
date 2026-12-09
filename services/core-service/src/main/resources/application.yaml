@@ -83,7 +83,6 @@ app:
     existing-invitation-cleanup-delay: ${FARM_EXISTING_INVITATION_CLEANUP_DELAY:PT1H}
   farm-creation:
     enabled: ${FARM_CREATION_ENABLED:false}
-    max-owned-farms: ${FARM_CREATION_MAX_OWNED_FARMS:5}
   approvals:
     human:
       enabled: ${HUMAN_APPROVAL_ENABLED:false}
@@ -272,7 +271,6 @@ app:
       quote-ttl: ${SUBSCRIPTION_UPGRADE_QUOTE_TTL:PT15M}
     entitlements:
       mode: ${SUBSCRIPTION_ENTITLEMENTS_MODE:off}
-      legacy-review: ${SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW:none}
     email-reminders:
       scan-delay: ${EMAIL_SUBSCRIPTION_REMINDER_SCAN_DELAY:PT30M}
     renewal:

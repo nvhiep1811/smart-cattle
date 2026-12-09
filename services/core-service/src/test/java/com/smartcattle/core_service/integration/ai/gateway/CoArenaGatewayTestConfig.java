@@ -1,8 +1,6 @@
 package com.smartcattle.core_service.integration.ai.gateway;
 
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
-import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewRepository;
-import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewService;
 import com.smartcattle.core_service.integration.ai.gateway.AiGatewayDtos.Provider;
 import com.smartcattle.core_service.integration.ai.gateway.AiGatewayDtos.Route;
 import com.smartcattle.core_service.testsupport.database.DedicatedTestDatabase;
@@ -46,7 +44,6 @@ public class CoArenaGatewayTestConfig {
                                   "limits":{"activeCattle":250,"workerSeats":100,"aiAgentMonthly":5000,"aiVisionMonthly":50}}'::jsonb,
                                 entitlement_policy_revision=1 WHERE id=?
                             """, plan));
-            new LegacyEntitlementReviewService(new LegacyEntitlementReviewRepository(jdbc), new EntitlementPolicyCodec()).review();
         };
     }
 

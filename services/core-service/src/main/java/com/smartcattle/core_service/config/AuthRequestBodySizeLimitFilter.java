@@ -117,11 +117,7 @@ public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
     }
 
     private int maxBodyBytesFor(String path) {
-        if (path.matches("/farms/[^/]+/subscription/orders/[^/]+/payment-resolution")
-                || path.matches("/admin/payments/resolutions/[^/]+/[^/]+/(confirm|refund-record)")) {
-            return Math.min(authBodyMaxBytes, 16384);
-        }
-        if (path.matches("/farms/[^/]+/(worker-invitations|subscription/upgrade-quotes(/[^/]+/(accept|checkout))?)")) return authBodyMaxBytes;
+        if (path.matches("/farms/[^/]+/worker-invitations")) return authBodyMaxBytes;
         if (path.equals("/farm-chat/conversations") || path.equals("/support-conversations")
                 || path.equals("/support-tickets")
                 || path.matches("/farm-chat/conversations/[^/]+/messages")

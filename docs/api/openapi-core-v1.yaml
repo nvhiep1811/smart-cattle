@@ -94,8 +94,95 @@ paths:
     $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1auth~1registrations~1verify'
   /auth/registrations/resend:
     $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1auth~1registrations~1resend'
-  /account/onboarding:
-    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1account~1onboarding'
+  /account/overview:
+    get:
+      tags: [Subscription]
+      operationId: getOwnerAccountOverview
+      summary: Get the owner account, plan and usage across its farms
+      description: Requires FARM_OWNER access to the selected farm. Returns the authenticated owner's account and only farms owned by that account.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+      responses:
+        '200':
+          description: Owner account overview
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/OwnerAccountOverview'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /account/capabilities:
+    get:
+      tags: [Subscription]
+      operationId: getOwnerAccountCapabilities
+      summary: Read reporting rights from the current owner plan snapshot
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+      responses:
+        '200':
+          description: Account reporting capabilities. Both are false when the account is over its Free limits.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: object
+                        required: [fcrReport, lotProfit]
+                        properties:
+                          fcrReport: {type: boolean}
+                          lotProfit: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ExternalUnavailable'}
+  /account/scheduled-change:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Subscription]
+      operationId: getOwnerScheduledChange
+      summary: Read the pending change for the current paid owner term
+      responses:
+        '200': {$ref: '#/components/responses/OwnerScheduledChangeResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [Subscription]
+      operationId: scheduleOwnerPlanChange
+      summary: Save the plan and herd size for a later manual paid renewal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OwnerSubscriptionQuoteRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/OwnerScheduledChangeResult'}
+        '400': {$ref: '#/components/responses/PlanFieldValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: An owner order is open or the current term cannot take a scheduled change.}
+    delete:
+      tags: [Subscription]
+      operationId: cancelOwnerScheduledChange
+      summary: Cancel the pending change for the current owner term
+      responses:
+        '200':
+          description: Scheduled change cancelled or already absent.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Resolve the owner's open order before cancelling its pending choice.}
   /farms/{farmId}/setup:
     $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1farms~1{farmId}~1setup'
   /farms/{farmId}/worker-invitations:
@@ -216,26 +303,79 @@ paths:
     $ref: './openapi-sync-devices-v1.yaml#/paths/~1sync~1devices~1{id}~1revoke'
   /sync/session-events:
     $ref: './openapi-sync-session-events-v1.yaml#/paths/~1sync~1session-events'
+  /subscription/quote:
+    post:
+      tags: [Subscription]
+      operationId: quoteOwnerSubscription
+      summary: Quote an annual plan for the owner account
+      description: |
+        Requires FARM_OWNER access to the selected farm. Uses the authenticated owner's
+        plan and current usage across all of their farms. Quoting does not change any data.
+        For RENEW, the target plan and cows match the effective paid owner term or its pending scheduled change.
+        payableVnd is the current annual formula price, appliesAt is the term's effective end,
+        and endsAt is 12 months after appliesAt. The order endpoint enforces the renewal window.
+        For a scheduled positive-price change, requesting the current or scheduled selection
+        returns the scheduled target as RENEW. Upgrades use the configured minimum charge.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OwnerSubscriptionQuoteRequest'}
+      responses:
+        '200':
+          description: Plan quote and amount payable
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/OwnerSubscriptionQuote'}
+        '400': {$ref: '#/components/responses/PlanFieldValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Cancel the scheduled downgrade before upgrading.}
+  /account/quote:
+    post:
+      tags: [Subscription]
+      operationId: quoteOwnerAccountPlan
+      summary: Quote an annual plan for the owner account
+      description: Uses the same request, authorization and quote calculation as POST /subscription/quote.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OwnerSubscriptionQuoteRequest'}
+      responses:
+        '200':
+          description: Plan quote and amount payable
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/OwnerSubscriptionQuote'}
+        '400': {$ref: '#/components/responses/PlanFieldValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Cancel the scheduled downgrade before upgrading.}
   /farms/{farmId}/subscription/orders:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders'
-  /farms/{farmId}/subscription/upgrade-quotes:
-    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes'
-  /farms/{farmId}/subscription/upgrade-quotes/{quoteId}:
-    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes~1{quoteId}'
-  /farms/{farmId}/subscription/upgrade-quotes/{quoteId}/accept:
-    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes~1{quoteId}~1accept'
-  /farms/{farmId}/subscription/upgrade-quotes/{quoteId}/checkout:
-    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes~1{quoteId}~1checkout'
-  /farms/{farmId}/subscription/upgrade-quotes/{quoteId}/application:
-    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes~1{quoteId}~1application'
   /farms/{farmId}/subscription/orders/{orderId}:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}'
   /farms/{farmId}/subscription/orders/{orderId}/checkout:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1checkout'
   /farms/{farmId}/subscription/orders/{orderId}/reconcile:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1reconcile'
-  /farms/{farmId}/subscription/orders/{orderId}/payment-resolution:
-    $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1payment-resolution'
   /farms/{farmId}/subscription/orders/{orderId}/cancel:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1cancel'
   /webhooks/payos:
@@ -246,12 +386,6 @@ paths:
     $ref: './openapi-payment-recovery-v1.yaml#/paths/~1admin~1payments~1recovery~1events'
   /admin/payments/recovery/{kind}/{orderId}/retry:
     $ref: './openapi-payment-recovery-v1.yaml#/paths/~1admin~1payments~1recovery~1{kind}~1{orderId}~1retry'
-  /admin/payments/resolutions:
-    $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1admin~1payments~1resolutions'
-  /admin/payments/resolutions/{farmId}/{orderId}/confirm:
-    $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1admin~1payments~1resolutions~1{farmId}~1{orderId}~1confirm'
-  /admin/payments/resolutions/{farmId}/{orderId}/refund-record:
-    $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1admin~1payments~1resolutions~1{farmId}~1{orderId}~1refund-record'
   /admin/payments/event-resolutions:
     $ref: './openapi-payment-event-resolution-v1.yaml#/paths/~1admin~1payments~1event-resolutions'
   /admin/payments/event-resolutions/{farmId}/{orderId}/{eventId}:
@@ -264,8 +398,69 @@ paths:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}~1status'
   /admin/service-plans/{id}/name:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}~1name'
-  /admin/service-plans/{id}/policy:
-    $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1service-plans~1{id}~1policy'
+  /admin/service-plans/{id}/formula:
+    put:
+      tags: [Platform Administration]
+      operationId: updateServicePlanFormula
+      summary: Replace a service plan's pricing and entitlement formula
+      description: Requires SUPER_ADMIN. Saves the formula and increments its revision. Existing subscription snapshots retain their purchased values.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdatePlanFormulaRequest'}
+      responses:
+        '200':
+          description: Updated plan with its current formula revision
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/AdminPlanWithFormula'}
+        '400': {$ref: '#/components/responses/PlanFieldValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The expected formula revision is stale.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /admin/service-plans/formula/preview:
+    post:
+      tags: [Platform Administration]
+      operationId: previewServicePlanFormula
+      summary: Preview the price and limits of a formula at a given herd size
+      description: Requires SUPER_ADMIN. Evaluates the supplied formula without saving it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PreviewPlanFormulaRequest'}
+      responses:
+        '200':
+          description: Calculated annual price and plan limits
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/PlanQuote'}
+        '400': {$ref: '#/components/responses/PlanFieldValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /admin/subscription/observation:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1subscription~1observation'
   /admin/operations/health:
@@ -290,14 +485,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProvinceListEnvelope'
-  /farms/{farmId}/subscription/active:
-    $ref: './openapi-subscription-read-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1active'
   /farms/{farmId}/subscription/payments:
     $ref: './openapi-payment-history-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1payments'
-  /farms/{farmId}/subscription/lifecycle:
-    $ref: './openapi-subscription-lifecycle-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1lifecycle'
-  /farms/{farmId}/subscription/cancellation:
-    $ref: './openapi-subscription-lifecycle-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1cancellation'
   /farms/{farmId}/workers:
     $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers'
   /farms/{farmId}/workers/{membershipId}:
@@ -1069,26 +1258,13 @@ paths:
     post:
       tags: [Farms]
       operationId: createFarmForAccount
-      summary: Create an isolated first or additional farm for an eligible account
+      summary: Create a farm in the authenticated owner's plan
       description: |
-        Opt-in FARM_CREATION_ENABLED; disabled by default. After reviewed cutover, also requires
-        ACCOUNT_ONBOARDING_ENABLED and verified REGISTRATION proof or frozen legacy Owner inventory.
-        No source farm is required. Optional X-Farm-Id must still be an owned selectable farm.
-        Worker-origin accounts (including EMAIL-activated ones) and SUPER_ADMIN cannot create owned farms.
-        Before cutover, the legacy adapter still requires an ACTIVE owned source farm and AUTO activation.
-        Default ownership cap is 5, configurable; suspended/closed farms and disabled Owner
-        memberships still count. Existing data above the cap remains accessible under normal rights.
-        Creates farm, Owner membership and immutable receipt atomically. AUTO chooses eligible Free,
-        otherwise PENDING_ACTIVATION/PENDING_PAYMENT. Explicit FREE with no allocation returns 409;
-        PAID preserves any unused Free allocation. Only a proved Free farm gets DEFAULT enrollment.
-        Pending paid farms have Owner setup/billing access only until verified settlement activates them.
-        No source data, staff, paid subscription, AI credentials, usage, MCP grants or devices are copied.
-        Canonical UUID Idempotency-Key is scoped to the account across source farms. Successful replay
-        returns the original IDs/state snapshot with 201 after checking current result/optional source rights, even at the cap.
-        Same key with a different normalized body is CONFLICT; after 90 days the key remains consumed
-        and returns IDEMPOTENCY_REPLAY_EXPIRED. Failed transactions do not consume the key.
-        Default body limit 16 KiB; unknown properties, non-string field values and controls are rejected.
-        Default actor/IP limit 5 requests per minute, including replay. No implicit AI/MCP creation tool.
+        An authorized owner may add a farm up to the farm limit in the current account plan.
+        The new farm starts ACTIVE as soon as the transaction commits. A Free owner in OVER_LIMIT may not add farms.
+        The optional X-Farm-Id selector must still be a farm the owner may select.
+        A successful replay preserves the same farm after checking current access; failed attempts do not consume the key.
+        The request contains the farm name, optional address and location. Activation is decided by the server.
       parameters:
         - name: X-Farm-Id
           in: header
@@ -1115,7 +1291,14 @@ paths:
         '400': {description: INVALID_INPUT; malformed or missing header, invalid body/location}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {description: FORBIDDEN, OWNER_ACCOUNT_REQUIRED or FARM_REAUTHENTICATION_REQUIRED; current account/farm authority failed}
-        '409': {description: 'FREE_ALLOCATION_UNAVAILABLE, FARM_OWNERSHIP_LIMIT_EXCEEDED, CONFLICT or IDEMPOTENCY_REPLAY_EXPIRED; do not blindly retry with a new key'}
+        '409':
+          description: The account plan's farm limit is reached or the idempotency key conflicts.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/FarmLimitReached'
+                  - $ref: '#/components/schemas/ErrorResponse'
         '413': {description: REQUEST_TOO_LARGE; creation body exceeds configured small JSON limit}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {description: SERVICE_UNAVAILABLE; feature disabled, Redis unavailable or DEFAULT enrollment unsafe/unavailable}
@@ -1425,6 +1608,7 @@ paths:
       tags: [ProductionBatches]
       operationId: listProductionBatches
       summary: List production batches in the selected farm
+      description: A new batch opens when the owner admits cattle through an intake.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
         - $ref: '#/components/parameters/Page'
@@ -1438,31 +1622,6 @@ paths:
                 $ref: '#/components/schemas/ProductionBatchPageEnvelope'
         '403':
           $ref: '#/components/responses/Forbidden'
-    post:
-      tags: [ProductionBatches]
-      operationId: createProductionBatch
-      summary: Create a production batch (owner only)
-      parameters:
-        - $ref: '#/components/parameters/FarmContext'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateProductionBatchRequest'
-      responses:
-        '201':
-          description: Production batch created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ProductionBatchEnvelope'
-        '400':
-          $ref: '#/components/responses/InvalidInput'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
   /production-batches/{productionBatchId}:
     parameters:
       - $ref: '#/components/parameters/FarmContext'
@@ -1504,6 +1663,28 @@ paths:
           $ref: '#/components/responses/InvalidInput'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [ProductionBatches]
+      operationId: deleteProductionBatch
+      summary: Delete a lot created by mistake (owner only)
+      description: >-
+        Only a lot nothing has ever referenced: no cattle (any status), batch memberships, feeding schedules or logs,
+        feed revisions or completeness confirmations, expenses, sale plans, vaccine deferrals, lot documents, FCR closes,
+        or non-cancelled work tasks. Otherwise 409; set status COMPLETED to close it instead. Deleting releases its
+        barns via lot_barns cascade, returns the lot as it was, and appends a PRODUCTION_BATCH DELETE sync tombstone.
+      responses:
+        '200':
+          description: Lot deleted; the body is the lot as it was
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionBatchEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
   /production-batches/{productionBatchId}/barns/{barnId}:
@@ -1593,6 +1774,32 @@ paths:
                   - $ref: '#/components/schemas/ApiResponse'
                   - type: object
                     properties: {data: {type: array, items: {$ref: '#/components/schemas/HistoryEvent'}}}
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /production-batches/{productionBatchId}/herd:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - name: productionBatchId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [ProductionBatches]
+      operationId: getLotHerd
+      summary: A lot's cattle and their operational history (owner only)
+      description: Includes current and former members with weights, dates and health counts. Available on all plans.
+      responses:
+        '200':
+          description: The lot's cattle
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/LotHerd'}}
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
   /production-batches/{productionBatchId}/economics:
@@ -1793,6 +2000,40 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+  /cattle/movements:
+    post:
+      tags: [Cattle]
+      operationId: createCattleGroupMovement
+      summary: Move cattle as a group
+      description: >-
+        Owners only. All cattle must be active and belong to the same lot. The destination must accept the entire group.
+        A vacant regular barn without a pending intake joins the lot. A barn held by another lot or occupied without a
+        lot returns 409 with code `BARN_HELD_BY_OTHER_LOT`. The move time must be on or after each cow's intake date and
+        last movement. The entire group moves in one transaction. Response items keep the request order.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCattleGroupMovementRequest'
+      responses:
+        '201':
+          description: Group movements recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CattleGroupMovementEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /cattle/{cattleId}/movements:
     post:
       tags: [Cattle]
@@ -1801,6 +2042,8 @@ paths:
       description: >-
         Owners only. In a tie-stall or pen barn the animal takes `slotNo`, or the lowest free slot when omitted; a slot
         outside 1..capacity or into group housing is 400, a taken slot 409. Moving into group housing clears the slot.
+        The cow keeps its lot. A vacant active barn without pending intake joins that lot. A barn held by another lot
+        or occupied without a lot returns 409 with code `BARN_HELD_BY_OTHER_LOT`. Isolation barns do not join the lot.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
         - $ref: '#/components/parameters/CattleId'
@@ -2236,6 +2479,33 @@ components:
         maximum: 50
         default: 20
   responses:
+    OwnerScheduledChangeResult:
+      description: Pending plan change, when present.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ApiResponse'
+              - type: object
+                properties:
+                  data:
+                    anyOf:
+                      - $ref: '#/components/schemas/OwnerScheduledChange'
+                      - type: 'null'
+    PlanFieldValidationError:
+      description: |
+        Invalid input. Field-specific errors prefix the English message with the field name.
+        Bean Validation reports field names and messages in data.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - type: object
+                properties:
+                  data:
+                    type: [object, 'null']
+                    additionalProperties: {type: string}
     AiRequestConflict:
       description: >-
         AI_REQUEST_IN_PROGRESS has only the caller's operationId/deadline in data
@@ -2310,6 +2580,180 @@ components:
           schema:
             $ref: '#/components/schemas/ApiResponse'
   schemas:
+    FarmLimitReached:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {const: false}
+        code: {const: FARM_LIMIT_REACHED}
+        message: {type: string}
+        data:
+          type: object
+          required: [limit, planName]
+          properties:
+            limit: {type: integer, format: int64, minimum: 1}
+            planName: {type: string}
+    PlanFormula:
+      type: object
+      required: [baseFeeVnd, perCowVnd, freeCows, staffBase, staffPerStep, farms, scanOn, scanBase, scanPerCow, botOn, botBase, botPerCow, fcrReport, lotProfit, stepCows]
+      properties:
+        baseFeeVnd: {type: integer, format: int64, minimum: 0}
+        perCowVnd: {type: integer, format: int64, minimum: 0}
+        freeCows: {type: integer, minimum: 0}
+        staffBase: {type: integer, minimum: 0}
+        staffPerStep: {type: integer, minimum: 0, description: Additional seats for each 50 cows.}
+        farms: {type: integer, minimum: 1}
+        scanOn: {type: boolean}
+        scanBase: {type: number, format: double, minimum: 0}
+        scanPerCow: {type: number, format: double, minimum: 0}
+        botOn: {type: boolean}
+        botBase: {type: number, format: double, minimum: 0}
+        botPerCow: {type: number, format: double, minimum: 0}
+        fcrReport: {type: boolean}
+        lotProfit: {type: boolean}
+        stepCows: {type: integer, minimum: 1}
+    AdminPlanWithFormula:
+      allOf:
+        - $ref: './openapi-service-plan-admin-v1.yaml#/components/schemas/AdminPlan'
+        - type: object
+          required: [formula, formulaRevision]
+          properties:
+            formula:
+              anyOf:
+                - $ref: '#/components/schemas/PlanFormula'
+                - type: 'null'
+            formulaRevision: {type: integer, format: int64, minimum: 0}
+    UpdatePlanFormulaRequest:
+      type: object
+      required: [expectedRevision, formula]
+      properties:
+        expectedRevision: {type: integer, format: int64, minimum: 0}
+        formula: {$ref: '#/components/schemas/PlanFormula'}
+    PreviewPlanFormulaRequest:
+      type: object
+      required: [formula, cows]
+      properties:
+        formula: {$ref: '#/components/schemas/PlanFormula'}
+        cows: {type: integer, minimum: 1}
+    PlanQuote:
+      type: object
+      required: [cows, priceVnd, staffSeats, farms, aiVisionMonthly, aiAgentMonthly, fcrReport, lotProfit]
+      properties:
+        cows: {type: integer, minimum: 1}
+        priceVnd: {type: integer, format: int64, minimum: 0, description: Annual price in VND.}
+        staffSeats: {type: integer, minimum: 0}
+        farms: {type: integer, minimum: 1}
+        aiVisionMonthly: {type: [integer, 'null'], format: int64, minimum: 0, description: Monthly scan allowance. Null when scans are disabled.}
+        aiAgentMonthly: {type: [integer, 'null'], format: int64, minimum: 0, description: Monthly assistant allowance. Null when the assistant is disabled.}
+        fcrReport: {type: boolean}
+        lotProfit: {type: boolean}
+    OwnerSubscriptionQuoteRequest:
+      type: object
+      required: [planId, cows]
+      properties:
+        planId: {type: string, format: uuid, description: The requested plan must cover current staff and farm usage.}
+        cows: {type: integer, minimum: 1, maximum: 1000, description: Must cover the current herd size rounded up to the plan's purchase step.}
+    OwnerSubscriptionQuote:
+      type: object
+      required: [plan, quote, operation, payableVnd, appliesAt, endsAt, daysLeft]
+      properties:
+        plan:
+          type: object
+          required: [id, name]
+          properties:
+            id: {type: string, format: uuid}
+            name: {type: string}
+        quote: {$ref: '#/components/schemas/PlanQuote'}
+        operation:
+          type: string
+          enum: [NEW, UPGRADE, DOWNGRADE, RENEW]
+          description: NEW includes a move from the free plan.
+        payableVnd:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Amount payable in VND. An upgrade prorates the annual difference and applies the configured minimum. Scheduling a downgrade costs zero.
+        appliesAt: {type: [string, 'null'], format: date-time, description: Renewal instant for a paid scheduled change or renewal. Null for immediate application or an informational free selection.}
+        endsAt: {type: string, format: date-time, description: Plan end instant. An upgrade keeps the current end instant.}
+        daysLeft: {type: integer}
+        renewalOpensAt: {type: string, format: date-time, description: Opening instant for a RENEW quote with a configured window.}
+        nextTerm: {$ref: '#/components/schemas/OwnerNextPaidTerm'}
+        returnsToFreeOnExpiry: {type: boolean, const: true, description: The zero-price selection is informational and cannot be scheduled.}
+    OwnerAccountOverview:
+      type: object
+      required: [profile, isFree, plan, meters, farms]
+      properties:
+        profile:
+          type: object
+          required: [displayName, email, phone, role]
+          properties:
+            displayName: {type: string}
+            email: {type: string, format: email}
+            phone: {type: [string, 'null']}
+            role: {type: string, const: FARM_OWNER}
+        isFree: {type: boolean}
+        plan: {$ref: '#/components/schemas/OwnerAccountPlan'}
+        meters:
+          type: array
+          items: {$ref: '#/components/schemas/OwnerAccountMeter'}
+          description: Account totals with separate scan and bot allowances.
+        farms:
+          type: array
+          items: {$ref: '#/components/schemas/OwnerAccountFarmUsage'}
+        scheduledChange: {$ref: '#/components/schemas/OwnerScheduledChange'}
+        nextTerm: {$ref: '#/components/schemas/OwnerNextPaidTerm'}
+    OwnerScheduledChange:
+      type: object
+      required: [id, planId, planName, cows, appliesAt]
+      properties:
+        id: {type: string, format: uuid}
+        planId: {type: string, format: uuid}
+        planName: {type: string}
+        cows: {type: integer, minimum: 1, maximum: 1000}
+        appliesAt: {type: string, format: date-time, description: Start instant if a later renewal is paid.}
+    OwnerNextPaidTerm:
+      type: object
+      required: [planId, planName, cows, priceVnd, startsAt, endsAt]
+      properties:
+        planId: {type: string, format: uuid}
+        planName: {type: string}
+        cows: {type: integer, minimum: 1}
+        priceVnd: {type: integer, format: int64, minimum: 1}
+        startsAt: {type: string, format: date-time}
+        endsAt: {type: string, format: date-time}
+    OwnerAccountPlan:
+      type: object
+      required: [id, name, cows, priceVnd, startedAt, endsAt, daysLeft, state]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        cows: {type: integer, minimum: 1}
+        priceVnd: {type: integer, format: int64, minimum: 0}
+        startedAt: {type: string, format: date-time}
+        endsAt: {type: [string, 'null'], format: date-time, description: Null on the free plan.}
+        daysLeft: {type: [integer, 'null'], description: Null on the free plan.}
+        state:
+          type: string
+          enum: [OK, NEAR_EXPIRY, GRACE, OVER_LIMIT]
+          description: NEAR_EXPIRY starts 30 days before expiry. GRACE lasts seven days after expiry.
+    OwnerAccountMeter:
+      type: object
+      required: [key, used, limit]
+      properties:
+        key: {type: string, enum: [cows, staff, scan, bot, farms]}
+        used: {type: integer, format: int64, minimum: 0}
+        limit: {type: [integer, 'null'], format: int64, minimum: 0, description: Null means unlimited.}
+        resets: {type: string, const: MONTHLY, description: Present on the scan and bot meters.}
+    OwnerAccountFarmUsage:
+      type: object
+      required: [id, name, cows, staff, scan, bot]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        cows: {type: integer, format: int64, minimum: 0}
+        staff: {type: integer, format: int64, minimum: 0}
+        scan: {type: integer, format: int64, minimum: 0}
+        bot: {type: integer, format: int64, minimum: 0}
     HistoryEvent:
       type: object
       required: [kind, at, title]
@@ -2325,6 +2769,32 @@ components:
           type: [string, 'null']
           format: uuid
           description: "READINGS: the accepted Cập nhật thông số work; its photos are GET /work-tasks/{id}/readings (scans) and GET /work-tasks/{id}/evidence-files (step 0). INTAKE: the intake's work (its cow's photos, GET /work-tasks/{id}/intake). The health, weight and first-lot lines they wrote are not listed apart; INTAKE is at the time the worker recorded the cow, by them."
+    HerdCow:
+      type: object
+      required: [cattleId, code, status, joinedOn, weighIns, healthCases]
+      properties:
+        cattleId: {type: string, format: uuid}
+        code: {type: string}
+        status: {type: string, enum: [ACTIVE, SOLD, EXITED]}
+        joinedOn: {type: string, format: date}
+        leftOn: {type: [string, 'null'], format: date, description: 'Sold, exited or moved out; null while in the lot'}
+        intakeDate: {type: [string, 'null'], format: date}
+        intakeWeightKg: {type: [number, 'null']}
+        lastWeightKg: {type: [number, 'null']}
+        lastWeighedOn: {type: [string, 'null'], format: date}
+        adgKgPerDay: {type: [number, 'null'], description: Its own gain in the lot; null with fewer than two weighings}
+        weighIns: {type: integer}
+        soldOn: {type: [string, 'null'], format: date}
+        saleWeightKg: {type: [number, 'null']}
+        exitedOn: {type: [string, 'null'], format: date}
+        exitType: {type: [string, 'null']}
+        healthCases: {type: integer}
+        bornOn: {type: [string, 'null'], format: date, description: 'Its birth date, else the one its intake age gives (entry date minus that age); for age at sale'}
+    LotHerd:
+      type: object
+      required: [cows]
+      properties:
+        cows: {type: array, items: {$ref: '#/components/schemas/HerdCow'}}
     CowEconomics:
       type: object
       required: [cattleId, code, status, joinedOn, directCost, sharedCost, weighIns, healthCases]
@@ -2644,7 +3114,7 @@ components:
         status:
           type: string
           enum: [ACTIVE, DISABLED]
-        farmStatus: {type: string, enum: [ACTIVE, PENDING_ACTIVATION, SUSPENDED, CLOSED]}
+        farmStatus: {type: string, enum: [ACTIVE, SUSPENDED, CLOSED]}
     Farm:
       type: object
       required: [id, name, status, countryCode, provinceCode]
@@ -2667,7 +3137,7 @@ components:
           format: date-time
         status:
           type: string
-          enum: [ACTIVE, PENDING_ACTIVATION, SUSPENDED, CLOSED]
+          enum: [ACTIVE, SUSPENDED, CLOSED]
     UpdateFarmRequest:
       type: object
       minProperties: 1
@@ -2762,10 +3232,13 @@ components:
       allOf:
         - $ref: '#/components/schemas/UpdateBarnRequest'
         - type: object
+          required: [lotId, intakePending]
           properties:
             id: {type: string, format: uuid}
             farmId: {type: string, format: uuid}
             occupancy: {type: integer, minimum: 0}
+            lotId: {type: [string, 'null'], format: uuid, description: Active lot holding the barn or null.}
+            intakePending: {type: boolean, description: An unfinished intake reserves this barn.}
             createdAt: {type: string, format: date-time}
             updatedAt: {type: string, format: date-time}
             layout: {$ref: '#/components/schemas/BarnLayout'}
@@ -2785,15 +3258,6 @@ components:
             lot (409); placing it takes every animal standing there. Animals put in the barn join the lot, moving to
             another barn moves them to that barn's lot, and an isolation barn keeps a sick animal in its lot. A lot with
             animals cannot change barn (409).
-    CreateProductionBatchRequest:
-      description: status defaults to ACTIVE when omitted.
-      allOf:
-        - $ref: '#/components/schemas/UpdateProductionBatchRequest'
-        - type: object
-          required: [name, startDate]
-          properties:
-            name: {type: string}
-            startDate: {type: string, format: date}
     ProductionBatch:
       allOf:
         - $ref: '#/components/schemas/UpdateProductionBatchRequest'
@@ -2962,6 +3426,21 @@ components:
         initialHealthStatus: {type: string}
         createdBy: {type: string, format: uuid}
         createdAt: {type: string, format: date-time}
+    CreateCattleGroupMovementRequest:
+      type: object
+      required: [cattleIds, toBarnId, movedAt]
+      properties:
+        cattleIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {type: string, format: uuid}
+        toBarnId: {type: string, format: uuid}
+        movedAt: {type: string, description: Local business date and time without offset.}
+        reason:
+          type: [string, 'null']
+          maxLength: 1000
+          description: Defaults to Chuyển chuồng when omitted or blank.
     CreateMovementRequest:
       type: object
       required: [toBarnId, movedAt, reason]
@@ -3257,6 +3736,16 @@ components:
                           - $ref: '#/components/schemas/GrowthRecord'
                 page:
                   $ref: '#/components/schemas/PageMetadata'
+    CattleGroupMovementEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/MovementRecord'
     MovementEnvelope:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'
@@ -3385,7 +3874,7 @@ components:
               dailyGainKg: {type: [number, 'null']}
     BarnSummary:
       type: object
-      required: [id, name, status, capacity, occupancy, description, attention, caseCount, severeCaseCount, averageWeightKg, lastWeighedAt, careDueToday, layout, occupiedSlots]
+      required: [id, name, status, capacity, occupancy, description, attention, caseCount, severeCaseCount, averageWeightKg, lastWeighedAt, careDueToday, layout, occupiedSlots, lotId, intakePending]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
@@ -3393,6 +3882,8 @@ components:
         capacity: {type: integer}
         occupancy: {type: integer, format: int64}
         description: {type: [string, 'null']}
+        lotId: {type: [string, 'null'], format: uuid, description: Active lot holding the barn or null.}
+        intakePending: {type: boolean, description: An unfinished intake reserves this barn.}
         attention:
           type: array
           description: Active cattle in the barn with a MODERATE/SEVERE record or pending illness readings in the window, worst first, then by code.

@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.sales.service;
 
 import com.smartcattle.core_service.domain.catalog.api.LotCompletion;
+import com.smartcattle.core_service.domain.catalog.api.LotBarnMovements;
 import com.smartcattle.core_service.domain.sales.policy.SaleChronologyPolicy;
 import com.smartcattle.core_service.domain.sales.policy.SaleWithdrawalPolicy;
 import com.smartcattle.core_service.domain.sales.repository.SalePlanRepository;
@@ -37,6 +38,7 @@ public class SaleTransactionService {
     private final SalePlanRepository plans;
     private final Validator validator;
     private final LotCompletion lots;
+    private final LotBarnMovements lotBarns;
     private final com.smartcattle.core_service.domain.operations.careplan.LotWorkAfterExit lotWork;
     private final com.smartcattle.core_service.domain.sales.repository.SaleWeighRepository weighs;
     private final com.smartcattle.core_service.domain.operations.acceptance.SaleRun run;
@@ -84,7 +86,9 @@ public class SaleTransactionService {
             for(var row:p.items()) {
                 UUID lot=chronology.closeAt(farm,row.cattleId(),p.soldAt());repo.markSold(farm,row.cattleId(),actor);
                 if(lot!=null)left.add(lot);
-                changes.cattle(actor,cattleRepository.get(farm,row.cattleId()));
+                var sold = cattleRepository.get(farm, row.cattleId());
+                lotBarns.releaseAfterDeparture(farm, sold.productionBatchId(), sold.barnId(), actor);
+                changes.cattle(actor, sold);
                 affected.addAll(plans.markCattleSold(farm,row.cattleId()));
             }
             // A lot whose last cow this sale took ends with it.
@@ -130,7 +134,9 @@ public class SaleTransactionService {
         for(var row:rows) {
             UUID lot=chronology.closeAt(farm,row.cattleId(),row.soldAt());repo.markSold(farm,row.cattleId(),actor);
             if(lot!=null)left.add(lot);
-            changes.cattle(actor,cattleRepository.get(farm,row.cattleId()));
+            var sold = cattleRepository.get(farm, row.cattleId());
+            lotBarns.releaseAfterDeparture(farm, sold.productionBatchId(), sold.barnId(), actor);
+            changes.cattle(actor, sold);
             affected.addAll(plans.markCattleSold(farm,row.cattleId()));
         }
         for(UUID lot:left)lotWork.cowsLeft(farm,lot,lots.completeIfEmpty(farm,lot,actor));

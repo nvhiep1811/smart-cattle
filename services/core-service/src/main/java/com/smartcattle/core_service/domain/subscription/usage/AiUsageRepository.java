@@ -65,6 +65,22 @@ public class AiUsageRepository {
                 farm, meter.name(), ts(period.start()), ts(period.end())).stream().findFirst().orElse(new Bucket(0, 0));
     }
 
+    void lockOwnerBucket(UUID owner, AiMeter meter, AiPeriod period) {
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> null,
+                "owner-ai-quota:" + owner + ":" + meter + ":" + period.start());
+    }
+
+    Bucket readOwnerBucket(UUID owner, AiMeter meter, AiPeriod period) {
+        return jdbc.queryForObject("""
+                SELECT COALESCE(SUM(b.used), 0) AS used, COALESCE(SUM(b.reserved), 0) AS reserved
+                FROM farm_ai_usage_buckets b
+                JOIN farm_memberships m ON m.farm_id=b.farm_id
+                WHERE m.user_id=? AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'
+                    AND b.meter=? AND b.period_start=? AND b.period_end=?
+                """, (rs, row) -> new Bucket(rs.getLong("used"), rs.getLong("reserved")),
+                owner, meter.name(), ts(period.start()), ts(period.end()));
+    }
+
     Optional<Operation> findOwned(UUID farm, UUID actor, UUID id) {
         return jdbc.query("SELECT * FROM farm_ai_operations WHERE id=? AND farm_id=? AND actor_id=?",
                 this::operation, id, farm, actor).stream().findFirst();

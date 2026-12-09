@@ -40,7 +40,8 @@ public class EntitlementReadService {
         CapacityUsage capacity;
         try {
             effective = resolver.resolve(farmId, at);
-            capacity = usage.count(farmId, at);
+            var ownerUsage = usage.countForOwner(resolver.ownerOf(farmId), at, null);
+            capacity = new CapacityUsage(ownerUsage.activeCattle(), ownerUsage.workerSeats());
         } catch (AppException failure) {
             if (failure.getErrorCode() != ErrorCode.SERVICE_UNAVAILABLE) throw failure;
             throw new AppException(ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE);

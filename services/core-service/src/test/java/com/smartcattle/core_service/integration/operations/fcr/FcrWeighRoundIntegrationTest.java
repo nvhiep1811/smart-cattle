@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.operations.fcr;
 
+import com.smartcattle.core_service.testsupport.catalog.LotFixtures;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.farm.FarmWorkerProfileTestFixture;
 import com.smartcattle.core_service.testsupport.farm.FarmWorkerProfileTestFixture.Actor;
@@ -53,9 +54,8 @@ class FcrWeighRoundIntegrationTest extends FarmWorkerProfileTestFixture {
         return json.readTree(mvc.perform(as(get(route).param("from", FROM).param("to", TO), a))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data");
     }
-    private UUID lot(Actor a) throws Exception {
-        return UUID.fromString(write(a, "/production-batches", Map.of("name", "Round fixture", "startDate", "2026-01-01"), 201)
-                .path("id").asString());
+    private UUID lot(Actor a) {
+        return LotFixtures.existingLot(jdbc, a.farm(), "Round fixture", "2026-01-01");
     }
     private String cow(Actor a, UUID lot, String entry, int kg) throws Exception {
         var body = new HashMap<String, Object>(Map.of("code", "R" + UUID.randomUUID().toString().substring(0, 8),

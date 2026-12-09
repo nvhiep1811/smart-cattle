@@ -1,21 +1,27 @@
 package com.smartcattle.core_service.domain.subscription.controller;
 
 import com.smartcattle.core_service.common.ApiResponse;
+import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.dto.AdminServicePlanDto;
+import com.smartcattle.core_service.domain.subscription.dto.AdminServicePlanWithFormulaDto;
+import com.smartcattle.core_service.domain.subscription.dto.PlanFormulaRequests;
 import com.smartcattle.core_service.domain.subscription.dto.ChangeServicePlanStatusRequest;
 import com.smartcattle.core_service.domain.subscription.dto.RenameServicePlanRequest;
 import com.smartcattle.core_service.domain.subscription.dto.CreateServicePlanRequest;
-import com.smartcattle.core_service.domain.subscription.dto.UpdateServicePlanPriceRequest;
+import com.smartcattle.core_service.domain.subscription.dto.InvalidPlanFields;
 import com.smartcattle.core_service.domain.subscription.dto.UpdateServicePlanRequest;
 import com.smartcattle.core_service.domain.subscription.service.ServicePlanAdminService;
+import com.smartcattle.core_service.domain.subscription.pricing.PlanQuote;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,9 +37,27 @@ import org.springframework.web.bind.annotation.RestController;
 public class ServicePlanAdminController {
     private final ServicePlanAdminService service;
 
+    @ExceptionHandler(InvalidPlanFields.class)
+    public ResponseEntity<ApiResponse<Map<String, String>>> invalidPlan(InvalidPlanFields ex) {
+        return ResponseEntity.badRequest().body(ApiResponse.<Map<String, String>>builder()
+                .success(false).code(ErrorCode.INVALID_INPUT.getCode())
+                .message(ErrorCode.INVALID_INPUT.getDefaultMessage()).data(ex.fields()).build());
+    }
+
     @GetMapping
-    public ApiResponse<List<AdminServicePlanDto>> list() {
+    public ApiResponse<List<AdminServicePlanWithFormulaDto>> list() {
         return ApiResponse.success("Service plans retrieved", service.list());
+    }
+
+    @PutMapping("/{id}/formula")
+    public ApiResponse<AdminServicePlanWithFormulaDto> updateFormula(
+            @PathVariable UUID id, @Valid @RequestBody PlanFormulaRequests.Update request) {
+        return ApiResponse.success("Service plan formula updated", service.updateFormula(id, request));
+    }
+
+    @PostMapping("/formula/preview")
+    public ApiResponse<PlanQuote> previewFormula(@Valid @RequestBody PlanFormulaRequests.Preview request) {
+        return ApiResponse.success("Service plan formula calculated", service.previewFormula(request));
     }
 
     @PostMapping
@@ -58,11 +82,5 @@ public class ServicePlanAdminController {
     public ApiResponse<AdminServicePlanDto> rename(@PathVariable UUID id,
                                                    @Valid @RequestBody RenameServicePlanRequest request) {
         return ApiResponse.success("Service plan renamed", service.rename(id, request));
-    }
-
-    @PatchMapping("/{id}/price")
-    public ApiResponse<AdminServicePlanDto> updatePrice(@PathVariable UUID id,
-                                                        @Valid @RequestBody UpdateServicePlanPriceRequest request) {
-        return ApiResponse.success("Service plan price updated", service.updatePrice(id, request));
     }
 }

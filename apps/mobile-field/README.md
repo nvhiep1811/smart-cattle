@@ -32,7 +32,6 @@ App cho nhân viên trại (Expo SDK 57, expo-router, NativeWind). Giao diện b
 | `/ready`                      | Đăng ký máy, tải snapshot dữ liệu trại, hiện số chuồng/bò/việc |
 | `/login`                      | Đăng nhập bằng số điện thoại + mật khẩu                        |
 | `/home`                       | Việc hôm nay (đang dựng)                                       |
-| `/dev`                        | Console thử API (chỉ bản dev)                                  |
 
 Mời qua email: nhân viên đặt mật khẩu trên trang web (link trong email), rồi mở app đăng nhập.
 
@@ -40,7 +39,7 @@ Mời qua email: nhân viên đặt mật khẩu trên trang web (link trong ema
 
 ```
 src/app/        route (chỉ gọi màn hình)
-src/features/   màn hình theo nghiệp vụ: auth, onboarding, tasks, dev
+src/features/   màn hình theo nghiệp vụ: auth, onboarding, tasks, ...
 src/sync/       đồng bộ offline (đăng ký máy, snapshot)
 src/api/        gọi API, tự làm mới token
 src/ui/ src/theme/  nút, chữ, màu theo canvas

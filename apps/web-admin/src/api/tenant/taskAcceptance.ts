@@ -255,6 +255,7 @@ export const excuseLate = (farmId: string, taskId: string, body: LateExcuseReque
   apiRequest<TaskSpec>(`/work-tasks/${taskId}/late-excuse`, { method: 'POST', farmId, body });
 
 export type LotDocument = components['schemas']['LotDocument'];
+export type LotDocumentCreateRequest = components['schemas']['LotDocumentCreateRequest'];
 
 /** An intake's purchase papers (the owner, or the people doing it). */
 export const getIntakeDocuments = (farmId: string, taskId: string) =>
@@ -263,6 +264,20 @@ export const getIntakeDocuments = (farmId: string, taskId: string) =>
 /** Owner: the lot's papers (tủ hồ sơ), from the intakes accepted into it. */
 export const getLotDocuments = (farmId: string, lotId: string) =>
   apiRequest<LotDocument[]>(`/production-batches/${lotId}/documents`, { farmId });
+
+/** Owner: attach purchase or sale papers (images or PDF) directly into a lot's cabinet. */
+export const createLotDocument = (
+  farmId: string,
+  lotId: string,
+  body: LotDocumentCreateRequest,
+  key: string,
+) =>
+  apiRequest<LotDocument>(`/production-batches/${lotId}/documents`, {
+    method: 'POST',
+    farmId,
+    body,
+    idempotencyKey: key,
+  });
 
 /** Owner: a paper renamed (who and when are kept). */
 export const renameLotDocument = (farmId: string, id: string, name: string, key: string) =>

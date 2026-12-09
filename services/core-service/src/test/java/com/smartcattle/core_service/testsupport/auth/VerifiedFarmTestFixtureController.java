@@ -15,7 +15,6 @@ import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmRepository;
 import com.smartcattle.core_service.domain.farm.service.FarmEmailVerificationService;
-import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionEnrollment;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -42,7 +41,6 @@ public class VerifiedFarmTestFixtureController {
     private final AuthRegistrationAccounts accounts;
     private final FarmRepository farms;
     private final FarmMembershipRepository memberships;
-    private final FarmSubscriptionEnrollment subscriptions;
     private final VerifiedAccountSessions sessions;
     private final AuthService authService;
     private final JwtService jwt;
@@ -94,7 +92,11 @@ public class VerifiedFarmTestFixtureController {
         membership.setUser(user);
         membership.setFarmRole(FarmRole.FARM_OWNER);
         memberships.saveAndFlush(membership);
-        subscriptions.enroll(farm.getId());
+        // Migration fixtures intentionally predate owner-level terms.
+        jdbc.update("""
+                INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,auto_renew)
+                SELECT ?,?,id,'ACTIVE',CURRENT_TIMESTAMP,FALSE FROM service_plans WHERE is_default
+                """, UUID.randomUUID(), farm.getId());
         // Tokens without the full profile read: an old schema lacks newer user columns such as locale (V150).
         AuthResponse session = AuthResponse.builder().token(jwt.generateToken(user))
                 .refreshToken(authService.createRefreshToken(user).getToken()).tokenType("Bearer").build();

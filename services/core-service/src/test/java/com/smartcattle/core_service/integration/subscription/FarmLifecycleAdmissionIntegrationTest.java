@@ -31,7 +31,6 @@ import com.smartcattle.core_service.domain.subscription.entitlement.Subscription
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
-import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDate;
@@ -118,10 +117,6 @@ abstract class FarmLifecycleAdmissionFixture {
         farm = UUID.randomUUID();
         jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Original fixture')", farm);
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER')", UUID.randomUUID(), farm, owner.getId());
-        jdbc.update("""
-                UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,
-                    manifest_sha256=?,captured_farm_count=0,activated_at=CURRENT_TIMESTAMP WHERE singleton AND phase='LEGACY'
-                """, "f".repeat(64));
         request = new ServletRequestAttributes(new MockHttpServletRequest());
         RequestContextHolder.setRequestAttributes(request);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(owner, null, List.of()));
@@ -131,15 +126,7 @@ abstract class FarmLifecycleAdmissionFixture {
         SecurityContextHolder.clearContext(); RequestContextHolder.resetRequestAttributes(); request.requestCompleted();
     }
 
-    @Test void noFreeOrPaidRightsRejectNewBusinessMutationEvenWithQuotaModeDisabledOrObserve() {
-        assertThatThrownBy(() -> execute(UUID.randomUUID().toString(), new AtomicInteger()))
-                .isInstanceOfSatisfying(AppException.class, failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.SUBSCRIPTION_REQUIRED));
-        assertThat(jdbc.queryForObject("SELECT name FROM farms WHERE id=?", String.class, farm)).isEqualTo("Original fixture");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts WHERE farm_id=?", Integer.class, farm)).isZero();
-    }
-
-    @Test void freeAllocationAdmitsNewBusinessCommandAndExactRetryDoesNotExecuteAgain() {
-        jdbc.update("INSERT INTO owner_free_allocations(owner_user_id,farm_id) VALUES (?,?)", owner.getId(), farm);
+    @Test void freeAccountAdmitsNewBusinessCommandAndExactRetryDoesNotExecuteAgain() {
         String key = UUID.randomUUID().toString();
         AtomicInteger calls = new AtomicInteger();
         UUID first = execute(key, calls);
@@ -148,33 +135,12 @@ abstract class FarmLifecycleAdmissionFixture {
         assertThat(jdbc.queryForObject("SELECT name FROM farms WHERE id=?", String.class, farm)).isEqualTo("Updated fixture");
     }
 
-    @Test void validPaidCoverageAdmitsBusinessWithoutConsumingOwnersFreeSlot() {
-        UUID plan = UUID.randomUUID(), subscription = UUID.randomUUID();
-        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Paid access fixture',10000,'VND',1,'ACTIVE')",
-                plan, "GATE_" + plan);
-        EntitlementTestFixtures.configure(jdbc, plan);
-        jdbc.update("""
-                INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at)
-                VALUES (?,?,?,'ACTIVE',CURRENT_TIMESTAMP-INTERVAL '1 minute',CURRENT_TIMESTAMP+INTERVAL '1 day')
-                """, subscription, farm, plan);
-        jdbc.update("""
-                INSERT INTO farm_entitlement_terms(id,farm_id,service_plan_id,subscription_id,effective_at,expires_at,
-                    policy_snapshot,policy_revision,policy_origin)
-                SELECT ?,?,p.id,?,CURRENT_TIMESTAMP-INTERVAL '1 minute',CURRENT_TIMESTAMP+INTERVAL '1 day',
-                    p.entitlement_policy,p.entitlement_policy_revision,'EXPLICIT' FROM service_plans p WHERE p.id=?
-                """, UUID.randomUUID(), farm, subscription, plan);
-        AtomicInteger calls = new AtomicInteger();
-        execute(UUID.randomUUID().toString(), calls);
-        assertThat(calls.get()).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM owner_free_allocations WHERE owner_user_id=?", Integer.class, owner.getId())).isZero();
-    }
-
-    @Test void readOnlyFarmStillPermitsAuthorizedHistoryReadsAndLocks() {
+    @Test void activeFarmPermitsAuthorizedHistoryReadsAndLocks() {
         assertThat(guard.authorize(farm, false)).isEqualTo(owner.getId());
         assertThat(guard.lock(farm, false)).isEqualTo(owner.getId());
     }
 
-    @Test void acceptedStoredResponseCanReplayWithoutNewWriteAfterRightsExpire() throws Exception {
+    @Test void storedResponseCanReplayWithoutRunningBusinessWrite() throws Exception {
         String key = UUID.randomUUID().toString(); UUID oldResult = UUID.randomUUID();
         String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest("{\"name\":\"Updated fixture\"}".getBytes(StandardCharsets.UTF_8)));
@@ -188,37 +154,39 @@ abstract class FarmLifecycleAdmissionFixture {
         assertThat(jdbc.queryForObject("SELECT name FROM farms WHERE id=?", String.class, farm)).isEqualTo("Original fixture");
     }
 
-    @Test void pendingFarmCannotRunBusinessEvenWithOwnerMembership() {
-        jdbc.update("UPDATE farms SET status='PENDING_ACTIVATION' WHERE id=?", farm);
+    @Test void suspendedFarmCannotRunBusinessEvenWithOwnerMembership() {
+        suspend();
         assertThatThrownBy(() -> execute(UUID.randomUUID().toString(), new AtomicInteger()))
                 .isInstanceOfSatisfying(AppException.class, failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
     }
 
-    @Test void restrictedFarmCannotCreateBarnOutsideCommonReceiptGuard() {
+    @Test void suspendedFarmCannotCreateBarnOutsideCommonReceiptGuard() {
         assertRestricted(() -> catalog.createBarn(farm, new CreateBarnRequest("New barn", 10, null, null)));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM barns WHERE farm_id=?", Integer.class, farm)).isZero();
     }
 
-    @Test void restrictedFarmCannotUpdateBarnButCanReadIt() {
+    @Test void suspensionPreventsUpdatingExistingBarn() {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO barns(id,farm_id,name,capacity,status) VALUES (?,?,'Original barn',10,'ACTIVE')", id, farm);
-        assertRestricted(() -> catalog.updateBarn(farm, id, new UpdateBarnRequest("Changed barn", null, null, null)));
         assertThat(catalog.barn(farm, id).name()).isEqualTo("Original barn");
+        assertRestricted(() -> catalog.updateBarn(farm, id, new UpdateBarnRequest("Changed barn", null, null, null)));
+        assertThat(jdbc.queryForObject("SELECT name FROM barns WHERE id=?", String.class, id)).isEqualTo("Original barn");
     }
 
-    @Test void restrictedFarmCannotCreateBatchOutsideCommonReceiptGuard() {
+    @Test void suspendedFarmCannotCreateBatchOutsideCommonReceiptGuard() {
         assertRestricted(() -> catalog.createBatch(farm, new CreateBatchRequest("New batch", LocalDate.of(2026, 1, 1), null, null, null)));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM production_batches WHERE farm_id=?", Integer.class, farm)).isZero();
     }
 
-    @Test void restrictedFarmCannotUpdateBatchButCanReadIt() {
+    @Test void suspensionPreventsUpdatingExistingBatch() {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO production_batches(id,farm_id,name,start_date,status) VALUES (?,?,'Original batch',DATE '2026-01-01','ACTIVE')", id, farm);
-        assertRestricted(() -> catalog.updateBatch(farm, id, new UpdateBatchRequest("Changed batch", null, null, null, null)));
         assertThat(catalog.batch(farm, id).name()).isEqualTo("Original batch");
+        assertRestricted(() -> catalog.updateBatch(farm, id, new UpdateBatchRequest("Changed batch", null, null, null, null)));
+        assertThat(jdbc.queryForObject("SELECT name FROM production_batches WHERE id=?", String.class, id)).isEqualTo("Original batch");
     }
 
-    @Test void readOnlyFarmCanCreateSupportConversationReplayAndSendFollowUp() {
+    @Test void freeAccountCanCreateSupportConversationReplayAndSendFollowUp() {
         String key = UUID.randomUUID().toString();
         Content request = new Content("Please help with billing");
         var first = support.create(farm, key, request);
@@ -227,20 +195,19 @@ abstract class FarmLifecycleAdmissionFixture {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM support_conversations WHERE farm_id=?", Integer.class, farm)).isEqualTo(1);
     }
 
-    @Test void readOnlyFarmCanCreateSupportTicketWithoutUnlockingBusiness() {
+    @Test void freeAccountCanCreateAndReadSupportTicket() {
         var ticket = tickets.create(farm, UUID.randomUUID().toString(), new SupportTicketDtos.CreateRequest(
                 "Billing question", "Please check my payment", SupportTicketDtos.Category.BILLING, SupportTicketDtos.Priority.NORMAL));
         assertThat(tickets.get(farm, ticket.id()).id()).isEqualTo(ticket.id());
-        assertRestricted(() -> catalog.createBarn(farm, new CreateBarnRequest("Still blocked", 10, null, null)));
     }
 
-    @Test void readOnlyFarmCannotInviteNewWorkerEvenWhenQuotaEnforcementIsOff() {
+    @Test void suspendedFarmCannotInviteNewWorkerEvenWhenQuotaEnforcementIsOff() {
         String username = "newworker_" + UUID.randomUUID().toString().replace("-", "");
         assertRestricted(() -> workers.create(farm, new CreateRequest(username, null, "New worker")));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE username=?", Integer.class, username)).isZero();
     }
 
-    @Test void readOnlyFarmCannotReserveInternalChatAttachment() {
+    @Test void suspendedFarmCannotReserveInternalChatAttachment() {
         UUID conversation = UUID.randomUUID();
         jdbc.update("INSERT INTO farm_chat_conversations(id,farm_id,created_by,conversation_type,title) VALUES (?,?,?,'GROUP','Fixture')",
                 conversation, farm, owner.getId());
@@ -251,7 +218,7 @@ abstract class FarmLifecycleAdmissionFixture {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM attachments WHERE farm_id=?", Integer.class, farm)).isZero();
     }
 
-    @Test void readOnlyFarmCannotSendNewInternalChatMessage() {
+    @Test void suspendedFarmCannotSendNewInternalChatMessage() {
         UUID conversation = UUID.randomUUID();
         jdbc.update("INSERT INTO farm_chat_conversations(id,farm_id,created_by,conversation_type,title) VALUES (?,?,?,'GROUP','Fixture')",
                 conversation, farm, owner.getId());
@@ -261,7 +228,7 @@ abstract class FarmLifecycleAdmissionFixture {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_chat_messages WHERE conversation_id=?", Integer.class, conversation)).isZero();
     }
 
-    @Test void readOnlyFarmCanReserveSupportAttachmentWithoutExternalStorageCall() {
+    @Test void freeAccountCanReserveSupportAttachmentWithoutExternalStorageCall() {
         Caller caller = new Caller(owner.getId(), farm, AccessChannel.TENANT);
         var draft = attachments.createDraft(caller, UUID.randomUUID().toString(), new DraftRequest(Purpose.SUPPORT_TICKET_CREATE));
         var intent = attachments.create(caller, UUID.randomUUID().toString(),
@@ -270,19 +237,19 @@ abstract class FarmLifecycleAdmissionFixture {
         assertThat(attachments.cancel(caller, intent.id()).id()).isEqualTo(intent.id());
     }
 
-    @Test void readOnlyFarmCannotRotateReservedInvitationToExtendItsLifetime() throws Exception {
+    @Test void suspendedFarmCannotRotateReservedInvitationToExtendItsLifetime() throws Exception {
         PendingWorker pending = reservedWorker(false);
         assertRestricted(() -> invitations.rotateCode(farm, pending.membership()));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_worker_invitations WHERE farm_id=?", Integer.class, farm)).isEqualTo(1);
     }
 
-    @Test void readOnlyFarmCannotResendReservedInvitationToExtendItsLifetime() throws Exception {
+    @Test void suspendedFarmCannotResendReservedInvitationToExtendItsLifetime() throws Exception {
         PendingWorker pending = reservedWorker(true);
         assertRestricted(() -> invitations.resend(farm, pending.membership()));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_worker_invitations WHERE farm_id=?", Integer.class, farm)).isEqualTo(1);
     }
 
-    @Test void reservedNoEmailWorkerCanActivateWithCodeAfterPaidRightsExpire() throws Exception {
+    @Test void reservedNoEmailWorkerCanActivateWithCodeOnFreeAccount() throws Exception {
         PendingWorker pending = reservedWorker(false);
         invitations.acceptCode(pending.code(), "StrongPass!123");
         users.flush();
@@ -297,15 +264,15 @@ abstract class FarmLifecycleAdmissionFixture {
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    void backgroundMaterializationSkipsReadOnlyAndCommitsWithoutRollbackOnly() {
+    void backgroundMaterializationSkipsSuspendedFarmAndCommitsWithoutRollbackOnly() {
         LocalDate date = materializationSource();
+        suspend();
         assertThat(backgroundWork.materializeFarmWindow(farm, date, date)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM work_tasks WHERE farm_id=?", Integer.class, farm)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM operations_audit_logs WHERE farm_id=?", Integer.class, farm)).isZero();
     }
 
-    @Test void backgroundMaterializationStillWorksIdempotentlyWithFreeProof() {
-        jdbc.update("INSERT INTO owner_free_allocations(owner_user_id,farm_id) VALUES (?,?)", owner.getId(), farm);
+    @Test void backgroundMaterializationWorksIdempotentlyForFreeAccount() {
         LocalDate date = materializationSource();
         assertThat(backgroundWork.materializeFarmWindow(farm, date, date)).isEqualTo(1);
         assertThat(backgroundWork.materializeFarmWindow(farm, date, date)).isZero();
@@ -341,9 +308,14 @@ abstract class FarmLifecycleAdmissionFixture {
         return new PendingWorker(user.getId(), membership, code);
     }
 
+    private void suspend() {
+        jdbc.update("UPDATE farms SET status='SUSPENDED' WHERE id=?", farm);
+    }
+
     private void assertRestricted(Runnable action) {
+        suspend();
         assertThatThrownBy(action::run).isInstanceOfSatisfying(AppException.class,
-                failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.SUBSCRIPTION_REQUIRED));
+                failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
     }
 
     private UUID execute(String key, AtomicInteger calls) {

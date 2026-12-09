@@ -3,7 +3,7 @@ import { t } from '@lingui/core/macro';
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Layers, Loader2, Search, X } from 'lucide-react';
-import type { CowEconomics } from '@/api/tenant/lotEconomics';
+import type { HerdCow } from '@/api/tenant/lotEconomics';
 import { buttonClasses, glassBackdropClass, panelClass } from '@/components/ui/classes';
 import { HistoryLog } from '@/components/domain/HistoryLog';
 import { WorkPhotoSet } from '@/components/domain/WorkPhotoSet';
@@ -15,7 +15,8 @@ import { QueryState } from '@/components/ui/QueryState';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { useHealthCases } from '@/hooks/queries/tenant/useHealthCases';
-import { useCowLog, useLotBoard, useLotEconomics, useLotLog } from '@/hooks/queries/tenant/useLots';
+import { useOwnerCapabilities } from '@/hooks/queries/tenant/useAccount';
+import { useCowLog, useLotBoard, useLotEconomics, useLotHerd, useLotLog } from '@/hooks/queries/tenant/useLots';
 import { usePeekCow } from '@/hooks/queries/tenant/usePeekCow';
 import { useCattleTwin } from '@/hooks/queries/tenant/useCattleTwin';
 import { useCattleIntake } from '@/hooks/queries/tenant/useIntake';
@@ -145,14 +146,14 @@ export const CattleListPage: React.FC = () => {
             ? t`Thử từ khoá khác hoặc xoá ô tìm kiếm.`
             : tab === 'sold'
               ? t`Lô tự chuyển sang đây khi con cuối cùng được bán hoặc loại.`
-              : t`Mở lô nuôi đầu tiên để theo dõi hồ sơ từng con và lịch sử tăng trọng.`,
+              : t`Lô tự mở khi bạn nhập bò vào chuồng.`,
           action:
             !needle && rows.length === 0 ? (
               <Link
-                to="/app/lots"
+                to="/app/barns"
                 className={`${buttonClasses({ variant: 'brand', size: 'compact' })} no-underline`}
               >
-                {t`Mở danh sách lô`}
+                {t`Đến Chuồng`}
               </Link>
             ) : undefined,
         }}
@@ -273,7 +274,7 @@ const LotRecord: React.FC<{
   onCloseCow: () => void;
 }> = ({ row, cowId, onCow, onCloseCow }) => {
   const { t } = useLingui();
-  const { role } = useFarmSession();
+  const { role, currentFarmId } = useFarmSession();
   const openCases = useHealthCases('OPEN', role === 'FARM_OWNER').data;
   const openCaseByCow = useMemo(
     () => new Map((openCases ?? []).map((c) => [c.cattleId, c])),
@@ -281,19 +282,30 @@ const LotRecord: React.FC<{
   );
   const peek = usePeekCow();
   const lotId = row.lot.id!;
-  const economics = useLotEconomics(lotId, true);
+  // The cows come from the herd list (every plan); sale prices only when the plan includes lot profit.
+  const herd = useLotHerd(lotId);
+  const caps = useOwnerCapabilities(currentFarmId, role === 'FARM_OWNER');
+  const economics = useLotEconomics(lotId, caps.lotProfit === true);
+  const pricePerKg = useMemo(
+    () => new Map((economics.data?.cows ?? []).map((c) => [c.cattleId, c.salePricePerKg ?? null])),
+    [economics.data],
+  );
   const log = useLotLog(lotId);
   const [view, setView] = useState<View>(cowId ? 'cows' : 'log');
   const [query, setQuery] = useState('');
-  const cows = economics.data?.cows ?? [];
+  const cows = herd.data?.cows ?? [];
   const needle = query.trim().toLocaleLowerCase('vi');
   const shownCows = cows.filter((c) => !needle || c.code.toLocaleLowerCase('vi').includes(needle));
   const cow = cows.find((c) => c.cattleId === cowId) ?? null;
   const live = cows.filter((c) => c.status === 'ACTIVE' && !c.leftOn);
   const sold = cows.filter((c) => c.status === 'SOLD');
   const soldKg = sold.reduce((t, c) => t + (c.saleWeightKg ?? 0), 0);
-  const soldAmount = sold.reduce((t, c) => t + (c.saleAmount ?? 0), 0);
-  const mean = (list: CowEconomics[], f: (c: CowEconomics) => number | null | undefined) => {
+  const soldAmount = (economics.data?.cows ?? [])
+    .filter((c) => c.status === 'SOLD')
+    .reduce((t, c) => t + (c.saleAmount ?? 0), 0);
+  const withMoney = !!economics.data;
+  const soldKgEach = sold.length ? kgOf(soldKg / sold.length) : '';
+  const mean = (list: HerdCow[], f: (c: HerdCow) => number | null | undefined) => {
     const v = list.map(f).filter((x): x is number => x != null);
     return v.length ? v.reduce((t, x) => t + x, 0) / v.length : null;
   };
@@ -336,9 +348,11 @@ const LotRecord: React.FC<{
       key: 'sold',
       label: t`Xuất bán`,
       value: sold.length ? t`${sold.length} con` : t`Chưa bán`,
-      sub: sold.length
-        ? t`${moneyOf(soldKg ? soldAmount / soldKg : 0)}đ/kg · ${kgOf(soldKg / sold.length)} kg`
-        : '—',
+      sub: !sold.length
+        ? '—'
+        : withMoney
+          ? t`${moneyOf(soldKg ? soldAmount / soldKg : 0)}đ/kg · ${kgOf(soldKg / sold.length)} kg`
+          : t`${soldKgEach} kg mỗi con`,
     },
   ];
 
@@ -415,7 +429,7 @@ const LotRecord: React.FC<{
       ) : (
         <div className={`grid min-h-0 flex-1 ${cowId ? '2xl:grid-cols-[minmax(0,1fr)_380px]' : ''}`}>
           <div className="flex min-h-0 min-w-0 flex-col">
-            {economics.isLoading ? (
+            {herd.isLoading ? (
               <div className="flex min-h-24 items-center justify-center">
                 <Loader2 className="h-5 w-5 animate-spin text-ink-muted" aria-hidden />
               </div>
@@ -471,7 +485,7 @@ const LotRecord: React.FC<{
                     const now = c.saleWeightKg ?? c.lastWeightKg ?? c.intakeWeightKg;
                     const gain =
                       now != null && c.intakeWeightKg != null ? now - c.intakeWeightKg : null;
-                    const state = cowState(c);
+                    const state = cowState(c, pricePerKg.get(c.cattleId) ?? null);
                     const openCase = openCaseByCow.get(c.cattleId);
                     const isLiveInLot = c.status === 'ACTIVE' && !c.leftOn;
                     const medicalStatus = openCase
@@ -576,12 +590,20 @@ const LotRecord: React.FC<{
  * Where the cow stands, as one word with its colour and a line under it: sold or out (with when and how), moved to
  * another lot, ill so many times, or well.
  */
-const cowState = (c: CowEconomics): { label: string; color: string; sub: string | null } => {
+const cowState = (
+  c: HerdCow,
+  /** Sale price per kg, only when the plan includes lot profit. */
+  perKg: number | null,
+): { label: string; color: string; sub: string | null } => {
   if (c.status === 'SOLD') {
     const on = dmy(c.soldOn);
     const kg = kgOf(c.saleWeightKg);
-    const price = moneyOf(c.salePricePerKg ?? 0);
-    return { label: t`Đã bán`, color: '#15803d', sub: t`${on} · ${kg} kg × ${price}đ` };
+    const price = moneyOf(perKg ?? 0);
+    return {
+      label: t`Đã bán`,
+      color: '#15803d',
+      sub: perKg == null ? t`${on} · ${kg} kg` : t`${on} · ${kg} kg × ${price}đ`,
+    };
   }
   if (c.status === 'EXITED')
     return { label: c.exitType ?? t`Xuất loại`, color: '#64748b', sub: dmy(c.exitedOn) };
@@ -594,7 +616,7 @@ const cowState = (c: CowEconomics): { label: string; color: string; sub: string 
 };
 
 /** A cow's log beside the cows' table: its numbers in the lot, then every record with its time and who wrote it. */
-const CowLog: React.FC<{ cattleId: string; cow: CowEconomics | null; onClose: () => void }> = ({
+const CowLog: React.FC<{ cattleId: string; cow: HerdCow | null; onClose: () => void }> = ({
   cattleId,
   cow,
   onClose,
@@ -684,7 +706,7 @@ const SkinCell: React.FC<{
  * Lúc nhập ↔ Bây giờ (direction B): the cow as it came in beside the cow today, row by row — weight (with the change),
  * temperature, condition and its skin (photo and the AI's word) — so how it is going reads at a glance.
  */
-const CowCompare: React.FC<{ cattleId: string; cow: CowEconomics }> = ({ cattleId, cow }) => {
+const CowCompare: React.FC<{ cattleId: string; cow: HerdCow }> = ({ cattleId, cow }) => {
   const { t } = useLingui();
   const intake = useCattleIntake(cattleId).data;
   const index = useCattleTwin(cattleId).data?.healthIndex;

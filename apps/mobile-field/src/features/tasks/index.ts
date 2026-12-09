@@ -16,7 +16,7 @@ export { AppTopBar } from './components/AppTopBar';
 export { SmartMascotBubble } from './components/SmartMascotBubble';
 export { TagScanner } from './components/TagScanner';
 export { useMascotReminder } from './utils/mascotBridge';
-export { mascotBubbleAllowedForPath, mascotVisibleForPath } from './utils/mascotDock';
+export { mascotVisibleForPath } from './utils/mascotDock';
 export { EvidenceCamera } from './components/EvidenceCamera';
 export { PhotoSheet } from './components/PhotoSheet';
 export { MAX_PHOTOS, StackedPhotos } from './components/StackedPhotos';

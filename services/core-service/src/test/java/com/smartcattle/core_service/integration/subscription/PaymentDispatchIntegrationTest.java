@@ -1,6 +1,5 @@
 package com.smartcattle.core_service.integration.subscription;
 
-import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.domain.auth.entity.User;
@@ -65,11 +64,9 @@ class PaymentDispatchIntegrationTest {
         jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Dispatch test')", farm);
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER')",
                 UUID.randomUUID(), farm, owner.getId());
-        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Paid',10000,'VND',1,'ACTIVE')",
-                plan, "DISPATCH_" + plan);
-        EntitlementTestFixtures.configure(jdbc, plan);
+        OwnerPlanPaymentFixture.plan(jdbc, plan, "DISPATCH_" + plan, "Paid", 10000);
         requestAttributes = authenticate();
-        order = orders.prepare(farm, UUID.randomUUID().toString(), new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)).id();
+        order = orders.prepare(farm, UUID.randomUUID().toString(), new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE, 50)).id();
     }
 
     private ServletRequestAttributes authenticate() {
@@ -159,7 +156,7 @@ class PaymentDispatchIntegrationTest {
             assertThat(first.status()).isEqualTo("PENDING");
             assertThat(coordinator.dispatch(farm, order).link()).isEqualTo(first.link());
             assertThat(calls.get()).isEqualTo(1);
-            assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions WHERE farm_id=?", Integer.class, farm)).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM owner_plan_terms WHERE source_order_id=?", Integer.class, order)).isZero();
         }).doesNotThrowAnyException();
     }
 
@@ -174,7 +171,7 @@ class PaymentDispatchIntegrationTest {
             assertThat(restarted.token()).isEqualTo(result.token());
             assertThat(restarted.status()).isEqualTo("RECONCILIATION_REQUIRED");
             assertThat(calls.get()).isEqualTo(1);
-            assertThatThrownBy(() -> orders.prepare(farm, "replacement", new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)))
+            assertThatThrownBy(() -> orders.prepare(farm, "replacement", new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE, 50)))
                     .isInstanceOf(AppException.class);
         }).doesNotThrowAnyException();
     }
@@ -290,7 +287,7 @@ class PaymentDispatchIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT provider_observation->>'status' FROM subscription_orders WHERE id=?", String.class, order))
                 .isEqualTo("PAID");
         assertThat(jdbc.queryForObject("SELECT reconciliation_checked_at FROM subscription_orders WHERE id=?", Object.class, order)).isNotNull();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions WHERE farm_id=?", Integer.class, farm)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM owner_plan_terms WHERE source_order_id=?", Integer.class, order)).isZero();
     }
 
     @Test void lateProviderCancellationDoesNotDowngradePendingDispatch() {

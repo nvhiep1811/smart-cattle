@@ -34,9 +34,12 @@ public class AttachmentAuthorizer implements AttachmentIntentAccess {
         requireActor(caller);
         if (request == null || request.purpose() == null
                 || (request.parentId() == null) == (request.draftId() == null)) throw new AppException(ErrorCode.INVALID_INPUT);
-        if (request.purpose().isPhotoEvidence() && !purposes.handles(request.purpose())) throw new AppException(ErrorCode.FORBIDDEN);
+        if ((request.purpose().isPhotoEvidence() || request.purpose() == Purpose.LOT_DOCUMENT) && !purposes.handles(request.purpose())) throw new AppException(ErrorCode.FORBIDDEN);
         if (request.purpose().isPhotoEvidence() && request.declaredMediaType()!=null
                 && !"image/png".equals(request.declaredMediaType()) && !"image/jpeg".equals(request.declaredMediaType())) throw new AppException(ErrorCode.INVALID_INPUT);
+        if (request.purpose().isLotPaper() && request.declaredMediaType()!=null
+                && !"image/png".equals(request.declaredMediaType()) && !"image/jpeg".equals(request.declaredMediaType())
+                && !"application/pdf".equals(request.declaredMediaType())) throw new AppException(ErrorCode.INVALID_INPUT);
         if (request.purpose().isCreate()) {
             if (caller.channel() == AccessChannel.ADMIN) throw new AppException(ErrorCode.FORBIDDEN);
             if (request.draftId() == null) throw new AppException(ErrorCode.INVALID_INPUT);

@@ -158,11 +158,6 @@ public class AcceptanceRepository {
     }
 
     /** Whether the barn is the farm's and in use. */
-    public boolean barnInUse(UUID farm, UUID barn) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM barns WHERE farm_id=? AND id=? AND status='ACTIVE')", Boolean.class, farm, barn));
-    }
-
     /**
      * Moves handed in and waiting for the owner: the task's named cows (or, walking a case's cow back, the case's), from
      * where the record has them to the task's target barn.

@@ -4,9 +4,11 @@ import { Check, ChevronLeft, ChevronRight, Clock, RotateCcw, X } from 'lucide-re
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { WorkTask } from '@/api/tasks.api';
+import { ScreenHeader } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { colors, MAX_SCALE, useDesign } from '@/theme';
 import { formatClock } from '@/utils/formatClock';
+import { WorkDataNotice } from '../components/WorkDataNotice';
 import { useMonthTasks } from '../hooks/useMonthTasks';
 import { isCarried } from '../utils/carry';
 import { barnName, dayStates, monthCells, monthStats, type DayState } from '../utils/month';
@@ -34,7 +36,7 @@ export function MonthScreen() {
     const at = new Date(`${picked}T00:00:00`);
     return { year: at.getFullYear(), month: at.getMonth() };
   });
-  const { tasks, review, plan, handedInAt, isLoading, refetch } = useMonthTasks(
+  const { tasks, review, plan, handedInAt, status, isRefetching, refetch } = useMonthTasks(
     cursor.year,
     cursor.month,
   );
@@ -114,8 +116,8 @@ export function MonthScreen() {
       hitSlop={6}
       cssInterop={false}
       style={({ pressed }) => ({
-        width: Math.max(44, u(40)),
-        height: Math.max(44, u(36)),
+        width: 48,
+        height: 48,
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.5 : 1,
@@ -135,42 +137,11 @@ export function MonthScreen() {
         alignSelf: 'center',
       }}
     >
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{
-          paddingHorizontal: u(16),
-          paddingTop: u(14),
-          paddingBottom: u(32),
-        }}
-        showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void refetch()} />}
-      >
-        {/* The month as a large title, back on its left and the month steps in one grey capsule on its right. */}
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t`Quay lại`}
-            onPress={() => router.navigate('/home')}
-            hitSlop={10}
-            style={{ width: u(32), height: u(40), justifyContent: 'center', marginLeft: -u(6) }}
-          >
-            <ChevronLeft size={u(26)} strokeWidth={2.2} color={colors.ink} />
-          </Pressable>
-          <Text
-            maxFontSizeMultiplier={MAX_SCALE}
-            accessibilityRole="header"
-            numberOfLines={1}
-            style={{
-              flex: 1,
-              fontSize: u(28),
-              fontWeight: '700',
-              letterSpacing: -0.5,
-              color: colors.ink,
-            }}
-          >
-            {monthName.charAt(0).toUpperCase() + monthName.slice(1)}
-            <Text style={{ fontWeight: '500', color: colors.inkMuted }}> {cursor.year}</Text>
-          </Text>
+      <ScreenHeader
+        compact
+        title={`${monthName.charAt(0).toUpperCase()}${monthName.slice(1)} ${cursor.year}`}
+        back={() => router.navigate('/home')}
+        actions={
           <View
             style={{
               flexDirection: 'row',
@@ -183,177 +154,201 @@ export function MonthScreen() {
             <View style={{ width: 1, height: u(16), backgroundColor: colors.lineStrong }} />
             {step(t`Tháng sau`, () => shift(1), ChevronRight)}
           </View>
-        </View>
-        <Text
-          maxFontSizeMultiplier={MAX_SCALE}
-          numberOfLines={1}
-          style={{ marginTop: u(2), paddingLeft: u(26), fontSize: u(15), color: colors.inkMuted }}
-        >
-          {facts.length
-            ? facts.map((f, i) => (
-                <Text
-                  key={f.key}
-                  style={f.danger ? { color: colors.danger, fontWeight: '600' } : null}
-                >
-                  {i ? ' · ' : ''}
-                  {f.text}
-                </Text>
-              ))
-            : t`Chưa có việc tháng này`}
-        </Text>
-
-        {/* The days, week by week under hairlines, as the iOS month view. */}
-        <View style={{ flexDirection: 'row', marginTop: u(20), marginBottom: u(4) }}>
-          {weekdays.map((w) => (
+        }
+      />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingHorizontal: u(16),
+          paddingTop: u(4),
+          paddingBottom: u(32),
+        }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
+        }
+      >
+        {status === 'ready' ? (
+          <>
             <Text
-              key={w}
               maxFontSizeMultiplier={MAX_SCALE}
-              style={{
-                flex: 1,
-                textAlign: 'center',
-                fontSize: u(12),
-                fontWeight: '400',
-                color: colors.inkMuted,
-              }}
+              numberOfLines={1}
+              style={{ marginTop: u(2), fontSize: u(15), color: colors.inkMuted }}
             >
-              {w}
+              {facts.length
+                ? facts.map((f, i) => (
+                    <Text
+                      key={f.key}
+                      style={f.danger ? { color: colors.danger, fontWeight: '600' } : null}
+                    >
+                      {i ? ' · ' : ''}
+                      {f.text}
+                    </Text>
+                  ))
+                : t`Chưa có việc tháng này`}
             </Text>
-          ))}
-        </View>
-        {weeks.map((week, w) => (
-          <View
-            key={`week-${w}`}
-            style={{
-              flexDirection: 'row',
-              borderTopWidth: StyleSheet.hairlineWidth,
-              borderTopColor: colors.lineStrong,
-              paddingTop: u(6),
-              paddingBottom: u(2),
-            }}
-          >
-            {week.map((day, i) => (
-              <View key={day ?? `blank-${w}-${i}`} style={{ flex: 1, alignItems: 'center' }}>
-                {day ? (
-                  <DayCell
-                    day={day}
-                    state={states.get(day)}
-                    today={day === today}
-                    selected={day === picked}
-                    onPress={() => setPicked(day)}
-                    lateLabel={t`còn việc trễ`}
-                    doneLabel={t`đã xong`}
-                  />
-                ) : null}
+
+            {/* The days, week by week under hairlines, as the iOS month view. */}
+            <View style={{ flexDirection: 'row', marginTop: u(20), marginBottom: u(4) }}>
+              {weekdays.map((w) => (
+                <Text
+                  key={w}
+                  maxFontSizeMultiplier={MAX_SCALE}
+                  style={{
+                    flex: 1,
+                    textAlign: 'center',
+                    fontSize: u(12),
+                    fontWeight: '400',
+                    color: colors.inkMuted,
+                  }}
+                >
+                  {w}
+                </Text>
+              ))}
+            </View>
+            {weeks.map((week, w) => (
+              <View
+                key={`week-${w}`}
+                style={{
+                  flexDirection: 'row',
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: colors.lineStrong,
+                  paddingTop: u(6),
+                  paddingBottom: u(2),
+                }}
+              >
+                {week.map((day, i) => (
+                  <View key={day ?? `blank-${w}-${i}`} style={{ flex: 1, alignItems: 'center' }}>
+                    {day ? (
+                      <DayCell
+                        day={day}
+                        state={states.get(day)}
+                        today={day === today}
+                        selected={day === picked}
+                        onPress={() => setPicked(day)}
+                        lateLabel={t`còn việc trễ`}
+                        doneLabel={t`đã xong`}
+                      />
+                    ) : null}
+                  </View>
+                ))}
               </View>
             ))}
-          </View>
-        ))}
 
-        {/* The picked day's work, rows as in "Tiếp theo". */}
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'baseline',
-            marginTop: u(22),
-            paddingTop: u(16),
-            borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: colors.lineStrong,
-          }}
-        >
-          <Text
-            maxFontSizeMultiplier={MAX_SCALE}
-            style={{ fontSize: u(20), fontWeight: '700', letterSpacing: -0.3, color: colors.ink }}
-          >
-            {dayTitle}
-          </Text>
-          {live.length ? (
-            <Text
-              maxFontSizeMultiplier={MAX_SCALE}
-              style={{ fontSize: u(15), color: colors.inkMuted }}
+            {/* The picked day's work, rows as in "Tiếp theo". */}
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+                marginTop: u(22),
+                paddingTop: u(16),
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: colors.lineStrong,
+              }}
             >
-              {t`${doneCount}/${live.length} xong`}
-            </Text>
-          ) : null}
-        </View>
-
-        {dayTasks.length ? (
-          <View style={{ marginTop: u(4) }}>
-            {dayTasks.map((x, i) => {
-              const { mark, text } = markOf(x);
-              const barn = barnName(x.description) ?? barnName(x.title);
-              return (
-                <Pressable
-                  key={x.id}
-                  accessibilityRole="button"
-                  onPress={() => router.push(`/task/${x.id}`)}
-                  cssInterop={false}
-                  style={({ pressed }) => ({
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    paddingVertical: u(14),
-                    borderTopWidth: i === 0 ? 0 : 1,
-                    borderTopColor: colors.line,
-                    opacity: pressed ? 0.6 : 1,
-                  })}
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{
+                  fontSize: u(20),
+                  fontWeight: '700',
+                  letterSpacing: -0.3,
+                  color: colors.ink,
+                }}
+              >
+                {dayTitle}
+              </Text>
+              {live.length ? (
+                <Text
+                  maxFontSizeMultiplier={MAX_SCALE}
+                  style={{ fontSize: u(15), color: colors.inkMuted }}
                 >
-                  <Text
-                    maxFontSizeMultiplier={MAX_SCALE}
-                    style={{
-                      width: u(64),
-                      fontSize: u(17),
-                      fontWeight: '600',
-                      color: mark === 'off' ? colors.inkMuted : colors.ink,
-                      fontVariant: ['tabular-nums'],
-                    }}
-                  >
-                    {formatClock(x.scheduledAt)}
-                  </Text>
-                  <View style={{ flex: 1, minWidth: 0, gap: u(3), paddingRight: u(12) }}>
-                    <Text
-                      maxFontSizeMultiplier={MAX_SCALE}
-                      numberOfLines={1}
-                      style={{
-                        fontSize: u(17),
-                        fontWeight: '600',
-                        color: mark === 'off' ? colors.inkMuted : colors.ink,
-                      }}
-                    >
-                      {x.title || t`Công việc`}
-                    </Text>
-                    <Text
-                      maxFontSizeMultiplier={MAX_SCALE}
-                      numberOfLines={1}
-                      style={{ fontSize: u(13), color: colors.inkMuted }}
+                  {t`${doneCount}/${live.length} xong`}
+                </Text>
+              ) : null}
+            </View>
+
+            {dayTasks.length ? (
+              <View style={{ marginTop: u(4) }}>
+                {dayTasks.map((x, i) => {
+                  const { mark, text } = markOf(x);
+                  const barn = barnName(x.description) ?? barnName(x.title);
+                  return (
+                    <Pressable
+                      key={x.id}
+                      accessibilityRole="button"
+                      onPress={() => router.push(`/task/${x.id}`)}
+                      cssInterop={false}
+                      style={({ pressed }) => ({
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        paddingVertical: u(14),
+                        borderTopWidth: i === 0 ? 0 : 1,
+                        borderTopColor: colors.line,
+                        opacity: pressed ? 0.6 : 1,
+                      })}
                     >
                       <Text
-                        style={
-                          mark === 'late'
-                            ? { color: colors.danger, fontWeight: '600' }
-                            : mark === 'redo'
-                              ? { color: '#c2410c', fontWeight: '600' }
-                              : mark === 'done' || mark === 'wait'
-                                ? { color: colors.brandInk, fontWeight: '500' }
-                                : null
-                        }
+                        maxFontSizeMultiplier={MAX_SCALE}
+                        style={{
+                          width: u(64),
+                          fontSize: u(17),
+                          fontWeight: '600',
+                          color: mark === 'off' ? colors.inkMuted : colors.ink,
+                          fontVariant: ['tabular-nums'],
+                        }}
                       >
-                        {text}
+                        {formatClock(x.scheduledAt)}
                       </Text>
-                      {barn ? ` · ${barn}` : ''}
-                    </Text>
-                  </View>
-                  <MarkIcon mark={mark} size={u(26)} />
-                </Pressable>
-              );
-            })}
-          </View>
+                      <View style={{ flex: 1, minWidth: 0, gap: u(3), paddingRight: u(12) }}>
+                        <Text
+                          maxFontSizeMultiplier={MAX_SCALE}
+                          numberOfLines={1}
+                          style={{
+                            fontSize: u(17),
+                            fontWeight: '600',
+                            color: mark === 'off' ? colors.inkMuted : colors.ink,
+                          }}
+                        >
+                          {x.title || t`Công việc`}
+                        </Text>
+                        <Text
+                          maxFontSizeMultiplier={MAX_SCALE}
+                          numberOfLines={1}
+                          style={{ fontSize: u(13), color: colors.inkMuted }}
+                        >
+                          <Text
+                            style={
+                              mark === 'late'
+                                ? { color: colors.danger, fontWeight: '600' }
+                                : mark === 'redo'
+                                  ? { color: '#c2410c', fontWeight: '600' }
+                                  : mark === 'done' || mark === 'wait'
+                                    ? { color: colors.brandInk, fontWeight: '500' }
+                                    : null
+                            }
+                          >
+                            {text}
+                          </Text>
+                          {barn ? ` · ${barn}` : ''}
+                        </Text>
+                      </View>
+                      <MarkIcon mark={mark} size={u(26)} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : (
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{ paddingVertical: u(22), fontSize: u(15), color: colors.inkMuted }}
+              >
+                {t`Không có việc ngày này`}
+              </Text>
+            )}
+          </>
         ) : (
-          <Text
-            maxFontSizeMultiplier={MAX_SCALE}
-            style={{ paddingVertical: u(22), fontSize: u(15), color: colors.inkMuted }}
-          >
-            {isLoading ? t`Đang tải…` : t`Không có việc ngày này`}
-          </Text>
+          <WorkDataNotice status={status} onRetry={() => void refetch()} />
         )}
       </ScrollView>
     </View>

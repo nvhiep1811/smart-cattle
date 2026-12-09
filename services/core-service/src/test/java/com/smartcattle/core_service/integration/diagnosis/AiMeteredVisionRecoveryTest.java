@@ -15,7 +15,8 @@ import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisPreviewRe
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisRecordRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
-import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
+import com.smartcattle.core_service.domain.subscription.entitlement.FarmOwnerLookup;
+import com.smartcattle.core_service.domain.subscription.entitlement.OwnerPlanTermRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
@@ -204,7 +205,7 @@ class AiMeteredVisionRecoveryTest extends AiUsageTestDatabase {
     @Test void lostCommitAcknowledgementPreservesAcceptedReadyObject() {
         var commits = new AmbiguousCommitManager(new DataSourceTransactionManager(jdbc.getDataSource()));
         var codec = new EntitlementPolicyCodec();
-        usage = new AiUsageService(new AiUsageRepository(jdbc, codec), new AiQuotaResolver(new EntitlementResolver(jdbc, codec, new OwnerFreeAllocationRepository(jdbc))),
+        usage = new AiUsageService(new AiUsageRepository(jdbc, codec), new AiQuotaResolver(new EntitlementResolver(jdbc, new FarmOwnerLookup(jdbc), new OwnerPlanTermRepository(jdbc, codec))),
                 new SubscriptionPolicyProperties(EnforcementMode.ENFORCE),
                 new AiUsageProperties(Duration.ofMinutes(15), Duration.ofMinutes(1), 100, 10), clock, metrics, commits, membershipSessions());
         persistence = persistence(usage);

@@ -6,16 +6,31 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
-@SpringBootTest(properties = {"spring.flyway.default-schema=growth_correction_verify",
-        "spring.jpa.properties.hibernate.default_schema=growth_correction_verify", "spring.datasource.hikari.schema=growth_correction_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class GrowthCorrectionIntegrationTest extends GrowthCorrectionTestFixture {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Test void ownerCorrectsWorkerRecordAndReplaysOnlyOnce() throws Exception {
         Actor owner = owner(), worker = worker(owner); UUID cow = cattle(owner);
         UUID id = growth(worker, cow, "2026-01-11T09:00:00", 220);

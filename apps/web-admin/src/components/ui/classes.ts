@@ -75,6 +75,9 @@ export const glassSheetClass = [
 /** Round glass icon button on a brand band (‹ ›, ⋯). */
 export const glassIconButtonClass = `inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 text-white no-underline transition-colors hover:bg-white/24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${GLASS}`;
 
+/** The same round glass as `glassIconButtonClass`, for a status that is shown, not pressed (e.g. a health badge). */
+export const glassBadgeClass = `relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${GLASS}`;
+
 /** One glass capsule holding a few round controls side by side (‹ 2/7 ›), as iOS 26 groups bar items. */
 export const glassGroupClass = `inline-flex h-9 shrink-0 items-center rounded-full p-0.5 text-white ${GLASS}`;
 

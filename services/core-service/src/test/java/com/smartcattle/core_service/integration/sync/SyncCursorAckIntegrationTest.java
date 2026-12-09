@@ -144,10 +144,12 @@ class SyncCursorAckIntegrationTest {
 
     @Test void cursorCannotBeUsedByAnotherUserInSameFarm() throws Exception {
         var owner = owner(); var worker = owner();
-        jdbc.update("UPDATE farm_memberships SET farm_id=?,farm_role='FIELD_WORKER' WHERE user_id=?",
-                UUID.fromString(farm(owner)), UUID.fromString(worker.path("user").path("id").asText()));
+        jdbc.update("""
+                INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status)
+                VALUES (?,?,?,'FIELD_WORKER','ACTIVE')
+                """, UUID.randomUUID(), UUID.fromString(farm(owner)), UUID.fromString(worker.at("/user/id").asText()));
         em.clear();
-        // Reflect changed fixture membership in the test request only; backend still resolves the binding.
+        // Select the new membership's farm for the test requests; the backend resolves the binding.
         var workerMembership = (ObjectNode) worker.path("user").path("memberships").get(0);
         workerMembership.put("farmId", farm(owner));
         var device = register(owner); var workerDevice = register(worker);

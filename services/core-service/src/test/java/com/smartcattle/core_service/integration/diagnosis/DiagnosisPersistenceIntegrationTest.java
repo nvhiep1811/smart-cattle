@@ -12,6 +12,8 @@ import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.integration.ai.VisionResult;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -29,7 +34,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -42,12 +46,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"spring.flyway.default-schema=phase1e_preview_verify",
-    "spring.jpa.properties.hibernate.default_schema=phase1e_preview_verify",
-    "spring.datasource.hikari.schema=phase1e_preview_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class DiagnosisPersistenceIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     private static final Instant NOW = Instant.parse("2026-09-12T00:00:00Z");
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
@@ -58,7 +69,6 @@ class DiagnosisPersistenceIntegrationTest {
     @Autowired UserRepository users;
     @Autowired JwtService jwt;
     @MockitoBean(name = "aiUsageClock") Clock clock;
-    private final List<Owner> owners = new ArrayList<>();
 
     @BeforeEach void fixtureClock() {
         when(clock.instant()).thenReturn(NOW.plusSeconds(2));
@@ -83,30 +93,12 @@ class DiagnosisPersistenceIntegrationTest {
                     "source", "Purchased", "entryDate", "2026-01-01", "purchasePrice", 1000,
                     "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"))))
             .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("data");
-        Owner owner = new Owner(farm, user, UUID.fromString(cattle.path("id").asText()), token);
-        owners.add(owner);
-        return owner;
+        return new Owner(farm, user, UUID.fromString(cattle.path("id").asText()), token);
     }
 
     @AfterEach
     void cleanup() {
         SecurityContextHolder.clearContext();
-        assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("phase1e_preview_verify");
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Owner owner : owners) {
-                jdbc.update("delete from diagnosis_image_cleanup_tasks where object_key like ?",
-                    "farms/" + owner.farm() + "/%");
-                for (String table : List.of("diagnosis_records", "diagnosis_previews", "expense_records",
-                    "operations_audit_logs", "cattle_batch_memberships", "cattle_audit_logs", "cattle_command_receipts",
-                    "cattle_intake_records", "cattle", "farm_subscriptions", "farm_memberships")) {
-                    jdbc.update("delete from " + table + " where farm_id=?", owner.farm());
-                }
-                jdbc.update("delete from sync_change_logs where farm_id=?", owner.farm());
-                jdbc.update("delete from sync_farm_counters where farm_id=?", owner.farm());
-                jdbc.update("delete from farms where id=?", owner.farm());
-                jdbc.update("delete from users where id=?", owner.user());
-            }
-        });
     }
 
     @Test

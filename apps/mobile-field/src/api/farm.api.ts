@@ -37,6 +37,10 @@ export interface Barn {
   occupancy: number;
   status: string;
   layout?: { purpose?: string | null } | null;
+  /** The running lot holding the barn (#22); null when none; absent from servers before #22. */
+  lotId?: string | null;
+  /** An intake is waiting for this barn (#22). */
+  intakePending?: boolean;
 }
 
 /** The farm's barns (any member, up to 50). */

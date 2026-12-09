@@ -43,7 +43,7 @@ class PaymentEventResolutionRepository {
                   AND NOT EXISTS(SELECT 1 FROM subscription_payment_resolutions p WHERE p.payment_event_id=e.id)
                   AND (a.state='REFUND_APPROVED' OR (a.state IS NULL AND (
                     (e.state IN ('REJECTED','REQUIRES_RECONCILIATION') AND (s.payment_event_id IS NULL OR s.payment_event_id<>e.id))
-                    OR (o.operation<>'UPGRADE' AND s.payment_event_id=e.id AND s.status='REQUIRES_RECONCILIATION'))))
+                    OR (s.payment_event_id=e.id AND s.status='REQUIRES_RECONCILIATION'))))
                 ORDER BY e.received_at,e.id LIMIT ? OFFSET ?
                 """,(r,n)->new Case(r.getObject("farm_id",UUID.class),r.getObject("order_id",UUID.class),r.getObject("id",UUID.class),
                     r.getLong("amount"),r.getString("state"),r.getString("status"),r.getLong("version"),
@@ -123,7 +123,7 @@ class PaymentEventResolutionRepository {
         // Never infer a paid/cancelled checkout from refunded partial transfers alone.
         jdbc.update("""
                 UPDATE subscription_orders o SET status='PAYMENT_RESOLVED',checkout_resolved_at=COALESCE(checkout_resolved_at,clock_timestamp())
-                WHERE o.id=? AND o.farm_id=? AND o.operation<>'UPGRADE' AND o.settlement_applied_at IS NULL
+                WHERE o.id=? AND o.farm_id=? AND o.settlement_applied_at IS NULL
                   AND o.status IN ('CREATING','PENDING','RECONCILIATION_REQUIRED')
                   AND (EXISTS(SELECT 1 FROM subscription_payment_settlements s WHERE s.subscription_order_id=o.id
                     AND s.status='RESOLVED_WITHOUT_APPLICATION' AND s.applied_at IS NULL)

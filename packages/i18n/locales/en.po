@@ -22,7 +22,7 @@ msgid "task.span.minutes"
 msgstr "{m} min"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:138
+#: src/errors.ts:142
 msgid "error.AI_REQUEST_IN_PROGRESS"
 msgstr "The AI is still working. Please wait a moment."
 
@@ -52,7 +52,7 @@ msgid "error.FORBIDDEN"
 msgstr "You don't have permission to do this on this farm."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:179
+#: src/errors.ts:183
 msgid "error.TOO_MANY_REQUESTS"
 msgstr "You're going too fast. Wait a minute and try again."
 
@@ -122,7 +122,7 @@ msgid "task.phase.due"
 msgstr "Not started"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:130
+#: src/errors.ts:134
 msgid "error.SUBSCRIPTION_POLICY_UNAVAILABLE"
 msgstr "We couldn't check your plan. Try again in a few minutes."
 
@@ -132,7 +132,12 @@ msgid "error.IMAGE_SCOPE_UNCERTAIN"
 msgstr "We could not read this photo. Retake it sharper and in good light."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:126
+#: src/errors.ts:59
+msgid "error.BARN_HELD_BY_OTHER_LOT"
+msgstr "This barn holds another lot. Pick a barn of this lot or an empty one."
+
+#. js-lingui-explicit-id
+#: src/errors.ts:130
 msgid "error.SUBSCRIPTION_LIMIT_EXCEEDED"
 msgstr "You've reached your plan's limit. Upgrade to add more."
 
@@ -162,7 +167,7 @@ msgid "support.member.open"
 msgstr "Sent · awaiting pickup"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:134
+#: src/errors.ts:138
 msgid "error.AI_USAGE_LIMIT_EXCEEDED"
 msgstr "This month's AI uses are used up. Upgrade or wait for next month."
 
@@ -202,7 +207,7 @@ msgid "support.member.inProgress"
 msgstr "In progress"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:146
+#: src/errors.ts:150
 msgid "error.SERVICE_UNAVAILABLE"
 msgstr "The service is briefly unavailable. Try again in a few minutes."
 
@@ -212,17 +217,17 @@ msgid "support.stage.closed"
 msgstr "Closed"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:75
+#: src/errors.ts:79
 msgid "error.SYNC_CURSOR_INVALID"
 msgstr "Sync got out of step; reloading data."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:83
+#: src/errors.ts:87
 msgid "error.SYNC_BOOTSTRAP_REQUIRED"
 msgstr "Offline data is out of date; reloading from scratch."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:87
+#: src/errors.ts:91
 msgid "error.SYNC_SNAPSHOT_TOO_LARGE"
 msgstr "The data is too large to keep offline."
 
@@ -232,7 +237,7 @@ msgid "error.CONFLICT"
 msgstr "Someone just changed this. Reload and try again."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:155
+#: src/errors.ts:159
 msgid "error.EMAIL_ALREADY_EXISTS"
 msgstr "That email is already registered."
 
@@ -242,7 +247,7 @@ msgid "support.stage.resolved"
 msgstr "Resolved"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:67
+#: src/errors.ts:71
 msgid "error.WORK_TASK_TIME_UNVERIFIED"
 msgstr "The work time needs checking or rescheduling."
 
@@ -252,12 +257,12 @@ msgid "support.categoryHint.billing"
 msgstr "Plans, invoices, payments"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:122
+#: src/errors.ts:126
 msgid "error.FEATURE_NOT_INCLUDED"
 msgstr "Your current plan doesn't include this feature. Upgrade to use it."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:113
+#: src/errors.ts:117
 msgid "error.SERVICE_PLAN_NOT_PURCHASABLE"
 msgstr "This plan is not currently available for purchase or is missing its quota policy."
 
@@ -282,12 +287,12 @@ msgid "support.close.auto"
 msgstr "No confirmation within 72 hours; the request closed itself"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:195
+#: src/errors.ts:199
 msgid "error.PASSKEY_REGISTRATION_FAILED"
 msgstr "Could not register the passkey."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:199
+#: src/errors.ts:203
 msgid "error.PASSKEY_LOGIN_FAILED"
 msgstr "Could not sign in with the passkey."
 
@@ -302,7 +307,7 @@ msgid "support.error.network"
 msgstr "Can't reach the server; please try again."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:214
+#: src/errors.ts:218
 msgid "error.NETWORK"
 msgstr "Can't reach the server. Check your connection and try again."
 
@@ -312,12 +317,12 @@ msgid "error.AGENT_CONVERSATION_NOT_FOUND"
 msgstr "This assistant conversation was not found."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:191
+#: src/errors.ts:195
 msgid "error.FARM_CHAT_CONVERSATION_NOT_FOUND"
 msgstr "Conversation not found."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:99
+#: src/errors.ts:103
 msgid "error.SUBSCRIPTION_ORDER_NOT_FOUND"
 msgstr "Plan order not found."
 
@@ -327,22 +332,22 @@ msgid "error.RESOURCE_NOT_FOUND"
 msgstr "Not found. It may have been deleted."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:95
+#: src/errors.ts:99
 msgid "error.SERVICE_PLAN_NOT_FOUND"
 msgstr "Plan not found."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:203
+#: src/errors.ts:207
 msgid "error.PASSKEY_NOT_FOUND"
 msgstr "Passkey not found."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:150
+#: src/errors.ts:154
 msgid "error.USER_NOT_FOUND"
 msgstr "Account not found."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:91
+#: src/errors.ts:95
 msgid "error.NOTIFICATION_NOT_FOUND"
 msgstr "Notification not found."
 
@@ -352,12 +357,12 @@ msgid "support.category.technical"
 msgstr "Technical"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:175
+#: src/errors.ts:179
 msgid "error.INVALID_RESET_TOKEN"
 msgstr "The password reset link is invalid or has expired."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:187
+#: src/errors.ts:191
 msgid "error.UNSUPPORTED_MEDIA_TYPE"
 msgstr "This file type isn't supported yet."
 
@@ -367,12 +372,12 @@ msgid "support.categoryHint.technical"
 msgstr "App errors, sync, AI diagnosis photos"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:171
+#: src/errors.ts:175
 msgid "error.INVALID_OLD_PASSWORD"
 msgstr "Your current password is incorrect."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:207
+#: src/errors.ts:211
 msgid "error.INTERNAL_SERVER_ERROR"
 msgstr "The server hit an error. Try again in a few minutes."
 
@@ -392,7 +397,7 @@ msgid "support.impact.normalHint"
 msgstr "Some work is blocked"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:63
+#: src/errors.ts:67
 msgid "error.WORK_TASK_TIME_CONFLICT"
 msgstr "This person already has other work at that time."
 
@@ -422,12 +427,12 @@ msgid "support.error.invalid"
 msgstr "Some content is not valid; please check it."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:183
+#: src/errors.ts:187
 msgid "error.REQUEST_TOO_LARGE"
 msgstr "The content or file is too large."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:79
+#: src/errors.ts:83
 msgid "error.SYNC_SCOPE_CHANGED"
 msgstr "Your data scope changed; reloading from scratch."
 
@@ -442,12 +447,12 @@ msgid "error.UNAUTHORIZED"
 msgstr "Your session has expired. Sign in again to continue."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:163
+#: src/errors.ts:167
 msgid "error.REFRESH_TOKEN_EXPIRED"
 msgstr "Your session has expired. Sign in again to continue."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:159
+#: src/errors.ts:163
 msgid "error.INVALID_CREDENTIALS"
 msgstr "Wrong username or password."
 
@@ -462,7 +467,7 @@ msgid "support.category.account"
 msgstr "Account"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:151
+#: src/errors.ts:155
 msgid "error.USERNAME_ALREADY_EXISTS"
 msgstr "That username is already taken."
 
@@ -472,7 +477,7 @@ msgid "support.category.billing"
 msgstr "Billing"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:71
+#: src/errors.ts:75
 msgid "error.IDEMPOTENCY_REPLAY_EXPIRED"
 msgstr "This action expired and was not run again. Start over."
 
@@ -482,7 +487,7 @@ msgid "support.priority.low"
 msgstr "Low"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:167
+#: src/errors.ts:171
 msgid "error.REFRESH_TOKEN_INVALID"
 msgstr "This device was signed out. Sign in again to continue."
 
@@ -492,7 +497,7 @@ msgid "error.INVALID_INPUT"
 msgstr "Some details are not valid. Please check and try again."
 
 #. js-lingui-explicit-id
-#: src/errors.ts:108
+#: src/errors.ts:112
 msgid "error.SERVICE_PLAN_VERSION_MISMATCH"
 msgstr "Plan details or pricing were just updated. The price list has been refreshed—please review and try again."
 
@@ -507,7 +512,7 @@ msgid "task.phase.returned"
 msgstr "Returned"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:103
+#: src/errors.ts:107
 msgid "error.SUBSCRIPTION_ORDER_ALREADY_OPEN"
 msgstr "This farm already has an open payment order. Complete or cancel it before choosing another plan."
 
@@ -517,7 +522,7 @@ msgid "support.impact.highHint"
 msgstr "The farm has to stop work"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:117
+#: src/errors.ts:121
 msgid "error.SUBSCRIPTION_STATE_CHANGED"
 msgstr "This farm’s current subscription state just changed. Data has been refreshed—please try again."
 
@@ -532,7 +537,7 @@ msgid "support.impact.low"
 msgstr "Still usable"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:59
+#: src/errors.ts:63
 msgid "error.TASK_REASSIGNED"
 msgstr "This work was handed over to someone else."
 
@@ -552,7 +557,7 @@ msgid "support.stage.handling"
 msgstr "Handling"
 
 #. js-lingui-explicit-id
-#: src/errors.ts:142
+#: src/errors.ts:146
 msgid "error.AI_REQUEST_EXPIRED"
 msgstr "The AI request expired. Please send it again."
 

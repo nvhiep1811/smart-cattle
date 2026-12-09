@@ -3,8 +3,9 @@ import { useLingui } from '@lingui/react/macro';
 import React from 'react';
 import { MedicalStatusIcon, type MedicalStatus } from '@/components/ui/MedicalStatusIcon';
 import { CardStat } from '@/components/ui/CardStat';
-import { brandHeaderClass, panelClass } from '@/components/ui/classes';
-import { Check, Settings } from 'lucide-react';
+import { Tooltip } from '@/components/ui/Tooltip';
+import { brandHeaderClass, glassIconButtonClass, panelClass } from '@/components/ui/classes';
+import { Check, Settings, Truck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { BarnSummary } from '@/api/tenant/barns';
 import type { BarnLot, PlanCow } from '../barnLabels';
@@ -24,6 +25,12 @@ interface BarnCardProps {
   herd?: { cows: PlanCow[]; lots: BarnLot[] };
   /** Owners get a settings button that opens the barn setup. */
   onSetup?: () => void;
+  /** Owners get a self-intake button on empty eligible barns, opening the intake drawer for this barn. */
+  onIntake?: () => void;
+  /** Owners always see the intake button; on a barn that cannot take a new lot it stays, dimmed, with this reason. */
+  intakeBlocked?: string;
+  /** Active lot holding this barn even though 0 cattle stand in it (explains why a new lot cannot start here yet). */
+  emptyLot?: { id: string; name: string } | null;
   /**
    * While the owner picks barns to pause or delete, the whole card becomes one toggle (the settings button stays
    * usable above it); a picked card turns into tinted glass. `blocked` says why this barn cannot be picked.
@@ -86,8 +93,18 @@ const PickMark: React.FC<{ pick: NonNullable<BarnCardProps['pick']> }> = ({ pick
     </span>
   );
 
-export const BarnCard: React.FC<BarnCardProps> = ({ barn, herd, onSetup, pick }) => {
+export const BarnCard: React.FC<BarnCardProps> = ({
+  barn,
+  herd,
+  onSetup,
+  onIntake,
+  intakeBlocked,
+  emptyLot,
+  pick,
+}) => {
   const { t } = useLingui();
+  const barnName = barn.name;
+  const emptyLotName = emptyLot?.name ?? '';
   const inactive = barn.status === 'INACTIVE';
   const awaitingCount = barn.attention.filter((a) => a.awaiting).length;
   const attentionCount = barn.attention.length;
@@ -118,18 +135,29 @@ export const BarnCard: React.FC<BarnCardProps> = ({ barn, herd, onSetup, pick })
             {barn.name}
           </Link>
         </h3>
-        <span className="flex shrink-0 items-center gap-2.5">
+        <span className="flex shrink-0 items-center gap-2">
           {inactive ? (
             <span className="text-[11.5px] font-semibold text-white/70">{t`Ngừng dùng`}</span>
           ) : (
-            <MedicalStatusIcon
-              surface="brand"
-              status={medicalStatus}
-              size={17}
-              label={medicalLabel}
-            />
+            <MedicalStatusIcon glass status={medicalStatus} size={16} label={medicalLabel} />
           )}
           {pick && <PickMark pick={pick} />}
+          {(onIntake || intakeBlocked) && !pick && (
+            <span className="relative z-40 inline-flex">
+              <Tooltip label={onIntake ? t`Nhập bò vào ${barnName}` : intakeBlocked!} align="end">
+                {/* aria-disabled, not disabled: a disabled button gets no hover, so its reason would never show. */}
+                <button
+                  type="button"
+                  onClick={onIntake}
+                  aria-disabled={!onIntake}
+                  aria-label={onIntake ? t`Nhập bò vào ${barnName}` : intakeBlocked}
+                  className={`${glassIconButtonClass} ${onIntake ? '' : 'cursor-not-allowed! opacity-45 hover:bg-white/14!'}`}
+                >
+                  <Truck className="h-[18px] w-[18px]" aria-hidden />
+                </button>
+              </Tooltip>
+            </span>
+          )}
           {/* Above the picking layer too, so setup stays one click away while barns are picked. */}
           {onSetup && (
             <button
@@ -137,9 +165,9 @@ export const BarnCard: React.FC<BarnCardProps> = ({ barn, herd, onSetup, pick })
               onClick={onSetup}
               aria-label={t`Thiết lập ${barn.name}`}
               title={t`Thiết lập chuồng`}
-              className="relative z-40 flex h-7 w-7 items-center justify-center rounded-lg text-white/85 cursor-pointer hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
+              className={`${glassIconButtonClass} relative z-40`}
             >
-              <Settings className="h-4 w-4" aria-hidden />
+              <Settings className="h-[18px] w-[18px]" aria-hidden />
             </button>
           )}
         </span>
@@ -168,7 +196,7 @@ export const BarnCard: React.FC<BarnCardProps> = ({ barn, herd, onSetup, pick })
           occupiedSlots={slotted ? barn.occupiedSlots : undefined}
           cows={herd?.cows}
         />
-        {herd && herd.lots.length > 0 && (
+        {herd && herd.lots.length > 0 ? (
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
             {herd.lots.map((lot) => (
               <span
@@ -185,7 +213,20 @@ export const BarnCard: React.FC<BarnCardProps> = ({ barn, herd, onSetup, pick })
               </span>
             ))}
           </div>
-        )}
+        ) : emptyLot ? (
+          <div className="mt-2.5 flex items-center gap-1.5 text-xs text-ink-muted">
+            <span
+              aria-hidden
+              className="h-2.5 w-2.5 shrink-0 rounded-[3px] border border-dashed border-ink-muted/60"
+            />
+            <Link
+              to="/app/lots"
+              className="relative z-20 truncate font-medium text-ink-muted no-underline hover:text-ink hover:underline"
+            >
+              {t`Đang gắn lô trống: ${emptyLotName} · 0 con`}
+            </Link>
+          </div>
+        ) : null}
       </div>
 
       <dl className="m-0 grid grid-cols-4">

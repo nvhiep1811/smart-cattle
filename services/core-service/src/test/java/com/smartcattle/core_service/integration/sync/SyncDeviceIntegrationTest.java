@@ -55,8 +55,10 @@ class SyncDeviceIntegrationTest {
 
     @Test void workerOwnsSeparateDeviceAndCannotRevokeOwnersDevice() throws Exception {
         var a = owner(); var b = owner();
-        jdbc.update("update farm_memberships set farm_role='FIELD_WORKER',farm_id=? where user_id=?",
-                UUID.fromString(farm(a)), UUID.fromString(b.path("user").path("id").asText()));
+        jdbc.update("""
+                INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status)
+                VALUES (?,?,?,'FIELD_WORKER','ACTIVE')
+                """, UUID.randomUUID(), UUID.fromString(farm(a)), UUID.fromString(b.at("/user/id").asText()));
         em.clear(); var installation = UUID.randomUUID();
         var first = register(a, farm(a), installation); var second = register(b, farm(a), installation);
         assertThat(second.path("id").asText()).isNotEqualTo(first.path("id").asText());

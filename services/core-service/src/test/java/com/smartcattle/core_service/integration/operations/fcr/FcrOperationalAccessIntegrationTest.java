@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.operations.fcr;
 
+import com.smartcattle.core_service.testsupport.catalog.LotFixtures;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.farm.FarmWorkerProfileTestFixture;
 import com.smartcattle.core_service.testsupport.farm.FarmWorkerProfileTestFixture.Actor;
@@ -48,9 +49,8 @@ class FcrOperationalAccessIntegrationTest extends FarmWorkerProfileTestFixture {
                         .param("from", FROM).param("to", TO), a)).andExpect(status().is(expected))
                 .andReturn().getResponse().getContentAsString()).path("data");
     }
-    private UUID batch(Actor a) throws Exception {
-        return UUID.fromString(write(a, "/production-batches", Map.of("name", "FCR fixture", "startDate", "2026-01-01"), 201)
-                .path("id").asString());
+    private UUID batch(Actor a) {
+        return LotFixtures.existingLot(jdbc, a.farm(), "FCR fixture", "2026-01-01");
     }
 
     @Test void workerReadsSameOperationalFcrAsOwnerButCannotExportOrConfirm() throws Exception {

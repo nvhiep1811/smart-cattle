@@ -39,12 +39,15 @@ public class DiagnosisMediaService {
                 || !actor.equals(principal.getId())) throw new AppException(ErrorCode.FORBIDDEN);
         long tokenVersion = principal.getTokenVersion();
         lesions.lockScan(farm, id);
+        long generation = origins.current().generation();
+        // A revoked actor must not reach commercial admission after waiting for the scan lock.
+        if (!lesions.canLocate(farm, id, actor, tokenVersion, generation)) throw new AppException(ErrorCode.FORBIDDEN);
         lifecycle.requireWriteAdmission(farm);
         Instant now = Instant.now();
         var location = new Location(request.side(), request.region(), request.x().setScale(3, RoundingMode.HALF_UP),
                 request.y().setScale(3, RoundingMode.HALF_UP));
         // Fresh authority is part of the UPDATE after the scan lock wait, never the JPA membership cache.
-        if (!lesions.locate(farm, id, location, actor, tokenVersion, origins.current().generation(), now))
+        if (!lesions.locate(farm, id, location, actor, tokenVersion, generation, now))
             throw new AppException(ErrorCode.FORBIDDEN);
         return new LocatedScan(id, location, now);
     }

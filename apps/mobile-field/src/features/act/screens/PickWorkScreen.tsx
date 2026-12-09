@@ -123,7 +123,7 @@ export function PickWorkScreen({ cattleId, code, barnName }: Props) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
-      <ScreenHeader title="Làm việc" back />
+      <ScreenHeader compact title="Làm việc" back />
       <ScrollView
         contentContainerStyle={{ padding: u(20), gap: u(20) }}
         keyboardShouldPersistTaps="handled"

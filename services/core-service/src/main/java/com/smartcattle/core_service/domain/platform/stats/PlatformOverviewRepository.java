@@ -46,14 +46,10 @@ public class PlatformOverviewRepository {
                   (SELECT count(*) FROM customer_roles WHERE NOT is_owner AND is_worker) AS customer_worker_accounts,
                   (SELECT count(*) FROM customer_roles WHERE NOT is_owner AND NOT is_worker) AS unassigned_accounts,
                   (SELECT count(*) FROM customer_roles WHERE NOT enabled) AS disabled_customer_accounts,
-                  (SELECT count(DISTINCT s.farm_id) FROM farm_subscriptions s JOIN service_plans p ON p.id = s.service_plan_id
-                     WHERE s.status = 'ACTIVE' AND coalesce(s.contracted_price_vnd, p.price) > 0 AND (s.expires_at IS NULL OR s.expires_at > now())) AS paying_farms,
-                  (SELECT coalesce(round(sum(
-                        coalesce(s.contracted_price_vnd, p.price)
-                        / greatest(coalesce(s.contracted_billing_period_months, p.billing_period_months), 1)
-                     )), 0)
-                     FROM farm_subscriptions s JOIN service_plans p ON p.id = s.service_plan_id
-                     WHERE s.status = 'ACTIVE' AND coalesce(s.contracted_price_vnd, p.price) > 0 AND (s.expires_at IS NULL OR s.expires_at > now())) AS mrr_vnd,
+                  (SELECT count(DISTINCT s.farm_id) FROM farm_current_owner_plan s
+                     WHERE s.price_vnd > 0 AND s.expires_at > now()) AS paying_farms,
+                  (SELECT coalesce(round(sum(s.price_vnd / 12)), 0)
+                     FROM owner_current_plan s WHERE s.price_vnd > 0 AND s.expires_at > now()) AS mrr_vnd,
                   (SELECT count(*) FROM subscription_orders
                      WHERE status IN ('CREATING', 'PENDING') AND settlement_applied_at IS NULL) AS pending_orders,
                   (SELECT count(*) FROM subscription_orders WHERE status = 'RECONCILIATION_REQUIRED') AS reconciliation_orders
@@ -101,10 +97,9 @@ public class PlatformOverviewRepository {
 
     public List<PlatformOverviewView.Plan> farmsByPlan() {
         return jdbc.query("""
-                SELECT p.code, p.name, p.price > 0 AS paid, count(DISTINCT s.farm_id) AS farms
-                FROM farm_subscriptions s JOIN service_plans p ON p.id = s.service_plan_id
-                WHERE s.status = 'ACTIVE' AND (s.expires_at IS NULL OR s.expires_at > now())
-                GROUP BY p.code, p.name, p.price
+                SELECT p.code, p.name, s.price_vnd > 0 AS paid, count(DISTINCT s.farm_id) AS farms
+                FROM farm_current_owner_plan s JOIN service_plans p ON p.id = s.service_plan_id
+                GROUP BY p.code, p.name, s.price_vnd > 0
                 ORDER BY farms DESC, p.code ASC
                 """, (rs, row) -> new PlatformOverviewView.Plan(rs.getString("code"), rs.getString("name"),
                 rs.getBoolean("paid"), rs.getLong("farms")));

@@ -1,12 +1,14 @@
 import * as Crypto from 'expo-crypto';
 import { libraryAllowed } from '../utils/livePhotos';
 import * as ImagePicker from 'expo-image-picker';
-import { Camera, Image as ImageIcon, MapPin, Trash2 } from 'lucide-react-native';
+import { Camera, Image as ImageIcon, MapPin, RotateCw, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert, Keyboard, Platform } from 'react-native';
 import { ApiError } from '@/api/errors';
 import type { Photo } from '@/api/scan.api';
 import { preparePhoto } from '@/features/scan';
+import { compressPhoto } from '@/utils/compressPhoto';
+import { EVIDENCE_PHOTO_PRESET, needsEvidenceCompression } from '@/utils/photoCompression';
 import { unreadable } from './SkinPile';
 import { PinSheet, type SidePicture } from './PinSheet';
 import { SkinSetCamera } from './SkinSetCamera';
@@ -21,6 +23,7 @@ import {
   pinCloseUp,
   putSide,
   sideShot,
+  unpinSide,
   updateCloseUp,
   updateSide,
   type CloseShot,
@@ -45,7 +48,12 @@ export type SkinSetPort = {
   closeUp: (
     photo: Photo,
     key: string,
-  ) => Promise<{ id: string; label: 'LSD' | 'HEALTHY' | null; confidence: number | null }>;
+  ) => Promise<{
+    id: string;
+    label: 'LSD' | 'HEALTHY' | null;
+    confidence: number | null;
+    expiresAt?: string | null;
+  }>;
   /** Where on the cow a close-up the AI suspects was taken (intake keeps it on the server; readings send it with them). */
   place: (shot: CloseShot, side: Side, pin: Pin) => Promise<void>;
   dropCloseUp: (shot: CloseShot) => Promise<void>;
@@ -75,6 +83,7 @@ export function SkinSetCapture({
   pictureOf,
   uriOf,
   disabled = false,
+  allowRetakePinnedSide = false,
 }: {
   set: SkinSetDraft;
   onChange: (change: (d: SkinSetDraft) => SkinSetDraft) => void;
@@ -83,6 +92,8 @@ export function SkinSetCapture({
   pictureOf: (shot: SideShot) => SidePicture | null;
   uriOf: (shot: SideShot | CloseShot) => string | null;
   disabled?: boolean;
+  /** True when pins are client-side until submit (ReadingsScreen): retaking a side unpins close-ups instead of blocking. */
+  allowRetakePinnedSide?: boolean;
 }) {
   const [asked, setAsked] = useState<Asked>(null);
   const [viewing, setViewing] = useState<Viewing>(null);
@@ -94,7 +105,7 @@ export function SkinSetCapture({
   } | null>(null);
 
   /** A photo the phone cannot read (a broken or unsupported file) is said so, rather than nothing happening. */
-  const readable = async (raw: Photo) => {
+  const readableClose = async (raw: Photo) => {
     try {
       return await preparePhoto(raw);
     } catch {
@@ -103,13 +114,40 @@ export function SkinSetCapture({
     }
   };
 
-  const sendSide = async (side: Side, raw: Photo) => {
-    const photo = await readable(raw);
-    if (!photo) return;
-    const before = sideShot(set, side);
-    onChange((d) => putSide(d, { side, photo, state: 'wait', id: null }));
+  /** Side photos are for human inspection and pinning (never sent to AI Vision), so 1280px @ 0.78 uploads ~3x faster. */
+  const readableSide = async (raw: Photo) => {
     try {
-      if (before?.id && port.dropSide) await port.dropSide(before);
+      return needsEvidenceCompression(raw, EVIDENCE_PHOTO_PRESET.maxEdge)
+        ? await compressPhoto(raw, EVIDENCE_PHOTO_PRESET)
+        : raw;
+    } catch {
+      tell('Không đọc được ảnh này', 'Chọn ảnh JPG hoặc PNG khác, hoặc chụp lại.');
+      return null;
+    }
+  };
+
+  const sendSide = async (side: Side, raw: Photo) => {
+    const before = sideShot(set, side);
+    // Show thumbnail + spinner immediately so the tile never looks blank while resizing.
+    onChange((d) => {
+      const next = putSide(d, { side, photo: raw, state: 'wait', id: null });
+      return allowRetakePinnedSide ? unpinSide(next, side) : next;
+    });
+    const photo = await readableSide(raw);
+    if (!photo) {
+      onChange((d) => (before ? putSide(d, before) : { ...d, sides: d.sides.filter((s) => s.side !== side) }));
+      return;
+    }
+    if (photo.uri !== raw.uri) {
+      onChange((d) => updateSide(d, side, { photo }));
+    }
+    try {
+      if (before?.id && port.dropSide) {
+        await port.dropSide(before).catch((e) => {
+          if (e instanceof ApiError && e.status === 404) return undefined;
+          throw e;
+        });
+      }
       const kept = await port.side(side, photo, Crypto.randomUUID());
       onChange((d) => updateSide(d, side, { state: 'done', id: kept.id }));
     } catch {
@@ -117,13 +155,29 @@ export function SkinSetCapture({
     }
   };
 
+  const retrySide = async (shot: SideShot) => {
+    onChange((d) => updateSide(d, shot.side, { state: 'wait', id: null }));
+    try {
+      const photo = await readableSide(shot.photo);
+      if (!photo) {
+        onChange((d) => updateSide(d, shot.side, { state: 'error' }));
+        return;
+      }
+      const kept = await port.side(shot.side, photo, Crypto.randomUUID());
+      onChange((d) => updateSide(d, shot.side, { photo, state: 'done', id: kept.id }));
+    } catch {
+      onChange((d) => updateSide(d, shot.side, { state: 'error' }));
+    }
+  };
+
   const sendClose = async (raw: Photo, replace?: CloseShot) => {
-    const photo = await readable(raw);
-    if (!photo) return;
     // Taken again: the one before goes first (a cow has two close-ups), or nothing changes.
     if (replace) {
       try {
-        await port.dropCloseUp(replace);
+        await port.dropCloseUp(replace).catch((e) => {
+          if (e instanceof ApiError && e.status === 404) return undefined;
+          throw e;
+        });
       } catch {
         Alert.alert('Chưa bỏ được ảnh cũ', 'Kiểm tra mạng rồi chụp lại.');
         return;
@@ -131,15 +185,27 @@ export function SkinSetCapture({
       onChange((d) => dropCloseUp(d, replace.key));
     }
     const key = Crypto.randomUUID();
-    onChange((d) => addCloseUp(d, { key, side: null, pin: null, photo, state: 'wait', id: null }));
+    onChange((d) =>
+      addCloseUp(d, { key, side: null, pin: null, photo: raw, state: 'wait', id: null }),
+    );
+    const photo = await readableClose(raw);
+    if (!photo) {
+      onChange((d) => dropCloseUp(d, key));
+      return;
+    }
+    if (photo.uri !== raw.uri) {
+      onChange((d) => updateCloseUp(d, key, { photo }));
+    }
     try {
       const read = await port.closeUp(photo, key);
       onChange((d) =>
         updateCloseUp(d, key, {
           state: 'done',
           id: read.id,
+          expiresAt: read.expiresAt ?? null,
           label: read.label,
           confidence: read.confidence,
+          out: null,
         }),
       );
       // The AI suspects it: where on the cow is asked at once.
@@ -147,6 +213,40 @@ export function SkinSetCapture({
     } catch (e) {
       const out = e instanceof ApiError ? unreadable(e.status, e.code) : null;
       onChange((d) => updateCloseUp(d, key, { state: out ? 'done' : 'error', out }));
+    }
+  };
+
+  const retryClose = async (shot: CloseShot) => {
+    onChange((d) =>
+      updateCloseUp(d, shot.key, { state: 'wait', id: null, expiresAt: null, out: null }),
+    );
+    const photo = await readableClose(shot.photo);
+    if (!photo) {
+      onChange((d) => updateCloseUp(d, shot.key, { state: 'error' }));
+      return;
+    }
+    try {
+      const read = await port.closeUp(photo, shot.key);
+      const keepPin = read.label === 'LSD' && shot.side != null && shot.pin != null;
+      onChange((d) =>
+        updateCloseUp(d, shot.key, {
+          photo,
+          state: 'done',
+          id: read.id,
+          expiresAt: read.expiresAt ?? null,
+          label: read.label,
+          confidence: read.confidence,
+          out: null,
+          side: keepPin ? shot.side : null,
+          pin: keepPin ? shot.pin : null,
+        }),
+      );
+      if (read.label === 'LSD' && !keepPin) {
+        setPinning({ key: shot.key, start: null, photo });
+      }
+    } catch (e) {
+      const out = e instanceof ApiError ? unreadable(e.status, e.code) : null;
+      onChange((d) => updateCloseUp(d, shot.key, { state: out ? 'done' : 'error', out }));
     }
   };
 
@@ -176,8 +276,9 @@ export function SkinSetCapture({
     take(target, { uri: a.uri, width: a.width, height: a.height });
   };
 
-  /** A side carrying a close-up keeps its photo: the close-up is placed on it. */
+  /** A side carrying a close-up keeps its photo when the server pins close-ups immediately (intake). */
   const sideHeld = (side: Side) => {
+    if (allowRetakePinnedSide) return false;
     if (!set.closeUps.some((c) => c.side === side)) return false;
     Alert.alert(
       `Mặt ${SIDE_LABEL[side].toLowerCase()} đang có ảnh cận`,
@@ -192,9 +293,15 @@ export function SkinSetCapture({
     setTimeout(next, AFTER_CLOSE_MS);
   };
 
+  const openCamera = (target: Target) => {
+    // The camera owns a different native window; release the form field before opening it.
+    Keyboard.dismiss();
+    setAsked(target);
+  };
+
   const onSide = (side: Side) => {
     if (sideShot(set, side)) setViewing({ kind: 'side', side });
-    else setAsked({ kind: 'side', side });
+    else openCamera({ kind: 'side', side });
   };
 
   const place = (c: CloseShot) =>
@@ -205,8 +312,8 @@ export function SkinSetCapture({
     });
 
   const onCloseUp = (c: CloseShot) => {
-    // A suspect not placed yet: where it is, first.
-    if (!disabled && suspected(c) && !c.pin) return place(c);
+    // A suspect not placed yet (and already uploaded): where it is, first.
+    if (!disabled && c.state === 'done' && suspected(c) && !c.pin) return place(c);
     setViewing({ kind: 'close', key: c.key });
   };
 
@@ -221,7 +328,7 @@ export function SkinSetCapture({
   const seenClose =
     viewing?.kind === 'close' ? (set.closeUps.find((c) => c.key === viewing.key) ?? null) : null;
   const again = (target: Target): ShotAction[] => [
-    { label: 'Chụp lại', icon: Camera, onPress: () => thenClose(() => setAsked(target)) },
+    { label: 'Chụp lại', icon: Camera, onPress: () => thenClose(() => openCamera(target)) },
     ...(LIBRARY
       ? [
           {
@@ -235,16 +342,36 @@ export function SkinSetCapture({
   const actions: ShotAction[] = disabled
     ? []
     : seenSide
-      ? again({ kind: 'side', side: seenSide.side }).map((a) => ({
-          ...a,
-          onPress: () => {
-            if (!sideHeld(seenSide.side)) a.onPress();
-          },
-        }))
+      ? [
+          ...(seenSide.state === 'error'
+            ? [
+                {
+                  label: 'Gửi lại',
+                  icon: RotateCw,
+                  onPress: () => thenClose(() => void retrySide(seenSide)),
+                },
+              ]
+            : []),
+          ...again({ kind: 'side', side: seenSide.side }).map((a) => ({
+            ...a,
+            onPress: () => {
+              if (!sideHeld(seenSide.side)) a.onPress();
+            },
+          })),
+        ]
       : seenClose
         ? [
+            ...(seenClose.state === 'error'
+              ? [
+                  {
+                    label: 'Quét lại',
+                    icon: RotateCw,
+                    onPress: () => thenClose(() => void retryClose(seenClose)),
+                  },
+                ]
+              : []),
             ...again({ kind: 'close', replace: seenClose }),
-            ...(suspected(seenClose)
+            ...(seenClose.state === 'done' && suspected(seenClose)
               ? [
                   {
                     label: 'Đổi vị trí',
@@ -303,7 +430,7 @@ export function SkinSetCapture({
         disabled={disabled}
         onSide={onSide}
         onCloseUp={onCloseUp}
-        onNewCloseUp={() => setAsked({ kind: 'close' })}
+        onNewCloseUp={() => openCamera({ kind: 'close' })}
       />
       <PinSheet
         open={pinning != null}

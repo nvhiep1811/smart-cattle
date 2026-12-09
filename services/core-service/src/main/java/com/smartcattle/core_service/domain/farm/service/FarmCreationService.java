@@ -3,18 +3,15 @@ package com.smartcattle.core_service.domain.farm.service;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.config.properties.FarmCreationProperties;
-import com.smartcattle.core_service.config.properties.AccountOnboardingProperties;
 import com.smartcattle.core_service.domain.auth.api.OwnerAccountRegistration;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.farm.dto.FarmCreationDtos.Created;
 import com.smartcattle.core_service.domain.farm.dto.FarmCreationDtos.Request;
-import com.smartcattle.core_service.domain.farm.dto.FarmCreationDtos.ActivationMode;
 import com.smartcattle.core_service.domain.farm.entity.Farm;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
-import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionEnrollment;
-import com.smartcattle.core_service.domain.farm.spi.FarmFreeEligibility;
+import com.smartcattle.core_service.domain.farm.spi.FarmCapacity;
 import com.smartcattle.core_service.domain.farm.repository.FarmCreationRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmRepository;
@@ -36,14 +33,12 @@ import tools.jackson.databind.json.JsonMapper;
 public class FarmCreationService {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private final FarmCreationProperties properties;
-    private final AccountOnboardingProperties onboarding;
     private final OwnerAccountRegistration registrations;
-    private final FarmFreeEligibility free;
     private final FarmCommandGuard guard;
     private final FarmCreationRepository creations;
     private final FarmRepository farms;
     private final FarmMembershipRepository memberships;
-    private final FarmSubscriptionEnrollment subscriptions;
+    private final FarmCapacity capacity;
     private final CountryCodePolicy countries;
     private final ProvinceService provinces;
     private final Validator validator;
@@ -58,11 +53,7 @@ public class FarmCreationService {
         }
         UUID key = commandKey(idempotencyKey);
         Request command = normalize(request);
-        boolean accountPolicy = free.lockCreationPolicy();
-        // Feature flags can stop new entry points, never restore unrestricted Free after cutover.
-        if (accountPolicy && !onboarding.enabled()) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
-        if (!accountPolicy && authorizingFarm == null) throw new AppException(ErrorCode.INVALID_INPUT);
-        UUID user = accountPolicy ? principal.getId() : guard.lock(authorizingFarm, true);
+        UUID user = authorizingFarm == null ? principal.getId() : guard.lock(authorizingFarm, true);
         var actor = creations.lockActor(user);
         // The actor may have changed while the source-farm or account lock was awaited.
         if (!actor.enabled() || actor.tokenVersion() != principal.getTokenVersion()) {
@@ -71,58 +62,34 @@ public class FarmCreationService {
         if (!actor.emailVerified() || actor.platformRole() != null) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
-        if (accountPolicy) {
-            if (!registrations.isVerifiedSelfRegistration(user) && !free.inspect(user).legacyOwner()) {
-                throw new AppException(ErrorCode.OWNER_ACCOUNT_REQUIRED);
-            }
-            // Optional selector is not authority; a foreign selector is still rejected, not silently ignored.
-            if (authorizingFarm != null && !creations.ownsSelectableFarm(user, authorizingFarm)) {
-                throw new AppException(ErrorCode.FORBIDDEN);
-            }
-        } else if (!creations.ownsActiveFarm(user, authorizingFarm)) {
+        if (!registrations.isVerifiedSelfRegistration(user) && !creations.ownsActiveFarm(user, null)) {
+            throw new AppException(ErrorCode.OWNER_ACCOUNT_REQUIRED);
+        }
+        if (authorizingFarm != null && !creations.ownsActiveFarm(user, authorizingFarm)) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
         var existing = creations.receipt(user, key);
         if (existing.isPresent()) {
             var receipt = existing.get();
-            if (receipt.fingerprintVersion() == 1 && command.activationMode() != ActivationMode.AUTO
-                    || !receipt.requestHash().equals(fingerprint(command, receipt.fingerprintVersion()))) {
-                throw new AppException(ErrorCode.CONFLICT);
-            }
+            if (!matchesReceipt(command, receipt)) throw new AppException(ErrorCode.CONFLICT);
             if (receipt.expired()) throw new AppException(ErrorCode.IDEMPOTENCY_REPLAY_EXPIRED);
             if (!creations.canReplay(user, receipt.result())) throw new AppException(ErrorCode.FORBIDDEN);
-            return receipt.result();
+            return new Created(receipt.result().farmId(), receipt.result().membershipId());
         }
-        if (creations.countOwned(user) >= properties.maxOwnedFarms()) {
-            throw new AppException(ErrorCode.FARM_OWNERSHIP_LIMIT_EXCEEDED);
-        }
-        if (!accountPolicy && command.activationMode() != ActivationMode.AUTO) {
-            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
-        }
-        boolean useFree = !accountPolicy || command.activationMode() != ActivationMode.PAID && free.inspect(user).eligible();
-        if (!useFree && command.activationMode() == ActivationMode.FREE) {
-            throw new AppException(ErrorCode.FREE_ALLOCATION_UNAVAILABLE);
-        }
+        capacity.requireFarmIncrease(user);
         var farm = new Farm();
         farm.setName(command.name());
         farm.setAddress(command.address());
         farm.setCountryCode(command.countryCode());
         farm.setProvinceCode(command.provinceCode());
-        farm.setStatus(useFree ? Farm.Status.ACTIVE : Farm.Status.PENDING_ACTIVATION);
         farms.saveAndFlush(farm);
         var membership = new FarmMembership();
         membership.setFarm(farm);
         membership.setUser(principal);
         membership.setFarmRole(FarmRole.FARM_OWNER);
         memberships.saveAndFlush(membership);
-        if (useFree) {
-            if (accountPolicy) free.claim(user, farm.getId());
-            subscriptions.enroll(farm.getId());
-        }
-        var result = new Created(farm.getId(), membership.getId(), farm.getStatus().name(),
-                useFree ? "FREE" : "PENDING_PAYMENT");
-        int version = accountPolicy ? 2 : 1;
-        creations.record(user, key, fingerprint(command, version), version, authorizingFarm, result);
+        var result = new Created(farm.getId(), membership.getId());
+        creations.record(user, key, fingerprint(command), 1, authorizingFarm, result);
         return result;
     }
 
@@ -136,8 +103,7 @@ public class FarmCreationService {
         String country = countries.requireKnown(request.countryCode() == null ? "VN" : request.countryCode());
         String province = provinces.requireKnown(request.provinceCode());
         if (province != null && !"VN".equals(country)) throw new AppException(ErrorCode.INVALID_INPUT);
-        return new Request(request.name().strip(), address == null || address.isBlank() ? null : address, country, province,
-                request.activationMode());
+        return new Request(request.name().strip(), address == null || address.isBlank() ? null : address, country, province);
     }
 
     private UUID commandKey(String value) {
@@ -147,15 +113,23 @@ public class FarmCreationService {
         return UUID.fromString(value);
     }
 
-    private record LegacyRequest(String name, String address, String countryCode, String provinceCode) { }
+    private record VersionTwoRequest(String name, String address, String countryCode, String provinceCode,
+            String activationMode) { }
 
-    private String fingerprint(Request command, int version) {
+    private boolean matchesReceipt(Request command, FarmCreationRepository.Receipt receipt) {
+        if (receipt.fingerprintVersion() == 1) return receipt.requestHash().equals(fingerprint(command));
+        if (receipt.fingerprintVersion() != 2) return false;
+        // A pre-existing receipt may include the retired activation selector.
+        for (String mode : new String[] {"AUTO", "FREE", "PAID"}) {
+            var previous = new VersionTwoRequest(command.name(), command.address(), command.countryCode(),
+                    command.provinceCode(), mode);
+            if (receipt.requestHash().equals(fingerprint(previous))) return true;
+        }
+        return false;
+    }
+
+    private String fingerprint(Object payload) {
         try {
-            Object payload = switch (version) {
-                case 1 -> new LegacyRequest(command.name(), command.address(), command.countryCode(), command.provinceCode());
-                case 2 -> command;
-                default -> throw new AppException(ErrorCode.CONFLICT);
-            };
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(JSON.writeValueAsBytes(payload)));
         } catch (NoSuchAlgorithmException unavailable) {
             throw new IllegalStateException("SHA-256 is required", unavailable);

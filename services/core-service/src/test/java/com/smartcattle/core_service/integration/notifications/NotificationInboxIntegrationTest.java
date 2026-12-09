@@ -15,6 +15,7 @@ import java.util.UUID;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -86,13 +87,91 @@ class NotificationInboxIntegrationTest {
     }
     @Test void sameFarmMemberCannotReadAnotherRecipientsNotification() throws Exception {
         var a = actor(); var b = actor(); UUID id = notification(a, a.farm());
-        jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER',farm_id=? WHERE user_id=?", a.farm(), b.user());
+        jdbc.update("INSERT INTO farm_memberships(id,user_id,farm_id,farm_role) VALUES (?,?,?,'FIELD_WORKER')",
+                UUID.randomUUID(), b.user(), a.farm());
         entities.clear();
         mvc.perform(get("/notifications").header("Authorization", b.bearer()).header("X-Farm-Id", a.farm()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.totalElements").value(0));
         mvc.perform(patch("/notifications/" + id + "/read").header("Authorization", b.bearer()).header("X-Farm-Id", a.farm()))
                 .andExpect(status().isNotFound());
     }
+
+    @Test void ownerInboxesShareOnePlanNotificationAndKeepOtherItemsInTheirFarm() throws Exception {
+        var owner = actor();
+        var otherOwner = actor();
+        UUID secondFarm = UUID.randomUUID();
+        jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Second inbox farm')", secondFarm);
+        jdbc.update("""
+                INSERT INTO farm_memberships(id,user_id,farm_id,farm_role)
+                VALUES (?,?,?,'FARM_OWNER'), (?,?,?,'FIELD_WORKER')
+                """, UUID.randomUUID(), owner.user(), secondFarm,
+                UUID.randomUUID(), otherOwner.user(), secondFarm);
+        UUID plan = planNotification(owner);
+        UUID workAtFirstFarm = notification(owner, owner.farm());
+        UUID workAtSecondFarm = notification(owner, secondFarm);
+        String planRead = "/notifications/" + plan + "/read";
+
+        mvc.perform(get("/notifications?unreadOnly=true").header("Authorization", owner.bearer())
+                .header("X-Farm-Id", secondFarm))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.totalElements").value(2))
+                .andExpect(jsonPath("$.data.items[*].id").value(containsInAnyOrder(plan.toString(), workAtSecondFarm.toString())));
+        mvc.perform(get("/notifications?size=1").header("Authorization", owner.bearer()).header("X-Farm-Id", secondFarm))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.totalElements").value(2))
+                .andExpect(jsonPath("$.data.items.length()").value(1));
+        mvc.perform(get("/notifications").header("Authorization", otherOwner.bearer()).header("X-Farm-Id", secondFarm))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.totalElements").value(0));
+        mvc.perform(patch(planRead).header("Authorization", otherOwner.bearer()).header("X-Farm-Id", secondFarm))
+                .andExpect(status().isNotFound());
+        mvc.perform(patch("/notifications/" + workAtFirstFarm + "/read").header("Authorization", owner.bearer())
+                .header("X-Farm-Id", secondFarm)).andExpect(status().isNotFound());
+        mvc.perform(get("/notifications").header("Authorization", owner.bearer()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.totalElements").value(0));
+        mvc.perform(patch(planRead).header("Authorization", owner.bearer())).andExpect(status().isNotFound());
+
+        String readAt = json.readTree(mvc.perform(patch(planRead).header("Authorization", owner.bearer())
+                .header("X-Farm-Id", secondFarm)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.farmId").value(owner.farm().toString()))
+                .andReturn().getResponse().getContentAsString()).at("/data/readAt").asText();
+        assertThat(readAt).isNotBlank();
+        mvc.perform(patch(planRead).header("Authorization", owner.bearer()).header("X-Farm-Id", owner.farm()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.readAt").value(readAt));
+        mvc.perform(get("/notifications?unreadOnly=true").header("Authorization", owner.bearer())
+                .header("X-Farm-Id", owner.farm()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(workAtFirstFarm.toString()));
+        mvc.perform(get("/notifications?unreadOnly=true").header("Authorization", owner.bearer())
+                .header("X-Farm-Id", secondFarm))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(workAtSecondFarm.toString()));
+    }
+
+    @Test void formerOwnerCannotReadTheirPlanNotificationAsAWorkerEvenAtTheAnchorFarm() throws Exception {
+        var actor = actor();
+        UUID plan = planNotification(actor);
+        UUID work = notification(actor, actor.farm());
+        jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE user_id=? AND farm_id=?",
+                actor.user(), actor.farm());
+        entities.clear();
+
+        mvc.perform(get("/notifications").header("Authorization", actor.bearer()).header("X-Farm-Id", actor.farm()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(work.toString()));
+        mvc.perform(patch("/notifications/" + plan + "/read").header("Authorization", actor.bearer())
+                .header("X-Farm-Id", actor.farm())).andExpect(status().isNotFound());
+    }
+
+    private UUID planNotification(Actor owner) {
+        UUID id = UUID.randomUUID();
+        assertThat(jdbc.update("""
+                INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
+                    related_resource_type,related_resource_id,event_code)
+                SELECT ?,owner_user_id,?,'SYSTEM','Ân hạn','Gói đã vào ân hạn','NORMAL',
+                    'OWNER_PLAN_TERM',id,'SUBSCRIPTION_GRACE_STARTED'
+                FROM owner_plan_terms WHERE owner_user_id=?
+                """, id, owner.farm(), owner.user())).isEqualTo(1);
+        return id;
+    }
+
     @Test void cannotMarkAnotherRecipientOrWrongScopeOrDisabledMembership() throws Exception {
         var a = actor(); var b = actor(); UUID id = notification(a, a.farm());
         mvc.perform(patch("/notifications/" + id + "/read").header("Authorization", b.bearer()))

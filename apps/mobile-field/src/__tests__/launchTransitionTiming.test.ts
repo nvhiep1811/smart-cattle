@@ -5,8 +5,42 @@ import {
   MAX_HOLD_MS,
   MIN_VISIBLE_MS,
   computeRemainingHoldMs,
+  createNativeSplashHandoff,
   createTransitionController,
 } from '../lib/launchTransitionTiming.ts';
+
+describe('native splash handoff on Android cold start', () => {
+  it('releases a direct Home launch only after navigation and session restoration', () => {
+    const frames: (() => void)[] = [];
+    let hidden = 0;
+    const handoff = createNativeSplashHandoff((callback) => frames.push(callback), () => hidden++);
+
+    handoff.afterNavigation('/home', false, true);
+    handoff.afterNavigation('/home', true, false);
+    assert.equal(frames.length, 0);
+
+    handoff.afterNavigation('/home', true, true);
+    assert.equal(hidden, 0);
+    assert.equal(frames.length, 1);
+    frames[0]();
+    assert.equal(hidden, 1);
+  });
+
+  it('lets the launcher entry own its handoff and releases only once across redirects', () => {
+    const frames: (() => void)[] = [];
+    let hidden = 0;
+    const handoff = createNativeSplashHandoff((callback) => frames.push(callback), () => hidden++);
+
+    handoff.afterNavigation('/', true, true);
+    assert.equal(frames.length, 0);
+    handoff.afterEntry();
+    handoff.afterNavigation('/home', true, true);
+    frames[0]();
+    handoff.afterNavigation('/login', true, true);
+    assert.equal(frames.length, 1);
+    assert.equal(hidden, 1);
+  });
+});
 
 describe('launch transition timing and concurrency guard', () => {
   it('enforces minimum visible duration on fast networks and zero extra delay once past threshold', () => {

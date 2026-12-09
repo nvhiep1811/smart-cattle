@@ -9,15 +9,20 @@ public final class AttachmentContext {
         FARM_CHAT_MESSAGE, SUPPORT_CONVERSATION_MESSAGE, SUPPORT_TICKET_MESSAGE,
         SUPPORT_CONVERSATION_CREATE, SUPPORT_TICKET_CREATE, VACCINATION_EVIDENCE, WORK_TASK_EVIDENCE, HEALTH_RECORD_EVIDENCE,
         /** A page of an intake's purchase papers (tủ hồ sơ của lô), uploaded for the intake's work task. */
-        LOT_DOCUMENT;
+        LOT_DOCUMENT,
+        /** A page of purchase/sale papers uploaded by an owner before creating an intake or adding to a lot. */
+        LOT_DOCUMENT_CREATE;
 
         public boolean isCreate() {
-            return this == SUPPORT_CONVERSATION_CREATE || this == SUPPORT_TICKET_CREATE;
+            return this == SUPPORT_CONVERSATION_CREATE || this == SUPPORT_TICKET_CREATE || this == LOT_DOCUMENT_CREATE;
         }
         /** Photo evidence owned by an operations feature (its handler decides access); JPEG/PNG only. */
         public boolean isPhotoEvidence() {
-            return this == VACCINATION_EVIDENCE || this == WORK_TASK_EVIDENCE || this == HEALTH_RECORD_EVIDENCE
-                    || this == LOT_DOCUMENT;
+            return this == VACCINATION_EVIDENCE || this == WORK_TASK_EVIDENCE || this == HEALTH_RECORD_EVIDENCE;
+        }
+        /** Lot paper uploads (tủ hồ sơ của lô): JPEG, PNG, or PDF. */
+        public boolean isLotPaper() {
+            return this == LOT_DOCUMENT || this == LOT_DOCUMENT_CREATE;
         }
         public boolean isSupportMessage() {
             return this == SUPPORT_CONVERSATION_MESSAGE || this == SUPPORT_TICKET_MESSAGE;

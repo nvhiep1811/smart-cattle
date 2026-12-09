@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef } from 'react';
+import { useLingui } from '@lingui/react/macro';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -9,19 +10,21 @@ import {
   View,
 } from 'react-native';
 import { LogOut } from 'lucide-react-native';
-import { colors, useDesign } from '@/constants';
+import { colors, iosText, MAX_SCALE, useDesign } from '@/theme';
 import { useSafeRefresh } from '@/hooks';
 import { subscribeTabScrollToTop } from '@/utils/tabScrollToTop';
 import { useProfileActions } from '../hooks/useProfileActions';
 import { ProfileHeaderCard } from '../components/ProfileHeaderCard';
-import { ProfileShiftSummary } from '../components/ProfileShiftSummary';
 import { ProfileSettingsMenu } from '../components/ProfileSettingsMenu';
 import { ProfilePoints } from '../components/ProfilePoints';
+import { EditDisplayNameSheet } from '../components/EditDisplayNameSheet';
 
 export function ProfileScreen() {
   const { u, contentMaxWidth } = useDesign();
+  const { t } = useLingui();
   const { profile, initials, locale, toggleLocale, handleSignOut } = useProfileActions();
   const queryClient = useQueryClient();
+  const [editingName, setEditingName] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   const farmId = profile?.farmId;
@@ -48,6 +51,7 @@ export function ProfileScreen() {
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <ScrollView
         ref={scrollRef}
+        style={{ flex: 1 }}
         directionalLockEnabled
         contentContainerStyle={{
           padding: u(16),
@@ -67,32 +71,56 @@ export function ProfileScreen() {
         {/* My points this month, from the owner's decisions on my work. */}
         <ProfilePoints />
 
-        {/* 2. Shift & Attendance Summary */}
-        <ProfileShiftSummary />
+        <ProfileSettingsMenu
+          locale={locale}
+          onToggleLocale={toggleLocale}
+          onEditDisplayName={() => setEditingName(true)}
+        />
+      </ScrollView>
 
-        {/* 3. Settings Menu */}
-        <ProfileSettingsMenu locale={locale} onToggleLocale={toggleLocale} />
-
-        {/* 4. Sign Out Button */}
+      <View
+        style={{
+          backgroundColor: colors.surface,
+          borderTopWidth: 1,
+          borderTopColor: colors.line,
+          paddingHorizontal: u(16),
+          paddingVertical: u(10),
+        }}
+      >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Đăng xuất khỏi ứng dụng"
+          accessibilityLabel={t`Đăng xuất`}
           onPress={handleSignOut}
           style={{
+            alignSelf: 'center',
+            width: '100%',
+            maxWidth: contentMaxWidth,
+            minHeight: 48,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#fee2e2',
+            backgroundColor: colors.dangerSoft,
             borderRadius: u(16),
-            paddingVertical: u(14),
+            padding: u(10),
             gap: u(8),
-            marginTop: u(8),
           }}
         >
-          <LogOut size={u(18)} color="#dc2626" />
-          <Text style={{ fontSize: u(15), fontWeight: '600', color: '#dc2626' }}>Đăng xuất</Text>
+          <LogOut size={u(18)} color={colors.danger} />
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE}
+            style={{ ...iosText(u, 'headline'), color: colors.danger, flexShrink: 1 }}
+          >
+            {t`Đăng xuất`}
+          </Text>
         </Pressable>
-      </ScrollView>
+      </View>
+      {editingName ? (
+        <EditDisplayNameSheet
+          userId={profile.userId}
+          displayName={profile.displayName}
+          onClose={() => setEditingName(false)}
+        />
+      ) : null}
     </View>
   );
 }

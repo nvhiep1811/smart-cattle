@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.operations.acceptance;
 
+import static com.smartcattle.core_service.testsupport.catalog.LotFixtures.existingLot;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -20,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,10 +30,10 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisImageStorage;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisPreview;
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisPreviewRepository;
@@ -50,8 +52,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * lot's care plan handed out day by day: today's work of every lot, suggested to the barn's people, assigned as
  * work tasks that carry their evidence list, and the evidence a worker turns in.
  */
-@SpringBootTest(properties = {"spring.flyway.default-schema=task_acceptance_verify",
-        "spring.jpa.properties.hibernate.default_schema=task_acceptance_verify", "spring.datasource.hikari.schema=task_acceptance_verify",
+@SpringBootTest(properties = {
         // Every test sends whole skin sets from one address; the limit itself is the rate limiter's own tests'.
         "app.images.intake-photos-per-minute=100000"})
 @AutoConfigureMockMvc
@@ -59,7 +60,6 @@ class TaskAcceptanceIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     @Autowired OperationsClock clock;
     @MockitoBean VisionClient vision;
     @MockitoBean DiagnosisImageStorage storage;
@@ -67,32 +67,9 @@ class TaskAcceptanceIntegrationTest {
     @Autowired com.smartcattle.core_service.domain.operations.acceptance.ReadingSidePhotoService sidePhotoService;
     @Autowired com.smartcattle.core_service.domain.operations.acceptance.WorkerPointsService workerPoints;
     record Actor(String token, UUID farm, UUID user, UUID member) { }
-    final List<Actor> actors = new ArrayList<>();
-
-    @AfterEach
-    void cleanup() {
-        assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("task_acceptance_verify");
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : actors) {
-                jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?", a.farm());
-                for (String t : List.of("cattle_sale_items", "sale_previews", "sale_transactions", "sale_plan_items", "sale_plans",
-                        "medication_doses", "vaccine_deferrals", "work_task_targets", "work_task_review_events", "work_task_specs", "work_time_slots", "work_time_plan_history", "work_time_plans",
-                        "work_execution_rounds", "sync_change_logs", "sync_farm_counters", "notifications", "notification_deliveries", "notification_events", "operations_audit_logs",
-                        "farm_ai_operations", "farm_ai_usage_buckets", "farm_health_signs", "intake_line_scans", "reading_close_ups", "reading_side_photos", "worker_points", "reading_rechecks", "work_task_readings", "diagnosis_records", "diagnosis_previews", "intake_order_lines", "intake_orders", "ear_tags", "lot_handover_items", "lot_handovers", "work_tasks", "lot_keepers", "production_batch_care_plans", "care_templates", "farm_worker_barns", "feed_completeness_confirmations",
-                        "batch_feed_revisions", "cattle_batch_memberships", "expense_records", "vaccination_records", "vaccination_targets",
-                        "vaccination_schedules", "treatment_records", "health_case_events", "health_cases", "health_records", "care_records", "care_schedules", "daily_feed_logs",
-                        "feeding_schedules", "inventory_movements", "medications", "cattle_exit_records", "cattle_command_receipts", "cattle_audit_logs", "growth_records", "cattle_movement_records",
-                        "cattle_intake_records", "cattle", "production_batches", "barns", "farm_subscriptions"))
-                    if (Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null", Boolean.class, "task_acceptance_verify." + t)))
-                        jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-            }
-            for (Actor a : actors) jdbc.update("delete from diagnosis_image_cleanup_tasks where object_key like ?", "farms/" + a.farm() + "/%");
-            for (Actor a : actors) jdbc.update("delete from notification_preferences where farm_membership_id=?", a.member());
-            for (Actor a : actors) jdbc.update("delete from farm_memberships where farm_id=?", a.farm());
-            for (Actor a : actors) jdbc.update("delete from farms where id=?", a.farm());
-            for (Actor a : actors) jdbc.update("delete from users where id=?", a.user());
-        });
-    }
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
 
     @Test
     void theTaxonomyAnswersInTheLanguageTheClientAsksFor() throws Exception {
@@ -364,8 +341,7 @@ class TaskAcceptanceIntegrationTest {
         Actor a = owner();
         Actor mai = worker(a), bao = worker(a);
         HandoverLot l = keptBy(a, mai);
-        String other = call(write(post("/production-batches"), a), Map.of("name", "Lô T11", "startDate", today().toString()), 201)
-                .path("id").asText();
+        String other = existingLot(jdbc, a.farm(), "Lô T11", today().toString()).toString();
         assertThat(errorCode(write(put("/production-batches/" + other + "/keepers"), a), keepersBody(mai), 409)).isEqualTo("KEEPER_TAKEN");
         // The database holds the rule too.
         assertThatThrownBy(() -> jdbc.update("""
@@ -692,8 +668,7 @@ class TaskAcceptanceIntegrationTest {
                 "phases", List.of(Map.of("name", "Cả kỳ", "fromDay", 1, "toDay", 90)),
                 "tasks", List.of(task("CLEAN", "Dọn chuồng", "17:00", 30, 1, 90))), 201).path("id").asText();
         // A barn running a lot (1 chuồng = 1 lô) and an empty one.
-        UUID lot = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô đang nuôi", "startDate", today().toString()), 201)
-                .path("id").asText());
+        UUID lot = existingLot(jdbc, a.farm(), "Lô đang nuôi", today().toString());
         UUID taken = barnWithCattle(a, lot, 2);
         jdbc.update("update production_batches set barn_id=? where id=?", taken, lot);
         UUID empty = UUID.randomUUID();
@@ -706,6 +681,20 @@ class TaskAcceptanceIntegrationTest {
         call(write(post("/intake-orders"), a), give, 409);
         give.put("barnId", empty);
         call(write(post("/intake-orders"), a), give, 201);
+        var summaries = read(a, "/barns/overview").path("barns");
+        var reserved = java.util.stream.StreamSupport.stream(summaries.spliterator(), false)
+                .filter(row -> empty.toString().equals(row.path("id").asText())).findFirst().orElseThrow();
+        assertThat(reserved.path("lotId").isNull()).isTrue();
+        assertThat(reserved.path("intakePending").asBoolean()).isTrue();
+        var barns = read(bao, "/barns").path("items");
+        var pendingBarn = StreamSupport.stream(barns.spliterator(), false)
+                .filter(row -> empty.toString().equals(row.path("id").asText())).findFirst().orElseThrow();
+        assertThat(pendingBarn.path("lotId").isNull()).isTrue();
+        assertThat(pendingBarn.path("intakePending").asBoolean()).isTrue();
+        var activeLotBarn = StreamSupport.stream(barns.spliterator(), false)
+                .filter(row -> taken.toString().equals(row.path("id").asText())).findFirst().orElseThrow();
+        assertThat(activeLotBarn.path("lotId").asText()).isEqualTo(lot.toString());
+        assertThat(activeLotBarn.path("intakePending").asBoolean()).isFalse();
         // Another intake into the barn while the first is still to come is refused too.
         give.put("earTagCodes", List.of("VN-0102"));
         call(write(post("/intake-orders"), a), give, 409);
@@ -1121,8 +1110,7 @@ class TaskAcceptanceIntegrationTest {
         }
         call(write(post("/work-tasks/" + taskId + "/hand-in"), bao), null, 200);
         // Bảo keeps another lot meanwhile: the new lot is not given to him (one worker, one lot), it waits for the owner.
-        String kept = call(write(post("/production-batches"), a), Map.of("name", "Lô Bảo giữ", "startDate", today().toString()), 201)
-                .path("id").asText();
+        String kept = existingLot(jdbc, a.farm(), "Lô Bảo giữ", today().toString()).toString();
         call(write(put("/production-batches/" + kept + "/keepers"), a), keepersBody(bao), 200);
         call(write(post("/work-tasks/" + taskId + "/review"), a), Map.of("decision", "ACCEPT"), 200);
 
@@ -1396,7 +1384,7 @@ class TaskAcceptanceIntegrationTest {
                 Map.of("kind", "cam", "label", "Ảnh thùng nước", "optional", true)));
         String template = call(write(post("/care-templates"), a), Map.of("name", "Riêng", "lengthDays", 40,
                 "phases", List.of(Map.of("name", "Cả kỳ", "fromDay", 1, "toDay", 40)), "tasks", List.of(feed)), 201).path("id").asText();
-        String lot = call(write(post("/production-batches"), a), Map.of("name", "Lô T11", "startDate", today().toString()), 201).path("id").asText();
+        String lot = existingLot(jdbc, a.farm(), "Lô T11", today().toString()).toString();
         call(write(put("/production-batches/" + lot + "/care-plan"), a), Map.of("templateId", template, "startDate", today().toString()), 200);
 
         JsonNode item = read(a, "/care-plans/day?date=" + today()).path("items").get(0);
@@ -1730,7 +1718,7 @@ class TaskAcceptanceIntegrationTest {
         vacc.put("evidence", List.of(Map.of("kind", "doc", "label", "Liều", "optional", false)));
         String template = call(write(post("/care-templates"), a), Map.of("name", "Tẩy giun 10 ngày", "lengthDays", 10,
                 "phases", List.of(Map.of("name", "Cả kỳ", "fromDay", 1, "toDay", 10)), "tasks", List.of(vacc)), 201).path("id").asText();
-        String lot = call(write(post("/production-batches"), a), Map.of("name", "Lô TG", "startDate", today().toString()), 201).path("id").asText();
+        String lot = existingLot(jdbc, a.farm(), "Lô TG", today().toString()).toString();
         call(write(put("/production-batches/" + lot + "/care-plan"), a), Map.of("templateId", template, "startDate", today().toString()), 200);
         barnWithCattle(a, UUID.fromString(lot), 3);
         JsonNode item = type(read(a, "/care-plans/day?date=" + today()).path("items"), "deworm");
@@ -1929,7 +1917,7 @@ class TaskAcceptanceIntegrationTest {
                 task("VACCINE", "Tiêm tụ huyết trùng", "15:30", 40, 10, 10));
         String template = call(write(post("/care-templates"), a), Map.of("name", "Vỗ béo 10 ngày", "lengthDays", 10,
                 "phases", List.of(Map.of("name", "Cả kỳ", "fromDay", 1, "toDay", 10)), "tasks", tasks), 201).path("id").asText();
-        String lot = call(write(post("/production-batches"), a), Map.of("name", "Lô QH", "startDate", start.toString()), 201).path("id").asText();
+        String lot = existingLot(jdbc, a.farm(), "Lô QH", start.toString()).toString();
         call(write(put("/production-batches/" + lot + "/care-plan"), a), Map.of("templateId", template, "startDate", start.toString()), 200);
         barnWithCattle(a, UUID.fromString(lot), 2);
 
@@ -1947,8 +1935,7 @@ class TaskAcceptanceIntegrationTest {
     record SaleRunOf(String plan, String task, List<UUID> cows, UUID lot) { }
 
     SaleRunOf saleRun(Actor a, Actor keeper, int heads, LocalDateTime pickup) throws Exception {
-        UUID lot = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô bán " + UUID.randomUUID().toString().substring(0, 6),
-                "startDate", "2026-01-01"), 201).path("id").asText());
+        UUID lot = existingLot(jdbc, a.farm(), "Lô bán " + UUID.randomUUID().toString().substring(0, 6), "2026-01-01");
         barnWithCattle(a, lot, heads);
         List<UUID> cows = jdbc.queryForList("select id from cattle where production_batch_id=? order by code", UUID.class, lot);
         // The cows' lot history says they are in the lot (a sale closes it).
@@ -2268,8 +2255,7 @@ class TaskAcceptanceIntegrationTest {
     void aCowStillInWithdrawalAtTheBuyersTimeNeverGoesOnATicket() throws Exception {
         Actor a = owner();
         Actor mai = worker(a);
-        UUID lot = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô PR", "startDate", "2026-01-01"), 201)
-                .path("id").asText());
+        UUID lot = existingLot(jdbc, a.farm(), "Lô PR", "2026-01-01");
         barnWithCattle(a, lot, 3);
         List<UUID> cows = jdbc.queryForList("select id from cattle where production_batch_id=? order by code", UUID.class, lot);
         dosed(a, cows.get(0), 28, clock.now().minusDays(2));
@@ -2299,7 +2285,7 @@ class TaskAcceptanceIntegrationTest {
                 task("VACCINE", "Tiêm tụ huyết trùng", "15:30", 40, 1, 1));
         String template = call(write(post("/care-templates"), a), Map.of("name", "Vỗ béo 40 ngày", "lengthDays", 40,
                 "phases", List.of(Map.of("name", "Cả kỳ", "fromDay", 1, "toDay", 40)), "tasks", tasks), 201).path("id").asText();
-        String lot = call(write(post("/production-batches"), a), Map.of("name", "Lô T10", "startDate", start.toString()), 201).path("id").asText();
+        String lot = existingLot(jdbc, a.farm(), "Lô T10", start.toString()).toString();
         call(write(put("/production-batches/" + lot + "/care-plan"), a), Map.of("templateId", template, "startDate", start.toString()), 200);
         return UUID.fromString(lot);
     }
@@ -2757,9 +2743,10 @@ class TaskAcceptanceIntegrationTest {
         Actor mai = worker(a);
         UUID herd = barnWithCattle(a, null, 1);
         jdbc.update("update barns set name='Chuồng B' where id=?", herd);
-        UUID home = barnWithCattle(a, null, 2);
-        List<UUID> cows = jdbc.queryForList("select id from cattle where barn_id=? order by code", UUID.class, home);
-        UUID lot = jdbc.queryForObject("select production_batch_id from cattle where id=?", UUID.class, cows.get(0));
+        UUID lot = existingLot(jdbc, a.farm(), "Lô nuôi", "2026-01-01");
+        UUID home = barnWithCattle(a, lot, 2);
+        jdbc.update("update production_batches set barn_id=? where farm_id=? and id=?", home, a.farm(), lot);
+        List<UUID> cows = jdbc.queryForList("select id from cattle where farm_id=? and barn_id=? order by code", UUID.class, a.farm(), home);
         UUID empty = emptyBarn(a);
         // T-C6: sent at once, the worker says where the cow went; nowhere said is refused.
         call(write(post("/work-tasks/readings"), mai), full(mai, cows.get(0), Map.of("cattleId", cows.get(0), "temperature", 40.1, "choice", "SEND")), 400);
@@ -3536,7 +3523,6 @@ class TaskAcceptanceIntegrationTest {
                 Map.of("username", n, "email", n + "@example.test", "password", "StrongPass!123", "farmName", n), 201);
         Actor a = new Actor(d.path("token").asText(), UUID.fromString(d.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(d.at("/user/id").asText()), UUID.fromString(d.at("/user/memberships/0/id").asText()));
-        actors.add(a);
         return a;
     }
 

@@ -41,8 +41,13 @@ class FoundationIntegrationTest {
         assertThat(auth.path("user").path("memberships").size()).isEqualTo(1);
         assertThat(auth.path("user").path("memberships").get(0).path("role").asText()).isEqualTo("FARM_OWNER");
         assertThat(auth.path("user").path("platformRole").isNull()).isTrue();
-        assertThat(jdbc.queryForObject("select count(*) from farm_subscriptions where farm_id=? and status='ACTIVE'",
-                Integer.class, UUID.fromString(auth.path("user").path("memberships").get(0).path("farmId").asText()))).isEqualTo(1);
+        UUID owner = UUID.fromString(auth.at("/user/id").asText());
+        UUID farm = UUID.fromString(auth.at("/user/memberships/0/farmId").asText());
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM owner_free_allocations a
+                JOIN owner_plan_terms t USING (owner_user_id)
+                WHERE a.owner_user_id=? AND a.farm_id=? AND t.price_vnd=0 AND t.expires_at IS NULL
+                """, Integer.class, owner, farm)).isEqualTo(1);
     }
 
     @Test void ownerCannotReadOrModifyAnotherFarm() throws Exception {

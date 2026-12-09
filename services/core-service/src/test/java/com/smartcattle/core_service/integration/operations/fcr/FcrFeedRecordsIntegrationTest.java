@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.operations.fcr;
 
+import com.smartcattle.core_service.testsupport.catalog.LotFixtures;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.farm.FarmWorkerProfileTestFixture;
 import com.smartcattle.core_service.testsupport.farm.FarmWorkerProfileTestFixture.Actor;
@@ -64,10 +65,8 @@ class FcrFeedRecordsIntegrationTest extends FarmWorkerProfileTestFixture {
                 .andReturn().getResponse().getContentAsString());
     }
 
-    private UUID createLot(Actor a, String startDate) throws Exception {
-        return UUID.fromString(postJson(a, "/production-batches",
-                Map.of("name", "Lot " + UUID.randomUUID().toString().substring(0, 6), "startDate", startDate), 201)
-                .path("data").path("id").asString());
+    private UUID createLot(Actor a, String startDate) {
+        return LotFixtures.existingLot(jdbc, a.farm(), "Lot " + UUID.randomUUID(), startDate);
     }
 
     private String createCow(Actor a, UUID lot, String entryDate, int kg) throws Exception {

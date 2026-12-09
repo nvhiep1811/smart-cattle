@@ -3,7 +3,6 @@ package com.smartcattle.core_service.integration.subscription;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.farm.MultiFarmTestFixture;
 import com.smartcattle.core_service.testsupport.farm.MultiFarmTestFixture.Actor;
-import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -74,18 +73,14 @@ class PaymentChannelRoutingIntegrationTest extends MultiFarmTestFixture {
     private void checkStoredMerchant(boolean oldMerchantAvailable) {
         Actor actor = actor("FARM_OWNER");
         UUID plan = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status)
-                VALUES (?,?,'Fixture',10000,'VND',1,'ACTIVE')
-                """, plan, "BOUNDARY_" + plan);
-        EntitlementTestFixtures.configure(jdbc, plan);
+        OwnerPlanPaymentFixture.plan(jdbc, plan, "BOUNDARY_" + plan, "Fixture", 10_000);
         var attributes = new ServletRequestAttributes(new MockHttpServletRequest());
         RequestContextHolder.setRequestAttributes(attributes);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 users.findById(actor.user()).orElseThrow(), null, List.of()));
         try {
             UUID order = orders.prepare(actor.farm(), UUID.randomUUID().toString(),
-                    new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)).id();
+                    new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE, 50)).id();
             var intent = ledger.begin(actor.farm(), order, "old-merchant", URI.create("https://app.example/cancel"),
                     URI.create("https://app.example/return"));
             AtomicInteger wrongMerchantCalls = new AtomicInteger();

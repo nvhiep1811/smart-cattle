@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.cattle;
 
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -8,14 +9,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import java.util.*;
 import java.math.BigDecimal;
+import static com.smartcattle.core_service.testsupport.catalog.LotFixtures.existingLot;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -27,31 +31,16 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(properties = {"spring.flyway.default-schema=phase1c_verify",
-        "spring.jpa.properties.hibernate.default_schema=phase1c_verify", "spring.datasource.hikari.schema=phase1c_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
 class CattleLifecycleIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
-    private final List<Actor> created = new ArrayList<>();
-    @AfterEach
-    void cleanupOnlyOwnedFixtures() {
-        assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("phase1c_verify");
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : created) {
-                for (String table : List.of("feed_completeness_confirmations", "batch_feed_revisions", "cattle_batch_memberships", "operations_audit_logs", "expense_records", "cattle_command_receipts", "cattle_audit_logs", "growth_records", "cattle_movement_records",
-                        "cattle_intake_records", "cattle", "barns", "production_batches", "farm_subscriptions", "farm_memberships")) {
-                    jdbc.update("delete from " + table + " where farm_id=?", a.farm());
-                }
-                jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
-                jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
-                jdbc.update("delete from farms where id=?", a.farm());
-                jdbc.update("delete from users where id=?", a.user());
-            }
-        });
-    }
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     record Actor(String token, UUID farm, UUID user) { }
     Actor owner() throws Exception {
         String name = "c_" + UUID.randomUUID().toString().replace("-", "");
@@ -59,7 +48,6 @@ class CattleLifecycleIntegrationTest {
                 Map.of("username", name, "email", name + "@example.test", "password", "StrongPass!123", "farmName", name), 201);
         Actor actor = new Actor(data.path("token").asText(), UUID.fromString(data.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(data.at("/user/id").asText()));
-        created.add(actor);
         return actor;
     }
     MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder r, Actor a) {
@@ -112,7 +100,10 @@ class CattleLifecycleIntegrationTest {
     }
     @Test void workerCanWeighButCannotCreateOrReplayOwnerCommands() throws Exception {
         Actor a = owner(); JsonNode cow = create(a, cattle("WORKER"), "owner-key", 201);
+        Actor nextOwner = owner();
         jdbc.update("update farm_memberships set farm_role='FIELD_WORKER' where farm_id=?", a.farm());
+        jdbc.update("insert into farm_memberships(id,farm_id,user_id,farm_role) values (?,?,?,'FARM_OWNER')",
+                UUID.randomUUID(), a.farm(), nextOwner.user());
         create(a, cattle("WORKER"), "owner-key", 403);
         call(as(post("/barns"), a), Map.of("name", "Denied", "capacity", 10, "status", "ACTIVE"), 403);
         call(as(get("/cattle/" + cow.path("id").asText()), a), null, 200);
@@ -157,8 +148,7 @@ class CattleLifecycleIntegrationTest {
                 Map.of("measuredAt", "2026-01-11T10:00:00", "weightKg", 195), 404);
     }
     @Test void batchCompletionAndReassignmentAfterGrowthAreRejected() throws Exception {
-        Actor a = owner(); String batch = call(as(post("/production-batches"), a),
-                Map.of("name", "Batch", "startDate", "2026-01-01", "status", "ACTIVE"), 201).path("id").asText();
+        Actor a = owner(); String batch = existingLot(jdbc, a.farm(), "Batch", "2026-01-01").toString();
         var body = cattle("BATCH"); body.put("productionBatchId", batch); create(a, body, "batch-c", 201);
         call(as(patch("/production-batches/" + batch), a), Map.of("status", "COMPLETED"), 409);
     }
@@ -190,20 +180,19 @@ class CattleLifecycleIntegrationTest {
         String id=barn.path("id").asText();
         assertThat(call(as(patch("/barns/"+id),a),Map.of("description","Updated"),200).path("name").asText()).isEqualTo("Default");
         call(as(get("/barns/"+id),a),null,200);
-        var batch=call(as(post("/production-batches"),a),Map.of("name","Default","startDate","2026-01-01"),201);
+        String batchId=existingLot(jdbc, a.farm(), "Default", "2026-01-01").toString();
+        var batch=call(as(get("/production-batches/"+batchId),a),null,200);
         assertThat(batch.path("status").asText()).isEqualTo("ACTIVE");
-        String batchId=batch.path("id").asText();
-        call(as(get("/production-batches/"+batchId),a),null,200);
+        call(as(patch("/production-batches/"+batchId),a),Map.of("expectedEndDate","2025-12-31"),400);
         call(as(patch("/production-batches/"+batchId),a),Map.of("status","COMPLETED"),200);
         var body=cattle("COMPLETED");body.put("productionBatchId",batchId);create(a,body,"completed",409);
         call(as(get("/production-batches").param("size","0"),a),null,400);
-        call(as(post("/production-batches"),a),Map.of("name","Bad dates","startDate","2026-02-01","expectedEndDate","2026-01-01"),400);
     }
 
     @Test void batchCannotBeReassignedAfterGrowthAndForeignBatchIsHidden() throws Exception {
         Actor a=owner(),b=owner();
-        String batch=call(as(post("/production-batches"),a),Map.of("name","A","startDate","2026-01-01"),201).path("id").asText();
-        String foreign=call(as(post("/production-batches"),b),Map.of("name","B","startDate","2026-01-01"),201).path("id").asText();
+        String batch=existingLot(jdbc, a.farm(), "A", "2026-01-01").toString();
+        String foreign=existingLot(jdbc, b.farm(), "B", "2026-01-01").toString();
         String id=create(a,cattle("BATCH-CHANGE"),"create",201).path("id").asText();
         call(as(patch("/cattle/"+id),a).header("Idempotency-Key","foreign"),Map.of("productionBatchId",foreign),404);
         call(as(post("/cattle/"+id+"/growth-records"),a).header("Idempotency-Key","growth"),

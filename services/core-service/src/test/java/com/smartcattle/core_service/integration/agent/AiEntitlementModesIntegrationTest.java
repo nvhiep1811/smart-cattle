@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.integration.agent;
 
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice;
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftPlanner;
@@ -82,11 +83,7 @@ abstract class AiEntitlementModeTestSupport {
 
     @Test void disabledCommercialEnforcementStillPersistsAgentAndVisionResults() throws Exception {
         when(generator.generate(any())).thenThrow(new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, AiFailureEvidence.NO_DISPATCH));
-        jdbc.update("""
-                UPDATE service_plans SET entitlement_policy=
-                    '{"schemaVersion":1,"capabilities":[],"limits":{"activeCattle":50,"workerSeats":10}}'::jsonb,
-                    entitlement_policy_revision=1 WHERE is_default=true
-                """);
+        EntitlementTestFixtures.configureDefaultFormula(jdbc, 50, 10, 0, 0, false);
         when(planner.plan(anyString(), anyList())).thenReturn(new AgentIntent(ReplyKind.ADVICE, "none", null, null, null, null, null, null));
         when(drafts.plan(anyString())).thenReturn(new AgentActionDraftChoice.NoAction(
                 AgentActionDraftChoice.Reason.MISSING_DETAILS, AgentActionDraftChoice.MissingField.MULTIPLE));

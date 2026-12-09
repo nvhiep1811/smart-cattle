@@ -6,7 +6,6 @@ import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabas
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.farm.FarmWorkerProfileTestFixture;
 import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
-import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -17,7 +16,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,11 +50,6 @@ class ExistingWorkerInvitationConcurrencyIntegrationTest extends FarmWorkerProfi
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     @Autowired PlatformTransactionManager transactions;
     @Autowired EntitlementUsageRepository usage;
-
-    @BeforeEach void defaultTestPolicy() {
-        EntitlementTestFixtures.configure(jdbc,
-                jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default", UUID.class));
-    }
 
     @Test void twoConcurrentInvitationsCannotReserveTheLastSeatTwice() throws Exception {
         Actor a = owner(), b = owner(), first = worker(a), second = worker(a);
@@ -150,17 +143,9 @@ class ExistingWorkerInvitationConcurrencyIntegrationTest extends FarmWorkerProfi
     }
 
     private void policy(Actor owner, long seats) {
-        UUID plan = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status)
-                VALUES (?,?,'Invitation seat fixture',10000,'VND',1,'ACTIVE')
-                """, plan, "INV_" + plan);
-        jdbc.update("""
-                INSERT INTO farm_entitlement_terms(id,farm_id,service_plan_id,effective_at,expires_at,
-                    policy_snapshot,policy_revision,policy_origin) VALUES (?,?,?,?,?,?::jsonb,1,'EXPLICIT')
-                """, UUID.randomUUID(), owner.farm(), plan, Timestamp.from(Instant.now().minusSeconds(60)),
-                Timestamp.from(Instant.parse("2090-01-01T00:00:00Z")),
-                "{\"schemaVersion\":1,\"capabilities\":[],\"limits\":{\"activeCattle\":50,\"workerSeats\":" + seats + "}}");
+        EntitlementTestFixtures.setFreeAccountPolicy(jdbc, owner.user(), """
+                {"schemaVersion":3,"capabilities":[],"limits":{"activeCattle":50,"workerSeats":%d,"aiAgentMonthly":0,"aiVisionMonthly":0}}
+                """.formatted(seats));
     }
 
     private <T> List<T> concurrently(Callable<T> first, Callable<T> second) throws Exception {

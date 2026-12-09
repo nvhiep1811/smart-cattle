@@ -35,6 +35,7 @@ import {
 import { useFarmSession } from '@/hooks/useFarmSession';
 import { CarePanelHeader } from '@/modules/tenant/lots/components/CareDayPanel';
 import { InventoryTabs } from '../components/InventoryTabs';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 // Kho · Mã tai: the ear tags the farm bought in or its cows came with, one row each, in six states: free; being issued
 // (held by an intake, grouped under it with how far it got); worn by a cow in the herd; to be put back (fell off a cow
@@ -436,11 +437,12 @@ const BAD = 'ring-2 ring-danger';
 
 const AddTagsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { t } = useLingui();
+  const draft = useDialogDraft('ear-tags-add');
   const add = useAddEarTags();
   const stock = useEarTags();
-  const [prefix, setPrefix] = useState('SC-');
-  const [from, setFrom] = useState('28011');
-  const [to, setTo] = useState('28020');
+  const [prefix, setPrefix] = draft.useField('prefix', 'SC-');
+  const [from, setFrom] = draft.useField('from', '28011');
+  const [to, setTo] = draft.useField('to', '28020');
   const a = Number(from);
   const b = Number(to);
   // One rule broken at a time, on the field it belongs to; the range only counts once every rule holds.
@@ -496,7 +498,10 @@ const AddTagsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             disabled={!valid || add.isPending}
             onClick={() =>
               add.mutate(codes, {
-                onSuccess: () => document.querySelector<HTMLDialogElement>('dialog[open]')?.close(),
+                onSuccess: () => {
+                  draft.clear();
+                  document.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+                },
               })
             }
             className="inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-xl border-0 bg-brand px-4 text-[15px] font-bold text-on-brand hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"

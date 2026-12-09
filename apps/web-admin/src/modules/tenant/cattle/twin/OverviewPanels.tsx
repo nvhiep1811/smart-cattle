@@ -8,6 +8,7 @@ import {
   Camera,
   CheckCircle2,
   Circle,
+  ClipboardCheck,
   ScanLine,
   Scale,
   Syringe,
@@ -304,9 +305,20 @@ export const SkinScanPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
           </span>
         </>
       ) : (
-        <span className="text-sm text-ink-muted">
-          <Trans>Chưa quét da · quét bằng app hiện trường</Trans>
-        </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm text-ink-muted">
+            <Trans>Chưa quét</Trans>
+          </span>
+          {twin.status === 'ACTIVE' && (
+            <Link
+              to={`/app/tasks?cow=${twin.id}`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-bold text-brand-ink no-underline hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />
+              <Trans>Giao quét da</Trans>
+            </Link>
+          )}
+        </div>
       )}
     </TwinPanel>
   );

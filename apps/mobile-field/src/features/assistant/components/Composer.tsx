@@ -8,6 +8,7 @@ import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 export type ComposerHandle = {
   /** Prefills the input and focuses it so the worker can finish or edit their sentence. */
   prefill: (text: string) => void;
+  getDraft: () => string;
 };
 
 /**
@@ -22,6 +23,7 @@ export const Composer = memo(function Composer({
   onSend,
   onScanTag,
   onFocusInput,
+  initialDraft,
 }: {
   ref?: Ref<ComposerHandle>;
   online: boolean;
@@ -30,13 +32,15 @@ export const Composer = memo(function Composer({
   onSend: (text: string) => void;
   onScanTag: () => void;
   onFocusInput?: () => void;
+  initialDraft: string;
 }) {
   const { t } = useLingui();
   const { u } = useDesign();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialDraft);
   const input = useRef<TextInputInstance>(null);
 
   useImperativeHandle(ref, () => ({
+    getDraft: () => text,
     prefill: (next) => {
       setText(next);
       input.current?.focus();

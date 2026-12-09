@@ -2,15 +2,18 @@ package com.smartcattle.core_service.integration.operations.feeding;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.testsupport.catalog.LotFixtures;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -28,10 +31,18 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-@SpringBootTest(properties={"spring.flyway.default-schema=phase1d_feed_verify",
-        "spring.jpa.properties.hibernate.default_schema=phase1d_feed_verify", "spring.datasource.hikari.schema=phase1d_feed_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class FeedingCareIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @TestConfiguration
     static class BusinessTime {
         @Bean @Primary
@@ -43,33 +54,12 @@ class FeedingCareIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     record Actor(String token, UUID farm, UUID user) {}
-    final List<Actor> owners=new ArrayList<>();
-    @AfterEach void cleanup() {
-        assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase1d_feed_verify");
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for(Actor a:owners) {
-                jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?",a.farm());
-                for(String t:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))jdbc.update("delete from "+t+" where farm_id=?",a.farm());
-                for(String t:List.of("notifications","notification_deliveries","notification_events","feed_completeness_confirmations","batch_feed_revisions","cattle_batch_memberships","expense_records","operations_audit_logs","work_tasks","care_records","care_schedules","daily_feed_logs","feeding_schedules","feed_types",
-                        "cattle_command_receipts","cattle_audit_logs","growth_records","cattle_movement_records","cattle_intake_records","cattle","barns","production_batches","farm_subscriptions","farm_memberships")) {
-                    if(Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null",Boolean.class,"phase1d_feed_verify."+t)))
-                        jdbc.update("delete from "+t+" where farm_id=?",a.farm());
-                }
-                jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
-                jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
-                jdbc.update("delete from farms where id=?",a.farm());
-            }
-            for(Actor a:owners) jdbc.update("delete from users where id=?",a.user());
-        });
-    }
     Actor owner() throws Exception {
         String n="feed_"+UUID.randomUUID().toString().replace("-","");
         var d=call(post("/test/farms").with(r->{r.setRemoteAddr(n);return r;}),
                 Map.of("username",n,"email",n+"@example.test","password","StrongPass!123","farmName",n),201);
-        Actor a=new Actor(d.path("token").asText(),UUID.fromString(d.at("/user/memberships/0/farmId").asText()),UUID.fromString(d.at("/user/id").asText()));
-        owners.add(a);return a;
+        return new Actor(d.path("token").asText(),UUID.fromString(d.at("/user/memberships/0/farmId").asText()),UUID.fromString(d.at("/user/id").asText()));
     }
     Actor worker(Actor a) throws Exception {
         Actor b=owner();
@@ -229,7 +219,7 @@ class FeedingCareIntegrationTest {
         Actor a=owner();String[] s=scope(a);
         String f=write(a,"/feed-types",Map.of("name","Bucket","unit","bucket","referencePrice",0),201).path("id").asText();
         var l=write(a,"/daily-feed-logs",log(s[0],f,null),201);assertThat(l.path("quantityKg").isNull()).isTrue();
-        String batch=write(a,"/production-batches",Map.of("name","Batch","startDate","2026-01-01"),201).path("id").asText();
+        String batch=LotFixtures.existingLot(jdbc,a.farm(),"Batch","2026-01-01").toString();
         patch(a,"/cattle/"+s[1],Map.of("productionBatchId",batch),409);
         write(a,"/feed-types",Map.of("name","Bucket","unit","kg","referencePrice",1),409);
         write(a,"/feed-types",Map.of("name","Bad","unit","kg","referencePrice",-1),400);

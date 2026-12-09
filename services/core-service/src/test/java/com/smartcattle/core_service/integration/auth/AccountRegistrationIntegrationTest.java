@@ -59,7 +59,11 @@ class AccountRegistrationIntegrationTest {
         String bearer = "Bearer " + auth.get("token").asString();
         UUID id = UUID.fromString(auth.get("user").get("id").asString());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_memberships WHERE user_id=?", Integer.class, id)).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM owner_free_allocations WHERE owner_user_id=?", Integer.class, id)).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM owner_free_allocations a
+                JOIN owner_plan_terms t USING (owner_user_id)
+                WHERE a.owner_user_id=? AND a.farm_id IS NULL AND t.price_vnd=0 AND t.expires_at IS NULL
+                """, Integer.class, id)).isEqualTo(1);
         mvc.perform(get("/auth/me").header("Authorization", bearer)).andExpect(status().isOk());
         mvc.perform(post("/auth/refresh").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"refreshToken\":\"" + auth.get("refreshToken").asString() + "\"}"))

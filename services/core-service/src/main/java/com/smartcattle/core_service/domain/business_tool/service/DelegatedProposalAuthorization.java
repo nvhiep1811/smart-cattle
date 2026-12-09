@@ -62,10 +62,12 @@ public class DelegatedProposalAuthorization {
         var member = rights.member(requester.farmId(), actor.getId());
         var owner = new OwnerSnapshot(actor.getId(), member.id(), member.membershipVersion(), actor.getTokenVersion());
         rights.requireOwner(requester.farmId(), owner); // Never load the private payload for a non-Owner.
-        lock(requester, actor.getId());
+        rights.lock(requester, actor.getId());
         entities.clear();
         sessions.requireFarm(authentication, requester.farmId());
         rights.requireOwner(requester.farmId(), owner);
+        // Check the approver before evaluating the requester's commercial policy.
+        requireCurrent(requester);
         var stored = delegated.find(requester.farmId(), proposalId, true);
         if (stored.approver() != null && !stored.approver().equals(owner))
             throw new AppException(ErrorCode.CONFLICT, "Proposal is bound to another approval session version");

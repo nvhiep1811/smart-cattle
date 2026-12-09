@@ -5,10 +5,15 @@ import com.smartcattle.core_service.domain.farm.service.FarmEmailVerificationSer
 import com.smartcattle.core_service.domain.farm.service.FarmRegistrationDraftCleanupService;
 import com.smartcattle.core_service.domain.farm.service.OnboardingService;
 import com.smartcattle.core_service.integration.email.EmailOutboxPayloadCipher;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -21,7 +26,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         "app.email.public-web-origin=https://smartcattle.test",
         "app.email.outbox.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 })
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class FarmEmailVerificationIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource static void bindOwnedSchema(DynamicPropertyRegistry properties) {
+        SCHEMA.bind(properties);
+    }
+
+    @AfterAll static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) {
+        SCHEMA.drop(jdbc);
+    }
+
     @Autowired OnboardingService onboarding;
     @Autowired FarmEmailVerificationService verification;
     @Autowired EmailOutboxPayloadCipher cipher;
@@ -47,7 +63,7 @@ class FarmEmailVerificationIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT secret_payload FROM email_outbox WHERE idempotency_key LIKE ?",
                     byte[].class, "farm-verify:" + username + ":%")) .isNull();
         } finally {
-            cleanup(username, email, "Farm " + suffix);
+            cleanupDraft(username, email);
         }
     }
 
@@ -71,7 +87,7 @@ class FarmEmailVerificationIntegrationTest {
             assertThatThrownBy(() -> verification.confirm(oldToken)).isInstanceOf(RuntimeException.class);
             assertThat(verification.confirm(currentToken(email)).getToken()).isNotBlank();
         } finally {
-            cleanup(username, email, farmName);
+            cleanupDraft(username, email);
         }
     }
 
@@ -98,7 +114,7 @@ class FarmEmailVerificationIntegrationTest {
             onboarding.register(request);
             assertThat(count("farm_registration_drafts", "email", email)).isEqualTo(1);
         } finally {
-            cleanup(username, email, farmName);
+            cleanupDraft(username, email);
         }
     }
 
@@ -122,7 +138,7 @@ class FarmEmailVerificationIntegrationTest {
             assertThat(count("users", "email", email)).isEqualTo(1);
             assertThat(count("farms", "name", farmName)).isEqualTo(1);
         } finally {
-            cleanup(username, email, farmName);
+            cleanupDraft(username, email);
         }
     }
 
@@ -147,7 +163,7 @@ class FarmEmailVerificationIntegrationTest {
             assertThat(profile.get("terms_accepted_at")).isNotNull();
             assertThat(profile.get("owner")).isEqualTo(true);
         } finally {
-            cleanup(username, email, farmName);
+            cleanupDraft(username, email);
         }
     }
 
@@ -173,7 +189,7 @@ class FarmEmailVerificationIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT phone FROM farm_registration_drafts WHERE email=?", String.class,
                     email)).isEqualTo("+66812345678");
         } finally {
-            cleanup(username, email, "Farm " + suffix);
+            cleanupDraft(username, email);
         }
     }
 
@@ -218,13 +234,8 @@ class FarmEmailVerificationIntegrationTest {
         return link.substring(link.indexOf("#token=") + 7);
     }
 
-    private void cleanup(String username, String email, String farmName) {
-        jdbc.update("DELETE FROM refresh_tokens WHERE user_id IN (SELECT id FROM users WHERE email=?)", email);
-        jdbc.update("DELETE FROM farm_subscriptions WHERE farm_id IN (SELECT f.id FROM farms f JOIN farm_memberships m ON m.farm_id=f.id JOIN users u ON u.id=m.user_id WHERE u.email=?)", email);
-        jdbc.update("DELETE FROM farm_registration_profiles WHERE owner_user_id IN (SELECT id FROM users WHERE email=?)", email);
-        jdbc.update("DELETE FROM farm_memberships WHERE user_id IN (SELECT id FROM users WHERE email=?)", email);
-        jdbc.update("DELETE FROM farms WHERE name=?", farmName);
-        jdbc.update("DELETE FROM users WHERE email=?", email);
+    private void cleanupDraft(String username, String email) {
+        // Verified owners have an immutable allocation proof; drop the owned schema after the class.
         jdbc.update("DELETE FROM email_outbox WHERE idempotency_key LIKE ?", "farm-verify:" + username + ":%");
         jdbc.update("DELETE FROM farm_registration_drafts WHERE email=?", email);
     }

@@ -57,6 +57,15 @@ export function useMonthTasks(year: number, month: number) {
     await Promise.all([tasks.refetch(), ids.length > 0 ? specs.refetch() : Promise.resolve()]);
   }, [tasks, specs, ids.length]);
 
+  const missing = !tasks.data ? tasks : ids.length > 0 && !specs.data ? specs : null;
+  const status: 'ready' | 'loading' | 'offline' | 'error' = !missing
+    ? 'ready'
+    : missing.fetchStatus === 'paused'
+      ? 'offline'
+      : missing.isFetching
+        ? 'loading'
+        : 'error';
+
   return useMemo(() => {
     const review = new Map<string, 'SUBMITTED' | 'RETURNED'>();
     const plan = new Map<string, string | null>();
@@ -76,9 +85,9 @@ export function useMonthTasks(year: number, month: number) {
       accepted,
       plan,
       handedInAt,
-      isLoading: tasks.isLoading,
+      status,
       isRefetching: tasks.isRefetching || specs.isRefetching,
       refetch,
     };
-  }, [tasks.data, tasks.isLoading, tasks.isRefetching, specs.data, specs.isRefetching, refetch]);
+  }, [tasks.data, tasks.isRefetching, specs.data, specs.isRefetching, refetch, status]);
 }

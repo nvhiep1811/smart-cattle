@@ -6,7 +6,6 @@ import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftPlanner;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -15,7 +14,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterEach;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,9 +23,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -34,19 +35,22 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {
-        "spring.flyway.default-schema=phase3a2_concurrency_verify",
-        "spring.jpa.properties.hibernate.default_schema=phase3a2_concurrency_verify",
-        "spring.datasource.hikari.schema=phase3a2_concurrency_verify",
-        "APP_AGENT_ACTIONS_ENABLED=true"})
+@SpringBootTest(properties = "APP_AGENT_ACTIONS_ENABLED=true")
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AgentActionProposalConcurrencyTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     @MockitoBean(answers = Answers.CALLS_REAL_METHODS) AgentActionDraftPlanner planner;
-    private final List<Actor> created = new ArrayList<>();
 
     record Actor(String token, UUID farmId, UUID userId) { }
 
@@ -62,43 +66,12 @@ class AgentActionProposalConcurrencyTest {
         Actor actor = new Actor(data.path("token").asText(),
                 UUID.fromString(data.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(data.at("/user/id").asText()));
-        created.add(actor);
         return actor;
     }
 
-    @AfterEach
-    void cleanupOnlyOwnedFixtures() {
-        assertThat(jdbc.queryForObject("SELECT current_schema()", String.class))
-                .isEqualTo("phase3a2_concurrency_verify");
-        new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
-            for (Actor actor : created) {
-                UUID farmId = actor.farmId();
-                jdbc.update("DELETE FROM agent_action_proposal_events WHERE proposal_id IN "
-                        + "(SELECT id FROM agent_action_proposals WHERE farm_id=?)", farmId);
-                jdbc.update("DELETE FROM agent_action_proposals WHERE farm_id=?", farmId);
-                jdbc.update("DELETE FROM agent_messages WHERE farm_id=?", farmId);
-                jdbc.update("DELETE FROM agent_conversations WHERE farm_id=?", farmId);
-                jdbc.update("UPDATE work_tasks SET time_slot_id=NULL,execution_round_id=NULL,planned_starts_at=NULL,planned_ends_at=NULL,timing_state='UNSCHEDULED' WHERE farm_id=?", farmId);
-                for(String table:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))
-                    jdbc.update("DELETE FROM "+table+" WHERE farm_id=?",farmId);
-                jdbc.update("DELETE FROM work_tasks WHERE farm_id=?", farmId);
-                jdbc.update("DELETE FROM care_schedules WHERE farm_id=?", farmId);
-                jdbc.update("DELETE FROM sale_plan_items WHERE farm_id=?", farmId);
-                jdbc.update("DELETE FROM sale_plans WHERE farm_id=?", farmId);
-                for (String table : List.of("farm_ai_operations", "farm_ai_usage_buckets",
-                        "feed_completeness_confirmations", "batch_feed_revisions",
-                        "cattle_batch_memberships", "operations_audit_logs", "expense_records",
-                        "cattle_command_receipts", "cattle_audit_logs", "growth_records",
-                        "cattle_movement_records", "cattle_intake_records", "cattle", "barns",
-                        "production_batches", "farm_subscriptions", "farm_memberships")) {
-                    jdbc.update("DELETE FROM " + table + " WHERE farm_id=?", farmId);
-                }
-                jdbc.update("DELETE FROM sync_change_logs WHERE farm_id=?", farmId);
-                jdbc.update("DELETE FROM sync_farm_counters WHERE farm_id=?", farmId);
-                jdbc.update("DELETE FROM farms WHERE id=?", farmId);
-                jdbc.update("DELETE FROM users WHERE id=?", actor.userId());
-            }
-        });
+    private void assertFixtureSchema() {
+        assertThat(jdbc.queryForObject("SELECT current_database()", String.class)).isEqualTo("smartcattle_test");
+        assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).matches("agent_quota_it_[a-f0-9]{32}");
     }
 
     private UUID confirmedCareProposal(Actor actor) throws Exception {
@@ -304,19 +277,18 @@ class AgentActionProposalConcurrencyTest {
     void deadlineAfterCareWriteRollsBackAllDomainSideEffects() throws Exception {
         Actor actor = owner();
         UUID proposalId = confirmedCareProposal(actor);
-        assertThat(jdbc.queryForObject("SELECT current_schema()", String.class))
-                .isEqualTo("phase3a2_concurrency_verify");
+        assertFixtureSchema();
         jdbc.execute("DROP TRIGGER IF EXISTS agent_execution_delay ON "
-                + "phase3a2_concurrency_verify.cattle_command_receipts");
-        jdbc.execute("DROP FUNCTION IF EXISTS phase3a2_concurrency_verify.agent_execution_delay()");
-        jdbc.execute("DROP SEQUENCE IF EXISTS phase3a2_concurrency_verify.agent_execution_delay_hits");
-        jdbc.execute("CREATE SEQUENCE phase3a2_concurrency_verify.agent_execution_delay_hits");
+                + "cattle_command_receipts");
+        jdbc.execute("DROP FUNCTION IF EXISTS agent_execution_delay()");
+        jdbc.execute("DROP SEQUENCE IF EXISTS agent_execution_delay_hits");
+        jdbc.execute("CREATE SEQUENCE agent_execution_delay_hits");
         jdbc.execute("""
-                CREATE FUNCTION phase3a2_concurrency_verify.agent_execution_delay()
+                CREATE FUNCTION agent_execution_delay()
                 RETURNS trigger AS $fn$
                 DECLARE deadline timestamptz;
                 BEGIN
-                  PERFORM nextval('phase3a2_concurrency_verify.agent_execution_delay_hits');
+                  PERFORM nextval('agent_execution_delay_hits');
                   SELECT expires_at INTO deadline FROM agent_action_proposals
                   WHERE id=split_part(NEW.command_key, ':', 2)::uuid;
                   PERFORM pg_sleep(GREATEST(0,
@@ -327,10 +299,10 @@ class AgentActionProposalConcurrencyTest {
                 """);
         jdbc.execute("""
                 CREATE TRIGGER agent_execution_delay
-                AFTER INSERT ON phase3a2_concurrency_verify.cattle_command_receipts
+                AFTER INSERT ON cattle_command_receipts
                 FOR EACH ROW WHEN (NEW.route='/care-schedules'
                     AND NEW.command_key LIKE 'agent-proposal:%')
-                EXECUTE FUNCTION phase3a2_concurrency_verify.agent_execution_delay()
+                EXECUTE FUNCTION agent_execution_delay()
                 """);
         try {
             Integer syncBefore = jdbc.queryForObject("SELECT count(*) FROM sync_change_logs WHERE farm_id=?",
@@ -348,7 +320,7 @@ class AgentActionProposalConcurrencyTest {
                     .andExpect(status().isConflict());
 
             assertThat(jdbc.queryForObject("SELECT is_called FROM "
-                    + "phase3a2_concurrency_verify.agent_execution_delay_hits", Boolean.class)).isTrue();
+                    + "agent_execution_delay_hits", Boolean.class)).isTrue();
             assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?",
                     Integer.class, actor.farmId())).isZero();
             assertThat(jdbc.queryForObject("SELECT count(*) FROM work_tasks WHERE farm_id=?",
@@ -364,9 +336,9 @@ class AgentActionProposalConcurrencyTest {
                     String.class, proposalId)).isEqualTo("EXPIRED");
         } finally {
             jdbc.execute("DROP TRIGGER IF EXISTS agent_execution_delay ON "
-                    + "phase3a2_concurrency_verify.cattle_command_receipts");
-            jdbc.execute("DROP FUNCTION IF EXISTS phase3a2_concurrency_verify.agent_execution_delay()");
-            jdbc.execute("DROP SEQUENCE IF EXISTS phase3a2_concurrency_verify.agent_execution_delay_hits");
+                    + "cattle_command_receipts");
+            jdbc.execute("DROP FUNCTION IF EXISTS agent_execution_delay()");
+            jdbc.execute("DROP SEQUENCE IF EXISTS agent_execution_delay_hits");
         }
     }
 
@@ -374,19 +346,18 @@ class AgentActionProposalConcurrencyTest {
     void deadlineAfterSuccessUpdateButBeforeCommitStillRollsBack() throws Exception {
         Actor actor = owner();
         UUID proposalId = confirmedCareProposal(actor);
-        assertThat(jdbc.queryForObject("SELECT current_schema()", String.class))
-                .isEqualTo("phase3a2_concurrency_verify");
+        assertFixtureSchema();
         jdbc.execute("DROP TRIGGER IF EXISTS agent_commit_delay ON "
-                + "phase3a2_concurrency_verify.agent_action_proposal_events");
-        jdbc.execute("DROP FUNCTION IF EXISTS phase3a2_concurrency_verify.agent_commit_delay()");
-        jdbc.execute("DROP SEQUENCE IF EXISTS phase3a2_concurrency_verify.agent_commit_delay_hits");
-        jdbc.execute("CREATE SEQUENCE phase3a2_concurrency_verify.agent_commit_delay_hits");
+                + "agent_action_proposal_events");
+        jdbc.execute("DROP FUNCTION IF EXISTS agent_commit_delay()");
+        jdbc.execute("DROP SEQUENCE IF EXISTS agent_commit_delay_hits");
+        jdbc.execute("CREATE SEQUENCE agent_commit_delay_hits");
         jdbc.execute("""
-                CREATE FUNCTION phase3a2_concurrency_verify.agent_commit_delay()
+                CREATE FUNCTION agent_commit_delay()
                 RETURNS trigger AS $fn$
                 DECLARE deadline timestamptz;
                 BEGIN
-                  PERFORM nextval('phase3a2_concurrency_verify.agent_commit_delay_hits');
+                  PERFORM nextval('agent_commit_delay_hits');
                   SELECT expires_at INTO deadline FROM agent_action_proposals WHERE id=NEW.proposal_id;
                   PERFORM pg_sleep(GREATEST(0,
                     EXTRACT(EPOCH FROM deadline-clock_timestamp()) + 0.1)::double precision);
@@ -396,9 +367,9 @@ class AgentActionProposalConcurrencyTest {
                 """);
         jdbc.execute("""
                 CREATE TRIGGER agent_commit_delay
-                AFTER INSERT ON phase3a2_concurrency_verify.agent_action_proposal_events
+                AFTER INSERT ON agent_action_proposal_events
                 FOR EACH ROW WHEN (NEW.event_type='EXEC_OK')
-                EXECUTE FUNCTION phase3a2_concurrency_verify.agent_commit_delay()
+                EXECUTE FUNCTION agent_commit_delay()
                 """);
         try {
             jdbc.update("UPDATE agent_action_proposals "
@@ -410,7 +381,7 @@ class AgentActionProposalConcurrencyTest {
                             .header("X-Farm-Id", actor.farmId()))
                     .andExpect(status().isConflict());
             assertThat(jdbc.queryForObject("SELECT is_called FROM "
-                    + "phase3a2_concurrency_verify.agent_commit_delay_hits", Boolean.class)).isTrue();
+                    + "agent_commit_delay_hits", Boolean.class)).isTrue();
             assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?",
                     Integer.class, actor.farmId())).isZero();
             assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts "
@@ -420,9 +391,9 @@ class AgentActionProposalConcurrencyTest {
                     String.class, proposalId)).isEqualTo("EXPIRED");
         } finally {
             jdbc.execute("DROP TRIGGER IF EXISTS agent_commit_delay ON "
-                    + "phase3a2_concurrency_verify.agent_action_proposal_events");
-            jdbc.execute("DROP FUNCTION IF EXISTS phase3a2_concurrency_verify.agent_commit_delay()");
-            jdbc.execute("DROP SEQUENCE IF EXISTS phase3a2_concurrency_verify.agent_commit_delay_hits");
+                    + "agent_action_proposal_events");
+            jdbc.execute("DROP FUNCTION IF EXISTS agent_commit_delay()");
+            jdbc.execute("DROP SEQUENCE IF EXISTS agent_commit_delay_hits");
         }
     }
 

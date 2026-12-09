@@ -1,9 +1,4 @@
 import * as Crypto from 'expo-crypto';
-import {
-  getNoticePreferences,
-  saveNoticePreferences,
-  type NoticePreferences,
-} from '@/api/notifications.api';
 import * as pushApi from '@/api/push.api';
 import { getStorageItem, removeStorageItem, setStorageItem } from '@/lib/auth/token-storage';
 import {
@@ -55,7 +50,7 @@ const deps: Deps = {
   revoke: pushApi.revokeInstallation,
 };
 
-const syncDeps: SyncDeps<NoticePreferences> = {
+const syncDeps: SyncDeps = {
   installation: deps,
   loadSyncState: async () => {
     if (syncStateCache.loaded) return syncStateCache.value;
@@ -71,16 +66,11 @@ const syncDeps: SyncDeps<NoticePreferences> = {
       await removeStorageItem(SYNC_KEY);
     }
   },
-  getPreferences: getNoticePreferences,
-  savePreferences: saveNoticePreferences,
 };
 
-/**
- * Registers this phone when its installation fingerprint changed, then ensures the push channel
- * is enabled for this worker in the active farm without repeating unchanged registration calls.
- */
-export async function registerThisPhone(device: Device, farmId: string, userId?: string) {
-  await syncPushRegistration({ userId, farmId, device }, syncDeps);
+/** Registers this phone when its installation fingerprint changed, independently of farm settings. */
+export async function registerThisPhone(device: Device, userId?: string) {
+  await syncPushRegistration({ userId, device }, syncDeps);
 }
 
 /** Best effort on sign-out, while the session still holds: the server stops pushing to this phone. */

@@ -6,13 +6,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
-import com.smartcattle.core_service.domain.subscription.entitlement.PlanPolicyRepository;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementReadinessService;
-import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewService;
-import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewRepository;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementReadinessRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionOrderRepository;
 import com.smartcattle.core_service.domain.subscription.repository.ServicePlanCatalogRepository;
+import jakarta.validation.Validation;
 import java.util.List;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
@@ -80,10 +76,25 @@ class AiMonthlyPolicyIntegrationTest {
                 VALUES (?,?,?,?,'2026-10-01Z','2026-11-01Z',?::jsonb,1,'EXPLICIT')
                 """, UUID.randomUUID(), farm, plan, order, V1);
         var ordersBefore = jdbc.queryForList("SELECT * FROM subscription_orders");
+        for (var row : ordersBefore) {
+            // V256 leaves account purchase metadata unset on existing orders.
+            row.put("owner_user_id", null);
+            row.put("herd_size", null);
+        }
         var termsBefore = jdbc.queryForList("SELECT * FROM farm_entitlement_terms");
         var plansBefore = jdbc.queryForList("SELECT * FROM service_plans ORDER BY id");
+        for (var row : plansBefore) {
+            // V260 adds the approved formula to the untouched built-in default only.
+            boolean builtInDefault = "DEFAULT".equals(row.get("code")) && Boolean.TRUE.equals(row.get("is_default"));
+            row.put("formula", builtInDefault ? jdbc.queryForObject("SELECT ?::jsonb", Object.class, """
+                    {"baseFeeVnd":0,"perCowVnd":10000,"freeCows":50,"staffBase":2,"staffPerStep":1,"farms":1,
+                     "scanOn":true,"scanBase":0,"scanPerCow":1,"botOn":true,"botBase":0,"botPerCow":0.4,
+                     "fcrReport":false,"lotProfit":false,"stepCows":50}
+                    """) : null);
+            row.put("formula_revision", builtInDefault ? 1L : 0L);
+        }
         var checksums = jdbc.queryForList("SELECT version,checksum FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
-        flyway(null).migrate();
+        flyway("261").migrate();
         var ordersAfter = jdbc.queryForList("SELECT * FROM subscription_orders");
         for (var row : ordersAfter) {
             // Additive payment-resolution columns are not mutations of purchased snapshots.
@@ -116,56 +127,16 @@ class AiMonthlyPolicyIntegrationTest {
                 .isEqualTo("2");
     }
 
-    @Test void newOfferAndUndispatchedOrderRequireSchemaTwo() {
-        flyway(null).migrate();
-        var policies = new PlanPolicyRepository(jdbc, codec, JsonMapper.builder().build());
-        assertThatThrownBy(() -> policies.requireSnapshot(plan)).isInstanceOfSatisfying(AppException.class,
-                failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
-        var orders = new SubscriptionOrderRepository(jdbc, new ObjectMapper(), codec);
-        UUID oldPrepared = createOrder(V1);
-        assertThatThrownBy(() -> orders.requireExplicitPolicyForDispatch(farm, oldPrepared))
-                .isInstanceOfSatisfying(AppException.class,
-                        failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
-        jdbc.update("UPDATE service_plans SET entitlement_policy=?::jsonb WHERE id=?", V2, plan);
-        assertThat(policies.requireSnapshot(plan).policy().schemaVersion()).isEqualTo(2);
-        jdbc.update("UPDATE subscription_orders SET status='EXPIRED' WHERE id=?", oldPrepared);
-        orders.requireExplicitPolicyForDispatch(farm, createOrder(V2));
-    }
-
-    @Test void schemaOneCatalogIsReadableButNotPurchasable() {
-        flyway(null).migrate();
-        var catalog = new ServicePlanCatalogRepository(jdbc, new ObjectMapper(), codec);
-        var oldOffer = catalog.findPublished().stream().filter(item -> item.plan().id().equals(plan))
-                .findFirst().orElseThrow();
-        assertThat(oldOffer.policy().schemaVersion()).isEqualTo(1);
-        assertThat(oldOffer.purchasable()).isFalse();
-        jdbc.update("UPDATE service_plans SET entitlement_policy=?::jsonb WHERE id=?", V2, plan);
-        assertThat(catalog.findPublished().stream().filter(item -> item.plan().id().equals(plan))
-                .findFirst().orElseThrow().purchasable()).isTrue();
-    }
-
     @Test void invalidExistingPolicyAbortsUpgradeWithoutRewrite() {
         // Simulate preexisting corruption only in this owned test schema.
         jdbc.execute("ALTER TABLE service_plans DROP CONSTRAINT ck_service_plan_entitlement_policy");
         String invalid = V1.replace("\"workerSeats\":null", "\"workerSeats\":-1");
         jdbc.update("UPDATE service_plans SET entitlement_policy=?::jsonb WHERE id=?", invalid, plan);
         var before = jdbc.queryForList("SELECT * FROM service_plans ORDER BY id");
-        assertThatThrownBy(() -> flyway(null).migrate()).hasStackTraceContaining("Existing entitlement policy requires review");
+        assertThatThrownBy(() -> flyway("261").migrate()).hasStackTraceContaining("Existing entitlement policy requires review");
         assertThat(jdbc.queryForList("SELECT * FROM service_plans ORDER BY id")).isEqualTo(before);
         assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history WHERE success", Integer.class))
                 .isEqualTo(75);
-    }
-
-    @Test void enforceReadinessRequiresMonthlyDefaultAndOfferedPolicies() {
-        flyway(null).migrate();
-        jdbc.update("UPDATE subscription_entitlement_rollout SET legacy_reviewed=true");
-        jdbc.update("UPDATE service_plans SET entitlement_policy=?::jsonb,entitlement_policy_revision=1 WHERE is_default", V1);
-        var readiness = new EntitlementReadinessService(new EntitlementReadinessRepository(jdbc),
-                new LegacyEntitlementReviewService(new LegacyEntitlementReviewRepository(jdbc), codec));
-        assertThat(readiness.validate().blockers()).extracting(issue -> issue.reason())
-                .contains("UNCONFIGURED_DEFAULT_POLICY", "UNCONFIGURED_OFFERED_POLICY");
-        jdbc.update("UPDATE service_plans SET entitlement_policy=?::jsonb WHERE id=? OR is_default", V2, plan);
-        assertThat(readiness.validate().ready()).isTrue();
     }
 
     @ParameterizedTest
@@ -186,7 +157,7 @@ class AiMonthlyPolicyIntegrationTest {
         }
         var ordersBefore = jdbc.queryForList("SELECT * FROM subscription_orders");
         var termsBefore = jdbc.queryForList("SELECT * FROM farm_entitlement_terms");
-        assertThatThrownBy(() -> flyway(null).migrate()).hasStackTraceContaining("Existing entitlement policy requires review");
+        assertThatThrownBy(() -> flyway("261").migrate()).hasStackTraceContaining("Existing entitlement policy requires review");
         assertThat(jdbc.queryForList("SELECT * FROM subscription_orders")).isEqualTo(ordersBefore);
         assertThat(jdbc.queryForList("SELECT * FROM farm_entitlement_terms")).isEqualTo(termsBefore);
         assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history WHERE success", Integer.class)).isEqualTo(75);
@@ -194,7 +165,7 @@ class AiMonthlyPolicyIntegrationTest {
     }
 
     @Test void databaseMatchesStrictMonthlyBoundary() {
-        flyway(null).migrate();
+        flyway("261").migrate();
         assertThat(jdbc.queryForObject("SELECT subscription_entitlement_policy_valid(?::jsonb)", Boolean.class, V2)).isTrue();
         for (String invalid : List.of(V2.replace("\"aiAgentMonthly\":31,", ""),
                 V2.replace("\"aiAgentMonthly\":31", "\"aiAgentMonthly\":null"),

@@ -64,8 +64,10 @@ public class NotificationEventService implements NotificationEvents {
                     event.code().resourceType(), event.resourceId(), event.code().presentationCode(), event.params()), Locale.ENGLISH);
             events.inbox(id, event, at, view.title(), view.content(), priority);
         }
-        if (selected.channels().contains(Channel.PUSH)) events.delivery(id, event.farmId(), Channel.PUSH, true, at);
-        if (selected.channels().contains(Channel.EMAIL)) events.delivery(id, event.farmId(), Channel.EMAIL,
+        boolean ownerPlan = "OWNER_PLAN_TERM".equals(event.code().resourceType());
+        if (!ownerPlan && selected.channels().contains(Channel.PUSH)) events.delivery(id, event.farmId(), Channel.PUSH, true, at);
+        if ((!ownerPlan || event.code() == Code.SUBSCRIPTION_EXPIRY_REMINDER) && selected.channels().contains(Channel.EMAIL))
+            events.delivery(id, event.farmId(), Channel.EMAIL,
                 mailboxes.current(event.recipientUserId()).isPresent(), at);
     }
 }

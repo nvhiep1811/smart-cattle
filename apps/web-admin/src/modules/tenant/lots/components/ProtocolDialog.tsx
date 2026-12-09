@@ -1,5 +1,5 @@
 import { useLingui, Trans } from '@lingui/react/macro';
-import React, { useState } from 'react';
+import React from 'react';
 import { Check, Minus, Plus, ShieldAlert, Stethoscope } from 'lucide-react';
 import type { CareProtocol } from '@/api/tenant/careTemplates';
 import { Button } from '@/components/ui/Button';
@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
 import { IosSection } from '@/components/ui/IosPanel';
 import { useHealthSigns } from '@/hooks/queries/tenant/useHealthCases';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 const stepClass =
   'inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-surface-sunken text-ink hover:bg-line disabled:cursor-not-allowed disabled:opacity-40';
@@ -57,9 +58,10 @@ export const ProtocolDialog: React.FC<{
   onSave: (next: CareProtocol) => void;
   onClose: () => void;
 }> = ({ name, protocol, lengthDays, editable, onSave, onClose }) => {
+  const draft = useDialogDraft(`protocol:${name}`);
   const { t } = useLingui();
   const signs = useHealthSigns().data ?? [];
-  const [p, setP] = useState(protocol);
+  const [p, setP] = draft.useField('p', protocol);
   const set = (patch: Partial<CareProtocol>) => setP((now) => ({ ...now, ...patch }));
   const picked = p.signs ?? [];
   const assess = Math.min(p.assessDay ?? lengthDays, lengthDays);
@@ -74,6 +76,7 @@ export const ProtocolDialog: React.FC<{
       as="form"
       onSubmit={(e) => {
         e.preventDefault();
+        draft.clear();
         onSave({ ...p, disease: p.disease.trim(), escalation: p.escalation?.trim() || null });
       }}
       bodyClassName="flex flex-col gap-5 bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]"

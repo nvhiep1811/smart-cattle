@@ -40,6 +40,9 @@ export const getMe = () => api<AuthUser>('/auth/me');
 export const saveMyLocale = (locale: 'vi' | 'en') =>
   api<AuthUser>('/auth/me', { method: 'PATCH', body: { locale } });
 
+export const saveMyDisplayName = (displayName: string) =>
+  api<AuthUser>('/auth/me', { method: 'PATCH', body: { displayName } });
+
 export const login = (usernameOrEmail: string, password: string, deviceId: string) =>
   api<AuthResponse>('/auth/login', {
     method: 'POST',

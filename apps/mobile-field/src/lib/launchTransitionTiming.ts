@@ -17,6 +17,26 @@ export function computeRemainingHoldMs(elapsedMs: number, minVisibleMs = MIN_VIS
   return Math.max(0, minVisibleMs - safeElapsed);
 }
 
+/** Release the native splash once, after either the entry route or a direct route commits. */
+export function createNativeSplashHandoff(
+  nextFrame: (callback: () => void) => void,
+  hide: () => void,
+) {
+  let scheduled = false;
+  const release = () => {
+    if (scheduled) return;
+    scheduled = true;
+    nextFrame(hide);
+  };
+
+  return {
+    afterEntry: release,
+    afterNavigation(pathname: string, navigationReady: boolean, sessionReady: boolean) {
+      if (pathname !== '/' && navigationReady && sessionReady) release();
+    },
+  };
+}
+
 const wait = (ms: number) =>
   ms <= 0 ? Promise.resolve() : new Promise<void>((resolve) => setTimeout(resolve, ms));
 

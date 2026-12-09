@@ -2,14 +2,30 @@
 import { bootLog, reportSlowModules } from '@/lib/boot';
 import '../../global.css';
 import '@/lib/boot-css';
-import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import { Stack, usePathname, useRootNavigationState, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppProviders } from '@/providers';
 import { colors } from '@/constants/colors';
+import { useSession } from '@/features/auth';
+import { nativeSplashHandoff } from '@/lib/nativeSplash';
 
-// Held until the entry route knows where to go, so the first frame is the right screen.
+// Held until the launcher entry or a direct route is ready to take over.
 void SplashScreen.preventAutoHideAsync();
+
+function DirectRouteSplashHandoff() {
+  const pathname = usePathname();
+  const navigationReady = Boolean(useRootNavigationState()?.key);
+  const { state } = useSession();
+  const sessionReady = state.status !== 'loading';
+
+  useEffect(() => {
+    nativeSplashHandoff.afterNavigation(pathname, navigationReady, sessionReady);
+  }, [pathname, navigationReady, sessionReady]);
+
+  return null;
+}
 
 /** Global fallback when an unexpected runtime error hits any route instead of showing a blank screen. */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
@@ -69,6 +85,7 @@ export default function RootLayout() {
         <Stack.Screen name="(app)" options={{ animation: 'fade', animationDuration: 200 }} />
         <Stack.Screen name="(auth)" options={{ animation: 'fade', animationDuration: 200 }} />
       </Stack>
+      <DirectRouteSplashHandoff />
     </AppProviders>
   );
 }

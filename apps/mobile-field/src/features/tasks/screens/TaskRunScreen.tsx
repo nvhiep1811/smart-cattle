@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -65,6 +66,7 @@ const clockOf = (local?: string | null) => (local ? formatClock(local) : null);
  */
 export function TaskRunScreen({ id }: { id: string }) {
   const { u } = useDesign();
+  const { t } = useLingui();
   const { task, isLoading, spec, look, start, complete, blocked } = useTaskRun(id);
   const cows = useTargets(id);
   const history = useTaskHistory(id, !!spec);
@@ -92,6 +94,7 @@ export function TaskRunScreen({ id }: { id: string }) {
   if (isLoading) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.ground }}>
+        <ScreenHeader compact title={t`Công việc`} back={back} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={colors.brand} />
         </View>
@@ -101,6 +104,7 @@ export function TaskRunScreen({ id }: { id: string }) {
   if (!task) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.ground }}>
+        <ScreenHeader compact title={t`Công việc`} back={back} />
         <View style={{ height: u(16) }} />
         <EmptyState
           icon={ClipboardX}
@@ -230,6 +234,7 @@ export function TaskRunScreen({ id }: { id: string }) {
     <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <ScreenHeader
+        compact
         title={head}
         titleLines={1}
         subtitle={

@@ -51,6 +51,19 @@ export interface DescribedPointLine {
   isReversal: boolean;
 }
 
+export function monthPointsView(
+  data: { total: number } | null | undefined,
+  failed: boolean,
+  fetchStatus: 'fetching' | 'paused' | 'idle',
+) {
+  if (data != null) {
+    return { status: failed || fetchStatus === 'paused' ? 'cached' : 'ready', total: data.total } as const;
+  }
+  if (fetchStatus === 'paused') return { status: 'offline', total: null } as const;
+  if (fetchStatus === 'fetching') return { status: 'loading', total: null } as const;
+  return { status: 'unavailable', total: null } as const;
+}
+
 const LATE_KINDS = new Set(['LATE_NORMAL', 'LATE_URGENT']);
 const REVERSAL_KINDS = new Set(['LATE_EXCUSED', 'HELD_REVERSED']);
 

@@ -129,7 +129,8 @@ export interface components {
         | 'CARE_SCHEDULE'
         | 'FEEDING_SCHEDULE'
         | 'VACCINATION_SCHEDULE'
-        | 'STOCK_ITEM';
+        | 'STOCK_ITEM'
+        | 'OWNER_PLAN_TERM';
       /** Format: uuid */
       resourceId: string;
       /**

@@ -83,6 +83,10 @@ public class SyncCoreChangePublisher implements OperationsChangePublisher, Cattl
         Objects.requireNonNull(actor, "actor");
         journal.append(new SyncChange(farm, EntityType.BARN, barnId, Operation.DELETE, null, null, actor));
     }
+    public void deletedBatch(UUID farm, UUID actor, UUID batchId) {
+        Objects.requireNonNull(actor, "actor");
+        journal.append(new SyncChange(farm, EntityType.PRODUCTION_BATCH, batchId, Operation.DELETE, null, null, actor));
+    }
     private void upsert(UUID farm, UUID actor, EntityType type, UUID id, Object projection) {
         Objects.requireNonNull(actor, "actor");
         journal.append(new SyncChange(farm, type, id, Operation.UPSERT, json.valueToTree(projection), null, actor));

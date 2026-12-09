@@ -1,76 +1,95 @@
+import { useLingui } from '@lingui/react/macro';
 import { ArrowRightLeft, CloudUpload, Package, ShieldAlert } from 'lucide-react-native';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { Group, GroupRow } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { useProfile } from '@/hooks/useAuth';
+import { listReadState } from '@/lib/listReadState';
 import { useOutbox } from '@/sync';
-import { useMyRequests } from '../hooks/useRequests';
+import type { useMyRequests } from '../hooks/useRequests';
 import { requestTitle, statusLook, type StatusTone } from '../utils/requests';
 
 const TONE: Record<StatusTone, string> = {
-  wait: colors.warning,
+  wait: colors.waiting,
   brand: colors.brandInk,
   danger: colors.danger,
   muted: colors.inkMuted,
 };
 
 /** The worker's own requests and what the owner decided, newest first. */
-export function MyRequests() {
+export function MyRequests({ query: q }: { query: ReturnType<typeof useMyRequests> }) {
+  const { t } = useLingui();
   const { u } = useDesign();
-  const q = useMyRequests();
   const { farmId } = useProfile();
   // Asked with no signal: kept on the phone, sent by itself once back online.
   const queued = useOutbox(farmId).items.filter((i) => i.kind === 'field-request');
-  if (q.isLoading && !queued.length)
+  const status = listReadState(q);
+  const requests = q.data ?? [];
+  if (status === 'loading' && !queued.length)
     return <ActivityIndicator color={colors.brand} style={{ marginTop: u(32) }} />;
-  if (!queued.length && (q.isError || !q.data?.length))
-    return (
-      <Text
-        maxFontSizeMultiplier={MAX_SCALE}
-        style={{ textAlign: 'center', marginTop: u(40), fontSize: u(15), color: colors.inkMuted }}
-      >
-        {q.isError ? 'Chưa tải được. Kéo xuống để thử lại.' : 'Chưa xin việc nào'}
-      </Text>
-    );
+  const notice =
+    status === 'offline'
+      ? t`Kết nối mạng để tải yêu cầu đã gửi.`
+      : status === 'error'
+        ? t`Chưa tải được. Kéo xuống để thử lại.`
+        : status === 'ready' && !requests.length && !queued.length
+          ? t`Chưa có yêu cầu nào`
+          : null;
   return (
     <View>
-      <Group>
-        {queued.map((i) => (
-          <GroupRow
-            key={i.id}
-            icon={CloudUpload}
-            tone={i.state === 'failed' ? 'danger' : 'warning'}
-            title={i.label}
-            sub={
-              i.state === 'failed' ? `Không gửi được · ${i.error ?? ''}` : 'Chờ có mạng · tự gửi'
-            }
-            subColor={i.state === 'failed' ? colors.danger : colors.warning}
-          />
-        ))}
-        {(q.data ?? []).map((r) => {
-          const look = statusLook(r.status);
-          const note = r.status === 'REJECTED' && r.decisionNote ? ` · ${r.decisionNote}` : '';
-          return (
+      {queued.length || requests.length ? (
+        <Group>
+          {queued.map((i) => (
             <GroupRow
-              key={r.id}
-              icon={
-                r.type === 'SUPPLY'
-                  ? Package
-                  : r.type === 'ISOLATION'
-                    ? ShieldAlert
-                    : ArrowRightLeft
+              key={i.id}
+              wrapText
+              icon={CloudUpload}
+              tone={i.state === 'failed' ? 'danger' : 'warning'}
+              title={i.label}
+              sub={
+                i.state === 'failed' ? `Không gửi được · ${i.error ?? ''}` : 'Chờ có mạng · tự gửi'
               }
-              tone={
-                r.status === 'REJECTED' ? 'danger' : r.status === 'PENDING' ? 'warning' : 'brand'
-              }
-              title={requestTitle(r)}
-              sub={`${look.label}${note}`}
-              subColor={TONE[look.tone]}
+              subColor={i.state === 'failed' ? colors.danger : colors.warning}
             />
-          );
-        })}
-      </Group>
+          ))}
+          {requests.map((r) => {
+            const look = statusLook(r.status);
+            const note = r.status === 'REJECTED' && r.decisionNote ? ` · ${r.decisionNote}` : '';
+            return (
+              <GroupRow
+                key={r.id}
+                wrapText
+                icon={
+                  r.type === 'SUPPLY'
+                    ? Package
+                    : r.type === 'ISOLATION'
+                      ? ShieldAlert
+                      : ArrowRightLeft
+                }
+                tone={look.tone === 'danger' ? 'danger' : look.tone === 'brand' ? 'brand' : 'plain'}
+                title={requestTitle(r)}
+                sub={`${look.label}${note}`}
+                subColor={TONE[look.tone]}
+              />
+            );
+          })}
+        </Group>
+      ) : null}
+      {notice ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          maxFontSizeMultiplier={MAX_SCALE}
+          style={{
+            textAlign: 'center',
+            marginTop: u(queued.length ? 16 : 40),
+            fontSize: u(15),
+            color: colors.inkMuted,
+          }}
+        >
+          {notice}
+        </Text>
+      ) : null}
     </View>
   );
 }

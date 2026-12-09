@@ -1,11 +1,13 @@
+import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Camera, ClipboardPlus, ImageOff, ShieldPlus, Syringe } from 'lucide-react-native';
-import { useEffect, useMemo } from 'react';
+import { useContext, useEffect, useMemo } from 'react';
 import Animated from 'react-native-reanimated';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AssistantEntryButton } from '@/components/ui/AssistantEntryButton';
 import type { CowPending } from '@/api/cattle.api';
 import {
   FooterBar,
@@ -22,6 +24,7 @@ import { intakeScanImageUrl } from '@/api/intake.api';
 import { scanImageUrl } from '@/api/cattle.api';
 import { useProtectedImage } from '@/hooks';
 import { setActiveCowContext } from '@/lib/assistantContext';
+import { AssistantLauncher } from '@/lib/assistantLauncher';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { OtherButton } from '../components/WorkButtons';
@@ -44,6 +47,9 @@ const num = (n: number) => `${Math.round(n * 10) / 10}`.replace('.', ',');
  */
 export function CowScreen({ id }: { id: string }) {
   const { u } = useDesign();
+  const { t: translate } = useLingui();
+  const openAssistant = useContext(AssistantLauncher);
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/herd'));
   const twin = useCowTwin(id);
   const intake = useCowIntake(id);
   const states = useCowStates();
@@ -65,24 +71,18 @@ export function CowScreen({ id }: { id: string }) {
 
   if (!cow)
     return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: colors.ground,
-        }}
-      >
-        {twin.isError ? (
-          <Text
-            maxFontSizeMultiplier={MAX_SCALE}
-            style={{ fontSize: u(15), color: colors.inkMuted }}
-          >
-            Chưa tải được con này.
-          </Text>
-        ) : (
-          <ActivityIndicator color={colors.brand} />
-        )}
+      <View style={{ flex: 1, backgroundColor: colors.ground }}>
+        <ScreenHeader compact title={translate`Bò`} back={back} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          {twin.isError ? (
+            <Text maxFontSizeMultiplier={MAX_SCALE}
+              style={{ fontSize: u(15), color: colors.inkMuted }}>
+              Chưa tải được con này.
+            </Text>
+          ) : (
+            <ActivityIndicator color={colors.brand} />
+          )}
+        </View>
       </View>
     );
 
@@ -137,6 +137,7 @@ export function CowScreen({ id }: { id: string }) {
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <ScreenHeader
+        compact
         title={cow.code}
         subtitle={[
           cow.breed,
@@ -145,7 +146,10 @@ export function CowScreen({ id }: { id: string }) {
         ]
           .filter(Boolean)
           .join(' · ')}
-        back
+        back={back}
+        actions={openAssistant ? (
+          <AssistantEntryButton label={translate`Hỏi AI`} onPress={openAssistant} />
+        ) : undefined}
       />
       <ScrollView contentContainerStyle={{ padding: u(20), paddingTop: u(4), gap: u(12) }}>
         {/* Kept apart: the cow's state, wherever it stands. */}
@@ -288,6 +292,7 @@ export function CowScreen({ id }: { id: string }) {
       {/* What a worker does for this cow on their own, as two equal buttons: anything shown by a photo, or its readings. */}
       <FooterBar
         label="Thông số"
+        wrapLabel
         icon={ClipboardPlus}
         tone="brand"
         onPress={() =>

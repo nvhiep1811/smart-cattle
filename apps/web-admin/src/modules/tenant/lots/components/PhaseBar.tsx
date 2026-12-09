@@ -1,5 +1,5 @@
 import { useLingui, Trans } from '@lingui/react/macro';
-import React, { useState } from 'react';
+import React from 'react';
 import { Check, Minus, Plus, Trash2 } from 'lucide-react';
 import type { CarePhase } from '@/api/tenant/careTemplates';
 import { Button } from '@/components/ui/Button';
@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
 import { useDetailsDismiss } from '@/components/ui/useDetailsDismiss';
 import { MAX_DAYS, PHASE_COLORS, chainPhases, phaseColor } from '../careCalendar';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 /** The method's phases as coloured bars over its days, each with its name and days under it. */
 export const PhaseStrip: React.FC<{ phases: CarePhase[] }> = ({ phases }) => {
@@ -104,10 +105,11 @@ export const PhaseDialog: React.FC<{
   onSave: (lengthDays: number, phases: CarePhase[], toTemplate: boolean) => void;
   onClose: () => void;
 }> = ({ methodName, lengthDays, phases: initial, lastTaskDay, scope, onSave, onClose }) => {
+  const draft = useDialogDraft(`phases:${methodName}`);
   const { t } = useLingui();
-  const [length, setLength] = useState(lengthDays);
-  const [toTemplate, setToTemplate] = useState(false);
-  const [phases, setPhases] = useState(() => chainPhases(initial, lengthDays));
+  const [length, setLength] = draft.useField('length', lengthDays);
+  const [toTemplate, setToTemplate] = draft.useField('toTemplate', false);
+  const [phases, setPhases] = draft.useField('phases', () => chainPhases(initial, lengthDays));
   const resize = (n: number) => {
     const days = Math.max(1, Math.min(MAX_DAYS, Math.round(n) || 1));
     setLength(days);
@@ -143,6 +145,7 @@ export const PhaseDialog: React.FC<{
       as="form"
       onSubmit={(e) => {
         e.preventDefault();
+        draft.clear();
         onSave(length, chainPhases(phases, length), toTemplate);
       }}
       bodyClassName="flex flex-col gap-5 bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]"

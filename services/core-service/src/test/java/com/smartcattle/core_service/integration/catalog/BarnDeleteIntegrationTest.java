@@ -8,55 +8,38 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /** Deleting a barn created by mistake: only an unused one, by its owner, leaving a sync tombstone. */
-@SpringBootTest(properties = {"spring.flyway.default-schema=barn_layout_verify",
-        "spring.jpa.properties.hibernate.default_schema=barn_layout_verify",
-        "spring.datasource.hikari.schema=barn_layout_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class BarnDeleteIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     record Actor(String token, UUID farm, UUID user) { }
-    final List<Actor> owners = new ArrayList<>();
-
-    @AfterEach
-    void cleanup() {
-        assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("barn_layout_verify");
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : owners) {
-                for (String t : List.of("notifications", "feed_completeness_confirmations", "batch_feed_revisions",
-                        "cattle_batch_memberships", "expense_records", "operations_audit_logs", "work_tasks",
-                        "cattle_command_receipts", "cattle_audit_logs", "growth_records", "cattle_movement_records",
-                        "cattle_intake_records", "cattle", "barns", "production_batches", "farm_subscriptions", "farm_memberships")) {
-                    if (Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null", Boolean.class, "barn_layout_verify." + t))) {
-                        jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-                    }
-                }
-                jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
-                jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
-                jdbc.update("delete from farms where id=?", a.farm());
-            }
-            for (Actor a : owners) jdbc.update("delete from users where id=?", a.user());
-        });
-    }
 
     @Test
     void anUnusedBarnIsDeletedAndLeavesATombstone() throws Exception {
@@ -108,7 +91,6 @@ class BarnDeleteIntegrationTest {
                 Map.of("username", n, "email", n + "@example.test", "password", "StrongPass!123", "farmName", n), 201);
         Actor a = new Actor(d.path("token").asText(), UUID.fromString(d.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(d.at("/user/id").asText()));
-        owners.add(a);
         return a;
     }
 

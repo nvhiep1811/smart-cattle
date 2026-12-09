@@ -2,16 +2,21 @@ package com.smartcattle.core_service.integration.farm;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import jakarta.persistence.EntityManager;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,7 +31,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class FarmLocationIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
@@ -184,7 +194,7 @@ class FarmLocationIntegrationTest {
                 .isEqualTo("15");
         String name = "bad_geo_" + UUID.randomUUID().toString().replace("-", "");
         int membershipsBefore = jdbc.queryForObject("SELECT count(*) FROM farm_memberships", Integer.class);
-        int subscriptionsBefore = jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions", Integer.class);
+        int termsBefore = jdbc.queryForObject("SELECT count(*) FROM owner_plan_terms", Integer.class);
         String payload = json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",
                 "password", "StrongPass!123", "farmName", "Bad geo", "provinceCode", "99",
                 "acceptedTerms", true));
@@ -195,8 +205,8 @@ class FarmLocationIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farms WHERE name='Bad geo'", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_memberships", Integer.class))
                 .isEqualTo(membershipsBefore);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions", Integer.class))
-                .isEqualTo(subscriptionsBefore);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM owner_plan_terms", Integer.class))
+                .isEqualTo(termsBefore);
     }
 
     @Test void onlyOwnerCanSetOrClearOwnLocation() throws Exception {

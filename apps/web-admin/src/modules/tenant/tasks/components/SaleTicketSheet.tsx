@@ -2,10 +2,12 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import React, { useMemo, useState } from 'react';
 import { Check, Clock, ScanEye, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { PaperAttachButton, type PaperAttachValue } from '@/components/domain/PaperAttachButton';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
 import { Select } from '@/components/ui/Select';
 import { useBarnHerd } from '@/hooks/queries/tenant/useBarns';
+import { useCreateLotDocument } from '@/hooks/queries/tenant/useLotDocuments';
 import {
   useLastChecks,
   useSaleActions,
@@ -19,6 +21,7 @@ import { decimal } from '../../barns/barnLabels';
 import type { Person } from '../dayModel';
 import { firstPickupDay, handOutProblem, pickupPast } from '@/modules/tenant/lots/saleHandOut';
 import { useFarmSession } from '@/hooks/useFarmSession';
+import { useDialogDraft } from '@/hooks/useDialogDraft';
 
 const OPEN = ['PLANNED', 'PARTIALLY_SOLD'];
 /** "28/11" of a local business date-time. */
@@ -38,10 +41,13 @@ export const SaleTicketSheet: React.FC<{
   onClose: () => void;
 }> = ({ date, people, onClose }) => {
   const { t } = useLingui();
+  const draft = useDialogDraft(`sale-ticket:${date}`);
   const herd = useBarnHerd().data;
   const farmId = useFarmSession().currentFarmId ?? '';
   const plans = useSalePlans(true).data?.items;
   const { create, give } = useSaleActions();
+  const addPaper = useCreateLotDocument();
+  const [papers, setPapers] = useState<PaperAttachValue>({ draftId: null, files: [] });
   // Lots with cows and no open ticket (one open ticket a lot).
   const taken = useMemo(
     () =>
@@ -59,15 +65,15 @@ export const SaleTicketSheet: React.FC<{
         .filter((l) => l.cows.length > 0),
     [herd, taken],
   );
-  const [lotId, setLotId] = useState<string>('');
+  const [lotId, setLotId] = draft.useField<string>('lotId', '');
   const lot = lots.find((l) => l.id === lotId) ?? lots[0];
   // The buyer's first morning still ahead: 06:00 today, or tomorrow once it has passed.
-  const [day, setDay] = useState(() => firstPickupDay(date));
-  const [time, setTime] = useState('06:00');
-  const [buyer, setBuyer] = useState('');
-  const [price, setPrice] = useState('');
+  const [day, setDay] = draft.useField('day', () => firstPickupDay(date));
+  const [time, setTime] = draft.useField('time', '06:00');
+  const [buyer, setBuyer] = draft.useField('buyer', '');
+  const [price, setPrice] = draft.useField('price', '');
   const [off, setOff] = useState<Set<string>>(new Set());
-  const [who, setWho] = useState('');
+  const [who, setWho] = draft.useField('who', '');
   const [error, setError] = useState<string | null>(null);
   const pickup = `${day}T${time}:00`;
   const past = pickupPast(pickup);
@@ -93,8 +99,9 @@ export const SaleTicketSheet: React.FC<{
   const p = Number(price) || 0;
   const kg = picked.reduce((s, c) => s + (checks.get(c.id)?.weightKg ?? 0), 0);
   const blocked = cows.filter((c) => inWithdrawal(c.id)).length;
-  const busy = create.isPending || give.isPending;
-  const ready = !!lot && picked.length > 0 && p > 0 && !!weigher && !busy && !past;
+  const uploadingPapers = papers.files.some((f) => f.status === 'uploading');
+  const busy = create.isPending || give.isPending || addPaper.isPending;
+  const ready = !!lot && picked.length > 0 && p > 0 && !!weigher && !busy && !uploadingPapers && !past;
   const n = picked.length;
   const all = cows.length;
 
@@ -112,20 +119,43 @@ export const SaleTicketSheet: React.FC<{
         items: picked.map((c) => ({ cattleId: c.id, preparationStatus: 'PLANNED' as const })),
       },
       {
-        onSuccess: (plan) =>
-          give.mutate(
-            { planId: plan.id, membershipId: weigher },
-            {
-              onSuccess: () => onClose(),
-              // The ticket stands: its weighing can be handed out again from Lô nuôi › Xuất bán.
-              onError: (e) =>
-                void handOutProblem(
-                  farmId,
-                  e,
-                  people.find((x) => x.id === weigher)?.name ?? t`Người này`,
-                ).then((why) => setError(t`Đã lập phiếu, chưa giao được việc cân. ${why}`)),
-            },
-          ),
+        onSuccess: (plan) => {
+          const readyIds = papers.files
+            .filter((f) => f.status === 'ready' && f.attachmentId != null)
+            .map((f) => f.attachmentId as string);
+          const attachPromise =
+            readyIds.length > 0 && papers.draftId
+              ? addPaper
+                  .mutateAsync({
+                    lotId: lot.id,
+                    body: {
+                      draftId: papers.draftId,
+                      name: t`Giấy bán bò`,
+                      kind: 'INVOICE',
+                      attachmentIds: readyIds,
+                    },
+                  })
+                  .catch(() => undefined)
+              : Promise.resolve();
+          void attachPromise.then(() =>
+            give.mutate(
+              { planId: plan.id, membershipId: weigher },
+              {
+                onSuccess: () => {
+                  draft.clear();
+                  onClose();
+                },
+                // The ticket stands: its weighing can be handed out again from Lô nuôi › Xuất bán.
+                onError: (e) =>
+                  void handOutProblem(
+                    farmId,
+                    e,
+                    people.find((x) => x.id === weigher)?.name ?? t`Người này`,
+                  ).then((why) => setError(t`Đã lập phiếu, chưa giao được việc cân. ${why}`)),
+              },
+            ),
+          );
+        },
         onError: () => setError(t`Chưa lập được phiếu. Thử lại.`),
       },
     );
@@ -139,10 +169,18 @@ export const SaleTicketSheet: React.FC<{
       height="min(860px, calc(100dvh - 32px))"
       onClose={onClose}
       header={
-        <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white/15 px-2.5 text-[13px] font-semibold text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.22)]">
-          <Truck className="h-3.5 w-3.5" aria-hidden />
-          {dm(pickup)} · {time}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white/15 px-2.5 text-[13px] font-semibold text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.22)]">
+            <Truck className="h-3.5 w-3.5" aria-hidden />
+            {dm(pickup)} · {time}
+          </span>
+          <PaperAttachButton
+            label={t`Giấy bán bò`}
+            value={papers}
+            onChange={setPapers}
+            disabled={busy}
+          />
+        </div>
       }
       footer={
         <div className="flex w-full items-center gap-2.5">

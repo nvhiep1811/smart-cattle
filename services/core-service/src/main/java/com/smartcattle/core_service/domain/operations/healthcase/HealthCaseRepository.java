@@ -21,8 +21,11 @@ class HealthCaseRepository {
     /** The open case of a cow, as the service changes it. */
     record Open(UUID id, String status, String severity, long version) {}
 
+    // A case can borrow an ordinary vacant barn. Once the cow returns to regular lot housing, it is no longer isolated.
+    private static final String ISOLATED = "COALESCE(b.purpose = 'ISOLATION' OR (b.id = hc.separated_to AND own_barn.barn_id IS NULL), false)";
+
     private static final String SUMMARY = """
-            SELECT hc.*, c.code AS cattle_code, b.name AS barn_name, COALESCE(b.purpose = 'ISOLATION', false) AS isolated,
+            SELECT hc.*, c.code AS cattle_code, b.name AS barn_name, %s AS isolated,
                 pb.name AS lot_name, COALESCE(last.observed_at, held.measured_at) AS last_at,
                 COALESCE(last.temperature, held.temperature) AS last_temperature,
                 pl.template_name AS plan_name, pl.start_date AS plan_start, pl.length_days AS plan_length, pl.assess_day,
@@ -41,6 +44,8 @@ class HealthCaseRepository {
             FROM health_cases hc
             JOIN cattle c ON c.farm_id = hc.farm_id AND c.id = hc.cattle_id
             LEFT JOIN barns b ON b.farm_id = c.farm_id AND b.id = c.barn_id
+            LEFT JOIN lot_barns own_barn ON own_barn.farm_id=c.farm_id AND own_barn.barn_id=c.barn_id
+                AND own_barn.production_batch_id=c.production_batch_id
             LEFT JOIN production_batches pb ON pb.farm_id = c.farm_id AND pb.id = c.production_batch_id
             LEFT JOIN cattle_treatment_plans pl ON pl.case_id = hc.id AND pl.ended_at IS NULL
             -- Home: the lot's barn the cow was last taken from, else the lot's first barn.
@@ -67,7 +72,7 @@ class HealthCaseRepository {
                         AND e.kind = 'READINGS' ORDER BY e.at DESC LIMIT 1) AS seen
                 FROM work_task_readings w WHERE w.farm_id = hc.farm_id AND w.case_id = hc.id AND w.state = 'PENDING'
                 ORDER BY w.measured_at DESC LIMIT 1) held ON true
-            """;
+            """.formatted(ISOLATED);
 
     private static final RowMapper<CaseSummary> SUMMARY_ROW = (r, n) -> new CaseSummary(r.getObject("id", UUID.class),
             r.getObject("cattle_id", UUID.class), r.getString("cattle_code"), r.getString("barn_name"), r.getBoolean("isolated"),
@@ -99,10 +104,12 @@ class HealthCaseRepository {
     List<HealthCaseDtos.CowState> states(UUID farm, LocalDate today) {
         return jdbc.query("""
                 SELECT hc.cattle_id, hc.id, hc.status, hc.severity, hc.contagious, hc.separated_in_place, hc.withdrawal_until,
-                    COALESCE(b.purpose = 'ISOLATION', false) AS isolated, hb.name AS home_barn_name, hc.outcome
+                    %s AS isolated, hb.name AS home_barn_name, hc.outcome
                 FROM health_cases hc
                 JOIN cattle c ON c.farm_id = hc.farm_id AND c.id = hc.cattle_id AND c.status = 'ACTIVE' AND c.deleted_at IS NULL
                 LEFT JOIN barns b ON b.farm_id = c.farm_id AND b.id = c.barn_id
+                LEFT JOIN lot_barns own_barn ON own_barn.farm_id=c.farm_id AND own_barn.barn_id=c.barn_id
+                    AND own_barn.production_batch_id=c.production_batch_id
                 LEFT JOIN production_batches pb ON pb.farm_id = c.farm_id AND pb.id = c.production_batch_id
                 -- Home: the lot's barn the cow was last taken from, else the lot's first barn.
             LEFT JOIN barns hb ON hb.farm_id = pb.farm_id AND hb.id = COALESCE((SELECT m.from_barn_id FROM cattle_movement_records m
@@ -111,24 +118,16 @@ class HealthCaseRepository {
                 WHERE hc.farm_id = ? AND (hc.status <> 'CLOSED' OR hc.withdrawal_until >= ?
                     -- Recovered, not sick, or closed before the book, but still in isolation until walked back:
                     -- its latest case only.
-                    OR (b.purpose = 'ISOLATION' AND (hc.outcome IN ('RECOVERED', 'NOT_SICK') OR hc.outcome IS NULL)
+                    OR (%s AND (hc.outcome IN ('RECOVERED', 'NOT_SICK') OR hc.outcome IS NULL)
                         AND hc.closed_at = (SELECT max(x.closed_at) FROM health_cases x WHERE x.farm_id = hc.farm_id AND x.cattle_id = hc.cattle_id)
                         AND NOT EXISTS (SELECT 1 FROM health_cases o WHERE o.farm_id = hc.farm_id AND o.cattle_id = hc.cattle_id AND o.status <> 'CLOSED')))
                 -- A cow's open case first, then its latest closed one: the field app shows the first.
                 ORDER BY hc.cattle_id, hc.status = 'CLOSED', hc.closed_at DESC NULLS LAST
-                """, (r, n) -> new HealthCaseDtos.CowState(r.getObject("cattle_id", UUID.class), r.getObject("id", UUID.class),
+                """.formatted(ISOLATED, ISOLATED), (r, n) -> new HealthCaseDtos.CowState(r.getObject("cattle_id", UUID.class), r.getObject("id", UUID.class),
                 r.getString("status"), r.getString("severity"), r.getBoolean("contagious"), r.getBoolean("isolated"),
                 r.getBoolean("separated_in_place"), r.getObject("withdrawal_until", LocalDate.class), r.getString("home_barn_name"),
                 r.getString("outcome")),
                 farm, today);
-    }
-
-    /** Whether the barn is one of the barns of the cow's running lot. */
-    boolean lotBarn(UUID farm, UUID cattle, UUID barn) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM cattle c JOIN lot_barns lb ON lb.farm_id = c.farm_id AND lb.production_batch_id = c.production_batch_id
-                              WHERE c.farm_id = ? AND c.id = ? AND lb.barn_id = ?)
-                """, Boolean.class, farm, cattle, barn));
     }
 
     /** A barn a cow may be walked back to: its name, whether it is for isolation, whether it takes animals. */

@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.integration.subscription;
 
 import com.smartcattle.core_service.testsupport.ai.AiUsageTestDatabase;
+import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -12,6 +13,7 @@ import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Pendin
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Replay;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Terminal;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -70,6 +72,7 @@ class AiUsageAdmissionIntegrationTest extends AiUsageTestDatabase {
 
     @Test void actorAcrossFarmsUsesSelectedPool() {
         UUID second = UUID.randomUUID(); jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Second pool')", second);
+        addMember(second, newUser(), "FARM_OWNER");
         addMember(second, owner, "FIELD_WORKER");
         usage.admit(request(owner, key()));
         assertThat(usage.admit(request(second, owner, AiOperationKind.AGENT_MESSAGE, conversation(second, owner), key(), "test")))
@@ -100,7 +103,7 @@ class AiUsageAdmissionIntegrationTest extends AiUsageTestDatabase {
         clock.set("2026-11-01T00:01:00Z");
         var result = usage.complete(handle, () -> new AiCompletion<>("response", writeAssistant(handle, conversation)));
         assertThat(result).isEqualTo("response");
-        jdbc.update("UPDATE service_plans SET entitlement_policy=NULL,entitlement_policy_revision=0 WHERE is_default");
+        policy(0, 0);
         assertThat(usage.admit(request)).isInstanceOf(Replay.class);
         assertThat(counter("used")).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT period_start FROM farm_ai_operations WHERE id=?", Instant.class, handle.operationId()))
@@ -156,28 +159,25 @@ class AiUsageAdmissionIntegrationTest extends AiUsageTestDatabase {
         assertThat(usage.dispatch(handle)).isFalse();
     }
 
-    @Test void midMonthChangesAndLegacyUsageDoNotResetCountersOrRewriteAdmittedPolicy() {
-        String v1 = "{\"schemaVersion\":1,\"capabilities\":[\"AI_AGENT\"],\"limits\":{\"activeCattle\":100,\"workerSeats\":5}}";
-        UUID subscription = UUID.randomUUID();
-        UUID paid = UUID.randomUUID();
-        jdbc.update("INSERT INTO service_plans(id,code,name,price,is_default) VALUES (?,?,'Old paid',120000,false)", paid, "OLD_" + paid);
-        jdbc.update("INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at) VALUES (?,?,?,'ACTIVE','2026-10-01Z','2026-10-16Z')",
-                subscription, farm, paid);
-        jdbc.update("INSERT INTO farm_entitlement_terms(id,farm_id,service_plan_id,subscription_id,effective_at,expires_at,policy_snapshot,policy_revision,policy_origin) VALUES (?,?,?,?,'2026-10-01Z','2026-10-16Z',?::jsonb,1,'EXPLICIT')",
-                UUID.randomUUID(), farm, paid, subscription, v1);
-        var handle = ((Accepted) usage.admit(request(owner, key()))).handle(); usage.dispatch(handle);
-        assertThat(jdbc.queryForObject("SELECT policy_state FROM farm_ai_operations WHERE id=?", String.class, handle.operationId()))
-                .isEqualTo("LEGACY_UNMETERED");
+    @Test void paidCoverageAndReturnToFreeKeepCountersAndAdmittedPolicy() {
+        startPaidTerm(Instant.parse("2026-10-01T00:00:00Z"), Instant.parse("2026-10-09T00:00:00Z"), 1);
+        var handle = ((Accepted) usage.admit(request(owner, key()))).handle();
+        assertThat(usage.dispatch(handle)).isTrue();
         usage.complete(handle, () -> new AiCompletion<>("reply", writeAssistant(handle, conversation)));
-        clock.set("2026-10-17T00:00:00Z");
-        assertThatThrownBy(() -> usage.admit(request(owner, key()))).isInstanceOfSatisfying(AppException.class,
-                e -> assertThat(e.getErrorCode().name()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED"));
-        policy(2, 1);
-        var next = ((Accepted) usage.admit(request(owner, key()))).handle();
-        policy(0, 0);
-        assertThat(usage.dispatch(next)).isTrue();
-        usage.complete(next, () -> new AiCompletion<>("next", writeAssistant(next, conversation)));
-        assertThat(counter("used")).isEqualTo(2);
+        try {
+            EntitlementTestFixtures.configureDefaultFormula(jdbc, 50, 3, 1, 1, true);
+            clock.set("2026-10-16T00:00:00Z");
+            assertThatThrownBy(() -> usage.admit(request(owner, key()))).isInstanceOfSatisfying(AppException.class,
+                    e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_USAGE_LIMIT_EXCEEDED));
+            EntitlementTestFixtures.configureDefaultFormula(jdbc, 50, 3, 2, 1, true);
+            var next = ((Accepted) usage.admit(request(owner, key()))).handle();
+            EntitlementTestFixtures.configureDefaultFormula(jdbc, 50, 3, 0, 0, true);
+            assertThat(usage.dispatch(next)).isTrue();
+            usage.complete(next, () -> new AiCompletion<>("next", writeAssistant(next, conversation)));
+            assertThat(counter("used")).isEqualTo(2);
+        } finally {
+            EntitlementTestFixtures.configureDefaultFormula(jdbc, 50, 3, 20, 50, true);
+        }
     }
 
     @ParameterizedTest @ValueSource(strings = {"OFF", "OBSERVE"})
@@ -192,11 +192,15 @@ class AiUsageAdmissionIntegrationTest extends AiUsageTestDatabase {
         policy(0, 0);
         assertThatThrownBy(() -> usage.admit(request(owner, key()))).isInstanceOfSatisfying(AppException.class,
                 e -> assertThat(e.getErrorCode().name()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED"));
-        jdbc.update("UPDATE service_plans SET entitlement_policy=NULL,entitlement_policy_revision=0 WHERE is_default");
-        assertThatThrownBy(() -> usage.admit(request(owner, key()))).isInstanceOfSatisfying(AppException.class,
-                e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE));
-        assertThat(counter("reserved")).isZero();
-        assertThat(service(EnforcementMode.OFF).admit(request(owner, key()))).isInstanceOf(Accepted.class);
+        jdbc.update("UPDATE owner_plan_terms SET converted_at=? WHERE owner_user_id=?", Timestamp.from(clock.instant()), owner);
+        jdbc.update("UPDATE service_plans SET status='DISABLED' WHERE is_default");
+        try {
+            assertThatThrownBy(() -> usage.admit(request(owner, key()))).isInstanceOfSatisfying(AppException.class,
+                    e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE));
+            assertThat(counter("reserved")).isZero();
+        } finally {
+            jdbc.update("UPDATE service_plans SET status='ACTIVE' WHERE is_default");
+        }
     }
 
     @Test void revokedActorCannotCompleteReplayOrForgeAnotherActor() {

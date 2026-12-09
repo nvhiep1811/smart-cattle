@@ -63,7 +63,7 @@ class MultiFarmIsolationIntegrationTest extends MultiFarmTestFixture {
     @Autowired MembershipSessionAccess sessions;
 
     @Test void ownerCanEditEitherFarmButSelectorsAndForeignUsersCannotCrossBoundaries() throws Exception {
-        Actor first = actor("FARM_OWNER"), second = created(first), foreign = actor("FARM_OWNER");
+        Actor first = paidOwner(2), second = created(first), foreign = actor("FARM_OWNER");
         mvc.perform(patch("/farms/{id}", second.farm()).header("Authorization", first.bearer())
                 .header("X-Farm-Id", second.farm()).contentType("application/json").content("{\"name\":\"Changed B\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("Changed B"));
@@ -81,7 +81,7 @@ class MultiFarmIsolationIntegrationTest extends MultiFarmTestFixture {
     }
 
     @Test void sameMobileInstallationRequiresSeparateMembershipBoundSyncDevices() throws Exception {
-        Actor first = actor("FARM_OWNER"), second = created(first);
+        Actor first = paidOwner(2), second = created(first);
         String body = "{\"installationId\":\"" + UUID.randomUUID() + "\",\"platform\":\"ANDROID\",\"appVersion\":\"fixture\"}";
         var a = data(mvc.perform(post("/sync/devices").header("Authorization", first.bearer())
                 .header("X-Farm-Id", first.farm()).contentType("application/json").content(body)).andExpect(status().isOk()));
@@ -94,8 +94,8 @@ class MultiFarmIsolationIntegrationTest extends MultiFarmTestFixture {
                 Integer.class, UUID.fromString(a.path("id").asString()), UUID.fromString(b.path("id").asString()))).isEqualTo(2);
     }
 
-    @Test void creationDoesNotCopyAiCredentialsPolicyOrUsageFromTheSourceFarm() throws Exception {
-        Actor first = actor("FARM_OWNER");
+    @Test void creationKeepsAiCredentialsIsolatedAndSharesAccountUsage() throws Exception {
+        Actor first = paidOwner(2);
         mvc.perform(put("/farms/{id}/ai-provider-keys/OPENAI", first.farm()).secure(true)
                 .header("Authorization", first.bearer()).contentType("application/json")
                 .content("{\"key\":\"synthetic-fixture-key-not-a-provider-secret\",\"expectedRevision\":0}"))
@@ -116,13 +116,15 @@ class MultiFarmIsolationIntegrationTest extends MultiFarmTestFixture {
         mvc.perform(get("/farms/{id}/subscription/entitlements", first.farm()).header("Authorization", first.bearer()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.aiUsage.meters[?(@.meter == 'AGENT')].used").value(1));
         mvc.perform(get("/farms/{id}/subscription/entitlements", second.farm()).header("Authorization", first.bearer()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.aiUsage.meters[?(@.meter == 'AGENT')].used").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.aiUsage.meters[?(@.meter == 'AGENT')].used").value(1));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_ai_usage_buckets WHERE farm_id=?",
+                Integer.class, second.farm())).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_ai_provider_keys WHERE farm_id=?", Integer.class,
                 second.farm())).isZero();
     }
 
     @Test void mcpGrantAndOperatorAllowlistRemainBoundToOneFarmDespiteSharedOwnership() throws Exception {
-        Actor first = actor("FARM_OWNER"), second = created(first);
+        Actor first = paidOwner(2), second = created(first);
         var repository = new McpGrantRepository(jdbc);
         var clients = new McpClientRegistry() {
             @Override public boolean isRegistered(String id) { return "multi-farm-fixture".equals(id); }

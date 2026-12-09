@@ -1,9 +1,9 @@
 import { memo } from 'react';
+import { useLingui } from '@lingui/react/macro';
 import { Text, View } from 'react-native';
 import { MapPin } from 'lucide-react-native';
 import { colors, useDesign } from '@/constants';
 import type { Profile } from '@/hooks/useAuth';
-import { formatWorkerRole } from '../utils/profileHelpers';
 
 interface ProfileHeaderCardProps {
   profile: Profile;
@@ -15,6 +15,8 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
   initials,
 }: ProfileHeaderCardProps) {
   const { u } = useDesign();
+  const { t } = useLingui();
+  const { username } = profile;
 
   return (
     <View
@@ -51,7 +53,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
           {profile.displayName || profile.username}
         </Text>
         <Text style={{ fontSize: u(13), color: '#6b716d', marginTop: u(1) }}>
-          {formatWorkerRole(profile.username)}
+          {t`@${username} · Nhân viên hiện trường`}
         </Text>
         <View
           style={{
@@ -62,8 +64,8 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
           }}
         >
           <MapPin size={u(13)} color={colors.brand} />
-          <Text style={{ fontSize: u(12), fontWeight: '400', color: colors.brand }}>
-            {profile.farmName || 'Nông trại SmartCattle'}
+          <Text style={{ flexShrink: 1, fontSize: u(12), color: colors.brandInk }}>
+            {profile.farmName || t`Chưa có tên trang trại`}
           </Text>
         </View>
       </View>

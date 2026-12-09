@@ -10,4 +10,6 @@ public interface CatalogChangePublisher {
     void batch(UUID actor, BatchResponse row);
     /** A barn removed outright; every member sees barns, so the tombstone needs no visibility rule. */
     void deletedBarn(UUID farm, UUID actor, UUID id);
+    /** A lot removed outright; every member sees lots, so the tombstone needs no visibility rule. */
+    void deletedBatch(UUID farm, UUID actor, UUID id);
 }

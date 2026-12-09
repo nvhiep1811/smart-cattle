@@ -1,18 +1,20 @@
 package com.smartcattle.core_service.integration.sync;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.sync.journal.SyncCoreChangePublisher;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -29,17 +31,20 @@ class SyncCoreProducerIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.smartcattle.core_service.domain.operations.shared.OperationsClock clock;
     @Autowired PlatformTransactionManager transactions;
     @Autowired SyncCoreChangePublisher publisher;
     record Actor(String token, UUID farm, UUID user) { }
-    private final List<Actor> actors = new ArrayList<>();
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     Actor owner() throws Exception {
         String n = "producer_" + UUID.randomUUID().toString().replace("-", "");
         var data = call(post("/test/farms").with(r -> {r.setRemoteAddr(n); return r;}),
                 Map.of("username", n, "email", n + "@example.test", "password", "StrongPass!123", "farmName", n), 201);
         var actor = new Actor(data.path("token").asText(), UUID.fromString(data.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(data.at("/user/id").asText()));
-        actors.add(actor); return actor;
+        return actor;
     }
     JsonNode call(MockHttpServletRequestBuilder request, Object body, int expected) throws Exception {
         if (body != null) request.contentType("application/json").content(json.writeValueAsString(body));
@@ -53,20 +58,6 @@ class SyncCoreProducerIntegrationTest {
                 "entryDate", "2026-01-01", "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "HEALTHY");
     }
     long watermark(Actor a) {return jdbc.queryForObject("select coalesce((select last_sequence from sync_farm_counters where farm_id=?),0)", Long.class, a.farm());}
-    @AfterEach void cleanup() {
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : actors) {
-                for (String table : List.of("sync_change_logs", "sync_farm_counters", "sync_push_receipts", "cattle_batch_memberships",
-                        "expense_records", "operations_audit_logs", "cattle_command_receipts", "cattle_audit_logs", "growth_records",
-                        "cattle_movement_records", "cattle_intake_records", "cattle", "barns", "production_batches", "farm_subscriptions"))
-                    jdbc.update("delete from " + table + " where farm_id=?", a.farm());
-                jdbc.update("delete from sync_devices where user_id=?", a.user());
-                jdbc.update("delete from farm_memberships where farm_id=?", a.farm());
-                jdbc.update("delete from farms where id=?", a.farm());
-                jdbc.update("delete from users where id=?", a.user());
-            }
-        });
-    }
     @Test void publisherRequiresExistingTransaction() {
         assertThatThrownBy(() -> publisher.deletedCattle(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()))
                 .isInstanceOf(IllegalTransactionStateException.class);
@@ -108,16 +99,31 @@ class SyncCoreProducerIntegrationTest {
         var a=owner();
         String barn=call(as(post("/barns"),a,"barn"),Map.of("name","B1","capacity",10),201).path("id").asText();
         call(as(patch("/barns/"+barn),a,"barn-edit"),Map.of("name","B2"),200);
-        String batch=call(as(post("/production-batches"),a,"batch"),Map.of("name","P1","startDate","2026-01-01"),201).path("id").asText();
+        String to = call(as(post("/barns"),a,"destination"),Map.of("name","Vacant","capacity",10),201).path("id").asText();
+        long beforeIntake=watermark(a);
+        var intake=Map.of("breed","Brahman","ageMonths",18,"sex","MALE","pricePerHead",1000,"barnId",barn,
+                "cows",List.of(Map.of("tagSource","ON_COW","earTagCode","INTAKE-C1","weightKg",200),
+                        Map.of("tagSource","ON_COW","earTagCode","INTAKE-C2","weightKg",210)));
+        String batch=call(as(post("/intake-orders/self"),a,"batch"),intake,201).path("lotId").asText();
+        assertThat(jdbc.queryForObject("select count(*) from sync_change_logs where farm_id=? and entity_id=? and entity_type='PRODUCTION_BATCH' and sequence>?",
+                Long.class,a.farm(),UUID.fromString(batch),beforeIntake)).isEqualTo(1);
+        long afterIntake=watermark(a);
         call(as(patch("/production-batches/"+batch),a,"batch-edit"),Map.of("name","P2"),200);
-        String cow=call(as(post("/cattle"),a,"cow"),cattleBody(),201).path("id").asText();
-        call(as(post("/cattle/"+cow+"/movements"),a,"move"),Map.of("toBarnId",barn,"movedAt","2026-02-01T08:00:00","reason","Move"),201);
-        var growth=Map.of("measuredAt","2026-03-01T08:00:00","weightKg",250);
+        String cow = jdbc.queryForObject("select id::text from cattle where farm_id=? and code='INTAKE-C1'",String.class,a.farm());
+        var now = clock.now().withNano(0);
+        call(as(post("/cattle/"+cow+"/movements"),a,"move"),Map.of("toBarnId",to,"movedAt",now.toString(),"reason","Move"),201);
+        var growth=Map.of("measuredAt",now.toString(),"weightKg",250);
         call(as(post("/cattle/"+cow+"/growth-records"),a,"weight"),growth,201);
         call(as(post("/cattle/"+cow+"/growth-records"),a,"weight"),growth,201);
-        assertThat(watermark(a)).isEqualTo(7);
-        assertThat(jdbc.queryForObject("select payload->>'barnId' from sync_change_logs where farm_id=? and sequence=6",String.class,a.farm())).isEqualTo(barn);
-        assertThat(jdbc.queryForObject("select entity_type from sync_change_logs where farm_id=? and sequence=7",String.class,a.farm())).isEqualTo("GROWTH_RECORD");
+        assertThat(watermark(a)).isEqualTo(afterIntake+4);
+        assertThat(jdbc.queryForObject("select payload->>'barnId' from sync_change_logs where farm_id=? and sequence=?",
+                String.class,a.farm(),afterIntake+3)).isEqualTo(to);
+        assertThat(jdbc.queryForObject("select entity_id from sync_change_logs where farm_id=? and sequence=? and entity_type='PRODUCTION_BATCH'",
+                UUID.class,a.farm(),afterIntake+2)).isEqualTo(UUID.fromString(batch));
+        assertThat(jdbc.queryForObject("select production_batch_id::text from cattle where farm_id=? and id=?::uuid",
+                String.class,a.farm(),cow)).isEqualTo(batch);
+        assertThat(jdbc.queryForObject("select entity_type from sync_change_logs where farm_id=? and sequence=?",
+                String.class,a.farm(),afterIntake+4)).isEqualTo("GROWTH_RECORD");
     }
     @Test void failedJournalRollsBackEntireIntakeAndCanRetrySameKey() throws Exception {
         var a=owner(); String constraint="test_producer_"+UUID.randomUUID().toString().replace("-", "");

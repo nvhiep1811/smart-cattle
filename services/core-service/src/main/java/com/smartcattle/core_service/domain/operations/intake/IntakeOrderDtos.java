@@ -1,9 +1,13 @@
 package com.smartcattle.core_service.domain.operations.intake;
 
 import com.smartcattle.core_service.domain.operations.acceptance.ReadingsTriage;
+import com.smartcattle.core_service.domain.operations.intake.LotDocumentDtos.DraftPaper;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -20,6 +24,9 @@ import java.util.UUID;
 public final class IntakeOrderDtos {
     private IntakeOrderDtos() { }
 
+    /** A new active barn opened in the same step when the selected empty barns cannot hold all the cows. */
+    public record NewBarn(@NotBlank @Size(max = 150) String name, @NotNull @Min(1) @Max(1000) Integer capacity) { }
+
     /**
      * The owner's intake: the breed and its care method; the cows coming in, one line each: those that get a free tag of
      * the stock (earTagCodes, held for them), those that arrive wearing a tag whose number is known (ownTagCodes, new to the
@@ -29,16 +36,21 @@ public final class IntakeOrderDtos {
      * (a second person shares the task).
      */
     public record CreateRequest(@NotBlank @Size(max = 100) String breed, UUID careTemplateId,
-            @NotNull @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(240) Integer ageMonths,
+            @NotNull @Min(0) @Max(240) Integer ageMonths,
             @Size(max = 50) List<@NotBlank @Size(max = 80) String> earTagCodes,
             @Size(max = 50) List<@NotBlank @Size(max = 80) @Pattern(regexp = "\\s*[A-Za-z0-9][A-Za-z0-9-]*\\s*") String> ownTagCodes,
-            @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(50) Integer ownTagsUnknown, @NotNull UUID barnId,
+            @Min(0) @Max(50) Integer ownTagsUnknown, @NotNull UUID barnId,
             @Size(max = 200) String source,
             @NotNull @PositiveOrZero @Digits(integer = 12, fraction = 2) BigDecimal pricePerHead, @Pattern(regexp = "MALE|FEMALE") String sex,
             @NotNull LocalDateTime scheduledAt, @NotNull LocalDateTime busyUntil, LocalDateTime dueAt,
             @NotNull UUID assignedMembershipId, @Size(max = 1) List<@NotNull UUID> helperMembershipIds, @Size(max = 500) String note,
             /** More empty barns when barnId cannot hold them all: the cows fill barnId first, then these in order; one lot. */
-            @Size(max = 4) List<@NotNull UUID> moreBarnIds) { }
+            @Size(max = 4) List<@NotNull UUID> moreBarnIds,
+            /** Optional new barn opened in the same transaction, filled after barnId and moreBarnIds. */
+            @Valid NewBarn newBarn,
+            /** Optional draft id and purchase papers uploaded before creating the intake order. */
+            UUID documentDraftId,
+            @Size(max = LotDocumentService.DOCUMENTS) List<@NotNull @Valid DraftPaper> documents) { }
 
     /**
      * What the people doing the intake record for one cow: its weight and temperature, healthy or the signs it shows
@@ -100,4 +112,26 @@ public final class IntakeOrderDtos {
     public record CattleIntake(UUID cattleId, UUID workTaskId, LocalDate entryDate, String breed, BigDecimal weightKg,
             BigDecimal temperature, Boolean healthy, List<String> signs, List<String> otherSigns, String barnName,
             LocalDateTime recordedAt, String recordedByName, List<Scan> scans) { }
+
+    /** One cow entered directly by the owner from the seller's sheet. */
+    public record SelfCow(@NotNull @Pattern(regexp = "STOCK|ON_COW") String tagSource,
+            @NotBlank @Size(max = 80) @Pattern(regexp = "\\s*[A-Za-z0-9][A-Za-z0-9-]*\\s*") String earTagCode,
+            @NotNull @DecimalMin("30") @DecimalMax("1500") @Digits(integer = 4, fraction = 2) BigDecimal weightKg,
+            @DecimalMin("30") @DecimalMax("45") @Digits(integer = 2, fraction = 1) BigDecimal temperature,
+            Boolean healthy, @Size(max = 12) List<@NotBlank String> signs,
+            @Size(max = 5) List<@NotBlank @Size(max = 60) String> otherSigns, UUID isolationBarnId) { }
+
+    /** Owner self-intake: cows join the herd and open a new lot in one transaction, with no work task or review step. */
+    public record SelfIntakeRequest(@NotBlank @Size(max = 100) String breed, UUID careTemplateId,
+            @NotNull @Min(0) @Max(240) Integer ageMonths, @Pattern(regexp = "MALE|FEMALE") String sex,
+            @NotNull @PositiveOrZero @Digits(integer = 12, fraction = 2) BigDecimal pricePerHead, @Size(max = 200) String source,
+            @NotNull UUID barnId, @Size(max = 4) List<@NotNull UUID> moreBarnIds, @Valid NewBarn newBarn,
+            @Size(max = 2) List<@NotNull UUID> keeperMembershipIds,
+            @NotNull @Size(min = 1, max = 50) List<@NotNull @Valid SelfCow> cows,
+            UUID documentDraftId,
+            @Size(max = LotDocumentService.DOCUMENTS) List<@NotNull @Valid DraftPaper> documents) { }
+
+    /** Outcome of owner self-intake: the order, the new lot, and counts of cows still waiting for temperature or condition. */
+    public record SelfIntakeResult(UUID orderId, UUID lotId, String lotName, int cows, List<String> barnNames,
+            int withoutTemperature, int withoutCondition) { }
 }

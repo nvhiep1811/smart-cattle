@@ -77,7 +77,7 @@ public class BarnOverviewService {
             Weight w = weights.getOrDefault(b.id(), new Weight(null, null));
             barns.add(new BarnSummary(b.id(), b.name(), b.status(), b.capacity(), b.occupancy(), b.description(), flagged,
                     c.total(), c.severe(), w.average(), w.lastWeighedAt(), care.getOrDefault(b.id(), 0L), b.layout(),
-                    occupied.getOrDefault(b.id(), List.of())));
+                    occupied.getOrDefault(b.id(), List.of()), b.lotId(), b.intakePending()));
         }
 
         long severe = attention.stream().filter(a -> a.cattle().severity() == Severity.SEVERE).count();

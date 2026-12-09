@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.integration.operations.healthcase;
 
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import static com.smartcattle.core_service.testsupport.catalog.LotFixtures.existingLot;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,39 +12,37 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Sổ bệnh: a report on a healthy cow opens a case waiting for the owner; more reports join it; a treatment moves it to
  * being treated and keeps the cow from sale until the drug's withdrawal ends; only the owner decides and closes it; a
  * report soon after a recovery reopens the same case as a relapse.
  */
-@SpringBootTest(properties = {"spring.flyway.default-schema=health_case_verify",
-        "spring.jpa.properties.hibernate.default_schema=health_case_verify", "spring.datasource.hikari.schema=health_case_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
 class HealthCaseIntegrationTest {
     static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     @Autowired OperationsClock clock;
     record Actor(String token, UUID farm, UUID user, UUID member) { }
-    final List<Actor> actors = new ArrayList<>();
 
     @Test
     void aReportOpensACaseThatWaitsForTheOwnerAndMoreReportsJoinIt() throws Exception {
@@ -145,13 +145,13 @@ class HealthCaseIntegrationTest {
         call(as(get("/health-cases/" + now + "/similar"), mai), null, 403);
     }
 
-    @Test
-    void aWorkerPullsOutAContagiousCowAtOnceAndTheFieldSeesItsState() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aWorkerPullsOutAContagiousCowAtOnceAndTheFieldSeesItsState(boolean dedicatedBarn) throws Exception {
         Actor a = owner();
         Actor mai = worker(a);
-        UUID barnA = barn(a, "Chuồng A", "FATTENING"), isolation = barn(a, "Chuồng cách ly", "ISOLATION");
-        UUID lot = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô T11",
-                "startDate", clock.now().toLocalDate().minusDays(20).toString()), 201).path("id").asText());
+        UUID barnA = barn(a, "Chuồng A", "FATTENING"), isolation = barn(a, "Chuồng tách bò", dedicatedBarn ? "ISOLATION" : "FATTENING");
+        UUID lot = existingLot(jdbc, a.farm(), "Lô T11", clock.now().toLocalDate().minusDays(20).toString());
         String cow = cow(a), other = cow(a), third = cow(a);
         for (String c : List.of(cow, other, third))
             jdbc.update("update cattle set barn_id=?, production_batch_id=? where id=?::uuid", barnA, lot, c);
@@ -163,6 +163,8 @@ class HealthCaseIntegrationTest {
         JsonNode moved = call(as(get("/cattle/" + cow), a), null, 200);
         assertThat(moved.path("barnId").asText()).isEqualTo(isolation.toString());
         assertThat(moved.path("productionBatchId").asText()).isEqualTo(lot.toString());
+        assertThat(jdbc.queryForObject("select count(*) from lot_barns where farm_id=? and barn_id=?",
+                Long.class, a.farm(), isolation)).isZero();
         JsonNode c = call(as(get("/health-cases"), a), null, 200).get(0);
         assertThat(c.path("severity").asText()).isEqualTo("SEVERE");
         assertThat(c.path("contagious").asBoolean()).isTrue();
@@ -172,7 +174,7 @@ class HealthCaseIntegrationTest {
         assertThat(call(as(get("/health-cases/" + c.path("id").asText()), a), null, 200).path("log").findValuesAsText("kind"))
                 .contains("SEPARATED");
 
-        // Only an isolation barn, and only when the report pulls the cow out.
+        // An ordinary occupied barn cannot be borrowed for isolation.
         call(write(post("/health-records"), mai), sign(other, at, List.of("SKIN_NODULES"),
                 Map.of("mode", "MOVED", "toBarnId", barnA)), 400);
         // A cough at 38.8 °C is only noted: nothing to separate.
@@ -321,8 +323,7 @@ class HealthCaseIntegrationTest {
         // The isolation barn has no lot of its own: the cow keeps its lot, and the lot's keeper looks after it there.
         jdbc.update("insert into farm_worker_barns(farm_id,membership_id,barn_id) values (?,?,?)", a.farm(), lan.member(), isolation);
         String cow = cow(a);
-        UUID lot = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô điều trị",
-                "startDate", clock.now().toLocalDate().minusDays(10).toString()), 201).path("id").asText());
+        UUID lot = existingLot(jdbc, a.farm(), "Lô điều trị", clock.now().toLocalDate().minusDays(10).toString());
         keeps(a, lot, mai);
         jdbc.update("update cattle set barn_id=?, production_batch_id=? where id=?::uuid", isolation, lot, cow);
         String drug = call(write(post("/medications"), a), Map.of("name", "Oxytetracycline", "dosageForm", "Tiêm", "unit", "ml",
@@ -366,13 +367,13 @@ class HealthCaseIntegrationTest {
         assertThat(given.path("status").asText()).isEqualTo("PLANNED");
     }
 
-    @Test
-    void aRecoveredCowInIsolationGoesBackToItsLotsBarnOnceTheWorkerWalksItBack() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aRecoveredCowInIsolationGoesBackToItsLotsBarnOnceTheWorkerWalksItBack(boolean dedicatedBarn) throws Exception {
         Actor a = owner();
         Actor mai = worker(a);
-        UUID barnA = barn(a, "Chuồng A", "FATTENING"), isolation = barn(a, "Chuồng cách ly", "ISOLATION");
-        UUID lot = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô T11",
-                "startDate", clock.now().toLocalDate().minusDays(20).toString()), 201).path("id").asText());
+        UUID barnA = barn(a, "Chuồng A", "FATTENING"), isolation = barn(a, "Chuồng tách bò", dedicatedBarn ? "ISOLATION" : "FATTENING");
+        UUID lot = existingLot(jdbc, a.farm(), "Lô T11", clock.now().toLocalDate().minusDays(20).toString());
         jdbc.update("update production_batches set barn_id=? where id=?", barnA, lot);
         String cow = cow(a);
         jdbc.update("update cattle set barn_id=?, production_batch_id=? where id=?::uuid", barnA, lot, cow);
@@ -436,8 +437,7 @@ class HealthCaseIntegrationTest {
         Actor a = owner();
         Actor mai = worker(a), lan = worker(a);
         UUID barnA = barn(a, "Chuồng A", "FATTENING"), isolation = barn(a, "Chuồng cách ly", "ISOLATION");
-        UUID lot = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô T11",
-                "startDate", clock.now().toLocalDate().minusDays(20).toString()), 201).path("id").asText());
+        UUID lot = existingLot(jdbc, a.farm(), "Lô T11", clock.now().toLocalDate().minusDays(20).toString());
         jdbc.update("update production_batches set barn_id=? where id=?", barnA, lot);
         keeps(a, lot, lan);
         // Mai was once given Chuồng A, but Lan keeps its lot now.
@@ -496,7 +496,9 @@ class HealthCaseIntegrationTest {
         Actor mai = worker(a);
         UUID barnB = barn(a, "Chuồng B", "FATTENING"), isolation = barn(a, "Chuồng cách ly", "ISOLATION");
         String cow = cow(a);
-        jdbc.update("update cattle set barn_id=? where id=?::uuid", isolation, cow);
+        UUID home = barn(a, "Home", "FATTENING");
+        UUID lot = existingLot(jdbc, a.farm(), "Source lot", clock.now().toLocalDate().minusDays(40), null, home);
+        jdbc.update("update cattle set barn_id=?, production_batch_id=? where id=?::uuid", isolation, lot, cow);
         UUID old = UUID.randomUUID();
         jdbc.update("""
                 insert into health_cases(id,farm_id,cattle_id,status,severity,source,opened_at,closed_at,version)
@@ -506,15 +508,17 @@ class HealthCaseIntegrationTest {
         JsonNode state = call(as(get("/health-cases/states"), mai), null, 200).get(0);
         assertThat(state.path("isolated").asBoolean()).isTrue();
         assertThat(state.path("outcome").isNull()).isTrue();
-        assertThat(state.path("homeBarnName").isNull()).isTrue();
-        UUID lotB = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô B",
-                "startDate", clock.now().toLocalDate().minusDays(5).toString()), 201).path("id").asText());
-        jdbc.update("update production_batches set barn_id=? where id=?", barnB, lotB);
+        assertThat(state.path("homeBarnName").asText()).isEqualTo("Home");
+        UUID lotB = existingLot(jdbc, a.farm(), "Lô B", clock.now().toLocalDate().minusDays(5).toString());
+        UUID taken = barn(a, "Taken", "FATTENING");
+        jdbc.update("update production_batches set barn_id=? where id=?", taken, lotB);
+        call(write(post("/health-cases/" + old + "/return"), a), Map.of("toBarnId", taken,
+                "at", clock.now().plusMinutes(10).withNano(0).format(LOCAL), "membershipId", mai.member()), 409);
         String task = call(write(post("/health-cases/" + old + "/return"), a), Map.of("toBarnId", barnB,
                 "at", clock.now().plusMinutes(10).withNano(0).format(LOCAL), "membershipId", mai.member()), 200)
                 .at("/summary/returnTaskId").asText();
 
-        // Walked into Chuồng B, it joins the lot of that barn (one lot, one barn), as any move into it does.
+        // The vacant barn joins the cow's original lot when the return is accepted.
         call(write(post("/work-tasks/" + task + "/start"), mai), Map.of("expectedVersion",
                 call(as(get("/work-tasks/" + task), a), null, 200).path("version").asLong()), 200);
         String code = call(as(get("/cattle/" + cow), a), null, 200).path("code").asText();
@@ -526,7 +530,8 @@ class HealthCaseIntegrationTest {
         call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 200);
         JsonNode moved = call(as(get("/cattle/" + cow), a), null, 200);
         assertThat(moved.path("barnId").asText()).isEqualTo(barnB.toString());
-        assertThat(moved.path("productionBatchId").asText()).isEqualTo(lotB.toString());
+        assertThat(moved.path("productionBatchId").asText()).isEqualTo(lot.toString());
+        assertThat(call(as(get("/production-batches/" + lot), a), null, 200).path("barnIds").toString()).contains(barnB.toString());
     }
 
     @Test
@@ -578,12 +583,51 @@ class HealthCaseIntegrationTest {
     }
 
     @Test
+    void moveAssignmentAndApprovalRevalidateTheWholeGroup() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        UUID home = barn(a, "Home", "FATTENING"), taken = barn(a, "Taken", "FATTENING");
+        UUID target = barn(a, "Target", "FATTENING");
+        var from = existingLot(jdbc, a.farm(), "Source", clock.now().toLocalDate().minusDays(20), null, home);
+        var other = existingLot(jdbc, a.farm(), "Other", clock.now().toLocalDate().minusDays(20), null, taken);
+        String one = cow(a), two = cow(a), foreign = cow(a);
+        jdbc.update("update cattle set barn_id=?, production_batch_id=? where farm_id=? and id in (?::uuid,?::uuid)",
+                home, from, a.farm(), one, two);
+        jdbc.update("update cattle set barn_id=?, production_batch_id=? where farm_id=? and id=?::uuid",
+                taken, other, a.farm(), foreign);
+        String task = taskFor(a, mai, "Move two cows");
+        var spec = "/work-tasks/" + task + "/spec";
+        var targets = "/work-tasks/" + task + "/targets";
+        call(write(put(spec), a), Map.of("taskType", "move", "toBarnId", target), 200);
+        call(write(put(targets), a), Map.of("cattleIds", List.of(one, foreign)), 400);
+        call(write(put(targets), a), Map.of("cattleIds", List.of(one, two)), 200);
+        call(write(put(spec), a), Map.of("taskType", "move", "toBarnId", taken), 409);
+        start(mai, a, task);
+        var codes = List.of(one, two).stream().map(id -> jdbc.queryForObject(
+                "select code from cattle where farm_id=? and id=?::uuid", String.class, a.farm(), id)).toList();
+        call(write(post("/work-tasks/" + task + "/evidence"), mai),
+                Map.of("items", List.of(Map.of("index", 0, "value", codes))), 200);
+        call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
+
+        jdbc.update("update barns set capacity=1 where farm_id=? and id=?", a.farm(), target);
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 409);
+        jdbc.update("update barns set capacity=10 where farm_id=? and id=?", a.farm(), target);
+        call(write(put("/production-batches/" + other + "/barns/" + target), a), null, 200);
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 409);
+        assertThat(barnOf(a, one)).isEqualTo(home.toString());
+        assertThat(barnOf(a, two)).isEqualTo(home.toString());
+        assertThat(call(as(get("/work-task-specs?taskIds=" + task), a), null, 200).get(0)
+                .at("/review/state").asText()).isEqualTo("SUBMITTED");
+    }
+
+    @Test
     void aMoveTaskMovesTheCowOnlyOnceTheOwnerAcceptsAndARefusalLeavesItWhereItWas() throws Exception {
         Actor a = owner();
         Actor mai = worker(a);
         UUID barnA = barn(a, "Chuồng A", "FATTENING"), barnB = barn(a, "Chuồng B", "FATTENING");
         String cow = cow(a);
-        jdbc.update("update cattle set barn_id=? where id=?::uuid", barnA, cow);
+        UUID lot = existingLot(jdbc, a.farm(), "Source lot", clock.now().toLocalDate().minusDays(20), null, barnA);
+        jdbc.update("update cattle set barn_id=?, production_batch_id=? where id=?::uuid", barnA, lot, cow);
         String task = taskFor(a, mai, "Chuyển sang Chuồng B");
         // Only a move names a target barn; the owner names the cows.
         call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "other", "toBarnId", barnB), 400);
@@ -620,8 +664,7 @@ class HealthCaseIntegrationTest {
         Actor a = owner();
         Actor mai = worker(a);
         UUID barnA = barn(a, "Chuồng A", "FATTENING");
-        UUID lot = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô T11",
-                "startDate", clock.now().toLocalDate().minusDays(20).toString()), 201).path("id").asText());
+        UUID lot = existingLot(jdbc, a.farm(), "Lô T11", clock.now().toLocalDate().minusDays(20).toString());
         String cow = cow(a);
         jdbc.update("update cattle set barn_id=?, production_batch_id=? where id=?::uuid", barnA, lot, cow);
         report(mai, cow, clock.now().minusHours(3).format(LOCAL), "SEVERE", "Bỏ ăn, nằm liệt");
@@ -718,29 +761,9 @@ class HealthCaseIntegrationTest {
         return call(write(post("/health-cases/" + id + "/decision"), who), body, code);
     }
 
-    @AfterEach
-    void cleanup() {
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : actors) {
-                jdbc.update("update health_records set case_id=null where farm_id=?", a.farm());
-                jdbc.update("update treatment_records set case_id=null where farm_id=?", a.farm());
-                jdbc.update("update production_batches set barn_id=null where farm_id=?", a.farm());
-                jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?", a.farm());
-                for (String t : List.of("work_task_review_events", "work_task_specs", "work_time_slots", "work_time_plan_history", "work_time_plans",
-                        "work_execution_rounds", "work_task_targets", "worker_points", "work_tasks", "cattle_treatment_plans", "care_templates", "growth_records", "health_case_events", "health_cases", "expense_records", "treatment_records", "health_records",
-                        "medications", "operations_audit_logs", "notifications", "notification_deliveries", "notification_events", "sync_change_logs", "sync_farm_counters",
-                        "cattle_command_receipts", "cattle_exit_records", "cattle_audit_logs", "growth_records", "cattle_intake_records", "cattle_batch_memberships",
-                        "cattle_movement_records", "cattle", "farm_worker_barns", "barns", "production_batches",
-                        "farm_subscriptions"))
-                    if (Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null", Boolean.class, "health_case_verify." + t)))
-                        jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-            }
-            for (Actor a : actors) jdbc.update("delete from notification_preferences where farm_membership_id=?", a.member());
-            for (Actor a : actors) jdbc.update("delete from farm_memberships where farm_id=?", a.farm());
-            for (Actor a : actors) jdbc.update("delete from farms where id=?", a.farm());
-            for (Actor a : actors) jdbc.update("delete from users where id=?", a.user());
-        });
-    }
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
 
     Actor owner() throws Exception {
         String n = "hc_" + UUID.randomUUID().toString().replace("-", "");
@@ -748,7 +771,6 @@ class HealthCaseIntegrationTest {
                 Map.of("username", n, "email", n + "@example.test", "password", "StrongPass!123", "farmName", n), 201);
         Actor a = new Actor(d.path("token").asText(), UUID.fromString(d.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(d.at("/user/id").asText()), UUID.fromString(d.at("/user/memberships/0/id").asText()));
-        actors.add(a);
         return a;
     }
 

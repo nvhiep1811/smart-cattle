@@ -16,11 +16,12 @@ import com.smartcattle.core_service.testsupport.attachment.AttachmentStorageFixt
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import javax.imageio.ImageIO;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,33 +30,39 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Photos of a task's steps: the assignee uploads them for their open task (in-app camera, JPEG/PNG), binds them to a
  * photo step, and a photo step counts only once a scanned photo is bound to it. The owner can read them; nobody else.
  */
-@SpringBootTest(properties = {"spring.flyway.default-schema=task_photo_verify",
-        "spring.jpa.properties.hibernate.default_schema=task_photo_verify", "spring.datasource.hikari.schema=task_photo_verify",
-        "app.attachments.enabled=true", "app.attachments.storage-max-bytes=4294967296",
+@SpringBootTest(properties = {"app.attachments.enabled=true", "app.attachments.storage-max-bytes=4294967296",
         "app.attachments.farm-storage-max-bytes=1073741824"})
 @AutoConfigureMockMvc
 @Import({AttachmentStorageFixture.StorageConfig.class, AttachmentProcessingFixtures.ProcessingConfig.class})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class TaskEvidencePhotoIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     @Autowired AttachmentProcessingService processing;
     @Autowired OperationsClock clock;
     @Autowired AttachmentStorageFixture.FakeStorage storage;
     @Autowired AttachmentProcessingFixtures.FixtureScanner scanner;
     @Autowired AttachmentProcessingFixtures.FixtureValidation validation;
     record Actor(String token, UUID farm, UUID user, UUID member) { }
-    final List<Actor> actors = new ArrayList<>();
 
     @BeforeEach void reset() { storage.reset(); scanner.reset(); validation.unavailable = false; }
 
@@ -171,30 +178,7 @@ class TaskEvidencePhotoIntegrationTest {
     }
 
     @AfterEach
-    void cleanup() {
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : actors) {
-                for (String t : List.of("work_task_evidence_file_links", "work_task_evidence_files", "attachment_bindings"))
-                    if (Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null", Boolean.class, "task_photo_verify." + t)))
-                        jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-                long held = jdbc.queryForObject("SELECT coalesce(sum(reserved_bytes),0) FROM attachments WHERE farm_id=?", Long.class, a.farm());
-                jdbc.update("UPDATE attachment_capacity SET reserved_bytes=reserved_bytes-? WHERE scope='GLOBAL'", held);
-                for (String t : List.of("attachment_command_receipts", "attachment_upload_attempts", "attachments", "attachment_capacity"))
-                    jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-                jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?", a.farm());
-                for (String t : List.of("work_task_review_events", "work_task_specs", "work_time_slots", "work_time_plan_history", "work_time_plans",
-                        "work_execution_rounds", "sync_change_logs", "sync_farm_counters", "notifications", "notification_deliveries", "notification_events", "operations_audit_logs", "work_tasks", "farm_subscriptions",
-                        "cattle_command_receipts"))
-                    if (Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null", Boolean.class, "task_photo_verify." + t)))
-                        jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-            }
-            for (Actor a : actors) jdbc.update("delete from notification_preferences where farm_membership_id=?", a.member());
-            for (Actor a : actors) jdbc.update("delete from farm_memberships where farm_id=?", a.farm());
-            for (Actor a : actors) jdbc.update("delete from farms where id=?", a.farm());
-            for (Actor a : actors) jdbc.update("delete from users where id=?", a.user());
-        });
-        storage.reset();
-    }
+    void cleanup() { storage.reset(); }
 
     Actor owner() throws Exception {
         String n = "tph_" + UUID.randomUUID().toString().replace("-", "");
@@ -202,7 +186,6 @@ class TaskEvidencePhotoIntegrationTest {
                 Map.of("username", n, "email", n + "@example.test", "password", "StrongPass!123", "farmName", n), 201);
         Actor a = new Actor(d.path("token").asText(), UUID.fromString(d.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(d.at("/user/id").asText()), UUID.fromString(d.at("/user/memberships/0/id").asText()));
-        actors.add(a);
         return a;
     }
 

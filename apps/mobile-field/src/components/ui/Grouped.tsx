@@ -101,6 +101,8 @@ type RowProps = {
   /** Second line; coloured when it reports a state ("Sốt", "Hoãn · đang sốt"). */
   sub?: string | null;
   subColor?: string;
+  /** Keep long text readable in rows without a detail destination. */
+  wrapText?: boolean;
   /** Value or control on the right. */
   right?: ReactNode;
   /** In place of the icon tile, e.g. a photo thumbnail. */
@@ -118,6 +120,7 @@ export function GroupRow({
   title,
   sub,
   subColor = colors.inkMuted,
+  wrapText = false,
   right,
   leading,
   onPress,
@@ -139,7 +142,7 @@ export function GroupRow({
       {leading ?? (icon && <IconTile icon={icon} tone={tone} />)}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
-          numberOfLines={1}
+          numberOfLines={wrapText ? undefined : 1}
           maxFontSizeMultiplier={MAX_SCALE}
           style={[iosText(u, 'body'), { color: colors.ink }]}
         >
@@ -147,7 +150,7 @@ export function GroupRow({
         </Text>
         {sub ? (
           <Text
-            numberOfLines={2}
+            numberOfLines={wrapText ? undefined : 2}
             maxFontSizeMultiplier={MAX_SCALE}
             style={[iosText(u, 'footnote'), { color: subColor, marginTop: u(1) }]}
           >

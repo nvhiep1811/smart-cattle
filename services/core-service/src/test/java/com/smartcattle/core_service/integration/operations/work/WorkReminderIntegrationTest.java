@@ -10,6 +10,8 @@ import com.smartcattle.core_service.domain.notifications.api.NotificationEvents;
 import com.smartcattle.core_service.domain.notifications.service.WorkReminderScheduler;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,6 +20,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
@@ -29,7 +34,6 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Map;
-import java.util.List;
 import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -41,12 +45,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties={"spring.flyway.default-schema=phase2c_reminder_verify",
-        "spring.jpa.properties.hibernate.default_schema=phase2c_reminder_verify",
-        "spring.datasource.hikari.schema=phase2c_reminder_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class WorkReminderIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @TestConfiguration
     static class TimeConfig {
         @Bean @Primary OperationsClock reminderClock() {
@@ -253,14 +264,8 @@ class WorkReminderIntegrationTest {
         } finally {cleanup(a);}
     }
     private void cleanup(Actor a) {
-        new TransactionTemplate(transactions).executeWithoutResult(tx->{
-            for(String table:List.of("notification_deliveries","notifications","notification_events","work_tasks","care_schedules","barns","farm_subscriptions","farm_memberships"))
-                jdbc.update("delete from "+table+" where farm_id=?",a.farm());
-            jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
-            jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
-            jdbc.update("delete from farms where id=?",a.farm());
-            jdbc.update("delete from users where id=?",a.user());
-        });
+        // The full scheduler scan must not pick up a farm committed by an earlier case.
+        jdbc.update("UPDATE farms SET status='SUSPENDED' WHERE id=?", a.farm());
     }
     @Test
     @Transactional(propagation=Propagation.NOT_SUPPORTED)

@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
+import { useLingui } from '@lingui/react/macro';
 import { WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useProfile } from '@/features/auth';
+import { useAccountDisplayName, useProfile } from '@/features/auth';
 import { useUnreadCount } from '@/features/notifications';
 import { useI18n } from '@/i18n';
-import { useLaunchTransition } from '@/providers';
 import { useOnline, useOutbox } from '@/sync';
 import { colors, MAX_SCALE, useDesign } from '@/theme';
 import { OutboxSheet } from './OutboxSheet';
@@ -24,25 +24,20 @@ const initialsOf = (name: string) => {
  * it and nothing more; the screen's own title sits on the page below it (ScreenHeader), never as a second bar.
  */
 export function AppTopBar() {
+  const { t } = useLingui();
   const insets = useSafeAreaInsets();
   const { u, width } = useDesign();
   const { locale, toggleLocale } = useI18n();
-  const { runTransition } = useLaunchTransition();
   const unread = useUnreadCount();
   const profile = useProfile();
   const queue = useOutbox(profile?.farmId);
+  const pendingCount = queue.items.length;
   const online = useOnline();
   const [queueOpen, setQueueOpen] = useState(false);
-  const name = profile?.displayName || profile?.username || 'Nhân viên';
+  const name = useAccountDisplayName(profile) || profile?.username || t`Nhân viên`;
 
-  const switchLanguage = () => {
-    void runTransition(
-      async () => {
-        toggleLocale();
-      },
-      { minVisibleMs: 320, maxHoldMs: 500 },
-    );
-  };
+  // The words change in place: no launch splash over a language switch.
+  const switchLanguage = toggleLocale;
 
   return (
     <View
@@ -68,15 +63,15 @@ export function AppTopBar() {
           onSwitchLanguage={switchLanguage}
           unread={unread}
           onBell={() => router.push('/bell')}
-          pending={queue.items.length}
+          pending={pendingCount}
           pendingFailed={queue.failed > 0}
           onPending={() => setQueueOpen(true)}
         />
         {!online ? (
           <Pressable
             accessibilityRole="button"
-            disabled={queue.items.length === 0}
-            onPress={() => queue.items.length > 0 && setQueueOpen(true)}
+            disabled={pendingCount === 0}
+            onPress={() => pendingCount > 0 && setQueueOpen(true)}
             style={{
               marginTop: u(6),
               flexDirection: 'row',
@@ -91,18 +86,17 @@ export function AppTopBar() {
             <WifiOff size={u(14)} color="#92400e" strokeWidth={2} />
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
-              numberOfLines={1}
               style={{ flex: 1, fontSize: u(12), fontWeight: '500', color: '#92400e' }}
             >
-              {queue.items.length > 0
-                ? `Đang ngoại tuyến · ${queue.items.length} việc chờ gửi khi có mạng`
-                : 'Đang ngoại tuyến · Dữ liệu vẫn được lưu trên máy'}
+              {pendingCount > 0
+                ? t`Đang ngoại tuyến · Mục chờ gửi: ${pendingCount}`
+                : t`Đang ngoại tuyến · Dữ liệu vẫn được lưu trên máy`}
             </Text>
           </Pressable>
         ) : null}
       </View>
       <OutboxSheet
-        open={queueOpen && queue.items.length > 0}
+        open={queueOpen && pendingCount > 0}
         onClose={() => setQueueOpen(false)}
         items={queue.items}
       />

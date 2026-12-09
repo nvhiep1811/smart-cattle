@@ -66,6 +66,17 @@ public abstract class MultiFarmTestFixture {
                 UUID.fromString(result.path("membershipId").asString()), actor.bearer());
     }
 
+    protected Actor paidOwner(int farmLimit) {
+        Actor actor = actor("FARM_OWNER");
+        jdbc.update("""
+                INSERT INTO owner_plan_terms(id,owner_user_id,service_plan_id,herd_size,price_vnd,
+                    effective_at,expires_at,policy_snapshot,policy_revision)
+                SELECT ?,?,plan_id,cows,1240000,CURRENT_TIMESTAMP-INTERVAL '15 days',CURRENT_TIMESTAMP+INTERVAL '350 days',
+                    jsonb_set(policy,'{limits,farms}',to_jsonb(?::int)),revision FROM owner_free_offer
+                """, UUID.randomUUID(), actor.user(), farmLimit);
+        return actor;
+    }
+
     protected int owned(Actor actor) {
         return jdbc.queryForObject("SELECT count(*) FROM farm_memberships WHERE user_id=? AND farm_role='FARM_OWNER'",
                 Integer.class, actor.user());

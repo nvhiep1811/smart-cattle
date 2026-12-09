@@ -2,6 +2,7 @@ package com.smartcattle.core_service.integration.operations;
 
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
+import com.smartcattle.core_service.testsupport.catalog.LotFixtures;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -69,8 +70,7 @@ class StockLedgerHardeningIntegrationTest extends AiMeteredAgentHttpTestDatabase
     void replacementDebitsOnlyPositiveExcessAndRespectsLinkedReturnsAndPreCutoverCutoffs() throws Exception {
         TestActor owner = createOwner();
         String barn = write(owner, "/barns", Map.of("name", "Barn-R", "capacity", 20), 201).path("id").asText();
-        String batch = write(owner, "/production-batches", Map.of("name", "Batch-R", "startDate", "2026-01-01"), 201)
-                .path("id").asText();
+        String batch = LotFixtures.existingLot(jdbc, owner.farm(), "Batch-R", "2026-01-01").toString();
         cattle(owner, barn, batch);
 
         String trackedFeed = write(owner, "/feed-types",

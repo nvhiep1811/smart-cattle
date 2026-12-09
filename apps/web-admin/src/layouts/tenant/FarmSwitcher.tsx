@@ -217,7 +217,7 @@ export const FarmSwitcher = ({
           {owner && (
             <div className={`flex border-t ${look.line}`}>
               <Link
-                to="/app/billing?add=1"
+                to="/app/account?add=1"
                 onClick={() => {
                   setOpen(false);
                   onNavigate?.();
@@ -228,14 +228,14 @@ export const FarmSwitcher = ({
                 {t`Thêm trại`}
               </Link>
               <Link
-                to="/app/billing"
+                to="/app/account"
                 onClick={() => {
                   setOpen(false);
                   onNavigate?.();
                 }}
                 className={`flex items-center gap-1 border-l px-3.5 py-2.5 text-[13px] font-semibold no-underline transition-colors ${look.line} ${look.hover}`}
               >
-                {t`Gói các trại`}
+                {t`Gói dịch vụ`}
                 <ChevronRight className="h-4 w-4" aria-hidden />
               </Link>
             </div>

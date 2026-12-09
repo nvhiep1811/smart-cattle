@@ -3,9 +3,9 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Image as ImageIcon, SwitchCamera, X, Zap, ZapOff } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
-import { colors, MAX_SCALE, type, useDesign } from '@/theme';
-import { PrimaryButton } from '@/components/ui';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { MAX_SCALE, type, useDesign } from '@/theme';
+import { CameraPermission } from '@/components/ui';
 import { CowPicker } from '../components/CowPicker';
 import { scanError } from '../utils/labels';
 import { ErrorCard, PendingCard, ResultCard } from '../components/ResultCard';
@@ -78,187 +78,177 @@ function Scan({ opened }: { opened: Opened }) {
   const canOpenSettings = permission?.status === 'denied' && permission?.canAskAgain === false;
   // The photo on screen: the one sent, or the one waiting for its cow.
   const still = shot ?? waiting;
+  const pickerOpen = picking && focused;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      {still ? (
-        <Image
-          source={{ uri: still.photo.uri }}
-          contentFit="cover"
-          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
-        />
-      ) : canUseCamera ? (
-        <CameraView
-          ref={camera}
-          facing={facing}
-          enableTorch={torch}
-          animateShutter
-          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
-        />
-      ) : (
+      <View
+        style={{ flex: 1 }}
+        importantForAccessibility={pickerOpen ? 'no-hide-descendants' : 'auto'}
+      >
+        {still ? (
+          <Image
+            source={{ uri: still.photo.uri }}
+            contentFit="cover"
+            style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
+          />
+        ) : canUseCamera ? (
+          <CameraView
+            ref={camera}
+            facing={facing}
+            enableTorch={torch}
+            animateShutter
+            style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
+          />
+        ) : (
+          <CameraPermission
+            message={
+              canOpenSettings
+                ? 'Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc chọn ảnh có sẵn từ thư viện.'
+                : 'Cần quyền camera để chụp vùng da của bò.'
+            }
+            canOpenSettings={canOpenSettings}
+            onAllow={() => void requestPermission()}
+          />
+        )}
+
+        {/* Top: cow chip on the left, torch and close on the right, cleared below status bar. */}
         <View
           style={{
-            flex: 1,
-            justifyContent: 'center',
-            paddingHorizontal: u(28),
-            gap: u(16),
-          }}
-        >
-          <Text
-            maxFontSizeMultiplier={MAX_SCALE}
-            style={[type(u, 20, 25), { color: '#fff', textAlign: 'center' }]}
-          >
-            {canOpenSettings
-              ? 'Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc chọn ảnh có sẵn từ thư viện.'
-              : 'Cần quyền camera để chụp vùng da của bò.'}
-          </Text>
-          <PrimaryButton
-            label={canOpenSettings ? 'Mở Cài đặt' : 'Cho phép dùng camera'}
-            onPress={() =>
-              canOpenSettings ? void Linking.openSettings() : void requestPermission()
-            }
-            style={{ backgroundColor: colors.brand }}
-          />
-        </View>
-      )}
-
-      {/* Top: cow chip on the left, torch and close on the right, cleared below status bar. */}
-      <View
-        style={{
-          position: 'absolute',
-          top: safeTop + u(10),
-          left: u(16),
-          right: u(16),
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: u(10),
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={cow ? `Bò ${cow.code}, đổi bò` : 'Chọn bò'}
-          onPress={() => setPicking(true)}
-          style={{
+            position: 'absolute',
+            top: safeTop + u(10),
+            left: u(16),
+            right: u(16),
             flexDirection: 'row',
             alignItems: 'center',
-            gap: u(8),
-            height: u(40),
-            paddingLeft: u(6),
-            paddingRight: u(12),
-            borderRadius: u(20),
-            backgroundColor: GLASS,
+            gap: u(10),
           }}
         >
-          <View
-            style={{
-              paddingHorizontal: u(8),
-              height: u(28),
-              borderRadius: u(14),
-              justifyContent: 'center',
-              backgroundColor: '#facc15',
-            }}
-          >
-            <Text
-              maxFontSizeMultiplier={MAX_SCALE}
-              style={{ fontSize: u(13), fontWeight: '600', color: '#1c1917' }}
-            >
-              {cow ? cow.code : 'Chọn bò'}
-            </Text>
-          </View>
-          <ChevronDown size={u(16)} strokeWidth={2.2} color="#fff" />
-        </Pressable>
-        <View style={{ flex: 1 }} />
-        {!still && canUseCamera && (
-          <RoundButton
-            label={torch ? 'Tắt đèn' : 'Bật đèn'}
-            onPress={() => setTorch((t) => !t)}
-            size={u(44)}
-          >
-            {torch ? (
-              <Zap size={u(20)} strokeWidth={2} color="#facc15" fill="#facc15" />
-            ) : (
-              <ZapOff size={u(20)} strokeWidth={2} color="#fff" />
-            )}
-          </RoundButton>
-        )}
-        <RoundButton label="Đóng" onPress={close} size={u(44)}>
-          <X size={u(22)} strokeWidth={2} color="#fff" />
-        </RoundButton>
-      </View>
-
-      {!still && canUseCamera && <Frame />}
-
-      {/* Bottom: shutter bar while aiming, cleared above bottom safe area / 3-button nav bar. */}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: safeBottom + u(12) }}>
-        {!shot ? (
-          <View
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={cow ? `Bò ${cow.code}, đổi bò` : 'Chọn bò'}
+            onPress={() => setPicking(true)}
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'space-around',
+              gap: u(8),
+              height: u(40),
+              paddingLeft: u(6),
+              paddingRight: u(12),
+              borderRadius: u(20),
+              backgroundColor: GLASS,
             }}
           >
-            <RoundButton label="Chọn ảnh có sẵn" onPress={() => void fromLibrary()} size={u(52)}>
-              <ImageIcon size={u(22)} strokeWidth={1.8} color="#fff" />
-            </RoundButton>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Chụp"
-              disabled={!canUseCamera || capturing}
-              onPress={() => void capture()}
+            <View
               style={{
-                width: u(78),
-                height: u(78),
-                borderRadius: u(39),
-                borderWidth: u(4),
-                borderColor: '#fff',
-                alignItems: 'center',
+                paddingHorizontal: u(8),
+                height: u(28),
+                borderRadius: u(14),
                 justifyContent: 'center',
-                opacity: canUseCamera && !capturing ? 1 : 0.45,
+                backgroundColor: '#facc15',
               }}
             >
-              {capturing ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <View
-                  style={{
-                    width: u(62),
-                    height: u(62),
-                    borderRadius: u(31),
-                    backgroundColor: '#fff',
-                  }}
-                />
-              )}
-            </Pressable>
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{ fontSize: u(13), fontWeight: '600', color: '#1c1917' }}
+              >
+                {cow ? cow.code : 'Chọn bò'}
+              </Text>
+            </View>
+            <ChevronDown size={u(16)} strokeWidth={2.2} color="#fff" />
+          </Pressable>
+          <View style={{ flex: 1 }} />
+          {!still && canUseCamera && (
             <RoundButton
-              label="Đổi camera"
-              onPress={() => setFacing((f) => (f === 'back' ? 'front' : 'back'))}
-              size={u(52)}
+              label={torch ? 'Tắt đèn' : 'Bật đèn'}
+              onPress={() => setTorch((t) => !t)}
+              size={u(44)}
             >
-              <SwitchCamera size={u(22)} strokeWidth={1.8} color="#fff" />
+              {torch ? (
+                <Zap size={u(20)} strokeWidth={2} color="#facc15" fill="#facc15" />
+              ) : (
+                <ZapOff size={u(20)} strokeWidth={2} color="#fff" />
+              )}
             </RoundButton>
-          </View>
-        ) : preview.isPending ? (
-          <PendingCard />
-        ) : preview.isError ? (
-          <ErrorCard
-            message={scanError(preview.error)}
-            onRetake={retake}
-            onRetry={() => send(shot)}
-          />
-        ) : preview.data && cow ? (
-          <ResultCard
-            preview={preview.data}
-            cowCode={cow.code}
-            onRetake={retake}
-            onNext={toReadings}
-          />
-        ) : null}
-      </View>
+          )}
+          <RoundButton label="Đóng" onPress={close} size={u(44)}>
+            <X size={u(22)} strokeWidth={2} color="#fff" />
+          </RoundButton>
+        </View>
 
+        {!still && canUseCamera && <Frame />}
+
+        {/* Bottom: shutter bar while aiming, cleared above bottom safe area / 3-button nav bar. */}
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: safeBottom + u(12) }}>
+          {!shot ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-around',
+              }}
+            >
+              <RoundButton label="Chọn ảnh có sẵn" onPress={() => void fromLibrary()} size={u(52)}>
+                <ImageIcon size={u(22)} strokeWidth={1.8} color="#fff" />
+              </RoundButton>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Chụp"
+                disabled={!canUseCamera || capturing}
+                onPress={() => void capture()}
+                style={{
+                  width: u(78),
+                  height: u(78),
+                  borderRadius: u(39),
+                  borderWidth: u(4),
+                  borderColor: '#fff',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: canUseCamera && !capturing ? 1 : 0.45,
+                }}
+              >
+                {capturing ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <View
+                    style={{
+                      width: u(62),
+                      height: u(62),
+                      borderRadius: u(31),
+                      backgroundColor: '#fff',
+                    }}
+                  />
+                )}
+              </Pressable>
+              <RoundButton
+                label="Đổi camera"
+                onPress={() => setFacing((f) => (f === 'back' ? 'front' : 'back'))}
+                size={u(52)}
+              >
+                <SwitchCamera size={u(22)} strokeWidth={1.8} color="#fff" />
+              </RoundButton>
+            </View>
+          ) : preview.isPending ? (
+            <PendingCard />
+          ) : preview.isError ? (
+            <ErrorCard
+              message={scanError(preview.error)}
+              onRetake={retake}
+              onRetry={() => send(shot)}
+            />
+          ) : preview.data && cow ? (
+            <ResultCard
+              preview={preview.data}
+              cowCode={cow.code}
+              onRetake={retake}
+              onNext={toReadings}
+            />
+          ) : null}
+        </View>
+      </View>
       <CowPicker
         farmId={farmId}
-        open={picking}
+        open={pickerOpen}
         selectedId={cow?.id ?? null}
         onPick={(next) => {
           if (!pickCow(next) && shot) retake();

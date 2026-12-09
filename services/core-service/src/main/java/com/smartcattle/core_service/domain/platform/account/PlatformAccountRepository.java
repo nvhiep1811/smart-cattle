@@ -42,15 +42,12 @@ public class PlatformAccountRepository {
         return jdbc.query("""
                 SELECT f.id AS farm_id, f.name AS farm_name, f.status AS farm_status, f.country_code,
                        p.name AS province_name, m.farm_role, m.status AS membership_status,
-                       m.created_at AS joined_at, sp.name AS plan_name, coalesce(sp.price, 0) > 0 AS plan_paid,
+                       m.created_at AS joined_at, sp.name AS plan_name, coalesce(fs.price_vnd, 0) > 0 AS plan_paid,
                        fs.expires_at
                 FROM farm_memberships m
                 JOIN farms f ON f.id = m.farm_id
                 LEFT JOIN provinces p ON p.code = f.province_code
-                LEFT JOIN LATERAL (
-                    SELECT s.service_plan_id, s.expires_at FROM farm_subscriptions s
-                    WHERE s.farm_id = f.id AND s.status = 'ACTIVE'
-                    ORDER BY s.started_at DESC LIMIT 1) fs ON TRUE
+                LEFT JOIN farm_current_owner_plan fs ON fs.farm_id = f.id
                 LEFT JOIN service_plans sp ON sp.id = fs.service_plan_id
                 WHERE m.user_id = ?
                 ORDER BY (m.farm_role = 'FARM_OWNER') DESC, m.created_at ASC, f.id ASC

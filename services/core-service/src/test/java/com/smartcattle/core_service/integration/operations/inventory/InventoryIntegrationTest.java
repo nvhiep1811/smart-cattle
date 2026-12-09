@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.integration.operations.inventory;
 
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import static com.smartcattle.core_service.testsupport.catalog.LotFixtures.existingLot;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -13,12 +15,11 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,14 +28,13 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /** Stock book: on hand = receipts − issues − losses − feeding logged since the first movement; days left from daily feeding plans. */
-@SpringBootTest(properties = {"spring.flyway.default-schema=phase1d_feed_verify",
-        "spring.jpa.properties.hibernate.default_schema=phase1d_feed_verify", "spring.datasource.hikari.schema=phase1d_feed_verify"})
+@SpringBootTest
 @AutoConfigureMockMvc
 class InventoryIntegrationTest {
     /** Business today is 2026-09-09 (22:00 in Asia/Ho_Chi_Minh). */
@@ -49,32 +49,11 @@ class InventoryIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
     record Actor(String token, UUID farm, UUID user) { }
-    final List<Actor> owners = new ArrayList<>();
 
-    @AfterEach
-    void cleanup() {
-        assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("phase1d_feed_verify");
-        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-            for (Actor a : owners) {
-                for (String t : List.of("work_time_slots", "work_time_plan_history", "work_time_plans", "work_execution_rounds"))
-                    jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-                for (String t : List.of("inventory_movements", "cattle_command_receipts", "notifications", "notification_deliveries", "notification_events", "expense_records", "operations_audit_logs",
-                        "work_tasks", "daily_feed_logs", "feeding_schedules", "production_batch_care_plans", "care_templates",
-                        "cattle_batch_memberships", "cattle_audit_logs", "growth_records", "cattle_movement_records", "cattle_intake_records",
-                        "health_case_events", "health_records", "health_cases", "cattle", "production_batches", "feed_types", "medications", "barns", "farm_subscriptions",
-                        "farm_memberships")) {
-                    if (Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null", Boolean.class, "phase1d_feed_verify." + t)))
-                        jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-                }
-                jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
-                jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
-                jdbc.update("delete from farms where id=?", a.farm());
-            }
-            for (Actor a : owners) jdbc.update("delete from users where id=?", a.user());
-        });
-    }
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
 
     @Test
     void stockIsTheBookLessLoggedFeedingAndRunsOutByThePlannedRation() throws Exception {
@@ -127,7 +106,7 @@ class InventoryIntegrationTest {
         var template = new HashMap<String, Object>(Map.of("name", "Vỗ béo", "lengthDays", 40,
                 "phases", List.of(Map.of("name", "Cả kỳ", "fromDay", 1, "toDay", 40)), "tasks", List.of(eat, jab)));
         String id = call(write(post("/care-templates"), a), template, 201).path("id").asText();
-        String lot = call(write(post("/production-batches"), a), Map.of("name", "Lô T9", "startDate", "2026-09-08"), 201).path("id").asText();
+        String lot = existingLot(jdbc, a.farm(), "Lô T9", "2026-09-08").toString();
         for (int i = 0; i < 5; i++) {
             String cow = call(write(post("/cattle"), a), Map.of("code", "T9-" + i, "breed", "Lai Sind", "sex", "MALE", "birthDate", "2024-01-01",
                     "source", "Purchased", "entryDate", "2026-09-08", "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"), 201)
@@ -195,7 +174,7 @@ class InventoryIntegrationTest {
         String cam = feedType(a, "Cám B", "bao", 25);
         String co = feedType(a, "Cỏ tươi", "bao", 20);
         move(a, cam, "RECEIPT", "100", "2026-09-01T08:00:00", 12000, 201);
-        String lot = call(write(post("/production-batches"), a), Map.of("name", "Lô T10", "startDate", "2026-09-01"), 201).path("id").asText();
+        String lot = existingLot(jdbc, a.farm(), "Lô T10", "2026-09-01").toString();
         for (int i = 0; i < 5; i++) {
             String cow = call(write(post("/cattle"), a), Map.of("code", "T10-" + i, "breed", "Lai Sind", "sex", "MALE", "birthDate", "2024-01-01",
                     "source", "Purchased", "entryDate", "2026-09-01", "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"), 201)
@@ -287,7 +266,6 @@ class InventoryIntegrationTest {
                 Map.of("username", n, "email", n + "@example.test", "password", "StrongPass!123", "farmName", n), 201);
         Actor a = new Actor(d.path("token").asText(), UUID.fromString(d.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(d.at("/user/id").asText()));
-        owners.add(a);
         return a;
     }
 

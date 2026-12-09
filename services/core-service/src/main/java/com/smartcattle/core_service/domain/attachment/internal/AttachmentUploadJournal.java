@@ -265,7 +265,7 @@ public class AttachmentUploadJournal {
             case FARM_CHAT_MESSAGE -> "farm_chat_conversations";
             case SUPPORT_CONVERSATION_MESSAGE -> "support_conversations";
             case SUPPORT_TICKET_MESSAGE -> "support_tickets";
-            case SUPPORT_CONVERSATION_CREATE, SUPPORT_TICKET_CREATE -> "attachment_drafts";
+            case SUPPORT_CONVERSATION_CREATE, SUPPORT_TICKET_CREATE, LOT_DOCUMENT_CREATE -> "attachment_drafts";
             case VACCINATION_EVIDENCE -> "vaccination_execution_sessions";
             case WORK_TASK_EVIDENCE, LOT_DOCUMENT -> "work_tasks";
             case HEALTH_RECORD_EVIDENCE -> "health_records";

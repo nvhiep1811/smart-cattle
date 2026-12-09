@@ -6,11 +6,14 @@ import {
   dropCloseUp,
   dropSide,
   emptySet,
+  isPreviewExpired,
   pinAt,
   pinCloseUp,
   putSide,
+  sanitizeRestoredSkinSet,
   skinMissing,
   skinReady,
+  unpinSide,
   type CloseShot,
   type SkinSetDraft,
 } from '../features/health/utils/skinSet.ts';
@@ -120,4 +123,76 @@ test('a pin is a point on the photo, three decimals, inside it', () => {
   // A tap the platform could not place (no coordinates) is no pin, never a pin of nothing.
   assert.equal(pinAt(Number.NaN, 10, 300, 200), null);
   assert.equal(pinAt(10, 10, 0, 200), null);
+});
+
+test('isPreviewExpired detects elapsed or about-to-expire temporary AI previews', () => {
+  const now = Date.parse('2026-12-02T08:30:00Z');
+  assert.equal(
+    isPreviewExpired({ id: 'p1', expiresAt: '2026-12-02T08:40:00Z' }, now),
+    false,
+  );
+  // Within 30s safety buffer counts as expired so submit refreshes cleanly before racing server TTL.
+  assert.equal(
+    isPreviewExpired({ id: 'p1', expiresAt: '2026-12-02T08:30:20Z' }, now),
+    true,
+  );
+  assert.equal(
+    isPreviewExpired({ id: 'p1', expiresAt: '2026-12-02T08:15:00Z' }, now),
+    true,
+  );
+  assert.equal(isPreviewExpired({ id: 'p1', expiresAt: null }, now), false);
+  assert.equal(isPreviewExpired({ id: null, expiresAt: '2026-12-02T08:00:00Z' }, now), false);
+});
+
+test('sanitizeRestoredSkinSet clears stuck wait spinners and drops expired AI previews', () => {
+  const now = Date.parse('2026-12-02T08:30:00Z');
+  const savedOld = Date.parse('2026-12-02T08:00:00Z'); // 30m ago
+  const draft: SkinSetDraft = {
+    sides: [
+      { side: 'LEFT', photo, state: 'done', id: 's1' },
+      { side: 'FRONT', photo, state: 'wait', id: null },
+    ],
+    closeUps: [
+      read('expired', 'LSD', {
+        side: 'LEFT',
+        pin: { x: 0.4, y: 0.5 },
+        expiresAt: '2026-12-02T08:15:00Z',
+      }),
+      read('fresh', 'HEALTHY', { expiresAt: '2026-12-02T08:44:00Z' }),
+    ],
+  };
+
+  const cleaned = sanitizeRestoredSkinSet(draft, savedOld, now);
+  assert.equal(cleaned.sides[0].state, 'done');
+  assert.equal(cleaned.sides[1].state, 'error');
+  // Expired preview is dropped cleanly so it never blocks new close-ups or pins old sides.
+  assert.equal(cleaned.closeUps.length, 1);
+  assert.equal(cleaned.closeUps[0].state, 'done');
+  assert.equal(cleaned.closeUps[0].id, 'p-fresh');
+
+  // Legacy draft without expiresAt older than 14m is also dropped.
+  const legacy = sanitizeRestoredSkinSet(
+    { sides: [], closeUps: [read('legacy', 'LSD')] },
+    savedOld,
+    now,
+  );
+  assert.equal(legacy.closeUps.length, 0);
+
+  // Stuck close-up in wait state never spins forever on restore.
+  const stuck = sanitizeRestoredSkinSet(
+    { sides: [], closeUps: [read('stuck', 'HEALTHY', { state: 'wait', id: null })] },
+    now - 5_000,
+    now,
+  );
+  assert.equal(stuck.closeUps[0].state, 'error');
+});
+
+test('unpinSide clears pins placed on a retaken side without removing other sides', () => {
+  let d = pinCloseUp(addCloseUp(whole(), read('a', 'LSD')), 'a', 'LEFT', { x: 0.4, y: 0.5 });
+  d = pinCloseUp(addCloseUp(d, read('b', 'LSD')), 'b', 'RIGHT', { x: 0.2, y: 0.8 });
+  const updated = unpinSide(d, 'LEFT');
+  assert.equal(updated.closeUps[0].side, null);
+  assert.equal(updated.closeUps[0].pin, null);
+  assert.equal(updated.closeUps[1].side, 'RIGHT');
+  assert.deepEqual(updated.closeUps[1].pin, { x: 0.2, y: 0.8 });
 });

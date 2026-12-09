@@ -2,6 +2,7 @@ package com.smartcattle.core_service.integration.subscription;
 
 import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.testsupport.ai.AiUsageTestDatabase;
+import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
@@ -10,7 +11,6 @@ import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiRequ
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Pending;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -33,17 +33,18 @@ class AiUsageAdmissionClockIntegrationTest extends AiUsageTestDatabase {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_ai_usage_buckets WHERE farm_id=?", Long.class, farm)).isZero();
     }
 
-    @Test void purchasedCoverageExpiringDuringAuthorizationUsesCurrentDefaultPolicy() throws Exception {
+    @Test void graceEndingDuringAuthorizationUsesCurrentDefaultPolicy() throws Exception {
         policy(0, 0);
-        UUID plan = jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default", UUID.class);
-        jdbc.update("INSERT INTO farm_entitlement_terms(id,farm_id,service_plan_id,effective_at,expires_at,policy_snapshot,policy_revision,policy_origin) "
-                + "VALUES (?,?,?,?,?,?::jsonb,1,'EXPLICIT')", UUID.randomUUID(), farm, plan,
-                Timestamp.from(Instant.parse("2026-10-15T11:00:00Z")), Timestamp.from(Instant.parse("2026-10-15T12:00:01Z")),
-                "{\"schemaVersion\":1,\"capabilities\":[\"AI_AGENT\"],\"limits\":{\"activeCattle\":100,\"workerSeats\":10}}");
-        assertThat(admitAfterUserLockWait(request(owner, key()), "2026-10-15T12:00:02Z"))
-                .isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
-        assertThat(counter("reserved")).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_ai_operations WHERE farm_id=?", Long.class, farm)).isZero();
+        EntitlementTestFixtures.configureDefaultFormula(jdbc, 50, 3, 0, 0, true);
+        try {
+            startPaidTerm(Instant.parse("2026-10-01T00:00:00Z"), Instant.parse("2026-10-08T12:00:01Z"), 1);
+            assertThat(admitAfterUserLockWait(request(owner, key()), "2026-10-15T12:00:02Z"))
+                    .isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
+            assertThat(counter("reserved")).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_ai_operations WHERE farm_id=?", Long.class, farm)).isZero();
+        } finally {
+            EntitlementTestFixtures.configureDefaultFormula(jdbc, 50, 3, 20, 50, true);
+        }
     }
 
     @Test void knownKeyStillReturnsOriginalPendingAcrossMonthAndAuthorizationWait() throws Exception {

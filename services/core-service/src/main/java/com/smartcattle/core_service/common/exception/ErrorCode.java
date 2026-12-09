@@ -28,6 +28,7 @@ public enum ErrorCode {
 
     // Validation & Auth Errors
     INVALID_INPUT("INVALID_INPUT", "Invalid input data provided", HttpStatus.BAD_REQUEST),
+    BARN_HELD_BY_OTHER_LOT("BARN_HELD_BY_OTHER_LOT", "The barn is held by another lot.", HttpStatus.CONFLICT),
     IMAGE_OUT_OF_SCOPE("IMAGE_OUT_OF_SCOPE", "Image is outside the supported cattle or cattle skin scope", HttpStatus.UNPROCESSABLE_CONTENT),
     IMAGE_SCOPE_UNCERTAIN("IMAGE_SCOPE_UNCERTAIN", "Image scope could not be confirmed; please retake the image", HttpStatus.UNPROCESSABLE_CONTENT),
     UNAUTHORIZED("UNAUTHORIZED", "Unauthorized access or session expired", HttpStatus.UNAUTHORIZED),
@@ -41,6 +42,7 @@ public enum ErrorCode {
     CARE_PLAN_NEW_METHOD_NAME_REQUIRED("CARE_PLAN_NEW_METHOD_NAME_REQUIRED",
             "This change makes the lot differ from its method: name the lot's own method", HttpStatus.CONFLICT),
     SUPPORT_TICKET_QUOTA_EXCEEDED("SUPPORT_TICKET_QUOTA_EXCEEDED", "Support ticket limit reached", HttpStatus.CONFLICT),
+    FARM_LIMIT_REACHED("FARM_LIMIT_REACHED", "Farm limit reached for the owner account", HttpStatus.CONFLICT),
     FARM_OWNERSHIP_LIMIT_EXCEEDED("FARM_OWNERSHIP_LIMIT_EXCEEDED", "Farm ownership limit exceeded", HttpStatus.CONFLICT),
     WORK_TASK_TIME_CONFLICT("WORK_TASK_TIME_CONFLICT", "The assignee has overlapping planned work", HttpStatus.CONFLICT),
     KEEPER_TAKEN("KEEPER_TAKEN", "The worker already keeps another running lot", HttpStatus.CONFLICT),

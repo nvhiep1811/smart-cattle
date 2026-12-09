@@ -56,6 +56,10 @@ const BY_CODE: Record<string, MessageDescriptor> = {
     id: 'error.KEEPER_HAS_LOT',
     message: 'Người này đang phụ trách lô. Chọn người nhận việc để bàn giao lô.',
   },
+  BARN_HELD_BY_OTHER_LOT: /*i18n*/ {
+    id: 'error.BARN_HELD_BY_OTHER_LOT',
+    message: 'Chuồng đang có lô khác. Chọn chuồng của lô này hoặc chuồng trống.',
+  },
   TASK_REASSIGNED: /*i18n*/ {
     id: 'error.TASK_REASSIGNED',
     message: 'Việc này đã được bàn giao cho người khác.',

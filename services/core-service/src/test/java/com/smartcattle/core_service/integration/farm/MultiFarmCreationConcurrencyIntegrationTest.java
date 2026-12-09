@@ -26,7 +26,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(properties = {"app.farm-creation.enabled=true", "app.farm-creation.max-owned-farms=5"})
+@SpringBootTest(properties = {"app.farm-creation.enabled=true"})
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class MultiFarmCreationConcurrencyIntegrationTest extends MultiFarmTestFixture {
@@ -36,7 +36,7 @@ class MultiFarmCreationConcurrencyIntegrationTest extends MultiFarmTestFixture {
     @Autowired DataSource dataSource;
 
     @Test void duplicateKeysAcrossDifferentSourceFarmsCreateOnlyOneFarm() throws Exception {
-        Actor first = actor("FARM_OWNER"), second = additional(first, "ACTIVE", "ACTIVE");
+        Actor first = paidOwner(3), second = additional(first, "ACTIVE", "ACTIVE");
         String key = UUID.randomUUID().toString();
         var result = race(() -> create(first, key, "{\"name\":\"Once\"}").andReturn(),
                 () -> create(second, key, "{\"name\":\"Once\"}").andReturn());
@@ -47,7 +47,7 @@ class MultiFarmCreationConcurrencyIntegrationTest extends MultiFarmTestFixture {
     }
 
     @Test void lastSlotCannotBeClaimedTwiceAcrossDifferentSourceFarms() throws Exception {
-        Actor first = actor("FARM_OWNER"), second = additional(first, "ACTIVE", "ACTIVE");
+        Actor first = paidOwner(4), second = additional(first, "ACTIVE", "ACTIVE");
         additional(first, "ACTIVE", "ACTIVE"); additional(first, "SUSPENDED", "ACTIVE");
         var result = race(() -> create(first, UUID.randomUUID().toString(), "{\"name\":\"A\"}").andReturn(),
                 () -> create(second, UUID.randomUUID().toString(), "{\"name\":\"B\"}").andReturn());
@@ -56,7 +56,7 @@ class MultiFarmCreationConcurrencyIntegrationTest extends MultiFarmTestFixture {
     }
 
     @Test void replayDoesNotLockTheOtherExistingFarmAfterTheAccountLock() throws Exception {
-        Actor first = actor("FARM_OWNER");
+        Actor first = paidOwner(2);
         String key = UUID.randomUUID().toString(), body = "{\"name\":\"Second\"}";
         var result = data(create(first, key, body));
         Actor second = new Actor(first.user(), UUID.fromString(result.path("farmId").asString()),

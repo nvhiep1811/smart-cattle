@@ -1,7 +1,6 @@
 package com.smartcattle.core_service.integration.subscription;
 
 import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
-import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
@@ -87,16 +86,12 @@ class PaymentRecoveryIntegrationTest {
         jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Payment recovery test')", farm);
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER')",
                 UUID.randomUUID(), farm, owner.getId());
-        jdbc.update("INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at) "
-                + "SELECT ?,?,id,'ACTIVE',now() FROM service_plans WHERE is_default=true", UUID.randomUUID(), farm);
-        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) "
-                + "VALUES (?,?,'Recovery plan',10000,'VND',1,'ACTIVE')", plan, "RECOVERY_" + plan);
-        EntitlementTestFixtures.configure(jdbc, plan);
+        OwnerPlanPaymentFixture.plan(jdbc, plan, "RECOVERY_" + plan, "Recovery plan", 10000);
         attributes = new ServletRequestAttributes(new MockHttpServletRequest());
         RequestContextHolder.setRequestAttributes(attributes);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(owner, null, List.of()));
         order = orders.prepare(farm, UUID.randomUUID().toString(),
-                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)).id();
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE, 50)).id();
         var ticket = dispatch.begin(farm, order, "recovery-merchant", URI.create("https://app.example/cancel"),
                 URI.create("https://app.example/return"));
         code = ticket.request().orderCode();
@@ -111,7 +106,7 @@ class PaymentRecoveryIntegrationTest {
         RequestContextHolder.resetRequestAttributes();
         if (attributes != null) attributes.requestCompleted();
         if (farm != null) {
-            EntitlementTestFixtures.cleanTerms(jdbc, farm);
+            OwnerPlanPaymentFixture.cleanTerms(jdbc, farm);
             jdbc.update("DELETE FROM email_outbox WHERE idempotency_key IN "
                     + "(SELECT 'payment-settlement:'||id::text FROM subscription_payment_settlements WHERE farm_id=?)", farm);
             jdbc.update("DELETE FROM subscription_payment_recovery_audit WHERE subscription_order_id IN "
@@ -121,9 +116,7 @@ class PaymentRecoveryIntegrationTest {
             jdbc.update("DELETE FROM subscription_payment_settlements WHERE farm_id=?", farm);
             jdbc.update("DELETE FROM subscription_payment_events WHERE subscription_order_id IN "
                     + "(SELECT id FROM subscription_orders WHERE farm_id=?)", farm);
-            jdbc.update("DELETE FROM farm_subscription_changes WHERE farm_id=?", farm);
             jdbc.update("DELETE FROM subscription_orders WHERE farm_id=?", farm);
-            jdbc.update("DELETE FROM farm_subscriptions WHERE farm_id=?", farm);
             jdbc.update("DELETE FROM farm_memberships WHERE farm_id=?", farm);
             jdbc.update("DELETE FROM farms WHERE id=?", farm);
         }
@@ -147,8 +140,8 @@ class PaymentRecoveryIntegrationTest {
                 Integer.class, order)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT status FROM subscription_payment_settlements WHERE subscription_order_id=?",
                 String.class, order)).isEqualTo("APPLIED");
-        assertThat(jdbc.queryForObject("SELECT service_plan_id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
-                UUID.class, farm)).isEqualTo(plan);
+        assertThat(jdbc.queryForObject("SELECT service_plan_id FROM owner_plan_terms WHERE source_order_id=?",
+                UUID.class, order)).isEqualTo(plan);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key IN "
                 + "(SELECT 'payment-settlement:'||id::text FROM subscription_payment_settlements WHERE farm_id=?)",
                 Integer.class, farm)).isEqualTo(1);
@@ -204,16 +197,22 @@ class PaymentRecoveryIntegrationTest {
         var accepted = settlements.accept("recovery-merchant", PaymentGatewayTestFixtures.recovered(code, 10000,
                 "recovery-link", "recovery-bank-" + order));
         var candidate = new Candidate(Kind.SETTLEMENT, farm, order, accepted.eventId());
-        jdbc.update("UPDATE subscription_orders SET offer=jsonb_set(offer,'{billingPeriodMonths}','0'::jsonb) WHERE id=?", order);
         var coordinator = coordinator();
-        for (int attempt = 1; attempt <= 3; attempt++) {
-            coordinator.scanSettlements();
-            assertThat(recovery.claim(candidate)).isEmpty();
-            if (attempt < 3) {
-                assertThat(jdbc.queryForObject("SELECT next_attempt_at>now() FROM subscription_payment_recovery "
-                        + "WHERE subscription_order_id=?", Boolean.class, order)).isTrue();
-                due();
+        String constraint = "blocked_term_" + order.toString().replace("-", "");
+        jdbc.execute("ALTER TABLE owner_plan_terms ADD CONSTRAINT " + constraint
+                + " CHECK (source_order_id<>'" + order + "'::uuid) NOT VALID");
+        try {
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                coordinator.scanSettlements();
+                assertThat(recovery.claim(candidate)).isEmpty();
+                if (attempt < 3) {
+                    assertThat(jdbc.queryForObject("SELECT next_attempt_at>now() FROM subscription_payment_recovery "
+                            + "WHERE subscription_order_id=?", Boolean.class, order)).isTrue();
+                    due();
+                }
             }
+        } finally {
+            jdbc.execute("ALTER TABLE owner_plan_terms DROP CONSTRAINT " + constraint);
         }
         assertThat(recovery.candidates(Kind.SETTLEMENT)).doesNotContain(candidate);
         assertThat(jdbc.queryForObject("SELECT state FROM subscription_payment_recovery WHERE subscription_order_id=?",
@@ -229,7 +228,6 @@ class PaymentRecoveryIntegrationTest {
                 .isInstanceOf(AccessDeniedException.class);
         jdbc.update("UPDATE users SET platform_role='SUPER_ADMIN' WHERE id=?", owner.getId());
         authenticateOperator();
-        jdbc.update("UPDATE subscription_orders SET offer=jsonb_set(offer,'{billingPeriodMonths}','1'::jsonb) WHERE id=?", order);
         operators.requeue(Kind.SETTLEMENT, order, version, "Repair completed");
         assertThatThrownBy(() -> operators.requeue(Kind.SETTLEMENT, order, version, "Stale operator action"))
                 .isInstanceOf(RuntimeException.class);
@@ -376,7 +374,7 @@ class PaymentRecoveryIntegrationTest {
                 String.class, accepted.settlementId())).isEqualTo("APPLIED");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_recovery r "
                 + "JOIN subscription_orders o ON o.id=r.subscription_order_id WHERE o.farm_id=? "
-                + "AND r.state='READY' AND r.next_attempt_at>now()", Integer.class, farm)).isEqualTo(2);
+                + "AND r.state='OPERATOR_NEEDED'", Integer.class, farm)).isEqualTo(2);
     }
 
     @Test void corruptOldRequestIsParkedWithoutAProviderCallOrInfiniteClaimRollback() {

@@ -22,13 +22,20 @@ public class SubscriptionWorkerCapacity implements WorkerCapacity {
 
     @Override
     public void requireIncrease(UUID farm, long delta) {
+        requireIncrease(farm, delta, null);
+    }
+
+    @Override
+    public void requireIncrease(UUID farm, long delta, UUID worker) {
         if (delta > 0) lifecycle.requireWriteAdmission(farm);
-        features.requireIncrease(farm, Capacity.WORKER_SEATS, delta);
+        features.requireIncrease(farm, Capacity.WORKER_SEATS, delta, worker);
     }
 
     @Override
     public void requireReactivation(UUID farm, UUID membership, Instant at) {
-        if (usage.hasWorkerSeatPotential(farm, membership, at)) requireIncrease(farm, 1);
+        if (usage.hasWorkerSeatPotential(farm, membership, at)) {
+            requireIncrease(farm, 1, usage.workerForMembership(farm, membership).orElse(null));
+        }
     }
 
     @Override
@@ -38,6 +45,6 @@ public class SubscriptionWorkerCapacity implements WorkerCapacity {
 
     @Override
     public void requireAccountEnable(UUID farm, UUID user, Instant at) {
-        requireIncrease(farm, usage.workerSeatIncreaseOnAccountEnable(farm, user, at));
+        requireIncrease(farm, usage.workerSeatIncreaseOnAccountEnable(farm, user, at), user);
     }
 }

@@ -456,6 +456,20 @@ test('requestTitle and statusLook word a request for the worker', () => {
   assert.equal(statusLook('REJECTED').tone, 'danger');
 });
 
+test('requestTitle keeps Vietnamese decimal notation in the request list', () => {
+  assert.equal(
+    requestTitle({
+      type: 'SUPPLY',
+      cattle: [],
+      toBarnName: null,
+      supplyName: 'Cám',
+      supplyQuantity: 2.5,
+      supplyUnit: 'kg',
+    }),
+    'Xin 2,5 kg Cám',
+  );
+});
+
 test('noticeLink opens the task, the ticket or the request list a notice is about', () => {
   assert.deepEqual(noticeLink('WORK_TASK', 't1'), { to: 'task', id: 't1' });
   assert.deepEqual(noticeLink('SUPPORT_TICKET', 's1'), { to: 'support', id: 's1' });

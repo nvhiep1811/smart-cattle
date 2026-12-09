@@ -8,8 +8,6 @@ import {
   revokeSyncedRegistration,
   serializeDevicePushToken,
   syncPushRegistration,
-  withPush,
-  type Preferences,
   type Saved,
   type SyncDeps,
   type SyncState,
@@ -263,19 +261,6 @@ test('openTappedPush navigates immediately, marks companion notice read before i
   assert.deepEqual(failedEvents, ['nav:/bell', 'invalidate:f-1']);
 });
 
-test('withPush adds the push channel once and keeps every other choice', () => {
-  const prefs = {
-    enabledTypes: ['WORK'],
-    channels: ['IN_APP'],
-    quietHoursEnabled: true,
-    quietHoursStart: '22:00:00',
-    quietHoursEnd: '05:00:00',
-    timeZone: 'Asia/Ho_Chi_Minh',
-  };
-  assert.deepEqual(withPush(prefs), { ...prefs, channels: ['IN_APP', 'PUSH'] });
-  assert.equal(withPush({ ...prefs, channels: ['IN_APP', 'PUSH'] }), null);
-});
-
 test('concurrent ensureRegistered calls on the same deps serialize without a 409 race', async () => {
   let serverGeneration = 0;
   const w = world(null, {
@@ -296,19 +281,14 @@ test('concurrent ensureRegistered calls on the same deps serialize without a 409
   assert.deepEqual(w.state.saved, { id: 'new-1', generation: 2, secret: 'secret-2' });
 });
 
-interface FarmPrefs extends Preferences {
-  enabledTypes: string[];
-}
-
-function createSyncHarness(initialPrefs: Record<string, FarmPrefs> = {}) {
+function createSyncHarness() {
   let saved: Saved | null = null;
   let syncState: SyncState | null = null;
   let serverGen = 0;
   let idCounter = 0;
   const calls: string[] = [];
-  const prefsByFarm = new Map<string, FarmPrefs>(Object.entries(initialPrefs));
 
-  const syncDeps: SyncDeps<FarmPrefs> = {
+  const syncDeps: SyncDeps = {
     installation: {
       load: async () => saved,
       save: async (next) => {
@@ -345,15 +325,6 @@ function createSyncHarness(initialPrefs: Record<string, FarmPrefs> = {}) {
     saveSyncState: async (next) => {
       syncState = next;
     },
-    getPreferences: async (farmId) => {
-      calls.push(`PREFS GET ${farmId}`);
-      return prefsByFarm.get(farmId) ?? { enabledTypes: ['WORK'], channels: ['IN_APP'] };
-    },
-    savePreferences: async (farmId, prefs) => {
-      calls.push(`PREFS PUT ${farmId}`);
-      prefsByFarm.set(farmId, prefs);
-      return prefs;
-    },
   };
 
   return {
@@ -368,72 +339,36 @@ function createSyncHarness(initialPrefs: Record<string, FarmPrefs> = {}) {
   };
 }
 
-test('syncPushRegistration skips unchanged state across restarts/concurrency and handles changes or sign-out', async () => {
-  const h = createSyncHarness({
-    f1: { enabledTypes: ['WORK'], channels: ['IN_APP'] },
-    f2: { enabledTypes: ['WORK'], channels: ['IN_APP'] },
-  });
-
-  // First sync: registers installation and turns PUSH on for f1.
-  await syncPushRegistration({ userId: 'u1', farmId: 'f1', device }, h.deps);
-  assert.deepEqual(h.calls, ['PUT new-1 g0', 'PREFS GET f1', 'PREFS PUT f1']);
-
-  // Repeating sequentially or concurrently with unchanged inputs sends zero network requests.
-  await Promise.all([
-    syncPushRegistration({ userId: 'u1', farmId: 'f1', device }, h.deps),
-    syncPushRegistration({ userId: 'u1', farmId: 'f1', device }, h.deps),
-  ]);
-  assert.equal(h.calls.length, 3);
-
-  // Switching active farm checks that farm's preferences once without re-PUTting the installation.
-  await syncPushRegistration({ userId: 'u1', farmId: 'f2', device }, h.deps);
-  assert.deepEqual(h.calls.slice(3), ['PREFS GET f2', 'PREFS PUT f2']);
-
-  await syncPushRegistration({ userId: 'u1', farmId: 'f2', device }, h.deps);
-  assert.equal(h.calls.length, 5);
-
-  // Changing locale or userId triggers one clean installation update.
-  await syncPushRegistration(
-    { userId: 'u1', farmId: 'f1', device: { ...device, locale: 'en' } },
-    h.deps,
-  );
-  assert.deepEqual(h.calls.slice(5), ['PUT new-1 g1 s', 'PREFS GET f1']);
-
-  await syncPushRegistration(
-    { userId: 'u2', farmId: 'f1', device: { ...device, locale: 'en' } },
-    h.deps,
-  );
-  assert.deepEqual(h.calls.slice(7), ['PUT new-1 g2 s', 'PREFS GET f1']);
-
-  // Signing out revokes the installation and clears sync state so next sign-in rebinds cleanly.
-  await revokeSyncedRegistration(h.deps);
-  assert.deepEqual(h.calls.slice(9), ['DELETE new-1 g3']);
-  assert.equal(h.syncState, null);
-
-  await syncPushRegistration(
-    { userId: 'u2', farmId: 'f1', device: { ...device, locale: 'en' } },
-    h.deps,
-  );
-  assert.deepEqual(h.calls.slice(10), ['PUT new-1 g4 s', 'PREFS GET f1']);
-});
-
-test('syncPushRegistration persists installation signature before preference errors so retries avoid duplicate PUTs', async () => {
+test('device registration is deduplicated and never writes notification preferences', async () => {
   const h = createSyncHarness();
-  let failPrefs = true;
-  const origGetPrefs = h.deps.getPreferences;
-  h.deps.getPreferences = async (farmId) => {
-    if (failPrefs) {
-      failPrefs = false;
-      throw fail(503);
-    }
-    return origGetPrefs(farmId);
-  };
-
-  await assert.rejects(syncPushRegistration({ userId: 'u1', farmId: 'f1', device }, h.deps));
+  await Promise.all([
+    syncPushRegistration({ userId: 'u1', device }, h.deps),
+    syncPushRegistration({ userId: 'u1', device }, h.deps),
+  ]);
   assert.deepEqual(h.calls, ['PUT new-1 g0']);
 
-  await syncPushRegistration({ userId: 'u1', farmId: 'f1', device }, h.deps);
-  assert.deepEqual(h.calls, ['PUT new-1 g0', 'PREFS GET f1', 'PREFS PUT f1']);
+  const localized = { ...device, locale: 'en' as const };
+  await syncPushRegistration({ userId: 'u1', device: localized }, h.deps);
+  const renewed = { ...localized, pushToken: 'new-token' };
+  await syncPushRegistration({ userId: 'u1', device: renewed }, h.deps);
+  await syncPushRegistration({ userId: 'u2', device: renewed }, h.deps);
+  assert.deepEqual(h.calls, ['PUT new-1 g0', 'PUT new-1 g1 s', 'PUT new-1 g2 s', 'PUT new-1 g3 s']);
+
+  await revokeSyncedRegistration(h.deps);
+  assert.equal(h.syncState, null);
+  await syncPushRegistration({ userId: 'u2', device: renewed }, h.deps);
+  assert.deepEqual(h.calls.slice(4), ['DELETE new-1 g4', 'PUT new-1 g5 s']);
+});
+
+test('failed device registration does not cache a completed sync', async () => {
+  const h = createSyncHarness();
+  const register = h.deps.installation.register;
+  h.deps.installation.register = async () => { throw fail(503); };
+  await assert.rejects(syncPushRegistration({ userId: 'u1', device }, h.deps));
+  assert.equal(h.syncState, null);
+  h.deps.installation.register = register;
+  await syncPushRegistration({ userId: 'u1', device }, h.deps);
+  assert.deepEqual(h.calls, ['PUT new-2 g0']);
 });
 
 test('push token tracker handles a repeated token again after its refresh failed', () => {
@@ -519,21 +454,19 @@ test('openTappedPush invalidates the destination resource cache before reading n
 });
 
 test('clearSyncedRegistrationState forces rebind for the same user after remote session revocation', async () => {
-  const h = createSyncHarness({
-    f1: { enabledTypes: ['WORK'], channels: ['IN_APP', 'PUSH'] },
-  });
+  const h = createSyncHarness();
 
-  await syncPushRegistration({ userId: 'u1', farmId: 'f1', device }, h.deps);
-  assert.deepEqual(h.calls, ['PUT new-1 g0', 'PREFS GET f1']);
+  await syncPushRegistration({ userId: 'u1', device }, h.deps);
+  assert.deepEqual(h.calls, ['PUT new-1 g0']);
 
   // Without clearing sync state, repeat runs are skipped cleanly.
-  await syncPushRegistration({ userId: 'u1', farmId: 'f1', device }, h.deps);
-  assert.equal(h.calls.length, 2);
+  await syncPushRegistration({ userId: 'u1', device }, h.deps);
+  assert.equal(h.calls.length, 1);
 
   // Remote session end clears sync state without losing stored installation secret, so re-login rebinds.
   await clearSyncedRegistrationState(h.deps);
   assert.equal(h.syncState, null);
-  await syncPushRegistration({ userId: 'u1', farmId: 'f1', device }, h.deps);
-  assert.deepEqual(h.calls.slice(2), ['PUT new-1 g1 s', 'PREFS GET f1']);
+  await syncPushRegistration({ userId: 'u1', device }, h.deps);
+  assert.deepEqual(h.calls.slice(1), ['PUT new-1 g1 s']);
   assert.equal(h.saved?.generation, 2);
 });

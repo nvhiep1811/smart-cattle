@@ -153,7 +153,7 @@ components:
         farmId: {type: string, format: uuid}
         destination:
           type: string
-          enum: [WORK_TASK, HEALTH_RECORD, SUPPORT_TICKET, FIELD_REQUEST, DELEGATED_PROPOSAL, VACCINATION_SESSION, CARE_SCHEDULE, FEEDING_SCHEDULE, VACCINATION_SCHEDULE, STOCK_ITEM]
+          enum: [WORK_TASK, HEALTH_RECORD, SUPPORT_TICKET, FIELD_REQUEST, DELEGATED_PROPOSAL, VACCINATION_SESSION, CARE_SCHEDULE, FEEDING_SCHEDULE, VACCINATION_SCHEDULE, STOCK_ITEM, OWNER_PLAN_TERM]
         resourceId: {type: string, format: uuid}
         inboxNotificationId:
           type: ['string', 'null']

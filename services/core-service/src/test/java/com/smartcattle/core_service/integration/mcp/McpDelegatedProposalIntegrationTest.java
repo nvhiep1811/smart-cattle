@@ -99,16 +99,14 @@ class McpDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabase 
                 "scheduledAt", LocalDateTime.now().plusDays(5).withNano(0).toString());
     }
 
-    @Test void readOnlyFarmCannotSubmitNewMcpOwnerDelegatedProposal() {
+    @Test void unavailablePlanCannotSubmitNewMcpOwnerDelegatedProposal() {
         new TransactionTemplate(lifecycleTransactions).executeWithoutResult(tx -> {
             tx.setRollbackOnly();
-            jdbc.update("""
-                    UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,manifest_sha256=?,
-                        captured_farm_count=0,activated_at=CURRENT_TIMESTAMP WHERE singleton
-                    """, "b".repeat(64));
+            jdbc.update("DELETE FROM owner_plan_terms WHERE owner_user_id=?", actor.user());
+            jdbc.update("UPDATE service_plans SET formula=NULL,formula_revision=0 WHERE is_default");
             var denied = tool(context(grant, worker.actor().user()), "care_schedule_propose_create",
                     Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", care()), true);
-            assertThat(denied.path("code").asString()).isEqualTo("SUBSCRIPTION_REQUIRED");
+            assertThat(denied.path("code").asString()).isEqualTo("SUBSCRIPTION_POLICY_UNAVAILABLE");
             assertThat(jdbc.queryForObject("SELECT count(*) FROM business_proposal_delegations WHERE farm_id=?", Integer.class, actor.farm())).isZero();
             verifyNoInteractions(planner, drafts, generator);
         });

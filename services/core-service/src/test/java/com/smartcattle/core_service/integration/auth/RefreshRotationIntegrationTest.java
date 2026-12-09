@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.auth;
 
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.common.exception.*;
 import com.smartcattle.core_service.domain.auth.dto.AuthResponse;
@@ -12,10 +13,14 @@ import com.smartcattle.core_service.domain.farm.dto.OnboardingRequest;
 import com.smartcattle.core_service.domain.farm.service.OnboardingService;
 import com.smartcattle.core_service.domain.farm.service.FarmEmailVerificationService;
 import com.smartcattle.core_service.integration.email.EmailOutboxPayloadCipher;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -32,7 +37,16 @@ import static org.mockito.Mockito.doAnswer;
         "app.email.public-web-origin=https://smartcattle.test",
         "app.email.outbox.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 })
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class RefreshRotationIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired OnboardingService onboarding;
     @Autowired FarmEmailVerificationService verification;
     @Autowired EmailOutboxPayloadCipher cipher;
@@ -46,7 +60,6 @@ class RefreshRotationIntegrationTest {
         String name = "race_" + UUID.randomUUID().toString().replace("-", "");
         var session = registerVerified(new OnboardingRequest(name, name + "@example.test", "StrongPass!123", name, "Race farm", null));
         UUID userId = session.getUser().getId();
-        UUID farmId = session.getUser().getMemberships().getFirst().farmId();
         try (var executor = Executors.newFixedThreadPool(2)) {
             var ready = new CountDownLatch(2); var start = new CountDownLatch(1);
             Callable<Boolean> refresh = () -> {
@@ -62,14 +75,7 @@ class RefreshRotationIntegrationTest {
             assertThat(jdbc.queryForObject("select count(*) from refresh_tokens where user_id=? and revoked=false", Integer.class, userId))
                     .isZero();
         } finally {
-            new TransactionTemplate(transactions).executeWithoutResult(status -> {
-                jdbc.update("delete from refresh_tokens where user_id=?", userId);
-                jdbc.update("delete from farm_subscriptions where farm_id=?", farmId);
-                jdbc.update("delete from farm_memberships where farm_id=?", farmId);
-                jdbc.update("delete from farms where id=?", farmId);
-                jdbc.update("delete from users where id=?", userId);
-                jdbc.update("delete from email_outbox where idempotency_key like ?", "farm-verify:" + name + ":%");
-            });
+            clearSessionSideEffects(userId, name);
         }
     }
 
@@ -78,7 +84,6 @@ class RefreshRotationIntegrationTest {
         var firstSession = registerVerified(new OnboardingRequest(name, name + "@example.test",
                 "StrongPass!123", name, "Replay farm", null));
         UUID userId = firstSession.getUser().getId();
-        UUID farmId = firstSession.getUser().getMemberships().getFirst().farmId();
         try {
             var secondSession = auth.createAuthResponse(users.findById(userId).orElseThrow());
             var firstRotation = new RefreshTokenRequest();
@@ -110,14 +115,7 @@ class RefreshRotationIntegrationTest {
                     "select family_id from refresh_tokens where token=?", UUID.class, secondSession.getRefreshToken());
             assertThat(secondFamily).isNotEqualTo(firstFamily);
         } finally {
-            new TransactionTemplate(transactions).executeWithoutResult(status -> {
-                jdbc.update("delete from refresh_tokens where user_id=?", userId);
-                jdbc.update("delete from farm_subscriptions where farm_id=?", farmId);
-                jdbc.update("delete from farm_memberships where farm_id=?", farmId);
-                jdbc.update("delete from farms where id=?", farmId);
-                jdbc.update("delete from users where id=?", userId);
-                jdbc.update("delete from email_outbox where idempotency_key like ?", "farm-verify:" + name + ":%");
-            });
+            clearSessionSideEffects(userId, name);
         }
     }
 
@@ -125,7 +123,6 @@ class RefreshRotationIntegrationTest {
         String name = "race_logout_" + UUID.randomUUID().toString().replace("-", "");
         var session = registerVerified(new OnboardingRequest(name, name + "@example.test", "StrongPass!123", name, "Race farm", null));
         UUID userId = session.getUser().getId();
-        UUID farmId = session.getUser().getMemberships().getFirst().farmId();
         User user = users.findById(userId).orElseThrow();
         var refreshEnteredTokenGeneration = new CountDownLatch(1);
         var allowRefreshToCommit = new CountDownLatch(1);
@@ -163,14 +160,7 @@ class RefreshRotationIntegrationTest {
             allowRefreshToCommit.countDown();
             executor.shutdownNow();
             assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
-            new TransactionTemplate(transactions).executeWithoutResult(status -> {
-                jdbc.update("delete from refresh_tokens where user_id=?", userId);
-                jdbc.update("delete from farm_subscriptions where farm_id=?", farmId);
-                jdbc.update("delete from farm_memberships where farm_id=?", farmId);
-                jdbc.update("delete from farms where id=?", farmId);
-                jdbc.update("delete from users where id=?", userId);
-                jdbc.update("delete from email_outbox where idempotency_key like ?", "farm-verify:" + name + ":%");
-            });
+            clearSessionSideEffects(userId, name);
         }
     }
 
@@ -179,7 +169,6 @@ class RefreshRotationIntegrationTest {
         var session = registerVerified(new OnboardingRequest(name, name + "@example.test",
                 "StrongPass!123", name, "Race farm", null));
         UUID userId = session.getUser().getId();
-        UUID farmId = session.getUser().getMemberships().getFirst().farmId();
         User user = users.findById(userId).orElseThrow();
         var independentSession = auth.createAuthResponse(user);
 
@@ -222,14 +211,7 @@ class RefreshRotationIntegrationTest {
             allowRefreshToCommit.countDown();
             executor.shutdownNow();
             assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
-            new TransactionTemplate(transactions).executeWithoutResult(status -> {
-                jdbc.update("delete from refresh_tokens where user_id=?", userId);
-                jdbc.update("delete from farm_subscriptions where farm_id=?", farmId);
-                jdbc.update("delete from farm_memberships where farm_id=?", farmId);
-                jdbc.update("delete from farms where id=?", farmId);
-                jdbc.update("delete from users where id=?", userId);
-                jdbc.update("delete from email_outbox where idempotency_key like ?", "farm-verify:" + name + ":%");
-            });
+            clearSessionSideEffects(userId, name);
         }
     }
 
@@ -238,7 +220,6 @@ class RefreshRotationIntegrationTest {
         var first = registerVerified(new OnboardingRequest(name, name + "@example.test",
                 "StrongPass!123", name, "Persist farm", null));
         UUID userId = first.getUser().getId();
-        UUID farmId = first.getUser().getMemberships().getFirst().farmId();
         try {
             var sessionOnly = auth.createAuthResponse(users.findById(userId).orElseThrow(), false);
             Boolean storedBefore = jdbc.queryForObject(
@@ -251,15 +232,15 @@ class RefreshRotationIntegrationTest {
                     "select persistent from refresh_tokens where token=?", Boolean.class, rotated.response().getRefreshToken());
             assertThat(storedAfter).isFalse();
         } finally {
-            new TransactionTemplate(transactions).executeWithoutResult(status -> {
-                jdbc.update("delete from refresh_tokens where user_id=?", userId);
-                jdbc.update("delete from farm_subscriptions where farm_id=?", farmId);
-                jdbc.update("delete from farm_memberships where farm_id=?", farmId);
-                jdbc.update("delete from farms where id=?", farmId);
-                jdbc.update("delete from users where id=?", userId);
-                jdbc.update("delete from email_outbox where idempotency_key like ?", "farm-verify:" + name + ":%");
-            });
+            clearSessionSideEffects(userId, name);
         }
+    }
+
+    private void clearSessionSideEffects(UUID user, String name) {
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            jdbc.update("delete from refresh_tokens where user_id=?", user);
+            jdbc.update("delete from email_outbox where idempotency_key like ?", "farm-verify:" + name + ":%");
+        });
     }
 
     private AuthResponse registerVerified(OnboardingRequest request) {
