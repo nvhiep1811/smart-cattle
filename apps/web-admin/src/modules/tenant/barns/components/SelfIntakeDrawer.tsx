@@ -766,18 +766,18 @@ export const SelfIntakeDrawer: React.FC<{
                   {activeWorkers.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {activeWorkers.map((w) => {
-                        const on = keeperIds.includes(w.membershipId);
-                        const otherLot = busyKeeperLot.get(w.membershipId);
+                        const on = keeperIds.includes(w.id);
+                        const otherLot = busyKeeperLot.get(w.id);
                         const locked = !on && (!!otherLot || keeperIds.length >= 2);
                         const workerName = w.farmDisplayName || w.displayName || w.username;
                         const btn = (
                           <button
-                            key={w.membershipId}
+                            key={w.id}
                             type="button"
                             role="checkbox"
                             aria-checked={on}
                             disabled={locked}
-                            onClick={() => toggleKeeper(w.membershipId)}
+                            onClick={() => toggleKeeper(w.id)}
                             className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                               on
                                 ? 'border-brand bg-surface text-brand-ink'
@@ -789,7 +789,7 @@ export const SelfIntakeDrawer: React.FC<{
                           </button>
                         );
                         return otherLot ? (
-                          <Tooltip key={w.membershipId} label={t`Đang giữ lô ${otherLot}`}>
+                          <Tooltip key={w.id} label={t`Đang giữ lô ${otherLot}`}>
                             <span>{btn}</span>
                           </Tooltip>
                         ) : (

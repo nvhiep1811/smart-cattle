@@ -16,7 +16,7 @@ import {
   type RowError,
   type TagSource,
 } from './rows';
-import { buildCsvTemplate } from './spreadsheet';
+import { buildCsvTemplate, isGridPaste } from './spreadsheet';
 
 export interface SelfIntakeTableProps {
   rows: CowRow[];
@@ -81,14 +81,10 @@ export const SelfIntakeTable: React.FC<SelfIntakeTableProps> = ({
     onImportCsv(text);
   };
 
-  const maybeHandlePaste = (
-    e: React.ClipboardEvent<HTMLInputElement>,
-    rowIdx: number,
-    col: 0 | 1 | 2,
-  ) => {
-    if (!onPasteGrid) return;
+  const maybeHandlePaste = (e: React.ClipboardEvent<HTMLElement>, rowIdx: number, col: 0 | 1 | 2) => {
+    if (!onPasteGrid || e.defaultPrevented) return;
     const text = e.clipboardData.getData('text/plain');
-    if (!text.includes('\t') && !text.includes('\n') && !text.includes('\r')) return;
+    if (!isGridPaste(text)) return;
     e.preventDefault();
     onPasteGrid(rowIdx, col, text);
   };
@@ -260,8 +256,9 @@ export const SelfIntakeTable: React.FC<SelfIntakeTableProps> = ({
                       <span className="inline-flex h-9 items-center justify-center">{rowNum}</span>
                     </td>
 
-                    {/* Thẻ tai */}
-                    <td className="px-2 py-2.5">
+                    {/* Thẻ tai. A table pasted while a tag picker has focus (Thẻ kho is a button, not a text field)
+                        lands here too: each pasted code picks its own source. */}
+                    <td className="px-2 py-2.5" onPaste={(e) => maybeHandlePaste(e, index, 0)}>
                       <div className="flex min-w-0 items-center gap-1.5">
                         <Select
                           aria-label={t`Nguồn thẻ dòng ${rowNum}`}
@@ -301,7 +298,7 @@ export const SelfIntakeTable: React.FC<SelfIntakeTableProps> = ({
                             onChange={(e) =>
                               onChangeRow(row.key, (prev) => ({ ...prev, code: e.target.value }))
                             }
-                            onPaste={(e) => maybeHandlePaste(e, idx, 0)}
+                            onPaste={(e) => maybeHandlePaste(e, index, 0)}
                             placeholder={t`Nhập mã thẻ`}
                             className={`h-9 min-w-0 flex-1 rounded-lg border bg-surface px-2.5 text-[13.5px] font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-placeholder focus:border-focus ${
                               tagErr ? 'border-danger' : 'border-line-strong'
@@ -326,7 +323,7 @@ export const SelfIntakeTable: React.FC<SelfIntakeTableProps> = ({
                         onChange={(e) =>
                           onChangeRow(row.key, (prev) => ({ ...prev, weight: e.target.value }))
                         }
-                        onPaste={(e) => maybeHandlePaste(e, idx, 1)}
+                        onPaste={(e) => maybeHandlePaste(e, index, 1)}
                         placeholder={t`Nhập cân`}
                         className={`h-9 w-full rounded-lg border bg-surface px-2.5 text-right text-[13.5px] font-semibold text-ink tabular-nums outline-none placeholder:font-normal placeholder:text-ink-placeholder focus:border-focus ${
                           weightErr ? 'border-danger' : 'border-line-strong'
@@ -350,7 +347,7 @@ export const SelfIntakeTable: React.FC<SelfIntakeTableProps> = ({
                           const temperature = e.target.value;
                           onChangeRow(row.key, (prev) => settleRow({ ...prev, temperature }));
                         }}
-                        onPaste={(e) => maybeHandlePaste(e, idx, 2)}
+                        onPaste={(e) => maybeHandlePaste(e, index, 2)}
                         placeholder="—"
                         className={`h-9 w-full rounded-lg border bg-surface px-2.5 text-right text-[13.5px] font-semibold tabular-nums outline-none placeholder:font-normal placeholder:text-ink-placeholder focus:border-focus ${
                           tempErr
