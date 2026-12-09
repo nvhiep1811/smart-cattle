@@ -7,6 +7,7 @@ root="$(mktemp -d)"
 trap 'rm -rf -- "$root"' EXIT
 export FIXTURE_ROOT="$root" FIXTURE_SCENARIO="$scenario"
 export FIXTURE_OLD="$(printf 'a%.0s' {1..40})" FIXTURE_NEW="$(printf 'b%.0s' {1..40})"
+export FIXTURE_PYTHON="$(command -v python || command -v python3)"
 export PATH="$root/bin:$PATH"
 export DEPLOY_DIR="$root/deploy" RELEASE_TAG="$FIXTURE_NEW" IMAGE_NAMESPACE=fixture
 export PRODUCTION_URL=https://web.example.invalid PRODUCTION_API_URL=https://api.example.invalid
@@ -54,6 +55,12 @@ for bundle in "$old" "$RELEASE_BUNDLE"; do
         (umask 077; touch "$bundle/infrastructure/$asset")
     done
 done
+
+if [[ "$scenario" == web-assets-* ]]; then
+    for bundle in "$old" "$RELEASE_BUNDLE"; do
+        touch "$bundle/infrastructure/docker/docker-compose.prod.web-assets.yml"
+    done
+fi
 
 if [[ "$scenario" == production-mcp-* ]]; then
     mkdir -p "$RELEASE_BUNDLE/infrastructure/nginx" "$RELEASE_BUNDLE/tools/ci"
@@ -136,6 +143,11 @@ case "$1" in
         mcp=on
         shift 2
     fi
+    web_assets=off
+    if [[ "$1" == -f && "$2" == */docker-compose.prod.web-assets.yml ]]; then
+        web_assets=on
+        shift 2
+    fi
     action="$1"
     printf '%s %s %s\n' "$release" "$action" "$*" >> "$FIXTURE_ROOT/docker.log"
     if [[ "$action" == up ]]; then printf '%s %s\n' "$release" "$mcp" >> "$FIXTURE_ROOT/mcp-overlay.log"; fi
@@ -144,6 +156,10 @@ case "$1" in
         if [[ "$2" == "--images" ]]; then printf 'postgres:fixture\n'; exit; fi
         if [[ "$FIXTURE_SCENARIO" == "bad-config" && "$release" == "incoming" ]]; then exit 1; fi
         digest="$(printf 'a%.0s' {1..64})"
+        gateway_digest="$digest"
+        if [[ "$FIXTURE_SCENARIO" == web-assets-* && "$release" != "$FIXTURE_OLD" ]]; then
+            gateway_digest="$(printf 'b%.0s' {1..64})"
+        fi
         if [[ "$release" == "$FIXTURE_OLD" &&
               ("$FIXTURE_SCENARIO" == staging-candidate-* || "$FIXTURE_SCENARIO" == production-reject-staging-baseline) ]]; then
             FIXTURE_IMAGE_SUFFIX=-staging
@@ -158,7 +174,7 @@ case "$1" in
 "postgres":{"volumes":[{"target":"/var/lib/postgresql/data","type":"volume","source":"postgres_data"}]},
 "core-service":{"image":"ghcr.io/fixture/smartcattle-core${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"},
 "$vision_service":{"image":"ghcr.io/fixture/smartcattle-${vision_repo}${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"},
-"gateway":{"image":"ghcr.io/fixture/smartcattle-gateway${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"}}}
+"gateway":{"image":"ghcr.io/fixture/smartcattle-gateway${FIXTURE_IMAGE_SUFFIX}@sha256:$gateway_digest","pull_policy":"never"}}}
 JSON
         ;;
       ps)
@@ -167,9 +183,14 @@ JSON
               "$FIXTURE_SCENARIO" != "orphan-volume" ]]; then echo 'fixture-postgres'; fi
         ;;
       up)
+        if [[ "$FIXTURE_SCENARIO" == web-assets-* ]]; then
+            [[ "$web_assets" == on && -f "$SC_WEB_ASSETS_DIR/active/assets/Chunk-aaaaaaaa.js" &&
+               -f "$SC_WEB_ASSETS_DIR/active/assets/Chunk-bbbbbbbb.js" ]]
+        fi
         if [[ "$FIXTURE_SCENARIO" == "rollback-failed" ||
               ("$release" == "$FIXTURE_NEW" &&
-               ("$FIXTURE_SCENARIO" == rollback || "$FIXTURE_SCENARIO" == staging-candidate-rollback)) ]]; then exit 1; fi
+               ("$FIXTURE_SCENARIO" == rollback || "$FIXTURE_SCENARIO" == staging-candidate-rollback ||
+                "$FIXTURE_SCENARIO" == web-assets-rollback)) ]]; then exit 1; fi
         ;;
       *) exit 91 ;;
     esac
@@ -178,6 +199,18 @@ JSON
     if [[ "$FIXTURE_SCENARIO" == "stopped-db" ]]; then echo "exited unhealthy"; else echo "running healthy"; fi
     ;;
   image) [[ "$2" == "inspect" ]] ;;
+  create)
+    [[ "$FIXTURE_SCENARIO" == web-assets-* && "$2" == --pull=never ]]
+    [[ ! -e "$DEPLOY_DIR/.release-pending" ]]
+    printf '%s\n' "${3##*@sha256:}"
+    ;;
+  cp)
+    [[ "$FIXTURE_SCENARIO" == web-assets-* && "$2" == *:/usr/share/nginx/html/assets/. ]]
+    container="${2%%:*}"
+    if [[ "$FIXTURE_SCENARIO" == web-assets-invalid && "$container" == b* ]]; then exit 1; fi
+    printf 'export const sku = "%s";\n' "${container:0:8}" > "$3/Chunk-${container:0:8}.js"
+    ;;
+  rm) [[ "$FIXTURE_SCENARIO" == web-assets-* ]] ;;
   volume)
     if [[ "$FIXTURE_SCENARIO" == "orphan-volume" ]]; then echo "docker_postgres_data"; fi
     ;;
@@ -230,7 +263,7 @@ cat > "$root/bin/flock" <<'FAKE_FLOCK'
 FAKE_FLOCK
 cat > "$root/bin/python3" <<'FAKE_PYTHON'
 #!/usr/bin/env bash
-exec python "$@"
+exec "$FIXTURE_PYTHON" "$@"
 FAKE_PYTHON
 cat > "$root/bin/timeout" <<'FAKE_TIMEOUT'
 #!/usr/bin/env bash
@@ -248,7 +281,7 @@ esac
 status=0
 bash "$script" || status=$?
 case "$scenario" in
-    healthy|legacy-ai-baseline|first-install|staging-healthy|staging-candidate-update|public-challenged|staging-candidate-mcp-pass|production-mcp-pass)
+    healthy|legacy-ai-baseline|first-install|staging-healthy|staging-candidate-update|public-challenged|staging-candidate-mcp-pass|production-mcp-pass|web-assets-promote)
         [[ "$status" == 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_NEW" ]]
         [[ -f "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" && ! -e "$DEPLOY_DIR/.release-pending" ]]
         grep -Fxq "$FIXTURE_NEW up up -d --no-build --pull never --wait --wait-timeout 300" "$root/docker.log"
@@ -290,7 +323,7 @@ case "$scenario" in
         [[ "$(cat "$root/mcp-production-probes.log")" == $'origin\npublic\norigin\npublic' ]]
         [[ ! -e "$new/tools/ci/__pycache__" ]]
         ;;
-    rollback|public-failure|origin-failure|public-origin-error|rollback-failed|staging-candidate-rollback|staging-candidate-mcp-reject)
+    rollback|public-failure|origin-failure|public-origin-error|rollback-failed|staging-candidate-rollback|staging-candidate-mcp-reject|web-assets-rollback)
         [[ "$status" != 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_OLD" ]]
         [[ ! -e "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" ]]
         if [[ "$scenario" == "rollback-failed" ]]; then
@@ -306,6 +339,9 @@ case "$scenario" in
         ;;
     *)
         [[ "$status" != 0 && ! -e "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" ]]
+        if [[ "$scenario" == web-assets-invalid ]]; then
+            [[ ! -e "$DEPLOY_DIR/.release-pending" && ! -e "$DEPLOY_DIR/.web-release-assets/active" ]]
+        fi
         if [[ "$scenario" != "orphan-volume" ]]; then
             [[ "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_OLD" ]]
         fi

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
@@ -23,6 +24,7 @@ export function ResultCard({
   onNext: () => void;
 }) {
   const { u } = useDesign();
+  const { t } = useLingui();
   const { result } = preview;
   const copy = resultCopy(result);
   const tone = TONE[copy.tone];
@@ -60,7 +62,7 @@ export function ResultCard({
             maxFontSizeMultiplier={MAX_SCALE}
             style={[type(u, 13, 18), { marginTop: u(4), color: 'rgba(255,255,255,0.72)' }]}
           >
-            Bò {cowCode}
+            {t`Bò ${cowCode}`}
           </Text>
         </View>
         <ConfidenceRing value={result.confidence} color={tone} size={u(64)} />
@@ -87,7 +89,7 @@ export function ResultCard({
       <View style={{ gap: u(10), marginTop: u(16) }}>
         {preview.canSave ? (
           <PrimaryButton
-            label="Cập nhật thông số"
+            label={t`Cập nhật thông số`}
             onPress={onNext}
             style={{
               paddingHorizontal: u(12),
@@ -96,14 +98,14 @@ export function ResultCard({
             }}
           />
         ) : null}
-        <GhostButton label="Chụp lại" onPress={onRetake} />
+        <GhostButton label={t`Chụp lại`} onPress={onRetake} />
       </View>
       {!preview.canSave && (
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
           style={[type(u, 12, 17), { marginTop: u(8), color: 'rgba(255,255,255,0.6)' }]}
         >
-          Tài khoản này chỉ xem thử, không lưu được vào hồ sơ.
+          {t`Tài khoản này chỉ xem thử, không lưu được vào hồ sơ.`}
         </Text>
       )}
     </Animated.View>
@@ -113,6 +115,7 @@ export function ResultCard({
 /** Shown while the photo is on its way to the model. */
 export function PendingCard() {
   const { u } = useDesign();
+  const { t } = useLingui();
   return (
     <Animated.View
       entering={rise(0)}
@@ -120,7 +123,7 @@ export function PendingCard() {
     >
       <ActivityIndicator color={colors.mint} />
       <Text maxFontSizeMultiplier={MAX_SCALE} style={[type(u, 17, 22), { color: '#fff' }]}>
-        Đang xem da…
+        {t`Đang xem da…`}
       </Text>
     </Animated.View>
   );
@@ -136,15 +139,16 @@ export function ErrorCard({
   onRetake: () => void;
 }) {
   const { u } = useDesign();
+  const { t } = useLingui();
   return (
     <Animated.View entering={rise(0)} style={card(u)}>
       <Text maxFontSizeMultiplier={MAX_SCALE} style={[type(u, 17, 22), { color: '#fff' }]}>
         {message}
       </Text>
       <View style={{ flexDirection: 'row', gap: u(10), marginTop: u(16) }}>
-        <GhostButton label="Chụp lại" onPress={onRetake} />
+        <GhostButton label={t`Chụp lại`} onPress={onRetake} />
         <PrimaryButton
-          label="Gửi lại"
+          label={t`Gửi lại`}
           onPress={onRetry}
           style={{ flex: 1.5, backgroundColor: colors.brand }}
         />

@@ -471,6 +471,24 @@ class ProductionGatewayHostRoles(ProductionGateway):
                 self.assertIn("text/html", headers.get("Content-Type", ""))
                 self.assertIn("no-cache", headers.get("Cache-Control", ""))
 
+    def test_previous_release_chunk_survives_gateway_replacement(self):
+        # A browser tab still running release N requests this after N+1 starts.
+        name = "AssistantPage-previous1.js"
+        old_module = "export const release = 'previous';"
+        docker("exec", self.gateway, "sh", "-ec",
+               'mkdir -p /run/sc-retained-web/active/assets; '
+               'printf %s "$1" > "/run/sc-retained-web/active/assets/$2"',
+               "fixture", old_module, name)
+        for host in ("app.example.test", "admin.example.test", "example.test"):
+            with self.subTest(host=host):
+                status, headers, body = self.request("/assets/" + name, Host=host)
+                self.assertEqual(status, 200)
+                self.assertIn("javascript", headers.get("Content-Type", ""))
+                self.assertIn("immutable", headers.get("Cache-Control", ""))
+                self.assertIsNotNone(headers.get("Strict-Transport-Security"))
+                self.assertEqual(body.strip(), old_module.encode())
+        self.assertEqual(self.status("api.example.test", "/assets/" + name), 404)
+
     def test_combined_host_keeps_single_host_behavior(self):
         self.assertEqual(self.status("staging.example.test", "/api/v1/cattle"), 200)
         self.assertEqual(self.status("staging.example.test", "/"), 200)
