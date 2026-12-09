@@ -10,16 +10,31 @@ export type GridApplyResult = {
 
 const stripBom = (text: string): string => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
 
-/** Split tab-separated spreadsheet clipboard text (Excel / Google Sheets / Zalo table). */
+/** One pasted line: tab-separated (Excel / Google Sheets), else semicolons, else spaces (tabs a chat or Zalo text
+ * turned into spaces; no cell holds a space: tags have none, numbers neither, Tình trạng is "Khoẻ" or blank). */
+const splitPastedLine = (line: string): string[] => {
+  if (line.includes('\t')) return line.split('\t').map((cell) => cell.trim());
+  if (line.includes(';')) return line.split(';').map((cell) => cell.trim());
+  return line.trim().split(/\s+/);
+};
+
+/** Split spreadsheet clipboard text (Excel / Google Sheets / Zalo table) into rows of cells. */
 export const parseClipboardGrid = (raw: string): string[][] => {
   const text = stripBom(raw);
   const lines = text.split(/\r\n|\n|\r/);
   const out: string[][] = [];
   for (const line of lines) {
     if (line.trim() === '') continue;
-    out.push(line.split('\t').map((cell) => cell.trim()));
+    out.push(splitPastedLine(line));
   }
   return out;
+};
+
+/** Whether a paste into one cell is a table to spread over the grid rather than one value: tabs, line breaks,
+ * semicolons, or several values separated by spaces. */
+export const isGridPaste = (raw: string): boolean => {
+  const text = raw.trim();
+  return /[\t\n\r;]/.test(text) || /\S\s+\S/.test(text);
 };
 
 /** Detect whether the first non-empty CSV line uses ';' or ',' as delimiter outside quotes. */
