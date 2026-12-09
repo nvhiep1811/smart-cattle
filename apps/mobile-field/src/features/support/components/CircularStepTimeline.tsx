@@ -175,20 +175,20 @@ export function CircularStepTimeline({
               key={`label-${step.key}`}
               style={{
                 flex: 1,
+                minWidth: 0,
                 alignItems: 'center',
                 paddingHorizontal: u(2),
               }}
             >
-              {/* Step Title with consistent 2-line baseline */}
+              {/* Give Android an explicit column width so wrapped labels are measured in full. */}
               <View
                 style={{
                   minHeight: u(28),
+                  alignSelf: 'stretch',
                   justifyContent: 'flex-start',
-                  alignItems: 'center',
                 }}
               >
                 <Text
-                  numberOfLines={2}
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={{
                     fontSize: u(11),

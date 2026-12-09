@@ -151,16 +151,21 @@ export const dropCloseUp = (d: SkinSetDraft, key: string): SkinSetDraft => ({
 });
 
 /** What the set still lacks, in the worker's words: each side not photographed, the close-ups short, a suspect unplaced. */
-export function skinMissing(d: SkinSetDraft): string[] {
-  const sides = SIDES.filter((s) => !d.sides.some((x) => x.side === s)).map(
-    (s) => `Mặt ${SIDE_LABEL[s].toLowerCase()}`,
-  );
+export function skinMissing(
+  d: SkinSetDraft,
+  labels = {
+    side: (s: Side) => `Mặt ${SIDE_LABEL[s].toLowerCase()}`,
+    closeUps: (count: number) => `${count} ảnh cận da`,
+    position: 'Vị trí ảnh AI',
+  },
+): string[] {
+  const sides = SIDES.filter((s) => !d.sides.some((x) => x.side === s)).map(labels.side);
   const short = CLOSE_UPS - d.closeUps.filter((c) => !c.out).length;
   const unplaced = d.closeUps.some((c) => suspected(c) && c.pin == null);
   return [
     ...sides,
-    ...(short > 0 ? [`${short} ảnh cận da`] : []),
-    ...(unplaced ? ['Vị trí ảnh AI'] : []),
+    ...(short > 0 ? [labels.closeUps(short)] : []),
+    ...(unplaced ? [labels.position] : []),
   ];
 }
 

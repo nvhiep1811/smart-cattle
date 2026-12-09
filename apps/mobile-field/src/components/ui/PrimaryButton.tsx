@@ -5,6 +5,7 @@ import {
   Text,
   type PressableProps,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -17,6 +18,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 type Props = Omit<PressableProps, 'children' | 'style'> & {
   label: string;
   loading?: boolean;
+  labelStyle?: StyleProp<TextStyle>;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -29,6 +31,7 @@ export function PrimaryButton({
   label,
   loading,
   disabled,
+  labelStyle,
   style,
   onPressIn,
   onPressOut,
@@ -80,11 +83,14 @@ export function PrimaryButton({
       ) : (
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
-          style={{
-            color: '#fff',
-            ...iosText(u, 'headline'),
-            letterSpacing: -u(17) * 0.02,
-          }}
+          style={[
+            {
+              color: '#fff',
+              ...iosText(u, 'headline'),
+              letterSpacing: -u(17) * 0.02,
+            },
+            labelStyle,
+          ]}
         >
           {label}
         </Text>

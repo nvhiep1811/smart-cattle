@@ -112,6 +112,7 @@ jobs:
         run: |
           mkdir -p release-bundle/infrastructure/docker
           cp infrastructure/docker/docker-compose.prod{,.images}.yml release-bundle/infrastructure/docker/
+          cp infrastructure/docker/docker-compose.prod.web-assets.yml release-bundle/infrastructure/docker/
           cp -R infrastructure/clamav infrastructure/postgres release-bundle/infrastructure/
           printf 'GATEWAY_IMAGE_TAG=%s\n' "$RELEASE_TAG" > release-bundle/release.env
           publish_tag="$RELEASE_TAG-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"

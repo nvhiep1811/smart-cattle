@@ -1,16 +1,9 @@
 import { router } from 'expo-router';
 import { ChevronDown, Plus, Search, ShieldPlus, Tag, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FlatList,
-  Platform,
-  Pressable,
-  RefreshControl,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { FlatList, Platform, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
 import { PickerSheet, Segmented, SkeletonListCard } from '@/components/ui';
+import { InlineRetryButton } from '@/components/ui/InlineRetryButton';
 import { stateLabel, useCowStates } from '@/features/health';
 import { useSafeRefresh } from '@/hooks/useSafeRefresh';
 import { setActiveBarnContext } from '@/lib/assistantContext';
@@ -127,7 +120,14 @@ export function CattleScreen() {
             accessibilityRole="button"
             accessibilityLabel={`${barnName}, đổi chuồng`}
             onPress={() => setPicking(true)}
-            style={{ flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: u(6) }}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 48,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: u(6),
+            }}
           >
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
@@ -267,20 +267,7 @@ export function CattleScreen() {
                     : 'Chuồng này chưa có bò'}
               </Text>
               {herd.isError ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => void refresh()}
-                  style={{
-                    minHeight: 44,
-                    paddingHorizontal: u(18),
-                    borderRadius: u(12),
-                    backgroundColor: colors.brandDeep,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text style={{ fontSize: u(15), fontWeight: '600', color: '#fff' }}>Thử lại</Text>
-                </Pressable>
+                <InlineRetryButton loading={refreshing} onPress={() => void refresh()} />
               ) : q || filter !== 'all' ? (
                 <Pressable
                   accessibilityRole="button"

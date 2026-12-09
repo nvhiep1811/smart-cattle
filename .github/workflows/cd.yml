@@ -185,6 +185,7 @@ jobs:
         run: |
           mkdir -p release-bundle/infrastructure/docker
           cp infrastructure/docker/docker-compose.prod{,.images}.yml release-bundle/infrastructure/docker/
+          cp infrastructure/docker/docker-compose.prod.web-assets.yml release-bundle/infrastructure/docker/
           mkdir -p release-bundle/infrastructure/nginx release-bundle/tools/ci
           cp infrastructure/docker/docker-compose.prod.mcp.yml release-bundle/infrastructure/docker/
           cp infrastructure/docker/docker-compose.prod.mcp-production.yml release-bundle/infrastructure/docker/
@@ -345,7 +346,7 @@ jobs:
             mkdir -p deploy-payload/release
             tar -xzf downloaded-release/release-bundle.tar.gz -C deploy-payload/release
           fi
-          cp tools/ci/deploy_vps.sh deploy-payload/
+          cp tools/ci/deploy_vps.sh tools/ci/retain_web_assets.py deploy-payload/
           remote_script="$(cat <<'REMOTE_SCRIPT'
           set -euo pipefail
           umask 077

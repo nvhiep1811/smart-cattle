@@ -66,11 +66,13 @@ export interface TaskSpec {
 export const getTaskTypes = (farmId: string) => api<TaskCatalog>('/task-types', { farmId });
 
 /** Specs of up to 50 of my tasks (the server only returns those assigned to me). */
-export const listTaskSpecs = (farmId: string, taskIds: string[]) =>
-  api<TaskSpec[]>('/work-task-specs', {
+export const listTaskSpecs = async (farmId: string, taskIds: string[]): Promise<TaskSpec[]> => {
+  const specs = await api<(TaskSpec | null)[]>('/work-task-specs', {
     farmId,
     query: { taskIds: taskIds.slice(0, 50).join(',') },
   });
+  return specs.filter((spec): spec is TaskSpec => !!spec?.workTaskId);
+};
 
 /** Where a task belongs: the run it is one cow's part of (its readings ticket), its lot, its type. */
 export interface WorkLink {
@@ -95,7 +97,10 @@ export const listWorkLinks = async (farmId: string, taskIds: string[]) => {
 /** A run's per-cow readings tickets live inside the run, so a list of work shows the run alone. */
 export const withoutRunParts = async <T extends { id: string }>(farmId: string, tasks: T[]) => {
   if (tasks.length === 0) return tasks;
-  const links = await listWorkLinks(farmId, tasks.map((t) => t.id));
+  const links = await listWorkLinks(
+    farmId,
+    tasks.map((t) => t.id),
+  );
   const parts = new Set(links.filter((l) => l.partOfTaskId).map((l) => l.workTaskId));
   return parts.size ? tasks.filter((t) => !parts.has(t.id)) : tasks;
 };
@@ -317,7 +322,8 @@ export const listPendingMoves = (farmId: string) =>
 
 /** One hand-in or decision on a task, newest first; `attempt` numbers the hand-ins (Nộp lần 1, 2…). */
 export interface HistoryEntry {
-  event: 'HAND_IN' | 'AUTO_ACCEPT' | 'ACCEPT' | 'ACCEPT_ANYWAY' | 'RETURN' | 'SELF_REPORT' | 'BLOCKED';
+  event:
+    'HAND_IN' | 'AUTO_ACCEPT' | 'ACCEPT' | 'ACCEPT_ANYWAY' | 'RETURN' | 'SELF_REPORT' | 'BLOCKED';
   attempt: number;
   actorName?: string | null;
   note?: string | null;

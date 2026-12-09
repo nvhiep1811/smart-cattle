@@ -119,16 +119,16 @@ export function BellScreen({ tab: initial }: { tab?: Tab }) {
         alignSelf: 'center',
       }}
     >
-      <ScreenHeader compact title="Thông báo" back />
+      <ScreenHeader compact title={t`Thông báo`} back />
       <View style={{ paddingHorizontal: u(20), paddingTop: u(14) }}>
         <Segmented
-          label="Lọc thông báo"
+          label={t`Lọc thông báo`}
           value={tab}
           onChange={setTab}
           options={[
-            { key: 'unread', label: 'Chưa đọc', count: notices.data ? unread.length : undefined },
-            { key: 'all', label: 'Tất cả' },
-            { key: 'requests', label: 'Yêu cầu' },
+            { key: 'unread', label: t`Chưa đọc`, count: notices.data ? unread.length : undefined },
+            { key: 'all', label: t`Tất cả` },
+            { key: 'requests', label: t`Yêu cầu` },
           ]}
         />
       </View>
@@ -168,13 +168,15 @@ export function BellScreen({ tab: initial }: { tab?: Tab }) {
           <View style={{ gap: u(22) }}>
             {now.length > 0 && (
               <View>
-                <GroupTitle>CẦN LÀM NGAY</GroupTitle>
+                <GroupTitle>{t`CẦN LÀM NGAY`}</GroupTitle>
                 <Group>{now.map(row)}</Group>
               </View>
             )}
             {rest.length > 0 && (
               <View>
-                {now.length > 0 && <GroupTitle>{tab === 'unread' ? 'MỚI' : 'TRƯỚC ĐÓ'}</GroupTitle>}
+                {now.length > 0 && (
+                  <GroupTitle>{tab === 'unread' ? t`MỚI` : t`TRƯỚC ĐÓ`}</GroupTitle>
+                )}
                 <Group>{rest.map(row)}</Group>
               </View>
             )}

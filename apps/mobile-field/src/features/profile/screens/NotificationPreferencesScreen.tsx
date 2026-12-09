@@ -2,9 +2,18 @@ import { useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  ScrollView,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { getNoticePreferences, saveNoticePreferences } from '@/api/notifications.api';
 import { ScreenHeader } from '@/components/ui';
+import { InlineRetryButton } from '@/components/ui/InlineRetryButton';
 import { useDevicePushPermission } from '@/features/notifications';
 import { useProfile } from '@/hooks/useAuth';
 import { colors, MAX_SCALE, useDesign } from '@/theme';
@@ -51,8 +60,12 @@ export function NotificationPreferencesScreen() {
     savingRef.current = true;
     try {
       await saving.mutateAsync(enabled);
-      if (enabled && devicePush.supported && !devicePush.permission?.granted &&
-          devicePush.permission?.canAskAgain !== false) {
+      if (
+        enabled &&
+        devicePush.supported &&
+        !devicePush.permission?.granted &&
+        devicePush.permission?.canAskAgain !== false
+      ) {
         await requestDevicePermission();
       }
     } catch {
@@ -64,6 +77,7 @@ export function NotificationPreferencesScreen() {
   };
 
   const ready = reading.isSuccess && reading.fetchStatus === 'idle';
+  const readUnavailable = reading.isError || reading.fetchStatus === 'paused';
   const label = t`Thông báo đẩy`;
   const pushEnabled = reading.data?.channels.includes('PUSH') === true;
 
@@ -74,44 +88,85 @@ export function NotificationPreferencesScreen() {
         title={t`Tùy chọn thông báo`}
         back={() => (router.canGoBack() ? router.back() : router.replace('/me'))}
       />
-      <ScrollView contentContainerStyle={{
-        width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: u(16), gap: u(12),
-      }}>
-        <View style={{
-          flexDirection: 'row', alignItems: 'center', gap: u(12), minHeight: 56,
-          backgroundColor: colors.field, padding: u(16), borderRadius: u(16),
-        }}>
-          <View style={{ flex: 1, gap: u(4) }}>
-            <Text maxFontSizeMultiplier={MAX_SCALE}
-              style={{ fontSize: u(16), fontWeight: '600', color: colors.ink }}>
-              {label}
-            </Text>
-            <Text maxFontSizeMultiplier={MAX_SCALE}
-              style={{ fontSize: u(14), color: colors.inkMuted }}>
-              {t`Áp dụng cho tài khoản của bạn tại trại này. Điện thoại vẫn cần cấp quyền thông báo.`}
-            </Text>
+      <ScrollView
+        contentContainerStyle={{
+          width: '100%',
+          maxWidth: contentMaxWidth,
+          alignSelf: 'center',
+          padding: u(16),
+          gap: u(12),
+        }}
+      >
+        <View style={{ backgroundColor: colors.field, padding: u(16), borderRadius: u(16) }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(12), minHeight: 24 }}>
+            <View style={{ flex: 1, gap: u(4) }}>
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{ fontSize: u(16), fontWeight: '600', color: colors.ink }}
+              >
+                {label}
+              </Text>
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{ fontSize: u(14), color: colors.inkMuted }}
+              >
+                {t`Áp dụng cho tài khoản của bạn tại trại này. Điện thoại vẫn cần cấp quyền thông báo.`}
+              </Text>
+            </View>
+            {reading.data && (!reading.isError || saving.isPending) ? (
+              <Switch
+                accessibilityLabel={label}
+                accessibilityRole="switch"
+                disabled={!ready || saving.isPending || checkingPermission}
+                trackColor={{ true: colors.brand, false: colors.lineStrong }}
+                value={pushEnabled}
+                onValueChange={(enabled) => void toggle(enabled)}
+              />
+            ) : reading.fetchStatus === 'fetching' ? (
+              <ActivityIndicator color={colors.brand} />
+            ) : null}
           </View>
-          {reading.data && (!reading.isError || saving.isPending) ? (
-            <Switch
-              accessibilityLabel={label}
-              accessibilityRole="switch"
-              disabled={!ready || saving.isPending || checkingPermission}
-              trackColor={{ true: colors.brand, false: colors.lineStrong }}
-              value={pushEnabled}
-              onValueChange={(enabled) => void toggle(enabled)}
-            />
-          ) : reading.fetchStatus === 'fetching' ? <ActivityIndicator color={colors.brand} /> : null}
+          {readUnavailable ? (
+            <View style={{ marginTop: u(12) }}>
+              <Text
+                accessibilityLiveRegion="polite"
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{ fontSize: u(14), color: colors.ink }}
+              >
+                {t`Chưa tải được tùy chọn. Hãy kiểm tra kết nối mạng.`}
+              </Text>
+              <InlineRetryButton
+                align="start"
+                loading={reading.fetchStatus === 'fetching'}
+                onPress={() => void reading.refetch()}
+              />
+            </View>
+          ) : null}
         </View>
-        {pushEnabled && devicePush.supported && devicePush.permission && !devicePush.permission.granted ? (
+        {pushEnabled &&
+        devicePush.supported &&
+        devicePush.permission &&
+        !devicePush.permission.granted ? (
           <View style={{ gap: u(4) }}>
-            <Text maxFontSizeMultiplier={MAX_SCALE} style={{ color: colors.inkMuted, fontSize: u(14) }}>
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={{ color: colors.inkMuted, fontSize: u(14) }}
+            >
               {t`Đã bật tại trại này, nhưng điện thoại này chưa cấp quyền thông báo.`}
             </Text>
-            <Pressable accessibilityRole="button" disabled={checkingPermission}
+            <Pressable
+              accessibilityRole="button"
+              disabled={checkingPermission}
               onPress={() => void requestDevicePermission()}
-              style={{ alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' }}>
-              <Text maxFontSizeMultiplier={MAX_SCALE} style={{ color: colors.brandInk, fontWeight: '600' }}>
-                {devicePush.permission.canAskAgain ? t`Cấp quyền trên điện thoại này` : t`Mở cài đặt điện thoại`}
+              style={{ alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' }}
+            >
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{ color: colors.brandInk, fontWeight: '600' }}
+              >
+                {devicePush.permission.canAskAgain
+                  ? t`Cấp quyền trên điện thoại này`
+                  : t`Mở cài đặt điện thoại`}
               </Text>
             </Pressable>
           </View>
@@ -133,17 +188,6 @@ export function NotificationPreferencesScreen() {
           <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>
             {t`Chưa xác nhận được thay đổi. Hãy kiểm tra lựa chọn và thử lại.`}
           </Text>
-        ) : null}
-        {reading.isError || reading.fetchStatus === 'paused' ? (
-          <View style={{ gap: u(4) }}>
-            <Text accessibilityLiveRegion="polite" style={{ color: colors.ink }}>
-              {t`Chưa tải được tùy chọn. Hãy kiểm tra kết nối mạng.`}
-            </Text>
-            <Pressable accessibilityRole="button" onPress={() => void reading.refetch()}
-              style={{ alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' }}>
-              <Text style={{ color: colors.brandInk, fontWeight: '600' }}>{t`Thử lại`}</Text>
-            </Pressable>
-          </View>
         ) : null}
       </ScrollView>
     </View>

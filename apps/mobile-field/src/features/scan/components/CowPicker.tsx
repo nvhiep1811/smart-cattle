@@ -16,7 +16,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardAwareView, PrimaryButton } from '@/components/ui';
+import { KeyboardAwareView } from '@/components/ui';
+import { InlineRetryButton } from '@/components/ui/InlineRetryButton';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import { listCattle, type Cow } from '@/api/cattle.api';
 import { listReadState } from '@/lib/listReadState';
@@ -76,7 +77,7 @@ export function CowPicker({
       ]}
     >
       <Pressable
-        accessibilityLabel="Đóng"
+        accessibilityLabel={t`Đóng`}
         onPress={onClose}
         style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
       />
@@ -114,11 +115,11 @@ export function CowPicker({
             maxFontSizeMultiplier={MAX_SCALE}
             style={[type(u, 20, 24), { flex: 1, fontWeight: '500', color: colors.ink }]}
           >
-            Quét da cho con nào?
+            {t`Quét da cho con nào?`}
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Đóng"
+            accessibilityLabel={t`Đóng`}
             onPress={onClose}
             style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
           >
@@ -133,7 +134,8 @@ export function CowPicker({
             marginHorizontal: u(20),
             marginTop: u(6),
             marginBottom: u(8),
-            height: 48,
+            minHeight: 48,
+            paddingVertical: u(6),
             paddingHorizontal: u(14),
             borderRadius: u(14),
             backgroundColor: colors.field,
@@ -141,10 +143,10 @@ export function CowPicker({
         >
           <Search size={u(18)} strokeWidth={2} color={colors.inkSoft} />
           <TextInput
-            accessibilityLabel="Tìm số tai"
+            accessibilityLabel={t`Tìm mã tai`}
             value={search}
             onChangeText={setSearch}
-            placeholder="Tìm mã tai"
+            placeholder={t`Tìm mã tai`}
             placeholderTextColor="#71717a"
             autoCapitalize="characters"
             autoCorrect={false}
@@ -160,7 +162,7 @@ export function CowPicker({
           {search.length > 0 ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Xoá từ khoá"
+              accessibilityLabel={t`Xoá từ khoá`}
               onPress={() => setSearch('')}
               hitSlop={8}
             >
@@ -183,7 +185,10 @@ export function CowPicker({
                 : t`Chưa tải được danh sách bò.`}
             </Text>
             {status === 'error' ? (
-              <PrimaryButton label={t`Thử lại`} onPress={() => void cattle.refetch()} />
+              <InlineRetryButton
+                loading={cattle.isFetching}
+                onPress={() => void cattle.refetch({ cancelRefetch: false })}
+              />
             ) : null}
           </View>
         ) : (
@@ -199,7 +204,7 @@ export function CowPicker({
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[type(u, 15, 20), { margin: u(20), color: colors.inkMuted }]}
               >
-                Không có con bò nào khớp.
+                {debounced ? t`Không có con bò nào khớp.` : t`Chưa có bò để quét.`}
               </Text>
             }
             renderItem={({ item }) => {
@@ -221,7 +226,8 @@ export function CowPicker({
                   <View
                     style={{
                       paddingHorizontal: u(10),
-                      height: u(28),
+                      minHeight: u(28),
+                      paddingVertical: u(3),
                       borderRadius: u(14),
                       justifyContent: 'center',
                       backgroundColor: '#facc15',
@@ -239,7 +245,7 @@ export function CowPicker({
                     maxFontSizeMultiplier={MAX_SCALE}
                     style={[type(u, 15, 20), { flex: 1, color: colors.inkMuted }]}
                   >
-                    {item.breed ?? 'Chưa rõ giống'}
+                    {item.breed ?? t`Chưa rõ giống`}
                   </Text>
                   {selected && <Check size={u(20)} strokeWidth={2.4} color={colors.brand} />}
                 </Pressable>

@@ -13,6 +13,7 @@ import { ProtectedRoute } from './ProtectedRoute';
 import { GuestRoute } from './GuestRoute';
 import { RedirectPreservingSearch } from './RedirectPreservingSearch';
 import { TenantIndex } from './TenantIndex';
+import { AssistantRouteFailure } from './AssistantRouteFailure';
 
 // Everything past the landing page is its own chunk, fetched when first opened (and warmed while the visitor
 // reads the landing page), so the landing page no longer downloads the whole farm workspace.
@@ -250,7 +251,11 @@ export const createTenantRouter = (surface: 'tenant' | 'combined' = 'combined') 
         { path: 'lots/plan/:lotId', element: page(<lazyPage.LotPlanPage />) },
         { path: 'inventory', element: page(<lazyPage.InventoryPage />) },
         { path: 'inventory/ear-tags', element: page(<lazyPage.EarTagsPage />) },
-        { path: 'assistant', element: page(<lazyPage.AssistantPage />) },
+        {
+          path: 'assistant',
+          element: page(<lazyPage.AssistantPage />),
+          errorElement: <AssistantRouteFailure />,
+        },
         { path: 'cattle/:cattleId', element: page(<lazyPage.CowTwinPage />) },
         { path: 'support', element: page(<lazyPage.SupportPage />) },
         { path: 'support/new', element: page(<lazyPage.SupportPage />) },

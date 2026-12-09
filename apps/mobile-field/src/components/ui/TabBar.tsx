@@ -82,7 +82,7 @@ export function TabBar({
     <View
       style={{
         flexDirection: 'row',
-        alignItems: 'center',
+        alignItems: 'stretch',
         backgroundColor: '#ffffff',
         borderTopWidth: 1,
         borderTopColor: '#e6e8e6',
@@ -130,7 +130,7 @@ export function TabBar({
               flex: 1,
               flexDirection: 'column',
               alignItems: 'center',
-              justifyContent: 'center',
+              justifyContent: 'flex-start',
               minHeight: 50,
               gap: u(4),
             }}
@@ -184,8 +184,9 @@ export function TabBar({
             {/* Tab Label */}
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
-              numberOfLines={1}
               style={{
+                alignSelf: 'stretch',
+                paddingHorizontal: u(2),
                 fontSize: u(11),
                 lineHeight: u(13),
                 fontWeight,

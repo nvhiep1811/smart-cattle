@@ -41,7 +41,7 @@ function acceptError(err: unknown): string {
     if (err.status === 429) return 'Thử quá nhiều lần. Đợi một phút rồi thử lại.';
     return err.message;
   }
-  return err instanceof Error ? err.message : 'Không đặt được mật khẩu. Thử lại sau.';
+  return 'Không đặt được mật khẩu. Thử lại sau.';
 }
 
 /** After a valid code: greet the worker by name, set a password, sign in, then load the farm. */

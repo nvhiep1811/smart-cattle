@@ -19,6 +19,12 @@ This guide documents the one-time setup for SmartCattle production CD (`.github/
 
 ---
 
+### Web assets across releases
+
+CD stages only fingerprinted public files from the incoming and currently verified Gateway image digests under `<deploy-dir>/.web-release-assets`. It publishes the pair atomically before replacing Gateway, and mounts it read-only. The running image still supplies HTML, runtime configuration and its own assets first; the adjacent assets cover tabs left open across a deploy or rollback. A missing asset still returns a non-cacheable 404, never the SPA shell. No manual environment variable or Cloudflare purge is required for the normal switch.
+
+On staging, leave a tab on the current release without opening a lazy route. After staging the next release, navigate to that route from the old tab, then open it in a fresh tab. Verify both render, the old hashed asset returns JavaScript without reloading the old tab, and HTML revalidates. Repeat in reverse for a rollback between retention-aware releases. Very old tabs, and rollback to a legacy gateway that predates retention, may still need a reload. Keep APIs compatible with the adjacent client release; retaining assets does not make breaking API changes safe.
+
 ## 2. GitHub Environment (`production`) Setup
 
 In **Settings → Environments → `production`**, restrict deploys to `main`. Limit who can dispatch and record the release operator and staging acceptance. When **Required reviewers** is available, select a teammate other than the dispatcher and enable **Prevent self-review**. If approval must be enforced even for administrators, disable administrator bypass after confirming an alternate reviewer is available. The protection also applies to manual production rollback; plan reviewer coverage before the release.

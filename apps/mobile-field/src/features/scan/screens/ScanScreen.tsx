@@ -1,4 +1,5 @@
 import { CameraView } from 'expo-camera';
+import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Image as ImageIcon, SwitchCamera, X, Zap, ZapOff } from 'lucide-react-native';
@@ -7,7 +8,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { MAX_SCALE, type, useDesign } from '@/theme';
 import { CameraPermission } from '@/components/ui';
 import { CowPicker } from '../components/CowPicker';
-import { scanError } from '../utils/labels';
+import { requiresNewScanPhoto, scanError } from '../utils/labels';
 import { ErrorCard, PendingCard, ResultCard } from '../components/ResultCard';
 import { useScanWorkflow } from '../hooks/useScanWorkflow';
 
@@ -29,6 +30,7 @@ export function ScanScreen() {
 }
 
 function Scan({ opened }: { opened: Opened }) {
+  const { t } = useLingui();
   const { u, safeTop, safeBottom } = useDesign();
   const [focused, setFocused] = useState(true);
 
@@ -104,8 +106,8 @@ function Scan({ opened }: { opened: Opened }) {
           <CameraPermission
             message={
               canOpenSettings
-                ? 'Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc chọn ảnh có sẵn từ thư viện.'
-                : 'Cần quyền camera để chụp vùng da của bò.'
+                ? t`Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc chọn ảnh có sẵn từ thư viện.`
+                : t`Cần quyền camera để chụp vùng da của bò.`
             }
             canOpenSettings={canOpenSettings}
             onAllow={() => void requestPermission()}
@@ -126,13 +128,14 @@ function Scan({ opened }: { opened: Opened }) {
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={cow ? `Bò ${cow.code}, đổi bò` : 'Chọn bò'}
+            accessibilityLabel={cow ? t`Bò ${cow.code}, đổi bò` : t`Chọn bò`}
             onPress={() => setPicking(true)}
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               gap: u(8),
-              height: u(40),
+              minHeight: 48,
+              flexShrink: 1,
               paddingLeft: u(6),
               paddingRight: u(12),
               borderRadius: u(20),
@@ -142,7 +145,9 @@ function Scan({ opened }: { opened: Opened }) {
             <View
               style={{
                 paddingHorizontal: u(8),
-                height: u(28),
+                minHeight: u(28),
+                flexShrink: 1,
+                paddingVertical: u(3),
                 borderRadius: u(14),
                 justifyContent: 'center',
                 backgroundColor: '#facc15',
@@ -152,7 +157,7 @@ function Scan({ opened }: { opened: Opened }) {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={{ fontSize: u(13), fontWeight: '600', color: '#1c1917' }}
               >
-                {cow ? cow.code : 'Chọn bò'}
+                {cow ? cow.code : t`Chọn bò`}
               </Text>
             </View>
             <ChevronDown size={u(16)} strokeWidth={2.2} color="#fff" />
@@ -160,7 +165,7 @@ function Scan({ opened }: { opened: Opened }) {
           <View style={{ flex: 1 }} />
           {!still && canUseCamera && (
             <RoundButton
-              label={torch ? 'Tắt đèn' : 'Bật đèn'}
+              label={torch ? t`Tắt đèn` : t`Bật đèn`}
               onPress={() => setTorch((t) => !t)}
               size={u(44)}
             >
@@ -171,7 +176,7 @@ function Scan({ opened }: { opened: Opened }) {
               )}
             </RoundButton>
           )}
-          <RoundButton label="Đóng" onPress={close} size={u(44)}>
+          <RoundButton label={t`Đóng`} onPress={close} size={u(44)}>
             <X size={u(22)} strokeWidth={2} color="#fff" />
           </RoundButton>
         </View>
@@ -188,12 +193,16 @@ function Scan({ opened }: { opened: Opened }) {
                 justifyContent: 'space-around',
               }}
             >
-              <RoundButton label="Chọn ảnh có sẵn" onPress={() => void fromLibrary()} size={u(52)}>
+              <RoundButton
+                label={t`Chọn ảnh có sẵn`}
+                onPress={() => void fromLibrary()}
+                size={u(52)}
+              >
                 <ImageIcon size={u(22)} strokeWidth={1.8} color="#fff" />
               </RoundButton>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Chụp"
+                accessibilityLabel={t`Chụp`}
                 disabled={!canUseCamera || capturing}
                 onPress={() => void capture()}
                 style={{
@@ -221,7 +230,7 @@ function Scan({ opened }: { opened: Opened }) {
                 )}
               </Pressable>
               <RoundButton
-                label="Đổi camera"
+                label={t`Đổi camera`}
                 onPress={() => setFacing((f) => (f === 'back' ? 'front' : 'back'))}
                 size={u(52)}
               >
@@ -234,7 +243,7 @@ function Scan({ opened }: { opened: Opened }) {
             <ErrorCard
               message={scanError(preview.error)}
               onRetake={retake}
-              onRetry={() => send(shot)}
+              onRetry={requiresNewScanPhoto(preview.error) ? undefined : () => send(shot)}
             />
           ) : preview.data && cow ? (
             <ResultCard
@@ -261,6 +270,7 @@ function Scan({ opened }: { opened: Opened }) {
 
 /** Four white corners marking where the sore should sit, with the canvas's framing hint. */
 function Frame() {
+  const { t } = useLingui();
   const { u } = useDesign();
   const size = u(260);
   const arm = u(34);
@@ -310,7 +320,7 @@ function Frame() {
           maxFontSizeMultiplier={MAX_SCALE}
           style={[type(u, 13, 18), { color: '#fff', textAlign: 'center' }]}
         >
-          Chụp gần chỗ da bất thường, cách 30–50 cm, đủ sáng
+          {t`Chụp gần chỗ da bất thường, cách 30–50 cm, đủ sáng`}
         </Text>
       </View>
     </View>
@@ -334,8 +344,8 @@ function RoundButton({
       accessibilityLabel={label}
       onPress={onPress}
       style={{
-        width: Math.max(44, size),
-        height: Math.max(44, size),
+        width: Math.max(48, size),
+        height: Math.max(48, size),
         borderRadius: size,
         alignItems: 'center',
         justifyContent: 'center',

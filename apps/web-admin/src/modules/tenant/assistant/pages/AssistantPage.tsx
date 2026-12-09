@@ -257,7 +257,7 @@ const pairProposals = (
 };
 
 /**
- * "Trợ lý trại" (design Assistant / AssistantLookup): conversations by day on the left, the chat in the middle —
+ * "Trợ lý AI" (design Assistant / AssistantLookup): conversations by day on the left, the chat in the middle —
  * questions answered from the farm's records, "Nhờ làm" requests turned into proposals to confirm — and on the
  * right what the assistant did, its rules and this month's use.
  */
@@ -290,7 +290,9 @@ const AssistantPage: React.FC = () => {
   const [panelTab, setPanelTab] = useState<PanelTab>('activity');
   const mention = (p: Person) =>
     updateDraft((draft) =>
-      draft.mentions.some((x) => x.id === p.id) ? draft : { ...draft, mentions: [...draft.mentions, p] },
+      draft.mentions.some((x) => x.id === p.id)
+        ? draft
+        : { ...draft, mentions: [...draft.mentions, p] },
     );
 
   const conversations = useConversations();
@@ -365,7 +367,8 @@ const AssistantPage: React.FC = () => {
     return t ? forReader(t, names.people) : current ? tr`Hội thoại` : tr`Hội thoại mới`;
   })();
   const pendingInFarm = pending && pending.farmId === (currentFarmId ?? '') ? pending : null;
-  const pendingHere = pendingInFarm && pendingInFarm.conversationId === current ? pendingInFarm : null;
+  const pendingHere =
+    pendingInFarm && pendingInFarm.conversationId === current ? pendingInFarm : null;
 
   // Keeps the newest turn in view.
   const end = useRef<HTMLDivElement>(null);
@@ -537,7 +540,8 @@ const AssistantPage: React.FC = () => {
   const lastUser = [...messages].reverse().find((m) => m.role === 'USER');
   const last = messages.at(-1);
   const cancelled = last != null && isCancelledDraft(last);
-  const hasDraftClarification = !!last && !pendingHere && !paired.has(last.id) && isDraftClarification(last);
+  const hasDraftClarification =
+    !!last && !pendingHere && !paired.has(last.id) && isDraftClarification(last);
   const shortAnswerField = last && hasDraftClarification ? shortAnswerFieldOf(last.content) : null;
   const awaitingDraftFinish =
     !!lastUser &&
@@ -547,7 +551,8 @@ const AssistantPage: React.FC = () => {
     !paired.has(last.id) &&
     !pendingHere &&
     missingOf(last.content) === 'busyUntil';
-  const hasRevisableProposal = !!last && last.role === 'ASSISTANT' && !pendingHere && paired.has(last.id);
+  const hasRevisableProposal =
+    !!last && last.role === 'ASSISTANT' && !pendingHere && paired.has(last.id);
   const answer =
     last && last.role === 'ASSISTANT' && !cancelled && lastUser && !pendingHere
       ? (addition: string) =>
@@ -644,7 +649,8 @@ const AssistantPage: React.FC = () => {
         const { person: assignee } = spec;
         return {
           mode: 'act',
-          text: tr`Giao việc Dọn máng ăn cho @${assignee.name} bắt đầu ${next.iso} 07:00, hạn ${next.iso} 07:45, bận đến ${next.iso} 07:45`,
+          label: tr`Giao việc dọn máng ăn`,
+          text: tr`Nhờ @${assignee.name} dọn máng ăn, bắt đầu ${next.vi} lúc 07:00, hạn ${next.vi} lúc 08:00, bận đến ${next.vi} lúc 07:45.`,
           mentions: [assignee],
           icon: ClipboardList,
           tone: '#0369a1',
@@ -687,7 +693,14 @@ const AssistantPage: React.FC = () => {
       onChange={(value) => updateDraft((draft) => ({ ...draft, text: value }))}
       mode={mode}
       onMode={(value) => updateDraft((draft) => ({ ...draft, mode: value }))}
-      onSend={() => void submit(text, mode, { awaitingDraftFinish, hasRevisableProposal, hasDraftClarification, shortAnswerField })}
+      onSend={() =>
+        void submit(text, mode, {
+          awaitingDraftFinish,
+          hasRevisableProposal,
+          hasDraftClarification,
+          shortAnswerField,
+        })
+      }
       busy={busy}
       suggestions={suggestions}
       people={people}
@@ -700,7 +713,7 @@ const AssistantPage: React.FC = () => {
 
   return (
     <section
-      aria-label={tr`Trợ lý trại`}
+      aria-label={tr`Trợ lý AI`}
       className={`grid h-full min-h-0 grid-rows-[minmax(0,1fr)] bg-ground ${
         listOpen
           ? 'lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)_320px]'
@@ -708,7 +721,7 @@ const AssistantPage: React.FC = () => {
       }`}
     >
       <h1 className="sr-only">
-        <Trans>Trợ lý trại</Trans>
+        <Trans>Trợ lý AI</Trans>
       </h1>
 
       {listOpen && (
@@ -897,7 +910,7 @@ const AssistantPage: React.FC = () => {
                           </span>
                         </span>
                         <span className="text-[14px] font-semibold leading-5 text-ink">
-                          {s.text}
+                          {s.label ?? s.text}
                         </span>
                       </button>
                     </li>

@@ -318,6 +318,19 @@ class CdContractsTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn(f'Fixture passed: {scenario}', result.stdout)
 
+    @unittest.skipUnless(hasattr(os, 'getuid'), 'Asset retention publishes a symlink on the Linux deployment host')
+    def test_real_deploy_stages_assets_before_activation_and_retains_them_for_recovery(self):
+        bash = find_posix_shell('bash')
+        if not bash:
+            self.skipTest('Bash unavailable on this host')
+        for scenario in ('web-assets-promote', 'web-assets-rollback', 'web-assets-invalid'):
+            with self.subTest(scenario=scenario):
+                result = subprocess.run([bash, 'tools/ci/tests/deploy_vps_fixture.sh',
+                                         'tools/ci/deploy_vps.sh', scenario], cwd=ROOT,
+                                        capture_output=True, text=True, timeout=40)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(f'Fixture passed: {scenario}', result.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -31,7 +31,7 @@ function changePasswordError(err: unknown): { message: string; isOldPassword: bo
     }
     if (err.status === 429) {
       return {
-        message: 'Bạn nhập sai quá nhiều lần. Vui lòng đợi 15 phút hoặc chọn Quên mật khẩu.',
+        message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.',
         isOldPassword: false,
       };
     }
@@ -65,6 +65,7 @@ export function ChangePasswordScreen() {
   const [nextPass, setNextPass] = useState('');
   const [confirm, setConfirm] = useState('');
   const [shown, setShown] = useState<PasswordField | null>(null);
+  const [focused, setFocused] = useState<PasswordField | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -104,27 +105,38 @@ export function ChangePasswordScreen() {
     }
   };
 
-  const label = [type(u, 12, 16, 0.01), { fontWeight: '500' as const, color: colors.brandInk }];
+  const label = [type(u, 14, 19), { fontWeight: '600' as const, color: colors.ink }];
+  const group = { gap: u(5) };
+  const minPasswordHint = `Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`;
   const field = {
-    width: '100%' as const,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
     fontFamily: Platform.select({ ios: 'System', android: 'sans-serif', default: undefined }),
     fontWeight: '400' as const,
     fontSize: u(17),
     color: colors.ink,
-    paddingVertical: u(4),
+    paddingStart: u(12),
+    paddingVertical: u(8),
     includeFontPadding: false,
     textAlignVertical: 'center' as const,
   };
-  const row = {
+  const inputRow = {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    minHeight: Math.max(54, u(62)),
-    paddingVertical: u(6),
-    paddingLeft: u(18),
-    paddingRight: u(8),
+    backgroundColor: colors.field,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    borderRadius: u(12),
   };
-  const divider = { borderBottomWidth: 1, borderBottomColor: colors.line };
+  const focusedRow = { borderColor: colors.brandInk };
   const hint = type(u, 13, 18);
+  const focusField = (key: PasswordField) => {
+    setFocused(key);
+    scrollToFocused();
+  };
+  const blurField = (key: PasswordField) =>
+    setFocused((previous) => (previous === key ? null : previous));
   const visibilityButton = (key: PasswordField, name: string) => {
     const visible = shown === key;
     const Icon = visible ? EyeOff : Eye;
@@ -165,24 +177,19 @@ export function ChangePasswordScreen() {
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
-        <Text maxFontSizeMultiplier={MAX_SCALE} style={[type(u, 15, 21), { color: colors.inkSoft }]}>
+        <Text
+          maxFontSizeMultiplier={MAX_SCALE}
+          style={[type(u, 15, 21), { color: colors.inkSoft }]}
+        >
           Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên mọi thiết bị.
         </Text>
 
-        <View
-          style={{
-            borderRadius: u(16),
-            backgroundColor: colors.surface,
-            borderWidth: 1,
-            borderColor: colors.line,
-            overflow: 'hidden',
-          }}
-        >
-          <View style={[row, divider]}>
-            <View style={{ flex: 1, minWidth: 0, gap: u(2) }}>
-              <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-                Mật khẩu hiện tại
-              </Text>
+        <View style={{ gap: u(14) }}>
+          <View style={group}>
+            <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
+              Mật khẩu hiện tại
+            </Text>
+            <View style={[inputRow, focused === 'current' && focusedRow]}>
               <TextInput
                 ref={currentRef}
                 accessibilityLabel="Mật khẩu hiện tại"
@@ -196,7 +203,8 @@ export function ChangePasswordScreen() {
                 textContentType="password"
                 returnKeyType="next"
                 submitBehavior="submit"
-                onFocus={() => scrollToFocused()}
+                onFocus={() => focusField('current')}
+                onBlur={() => blurField('current')}
                 onSubmitEditing={() => {
                   nextRef.current?.focus();
                   scrollToFocused();
@@ -205,18 +213,19 @@ export function ChangePasswordScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={field}
               />
+              {visibilityButton('current', 'mật khẩu hiện tại')}
             </View>
-            {visibilityButton('current', 'mật khẩu hiện tại')}
           </View>
 
-          <View style={[row, divider]}>
-            <View style={{ flex: 1, minWidth: 0, gap: u(2) }}>
-              <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-                Mật khẩu mới
-              </Text>
+          <View style={group}>
+            <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
+              Mật khẩu mới
+            </Text>
+            <View style={[inputRow, focused === 'new' && focusedRow]}>
               <TextInput
                 ref={nextRef}
                 accessibilityLabel="Mật khẩu mới"
+                accessibilityHint={minPasswordHint}
                 value={nextPass}
                 onChangeText={(v) => {
                   setNextPass(v);
@@ -227,7 +236,8 @@ export function ChangePasswordScreen() {
                 textContentType="newPassword"
                 returnKeyType="next"
                 submitBehavior="submit"
-                onFocus={() => scrollToFocused()}
+                onFocus={() => focusField('new')}
+                onBlur={() => blurField('new')}
                 onSubmitEditing={() => {
                   confirmRef.current?.focus();
                   scrollToFocused();
@@ -236,22 +246,22 @@ export function ChangePasswordScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={field}
               />
-              <Text
-                accessibilityLiveRegion="polite"
-                maxFontSizeMultiplier={MAX_SCALE}
-                style={[hint, { color: newPasswordError ? colors.danger : colors.inkMuted }]}
-              >
-                {newPasswordError ?? `Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`}
-              </Text>
+              {visibilityButton('new', 'mật khẩu mới')}
             </View>
-            {visibilityButton('new', 'mật khẩu mới')}
+            <Text
+              accessibilityLiveRegion="polite"
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={[hint, { color: newPasswordError ? colors.danger : colors.inkMuted }]}
+            >
+              {newPasswordError ?? minPasswordHint}
+            </Text>
           </View>
 
-          <View style={row}>
-            <View style={{ flex: 1, minWidth: 0, gap: u(2) }}>
-              <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-                Nhập lại mật khẩu mới
-              </Text>
+          <View style={group}>
+            <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
+              Nhập lại mật khẩu mới
+            </Text>
+            <View style={[inputRow, focused === 'confirm' && focusedRow]}>
               <TextInput
                 ref={confirmRef}
                 accessibilityLabel="Nhập lại mật khẩu mới"
@@ -264,23 +274,24 @@ export function ChangePasswordScreen() {
                 autoComplete="new-password"
                 textContentType="newPassword"
                 returnKeyType="go"
-                onFocus={() => scrollToFocused()}
+                onFocus={() => focusField('confirm')}
+                onBlur={() => blurField('confirm')}
                 onSubmitEditing={() => void submit()}
                 selectionColor={colors.brand}
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={field}
               />
-              {mismatch ? (
-                <Text
-                  accessibilityLiveRegion="polite"
-                  maxFontSizeMultiplier={MAX_SCALE}
-                  style={[hint, { color: colors.danger }]}
-                >
-                  Chưa khớp với mật khẩu mới.
-                </Text>
-              ) : null}
+              {visibilityButton('confirm', 'mật khẩu nhập lại')}
             </View>
-            {visibilityButton('confirm', 'mật khẩu nhập lại')}
+            {mismatch ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[hint, { color: colors.danger }]}
+              >
+                Chưa khớp với mật khẩu mới.
+              </Text>
+            ) : null}
           </View>
         </View>
 

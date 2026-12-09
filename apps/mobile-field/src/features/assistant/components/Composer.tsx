@@ -70,7 +70,7 @@ export const Composer = memo(function Composer({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Quét thẻ tai bò để gắn ngữ cảnh"
+        accessibilityLabel={t`Quét thẻ tai bò để gắn ngữ cảnh`}
         onPress={onScanTag}
         style={{
           width: Math.max(44, u(42)),

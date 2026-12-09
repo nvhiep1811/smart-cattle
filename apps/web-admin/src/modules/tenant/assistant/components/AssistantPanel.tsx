@@ -150,7 +150,7 @@ const TONE = {
 };
 
 /**
- * "Trợ lý trại" (design Assistant, right): the mascot and whether the assistant is on, then three views — what it
+ * "Trợ lý AI" (design Assistant, right): the mascot and whether the assistant is on, then three views — what it
  * did (proposals and questions by day, each opening its conversation), its safety rules, and this month's use.
  */
 export const AssistantPanel: React.FC<{
@@ -225,7 +225,7 @@ export const AssistantPanel: React.FC<{
 
   return (
     <aside
-      aria-label={t`Trợ lý trại`}
+      aria-label={t`Trợ lý AI`}
       className="flex min-h-0 flex-1 flex-col border-l border-line/60 bg-surface/75 backdrop-blur-xl"
     >
       <div className="flex shrink-0 flex-col items-center gap-1 px-5 pb-4 pt-6">
@@ -233,7 +233,7 @@ export const AssistantPanel: React.FC<{
           <Mascot size={84} />
         </span>
         <strong className="mt-2 text-[20px] font-extrabold tracking-[-0.01em] text-ink">
-          <Trans>Trợ lý trại</Trans>
+          <Trans>Trợ lý AI</Trans>
         </strong>
         <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-muted">
           <span

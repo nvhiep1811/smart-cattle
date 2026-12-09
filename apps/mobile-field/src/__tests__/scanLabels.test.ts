@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resultCopy, scanError } from '../features/scan/utils/labels.ts';
+import { requiresNewScanPhoto, resultCopy, scanError } from '../features/scan/utils/labels.ts';
 import { ApiError } from '../api/errors.ts';
 import type { VisionResult } from '../api/scan.api.ts';
 import { InvariantViolationError } from '../utils/invariants.ts';
+import { i18n } from '@smartcattle/i18n';
+import { messages as en } from '../i18n/locales/en.ts';
+import { messages as vi } from '../i18n/locales/vi.ts';
 
 test('resultCopy returns tone "ok", normal skin title and monitoring advice for healthy cattle', () => {
   const healthyResult: VisionResult = {
@@ -104,4 +107,31 @@ test('scanError falls back to generic network error for non-ApiError instances',
     'Không gửi được ảnh. Kiểm tra mạng rồi thử lại.',
   );
   assert.equal(scanError('Random error'), 'Không gửi được ảnh. Kiểm tra mạng rồi thử lại.');
+});
+
+test('English Vision results and upload errors follow the active app language', () => {
+  i18n.load({ en, vi });
+  i18n.activate('en');
+  try {
+    const suspect = resultCopy({ isHealthy: false } as VisionResult);
+    assert.equal(suspect.tone, 'alert');
+    assert.equal(suspect.title, 'Possible lumpy skin disease');
+    assert.match(suspect.advice, /not a diagnosis/);
+    const normal = resultCopy({ isHealthy: true } as VisionResult);
+    assert.equal(normal.title, 'No visible skin changes');
+    assert.match(normal.advice, /keep monitoring/i);
+    assert.equal(
+      scanError(new ApiError(422, 'IMAGE_SCOPE_UNCERTAIN', 'Internal message')),
+      'The image does not clearly show cattle skin. Try a closer, sharper photo.',
+    );
+  } finally {
+    i18n.activate('vi');
+  }
+});
+test('rejected input needs a different photo, but a temporary outage can reuse the current photo', () => {
+  assert.equal(requiresNewScanPhoto(new ApiError(422, 'IMAGE_SCOPE_UNCERTAIN')), true);
+  assert.equal(requiresNewScanPhoto(new ApiError(422, 'IMAGE_OUT_OF_SCOPE')), true);
+  assert.equal(requiresNewScanPhoto(new ApiError(400, 'INVALID_INPUT')), true);
+  assert.equal(requiresNewScanPhoto(new ApiError(503, 'SERVICE_UNAVAILABLE')), false);
+  assert.equal(requiresNewScanPhoto(new TypeError('Network request failed')), false);
 });

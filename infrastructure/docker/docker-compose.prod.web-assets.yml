@@ -1,0 +1,10 @@
+# Optional for legacy bundles; immutable release images remain the first source of assets.
+services:
+  gateway:
+    volumes:
+      - type: bind
+        source: ${SC_WEB_ASSETS_DIR:?The deployment script must prepare the adjacent web releases}
+        target: /run/sc-retained-web
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,14 +1,9 @@
 import { router } from 'expo-router';
+import { useLingui } from '@lingui/react/macro';
 import { StatusBar } from 'expo-status-bar';
 import { CircleAlert, RotateCcw, Send, ShieldAlert, Tag, Truck } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { ApiError } from '@/api/errors';
 import { dropSidePhoto, uploadSidePhoto, type Readings } from '@/api/readings.api';
@@ -71,24 +66,18 @@ const one = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 
 
 /** What the pile says: a photo the AI suspects of LSD (the surest), else the least sure clear one. */
 
-const MISSING: Record<Missing, string> = {
-  temp: 'Nhiệt',
-  kg: 'Cân',
-  skin: 'Bộ ảnh da',
-  condition: 'Tình trạng',
-};
-
 /**
  * Cập nhật thông số (done first, then reviewed): one iOS form for whatever the worker measured of the cow — temperature,
  * weight, an AI skin scan, signs, a note — sent to the owner, whose acceptance puts it in the cow's record. Opened for
  * returned work, it starts from the readings sent before.
  */
 export function ReadingsScreen(props: Props) {
+  const { t } = useLingui();
   const before = useTaskReadings(props.taskId);
   if (props.taskId && before.isLoading)
     return (
       <View style={{ flex: 1, backgroundColor: colors.ground }}>
-        <ScreenHeader compact title="Cập nhật thông số" back />
+        <ScreenHeader compact title={t`Cập nhật thông số`} back />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={colors.brand} />
         </View>
@@ -102,6 +91,7 @@ export function ReadingsScreen(props: Props) {
  * cow, picked from the barn's tags; opened from a cow, the cow is already filled in.
  */
 export function ReadingsPickScreen({ barnId, barn }: { barnId: string; barn?: string }) {
+  const { t } = useLingui();
   const { u } = useDesign();
   const cows = useBarnCows(barnId);
   const [cow, setCow] = useState<{ id: string; code: string } | null>(null);
@@ -111,15 +101,15 @@ export function ReadingsPickScreen({ barnId, barn }: { barnId: string; barn?: st
       <GroupRow
         icon={Tag}
         tone="brand"
-        title="Mã bò"
+        title={t`Mã bò`}
         onPress={() => setChoosing(true)}
-        accessibilityLabel={cow ? `Mã bò ${cow.code}, đổi bò` : 'Chọn bò'}
+        accessibilityLabel={cow ? t`Bò ${cow.code}, đổi bò` : t`Chọn bò`}
         right={
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
             style={[iosText(u, 'body'), { color: cow ? colors.inkMuted : colors.brandInk }]}
           >
-            {cow?.code ?? 'Chọn bò'}
+            {cow?.code ?? t`Chọn bò`}
           </Text>
         }
       />
@@ -139,13 +129,13 @@ export function ReadingsPickScreen({ barnId, barn }: { barnId: string; barn?: st
       ) : (
         <View style={{ flex: 1, backgroundColor: colors.ground }}>
           <StatusBar style="dark" />
-          <ScreenHeader compact title="Cập nhật thông số" subtitle={barn} wrapSubtitle back />
+          <ScreenHeader compact title={t`Cập nhật thông số`} subtitle={barn} wrapSubtitle back />
           <View style={{ padding: u(16), paddingTop: u(4) }}>{row}</View>
         </View>
       )}
       <PickerSheet
         open={choosing}
-        title="Chọn bò"
+        title={t`Chọn bò`}
         selected={cow?.id ?? null}
         options={(cows.data ?? []).map((c) => ({
           key: c.id,
@@ -174,6 +164,7 @@ function Form({
   before,
   cowRow,
 }: Props & { before: Readings | null; cowRow?: ReactNode }) {
+  const { t } = useLingui();
   const { u } = useDesign();
   const signs = useHealthSigns();
   const twin = useCowLast(cattleId);
@@ -276,20 +267,42 @@ function Form({
 
   // What keeps the full check from going: a number a cow cannot have, else the parts still missing.
   const skinFailed = [...skin.sides, ...skin.closeUps].some((s) => s.state === 'error');
+  const missingLabels: Record<Missing, string> = {
+    temp: t`Nhiệt`,
+    kg: t`Cân`,
+    skin: t`Bộ ảnh da`,
+    condition: t`Tình trạng`,
+  };
+  const missing =
+    'missing' in draft
+      ? draft.missing
+          .map((field) =>
+            field !== 'skin'
+              ? missingLabels[field]
+              : skinMissing(skin, {
+                  side: (side) =>
+                    ({
+                      LEFT: t`Mặt trái`,
+                      FRONT: t`Mặt trước`,
+                      RIGHT: t`Mặt phải`,
+                      REAR: t`Mặt sau`,
+                    })[side],
+                  closeUps: (count) => t`Ảnh cận da còn thiếu: ${count}`,
+                  position: t`Vị trí ảnh AI`,
+                }).join(' · ') ||
+                (skinFailed
+                  ? t`Có ảnh chưa gửi/hết hạn · chạm ảnh để gửi lại`
+                  : t`Ảnh da đang tải`),
+          )
+          .join(' · ')
+      : null;
   const invalid =
     'error' in draft
       ? draft.error === 'temp'
-        ? 'Nhiệt từ 35 đến 42 °C'
-        : 'Cân phải lớn hơn 0'
-      : 'missing' in draft
-        ? `Còn thiếu: ${draft.missing
-            .map((m) =>
-              m === 'skin'
-                ? skinMissing(skin).join(' · ') ||
-                  (skinFailed ? 'Có ảnh chưa gửi/hết hạn · chạm ảnh để gửi lại' : 'Ảnh da đang tải')
-                : MISSING[m],
-            )
-            .join(' · ')}`
+        ? t`Nhiệt từ 35 đến 42 °C`
+        : t`Cân phải lớn hơn 0`
+      : missing
+        ? t`Còn thiếu: ${missing}`
         : null;
 
   // Urgent readings go with the worker's choice: sent at once (the cow is separated now) or held with a reason.
@@ -328,7 +341,7 @@ function Form({
           };
           if (nextLabel === 'LSD' && !keepPin) {
             setSkin(nextSkin);
-            setError('Ảnh cận da vừa quét lại nghi LSD. Chạm vào ảnh để chọn vị trí rồi gửi.');
+            setError(t`Ảnh cận da vừa quét lại nghi LSD. Chạm vào ảnh để chọn vị trí rồi gửi.`);
             return;
           }
         }
@@ -381,11 +394,7 @@ function Form({
         onError: (e) => {
           setHolding(0);
           if (e instanceof ApiError && e.status === 400 && urgent === false) void triage.refetch();
-          if (
-            e instanceof ApiError &&
-            e.status === 403 &&
-            /diagnosis preview/i.test(e.message)
-          ) {
+          if (e instanceof ApiError && e.status === 403 && /diagnosis preview/i.test(e.message)) {
             setSkin((d) => ({
               ...d,
               closeUps: d.closeUps.map((c) =>
@@ -461,7 +470,7 @@ function Form({
       <StatusBar style="dark" />
       <ScreenHeader
         compact
-        title={recheck ? 'Kiểm tra lại' : sale ? 'Cân & giao bò' : 'Cập nhật thông số'}
+        title={recheck ? t`Kiểm tra lại` : sale ? t`Cân & giao bò` : t`Cập nhật thông số`}
         subtitle={barn ? `${code} · ${barn}` : code}
         wrapSubtitle
         back
@@ -469,7 +478,7 @@ function Form({
           hasDraftContent ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Làm mới phiếu"
+              accessibilityLabel={t`Làm mới phiếu`}
               onPress={resetForm}
               hitSlop={8}
               style={{
@@ -487,7 +496,7 @@ function Form({
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={{ fontSize: u(13), fontWeight: '600', color: colors.inkMuted }}
               >
-                Làm mới
+                {t`Làm mới`}
               </Text>
             </Pressable>
           ) : undefined
@@ -558,17 +567,17 @@ function Form({
         />
 
         <TextField
-          label="Ghi chú"
+          label={t`Ghi chú`}
           value={note}
           onChangeText={setNote}
           maxLength={500}
           multiline
-          placeholder="Nhập ghi chú"
+          placeholder={t`Nhập ghi chú`}
         />
 
         {separating && (
           <Animated.View entering={FadeIn.duration(220)}>
-            <GroupTitle>TÁCH BÒ</GroupTitle>
+            <GroupTitle>{t`TÁCH BÒ`}</GroupTitle>
             <Group>
               <PlaceRow place={place} onPress={() => setChoosingPlace(true)} />
               <ProofRow proof={proof} onTake={() => void shootProof()} />
@@ -580,7 +589,7 @@ function Form({
       {separating ? (
         // Khẩn: two equal choices. Gửi once the cow is apart and photographed there; Không gửi asks why first.
         <FooterBar
-          label="Gửi"
+          label={t`Gửi`}
           icon={ShieldAlert}
           tone="danger"
           onPress={() => void submit('SEND')}
@@ -619,12 +628,12 @@ function Form({
         <FooterBar
           label={
             recheck
-              ? 'Gửi kết quả kiểm tra'
+              ? t`Gửi kết quả kiểm tra`
               : sale
                 ? flagged
-                  ? 'Gửi · giữ lại con này'
-                  : 'Lên xe'
-                : 'Gửi chủ trại duyệt'
+                  ? t`Gửi · giữ lại con này`
+                  : t`Lên xe`
+                : t`Gửi chủ trại duyệt`
           }
           icon={sale && !flagged ? Truck : Send}
           onPress={() => void submit()}

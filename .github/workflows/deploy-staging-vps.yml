@@ -81,7 +81,7 @@ jobs:
           unset STAGING_SSH_PRIVATE_KEY
           mkdir -p "$ssh_dir/payload/release"
           tar -xzf downloaded-release/release-bundle.tar.gz -C "$ssh_dir/payload/release"
-          cp tools/ci/deploy_vps.sh "$ssh_dir/payload/"
+          cp tools/ci/deploy_vps.sh tools/ci/retain_web_assets.py "$ssh_dir/payload/"
           printf '%s' "$GHCR_TOKEN" > "$ssh_dir/payload/ghcr-token"
           unset GHCR_TOKEN
           remote_script="$(cat <<'REMOTE'
