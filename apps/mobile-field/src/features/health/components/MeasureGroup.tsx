@@ -1,13 +1,13 @@
 import { Scale, Thermometer } from 'lucide-react-native';
+import { useLingui } from '@lingui/react/macro';
 import { Platform, Text, TextInput, View } from 'react-native';
 import { KEYBOARD_DONE_ID } from '@/components/ui';
 import { Group, GroupRow, GroupTitle, type TileTone } from '@/components/ui';
+import { useI18n } from '@/i18n';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { weightChange } from '../utils/readings';
 import { readKg, readTemp } from '../utils/report';
-
-const one = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
 
 type Props = {
   tempText: string;
@@ -34,6 +34,9 @@ export function MeasureGroup({
   disabled = false,
 }: Props) {
   const { u } = useDesign();
+  const { t } = useLingui();
+  const { format } = useI18n();
+  const one = (n: number) => format.number(n, { maximumFractionDigits: 1 });
   const temp = readTemp(tempText);
   const kg = readKg(kgText);
   const change = weightChange(kg ?? null, lastKg);
@@ -91,23 +94,23 @@ export function MeasureGroup({
 
   return (
     <View>
-      <GroupTitle>SỐ ĐO</GroupTitle>
+      <GroupTitle>{t`SỐ ĐO`}</GroupTitle>
       <Group>
         <GroupRow
           icon={Thermometer}
           tone={tempTone}
-          title="Nhiệt"
+          title={t`Nhiệt`}
           sub={
             temp === undefined
-              ? 'Ngoài 35–42 °C'
+              ? t`Ngoài 35–42 °C`
               : temp != null
                 ? temp >= 40
-                  ? 'Sốt cao'
+                  ? t`Sốt cao`
                   : temp >= 39.5
-                    ? 'Sốt'
-                    : 'Bình thường'
+                    ? t`Sốt`
+                    : t`Bình thường`
                 : lastTemp != null
-                  ? `Lần trước ${one(lastTemp)}°`
+                  ? t`Lần trước ${one(lastTemp)}°`
                   : null
           }
           subColor={
@@ -117,18 +120,18 @@ export function MeasureGroup({
                 ? colors.brandInk
                 : toneColor(tempTone)
           }
-          right={number(tempText, onTemp, '°C', 'Nhiệt độ, độ C', toneColor(tempTone))}
+          right={number(tempText, onTemp, '°C', t`Nhiệt độ, độ C`, toneColor(tempTone))}
         />
         <GroupRow
           icon={Scale}
-          title="Cân"
+          title={t`Cân`}
           sub={
             kg === undefined
-              ? 'Số cân chưa đúng'
+              ? t`Số cân chưa đúng`
               : change != null
                 ? `${change >= 0 ? '+' : '−'}${one(Math.abs(change))} kg`
                 : lastKg != null
-                  ? `Lần trước ${one(lastKg)} kg`
+                  ? t`Lần trước ${one(lastKg)} kg`
                   : null
           }
           subColor={
@@ -140,7 +143,7 @@ export function MeasureGroup({
                   ? colors.danger
                   : colors.brandInk
           }
-          right={number(kgText, onKg, 'kg', 'Cân nặng, kilôgam', colors.ink)}
+          right={number(kgText, onKg, 'kg', t`Cân nặng, kilôgam`, colors.ink)}
         />
       </Group>
     </View>

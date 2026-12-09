@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react-native';
+import { useLingui } from '@lingui/react/macro';
 import { Pressable, Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme';
@@ -10,6 +11,7 @@ interface ActiveTaskCardProps {
 }
 
 export function ActiveTaskCard({ task, onPressAction }: ActiveTaskCardProps) {
+  const { t } = useLingui();
   const { u } = useDesign();
   const btnSize = u(44);
 
@@ -19,11 +21,19 @@ export function ActiveTaskCard({ task, onPressAction }: ActiveTaskCardProps) {
   // Badge kicker color: brown/amber for in-progress (#854d0e), green for completed (#166534), red for urgent (#b91c1c)
   const badgeColor =
     task.badgeColor || (isUrgent ? '#b91c1c' : isCompleted ? '#166534' : '#854d0e');
+  const statusLabel = {
+    'ĐÃ XONG': t`ĐÃ XONG`,
+    'ĐANG LÀM': t`ĐANG LÀM`,
+    'TIẾP THEO': t`TIẾP THEO`,
+    'CHỜ DUYỆT': t`CHỜ DUYỆT`,
+    'CẦN LÀM LẠI': t`CẦN LÀM LẠI`,
+  };
+  const badge = task.badgeText;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Mở công việc ${task.title}`}
+      accessibilityLabel={t`Mở công việc ${task.title}`}
       onPress={onPressAction}
       cssInterop={false}
       style={({ pressed }) => ({
@@ -56,7 +66,9 @@ export function ActiveTaskCard({ task, onPressAction }: ActiveTaskCardProps) {
             textTransform: 'uppercase',
           }}
         >
-          {task.badgeText || (isCompleted ? 'ĐÃ XONG' : 'ĐANG LÀM')}
+          {badge && Object.hasOwn(statusLabel, badge)
+            ? statusLabel[badge as keyof typeof statusLabel]
+            : badge || (isCompleted ? statusLabel['ĐÃ XONG'] : statusLabel['ĐANG LÀM'])}
         </Text>
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
@@ -76,7 +88,6 @@ export function ActiveTaskCard({ task, onPressAction }: ActiveTaskCardProps) {
       <View style={{ flex: 1, marginHorizontal: u(12) }}>
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
-          numberOfLines={1}
           style={{
             fontSize: u(17),
             fontWeight: '600',
@@ -109,7 +120,6 @@ export function ActiveTaskCard({ task, onPressAction }: ActiveTaskCardProps) {
 
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
-          numberOfLines={1}
           style={{
             fontSize: u(13),
             fontWeight: '500',

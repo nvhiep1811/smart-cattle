@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import { ConfidenceRing, PrimaryButton } from '@/components/ui';
@@ -86,19 +86,35 @@ export function ResultCard({
         {result.modelVersion} · {Math.round(result.processingTimeMs)} ms
       </Text>
 
-      <View style={{ gap: u(10), marginTop: u(16) }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: u(10), marginTop: u(16) }}>
+        <GhostButton
+          label={t({ message: 'Chụp lại', context: 'Vision result action' })}
+          onPress={onRetake}
+          style={{
+            flexBasis: 'auto',
+            flexGrow: 1,
+            flexShrink: 1,
+            minWidth: 48,
+            paddingHorizontal: u(12),
+            paddingVertical: u(8),
+          }}
+        />
         {preview.canSave ? (
           <PrimaryButton
-            label={t`Cập nhật thông số`}
+            label={t({ message: 'Cập nhật thông số', context: 'Vision result action' })}
             onPress={onNext}
+            labelStyle={{ alignSelf: 'stretch', textAlign: 'center' }}
             style={{
+              // Natural label widths decide when to wrap; do not divide the row in fixed shares.
+              flexGrow: 1.5,
+              flexShrink: 1,
+              minWidth: 48,
               paddingHorizontal: u(12),
               paddingVertical: u(8),
               backgroundColor: colors.brand,
             }}
           />
         ) : null}
-        <GhostButton label={t`Chụp lại`} onPress={onRetake} />
       </View>
       {!preview.canSave && (
         <Text
@@ -135,24 +151,52 @@ export function ErrorCard({
   onRetake,
 }: {
   message: string;
-  onRetry: () => void;
+  onRetry?: () => void;
   onRetake: () => void;
 }) {
   const { u } = useDesign();
   const { t } = useLingui();
+  const retakeLabel = t({ message: 'Chụp lại', context: 'Vision result action' });
   return (
     <Animated.View entering={rise(0)} style={card(u)}>
       <Text maxFontSizeMultiplier={MAX_SCALE} style={[type(u, 17, 22), { color: '#fff' }]}>
         {message}
       </Text>
-      <View style={{ flexDirection: 'row', gap: u(10), marginTop: u(16) }}>
-        <GhostButton label={t`Chụp lại`} onPress={onRetake} />
+      {onRetry ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: u(10), marginTop: u(16) }}>
+          <GhostButton
+            label={retakeLabel}
+            onPress={onRetake}
+            style={{
+              flexBasis: 'auto',
+              flexGrow: 1,
+              flexShrink: 1,
+              minWidth: 48,
+              paddingHorizontal: u(12),
+              paddingVertical: u(8),
+            }}
+          />
+          <PrimaryButton
+            label={t`Thử lại`}
+            onPress={onRetry}
+            labelStyle={{ alignSelf: 'stretch', textAlign: 'center' }}
+            style={{
+              flexGrow: 1.5,
+              flexShrink: 1,
+              minWidth: 48,
+              paddingHorizontal: u(12),
+              paddingVertical: u(8),
+            }}
+          />
+        </View>
+      ) : (
         <PrimaryButton
-          label={t`Gửi lại`}
-          onPress={onRetry}
-          style={{ flex: 1.5, backgroundColor: colors.brand }}
+          label={retakeLabel}
+          onPress={onRetake}
+          labelStyle={{ alignSelf: 'stretch', textAlign: 'center' }}
+          style={{ marginTop: u(16), paddingHorizontal: u(12), paddingVertical: u(8) }}
         />
-      </View>
+      )}
     </Animated.View>
   );
 }
@@ -166,7 +210,15 @@ function card(u: (n: number) => number) {
   } as const;
 }
 
-function GhostButton({ label, onPress }: { label: string; onPress: () => void }) {
+function GhostButton({
+  label,
+  onPress,
+  style,
+}: {
+  label: string;
+  onPress: () => void;
+  style?: ViewStyle;
+}) {
   const { u } = useDesign();
   return (
     <Pressable
@@ -180,11 +232,12 @@ function GhostButton({ label, onPress }: { label: string; onPress: () => void })
         justifyContent: 'center',
         borderWidth: 1,
         borderColor: 'rgba(255,255,255,0.35)',
+        ...style,
       }}
     >
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
-        style={{ color: '#fff', fontSize: u(17), fontWeight: '400' }}
+        style={{ color: '#fff', fontSize: u(17), fontWeight: '400', textAlign: 'center' }}
       >
         {label}
       </Text>

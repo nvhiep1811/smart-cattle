@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { createElement, useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { markNoticeRead } from '@/api/notifications.api';
 import { eventDestination } from '@/api/push.api';
@@ -18,14 +18,16 @@ import {
 } from './useDevicePushPermission';
 
 // A push that arrives while the app is open still shows, like one from the lock screen.
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
 
 /**
  * Push for the signed-in worker: registers the phone only after permission is granted (again when the
@@ -141,6 +143,10 @@ export function usePushNotifications() {
 
 /** Mounted once behind sign-in. */
 export function PushNotifications() {
+  return Platform.OS === 'web' ? null : createElement(NativePushNotifications);
+}
+
+function NativePushNotifications() {
   usePushNotifications();
   return null;
 }
