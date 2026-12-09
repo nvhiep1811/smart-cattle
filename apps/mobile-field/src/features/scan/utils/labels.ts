@@ -37,6 +37,11 @@ export function resultCopy(result: VisionResult) {
   };
 }
 
+/** A new photo can fix rejected input; sending the very same image cannot. */
+export function requiresNewScanPhoto(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 400 || err.status === 422);
+}
+
 export function scanError(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 400)

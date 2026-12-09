@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resultCopy, scanError } from '../features/scan/utils/labels.ts';
+import { requiresNewScanPhoto, resultCopy, scanError } from '../features/scan/utils/labels.ts';
 import { ApiError } from '../api/errors.ts';
 import type { VisionResult } from '../api/scan.api.ts';
 import { InvariantViolationError } from '../utils/invariants.ts';
@@ -127,4 +127,11 @@ test('English Vision results and upload errors follow the active app language', 
   } finally {
     i18n.activate('vi');
   }
+});
+test('rejected input needs a different photo, but a temporary outage can reuse the current photo', () => {
+  assert.equal(requiresNewScanPhoto(new ApiError(422, 'IMAGE_SCOPE_UNCERTAIN')), true);
+  assert.equal(requiresNewScanPhoto(new ApiError(422, 'IMAGE_OUT_OF_SCOPE')), true);
+  assert.equal(requiresNewScanPhoto(new ApiError(400, 'INVALID_INPUT')), true);
+  assert.equal(requiresNewScanPhoto(new ApiError(503, 'SERVICE_UNAVAILABLE')), false);
+  assert.equal(requiresNewScanPhoto(new TypeError('Network request failed')), false);
 });

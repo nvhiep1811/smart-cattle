@@ -1,4 +1,5 @@
 import { ApiError } from '@/api/errors';
+import { useLingui } from '@lingui/react/macro';
 import { formatClock } from '@/utils/formatClock';
 import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
@@ -43,6 +44,7 @@ import { phaseView } from '../utils/phaseView';
 import { pruneStepDrafts } from './useStepDraft';
 import { useTaskPhases } from './useTaskPhases';
 import { describeTask } from '../utils/taxonomy';
+import { indexTaskSpecs } from '../utils/taskSpecs';
 import { provinceCentre, sunTimes, type SunTimes } from '../utils/sunTimes';
 import { toWorkSchedule, type WorkSchedule } from '../utils/workClock';
 import type { ActiveShiftTask, DailyTaskItem } from '../types';
@@ -338,6 +340,7 @@ export function useSunTimes(): SunTimes {
 }
 
 export function useWorkTasks(targetDate?: Date) {
+  const { t: tr } = useLingui();
   const { userId, farmId, membershipId } = useProfile();
   const queryClient = useQueryClient();
 
@@ -397,13 +400,11 @@ export function useWorkTasks(targetDate?: Date) {
     enabled: carriedIds.length > 0,
     staleTime: 60_000,
   });
-  const allSpecs = useMemo(() => {
-    const map = new Map<string, TaskSpec>();
-    for (const sp of carrySpecs.data ?? []) map.set(sp.workTaskId, sp);
-    for (const sp of daySpecs.data ?? []) map.set(sp.workTaskId, sp);
-    return [...map.values()];
-  }, [carrySpecs.data, daySpecs.data]);
-  const specOf = useMemo(() => new Map(allSpecs.map((sp) => [sp.workTaskId, sp])), [allSpecs]);
+  const specOf = useMemo(
+    () => indexTaskSpecs(carrySpecs.data ?? [], daySpecs.data ?? []),
+    [carrySpecs.data, daySpecs.data],
+  );
+  const allSpecs = useMemo(() => [...specOf.values()], [specOf]);
 
   // The owner's review of each task: handed in (waiting) or sent back (to redo).
   const reviewOf = useMemo(() => {
@@ -484,8 +485,8 @@ export function useWorkTasks(targetDate?: Date) {
     const targetInfo = target.description
       ? target.description
       : barn
-        ? `Chuồng ${barn}`
-        : 'Theo kế hoạch trang trại';
+        ? tr`Chuồng ${barn}`
+        : tr`Theo kế hoạch trang trại`;
 
     const timeStr = formatClock(target.scheduledAt, '08:00');
     const dueStr = formatClock(target.dueAt, '10:00');
@@ -516,7 +517,7 @@ export function useWorkTasks(targetDate?: Date) {
           : target.progressNote || `${target.progressPercent}%`,
       isUrgent: target.priority === 'URGENT' || target.priority === 'HIGH',
     };
-  }, [rawTasks, reviewOf]);
+  }, [rawTasks, reviewOf, tr]);
 
   // Convert real database tasks to SolarShiftArc timeline dots
   const timelineItems: TimelineShiftItem[] = useMemo(() => {
@@ -543,7 +544,8 @@ export function useWorkTasks(targetDate?: Date) {
           timeStr,
           title: t.title || getSourceTitle(t.sourceType),
           subtitle:
-            t.description || (t.status === 'COMPLETED' ? 'Đã hoàn thành' : 'Đang chờ thực hiện'),
+            t.description ||
+            (t.status === 'COMPLETED' ? tr`Đã hoàn thành` : tr`Đang chờ thực hiện`),
           progressStr: t.status === 'COMPLETED' ? '100%' : `${t.progressPercent}%`,
           statusLabel:
             phaseView(phases.byId.get(t.id), phases.offset, nowAt)?.label ??
@@ -562,7 +564,7 @@ export function useWorkTasks(targetDate?: Date) {
           review: reviewOf.get(t.id),
         };
       });
-  }, [rawTasks, reviewOf, phases, nowAt]);
+  }, [rawTasks, reviewOf, phases, nowAt, tr]);
 
   // Convert real database tasks to UpcomingTaskList items
   const upcomingDailyTasks: DailyTaskItem[] = useMemo(() => {
@@ -580,7 +582,7 @@ export function useWorkTasks(targetDate?: Date) {
       .map((t) => {
         // "Trễ 15 phút" not started past its time, "Quá hạn 40 phút" not done past its end; a day before is late.
         const view = phaseView(phases.byId.get(t.id), phases.offset, nowAt);
-        const guessed = lateness(t, nowAt)?.text ?? (isPastDay ? 'Trễ hạn' : null);
+        const guessed = lateness(t, nowAt)?.text ?? (isPastDay ? tr`Trễ hạn` : null);
         // The server's word when it has answered; the old reading meanwhile (compared while both run, in development).
         const late = view ? view.late : guessed;
         if (__DEV__ && view && view.late !== guessed)
@@ -599,10 +601,10 @@ export function useWorkTasks(targetDate?: Date) {
           title: t.title || getSourceTitle(t.sourceType),
           description:
             reviewOf.get(t.id) === 'RETURNED'
-              ? `Cần làm lại · ${noteOf.get(t.id) ?? 'chủ trại trả lại'}`
+              ? tr`Cần làm lại · ${noteOf.get(t.id) ?? tr`chủ trại trả lại`}`
               : late
-                ? `${late} · ${t.description || 'chưa xong'}`
-                : t.description || 'Nhiệm vụ trong ngày',
+                ? `${late} · ${t.description || tr`chưa xong`}`
+                : t.description || tr`Nhiệm vụ trong ngày`,
           groupKey: look.groupKey,
           taskTypeKey: look.taskTypeKey,
           typeName: look.typeName,
@@ -615,7 +617,7 @@ export function useWorkTasks(targetDate?: Date) {
           evidenceActions: look.evidenceActions,
         };
       });
-  }, [rawTasks, isPastDay, nowAt, specOf, catalog.data, reviewOf, noteOf, phases]);
+  }, [rawTasks, isPastDay, nowAt, specOf, catalog.data, reviewOf, noteOf, phases, tr]);
 
   // The day's work taken up and still open: being done, or handed in and waiting for the owner. What is still to do (or
   // sent back) is in upcomingDailyTasks; work done or accepted is in Lịch sử (HistoryScreen).

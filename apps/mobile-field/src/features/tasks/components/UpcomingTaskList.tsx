@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { History } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
@@ -18,20 +19,25 @@ interface UpcomingTaskListProps {
 
 /** A row's state once the work is taken up and still open: its words, in their colour (plain text, no chip). */
 const STATE = {
-  DOING: { label: 'Đang làm', color: colors.warning },
-  WAITING: { label: 'Đã nộp', color: colors.waiting },
+  DOING: { color: colors.warning },
+  WAITING: { color: colors.waiting },
 } as const;
 
 export function UpcomingTaskList({
   tasks,
-  title = 'Tiếp theo',
+  title,
   historyLabel,
-  emptyText = 'Chưa có công việc kế tiếp trong ca trực này',
+  emptyText: providedEmptyText,
   onRetry,
   onSelectTask,
   onViewHistory,
 }: UpcomingTaskListProps) {
+  const { t } = useLingui();
   const { u } = useDesign();
+  const emptyText =
+    providedEmptyText === undefined
+      ? t`Chưa có công việc kế tiếp trong ca trực này`
+      : providedEmptyText;
   if (tasks.length === 0 && emptyText == null) return null;
 
   return (
@@ -57,7 +63,7 @@ export function UpcomingTaskList({
             },
           ]}
         >
-          {title}
+          {title ?? t`Tiếp theo`}
         </Text>
 
         {historyLabel && (
@@ -123,7 +129,9 @@ export function UpcomingTaskList({
                 justifyContent: 'center',
               }}
             >
-              <Text style={{ fontSize: u(14), fontWeight: '600', color: '#fff' }}>Thử lại</Text>
+              <Text
+                style={{ fontSize: u(14), fontWeight: '600', color: '#fff' }}
+              >{t`Thử lại`}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -194,7 +202,7 @@ export function UpcomingTaskList({
                           color: colors.danger,
                         }}
                       >
-                        Khẩn
+                        {t`Khẩn`}
                       </Text>
                     )}
 
@@ -274,7 +282,7 @@ export function UpcomingTaskList({
                       marginRight: task.barnBadge ? u(10) : 0,
                     }}
                   >
-                    {STATE[task.state].label}
+                    {task.state === 'DOING' ? t`Đang làm` : t`Đã nộp`}
                   </Text>
                 )}
 

@@ -13,6 +13,7 @@ import {
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme';
 import { EmptyState, IconCircleButton, ScreenHeader, SkeletonListCard } from '@/components/ui';
+import { InlineRetryButton } from '@/components/ui/InlineRetryButton';
 import { useSafeRefresh } from '@/hooks/useSafeRefresh';
 import { subscribeTabScrollToTop } from '@/utils/tabScrollToTop';
 import { useTickets } from '../hooks';
@@ -208,11 +209,14 @@ export function SupportListScreen() {
         {tickets.isLoading ? (
           <SkeletonListCard rows={4} />
         ) : tickets.isError && (!rawTickets || rawTickets.length === 0) ? (
-          <EmptyState
-            icon={LifeBuoy}
-            title="Chưa tải được yêu cầu"
-            body={supportErrorText(tickets.error)}
-          />
+          <View>
+            <EmptyState
+              icon={LifeBuoy}
+              title="Chưa tải được yêu cầu"
+              body={supportErrorText(tickets.error)}
+            />
+            <InlineRetryButton loading={refreshing} onPress={() => void refresh()} />
+          </View>
         ) : shown.length === 0 ? (
           <EmptyState
             icon={LifeBuoy}

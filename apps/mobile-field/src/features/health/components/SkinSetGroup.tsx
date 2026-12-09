@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { Camera, MapPin, RotateCcw, Sparkles } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
@@ -6,7 +7,6 @@ import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import {
   CLOSE_UPS,
-  SIDE_LABEL,
   SIDES,
   canCloseUp,
   suspected,
@@ -38,7 +38,14 @@ export function SkinSetGroup({
   onCloseUp: (shot: CloseShot) => void;
   onNewCloseUp: () => void;
 }) {
+  const { t } = useLingui();
   const { u } = useDesign();
+  const sideLabels: Record<Side, string> = {
+    LEFT: t`Trái`,
+    FRONT: t`Trước`,
+    RIGHT: t`Phải`,
+    REAR: t`Sau`,
+  };
   const gap = u(8);
   const sides = set.sides.length;
   const closeUps = set.closeUps.filter((c) => !c.out).length;
@@ -89,7 +96,6 @@ export function SkinSetGroup({
       </Pressable>
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
-        numberOfLines={1}
         style={[iosText(u, 'footnote'), { textAlign: 'center', color: colors.inkMuted }]}
       >
         {label}
@@ -113,7 +119,7 @@ export function SkinSetGroup({
           </Text>
         }
       >
-        BỘ ẢNH DA
+        {t`BỘ ẢNH DA`}
       </GroupTitle>
       <View
         style={{ borderRadius: u(14), backgroundColor: colors.fill, padding: u(10), gap: u(12) }}
@@ -122,15 +128,16 @@ export function SkinSetGroup({
           {SIDES.map((side) => {
             const shot = set.sides.find((s) => s.side === side) ?? null;
             const uri = shot ? uriOf(shot) : null;
+            const sideLabel = sideLabels[side];
             return tile(
               side,
-              SIDE_LABEL[side],
-              shot
-                ? `Mặt ${SIDE_LABEL[side].toLowerCase()}, chạm để xem`
-                : `Chụp mặt ${SIDE_LABEL[side].toLowerCase()}`,
+              sideLabel,
+              shot ? t`Mặt ${sideLabel}, chạm để xem` : t`Chụp mặt ${sideLabel}`,
               shot ? (
                 <View style={{ flex: 1 }}>
-                  {uri && <Image key={uri} source={{ uri }} style={{ flex: 1 }} contentFit="cover" />}
+                  {uri && (
+                    <Image key={uri} source={{ uri }} style={{ flex: 1 }} contentFit="cover" />
+                  )}
                   {status(shot.state)}
                 </View>
               ) : (
@@ -145,40 +152,41 @@ export function SkinSetGroup({
         <View style={{ flexDirection: 'row', gap }}>
           {Array.from({ length: CLOSE_UPS }, (_, i) => {
             const shot = set.closeUps[i] ?? null;
+            const number = i + 1;
             if (!shot)
               return tile(
                 `close-${i}`,
-                `Cận da ${i + 1}`,
-                `Ảnh cận da ${i + 1}: chụp ảnh AI`,
+                t`Cận da ${number}`,
+                t`Ảnh cận da ${number}: chụp ảnh AI`,
                 empty(<Sparkles size={u(22)} color={colors.brand} strokeWidth={2} />),
                 onNewCloseUp,
                 !canCloseUp(set),
               );
             const uri = uriOf(shot);
             const bad = shot.label === 'LSD';
+            const sideLabel = shot.side ? sideLabels[shot.side] : null;
+            const isSuspected = suspected(shot);
             const said = shot.out
               ? shot.out
               : shot.label
-                ? `${bad ? 'LSD' : 'Khoẻ'} ${Math.round(shot.confidence ?? 0)}%`
+                ? `${bad ? 'LSD' : t`Khoẻ`} ${Math.round(shot.confidence ?? 0)}%`
                 : null;
             return tile(
               shot.key,
-              !suspected(shot)
+              !isSuspected
                 ? shot.label === 'HEALTHY'
-                  ? 'Tín hiệu khoẻ'
+                  ? t`Tín hiệu khoẻ`
                   : ''
-                : shot.side
-                  ? `Ở mặt ${SIDE_LABEL[shot.side].toLowerCase()}`
-                  : 'Chưa chọn vị trí',
-              `Ảnh cận da ${i + 1}${
-                !suspected(shot)
-                  ? shot.label === 'HEALTHY'
-                    ? ', tín hiệu khoẻ'
-                    : ''
-                  : shot.side
-                    ? `, nghi bệnh, ở mặt ${SIDE_LABEL[shot.side].toLowerCase()}`
-                    : ', nghi bệnh, chưa chọn vị trí'
-              }`,
+                : sideLabel
+                  ? t`Ở mặt ${sideLabel}`
+                  : t`Chưa chọn vị trí`,
+              !isSuspected
+                ? shot.label === 'HEALTHY'
+                  ? t`Ảnh cận da ${number}, tín hiệu khoẻ`
+                  : t`Ảnh cận da ${number}`
+                : sideLabel
+                  ? t`Ảnh cận da ${number}, nghi bệnh, ở mặt ${sideLabel}`
+                  : t`Ảnh cận da ${number}, nghi bệnh, chưa chọn vị trí`,
               <View style={{ flex: 1 }}>
                 {uri && <Image key={uri} source={{ uri }} style={{ flex: 1 }} contentFit="cover" />}
                 {said && (

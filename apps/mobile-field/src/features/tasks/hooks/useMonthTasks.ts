@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { useProfile } from '@/features/auth';
 import { listTaskSpecs, withoutRunParts } from '@/api/acceptance.api';
 import { listWorkTasks, type WorkTask } from '@/api/tasks.api';
+import { indexTaskSpecs } from '../utils/taskSpecs';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const SPEC_BATCH = 50;
@@ -72,7 +73,7 @@ export function useMonthTasks(year: number, month: number) {
     const handedInAt = new Map<string, string | null>();
     // Work the owner accepted (Đạt), apart from work done with no review.
     const accepted = new Set<string>();
-    for (const sp of specs.data ?? []) {
+    for (const sp of indexTaskSpecs(specs.data ?? []).values()) {
       const state = sp.review?.state;
       if (state === 'SUBMITTED' || state === 'RETURNED') review.set(sp.workTaskId, state);
       if (state === 'ACCEPTED') accepted.add(sp.workTaskId);

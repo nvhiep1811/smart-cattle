@@ -1,7 +1,9 @@
 import { CalendarDays, Plus } from 'lucide-react-native';
+import { useLingui } from '@lingui/react/macro';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Platform, Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
+import { useI18n } from '@/i18n';
 import type { DayWeather } from '../types';
 
 /** Weeks reachable by swiping, either side of this week. */
@@ -211,6 +213,8 @@ function WeekRow({
   onSelectDay?: (day: DayWeather) => void;
 }) {
   const { u } = useDesign();
+  const { t } = useLingui();
+  const { format, locale } = useI18n();
   return (
     <View
       style={{
@@ -225,12 +229,20 @@ function WeekRow({
         const isSelected = !!item.isSelected;
         const isFaint = !!item.isPast;
         const circleSize = u(38);
+        const weekday = item.fullDate ? format.date(item.fullDate, 'weekday') : item.dayOfWeek;
+        const shortWeekday =
+          item.fullDate && locale === 'en'
+            ? new Intl.DateTimeFormat('en', { weekday: 'short' }).format(item.fullDate)
+            : item.dayOfWeek;
+        const dateLabel = item.fullDate ? format.date(item.fullDate, 'dateShort') : item.dayNumber;
 
         return (
           <Pressable
             key={`${item.dayOfWeek}-${item.dayNumber}-${idx}`}
             accessibilityRole="button"
-            accessibilityLabel={`${item.dayOfWeek} ngày ${item.dayNumber}${item.late ? ', còn việc trễ' : ''}`}
+            accessibilityLabel={
+              item.late ? t`${weekday}, ${dateLabel}, còn việc trễ` : t`${weekday}, ${dateLabel}`
+            }
             accessibilityState={{ selected: isSelected }}
             hitSlop={4}
             onPress={() => onSelectDay?.(item)}
@@ -249,7 +261,7 @@ function WeekRow({
                 color: isSelected ? colors.ink : isFaint ? '#cbd5e1' : colors.inkSoft,
               }}
             >
-              {item.dayOfWeek}
+              {shortWeekday}
             </Text>
 
             {/* Day Number Circle */}
