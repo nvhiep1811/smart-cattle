@@ -457,6 +457,20 @@ class ProductionGatewayHostRoles(ProductionGateway):
         self.assertIn(status, (200, 404))  # the bare nginx image has no frontend bundle
         self.assertEqual(headers.get("Cache-Control"), "no-store")
 
+    def test_missing_web_chunk_does_not_fall_back_to_uncached_spa_shell(self):
+        host = "app.example.test"
+        status, headers, _ = self.request("/assets/AssistantPage-obsolete-test.js", Host=host)
+        self.assertEqual(status, 404)
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertIsNotNone(headers.get("Strict-Transport-Security"))
+
+        for path in ("/", "/index.html", "/app/assistant"):
+            with self.subTest(path=path):
+                status, headers, _ = self.request(path, Host=host)
+                self.assertEqual(status, 200)
+                self.assertIn("text/html", headers.get("Content-Type", ""))
+                self.assertIn("no-cache", headers.get("Cache-Control", ""))
+
     def test_combined_host_keeps_single_host_behavior(self):
         self.assertEqual(self.status("staging.example.test", "/api/v1/cattle"), 200)
         self.assertEqual(self.status("staging.example.test", "/"), 200)

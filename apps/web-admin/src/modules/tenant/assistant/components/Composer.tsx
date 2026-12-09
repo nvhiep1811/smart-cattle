@@ -15,6 +15,7 @@ export interface Person {
 export interface Suggestion {
   mode: SendMode;
   text: string;
+  label?: string;
   /** People written as "@Name" in the text. */
   mentions?: Person[];
 }
@@ -42,7 +43,7 @@ const MODES: { mode: SendMode; label: string; icon: typeof MessageCircle; hint: 
     },
     icon: MessageCircle,
     get hint() {
-      return t`Hỏi: tra cứu dữ liệu. Yêu cầu phù hợp có thể thành đề xuất để bạn xác nhận.`;
+      return t`Tra cứu dữ liệu của trại.`;
     },
   },
   {
@@ -52,7 +53,7 @@ const MODES: { mode: SendMode; label: string; icon: typeof MessageCircle; hint: 
     },
     icon: WandSparkles,
     get hint() {
-      return t`Nhờ làm: soạn đề xuất. Chỉ thực hiện sau khi bạn xác nhận.`;
+      return t`Chỉ thực hiện sau khi bạn xác nhận.`;
     },
   },
 ];
@@ -168,7 +169,7 @@ export const Composer: React.FC<{
                 ) : (
                   <WandSparkles className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden />
                 )}
-                <span className="whitespace-normal">{s.text}</span>
+                <span className="whitespace-normal">{s.label ?? s.text}</span>
               </button>
             ))}
           </div>
@@ -209,9 +210,7 @@ export const Composer: React.FC<{
         maxLength={2000}
         aria-label={t`Câu hỏi cho trợ lý`}
         aria-describedby={modeHintId}
-        placeholder={
-          mode === 'ask' ? t`Nhập câu hỏi` : t`Nhập yêu cầu, gõ @ để chọn người`
-        }
+        placeholder={mode === 'ask' ? t`Nhập câu hỏi` : t`Nhập yêu cầu, gõ @ để chọn người`}
         role="combobox"
         aria-expanded={listing}
         aria-controls="assistant-people"
@@ -287,7 +286,14 @@ export const Composer: React.FC<{
           <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.4} aria-hidden />
         )}
       </button>
-      <p id={modeHintId} className="col-span-full m-0 px-2 pb-1 text-xs leading-relaxed text-ink-muted">
+      <p
+        id={modeHintId}
+        className={
+          mode === 'ask'
+            ? 'sr-only'
+            : 'col-span-full m-0 px-2 pb-1 text-xs leading-relaxed text-ink-muted'
+        }
+      >
         {modeHint}
       </p>
     </form>

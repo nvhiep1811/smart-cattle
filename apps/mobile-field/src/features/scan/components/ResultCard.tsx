@@ -84,15 +84,19 @@ export function ResultCard({
         {result.modelVersion} · {Math.round(result.processingTimeMs)} ms
       </Text>
 
-      <View style={{ flexDirection: 'row', gap: u(10), marginTop: u(16) }}>
-        <GhostButton label="Chụp lại" onPress={onRetake} />
+      <View style={{ gap: u(10), marginTop: u(16) }}>
         {preview.canSave ? (
           <PrimaryButton
             label="Cập nhật thông số"
             onPress={onNext}
-            style={{ flex: 1.5, backgroundColor: colors.brand }}
+            style={{
+              paddingHorizontal: u(12),
+              paddingVertical: u(8),
+              backgroundColor: colors.brand,
+            }}
           />
         ) : null}
+        <GhostButton label="Chụp lại" onPress={onRetake} />
       </View>
       {!preview.canSave && (
         <Text
