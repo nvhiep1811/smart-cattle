@@ -154,17 +154,17 @@ msgid "Ảnh chưa rõ"
 msgstr "Ảnh chưa rõ"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:46
+#: src/features/scan/utils/labels.ts:78
 msgid "scan.error.scope"
 msgstr "Ảnh chụp không đúng phạm vi vùng da bò. Vui lòng chụp lại."
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:36
+#: src/features/scan/utils/labels.ts:44
 msgid "scan.error.invalid"
 msgstr "Ảnh không hợp lệ. Chụp lại ảnh JPEG hoặc PNG dưới 5 MB."
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:41
+#: src/features/scan/utils/labels.ts:63
 msgid "scan.error.notCattle"
 msgstr "Ảnh không phải là bò hoặc vùng da bò. Vui lòng chụp rõ vùng da của bò."
 
@@ -332,7 +332,7 @@ msgid "Cách ly · {0}"
 msgstr "Cách ly · {0}"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:27
+#: src/features/scan/utils/labels.ts:31
 msgid "scan.lsd.advice"
 msgstr "Cách ly con này, đo nhiệt độ và báo chủ trại hoặc thú y ngay. Đây là gợi ý của AI, chưa phải chẩn đoán."
 
@@ -729,7 +729,7 @@ msgid "còn {time}"
 msgstr "còn {time}"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:38
+#: src/features/scan/utils/labels.ts:58
 msgid "scan.error.departed"
 msgstr "Con bò này không còn trong trại."
 
@@ -801,7 +801,7 @@ msgid "Đã hết giờ làm"
 msgstr "Đã hết giờ làm"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:48
+#: src/features/scan/utils/labels.ts:86
 msgid "scan.error.limit"
 msgstr "Đã hết lượt quét trong lúc này. Đợi một chút rồi thử lại."
 
@@ -1284,7 +1284,7 @@ msgid "Không đạt"
 msgstr "Không đạt"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:53
+#: src/features/scan/utils/labels.ts:101
 msgid "scan.error.network"
 msgstr "Không gửi được ảnh. Kiểm tra mạng rồi thử lại."
 
@@ -1344,7 +1344,7 @@ msgid "Không tìm thấy mã bò hoặc dữ liệu bạn hỏi trong trang tr�
 msgstr "Không tìm thấy mã bò hoặc dữ liệu bạn hỏi trong trang trại hiện tại. Kiểm tra lại mã bò rồi sửa câu hỏi."
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:44
+#: src/features/scan/utils/labels.ts:71
 msgid "scan.error.uncertain"
 msgstr "Không xác định rõ vùng da bò trong ảnh. Vui lòng chụp lại gần và rõ hơn."
 
@@ -1436,7 +1436,7 @@ msgid "Lọc danh sách điểm"
 msgstr "Lọc danh sách điểm"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:25
+#: src/features/scan/utils/labels.ts:28
 msgid "scan.lsd.tag"
 msgstr "LSD · viêm da nổi cục"
 
@@ -1502,7 +1502,7 @@ msgid "Mất kết nối"
 msgstr "Mất kết nối"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:50
+#: src/features/scan/utils/labels.ts:93
 msgid "scan.error.unavailable"
 msgstr "Máy chủ AI đang bận hoặc tạm dừng. Thử lại sau ít phút."
 
@@ -1585,7 +1585,7 @@ msgid "Nghi viêm da nổi cục"
 msgstr "Nghi viêm da nổi cục"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:26
+#: src/features/scan/utils/labels.ts:29
 msgid "scan.lsd.title"
 msgstr "Nghi viêm da nổi cục"
 
@@ -1836,7 +1836,7 @@ msgid "T7"
 msgstr "T7"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:37
+#: src/features/scan/utils/labels.ts:51
 msgid "scan.error.forbidden"
 msgstr "Tài khoản hoặc gói dịch vụ chưa được dùng quét da AI."
 
@@ -2148,7 +2148,7 @@ msgid "Vắc-xin"
 msgstr "Vắc-xin"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:17
+#: src/features/scan/utils/labels.ts:18
 msgid "scan.healthy.advice"
 msgstr "Vẫn theo dõi con này như thường ngày. Nếu thấy nốt sần hay sốt, quét lại hoặc báo chủ trại."
 

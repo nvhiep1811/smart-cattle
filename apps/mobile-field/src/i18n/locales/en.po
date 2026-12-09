@@ -148,17 +148,17 @@ msgid "Ảnh chưa rõ"
 msgstr "Photo not clear"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:46
+#: src/features/scan/utils/labels.ts:78
 msgid "scan.error.scope"
 msgstr "The photo is outside the scope for cattle skin screening. Please retake it."
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:36
+#: src/features/scan/utils/labels.ts:44
 msgid "scan.error.invalid"
 msgstr "Invalid image. Retake it as a JPEG or PNG under 5 MB."
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:41
+#: src/features/scan/utils/labels.ts:63
 msgid "scan.error.notCattle"
 msgstr "The photo does not show cattle skin. Retake it with the affected area clearly visible."
 
@@ -326,7 +326,7 @@ msgid "Cách ly · {0}"
 msgstr "Isolation · {0}"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:27
+#: src/features/scan/utils/labels.ts:31
 msgid "scan.lsd.advice"
 msgstr "Isolate this animal, check its temperature, and tell the farm owner or veterinarian right away. This AI screening result is not a diagnosis."
 
@@ -723,7 +723,7 @@ msgid "còn {time}"
 msgstr "in {time}"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:38
+#: src/features/scan/utils/labels.ts:58
 msgid "scan.error.departed"
 msgstr "This animal is no longer on the farm."
 
@@ -795,7 +795,7 @@ msgid "Đã hết giờ làm"
 msgstr "Shift is over"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:48
+#: src/features/scan/utils/labels.ts:86
 msgid "scan.error.limit"
 msgstr "The scan limit has been reached. Wait a moment and try again."
 
@@ -1278,7 +1278,7 @@ msgid "Không đạt"
 msgstr "Not passed"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:53
+#: src/features/scan/utils/labels.ts:101
 msgid "scan.error.network"
 msgstr "Could not send the photo. Check your connection and try again."
 
@@ -1338,7 +1338,7 @@ msgid "Không tìm thấy mã bò hoặc dữ liệu bạn hỏi trong trang tr�
 msgstr "The cattle code or data you asked about was not found in the current farm. Check the ear tag and edit your question."
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:44
+#: src/features/scan/utils/labels.ts:71
 msgid "scan.error.uncertain"
 msgstr "The image does not clearly show cattle skin. Try a closer, sharper photo."
 
@@ -1430,7 +1430,7 @@ msgid "Lọc danh sách điểm"
 msgstr "Filter points list"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:25
+#: src/features/scan/utils/labels.ts:28
 msgid "scan.lsd.tag"
 msgstr "LSD · lumpy skin disease"
 
@@ -1496,7 +1496,7 @@ msgid "Mất kết nối"
 msgstr "Connection lost"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:50
+#: src/features/scan/utils/labels.ts:93
 msgid "scan.error.unavailable"
 msgstr "AI screening is temporarily unavailable. Try again in a few minutes."
 
@@ -1579,7 +1579,7 @@ msgid "Nghi viêm da nổi cục"
 msgstr "Suspected lumpy skin disease"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:26
+#: src/features/scan/utils/labels.ts:29
 msgid "scan.lsd.title"
 msgstr "Possible lumpy skin disease"
 
@@ -1830,7 +1830,7 @@ msgid "T7"
 msgstr "Sat"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:37
+#: src/features/scan/utils/labels.ts:51
 msgid "scan.error.forbidden"
 msgstr "AI skin screening is not available for this account or plan."
 
@@ -2142,7 +2142,7 @@ msgid "Vắc-xin"
 msgstr "Vaccine"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:17
+#: src/features/scan/utils/labels.ts:18
 msgid "scan.healthy.advice"
 msgstr "Keep monitoring this animal as usual. If you notice lumps or a fever, scan again or tell the farm owner."
 
