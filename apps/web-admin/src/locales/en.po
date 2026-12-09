@@ -17516,6 +17516,10 @@ msgstr "Assistant"
 #: src/modules/marketing/IPadStory.tsx:211
 #: src/modules/platform/plans/components/FormulaFields.tsx:206
 #: src/modules/tenant/account/components/MeterRows.tsx:36
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:228
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:236
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:704
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:712
 msgid "Trợ lý AI"
 msgstr "AI assistant"
 
@@ -17551,13 +17555,6 @@ msgstr "Assistant temporarily unavailable"
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:166
 msgid "Trợ lý tạm thời không phản hồi. Thử lại sau ít phút."
 msgstr "The assistant isn't responding right now. Try again in a few minutes."
-
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:228
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:236
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:704
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:712
-msgid "Trợ lý trại"
-msgstr "Farm assistant"
 
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:50
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:166

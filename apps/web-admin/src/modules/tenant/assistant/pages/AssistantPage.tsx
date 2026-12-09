@@ -257,7 +257,7 @@ const pairProposals = (
 };
 
 /**
- * "Trợ lý trại" (design Assistant / AssistantLookup): conversations by day on the left, the chat in the middle —
+ * "Trợ lý AI" (design Assistant / AssistantLookup): conversations by day on the left, the chat in the middle —
  * questions answered from the farm's records, "Nhờ làm" requests turned into proposals to confirm — and on the
  * right what the assistant did, its rules and this month's use.
  */
@@ -701,7 +701,7 @@ const AssistantPage: React.FC = () => {
 
   return (
     <section
-      aria-label={tr`Trợ lý trại`}
+      aria-label={tr`Trợ lý AI`}
       className={`grid h-full min-h-0 grid-rows-[minmax(0,1fr)] bg-ground ${
         listOpen
           ? 'lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)_320px]'
@@ -709,7 +709,7 @@ const AssistantPage: React.FC = () => {
       }`}
     >
       <h1 className="sr-only">
-        <Trans>Trợ lý trại</Trans>
+        <Trans>Trợ lý AI</Trans>
       </h1>
 
       {listOpen && (

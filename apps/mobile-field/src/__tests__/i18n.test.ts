@@ -21,10 +21,14 @@ test('i18n: every Vietnamese message has an English and a pseudo translation', (
 test('i18n: placeholders survive translation', () => {
   const i18n = setupI18n();
   i18n.load({ vi, en });
-  const id = Object.keys(vi).find((key) => JSON.stringify(vi[key]).includes('ngày công'));
-  assert.ok(id, 'the work-days message is in the catalog');
+  const id = Object.keys(vi).find(
+    (key) =>
+      JSON.stringify(vi[key]).includes('việc hôm nay') &&
+      JSON.stringify(vi[key]).includes('workedCount'),
+  );
+  assert.ok(id, 'the task progress message is in the catalog');
   i18n.activate('vi');
-  assert.equal(i18n._(id, { workedCount: 2, totalCount: 22 }), '2/22 ngày công');
+  assert.equal(i18n._(id, { workedCount: 2, totalCount: 22 }), '2/22 việc hôm nay');
   i18n.activate('en');
-  assert.equal(i18n._(id, { workedCount: 2, totalCount: 22 }), '2/22 work days');
+  assert.equal(i18n._(id, { workedCount: 2, totalCount: 22 }), '2/22 tasks today');
 });

@@ -17522,6 +17522,10 @@ msgstr "Trợ lý"
 #: src/modules/marketing/IPadStory.tsx:211
 #: src/modules/platform/plans/components/FormulaFields.tsx:206
 #: src/modules/tenant/account/components/MeterRows.tsx:36
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:228
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:236
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:704
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:712
 msgid "Trợ lý AI"
 msgstr "Trợ lý AI"
 
@@ -17557,13 +17561,6 @@ msgstr "Trợ lý tạm gián đoạn"
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:166
 msgid "Trợ lý tạm thời không phản hồi. Thử lại sau ít phút."
 msgstr "Trợ lý tạm thời không phản hồi. Thử lại sau ít phút."
-
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:228
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:236
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:704
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:712
-msgid "Trợ lý trại"
-msgstr "Trợ lý trại"
 
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:50
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:166

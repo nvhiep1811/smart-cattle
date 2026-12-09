@@ -62,6 +62,8 @@ PENDING_FILE="$DEPLOY_DIR/.release-pending"
 RELEASES="$DEPLOY_DIR/releases"
 VERIFIED="$DEPLOY_DIR/verified-releases"
 CANDIDATE="$RELEASES/$RELEASE_TAG"
+WEB_ASSETS_DIR="$DEPLOY_DIR/.web-release-assets"
+DEPLOY_SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 LAST_BACKUP_FILE=""
 
 [[ -f "$ENV_PROD" ]] || fail "Missing protected .env.prod; provision it before deploying"
@@ -80,9 +82,13 @@ compose() {
         production) overlays=(-f "$bundle/infrastructure/docker/docker-compose.prod.mcp-production.yml") ;;
         *) fail "Invalid MCP deployment overlay" ;;
     esac
+    if [[ -f "$bundle/infrastructure/docker/docker-compose.prod.web-assets.yml" ]]; then
+        overlays+=(-f "$bundle/infrastructure/docker/docker-compose.prod.web-assets.yml")
+    fi
     # Shell variables have precedence over --env-file in Compose. The image set must come from the bundle.
     timeout --kill-after=15 "$((DEPLOY_TIMEOUT_SECONDS + 60))" \
         env -u CORE_RELEASE_IMAGE -u VISION_RELEASE_IMAGE -u GATEWAY_RELEASE_IMAGE -u GATEWAY_IMAGE_TAG -u MCP_TLS_KEY_STORE_PASSWORD -u APP_MCP_ACCESS_ALLOWED_FARMS \
+        SC_WEB_ASSETS_DIR="$WEB_ASSETS_DIR" \
         docker compose \
         --project-directory "$bundle/infrastructure/docker" \
         --env-file "$ENV_PROD" --env-file "$bundle/release.env" \
@@ -309,6 +315,11 @@ prepare_images() {
     done <<< "$images"
 }
 
+gateway_image() {
+    compose "$1" config --format json |
+        python3 -B -c 'import json, sys; print(json.load(sys.stdin)["services"]["gateway"]["image"])'
+}
+
 PREVIOUS_RELEASE_TAG=""
 PREVIOUS=""
 if [[ -f "$STATE_FILE" ]]; then
@@ -366,6 +377,18 @@ fi
 # Pull explicitly; activation never rebuilds or re-resolves any of the three application digests.
 prepare_images "$CANDIDATE" || fail "Unable to cache candidate release images"
 backup_before_deploy "${PREVIOUS:-$CANDIDATE}" "$candidate_volume" || fail "Pre-deploy backup gate failed"
+if [[ -f "$CANDIDATE/infrastructure/docker/docker-compose.prod.web-assets.yml" ||
+      ( -n "$PREVIOUS" && -f "$PREVIOUS/infrastructure/docker/docker-compose.prod.web-assets.yml" ) ]]; then
+    candidate_gateway="$(gateway_image "$CANDIDATE")" || fail "Unable to resolve candidate gateway digest"
+    web_images=("$candidate_gateway")
+    if [[ -n "$PREVIOUS" ]]; then
+        previous_gateway="$(gateway_image "$PREVIOUS")" || fail "Unable to resolve previous gateway digest"
+        web_images+=("$previous_gateway")
+    fi
+    # Stage both asset sets before switching either way, including an automatic recovery.
+    python3 -B "$DEPLOY_SCRIPT_DIR/retain_web_assets.py" "$WEB_ASSETS_DIR" "${web_images[@]}" ||
+        fail "Unable to retain adjacent gateway assets; running release was not changed"
+fi
 
 printf '%s\n' "$RELEASE_TAG" > "$PENDING_FILE"
 if ! activate "$CANDIDATE" "$CANDIDATE_MCP"; then
