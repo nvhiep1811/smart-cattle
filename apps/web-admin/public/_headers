@@ -13,11 +13,13 @@
   Cache-Control: public, max-age=86400
 
 # The page shell must always be fresh, so a deploy shows up at once.
+/
+  Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
 /runtime-config.js
   Cache-Control: no-cache
 
-# Landing hero photos keep fixed names (index.html preloads them); a week is plenty.
+# Landing hero photos keep fixed names; the landing page requests the one it displays.
 /hero/*
   Cache-Control: public, max-age=604800

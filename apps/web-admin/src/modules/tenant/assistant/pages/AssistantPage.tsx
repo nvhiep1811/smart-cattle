@@ -644,7 +644,8 @@ const AssistantPage: React.FC = () => {
         const { person: assignee } = spec;
         return {
           mode: 'act',
-          text: tr`Giao việc Dọn máng ăn cho @${assignee.name} bắt đầu ${next.iso} 07:00, hạn ${next.iso} 07:45, bận đến ${next.iso} 07:45`,
+          label: tr`Giao việc dọn máng ăn`,
+          text: tr`Nhờ @${assignee.name} dọn máng ăn, bắt đầu ${next.vi} lúc 07:00, hạn ${next.vi} lúc 08:00, bận đến ${next.vi} lúc 07:45.`,
           mentions: [assignee],
           icon: ClipboardList,
           tone: '#0369a1',
@@ -897,7 +898,7 @@ const AssistantPage: React.FC = () => {
                           </span>
                         </span>
                         <span className="text-[14px] font-semibold leading-5 text-ink">
-                          {s.text}
+                          {s.label ?? s.text}
                         </span>
                       </button>
                     </li>

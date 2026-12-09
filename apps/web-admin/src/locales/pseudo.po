@@ -1006,7 +1006,7 @@ msgstr ""
 msgid "{count} yêu cầu chờ bạn · cũ nhất {since}"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:510
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:507
 msgid "{count}/{MAX_COWS} con"
 msgstr ""
 
@@ -1191,7 +1191,7 @@ msgstr ""
 msgid "{hoverCount} trại"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:461
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:458
 #: src/modules/tenant/cattle/twin/OwnerReadingDialog.tsx:325
 msgid "{isoName} (còn {isoFree} chỗ)"
 msgstr ""
@@ -1929,7 +1929,7 @@ msgstr ""
 msgid "Ẩn"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:800
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:801
 msgid "Ẩn danh sách hội thoại"
 msgstr ""
 
@@ -3139,7 +3139,7 @@ msgstr ""
 msgid "Các sửa đổi của “{0}” sẽ mất nếu chuyển sang phương pháp khác."
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:195
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:191
 msgid "Cách điền bảng tính hoặc file CSV"
 msgstr ""
 
@@ -3240,7 +3240,7 @@ msgstr ""
 msgid "CÂN"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:225
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:221
 msgid "Cân (kg)"
 msgstr ""
 
@@ -3284,7 +3284,7 @@ msgstr ""
 msgid "Cần chú ý"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:323
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:320
 msgid "Cân dòng {rowNum}"
 msgstr ""
 
@@ -3462,7 +3462,7 @@ msgstr ""
 msgid "câu hỏi"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/Composer.tsx:210
+#: src/modules/tenant/assistant/components/Composer.tsx:211
 msgid "Câu hỏi cho trợ lý"
 msgstr ""
 
@@ -3556,7 +3556,7 @@ msgstr ""
 msgid "Chào Mừng!"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/Composer.tsx:252
+#: src/modules/tenant/assistant/components/Composer.tsx:251
 msgid "Chế độ"
 msgstr ""
 
@@ -3708,7 +3708,7 @@ msgstr ""
 msgid "Chỉ giữ {MAX_COWS} con đầu tiên (tối đa {MAX_COWS} con mỗi lần nhập)."
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:117
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:113
 msgid "Chỉ gồm chữ, số và dấu gạch ngang"
 msgstr ""
 
@@ -3737,6 +3737,10 @@ msgstr ""
 
 #: src/modules/tenant/support/components/ReopenReasonForm.tsx:9
 msgid "Chỉ sửa được một phần"
+msgstr ""
+
+#: src/modules/tenant/assistant/components/Composer.tsx:56
+msgid "Chỉ thực hiện sau khi bạn xác nhận."
 msgstr ""
 
 #: src/modules/platform/users/components/network/FarmsBoard.tsx:434
@@ -4060,7 +4064,7 @@ msgstr ""
 msgid "Chọn gói và số bò, xem số phải trả"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:115
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:111
 msgid "Chọn hoặc nhập mã thẻ"
 msgstr ""
 
@@ -4146,7 +4150,7 @@ msgstr ""
 msgid "Chọn ngôn ngữ"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/Composer.tsx:181
+#: src/modules/tenant/assistant/components/Composer.tsx:182
 #: src/modules/tenant/lots/components/LotKeepers.tsx:89
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:2202
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:273
@@ -4212,7 +4216,7 @@ msgstr ""
 msgid "Chọn số sao trước"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:286
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:283
 msgid "Chọn thẻ kho"
 msgstr ""
 
@@ -4558,7 +4562,7 @@ msgstr ""
 msgid "Chưa có hoạt động nào."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:748
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:749
 msgid "Chưa có hội thoại nào."
 msgstr ""
 
@@ -5070,6 +5074,10 @@ msgstr ""
 msgid "Chưa lưu được. Thử lại."
 msgstr ""
 
+#: src/routes/AssistantRouteFailure.tsx:9
+msgid "Chưa mở được Trợ lý AI"
+msgstr ""
+
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:115
 msgid "Chưa mở tính năng"
 msgstr ""
@@ -5289,7 +5297,7 @@ msgstr ""
 msgid "Chuồng cách ly"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:446
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:443
 msgid "Chuồng cách ly dòng {rowNum}"
 msgstr ""
 
@@ -5546,7 +5554,7 @@ msgstr ""
 msgid "Chuyển đổi trả phí"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:436
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:433
 msgid "Chuyển sang {isoName}"
 msgstr ""
 
@@ -5562,7 +5570,7 @@ msgstr ""
 msgid "Chuyển sang Chế độ Tối"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:443
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:440
 msgid "Chuyển sang chuồng cách ly:"
 msgstr ""
 
@@ -5660,7 +5668,7 @@ msgstr ""
 msgid "Có dấu hiệu dễ lây · chuyển sang chuồng cách ly?"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:780
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:781
 msgid "Có đề xuất chờ bạn xác nhận"
 msgstr ""
 
@@ -6102,7 +6110,7 @@ msgstr ""
 msgid "Công việc"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:199
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:195
 msgid "Cột Tình trạng chỉ nhận “Khoẻ” hoặc để trống; nếu có triệu chứng, chọn trực tiếp trong bảng sau khi đổ."
 msgstr ""
 
@@ -6783,7 +6791,7 @@ msgstr ""
 msgid "Đàn trong 30 ngày"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:200
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:196
 msgid "Dán trực tiếp (Ctrl+V) từ Excel / Google Sheets / bảng trên Zalo vào bất kỳ ô nào của bảng, hoặc lưu CSV (dấu , hoặc ;) rồi bấm Nhập CSV. Tối đa 50 con."
 msgstr ""
 
@@ -7198,7 +7206,7 @@ msgstr ""
 msgid "Đang phụ trách: {0}"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1012
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1013
 msgid "Đang soạn đề xuất"
 msgstr ""
 
@@ -7207,7 +7215,7 @@ msgid "Đang sốt hoặc có dấu hiệu, không chọn Khoẻ được."
 msgstr ""
 
 #: src/components/domain/ConditionPicker.tsx:135
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:127
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:123
 #: src/modules/tenant/cattle/twin/OwnerReadingDialog.tsx:294
 msgid "Đang sốt, không chọn Khoẻ được"
 msgstr ""
@@ -7245,7 +7253,7 @@ msgstr ""
 msgid "Đang tải file…"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:915
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:916
 msgid "Đang tải hội thoại…"
 msgstr ""
 
@@ -7278,7 +7286,7 @@ msgstr ""
 #: src/modules/platform/tickets/components/TicketList.tsx:309
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:467
 #: src/modules/tenant/assistant/components/ModelSettings.tsx:32
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:743
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:744
 #: src/modules/tenant/dashboard/components/BottomIslands.tsx:37
 #: src/modules/tenant/dashboard/components/BottomIslands.tsx:172
 #: src/modules/tenant/dashboard/components/BottomIslands.tsx:313
@@ -7338,7 +7346,7 @@ msgstr ""
 msgid "Đang tính…"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1018
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1019
 msgid "Đang trả lời"
 msgstr ""
 
@@ -7362,7 +7370,7 @@ msgstr ""
 msgid "Đang xem {monthLabel}"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1011
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1012
 msgid "Đang xem dữ liệu trại"
 msgstr ""
 
@@ -8022,7 +8030,7 @@ msgstr ""
 msgid "Đơn vị tính"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:198
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:194
 msgid "Đơn vị: cân bằng kg (30–1.500), nhiệt bằng °C (30–45), nhận cả dấu chấm và dấu phẩy thập phân."
 msgstr ""
 
@@ -8384,7 +8392,7 @@ msgstr ""
 msgid "File không hợp lệ hoặc không qua kiểm tra"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:174
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:170
 msgid "File mẫu"
 msgstr ""
 
@@ -8484,7 +8492,7 @@ msgid "Ghi đã chuyển sang {0}"
 msgstr ""
 
 #. placeholder {0}: today.iso
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:657
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:658
 msgid "Ghi nhận cân bò {cow} lúc {0} 07:00 khối lượng 320 kg"
 msgstr ""
 
@@ -8493,7 +8501,7 @@ msgid "Ghi nhận Cân nặng & Lịch Tiêm phòng"
 msgstr ""
 
 #. placeholder {0}: today.iso
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:666
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:667
 msgid "Ghi nhận chăm sóc bò {cow} lúc {0} 07:00 nội dung kiểm tra móng, kết quả bình thường"
 msgstr ""
 
@@ -8662,7 +8670,7 @@ msgstr ""
 msgid "Giá trị chưa đúng"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:129
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:125
 msgid "Giá trị chưa hợp lệ"
 msgstr ""
 
@@ -8884,12 +8892,8 @@ msgstr ""
 msgid "Giao việc còn lại cho"
 msgstr ""
 
-#. placeholder {0}: assignee.name
-#. placeholder {1}: next.iso
-#. placeholder {2}: next.iso
-#. placeholder {3}: next.iso
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:647
-msgid "Giao việc Dọn máng ăn cho @{0} bắt đầu {1} 07:00, hạn {2} 07:45, bận đến {3} 07:45"
+msgid "Giao việc dọn máng ăn"
 msgstr ""
 
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:726
@@ -9233,7 +9237,7 @@ msgstr ""
 #: src/components/domain/ChatComposer.tsx:164
 #: src/components/domain/ChatComposer.tsx:209
 #: src/modules/platform/tickets/components/TicketActionBanner.tsx:77
-#: src/modules/tenant/assistant/components/Composer.tsx:281
+#: src/modules/tenant/assistant/components/Composer.tsx:280
 #: src/modules/tenant/assistant/components/MessageItem.tsx:346
 #: src/modules/tenant/cattle/twin/LesionsTab.tsx:36
 msgid "Gửi"
@@ -9508,7 +9512,7 @@ msgstr ""
 msgid "Hết thời vụ"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:800
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:801
 msgid "Hiện danh sách hội thoại"
 msgstr ""
 
@@ -9712,8 +9716,8 @@ msgstr ""
 msgid "Hoạt động trong 30 ngày qua"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/Composer.tsx:41
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:896
+#: src/modules/tenant/assistant/components/Composer.tsx:42
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:897
 msgid "Hỏi"
 msgstr ""
 
@@ -9731,7 +9735,7 @@ msgstr ""
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:213
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:365
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:716
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:717
 msgid "Hội thoại"
 msgstr ""
 
@@ -9744,12 +9748,12 @@ msgid "Hội thoại hỗ trợ"
 msgstr ""
 
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:365
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:733
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:734
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:811
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:735
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:812
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:932
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:989
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:813
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:933
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:990
 msgid "Hội thoại mới"
 msgstr ""
 
@@ -9761,16 +9765,12 @@ msgstr ""
 msgid "Hội thoại này không còn tồn tại ở trang trại hiện tại. Mở hội thoại mới để tiếp tục."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:775
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:776
 msgid "Hội thoại trống"
 msgstr ""
 
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:434
 msgid "Hỏi trợ lý"
-msgstr ""
-
-#: src/modules/tenant/assistant/components/Composer.tsx:45
-msgid "Hỏi: tra cứu dữ liệu. Yêu cầu phù hợp có thể thành đề xuất để bạn xác nhận."
 msgstr ""
 
 #. placeholder {0}: twin.code
@@ -9825,7 +9825,7 @@ msgstr ""
 msgid "Hôm nay là ngày {day}."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:835
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:836
 msgid "Hôm nay muốn xem gì ở"
 msgstr ""
 
@@ -9867,7 +9867,7 @@ msgstr ""
 msgid "Hợp với triệu chứng"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:166
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:162
 msgid "Hướng dẫn CSV"
 msgstr ""
 
@@ -10431,7 +10431,7 @@ msgstr ""
 msgid "Không chọn"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:455
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:452
 #: src/modules/tenant/cattle/twin/OwnerReadingDialog.tsx:319
 msgid "Không chuyển"
 msgstr ""
@@ -10507,7 +10507,7 @@ msgstr ""
 msgid "Không có gói nào khớp"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:748
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:749
 msgid "Không có hội thoại khớp."
 msgstr ""
 
@@ -12105,7 +12105,7 @@ msgstr ""
 msgid "Mã tai"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:123
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:119
 msgid "Mã thẻ đã tồn tại ở trại"
 msgstr ""
 
@@ -12113,11 +12113,11 @@ msgstr ""
 msgid "Mã thẻ dài quá 80 ký tự."
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:280
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:277
 msgid "Mã thẻ kho dòng {rowNum}"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:298
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:295
 msgid "Mã thẻ mang sẵn dòng {rowNum}"
 msgstr ""
 
@@ -13412,7 +13412,7 @@ msgstr ""
 msgid "Nguồn"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:267
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:264
 msgid "Nguồn thẻ dòng {rowNum}"
 msgstr ""
 
@@ -13651,11 +13651,11 @@ msgstr ""
 msgid "Nhập cách theo dõi"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:330
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:327
 msgid "Nhập cân"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:115
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:111
 #: src/modules/tenant/cattle/twin/OwnerReadingDialog.tsx:253
 msgid "Nhập cân nặng"
 msgstr ""
@@ -13668,7 +13668,7 @@ msgstr ""
 msgid "Nhập chẩn đoán"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:189
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:185
 msgid "Nhập CSV"
 msgstr ""
 
@@ -13830,7 +13830,7 @@ msgstr ""
 msgid "Nhập mã kích hoạt"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:305
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:302
 msgid "Nhập mã thẻ"
 msgstr ""
 
@@ -14115,7 +14115,7 @@ msgstr ""
 msgid "NHIỆT"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:226
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:222
 msgid "Nhiệt (°C)"
 msgstr ""
 
@@ -14137,7 +14137,7 @@ msgstr ""
 msgid "Nhiệt độ cơ thể"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:346
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:343
 msgid "Nhiệt độ dòng {rowNum}"
 msgstr ""
 
@@ -14158,21 +14158,25 @@ msgstr ""
 msgid "Nhiều số thẻ hơn số con ({0}/{count})."
 msgstr ""
 
+#. placeholder {0}: assignee.name
+#. placeholder {1}: next.vi
+#. placeholder {2}: next.vi
+#. placeholder {3}: next.vi
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:648
+msgid "Nhờ @{0} dọn máng ăn, bắt đầu {1} lúc 07:00, hạn {2} lúc 08:00, bận đến {3} lúc 07:45."
+msgstr ""
+
 #: src/modules/tenant/staff/pages/StaffManagementPage.tsx:167
 msgid "Nhờ chủ trại thêm hoặc mời lại tài khoản nhân viên."
 msgstr ""
 
-#: src/modules/tenant/assistant/components/Composer.tsx:51
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:896
+#: src/modules/tenant/assistant/components/Composer.tsx:52
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:897
 msgid "Nhờ làm"
 msgstr ""
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:367
 msgid "Nhờ làm được"
-msgstr ""
-
-#: src/modules/tenant/assistant/components/Composer.tsx:55
-msgid "Nhờ làm: soạn đề xuất. Chỉ thực hiện sau khi bạn xác nhận."
 msgstr ""
 
 #: src/modules/marketing/IPadStory.tsx:212
@@ -15178,8 +15182,8 @@ msgstr ""
 msgid "Sửa"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:869
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1001
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:870
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1002
 msgid "Sửa câu"
 msgstr ""
 
@@ -15445,6 +15449,14 @@ msgstr ""
 
 #: src/modules/auth/components/LoginForm.tsx:67
 msgid "Tài khoản nhân viên không đăng nhập ở web. Hãy dùng app SmartCattle trên điện thoại; web chỉ dành cho chủ trại."
+msgstr ""
+
+#: src/routes/AssistantRouteFailure.tsx:19
+msgid "Tải lại trang"
+msgstr ""
+
+#: src/routes/AssistantRouteFailure.tsx:11
+msgid "Tải lại trang để thử mở Trợ lý AI."
 msgstr ""
 
 #: src/components/domain/PaperAttachButton.tsx:302
@@ -16010,16 +16022,16 @@ msgid "thẻ kho"
 msgstr ""
 
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:219
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:271
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:268
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1458
 msgid "Thẻ kho"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:121
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:117
 msgid "Thẻ không còn trống trong kho"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:272
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:269
 msgid "Thẻ mang sẵn"
 msgstr ""
 
@@ -16032,7 +16044,7 @@ msgid "Thẻ sẽ không được cấp cho bò nào nữa."
 msgstr ""
 
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:115
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:224
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:220
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1445
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1448
 #: src/modules/tenant/tasks/taskLabels.ts:88
@@ -16125,7 +16137,7 @@ msgstr ""
 msgid "Thêm dấu hiệu khác"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:505
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:502
 msgid "Thêm dòng"
 msgstr ""
 
@@ -16591,8 +16603,8 @@ msgid "Thu gọn thanh bên"
 msgstr ""
 
 #: src/components/ui/QueryState.tsx:60
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:861
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:979
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:862
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:980
 msgid "Thử lại"
 msgstr ""
 
@@ -16627,7 +16639,7 @@ msgstr ""
 msgid "Thử tên khác, hoặc bỏ bộ lọc."
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:197
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:193
 msgid "Thứ tự 4 cột: Mã thẻ tai · Cân (kg) · Nhiệt (°C) · Tình trạng."
 msgstr ""
 
@@ -16875,8 +16887,8 @@ msgstr ""
 msgid "Tìm gói theo tên, mã"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:725
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:726
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:727
 msgid "Tìm hội thoại"
 msgstr ""
 
@@ -17042,7 +17054,7 @@ msgstr ""
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:478
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:124
 #: src/modules/tenant/approvals/components/SaleReview.tsx:186
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:227
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:223
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:443
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:783
 #: src/modules/tenant/cattle/twin/OwnerReadingDialog.tsx:105
@@ -17215,6 +17227,10 @@ msgstr ""
 msgid "Trả chênh theo ngày còn lại"
 msgstr ""
 
+#: src/modules/tenant/assistant/components/Composer.tsx:46
+msgid "Tra cứu dữ liệu của trại."
+msgstr ""
+
 #: src/modules/tenant/assistant/agentLabels.ts:221
 msgid "Tra cứu dữ liệu trại"
 msgstr ""
@@ -17266,7 +17282,7 @@ msgstr ""
 #: src/modules/platform/dashboard/pages/DashboardPage.tsx:326
 #: src/modules/platform/plans/components/FormulaFields.tsx:197
 #: src/modules/tenant/account/components/MeterRows.tsx:47
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:835
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:836
 msgid "trại"
 msgstr ""
 
@@ -17285,7 +17301,7 @@ msgstr ""
 msgid "Trại chưa bán lô nào."
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:471
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:468
 #: src/modules/tenant/cattle/twin/OwnerReadingDialog.tsx:307
 msgid "Trại chưa có chuồng cách ly còn chỗ."
 msgstr ""
@@ -17544,8 +17560,8 @@ msgstr ""
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:228
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:236
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:703
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:711
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:704
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:712
 msgid "Trợ lý trại"
 msgstr ""
 
@@ -17598,7 +17614,7 @@ msgstr ""
 msgid "Trùng lịch · cần phân công lại"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:119
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:115
 msgid "Trùng mã thẻ ở dòng trên"
 msgstr ""
 
@@ -17670,12 +17686,12 @@ msgstr ""
 msgid "Từ 1 đến 1.000"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:125
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:121
 #: src/modules/tenant/cattle/twin/OwnerReadingDialog.tsx:257
 msgid "Từ 30 đến 1.500 kg"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:125
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:121
 #: src/modules/tenant/cattle/twin/OwnerReadingDialog.tsx:273
 msgid "Từ 30 đến 45 °C"
 msgstr ""
@@ -17996,6 +18012,7 @@ msgid "Về tài khoản đang dùng"
 msgstr ""
 
 #: src/components/ui/NotFound.tsx:22
+#: src/routes/AssistantRouteFailure.tsx:22
 msgid "Về tổng quan"
 msgstr ""
 
@@ -18282,7 +18299,7 @@ msgstr ""
 msgid "Vừa xong"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:483
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:480
 msgid "Vượt chỗ trống của chuồng · chọn thêm hoặc tạo chuồng mới"
 msgstr ""
 
@@ -18664,12 +18681,12 @@ msgstr ""
 msgid "Xoá để nhập mặt hàng khác"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:228
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:396
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:224
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:393
 msgid "Xoá dòng"
 msgstr ""
 
-#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:400
+#: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:397
 msgid "Xoá dòng {rowNum}"
 msgstr ""
 
@@ -18865,8 +18882,8 @@ msgstr ""
 msgid "Yêu cầu mật khẩu"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/Composer.tsx:141
 #: src/modules/tenant/assistant/components/Composer.tsx:142
+#: src/modules/tenant/assistant/components/Composer.tsx:143
 msgid "Yêu cầu mẫu"
 msgstr ""
 

@@ -1,167 +1,85 @@
-# 🐄 SmartCattle - Hệ thống Quản lý Trang trại Chăn nuôi Bò thịt Ứng dụng Xử lý ảnh và AI
+# SmartCattle
 
-> **Đề tài Khóa luận Tốt nghiệp Đại học**  
-> **Tên đề tài chính thức**: *Xây dựng hệ thống phần mềm quản lý trang trại chăn nuôi bò thịt ứng dụng xử lý ảnh và AI*  
-> **Chuyên ngành**: Kỹ thuật Phần mềm — Khoa Công nghệ Thông tin  
-> **Trường**: Đại học Công nghiệp TP. Hồ Chí Minh (IUH)  
-> **Sinh viên thực hiện**:  
-> 1. Nguyễn Võ Hiệp — MSSV: 22707701 (Lớp: DHKTPM18BTT)  
-> 2. Lê Quang Huy — MSSV: 22711831 (Lớp: DHKTPM18BTT)  
+Hệ thống quản lý trang trại bò thịt. Chủ trại quản lý đàn, chuồng, lịch công việc và duyệt báo cáo trên web. Nhân viên nhận việc, ghi số đo và chụp ảnh trên ứng dụng di động.
 
----
+Đề tài khóa luận Kỹ thuật phần mềm, Khoa Công nghệ Thông tin, Đại học Công nghiệp TP. Hồ Chí Minh (IUH). Sinh viên: Nguyễn Võ Hiệp (22707701) và Lê Quang Huy (22711831).
 
-## 📌 1. Giới thiệu Tổng quan
+## Chạy trên máy cá nhân
 
-**SmartCattle** là hệ thống phần mềm quản lý trang trại chăn nuôi bò thịt đa nền tảng (Web Admin & Mobile Field App), tích hợp công nghệ Thị giác máy tính (Computer Vision) và Trí tuệ nhân tạo (AI) nhằm hỗ trợ theo dõi sức khỏe và sàng lọc ảnh da bò. Mô hình đang đóng gói chỉ phân loại hai nhãn `LSD` và `HEALTHY`; `HEALTHY` không khẳng định bò hoàn toàn khỏe mạnh, không loại trừ bệnh khác. Nấm da, ghẻ và vết thương chưa phải các lớp của mô hình hiện tại; kết quả không thay thế chẩn đoán thú y.
+Cài Git, Docker Desktop chạy Linux containers (hoặc Docker Engine kèm Compose v2), Node theo [`.node-version`](.node-version) và pnpm theo trường `packageManager` trong [`package.json`](package.json). Bản này dùng Node 24.22.1 và pnpm 12.15.0. Nếu dùng Docker để build backend, không cần cài Java hay Python trên máy.
 
-Hệ thống tiên phong áp dụng các chuẩn an ninh hiện đại bao gồm **Xác thực không mật khẩu FIDO2 / WebAuthn (Passkey)**, **Đăng nhập Sinh trắc học 1 chạm (Vân tay / Face ID)** trên thiết bị di động và **Redis Cache** cho Password Reset Token (TTL 15 phút), Passkey Challenge Session (TTL 5 phút) và Rate Limiting chống Brute-force.
-
----
-
-## 🎯 2. Tính năng Cốt lõi Hệ thống
-
-### 🌐 Ứng dụng Quản trị Web Admin (Chủ trại & Quản lý)
-- **Bảng điều khiển Telemetry thời gian thực**: Thống kê quy mô đàn bò thịt, tổng quan tình trạng sức khỏe, chỉ số tăng trọng trung bình và phân bố chuồng trại.
-- **Quản lý Vòng đời Bò thịt**: Quản lý lý lịch cá thể, nhật ký tiêm phòng/y tế, lịch chăm sóc và phối giống.
-- **Báo cáo & Phân tích AI**: Tiếp nhận và phê duyệt kết quả chẩn đoán bệnh ngoài da từ ứng dụng di động.
-- **Bộ chuyển đổi Giao diện (Theme Switcher)**: Hỗ trợ linh hoạt chế độ Light Mode, Dark Mode và System Theme với hệ thống Design Tokens 3 lớp.
-
-### 📱 Ứng dụng Di động Trường quay Mobile Field (Kỹ thuật viên chuồng trại)
-- **Đăng nhập Sinh trắc học 1 chạm**: Tự động liên kết tài khoản và mở khóa nhanh bằng Vân tay / Face ID qua `Expo Local Authentication`.
-- **Chụp ảnh Chẩn đoán Bệnh Da Bò**: Tiếp nhận ảnh từ camera/thư viện, gửi tới AI Service và hiển thị kết quả chẩn đoán tức thì (Tên bệnh nghi ngờ, độ tin cậy %, mô hình lâm sàng và trạng thái sức khỏe).
-- **Nhật ký Trường quay & Chế độ Offline**: Hỗ trợ lưu trữ cục bộ và đồng bộ dữ liệu an toàn về server trung tâm.
-
----
-
-## 🛠️ 3. Công nghệ & Kiến trúc Sử dụng (Tech Stack)
-
-### Frontend & Mobile
-- **Web Admin**: React 19, Vite 6, TypeScript, Tailwind CSS v3.4.17 (Light/Dark/System Theme Switcher).
-- **Mobile Field**: React Native 0.81.5, Expo SDK 54, NativeWind v4.1.23 (Tailwind CSS cho Native), Expo Router 6, Expo SecureStore, Expo Local Authentication.
-
-### Core Backend & Security
-- **Ngôn ngữ & Framework**: Java 21 LTS, Spring Boot 4.1.1 (theo `services/core-service/pom.xml`; Spring Data JPA và JDBC repository).
-- **Security & Auth**: Spring Security 7.1.1 (Boot-managed, Stateless JWT), FIDO2 / WebAuthn Passkey.
-- **Date/Time Standard**: Chuẩn hóa `java.time` (`Instant` UTC timestamps, `LocalDateTime`, `LocalDate`).
-- **Database & Cache**: PostgreSQL 16.x (Relational DB), Redis 7.x (Token Blacklist Cache TTL < 1ms).
-
-### AI & Computer Vision Service
-- **Ngôn ngữ & Framework**: Python 3.12, FastAPI (phiên bản dependency được khóa trong `services/vision-service/uv.lock`).
-- **Inference runtime**: ONNX Runtime CPU; mô hình EfficientNet-B0 đóng gói với hai nhãn `LSD` / `HEALTHY`. PyTorch/TorchVision phục vụ huấn luyện/export, không nằm trong runtime AI service.
-- **Image Preprocessing & Quality**: Pillow + NumPy; resize/crop/normalize và quality checks hiện tại không dùng OpenCV. AI nhận multipart từ Core, không tự tải ảnh từ R2/S3.
-- **AI Agent / Gemini**: Core gọi REST `generateContent` bằng Java `HttpClient`, dùng structured output/native function calling tùy adapter và bộ điều phối nghiệp vụ nội bộ; không dùng Google GenAI SDK hay LangChain/LangGraph.
-
-### Hạ tầng & API Gateway
-- **NGINX Reverse Proxy / Gateway**: Cân bằng tải, SSL/TLS Termination, Rate Limiting & Security Headers (`X-Client-Host`, `X-Client-Origin`).
-- **Cloudflare R2 Object Storage**: Lưu trữ đám mây chuẩn S3-Compatible cho ảnh gốc và dữ liệu hình ảnh tổn thương da bò với chi phí băng thông $0 (Zero Egress Fee) và tích hợp Global CDN.
-- **Docker Compose**: Containerization toàn bộ phân hệ dịch vụ hạ tầng.
-
----
-
-## 📂 4. Cấu trúc Thư mục Monorepo
-
-```text
-smart-cattle/
-├── apps/
-│   ├── web-admin/              # Frontend Web Admin (React 19, Vite, Tailwind CSS v3)
-│   └── mobile-field/           # Mobile Field App (React Native Expo SDK 54, NativeWind v4)
-├── services/
-│   ├── core-service/           # Backend Core (Spring Boot 4.1.1, Java 21, Security, Redis)
-│   └── vision-service/             # AI Computer Vision Service (Python 3.12, FastAPI, ONNX Runtime)
-├── infrastructure/
-│   ├── docker/                 # File Docker Compose dev/prod
-│   ├── nginx/                  # Cấu hình NGINX API Gateway
-│   └── postgres/               # Script khởi tạo CSDL PostgreSQL 16
-├── docs/                       # Tài liệu báo cáo & tài liệu kỹ thuật
-│   └── thesis/                 # File Word & Markdown báo cáo Khóa luận tốt nghiệp
-├── .prettierignore             # Cấu hình bỏ qua file tự sinh Expo CLI
-├── package.json                # Monorepo configuration & scripts (pnpm check:all)
-├── pnpm-lock.yaml              # Lockfile quản lý gói pnpm
-└── README.md                   # Tài liệu hướng dẫn dự án chính thức
-```
-
----
-
-## 🚀 5. Lệnh Phát triển & Kiểm tra Pipeline (Development Scripts)
-
-Dự án sử dụng **PNPM Monorepo** với bộ lệnh điều khiển tập trung:
-
-### 1. Khởi chạy Ứng dụng Web Admin
-```bash
-pnpm dev:web
-# Truy cập tại: http://localhost:5173
-```
-
-### 2. Khởi chạy Ứng dụng Di động Mobile Field (Expo Go / Metro)
-```bash
-pnpm dev:mobile
-# Xóa cache Metro nếu cần: pnpm --filter mobile-field start --clear
-```
-
-### 3. Kiểm tra Frontend Trước Commit
-Chạy lệnh kiểm tra frontend 4 giai đoạn tự động (ESLint $\rightarrow$ TypeScript Strict $\rightarrow$ Prettier Format $\rightarrow$ Vite Build); lệnh này không kiểm tra backend, migration hay AI:
-```bash
-pnpm check:all
-```
-
-### 4. Định dạng Mã nguồn Tự động với Prettier
-```bash
-pnpm format         # Tự động sửa định dạng mã nguồn trên toàn bộ workspace
-pnpm format:check   # Kiểm tra tính tuân thủ định dạng Prettier
-```
-
-### 5. Backend CI và kiểm tra lặp lại
-
-Workflow [Backend gates](.github/workflows/backend-ci.yml) chạy trên PR, push `main` và manual dispatch: Core full suite (bao gồm migration, Redis và HTTP contract) + package; AI locked install + full suite + lean-runtime tests + wheel/sdist + Uvicorn smoke; Core-to-FastAPI contract; Dockerfile checks + cả hai image builds + smoke không có mạng ngoài. Không push image/deploy, không cần secret hoặc cấu hình production, không bật test provider thật.
+Lệnh dưới đây dùng PowerShell. Chạy từ thư mục gốc sau khi clone:
 
 ```powershell
-python -m unittest discover -s tools/ci/tests -v
-python tools/ci/backend_gates.py all --dry-run  # Chỉ xem lệnh, không chạy DB/Docker
-python tools/ci/backend_gates.py ai             # Python 3.12 + uv, không cần DB/provider
-python tools/ci/backend_gates.py ml             # Test tooling/manifest/notebook offline, không train
-python tools/ci/backend_gates.py mcp-ui         # Node 22+, không cài package JS
-python tools/ci/backend_gates.py contract       # Java 21 + AI .venv; checkout sạch không có .env
+git clone https://github.com/nvhiep1811/smart-cattle.git
+cd smart-cattle
+pnpm install --frozen-lockfile
+Copy-Item .env.example .env
 ```
 
-Core full suite ghi fixture/migrate và chỉ được chạy với PostgreSQL **dùng một lần** tại `localhost:55432/smartcattle_test` (user `smartcattle_ci`, password fixture `ci-disposable-only`) cùng Redis riêng tại `localhost:16379`, database 15. CI tự cấp service containers, không dùng devDB/compose project. Sau khi tự chuẩn bị đúng các service test riêng, dùng checkout sạch không có `.env`: `python tools/ci/backend_gates.py core --isolated-services`. Core/contract gate kiểm tra tồn tại `.env` và từ chối trước Maven, không đọc/sửa/xóa file local; CI checkout mới không có file này. Không chạy Maven đồng thời trong cùng checkout; runner không `clean` hoặc sửa POM. Docker gate chỉ cho phép GitHub-hosted runner dùng một lần.
+Nếu đã có `.env`, bỏ qua lệnh sao chép để không ghi đè cấu hình. Điền `POSTGRES_PASSWORD`, `REDIS_PASSWORD` và `JWT_SECRET` riêng cho máy dev, thay toàn bộ giá trị mẫu. Sinh `JWT_SECRET` ngẫu nhiên thay vì dùng mật khẩu tài khoản. Không đưa secret production vào môi trường dev hoặc các biến `VITE_*` / `EXPO_PUBLIC_*`.
 
-Runner không nạp `.env`, bỏ credential/config override kế thừa và tắt các live opt-in (Gemini, R2/scanner/gateway, vision provider, demo seed, workload/benchmark). AI/ML test dùng dependency group `test`; image runtime không cài nhóm này hoặc thư viện training. CI có job riêng cho ML tooling và MCP approval UI, không tải pretrained weights hay chạy training. Các test live vẫn cần phê duyệt và môi trường riêng; CI provider-free không chứng minh deployment hay tích hợp provider thật. Branch protection/required checks cần được thiết lập riêng trên GitHub.
+### 1. Khởi động backend bằng Docker
 
----
+```powershell
+$compose = 'infrastructure/docker/docker-compose.dev.yml'
+docker compose --env-file .env -f $compose up -d --build postgres redis core-service
+docker compose --env-file .env -f $compose ps
+Invoke-RestMethod http://localhost:8080/api/v1/actuator/health/readiness
+```
 
-## 🌐 6. Địa chỉ Các Dịch vụ Đầu cuối (Services Endpoint Table)
+Chờ Core báo `UP`. Lần đầu Core chạy Flyway trên PostgreSQL local. Nếu không lên, đọc `docker compose --env-file .env -f $compose logs --tail 100 core-service`. Không chạy `down -v` để chữa lỗi khởi động: lệnh đó xóa dữ liệu lưu trong volume. Nếu có cổng hoặc container trùng với một stack khác, xử lý xung đột trước khi chạy.
 
-| Phân hệ / Dịch vụ | Địa chỉ phát triển (URL) | Mô tả ngắn |
-|:---|:---|:---|
-| **Web Admin App** | `http://localhost:5173` | Giao diện Quản trị Web cho Chủ trại |
-| **Spring Boot Core API** | `http://localhost:8080/api/v1` | Server Backend xử lý nghiệp vụ chính |
-| **FastAPI AI Service** | `http://localhost:8000` | Dịch vụ AI chẩn đoán bệnh da bò |
-| **FastAPI Swagger Docs** | `http://localhost:8000/docs` | Tài liệu API tương tác AI Service |
-| **PostgreSQL Database** | `localhost:5432` | CSDL Quan hệ PostgreSQL 16 |
-| **Redis In-Memory DB** | `localhost:6379` | Bộ đệm Rate Limit & Session Token |
-| **Cloudflare R2 Dashboard** | `https://dash.cloudflare.com` | Quản trị Object Storage & CDN Bucket |
+### 2. Mở web và chuẩn bị tài khoản demo
 
----
+```powershell
+pnpm dev:web
+```
 
-## 🔒 7. Bảo mật & Quy chuẩn Phát triển
+Mở [http://localhost:5173](http://localhost:5173). Vite chuyển `/api` tới Core ở cổng `8080`, không cần khởi động Gateway để chạy web dev. PostgreSQL mới không có tài khoản demo mặc định.
 
-1. **Tuyệt đối không commit file `.env`**: Mọi thông tin nhạy cảm (`JWT_SECRET`, Mật khẩu CSDL, Chìa khóa Cloudflare R2) bắt buộc cấu hình qua biến môi trường.
-2. **Tuân thủ Kiểm tra Pre-commit**: Chạy `pnpm check:all` cho frontend và các backend gate phù hợp ở trên trước khi push; frontend pass không chứng minh Core/migration/AI pass.
-3. **Quy tắc Commit (Conventional Commits)**:
-   - `feat(ui)`: Cập nhật tính năng giao diện mới.
-   - `fix(mobile)`: Sửa lỗi phân hệ ứng dụng di động.
-   - `chore(tooling)`: Cấu hình công cụ, script kiểm tra tự động.
+- Để tự tạo tài khoản chủ trại và trại trên DB mới, đặt `ACCOUNT_ONBOARDING_ENABLED=true`, `FARM_CREATION_ENABLED=true` và `APP_PUBLIC_WEB_ORIGIN=http://localhost:5173` trong `.env`. Cấu hình SMTP test, đặt `EMAIL_OUTBOX_DELIVERY_ENABLED=true` và cấp `EMAIL_OUTBOX_ENCRYPTION_KEY` riêng (Base64 của 32 byte ngẫu nhiên). Chạy lại lệnh Compose ở bước 1 để Core nhận cấu hình. Mở [trang đăng ký](http://localhost:5173/register), xác nhận email và tạo trại. Xem [cấu hình email](docs/api/core-email-module-handoff.md).
+- Từ web chủ trại, tạo hoặc mời nhân viên trong mục Nhân viên và hoàn tất kích hoạt trước khi đăng nhập mobile. Nếu mời **tài khoản đã tồn tại**, bật riêng `FARM_EXISTING_WORKER_INVITATIONS_ENABLED=true`. [Luồng cấp tài khoản nhân viên và kích hoạt](docs/api/uc03-farm-workers.md).
 
----
+### 3. Mở ứng dụng mobile
 
-## 📝 8. Thông tin Tác giả & Đăng ký Khóa luận
+Tạo `apps/mobile-field/.env.local` từ [`apps/mobile-field/.env.example`](apps/mobile-field/.env.example). Đặt `EXPO_PUBLIC_API_URL` theo thiết bị, giữ đuôi `/api/v1`:
 
-- **Tên đề tài**: *Xây dựng hệ thống phần mềm quản lý trang trại chăn nuôi bò thịt ứng dụng xử lý ảnh và AI*
-- **Sinh viên thực hiện**: 
-  1. **Nguyễn Võ Hiệp** — MSSV: `22707701` (Lớp: DHKTPM18BTT)
-  2. **Lê Quang Huy** — MSSV: `22711831` (Lớp: DHKTPM18BTT)
-- **Chuyên ngành**: Kỹ thuật Phần mềm
-- **Trường**: Trường Đại học Công nghiệp TP. Hồ Chí Minh (IUH)
-- **Năm thực hiện**: 2026
+| Thiết bị | Giá trị |
+| --- | --- |
+| Android Emulator trên máy chạy Docker | `http://10.0.2.2:8080/api/v1` |
+| iOS Simulator trên Mac chạy Docker | `http://localhost:8080/api/v1` |
+| Điện thoại thật cùng mạng với máy chạy Docker | `http://<IP-LAN-của-máy>:8080/api/v1` |
 
-*Dự án được xây dựng phục vụ Khóa luận Tốt nghiệp Đại học.*
+```powershell
+pnpm dev:mobile
+```
+
+Mở app trong Expo Go tương thích với SDK của dự án (Expo SDK 58), quét QR của Metro trên thiết bị thật hoặc nhấn `a` để mở Android Emulator. iOS Simulator cần macOS và Xcode. Đăng nhập bằng tài khoản nhân viên. Nếu Expo mở được nhưng không đăng nhập được, kiểm tra điện thoại truy cập được Core qua LAN, rồi khởi động lại Metro sau khi đổi file env. Dùng build nội bộ cho các ca cần cấu hình native, như push notification. Không dùng Firebase hoặc Expo credential production cho bài demo local.
+
+### Bật AI khi cần demo
+
+- **Trợ lý AI:** Cấu hình `GEMINI_API_KEY` cùng công tắc và model tương ứng trong `.env.example`. Trợ lý đọc dữ liệu theo quyền tài khoản. Đề xuất ghi cần người dùng xác nhận; không cần mở PayOS hay MCP để chạy demo.
+- **Sàng lọc ảnh:** Kiểm tra trọng số ONNX và metadata theo đường dẫn `AI_MODEL_PATH` / `AI_MODEL_METADATA_PATH`. Đặt `APP_AI_ENABLED=true` và một `AI_SERVICE_TOKEN` dùng chung cho Core và Vision, rồi chạy:
+  ```powershell
+  docker compose --env-file .env -f $compose up -d --build vision-service core-service
+  Invoke-RestMethod http://localhost:8000/api/v1/ai/ready
+  ```
+  Nếu thiếu tệp model, dùng artifact đúng phiên bản từ nhóm dự án. Luồng lưu ảnh còn cần cấu hình R2 riêng cho dev. Mô hình chỉ phân biệt `LSD` và `HEALTHY`; kết quả sàng lọc không thay thế chẩn đoán thú y.
+
+## Thư mục và kiểm tra
+
+- `apps/web-admin`: web React/Vite. `apps/mobile-field`: app React Native/Expo.
+- `services/core-service`: API Spring Boot/Java 21, Flyway, PostgreSQL và Redis. `services/vision-service`: FastAPI, ONNX Runtime.
+- `infrastructure/docker`: Compose dev/prod. `docs/api`: hợp đồng API. `docs/operations`: quy trình triển khai, backup và vận hành.
+
+```powershell
+pnpm check:all
+node --test apps/web-admin/tests/deployment.test.mjs
+pnpm --filter mobile-field test
+python -m unittest discover -s tools/ci/tests -v
+```
+
+`check:all` kiểm frontend, không thay cho [Backend gates](.github/workflows/backend-ci.yml). CI chạy các bộ kiểm Core, Flyway, Vision và image trong môi trường riêng, không cần gọi provider thật.
+
+Khi làm xong, dừng stack bằng `docker compose --env-file .env -f $compose down`. Lệnh này giữ lại volume để mở lại demo. Với staging hoặc production, dùng [runbook CI/CD](docs/operations/production-cd-runbook.md), không dùng file env hay Compose dev.
