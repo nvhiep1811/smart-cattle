@@ -352,7 +352,7 @@ export const proposalRows = (p: Proposal, names: Names): Row[] => {
     str(c.vaccinatedAt) ??
     str(c.measuredAt) ??
     str(c.movedAt);
-  if (at) add(tr`Ngày giờ`, whenText(at));
+  if (at) add(p.toolName === 'work_task.create' ? tr`Bắt đầu` : tr`Ngày giờ`, whenText(at));
   else if (str(c.scheduledDate))
     add(
       tr`Ngày giờ`,
@@ -364,6 +364,8 @@ export const proposalRows = (p: Proposal, names: Names): Row[] => {
       `${whenText(c.startDate as string)} → ${whenText(c.endDate as string)}${str(c.scheduledTime) ? ` · ${c.scheduledTime}` : ''}`,
     );
   else if (str(c.expectedSaleDate)) add(tr`Ngày bán`, whenText(c.expectedSaleDate as string));
+  const plannedFinish = p.toolName === 'work_task.create' ? str(c.busyUntil) : null;
+  if (plannedFinish) add(tr`Ngày giờ kết thúc dự kiến`, whenText(plannedFinish));
   if (str(c.dueAt)) add(tr`Hạn`, whenText(c.dueAt as string));
   if (typeof c.durationMinutes === 'number') add(tr`Làm trong`, tr`${c.durationMinutes} phút`);
   if (str(c.assignedMembershipId))

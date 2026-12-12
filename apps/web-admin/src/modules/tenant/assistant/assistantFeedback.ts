@@ -41,7 +41,7 @@ const SHORT_CLOCK = /^(?:(?:lúc|at)\s+)?([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)(?:\
 const SHORT_DURATION = /^(?:(?:trong|for)\s+)?(?:(\d{1,4})\s*(?:phút|minutes?|mins?)|(nửa\s+(?:tiếng|giờ)|half\s+an\s+hour))(?:\s+nhé)?\s*[.!]?$/iu;
 // Exact standalone phrases also recognized by Core. Don't discard the second half of a mixed request.
 const DRAFT_CANCELLATION =
-  /^(?:(?:thôi(?:\s*,\s*|\s+))?(?:đừng\s+(?:tạo|ghi|lên\s+lịch)(?:\s+nữa)?|không\s+cần\s+nữa)|hủy\s+bỏ(?:\s+bản\s+nháp)?|never\s+mind|cancel\s+that)\s*[.!]*$/iu;
+  /^(?:thôi(?:(?:\s*,\s*|\s+)không\s+giao\s+việc(?:\s+đó)?\s+nữa)?|stop|(?:thôi(?:\s*,\s*|\s+))?(?:đừng\s+(?:tạo|ghi|lên\s+lịch)(?:\s+nữa)?|không\s+cần\s+nữa)|hủy\s+bỏ(?:\s+bản\s+nháp)?|never\s+mind|cancel\s+that)\s*[.!]*$/iu;
 
 /** Route clear assignments and bounded draft follow-ups without changing the selected mode. */
 export const resolveAgentSendMode = (
