@@ -25,7 +25,7 @@ class AuthMembershipWireTest {
     private final WebAuthnCredentialRepository credentials = mock(WebAuthnCredentialRepository.class);
     // A mocked repository answers "no language picked" (an empty Optional) for the profile's locale.
     private final AuthService auth = new AuthService(mock(UserRepository.class), credentials, null, null, null, null,
-            new FarmAccountMemberships(memberships), null, null, null, null, null);
+            new FarmAccountMemberships(memberships), null, null, null, null, null, null);
 
     @Test void bothMappersKeepMembershipOrderAndInactiveStatesWithoutAddingEntityFields() throws Exception {
         User user = User.builder().id(USER).username("owner").email("owner@example.invalid").build();

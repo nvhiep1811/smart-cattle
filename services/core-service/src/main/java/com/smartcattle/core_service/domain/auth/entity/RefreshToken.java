@@ -30,7 +30,8 @@ public class RefreshToken {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Column(nullable = false, unique = true, length = 512)
+    /** Domain-separated SHA-256 digest only. Never assign the bearer credential to an entity. */
+    @Column(nullable = false, unique = true, length = 512, updatable = false)
     private String token;
 
     @Column(name = "expiry_date", nullable = false)

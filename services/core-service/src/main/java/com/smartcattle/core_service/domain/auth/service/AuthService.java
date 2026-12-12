@@ -12,6 +12,7 @@ import com.smartcattle.core_service.domain.auth.repository.WebAuthnCredentialRep
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.repository.MailboxProofRepository;
 import com.smartcattle.core_service.domain.auth.api.AccountMemberships;
+import com.smartcattle.core_service.domain.auth.api.AuthWorkerPasswordResets;
 import com.smartcattle.core_service.domain.auth.api.VerifiedAccountSessions;
 import com.smartcattle.core_service.domain.auth.api.AccountSessionRevocation;
 import jakarta.servlet.http.HttpServletRequest;
@@ -50,6 +51,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
     private final AuthEmailNotices emailNotices;
     private final EntityManager entities;
     private final MailboxProofRepository mailboxProofs;
+    private final AuthWorkerPasswordResets.Authorization workerResets;
 
     public record RefreshedSession(AuthResponse response, boolean persistent) {}
 
@@ -131,11 +133,11 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
         long generation = Math.incrementExact(currentUser.getAuthenticationGeneration());
         currentUser.setAuthenticationGeneration(generation);
         String accessToken = jwtService.generateToken(currentUser, generation);
-        RefreshToken refreshToken = createRefreshToken(currentUser, UUID.randomUUID(), generation, persistent);
+        String refreshToken = createRefreshToken(currentUser, UUID.randomUUID(), generation, persistent);
 
         return AuthResponse.builder()
                 .token(accessToken)
-                .refreshToken(refreshToken.getToken())
+                .refreshToken(refreshToken)
                 .tokenType("Bearer")
                 .user(toUserDto(currentUser))
                 .build();
@@ -158,14 +160,15 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
     }
 
     @Transactional
-    public RefreshToken createRefreshToken(User user) {
+    public String createRefreshToken(User user) {
         return createRefreshToken(user, UUID.randomUUID(), 0, true);
     }
 
-    private RefreshToken createRefreshToken(User user, UUID familyId, long generation, boolean persistent) {
+    private String createRefreshToken(User user, UUID familyId, long generation, boolean persistent) {
+        String raw = jwtService.generateRefreshTokenString();
         RefreshToken refreshToken = RefreshToken.builder()
                 .user(user)
-                .token(jwtService.generateRefreshTokenString())
+                .token(AccountVerificationTokens.hash("app-refresh", raw))
                 .expiryDate(Instant.now().plusMillis(jwtService.getJwtRefreshExpirationMs()))
                 .tokenVersion(user.getTokenVersion())
                 .authenticationGeneration(generation)
@@ -174,7 +177,8 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
                 .persistent(persistent)
                 .build();
 
-        return refreshTokenRepository.save(refreshToken);
+        refreshTokenRepository.save(refreshToken);
+        return raw;
     }
 
     @Transactional(noRollbackFor = AppException.class)
@@ -184,13 +188,14 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
 
     @Transactional(noRollbackFor = AppException.class)
     public RefreshedSession refreshSession(String rawRefreshToken) {
-        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank() || rawRefreshToken.length() > 256) {
             throw new AppException(ErrorCode.REFRESH_TOKEN_INVALID);
         }
-        UUID userId = refreshTokenRepository.findUserIdByToken(rawRefreshToken)
+        String digest = AccountVerificationTokens.hash("app-refresh", rawRefreshToken);
+        UUID userId = refreshTokenRepository.findUserIdByToken(digest)
                 .orElseThrow(() -> new AppException(ErrorCode.REFRESH_TOKEN_INVALID));
         User user = lockUserForUpdate(userId);
-        RefreshToken refreshToken = refreshTokenRepository.findByToken(rawRefreshToken)
+        RefreshToken refreshToken = refreshTokenRepository.findByToken(digest)
                 .orElseThrow(() -> new AppException(ErrorCode.REFRESH_TOKEN_INVALID));
 
         if (refreshToken.isRevoked()) {
@@ -203,7 +208,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
             throw new AppException(ErrorCode.REFRESH_TOKEN_INVALID);
         }
 
-        if (refreshToken.getExpiryDate().isBefore(Instant.now())) {
+        if (!refreshToken.getExpiryDate().isAfter(Instant.now())) {
             refreshTokenRepository.delete(refreshToken);
             throw new AppException(ErrorCode.REFRESH_TOKEN_EXPIRED);
         }
@@ -218,12 +223,12 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
         // Refresh Token Rotation (OWASP Standard); inherit persistent flag across the session family.
         refreshToken.setRevoked(true);
         refreshTokenRepository.save(refreshToken);
-        RefreshToken newRefreshToken = createRefreshToken(
+        String newRefreshToken = createRefreshToken(
                 user, refreshToken.getFamilyId(), refreshToken.getAuthenticationGeneration(), persistent);
 
         AuthResponse response = AuthResponse.builder()
                 .token(newToken)
-                .refreshToken(newRefreshToken.getToken())
+                .refreshToken(newRefreshToken)
                 .tokenType("Bearer")
                 .user(toUserDto(user))
                 .build();
@@ -232,9 +237,9 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
 
     @Transactional
     public void logout(String refreshTokenStr) {
-        if (refreshTokenStr == null || refreshTokenStr.isBlank()) return;
+        if (refreshTokenStr == null || refreshTokenStr.isBlank() || refreshTokenStr.length() > 256) return;
 
-        String token = refreshTokenStr.trim();
+        String token = AccountVerificationTokens.hash("app-refresh", refreshTokenStr.trim());
         UUID userId = refreshTokenRepository.findUserIdByToken(token).orElse(null);
         if (userId == null) return;
 
@@ -333,14 +338,25 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
         // A worker code typed from the owner's screen may carry dashes, spaces or lower case; emailed tokens never
         // reduce to 12 letters/digits, so they are left as they are.
         String compact = token.replaceAll("[\\s-]", "");
-        if (compact.matches("[A-Za-z0-9]{12}")) token = compact.toUpperCase(Locale.ROOT);
-        UUID userId = passwordResetRedisService.getUserIdByResetToken(token)
-                .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
-
+        PasswordResetRedisService.WorkerCode worker = null;
+        UUID userId;
+        if (compact.matches("[A-Za-z0-9]{12}")) {
+            token = compact.toUpperCase(Locale.ROOT);
+            worker = passwordResetRedisService.workerCode(token, false)
+                    .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
+            userId = worker.credential().userId();
+            workerResets.lockForRedemption(worker.scope(), worker.issuer(), userId, worker.tokenVersion());
+        } else {
+            userId = passwordResetRedisService.getUserIdByResetToken(token)
+                    .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
+        }
         User user = lockUserForUpdate(userId);
 
         if (!user.isEnabled()) throw new AppException(ErrorCode.INVALID_RESET_TOKEN);
-        var capability = passwordResetRedisService.consumeResetToken(token)
+        // Re-read and consume only after the locks: replacement, expiration and concurrent use must win.
+        var capability = (worker == null ? passwordResetRedisService.consumeResetToken(token)
+                : passwordResetRedisService.workerCode(token, true).filter(worker::equals)
+                        .map(PasswordResetRedisService.WorkerCode::credential))
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
         if (!userId.equals(capability.userId()) || !capability.matchesCredential(user.getPassword()))
             throw new AppException(ErrorCode.INVALID_RESET_TOKEN);

@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.auth.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,7 @@ class PasswordResetTokenKeyTest {
         ValueOperations<String, String> values = mock(ValueOperations.class);
         when(redis.opsForValue()).thenReturn(values);
         UUID userId = UUID.randomUUID();
-        var service = new PasswordResetRedisService(redis);
+        var service = new PasswordResetRedisService(redis, new ObjectMapper());
         var capability = PasswordResetRedisService.ResetToken.forCredential(userId, "encoded-test-password");
         String stored = userId + ":" + capability.credentialFingerprint();
         when(values.get(KEY)).thenReturn(stored);

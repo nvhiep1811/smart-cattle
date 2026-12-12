@@ -37,6 +37,22 @@ class BootstrapSuperAdminValidationTest(unittest.TestCase):
             with self.subTest(email=email):
                 self.assertRejected(self.run_script('Correct-Horse-Battery-9', BOOTSTRAP_ADMIN_EMAIL=email), 'mail')
 
+    def test_recovery_accepts_existing_reserved_names_but_rejects_unsafe_names(self):
+        for username, error in (('admin', '12-72'), ('demo.admin', '12-72'), ("a'b", 'sername')):
+            with self.subTest(username=username):
+                result = subprocess.run([BASH, str(SCRIPT), '--password-stdin', '--reset-password'],
+                                        env={'PATH': os.environ['PATH'], 'BOOTSTRAP_ADMIN_USERNAME': username,
+                                             'BOOTSTRAP_ADMIN_EMAIL': 'ops@smartcattle.id.vn'},
+                                        input='short\n', text=True, capture_output=True, timeout=15)
+                self.assertRejected(result, error)
+
+    def test_first_admin_check_runs_under_a_transaction_lock(self):
+        script = SCRIPT.read_text(encoding='utf-8')
+        self.assertIn('BEGIN ISOLATION LEVEL READ COMMITTED;', script)
+        self.assertIn('LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;', script)
+        self.assertIn('WHERE NOT EXISTS (SELECT 1 FROM users', script)
+        self.assertLess(script.index('LOCK TABLE users'), script.index('$sql\n$end;'))
+
     def test_rejects_weak_passwords(self):
         for password, fragment in (('short1A!', '12-72'), ('alllowercaseletters', 'three of'),
                                    ('x' * 73 + 'A1!', '12-72'), ('ops.lead-Passw0rd!', 'must not contain')):

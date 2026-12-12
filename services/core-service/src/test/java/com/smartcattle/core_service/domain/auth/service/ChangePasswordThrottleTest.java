@@ -76,7 +76,7 @@ class ChangePasswordThrottleTest {
         auth = new AuthService(users, mock(WebAuthnCredentialRepository.class), sessions,
                 mock(PasswordResetRedisService.class), passwords, mock(JwtService.class), mock(AccountMemberships.class),
                 mock(PasswordResetDelivery.class), throttle, notices, entities,
-                mock(MailboxProofRepository.class));
+                mock(MailboxProofRepository.class), null);
     }
 
     @Test void fifthWrongOldPasswordBlocksTheNextAttemptBeforeRowLockAndBcrypt() {

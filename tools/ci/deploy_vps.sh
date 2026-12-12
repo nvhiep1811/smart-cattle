@@ -341,10 +341,28 @@ else
     [[ -f "$VERIFIED/$RELEASE_TAG" ]] || fail "Rollback target has not previously passed verification on this VPS"
 fi
 
+# V264 retires all raw refresh tokens. A rollback swaps binaries, not the database.
+# Check both bundles before switching and prevent old writers after a failed cutover.
+session_cutover=false
+if [[ -n "$PREVIOUS" ]]; then
+    session_marker='x-smartcattle-session-format: digest-v1'
+    if grep -Fxq "$session_marker" "$PREVIOUS/infrastructure/docker/docker-compose.prod.yml"; then
+        grep -Fxq "$session_marker" "$CANDIDATE/infrastructure/docker/docker-compose.prod.yml" ||
+            fail "Cannot downgrade to a Core release without refresh-token digest support"
+    elif grep -Fxq "$session_marker" "$CANDIDATE/infrastructure/docker/docker-compose.prod.yml"; then
+        session_cutover=true
+    fi
+fi
+
 # Tar extracts under umask 077. Only allowlisted, non-secret bind mounts need
-# to be readable by the PostgreSQL/ClamAV UIDs inside their containers.
-for relative in infrastructure/postgres/{init.sql,initialize-roles.sh,roles.sql} \
-                infrastructure/clamav/{clamd.conf,freshclam.conf,healthcheck.sh}; do
+# to be readable by the PostgreSQL, ClamAV and gateway UIDs inside their containers.
+public_mounts=(infrastructure/postgres/{init.sql,initialize-roles.sh,roles.sql}
+               infrastructure/clamav/{clamd.conf,freshclam.conf,healthcheck.sh})
+case "$CANDIDATE_MCP" in
+    staging) public_mounts+=(infrastructure/nginx/mcp-staging.conf.template) ;;
+    production) public_mounts+=(infrastructure/nginx/mcp-production.conf) ;;
+esac
+for relative in "${public_mounts[@]}"; do
     asset="$CANDIDATE/$relative"
     [[ -f "$asset" && ! -L "$asset" && "$(realpath -- "$asset")" == "$asset" ]] ||
         fail "Missing or unsafe release asset: $relative"
@@ -390,6 +408,11 @@ if [[ -f "$CANDIDATE/infrastructure/docker/docker-compose.prod.web-assets.yml" |
         fail "Unable to retain adjacent gateway assets; running release was not changed"
 fi
 
+# Verify the candidate's actual UID, certificates and selected overlay before
+# replacing any running containers. The assets bind mount must exist first.
+MCP_DEPLOY_OVERLAY="$CANDIDATE_MCP" compose "$CANDIDATE" run --rm --no-deps -T --pull never gateway nginx -t ||
+    fail "Gateway preflight failed; check TLS mount permissions and Nginx configuration"
+
 printf '%s\n' "$RELEASE_TAG" > "$PENDING_FILE"
 if ! activate "$CANDIDATE" "$CANDIDATE_MCP"; then
     echo "Release $RELEASE_TAG failed container readiness or public HTTPS validation" >&2
@@ -403,7 +426,9 @@ if ! activate "$CANDIDATE" "$CANDIDATE_MCP"; then
     fi
     # MCP opt-in can fail even when the candidate uses the same saved image set.
     # Re-applying the verified base without the optional overlay is still a recovery.
-    if [[ -n "$PREVIOUS" && ( "$PREVIOUS_RELEASE_TAG" != "$RELEASE_TAG" || "$CANDIDATE_MCP" != off ) ]] && activate "$PREVIOUS" off; then
+    if [[ "$session_cutover" == true ]]; then
+        echo "CRITICAL: V264 may have run. Keep .release-pending and recover with a digest-compatible release" >&2
+    elif [[ -n "$PREVIOUS" && ( "$PREVIOUS_RELEASE_TAG" != "$RELEASE_TAG" || "$CANDIDATE_MCP" != off ) ]] && activate "$PREVIOUS" off; then
         echo "Restored images and manifests of $PREVIOUS_RELEASE_TAG; PostgreSQL was not restored" >&2
         rm -f -- "$PENDING_FILE"
     else

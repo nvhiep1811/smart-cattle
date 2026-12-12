@@ -71,7 +71,7 @@ class PlatformAccountIntegrationTest {
         User admin = account(true);
         User target = account(false);
         String targetBearer = bearer(target);
-        String refresh = auth.createRefreshToken(target).getToken();
+        String refresh = auth.createRefreshToken(target);
         em.flush();
         mvc.perform(patch("/admin/users/{id}/status", target.getId()).header("Authorization", bearer(admin))
                         .contentType(APPLICATION_JSON).content(command(false, target.getRowVersion())))

@@ -8,8 +8,8 @@
 --   docker exec smartcattle-db psql -v ON_ERROR_STOP=1 -U smartcattle -d smartcattle_db -f /tmp/seed-dev.sql
 --   docker exec smartcattle-db rm /tmp/seed-dev.sql
 --
--- Demo logins (all accounts): password = SmartCattleDev!2026
---   demo.admin   / admin@example.test   (SUPER_ADMIN)
+-- demo.admin is a disabled actor for historical references, never a login.
+-- Demo logins (owner and workers only): password = SmartCattleDev!2026
 --   demo.owner   / owner@example.test   (FARM_OWNER)
 --   demo.worker1 / worker1@example.test (FIELD_WORKER)
 --   demo.worker2 / worker2@example.test (FIELD_WORKER)
@@ -21,7 +21,7 @@ SET CONSTRAINTS ALL DEFERRED;
 -- Stable IDs keep all references deterministic and make repeated execution idempotent.
 INSERT INTO users (id, username, email, password, display_name, platform_role, enabled, created_at)
 VALUES
-    ('10000000-0000-0000-0000-000000000001', 'demo.admin',   'admin@example.test',   '$2b$10$DjJBoYw/LiB1bwHlkaYTdetAdDPl17ZBjow.jdOIIGq/CLJwNXfMe', 'SmartCattle Demo Admin', 'SUPER_ADMIN', TRUE, now() - interval '120 days'),
+    ('10000000-0000-0000-0000-000000000001', 'demo.admin',   'admin@example.test',   '!' || gen_random_uuid()::text, 'SmartCattle Demo Admin', 'SUPER_ADMIN', FALSE, now() - interval '120 days'),
     ('10000000-0000-0000-0000-000000000002', 'demo.owner',   'owner@example.test',   '$2b$10$DjJBoYw/LiB1bwHlkaYTdetAdDPl17ZBjow.jdOIIGq/CLJwNXfMe', 'Nguyễn Minh An', NULL, TRUE, now() - interval '110 days'),
     ('10000000-0000-0000-0000-000000000003', 'demo.worker1', 'worker1@example.test', '$2b$10$DjJBoYw/LiB1bwHlkaYTdetAdDPl17ZBjow.jdOIIGq/CLJwNXfMe', 'Trần Quốc Bảo', NULL, TRUE, now() - interval '90 days'),
     ('10000000-0000-0000-0000-000000000004', 'demo.worker2', 'worker2@example.test', '$2b$10$DjJBoYw/LiB1bwHlkaYTdetAdDPl17ZBjow.jdOIIGq/CLJwNXfMe', 'Lê Thị Mai', NULL, TRUE, now() - interval '80 days')
@@ -31,7 +31,9 @@ ON CONFLICT (id) DO UPDATE SET
     password = EXCLUDED.password,
     display_name = EXCLUDED.display_name,
     platform_role = EXCLUDED.platform_role,
-    enabled = EXCLUDED.enabled;
+    enabled = EXCLUDED.enabled,
+    token_version = users.token_version + CASE WHEN users.enabled AND NOT EXCLUDED.enabled THEN 1 ELSE 0 END,
+    authentication_generation = users.authentication_generation + CASE WHEN users.enabled AND NOT EXCLUDED.enabled THEN 1 ELSE 0 END;
 
 INSERT INTO farms (id, name, address, status, created_at)
 VALUES ('20000000-0000-0000-0000-000000000001', 'Trang trại Đồng Xanh', 'Xã Tân Lập, huyện Đơn Dương, tỉnh Lâm Đồng', 'ACTIVE', now() - interval '240 days')

@@ -4,6 +4,13 @@ This guide documents the one-time setup for SmartCattle production CD (`.github/
 
 ---
 
+### One-time release gate: Core V264 (application sessions)
+
+- Before staging or promotion, provision a private random `JWT_SECRET` per environment (at least 32 bytes). The production profile refuses blank, short and sample keys. Never print keys in CI or paste them into logs. If a sample key was ever used, replace it and review the affected environment's access logs.
+- Rehearse with an isolated restore first. Drain **all** old Core instances before migration. Do not mix old and new writers. V264 retires existing application refresh tokens and the new Core rejects pre-cutover access tokens. Plan for web and mobile users to sign in again. Owners must issue fresh worker reset codes. Email reset and OAuth/MCP credentials are separate.
+- Verify new login, refresh, per-device logout and rejection of old sessions. Public passkey login uses discoverable credentials only. Users with older non-discoverable credentials should sign in with their password and enroll a discoverable passkey.
+- After V264, use only a digest-compatible binary for recovery. Keep `x-smartcattle-session-format: digest-v1` in the production Compose manifest. The deployment script blocks downgrades and deliberately leaves `.release-pending` on a failed first switch to this format. Check the migration state and follow incident recovery with a compatible release. Never restore usable refresh tokens from an old backup.
+
 ## 1. Branch & GitHub Rules (`main`)
 
 1. Enable **`Backend required gate`** in **GitHub → Settings → Rules → Rulesets → `main-rules` → Require status checks to pass before merging**.
@@ -121,11 +128,14 @@ Record SHA/run ID, connector, non-sensitive test labels and pass/fail/not-run on
    - In **Cloudflare → SSL/TLS → Overview**, set encryption mode to **Full (strict)** and enable **Always Use HTTPS** (optionally enable **Authenticated Origin Pulls**).
    - In **Cloudflare → SSL/TLS → Origin Server → Create Certificate**, generate an Origin CA certificate covering `smartcattle.id.vn` and `*.smartcattle.id.vn` (15-year validity, RSA 2048 or ECDSA), and save it on the VPS:
      ```bash
-     sudo install -d -m 755 /etc/smartcattle/certs
+     # After verifying the exclusive gateway IDs; see the migration note below.
+     sudo install -d -o root -g 10081 -m 710 /etc/smartcattle/certs
      # Paste Cloudflare Origin Certificate PEM into fullchain.pem and Private Key PEM into privkey.pem:
      sudo chmod 644 /etc/smartcattle/certs/fullchain.pem
      sudo chmod 600 /etc/smartcattle/certs/privkey.pem
+     sudo chown 10081:10081 /etc/smartcattle/certs/privkey.pem
      ```
+   - Before first deployment, migration or renewal, follow [non-root TLS access](production-transport-readiness.md#operator-setup--not-executed-automatically). These IDs assume no user namespace remapping. For production MCP, keep `upstream-ca.pem` deploy-owned and readable by the dedicated gateway group (`0640`), and ensure its mounted public NGINX configuration is readable by the gateway. Do not grant the gateway access to Core's operator files or signing keys.
    - Keep `GATEWAY_TRUST_CLOUDFLARE_REALIP=true` in `/opt/smartcattle/.env.prod` so NGINX restores real client IPs from `CF-Connecting-IP` (only from trusted Cloudflare edge CIDRs) before applying `limit_req` and forwarding `X-Real-IP` to Core.
    > *(Note: If you later disable Cloudflare Proxy and expose the VPS directly, switch `GATEWAY_TRUST_CLOUDFLARE_REALIP=false` and provision Let's Encrypt certs with Certbot using `--pre-hook "docker stop smartcattle-gateway || true"` / `--post-hook "docker start smartcattle-gateway || true"`.)*
 6. **Create `/opt/smartcattle/.env.prod`** from `infrastructure/docker/.env.prod.example` (`chmod 600`), filling in all `:?`-required passwords, `JWT_SECRET`, `AI_SERVICE_TOKEN`, `EMAIL_OUTBOX_ENCRYPTION_KEY`, `R2_*`, `MAIL_*`, and domain values.
@@ -139,7 +149,7 @@ The gateway renders a host-to-role map at start (`14-render-gateway-roles.sh`): 
 
 ## 3c. First Super Admin (one time, per database)
 
-Flyway never creates a platform administrator and the application has no public way to become one, so a new production database has nobody who can sign in to `admin.<domain>`. `demo.admin` exists only in `seed-dev.sql` with a public password: never run that seed in production.
+Flyway never creates a platform administrator and the application has no public way to become one, so a new production database has nobody who can sign in to `admin.<domain>`. Never run local demo seeds in production. The development seed now keeps `demo.admin` disabled for historical references only. For older installations, disable any public demo logins and revoke their sessions before enabling network access. Use the bootstrap procedure below for a separate administrator.
 
 The release bundle does not ship `tools/`, so first copy the script from your checkout to the VPS (`scp tools/operations/bootstrap-super-admin.sh deploy@<vps>:/opt/smartcattle/`).
 Run it on the VPS by someone who already has shell access (the script reads the password without echo, hashes it in a throwaway `httpd:2.4-alpine` container and sends only the bcrypt hash to PostgreSQL; nothing secret is stored in Git, logs or shell history):
@@ -152,7 +162,7 @@ sudo -u deploy bash /opt/smartcattle/bootstrap-super-admin.sh --apply  # creates
 It refuses to run when a Super Admin already exists, never adds a second one, rejects placeholder emails and `demo.*`/`admin`/`root` usernames, and appends a line (time, operator, username, id) to `/opt/smartcattle/bootstrap-admin.log`.
 After creating it: sign in at the admin site, register a Passkey, and keep the credentials in a password manager.
 
-**Recovery** (lost password, locked-out admin; requires VPS shell access, which is the trust boundary): run the same script with `--apply --reset-password`. It only works when a Super Admin exists, replaces the password and bumps `token_version`/`authentication_generation` so existing sessions and refresh tokens stop working. Passkeys stay valid; remove them from the admin console if they are compromised.
+**Recovery** (lost password, locked-out admin; requires VPS shell access, which is the trust boundary): run the same script with `--apply --reset-password`. Use the existing Super Admin's exact username; the reserved-name restriction only applies to creation. Recovery replaces the password and increments `token_version` and `authentication_generation`. Passkeys stay valid; remove them from the admin console if they are compromised.
 
 ## 4. Changing Domains Later Without Rebuilding Images
 
