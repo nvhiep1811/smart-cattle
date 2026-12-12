@@ -78,14 +78,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Claims claims = jwtService.getClaimsFromToken(jwt);
                 String userIdStr = claims.getSubject();
                 UUID userId = UUID.fromString(userIdStr);
-                User user = userRepository.findById(userId).orElse(null);
-
                 Number version = claims.get("ver", Number.class);
                 Object generationClaim = claims.get("auth_origin_generation");
-                Long generation = generationClaim == null ? 0L : generationClaim instanceof Integer value ? value.longValue()
-                        : generationClaim instanceof Long value ? value : null;
-                if (user != null && user.isEnabled() && version != null && version.longValue() == user.getTokenVersion()
-                        && generation != null && generation >= 0) {
+                long generation = switch (generationClaim) {
+                    case Integer value -> value.longValue();
+                    case Long value -> value;
+                    case null, default -> -1L;
+                };
+                // Pre-cutover tokens cannot establish a current application session, even with a valid signature.
+                User user = Integer.valueOf(2).equals(claims.get("app_session")) && generation >= 0
+                        ? userRepository.findForAccessToken(userId, generation).orElse(null) : null;
+                if (user != null && user.isEnabled() && version != null && version.longValue() == user.getTokenVersion()) {
                     List<SimpleGrantedAuthority> authorities = user.getPlatformRole() == null ? List.of()
                             : List.of(new SimpleGrantedAuthority("ROLE_" + user.getPlatformRole().name()));
 
@@ -101,7 +104,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             } catch (JwtException | IllegalArgumentException invalidToken) {
                 // Treat invalid credentials as unauthenticated, without logging their contents.
             } catch (Exception e) {
-                log.error("Failed to set user authentication from JWT token", e);
+                log.error("JWT session lookup failed; refusing authentication ({})", e.getClass().getSimpleName());
             }
         }
 

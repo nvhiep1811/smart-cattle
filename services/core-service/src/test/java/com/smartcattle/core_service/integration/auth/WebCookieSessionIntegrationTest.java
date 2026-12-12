@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -36,11 +37,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
+        "app.activity.enabled=false",
         "app.account-onboarding.enabled=true",
         "app.cors.allowed-origins=https://smartcattle.id.vn,https://app.smartcattle.id.vn,https://admin.smartcattle.id.vn",
         "app.email.public-web-origin=https://app.smartcattle.id.vn"
 })
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class WebCookieSessionIntegrationTest {
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
@@ -256,7 +258,7 @@ class WebCookieSessionIntegrationTest {
                         .content(loginJson(userB.getUsername(), "WrongPass!999")))
                 .andExpect(status().isUnauthorized());
         assertThat(jdbc.queryForObject("SELECT revoked FROM refresh_tokens WHERE token=?",
-                Boolean.class, cookiesA.get("sc_rt"))).isFalse();
+                Boolean.class, StoredRefresh.digest(cookiesA.get("sc_rt")))).isFalse();
 
         // Successful login for B carrying A's sc_rt revokes A's family and issues B's cookies
         MvcResult switchToB = mvc.perform(post("/auth/login")
@@ -270,10 +272,10 @@ class WebCookieSessionIntegrationTest {
                 .andExpect(jsonPath("$.data.user.id").value(userB.getId().toString()))
                 .andReturn();
         assertThat(jdbc.queryForObject("SELECT revoked FROM refresh_tokens WHERE token=?",
-                Boolean.class, cookiesA.get("sc_rt"))).isTrue();
+                Boolean.class, StoredRefresh.digest(cookiesA.get("sc_rt")))).isTrue();
         String rtB = extractCookieValue(findSetCookie(switchToB.getResponse().getHeaders(HttpHeaders.SET_COOKIE), "sc_rt"));
         assertThat(jdbc.queryForObject("SELECT revoked FROM refresh_tokens WHERE token=?",
-                Boolean.class, rtB)).isFalse();
+                Boolean.class, StoredRefresh.digest(rtB))).isFalse();
 
         // Email verification confirm carrying B's sc_rt switches atomically to newly verified C
         String nameC = "cookie_c_" + UUID.randomUUID().toString().substring(0, 8);
@@ -299,7 +301,7 @@ class WebCookieSessionIntegrationTest {
                 .andExpect(jsonPath("$.data.user.username").value(nameC))
                 .andReturn();
         assertThat(jdbc.queryForObject("SELECT revoked FROM refresh_tokens WHERE token=?",
-                Boolean.class, rtB)).isTrue();
+                Boolean.class, StoredRefresh.digest(rtB))).isTrue();
         String atC = extractCookieValue(findSetCookie(switchToC.getResponse().getHeaders(HttpHeaders.SET_COOKIE), "sc_at"));
         mvc.perform(get("/auth/me").with(appHost()).cookie(new Cookie("sc_at", atC)))
                 .andExpect(status().isOk())
@@ -319,11 +321,14 @@ class WebCookieSessionIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         assertThat(jdbc.queryForObject("SELECT revoked FROM refresh_tokens WHERE token=?",
-                Boolean.class, c1.get("sc_rt"))).isTrue();
+                Boolean.class, StoredRefresh.digest(c1.get("sc_rt")))).isTrue();
         assertThat(findSetCookie(logoutRes.getResponse().getHeaders(HttpHeaders.SET_COOKIE), "sc_at"))
                 .contains("Max-Age=0");
         assertThat(findSetCookie(logoutRes.getResponse().getHeaders(HttpHeaders.SET_COOKIE), "sc_rt"))
                 .contains("Max-Age=0");
+
+        mvc.perform(get("/auth/me").with(appHost()).cookie(new Cookie("sc_at", c1.get("sc_at"))))
+                .andExpect(status().isUnauthorized());
 
         // 2. /auth/change-password with cookie increments ver and clears cookies
         User u2 = createVerifiedUser("StrongPass!123");

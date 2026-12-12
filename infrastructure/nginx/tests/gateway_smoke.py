@@ -4,6 +4,8 @@ No Compose startup, secrets, live Core/AI/providers or project container mutatio
 The lightweight Core HTTP fixture verifies proxy behavior, not Spring security.
 """
 
+from contextlib import ExitStack
+from http.client import HTTPSConnection, RemoteDisconnected
 import ipaddress
 import json
 from pathlib import Path
@@ -15,6 +17,7 @@ import tempfile
 import time
 import unittest
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 import uuid
 
@@ -90,16 +93,46 @@ def choose_isolated_subnet():
 
 
 def smoke_release_image(image='smartcattle-ci-gateway'):
-    """Validate built gateway nginx syntax with runtime TLS mounts and non-empty Web Admin assets."""
+    """Exercise the image user, entrypoint, runtime mounts, listeners and assets without a live Core."""
     if not image or image.startswith('-'):
         raise ValueError(f'Invalid gateway release image: {image!r}')
     tls_material, material, _ = create_ephemeral_tls_material()
     try:
+        # Only the generated one-day fixture: let the container traverse/read via
+        # the test runner's group on Linux. Windows bind mounts use Docker Desktop.
+        group = []
+        if sys.platform.startswith('linux'):
+            material.chmod(0o710)
+            (material / 'fullchain.pem').chmod(0o640)
+            (material / 'privkey.pem').chmod(0o640)
+            group = ['--group-add', str(material.stat().st_gid)]
+        template = ROOT / 'infrastructure/nginx/mcp-staging.conf.template'
         docker(
             "run", "--rm", "--network", "none",
             "--mount", f"type=bind,source={material},target=/run/gateway-certs,readonly",
+            "--mount", f"type=bind,source={template},target=/etc/nginx/templates/smartcattle-mcp-staging.conf.template,readonly",
+            "--mount", f"type=bind,source={material / 'fullchain.pem'},target=/run/mcp-staging/gateway-chain.pem,readonly",
+            "--mount", f"type=bind,source={material / 'privkey.pem'},target=/run/mcp-staging/gateway-key.pem,readonly",
+            "--mount", f"type=bind,source={material / 'fullchain.pem'},target=/run/mcp-staging/upstream-ca.pem,readonly",
+            "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+            "--sysctl", "net.ipv4.ip_unprivileged_port_start=80", *group,
+            "--env", "GATEWAY_APP_DOMAIN=app.example.test",
+            "--env", "GATEWAY_TRUST_CLOUDFLARE_REALIP=true",
+            "--env", "GATEWAY_AUTH_TRANSPORT=bearer",
+            "--env", "MCP_STAGING_HOST=mcp.example.test",
+            "--env", "NGINX_ENVSUBST_FILTER=^MCP_STAGING_HOST$",
             "--entrypoint", "sh", image, "-ec",
-            "nginx -t && test -s /usr/share/nginx/html/index.html && "
+            'test "$(id -u)" != 0 || { echo "Gateway runs as root" >&2; exit 1; }\n'
+            '/docker-entrypoint.sh nginx -t\n'
+            '/docker-entrypoint.sh nginx\n'
+            'grep -q "app.example.test portal;" /etc/nginx/gateway-roles.d/roles.conf\n'
+            'grep -q "server_name mcp.example.test;" /etc/nginx/conf.d/smartcattle-mcp-staging.conf\n'
+            'grep -q "authTransport: .bearer." /usr/share/nginx/html/runtime-config.js\n'
+            'grep -q "real_ip_header CF-Connecting-IP;" "$GATEWAY_NGINX_CONF"\n'
+            'grep -q "server_name app.example.test;" "$GATEWAY_NGINX_CONF"\n'
+            'wget -qO- -T 4 http://127.0.0.1/health | grep -q UP\n'
+            'wget -S -O- -T 5 http://127.0.0.1/ready 2>&1 | grep -Eq "HTTP/1.[01] 50[24]"\n'
+            "test -s /usr/share/nginx/html/index.html && "
             "test -n \"$(find /usr/share/nginx/html/assets -type f -name '*.js' -size +0c -print -quit)\" && "
             "test -n \"$(find /usr/share/nginx/html/assets -type f -name '*.css' -size +0c -print -quit)\"",
         )
@@ -416,6 +449,74 @@ class ProductionGatewayHostRoles(ProductionGateway):
     def status(self, host, path, method="GET", data=None):
         return self.request(path, method=method, data=data, Host=host)[0]
 
+    def test_portal_frame_policy(self):
+        for host in ("app.example.test", "admin.example.test", "staging.example.test"):
+            for path in ("/", "/index.html", "/login", "/app/approvals"):
+                with self.subTest(host=host, path=path):
+                    status, headers, _ = self.request(path, Host=host)
+                    self.assertEqual(status, 200)
+                    self.assertEqual(headers.get("Content-Security-Policy"), "frame-ancestors 'none'")
+                    self.assertEqual(headers.get("X-Frame-Options"), "DENY")
+                    self.assertEqual(headers.get_all("Strict-Transport-Security"), ["max-age=31536000"])
+
+    def test_shared_upload_budget(self):
+        # Eight devices behind one NAT. Expect/Continue confirms admission without
+        # timing races or sending large bodies. Only use this fixture's loopback TLS port.
+        port = urlsplit(self.base).port
+        path = "/api/v1/diagnoses/preview"
+        with ExitStack() as stack:
+            for _ in range(8):
+                client = HTTPSConnection("127.0.0.1", port, timeout=5, context=self.tls_context)
+                stack.callback(client.close)
+                client.putrequest("POST", path, skip_host=True)
+                client.putheader("Host", "api.example.test")
+                client.putheader("Content-Length", "2")
+                client.putheader("Expect", "100-continue")
+                client.endheaders()
+                with client.sock.makefile("rb") as response:
+                    self.assertIn(b" 100 ", response.readline())
+                    self.assertEqual(response.readline(), b"\r\n")
+            for route in (path, "/api/v1/ai/diagnose", "/api/v1/attachments/id/content",
+                          "/api/v1/admin/attachments/id/content",
+                          "/api/v1/work-tasks/readings/side-photos",
+                          "/api/v1/work-tasks/id/intake/lines/1/photos",
+                          "/api/v1/work-tasks/id/intake/lines/1/scans"):
+                with self.subTest(route=route):
+                    status, _, _ = self.request(route, "POST", data=b"{}", Host="app.example.test",
+                                                **{"CF-Connecting-IP": "192.0.2.47",
+                                                   "X-Forwarded-For": "192.0.2.47"})
+                    self.assertEqual(status, 429)
+            # A streaming iterable uses chunked transfer instead of Content-Length.
+            self.assertEqual(self.request(path, "POST", data=iter([b"{}"]))[0], 429)
+            self.assertEqual(self.request("/api/v1/attachments/id/content")[0], 200)
+            self.assertEqual(self.request("/health")[0], 200)
+            self.assertEqual(self.request("/api/v1/cattle")[0], 200)
+            self.assertEqual(self.request("/api/v1/auth/login", "POST", data=b"{}")[0], 200)
+            client.send(b"{}")
+            self.assertEqual(client.getresponse().status, 200)
+        self.assertEqual(self.request(path, "POST", data=b"{}")[0], 200)
+
+    def test_upload_body_timeout(self):
+        # One stalled request and one progressing upload, both on disposable loopback TLS.
+        port = urlsplit(self.base).port
+        with ExitStack() as stack:
+            stalled, mobile = (HTTPSConnection("127.0.0.1", port, timeout=26, context=self.tls_context)
+                               for _ in range(2))
+            for client in (stalled, mobile):
+                stack.callback(client.close)
+                client.request("POST", "/api/v1/diagnoses/preview", body=b"a", headers={"Content-Length": "4"})
+            for _ in range(3):
+                time.sleep(7)
+                mobile.send(b"b")
+            self.assertEqual(mobile.getresponse().status, 200)
+            stalled.sock.settimeout(5)
+            try:
+                self.assertEqual(stalled.getresponse().status, 408)
+            except RemoteDisconnected:
+                pass  # NGINX may close an idle body without sending a final response.
+            except TimeoutError:
+                self.fail("Idle upload still connected after 26 seconds")
+
     def test_api_host_serves_only_the_api_and_liveness(self):
         for path in ("/api/v1/cattle", "/api/v1/service-plans", "/health"):
             with self.subTest(path=path):
@@ -510,7 +611,7 @@ if __name__ == "__main__":
         index = sys.argv.index("--release-image")
         image = sys.argv[index + 1] if index + 1 < len(sys.argv) else "smartcattle-ci-gateway"
         smoke_release_image(image)
-        print(f"Verified release gateway image nginx syntax and assets: {image}", flush=True)
+        print(f"Verified non-root gateway startup, rendering, readiness without Core and assets: {image}", flush=True)
         sys.exit(0)
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(cls)
                                for cls in (DevelopmentGateway, ProductionGateway, ProductionGatewayHostRoles))

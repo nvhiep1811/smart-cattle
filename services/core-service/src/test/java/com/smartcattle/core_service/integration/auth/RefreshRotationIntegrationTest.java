@@ -17,6 +17,9 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -32,12 +35,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 @SpringBootTest(properties = {
+        "app.activity.enabled=false",
         "app.email.public-web-origin=https://smartcattle.test",
         "app.email.outbox.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 class RefreshRotationIntegrationTest {
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
 
@@ -51,6 +57,7 @@ class RefreshRotationIntegrationTest {
     @Autowired FarmEmailVerificationService verification;
     @Autowired EmailOutboxPayloadCipher cipher;
     @Autowired AuthService auth;
+    @Autowired MockMvc mvc;
     @Autowired UserRepository users;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
@@ -79,7 +86,42 @@ class RefreshRotationIntegrationTest {
         }
     }
 
-    @Test void replayRevokesOnlyTheRotatedRefreshFamily() {
+    @Test void storedRefreshValuesAreNotBearerCredentials() {
+        String name = "digest_" + UUID.randomUUID().toString().replace("-", "");
+        var first = registerVerified(new OnboardingRequest(name, name + "@example.test",
+                "StrongPass!123", name, "Digest farm", null));
+        UUID userId = first.getUser().getId();
+        try {
+            String stored = jdbc.queryForObject("select token from refresh_tokens where user_id=?", String.class, userId);
+            assertThat(stored.equals(first.getRefreshToken())).isFalse();
+            assertThatThrownBy(() -> auth.refreshSession(stored)).isInstanceOfSatisfying(AppException.class,
+                    error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_INVALID));
+            var rotated = auth.refreshSession(first.getRefreshToken());
+            assertThat(rotated.response().getRefreshToken().equals(first.getRefreshToken())).isFalse();
+            assertThat(jdbc.queryForObject("select count(*) from refresh_tokens where user_id=? and token !~ '^[0-9a-f]{64}$'",
+                    Integer.class, userId)).isZero();
+        } finally {
+            clearSessionSideEffects(userId, name);
+        }
+    }
+
+    @Test void expiredRefreshCannotIssueAnotherToken() {
+        String name = "expired_" + UUID.randomUUID().toString().replace("-", "");
+        var session = registerVerified(new OnboardingRequest(name, name + "@example.test",
+                "StrongPass!123", name, "Expired farm", null));
+        UUID userId = session.getUser().getId();
+        try {
+            jdbc.update("update refresh_tokens set expiry_date=current_timestamp where user_id=?", userId);
+            assertThatThrownBy(() -> auth.refreshSession(session.getRefreshToken())).isInstanceOfSatisfying(
+                    AppException.class, error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_EXPIRED));
+            assertThat(jdbc.queryForObject("select count(*) from refresh_tokens where user_id=?", Integer.class, userId))
+                    .isZero();
+        } finally {
+            clearSessionSideEffects(userId, name);
+        }
+    }
+
+    @Test void replayRevokesOnlyTheRotatedRefreshFamily() throws Exception {
         String name = "replay_" + UUID.randomUUID().toString().replace("-", "");
         var firstSession = registerVerified(new OnboardingRequest(name, name + "@example.test",
                 "StrongPass!123", name, "Replay farm", null));
@@ -91,10 +133,11 @@ class RefreshRotationIntegrationTest {
             var rotatedSession = auth.refreshToken(firstRotation);
 
             UUID firstFamily = jdbc.queryForObject(
-                    "select family_id from refresh_tokens where token=?", UUID.class, firstSession.getRefreshToken());
+                    "select family_id from refresh_tokens where token=?", UUID.class, StoredRefresh.digest(firstSession.getRefreshToken()));
             UUID successorFamily = jdbc.queryForObject(
-                    "select family_id from refresh_tokens where token=?", UUID.class, rotatedSession.getRefreshToken());
+                    "select family_id from refresh_tokens where token=?", UUID.class, StoredRefresh.digest(rotatedSession.getRefreshToken()));
             assertThat(successorFamily).isEqualTo(firstFamily);
+            assertAccess(rotatedSession, 200);
 
             auth.purgeExpiredRefreshTokens();
 
@@ -103,6 +146,9 @@ class RefreshRotationIntegrationTest {
                             assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_INVALID));
 
             var replayedSuccessor = new RefreshTokenRequest();
+            assertAccess(firstSession, 401);
+            assertAccess(rotatedSession, 401);
+            assertAccess(secondSession, 200);
             replayedSuccessor.setRefreshToken(rotatedSession.getRefreshToken());
             assertThatThrownBy(() -> auth.refreshToken(replayedSuccessor))
                     .isInstanceOfSatisfying(AppException.class, exception ->
@@ -112,7 +158,7 @@ class RefreshRotationIntegrationTest {
             independentFamily.setRefreshToken(secondSession.getRefreshToken());
             assertThat(auth.refreshToken(independentFamily).getRefreshToken()).isNotBlank();
             UUID secondFamily = jdbc.queryForObject(
-                    "select family_id from refresh_tokens where token=?", UUID.class, secondSession.getRefreshToken());
+                    "select family_id from refresh_tokens where token=?", UUID.class, StoredRefresh.digest(secondSession.getRefreshToken()));
             assertThat(secondFamily).isNotEqualTo(firstFamily);
         } finally {
             clearSessionSideEffects(userId, name);
@@ -148,6 +194,7 @@ class RefreshRotationIntegrationTest {
             allowRefreshToCommit.countDown();
             var rotated = refresh.get(10, TimeUnit.SECONDS);
             logoutAll.get(10, TimeUnit.SECONDS);
+            assertAccess(rotated, 401);
 
             var rotatedRequest = new RefreshTokenRequest();
             rotatedRequest.setRefreshToken(rotated.getRefreshToken());
@@ -195,6 +242,9 @@ class RefreshRotationIntegrationTest {
             allowRefreshToCommit.countDown();
             var rotated = refresh.get(10, TimeUnit.SECONDS);
             logout.get(10, TimeUnit.SECONDS);
+            assertAccess(session, 401);
+            assertAccess(rotated, 401);
+            assertAccess(independentSession, 200);
 
             var rotatedRequest = new RefreshTokenRequest();
             rotatedRequest.setRefreshToken(rotated.getRefreshToken());
@@ -223,17 +273,23 @@ class RefreshRotationIntegrationTest {
         try {
             var sessionOnly = auth.createAuthResponse(users.findById(userId).orElseThrow(), false);
             Boolean storedBefore = jdbc.queryForObject(
-                    "select persistent from refresh_tokens where token=?", Boolean.class, sessionOnly.getRefreshToken());
+                    "select persistent from refresh_tokens where token=?", Boolean.class, StoredRefresh.digest(sessionOnly.getRefreshToken()));
             assertThat(storedBefore).isFalse();
 
             var rotated = auth.refreshSession(sessionOnly.getRefreshToken());
             assertThat(rotated.persistent()).isFalse();
             Boolean storedAfter = jdbc.queryForObject(
-                    "select persistent from refresh_tokens where token=?", Boolean.class, rotated.response().getRefreshToken());
+                    "select persistent from refresh_tokens where token=?", Boolean.class, StoredRefresh.digest(rotated.response().getRefreshToken()));
             assertThat(storedAfter).isFalse();
         } finally {
             clearSessionSideEffects(userId, name);
         }
+    }
+
+    private void assertAccess(AuthResponse session, int expected) throws Exception {
+        int status = mvc.perform(get("/auth/me").header("Authorization", "Bearer " + session.getToken()))
+                .andReturn().getResponse().getStatus();
+        assertThat(status).isEqualTo(expected);
     }
 
     private void clearSessionSideEffects(UUID user, String name) {

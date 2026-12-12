@@ -53,12 +53,23 @@ CMD ["nginx", "-g", "daemon off;"]
 # No startup copy into a shared volume, so rollback also restores matching assets.
 # ==================================================
 FROM runner AS gateway
-COPY infrastructure/nginx/nginx.prod.conf /etc/nginx/nginx.conf
+ENV GATEWAY_NGINX_CONF=/run/sc-gateway/nginx.conf \
+    GATEWAY_NGINX_CONF_TEMPLATE=/etc/nginx/nginx.prod.conf \
+    GATEWAY_WEB_ROOT=/run/sc-gateway/web
+COPY infrastructure/nginx/nginx.prod.conf /etc/nginx/nginx.prod.conf
 COPY infrastructure/nginx/docker-entrypoint.d/14-render-gateway-roles.sh /docker-entrypoint.d/14-render-gateway-roles.sh
 COPY infrastructure/nginx/docker-entrypoint.d/15-render-gateway-domains.sh /docker-entrypoint.d/15-render-gateway-domains.sh
 COPY infrastructure/nginx/docker-entrypoint.d/16-cloudflare-realip.sh /docker-entrypoint.d/16-cloudflare-realip.sh
 COPY infrastructure/nginx/docker-entrypoint.d/17-render-runtime-config.sh /docker-entrypoint.d/17-render-runtime-config.sh
 RUN sed -i 's/\r$//' /docker-entrypoint.d/14-render-gateway-roles.sh /docker-entrypoint.d/15-render-gateway-domains.sh /docker-entrypoint.d/16-cloudflare-realip.sh /docker-entrypoint.d/17-render-runtime-config.sh \
     && chmod +x /docker-entrypoint.d/14-render-gateway-roles.sh /docker-entrypoint.d/15-render-gateway-domains.sh /docker-entrypoint.d/16-cloudflare-realip.sh /docker-entrypoint.d/17-render-runtime-config.sh \
-    && mkdir -p /etc/nginx/gateway-roles.d
+    && mkdir -p /etc/nginx/gateway-roles.d /run/sc-gateway/web \
+    && printf 'pid /run/sc-gateway/nginx.pid;\ninclude /run/sc-gateway/nginx.conf;\n' > /etc/nginx/nginx.conf \
+    && cp /etc/nginx/nginx.prod.conf /run/sc-gateway/nginx.conf \
+    && mv /usr/share/nginx/html/runtime-config.js /run/sc-gateway/web/ \
+    && ln -s /run/sc-gateway/web/runtime-config.js /usr/share/nginx/html/runtime-config.js \
+    && chown 10081:10081 /run/sc-gateway /run/sc-gateway/web /run/sc-gateway/web/runtime-config.js \
+        /etc/nginx/gateway-roles.d /etc/nginx/conf.d /var/cache/nginx
+# Keep the pristine template, entrypoint scripts and bundled frontend root-owned.
+USER 10081:10081
 EXPOSE 443

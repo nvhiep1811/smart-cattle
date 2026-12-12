@@ -1,3 +1,6 @@
+# Used by deploy_vps.sh to prevent recovery to a pre-V264 token writer.
+x-smartcattle-session-format: digest-v1
+
 services:
   postgres:
     image: postgres:16.16-alpine3.24
@@ -385,6 +388,11 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop: [ALL]
+    # Keep the health probe and both MCP overlays on their existing listeners.
+    # This setting is scoped to the gateway's private network namespace.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "80"
     environment:
       GATEWAY_API_DOMAIN: ${GATEWAY_API_DOMAIN:-}
       GATEWAY_ADMIN_DOMAIN: ${GATEWAY_ADMIN_DOMAIN:-}

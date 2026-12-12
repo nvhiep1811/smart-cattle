@@ -268,7 +268,8 @@ paths:
       summary: A photo of one side of a cow, sent before its readings (they carry its id)
       description: >-
         Kept for a day for the readings that carry it, else let go with its file. Only its taker sees it until sent.
-        The same Idempotency-Key gives back the photo a retried request kept.
+        The same Idempotency-Key for this farm and user gives back the stored photo for the same cow, side and image.
+        Pending uploads count towards both worker and farm limits. Retry an interrupted upload with the original key.
       parameters:
         - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
       requestBody:
@@ -279,7 +280,7 @@ paths:
               type: object
               required: [image, cattleId, angle]
               properties:
-                image: {type: string, format: binary, description: PNG or JPEG up to 5 MB}
+                image: {type: string, format: binary, description: PNG or JPEG up to 5 MiB and 20 megapixels with neither side above 8192 pixels}
                 cattleId: {type: string, format: uuid}
                 angle: {type: string, enum: [LEFT, FRONT, RIGHT, REAR]}
       responses:
@@ -294,7 +295,9 @@ paths:
                     properties: {data: {$ref: '#/components/schemas/SidePhoto'}}
         '400': {description: Not a PNG or JPEG, too large, or not a side}
         '404': {description: No such active cow in the farm}
-        '503': {description: Image storage is unavailable}
+        '409': {description: Idempotency key already used for a different request}
+        '429': {description: Too many pending photos or bytes}
+        '503': {description: Storage unavailable or identical upload still in progress}
   /work-tasks/readings/side-photos/{id}:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'

@@ -169,7 +169,9 @@ class LotDocumentIntegrationTest {
     }
 
     void skin(Actor who, String path, String angle) throws Exception {
-        var image = new MockMultipartFile("image", "skin.png", "image/png", new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 3});
+        var bytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(3, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
+        var image = new MockMultipartFile("image", "skin.png", "image/png", bytes.toByteArray());
         var r = multipart(path).file(image);
         if (angle != null) r.param("angle", angle);
         r.header("Authorization", "Bearer " + who.token()).header("X-Farm-Id", who.farm()).header("Idempotency-Key", UUID.randomUUID());

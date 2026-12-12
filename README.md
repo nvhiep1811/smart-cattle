@@ -51,6 +51,8 @@ Tạo `apps/mobile-field/.env.local` từ [`apps/mobile-field/.env.example`](app
 | iOS Simulator trên Mac chạy Docker | `http://localhost:8080/api/v1` |
 | Điện thoại thật cùng mạng với máy chạy Docker | `http://<IP-LAN-của-máy>:8080/api/v1` |
 
+Mặc định Docker chỉ mở các cổng dev trên máy cục bộ. Khi thử điện thoại thật trên mạng riêng tin cậy, đặt `DEV_CORE_BIND_IP` trong tệp env của Compose thành IP LAN cụ thể của máy, rồi tạo lại container `core-service`. Khi thử xong, bỏ biến này và tạo lại container để trở về localhost. Không mở cổng ra Internet hoặc dùng dữ liệu mẫu trên mạng dùng chung.
+
 ```powershell
 pnpm dev:mobile
 ```

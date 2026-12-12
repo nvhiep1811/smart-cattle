@@ -42,7 +42,6 @@ export function usePushNotifications() {
   const granted = permission?.granted === true;
   const opened = useRef<string | null>(null);
   const trackerRef = useRef<PushTokenTracker | null>(null);
-  const expoTokenRef = useRef<{ projectId: string; expoToken: string } | null>(null);
 
   useEffect(() => {
     if (!supported) return;
@@ -66,27 +65,33 @@ export function usePushNotifications() {
           pushToken,
         },
         userId,
-      ).catch(() => undefined);
+      );
     let live = true;
-    const renewed = Notifications.addPushTokenListener((devicePushToken) => {
-      if (!live || !tracker.shouldHandleListenerToken(devicePushToken)) return;
+    const refresh = async (devicePushToken: Notifications.DevicePushToken) => {
       // Pass devicePushToken explicitly so getExpoPushTokenAsync does not call getDevicePushTokenAsync()
       // again and emit another onDevicePushToken event (which otherwise loops indefinitely).
-      void Notifications.getExpoPushTokenAsync({ projectId: project, devicePushToken })
-        .then((t) => {
-          if (!live) return;
-          expoTokenRef.current = { projectId: project, expoToken: t.data };
-          return register(t.data);
-        })
-        .catch(() => tracker.releaseListenerToken(devicePushToken));
+      try {
+        const token = await Notifications.getExpoPushTokenAsync({
+          projectId: project,
+          devicePushToken,
+        });
+        if (live && tracker.cacheExpoToken(devicePushToken, project, token.data)) {
+          await register(token.data);
+        }
+      } catch {
+        if (live) tracker.releaseListenerToken(devicePushToken);
+      }
+    };
+    const renewed = Notifications.addPushTokenListener((devicePushToken) => {
+      if (live && tracker.shouldHandleListenerToken(devicePushToken)) void refresh(devicePushToken);
     });
     void (async () => {
       await ensureDevicePushChannel().catch(() => undefined);
       if (!live) return;
 
-      const cached = expoTokenRef.current;
-      if (cached && cached.projectId === project) {
-        await register(cached.expoToken);
+      const cached = tracker.expoTokenFor(project);
+      if (cached) {
+        await register(cached);
         return;
       }
 
@@ -95,13 +100,7 @@ export function usePushNotifications() {
         const deviceToken = await Notifications.getDevicePushTokenAsync();
         if (!live) return;
         tracker.markInitialToken(deviceToken);
-        const token = await Notifications.getExpoPushTokenAsync({
-          projectId: project,
-          devicePushToken: deviceToken,
-        });
-        if (!live) return;
-        expoTokenRef.current = { projectId: project, expoToken: token.data };
-        await register(token.data);
+        await refresh(deviceToken);
       } finally {
         if (live) tracker.endInitialFetch();
       }

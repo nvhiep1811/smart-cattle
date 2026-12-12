@@ -99,7 +99,7 @@ public class VerifiedFarmTestFixtureController {
                 """, UUID.randomUUID(), farm.getId());
         // Tokens without the full profile read: an old schema lacks newer user columns such as locale (V150).
         AuthResponse session = AuthResponse.builder().token(jwt.generateToken(user))
-                .refreshToken(authService.createRefreshToken(user).getToken()).tokenType("Bearer").build();
+                .refreshToken(authService.createRefreshToken(user)).tokenType("Bearer").build();
         session.setUser(UserDto.builder().id(user.getId()).username(user.getUsername()).email(user.getEmail())
                 .displayName(user.getDisplayName())
                 .memberships(List.of(new AuthMembershipView(membership.getId(), farm.getId(), farm.getName(),

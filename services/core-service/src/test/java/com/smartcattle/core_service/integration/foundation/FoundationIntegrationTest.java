@@ -94,11 +94,23 @@ class FoundationIntegrationTest {
         mvc.perform(get("/farms/" + farm).header("Authorization", bearer)).andExpect(status().isForbidden());
     }
 
-    @Test void refreshRotatesAndLogoutAllInvalidatesAccess() throws Exception {
+    @Test void replayingRotatedRefreshRevokesAccess() throws Exception {
         JsonNode auth = onboard();
         String body = json.writeValueAsString(Map.of("refreshToken", auth.path("refreshToken").asText()));
-        mvc.perform(post("/auth/refresh").contentType("application/json").content(body)).andExpect(status().isOk());
+        String result = mvc.perform(post("/auth/refresh").contentType("application/json").content(body))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode rotated = json.readTree(result).path("data");
+        assertThat(rotated.path("refreshToken").asText()).isNotBlank().isNotEqualTo(auth.path("refreshToken").asText());
+        String bearer = "Bearer " + rotated.path("token").asText();
+        mvc.perform(get("/auth/me").header("Authorization", bearer)).andExpect(status().isOk());
         mvc.perform(post("/auth/refresh").contentType("application/json").content(body)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/auth/me").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/auth/logout-all").header("Authorization", "Bearer " + auth.path("token").asText()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test void logoutAllInvalidatesActiveAccess() throws Exception {
+        JsonNode auth = onboard();
         String bearer = "Bearer " + auth.path("token").asText();
         mvc.perform(post("/auth/logout-all").header("Authorization", bearer)).andExpect(status().isOk());
         entityManager.flush(); entityManager.clear();

@@ -12,6 +12,17 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
+    /** Account state and family revocation must come from the same database snapshot. */
+    @Query(value = """
+            SELECT u.* FROM users u
+            WHERE u.id=:userId AND u.authentication_generation>=:generation
+              AND NOT EXISTS (
+                  SELECT 1 FROM revoked_authentication_origins r
+                  WHERE r.user_id=u.id AND r.token_version=u.token_version
+                    AND r.authentication_generation=:generation)
+            """, nativeQuery = true)
+    Optional<User> findForAccessToken(@Param("userId") UUID userId, @Param("generation") long generation);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :userId")
     Optional<User> findByIdForUpdate(@Param("userId") UUID userId);

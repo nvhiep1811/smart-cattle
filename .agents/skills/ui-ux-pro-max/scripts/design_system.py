@@ -19,6 +19,7 @@ import csv
 import json
 import os
 import re
+import stat
 import sys
 import io
 import tempfile
@@ -969,8 +970,31 @@ def safe_slug(name, fallback: str = "default") -> str:
     return slug or fallback
 
 
-def _write_persisted_file(path: Path, content: str, force: bool) -> None:
+def _check_output_path(root: Path, path: Path, *, create_dirs=False) -> None:
+    """Reject redirected components before descending, including Windows junctions."""
+    current = root
+    for name in path.relative_to(root).parts:
+        current /= name
+        if create_dirs:
+            try:
+                current.mkdir()
+            except FileExistsError:
+                pass
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            if not create_dirs and current == path:
+                return
+            raise
+        if (stat.S_ISLNK(info.st_mode)
+                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                or not current.resolve(strict=True).is_relative_to(root)):
+            raise ValueError("Design output may not traverse a link or junction")
+
+
+def _write_persisted_file(path: Path, content: str, force: bool, *, root: Path) -> None:
     """Write fully to a temp file, then publish atomically."""
+    _check_output_path(root, path)
     temp_name = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -980,6 +1004,7 @@ def _write_persisted_file(path: Path, content: str, force: bool) -> None:
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())
+        _check_output_path(root, path)
         if force:
             os.replace(temp_name, path)
             temp_name = None
@@ -1011,6 +1036,8 @@ def persist_design_system(design_system: dict, page: str = None, output_dir: str
         MASTER.md already existed and force was not set.
     """
     base_dir = Path(output_dir) if output_dir else Path.cwd()
+    base_dir.mkdir(parents=True, exist_ok=True)
+    base_dir = base_dir.resolve(strict=True)
 
     # Use project name for project-specific folder. Coalesce falsy values
     # (missing key, explicit None, or "") so the .lower() below can't crash.
@@ -1024,15 +1051,13 @@ def persist_design_system(design_system: dict, page: str = None, output_dir: str
 
     created_files = []
 
-    # Create directories
-    design_system_dir.mkdir(parents=True, exist_ok=True)
-    pages_dir.mkdir(parents=True, exist_ok=True)
+    _check_output_path(base_dir, pages_dir, create_dirs=True)
 
     # Exclusive creation makes the default no-overwrite contract safe when
     # multiple agents persist the same project concurrently.
     master_content = format_master_md(design_system)
     try:
-        _write_persisted_file(master_file, master_content, force)
+        _write_persisted_file(master_file, master_content, force, root=base_dir)
         created_files.append(str(master_file))
     except FileExistsError:
         if not page:
@@ -1053,7 +1078,7 @@ def persist_design_system(design_system: dict, page: str = None, output_dir: str
         page_file = pages_dir / f"{safe_slug(page, 'page')}.md"
         page_content = format_page_override_md(design_system, page, page_query)
         try:
-            _write_persisted_file(page_file, page_content, force)
+            _write_persisted_file(page_file, page_content, force, root=base_dir)
             created_files.append(str(page_file))
         except FileExistsError:
             if not created_files:

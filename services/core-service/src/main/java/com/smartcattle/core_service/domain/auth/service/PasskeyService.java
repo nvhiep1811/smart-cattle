@@ -199,17 +199,16 @@ public class PasskeyService {
     public PasskeyLoginOptionsResponse createLoginOptions(PasskeyLoginOptionsRequest request, HttpServletRequest httpRequest) {
         RelyingParty relyingParty = extractRelyingParty(httpRequest);
 
-        StartAssertionOptions.StartAssertionOptionsBuilder builder = StartAssertionOptions.builder();
-
-        if (request != null && request.getUsernameOrEmail() != null && !request.getUsernameOrEmail().isBlank()) {
-            builder.username(request.getUsernameOrEmail().trim());
-        }
-
-        AssertionRequest assertionRequest = relyingParty.startAssertion(builder.build());
+        // Never enumerate credentials from an unauthenticated hint. Bind it only to the
+        // server-side challenge so finishAssertion still verifies the requested identity.
+        AssertionRequest assertionRequest = relyingParty.startAssertion(StartAssertionOptions.builder().build());
         String assertionId = UUID.randomUUID().toString();
 
         try {
             String clientOptionsJson = assertionRequest.toCredentialsGetJson();
+            if (request != null && request.getUsernameOrEmail() != null && !request.getUsernameOrEmail().isBlank()) {
+                assertionRequest = assertionRequest.toBuilder().username(request.getUsernameOrEmail().trim()).build();
+            }
             String serverAssertionJson = assertionRequest.toJson();
             RedisAssertionSessionData data = new RedisAssertionSessionData(serverAssertionJson, null, null);
             String jsonPayload = objectMapper.writeValueAsString(data);

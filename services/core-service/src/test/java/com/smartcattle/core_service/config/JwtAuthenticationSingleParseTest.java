@@ -37,7 +37,7 @@ class JwtAuthenticationSingleParseTest {
 
     @Test void verifiesSignatureAndExtractsClaimsExactlyOnce() throws Exception {
         User user = User.builder().id(UUID.randomUUID()).enabled(true).tokenVersion(7).build();
-        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+        when(users.findForAccessToken(user.getId(), 0L)).thenReturn(Optional.of(user));
         String token = signed(user.getId().toString(), 7L, SECRET, Instant.now().plusSeconds(60));
         request(token);
         assertThat(SecurityContextHolder.getContext().getAuthentication().getPrincipal()).isSameAs(user);
@@ -47,7 +47,7 @@ class JwtAuthenticationSingleParseTest {
 
     @Test void currentDatabaseRoleEnabledStateAndVersionAreRecheckedOnEachRequest() throws Exception {
         User user = User.builder().id(UUID.randomUUID()).enabled(true).tokenVersion(7).build();
-        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+        when(users.findForAccessToken(user.getId(), 0L)).thenReturn(Optional.of(user));
         String token = signed(user.getId().toString(), 7L, SECRET, Instant.now().plusSeconds(60));
         request(token);
         assertThat(SecurityContextHolder.getContext().getAuthentication().getAuthorities()).isEmpty();
@@ -64,7 +64,7 @@ class JwtAuthenticationSingleParseTest {
         user.setTokenVersion(8);
         request(token);
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
-        verify(users, times(4)).findById(user.getId());
+        verify(users, times(4)).findForAccessToken(user.getId(), 0L);
     }
 
     @Test void expiredMalformedAndWronglySignedTokensNeverReachTheDatabase() throws Exception {
@@ -80,13 +80,30 @@ class JwtAuthenticationSingleParseTest {
 
     @Test void missingVersionUnknownUserAndMalformedSubjectCannotAuthenticate() throws Exception {
         UUID id = UUID.randomUUID();
-        when(users.findById(id)).thenReturn(Optional.of(User.builder().id(id).tokenVersion(0).build()));
+        when(users.findForAccessToken(id, 0L)).thenReturn(Optional.of(User.builder().id(id).tokenVersion(0).build()));
         for (String token : List.of(signed(id.toString(), null, SECRET, Instant.now().plusSeconds(60)),
                 signed(UUID.randomUUID().toString(), 0L, SECRET, Instant.now().plusSeconds(60)),
                 signed("not-a-user-id", 0L, SECRET, Instant.now().plusSeconds(60)))) {
             request(token);
             assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         }
+    }
+
+    @Test void tokensFromBeforeTheSessionCutoverAreRejectedEvenWithTheRightSignature() throws Exception {
+        User user = User.builder().id(UUID.randomUUID()).enabled(true).tokenVersion(7).build();
+        when(users.findForAccessToken(user.getId(), 0L)).thenReturn(Optional.of(user));
+        String legacy = Jwts.builder().subject(user.getId().toString()).claim("ver", 7L)
+                .claim("auth_origin_generation", 0L).expiration(Date.from(Instant.now().plusSeconds(60)))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8))).compact();
+        request(legacy);
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    @Test void aSessionStoreOutageCannotAuthenticateASignedToken() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(users.findForAccessToken(id, 0L)).thenThrow(new IllegalStateException("lookup unavailable"));
+        request(signed(id.toString(), 7L, SECRET, Instant.now().plusSeconds(60)));
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 
     @Test void existingAuthenticationIsNotReparsedOrReplaced() throws Exception {
@@ -112,7 +129,8 @@ class JwtAuthenticationSingleParseTest {
     }
 
     private static String signed(String subject, Long version, String secret, Instant expiry) {
-        return Jwts.builder().subject(subject).claim("ver", version).expiration(Date.from(expiry))
+        return Jwts.builder().subject(subject).claim("ver", version)
+                .claim("app_session", 2).claim("auth_origin_generation", 0L).expiration(Date.from(expiry))
                 .signWith(Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8))).compact();
     }
 }

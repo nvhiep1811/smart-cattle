@@ -37,7 +37,7 @@ class AuthHardeningTest {
     @Test void resetRejectsOverlongUtf8PasswordBeforeConsumingTokenOrAccessingRepositories() {
         var realPasswords = new PasswordService();
         var resetService = new AuthService(users, credentials, refreshTokens, resetTokens,
-                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities, mailboxProofs);
+                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities, mailboxProofs, null);
         var request = new ResetPasswordRequest();
         request.setResetToken("reset-token");
         request.setNewPassword("ắ".repeat(30));
@@ -52,7 +52,7 @@ class AuthHardeningTest {
     @Test void resetAcceptsUtf8PasswordAtByteLimitAndRevokesExistingSessions() {
         var realPasswords = new PasswordService();
         var resetService = new AuthService(users, credentials, refreshTokens, resetTokens,
-                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities, mailboxProofs);
+                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities, mailboxProofs, null);
         var user = User.builder().id(UUID.randomUUID()).enabled(true)
                 .password("old-hash").tokenVersion(4).build();
         when(resetTokens.getUserIdByResetToken("reset-token")).thenReturn(Optional.of(user.getId()));
@@ -80,9 +80,9 @@ class AuthHardeningTest {
     @Test void disabledUserCannotRefresh() {
         var user = User.builder().id(UUID.randomUUID()).enabled(false).build();
         var token = RefreshToken.builder().user(user).token("refresh").expiryDate(Instant.now().plusSeconds(600)).build();
-        when(refreshTokens.findUserIdByToken("refresh")).thenReturn(Optional.of(user.getId()));
+        when(refreshTokens.findUserIdByToken(AccountVerificationTokens.hash("app-refresh", "refresh"))).thenReturn(Optional.of(user.getId()));
         when(users.findById(user.getId())).thenReturn(Optional.of(user));
-        when(refreshTokens.findByToken("refresh")).thenReturn(Optional.of(token));
+        when(refreshTokens.findByToken(AccountVerificationTokens.hash("app-refresh", "refresh"))).thenReturn(Optional.of(token));
         var request = new RefreshTokenRequest(); request.setRefreshToken("refresh");
         assertThatThrownBy(() -> service.refreshToken(request)).isInstanceOf(AppException.class);
         verifyNoInteractions(jwt);
@@ -92,9 +92,9 @@ class AuthHardeningTest {
         var user = User.builder().id(UUID.randomUUID()).enabled(true).tokenVersion(5).build();
         var token = RefreshToken.builder().user(user).token("refresh")
                 .tokenVersion(4).expiryDate(Instant.now().plusSeconds(600)).build();
-        when(refreshTokens.findUserIdByToken("refresh")).thenReturn(Optional.of(user.getId()));
+        when(refreshTokens.findUserIdByToken(AccountVerificationTokens.hash("app-refresh", "refresh"))).thenReturn(Optional.of(user.getId()));
         when(users.findById(user.getId())).thenReturn(Optional.of(user));
-        when(refreshTokens.findByToken("refresh")).thenReturn(Optional.of(token));
+        when(refreshTokens.findByToken(AccountVerificationTokens.hash("app-refresh", "refresh"))).thenReturn(Optional.of(token));
         var request = new RefreshTokenRequest(); request.setRefreshToken("refresh");
 
         assertThatThrownBy(() -> service.refreshToken(request))
@@ -107,9 +107,9 @@ class AuthHardeningTest {
         var user = User.builder().id(UUID.randomUUID()).enabled(true).tokenVersion(6).authenticationGeneration(99).build();
         var token = RefreshToken.builder().user(user).token("refresh-v6")
                 .tokenVersion(6).authenticationGeneration(7).expiryDate(Instant.now().plusSeconds(600)).build();
-        when(refreshTokens.findUserIdByToken("refresh-v6")).thenReturn(Optional.of(user.getId()));
+        when(refreshTokens.findUserIdByToken(AccountVerificationTokens.hash("app-refresh", "refresh-v6"))).thenReturn(Optional.of(user.getId()));
         when(users.findById(user.getId())).thenReturn(Optional.of(user));
-        when(refreshTokens.findByToken("refresh-v6")).thenReturn(Optional.of(token));
+        when(refreshTokens.findByToken(AccountVerificationTokens.hash("app-refresh", "refresh-v6"))).thenReturn(Optional.of(token));
         when(jwt.generateToken(user, 7)).thenReturn("access-v6");
         when(jwt.generateRefreshTokenString()).thenReturn("rotated-v6");
         when(jwt.getJwtRefreshExpirationMs()).thenReturn(60_000L);
@@ -167,7 +167,11 @@ class AuthHardeningTest {
         when(jwt.getJwtRefreshExpirationMs()).thenReturn(60_000L);
         when(refreshTokens.save(any(RefreshToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        RefreshToken created = service.createRefreshToken(user);
+        String bearer = service.createRefreshToken(user);
+        var captured = ArgumentCaptor.forClass(RefreshToken.class);
+        verify(refreshTokens).save(captured.capture());
+        RefreshToken created = captured.getValue();
+        assertThat(created.getToken()).isEqualTo(AccountVerificationTokens.hash("app-refresh", bearer));
 
         assertThat(created.getTokenVersion()).isEqualTo(6);
         assertThat(created.getFamilyId()).isNotNull();
@@ -179,9 +183,9 @@ class AuthHardeningTest {
         var token = RefreshToken.builder().user(user).token("replayed")
                 .familyId(familyId).revoked(true)
                 .expiryDate(Instant.now().plusSeconds(600)).build();
-        when(refreshTokens.findUserIdByToken("replayed")).thenReturn(Optional.of(user.getId()));
+        when(refreshTokens.findUserIdByToken(AccountVerificationTokens.hash("app-refresh", "replayed"))).thenReturn(Optional.of(user.getId()));
         when(users.findById(user.getId())).thenReturn(Optional.of(user));
-        when(refreshTokens.findByToken("replayed")).thenReturn(Optional.of(token));
+        when(refreshTokens.findByToken(AccountVerificationTokens.hash("app-refresh", "replayed"))).thenReturn(Optional.of(token));
         var request = new RefreshTokenRequest(); request.setRefreshToken("replayed");
 
         assertThatThrownBy(() -> service.refreshToken(request))

@@ -592,6 +592,9 @@ def plan(gate, root, shard_index=None, shard_count=4):
         add('Nginx Compose contract (synthetic env, config rendering only)',
             [sys.executable, '-m', 'unittest', 'discover', '-s',
              'infrastructure/nginx/tests', '-p', 'compose_contract_test.py', '-v'], root)
+        add('Attachment Compose defaults and scanner pin (synthetic config only)',
+            ['pwsh', '-NoProfile', '-NonInteractive', '-File',
+             'services/core-service/scripts/test-attachment-compose.ps1', '-Run'], root)
     if gate in ('mcp-ui', 'all'):
         add('MCP approval UI native Node regressions (no package installation)',
             ['node', '--test', 'tools/mcp/tests/proposal-view.test.cjs'], root)

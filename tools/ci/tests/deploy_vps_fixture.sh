@@ -48,6 +48,11 @@ for bundle in "$old" "$RELEASE_BUNDLE"; do
     for compose in docker-compose.prod.yml docker-compose.prod.images.yml; do
         printf '%s\n' "$bundle" > "$bundle/infrastructure/docker/$compose"
     done
+    if [[ "$scenario" == session-cutover-failure && "$bundle" == "$RELEASE_BUNDLE" ||
+          "$scenario" == session-downgrade && "$bundle" == "$old" ||
+          "$scenario" == rollback ]]; then
+        echo 'x-smartcattle-session-format: digest-v1' >> "$bundle/infrastructure/docker/docker-compose.prod.yml"
+    fi
     touch "$bundle/release.env"
     mkdir -p "$bundle/infrastructure/"{postgres,clamav}
     for asset in postgres/{init.sql,initialize-roles.sh,roles.sql} \
@@ -182,6 +187,11 @@ JSON
         if [[ "$*" == "ps --all -q postgres" && "$FIXTURE_SCENARIO" != "first-install" &&
               "$FIXTURE_SCENARIO" != "orphan-volume" ]]; then echo 'fixture-postgres'; fi
         ;;
+      run)
+        [[ "$*" == 'run --rm --no-deps -T --pull never gateway nginx -t' ]]
+        [[ ! -e "$DEPLOY_DIR/.release-pending" ]]
+        if [[ "$FIXTURE_SCENARIO" == gateway-unreadable-key ]]; then exit 1; fi
+        ;;
       up)
         if [[ "$FIXTURE_SCENARIO" == web-assets-* ]]; then
             [[ "$web_assets" == on && -f "$SC_WEB_ASSETS_DIR/active/assets/Chunk-aaaaaaaa.js" &&
@@ -190,6 +200,7 @@ JSON
         if [[ "$FIXTURE_SCENARIO" == "rollback-failed" ||
               ("$release" == "$FIXTURE_NEW" &&
                ("$FIXTURE_SCENARIO" == rollback || "$FIXTURE_SCENARIO" == staging-candidate-rollback ||
+                "$FIXTURE_SCENARIO" == session-cutover-failure ||
                 "$FIXTURE_SCENARIO" == web-assets-rollback)) ]]; then exit 1; fi
         ;;
       *) exit 91 ;;
@@ -281,10 +292,19 @@ esac
 status=0
 bash "$script" || status=$?
 case "$scenario" in
+    session-cutover-failure)
+        [[ "$status" != 0 && -e "$DEPLOY_DIR/.release-pending" ]]
+        [[ "$(grep -E ' up up ' "$root/docker.log" | cut -d ' ' -f 1)" == "$FIXTURE_NEW" ]]
+        ;;
+    session-downgrade)
+        [[ "$status" != 0 && ! -e "$DEPLOY_DIR/.release-pending" ]]
+        ! grep -q ' up up ' "$root/docker.log"
+        ;;
     healthy|legacy-ai-baseline|first-install|staging-healthy|staging-candidate-update|public-challenged|staging-candidate-mcp-pass|production-mcp-pass|web-assets-promote)
         [[ "$status" == 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_NEW" ]]
         [[ -f "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" && ! -e "$DEPLOY_DIR/.release-pending" ]]
         grep -Fxq "$FIXTURE_NEW up up -d --no-build --pull never --wait --wait-timeout 300" "$root/docker.log"
+        grep -Fxq "$FIXTURE_NEW run run --rm --no-deps -T --pull never gateway nginx -t" "$root/docker.log"
         grep -Fxq "$PRODUCTION_API_URL/health" "$root/probes.log"
         # The required origin probe resolves both public names to the local gateway.
         grep -Eq -- "--resolve [^ ]+:443:127[.]0[.]0[.]1" "$root/probe-args.log"
@@ -292,7 +312,16 @@ case "$scenario" in
                      clamav/{clamd.conf,freshclam.conf,healthcheck.sh}; do
             grep -Fxq "0644 -- $new/infrastructure/$asset" "$root/chmod.log"
         done
-        [[ "$(grep -c '^0644 -- ' "$root/chmod.log")" == 6 ]]
+        expected_public=6
+        case "$scenario" in
+            staging-candidate-mcp-pass)
+                grep -Fxq "0644 -- $new/infrastructure/nginx/mcp-staging.conf.template" "$root/chmod.log"
+                expected_public=7 ;;
+            production-mcp-pass)
+                grep -Fxq "0644 -- $new/infrastructure/nginx/mcp-production.conf" "$root/chmod.log"
+                expected_public=7 ;;
+        esac
+        [[ "$(grep -c '^0644 -- ' "$root/chmod.log")" == "$expected_public" ]]
         if [[ "$scenario" == "healthy" ]]; then [[ "$(find "$DEPLOY_DIR/backups" -name '*.dump' | wc -l)" == 1 ]]; fi
         if [[ "$scenario" == staging-candidate-mcp-pass ]]; then
             [[ "$(cat "$root/mcp-overlay.log")" == "$FIXTURE_NEW on" ]]
@@ -339,6 +368,10 @@ case "$scenario" in
         ;;
     *)
         [[ "$status" != 0 && ! -e "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" ]]
+        if [[ "$scenario" == gateway-unreadable-key ]]; then
+            grep -q ' run run ' "$root/docker.log"
+            [[ ! -e "$DEPLOY_DIR/.release-pending" ]]
+        fi
         if [[ "$scenario" == web-assets-invalid ]]; then
             [[ ! -e "$DEPLOY_DIR/.release-pending" && ! -e "$DEPLOY_DIR/.web-release-assets/active" ]]
         fi
