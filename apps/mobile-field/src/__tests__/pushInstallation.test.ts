@@ -409,6 +409,26 @@ test('push token tracker ignores initial getDevicePushTokenAsync echoes and dupl
   );
 });
 
+test('failed rotation drops the previous Expo token and rejects late results', () => {
+  const tracker = createPushTokenTracker();
+  const initial = { type: 'ios', data: 'a' };
+  const rotated = { type: 'ios', data: 'b' };
+  tracker.markInitialToken(initial);
+  assert.equal(tracker.cacheExpoToken(initial, 'p1', 'expo-a'), true);
+  assert.equal(tracker.expoTokenFor('p1'), 'expo-a');
+  assert.equal(tracker.expoTokenFor('p2'), null);
+  assert.equal(tracker.shouldHandleListenerToken(rotated), true);
+  assert.equal(tracker.expoTokenFor('p1'), null);
+  tracker.releaseListenerToken(rotated);
+  assert.equal(tracker.cacheExpoToken(initial, 'p1', 'expo-a'), false);
+  assert.equal(tracker.expoTokenFor('p1'), null);
+  assert.equal(tracker.shouldHandleListenerToken(rotated), true);
+  assert.equal(tracker.cacheExpoToken(rotated, 'p1', 'expo-b'), true);
+  tracker.releaseListenerToken(rotated);
+  assert.equal(tracker.expoTokenFor('p1'), null);
+  assert.equal(tracker.shouldHandleListenerToken(rotated), true);
+});
+
 test('pushTargetQueryKey maps actionable same-farm destinations and ignores fallback or cross-farm', () => {
   const row = (destination: string, farmId = 'f-1') => ({
     eventId: 'e',

@@ -193,6 +193,8 @@ export interface PushTokenTracker {
   endInitialFetch: () => void;
   markInitialToken: (token: DevicePushTokenPayload) => void;
   shouldHandleListenerToken: (token: DevicePushTokenPayload) => boolean;
+  cacheExpoToken: (token: DevicePushTokenPayload, projectId: string, expoToken: string) => boolean;
+  expoTokenFor: (projectId: string) => string | null;
   /** Call when handling a listener token failed, so the next event for the same token is handled again. */
   releaseListenerToken: (token: DevicePushTokenPayload) => void;
 }
@@ -214,6 +216,7 @@ export function serializeDevicePushToken(token: DevicePushTokenPayload): string 
 export function createPushTokenTracker(): PushTokenTracker {
   let initialInFlight = false;
   let lastKey: string | null = null;
+  let cached: { projectId: string; expoToken: string } | null = null;
 
   return {
     beginInitialFetch: () => {
@@ -229,11 +232,21 @@ export function createPushTokenTracker(): PushTokenTracker {
     shouldHandleListenerToken: (token: DevicePushTokenPayload) => {
       const key = serializeDevicePushToken(token);
       if (initialInFlight || key === lastKey) return false;
+      // Invalidate before the Expo lookup: a locale change must never re-register the old token.
+      cached = null;
       lastKey = key;
       return true;
     },
+    cacheExpoToken: (token, projectId, expoToken) => {
+      if (lastKey !== serializeDevicePushToken(token)) return false;
+      cached = { projectId, expoToken };
+      return true;
+    },
+    expoTokenFor: (projectId) => (cached?.projectId === projectId ? cached.expoToken : null),
     releaseListenerToken: (token: DevicePushTokenPayload) => {
-      if (lastKey === serializeDevicePushToken(token)) lastKey = null;
+      if (lastKey !== serializeDevicePushToken(token)) return;
+      lastKey = null;
+      cached = null;
     },
   };
 }

@@ -47,6 +47,7 @@ public class JwtService {
                 .claim("username", user.getUsername())
                 .claim("email", user.getEmail())
                 .claim("ver", user.getTokenVersion())
+                .claim("app_session", 2)
                 .claim("auth_origin_generation", authenticationGeneration)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiryDate))
@@ -55,7 +56,7 @@ public class JwtService {
     }
 
     public String generateRefreshTokenString() {
-        return UUID.randomUUID().toString() + "-" + UUID.randomUUID().toString();
+        return AccountVerificationTokens.issue();
     }
 
     public Claims getClaimsFromToken(String token) {

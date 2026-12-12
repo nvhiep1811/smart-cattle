@@ -15,7 +15,48 @@ The offline Gateway fixture verifies these routing rules, not exposure of an act
 
 The shared REST server checks native `$scheme` before selecting a route; it never relies on `Forwarded` or `X-Forwarded-Proto` to accept plaintext. HTTPS responses receive HSTS. The REST-to-Core hop remains HTTP only on the trusted private Docker network; Core has no published production host port. Do not expose that connector through another ingress. MCP/approval/BYOK still require native verified HTTPS to Core and cannot use this HTTP hop.
 
+## Upload and browser checks before rollout
+
+- Production gives clients 10 seconds for headers and 20 seconds **between body reads**
+  (10 seconds for native MCP). This is [not a total transfer deadline](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_body_timeout).
+  After headers, requests with bodies share 64 active slots per client IP and 192 per gateway
+  instance. Diagnosis, intake scans/photos, reading side photos and raw attachment writes
+  also share a tighter pool of 8 per IP and 32 per instance across hostnames. A slot stays
+  occupied through the upstream response. [Excess requests](https://nginx.org/en/docs/http/ngx_http_limit_conn_module.html)
+  return 429. Bodyless reads, liveness and readiness do not consume these slots.
+  Existing body caps remain: 12 MiB for diagnosis, 10 MiB for raw attachment content,
+  1 MiB for ordinary routes including intake and side photos, and smaller route-specific
+  caps for metadata. Do not size scratch space for a single request; budget for concurrent
+  buffered bodies, and enforce total-duration and connection controls at the edge too.
+- With direct clients leave `GATEWAY_TRUST_CLOUDFLARE_REALIP=false`. Enable only behind
+  the restricted Cloudflare origin described in the [CD runbook](production-cd-runbook.md).
+  Confirm the observed peer belongs to the trusted proxy ranges and that two distinct
+  client networks use separate counters. Never trust arbitrary forwarding headers or
+  widen the allowlist to accommodate NAT. Check 408/429 rates with slow mobile uploads
+  and multiple devices sharing one IP before approving these initial limits.
+- Check the final HTTPS response for portal entry, refresh and deep links in both
+  cookie and bearer modes. Expect [`frame-ancestors 'none'`](https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html)
+  and `X-Frame-Options: DENY`. In a browser, verify direct access succeeds and a separate
+  origin cannot frame the portal or native human approval pages. Native approval adds a
+  frame policy alongside Core's stricter CSP. Verify the MCP client still renders the
+  separate `ui://smartcattle/proposal.html` resource received over `/api/v1/mcp`.
+  The local proxy fixtures do not validate a real authenticated browser or MCP client.
+
 ## Operator setup — not executed automatically
+
+**Before moving an existing host to the non-root gateway**, verify the candidate image's
+UID/GID (`10081:10081`) and reserve that identity exclusively for this service.
+For ordinary Linux Docker without user namespace remapping, use `root:10081` mode
+`0710` on the dedicated TLS directory, `10081:10081` mode `0600` on the private key
+and a readable public chain. Keep the directory read-only inside the container.
+If IDs are remapped, use the corresponding host IDs. A root-only `0600` key is
+not readable by this image. Do not make it world-readable or start NGINX as root.
+Apply the same access policy at renewal and on staging (including its separate TLS
+directory). If the staging probe runs as `deploy`, retain traverse-only access
+for that account on the staging directory and read access to the public
+`fullchain.pem`, without granting access to the private key.
+Check `nginx -t` using the exact candidate Compose files, protected environment and
+any enabled MCP overlay before rollout. No host permission change is automatic.
 
 1. Store the certificate chain as `fullchain.pem` and matching key as `privkey.pem` in a protected directory outside the repository/build context. Restrict key ACLs; NGINX's master must be able to read it. See [NGINX certificate/key requirements](https://nginx.org/en/docs/http/configuring_https_servers.html).
 2. In the protected production environment file, set `GATEWAY_TLS_CERT_DIR` to that absolute directory. CD supplies `GATEWAY_IMAGE_TAG` and the three image digests via the saved release bundle. Dev Compose does not require either TLS material or a new port.

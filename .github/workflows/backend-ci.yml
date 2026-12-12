@@ -32,6 +32,8 @@ jobs:
           docker compose version
       - name: Pure provider-free gates (no role fixtures, real DB, daemon writes or secrets)
         run: python tools/ci/backend_gates.py provider-free
+      - name: Check action pins and local design output boundaries
+        run: python -B -m unittest tools.ci.tests.test_action_pins tools.ci.tests.test_design_system_persistence
       - name: Blackbox deadline and readiness regression (owned loopback server only)
         run: python -m unittest discover -s tools/operations/tests -v
       - name: Release gating, VPS preflight and rollback regression (synthetic Docker only)

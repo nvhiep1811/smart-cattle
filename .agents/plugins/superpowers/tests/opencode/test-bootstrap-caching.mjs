@@ -58,6 +58,17 @@ const failures = scenario === 'present'
   ? assertPresentBootstrap(result)
   : assertMissingBootstrap(result);
 
+if (scenario === 'present') {
+  const mention = makeOutput('What does EXTREMELY_IMPORTANT mean?');
+  const original = mention.messages[0].parts[0];
+  await transform({}, mention);
+  await transform({}, mention);
+  const parts = mention.messages[0].parts;
+  if (parts.length !== 2 || parts[0].text !== bootstrapText(firstOutput) || parts[1] !== original) {
+    failures.push('a marker in user text must not suppress or duplicate the bootstrap');
+  }
+}
+
 if (failures.length > 0) {
   console.error(JSON.stringify(result, null, 2));
   for (const failure of failures) {

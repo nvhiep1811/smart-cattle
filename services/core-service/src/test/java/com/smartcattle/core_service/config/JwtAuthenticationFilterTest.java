@@ -39,7 +39,9 @@ class JwtAuthenticationFilterTest {
         when(jwt.getClaimsFromToken("valid")).thenReturn(claims);
         when(claims.getSubject()).thenReturn(userId.toString());
         when(claims.get("ver", Number.class)).thenReturn(tokenVersion);
-        when(users.findById(userId)).thenReturn(Optional.of(user));
+        when(claims.get("app_session")).thenReturn(2);
+        when(claims.get("auth_origin_generation")).thenReturn(0L);
+        when(users.findForAccessToken(userId, 0L)).thenReturn(Optional.of(user));
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/farms/" + UUID.randomUUID());
         request.addHeader("Authorization", "Bearer valid");
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwt, users);
@@ -67,7 +69,9 @@ class JwtAuthenticationFilterTest {
         when(jwt.getClaimsFromToken("cookie-jwt")).thenReturn(claims);
         when(claims.getSubject()).thenReturn(userId.toString());
         when(claims.get("ver", Number.class)).thenReturn(3L);
-        when(users.findById(userId)).thenReturn(Optional.of(user));
+        when(claims.get("app_session")).thenReturn(2);
+        when(claims.get("auth_origin_generation")).thenReturn(0);
+        when(users.findForAccessToken(userId, 0L)).thenReturn(Optional.of(user));
 
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/auth/me");
         request.setCookies(new Cookie("sc_at", "cookie-jwt"));
@@ -99,12 +103,14 @@ class JwtAuthenticationFilterTest {
         when(jwt.getClaimsFromToken("bearer-jwt")).thenReturn(bearerClaims);
         when(bearerClaims.getSubject()).thenReturn(bearerId.toString());
         when(bearerClaims.get("ver", Number.class)).thenReturn(1L);
+        when(bearerClaims.get("app_session")).thenReturn(2);
+        when(bearerClaims.get("auth_origin_generation")).thenReturn(0);
         when(jwt.getClaimsFromToken("cookie-jwt")).thenReturn(cookieClaims);
         when(cookieClaims.getSubject()).thenReturn(cookieId.toString());
         when(cookieClaims.get("ver", Number.class)).thenReturn(1L);
         when(jwt.getClaimsFromToken("bad-bearer")).thenThrow(new MalformedJwtException("bad"));
-        when(users.findById(bearerId)).thenReturn(Optional.of(bearerUser));
-        when(users.findById(cookieId)).thenReturn(Optional.of(cookieUser));
+        when(users.findForAccessToken(bearerId, 0L)).thenReturn(Optional.of(bearerUser));
+        when(users.findForAccessToken(cookieId, 0L)).thenReturn(Optional.of(cookieUser));
 
         var filter = new JwtAuthenticationFilter(jwt, users, new AuthCookieProperties(false, "sc_at", "sc_rt"));
 

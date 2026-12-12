@@ -32,6 +32,28 @@ def render(name, release=True, overrides=None, extra_files=()):
 
 
 class GatewayComposeContract(unittest.TestCase):
+    def test_dev_published_services_are_private_unless_core_lan_is_explicit(self):
+        for overrides, address in (({}, "127.0.0.1"), ({"DEV_CORE_BIND_IP": "192.0.2.1"}, "192.0.2.1")):
+            result = render("docker-compose.dev.yml", overrides=overrides)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            services = json.loads(result.stdout)["services"]
+            self.assertEqual(services["core-service"]["ports"][0].get("host_ip"), address)
+            for name, service in services.items():
+                if name != "core-service":
+                    for port in service.get("ports", []):
+                        self.assertEqual(port.get("host_ip"), "127.0.0.1", name)
+
+    def test_production_gateway_can_bind_existing_ports_without_capabilities(self):
+        result = render("docker-compose.prod.yml")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        gateway = json.loads(result.stdout)["services"]["gateway"]
+        self.assertIn("ALL", gateway.get("cap_drop", []))
+        self.assertFalse(gateway.get("cap_add"))
+        self.assertNotIn("user", gateway)  # Keep the release image's unprivileged identity.
+        self.assertEqual(str(gateway["sysctls"]["net.ipv4.ip_unprivileged_port_start"]), "80")
+        self.assertEqual({(int(p["published"]), p["target"]) for p in gateway["ports"]},
+                         {(80, 80), (443, 443)})
+
     def test_dev_database_and_redis_bind_only_to_loopback_and_preserve_port_overrides(self):
         for overrides, postgres, redis in (({}, 5432, 6379),
                                            ({"POSTGRES_PORT": "15432", "REDIS_PORT": "16379"}, 15432, 16379)):

@@ -6,6 +6,7 @@ infrastructure/nginx/docker-entrypoint.d/15-render-gateway-domains.sh text eol=l
 infrastructure/nginx/docker-entrypoint.d/16-cloudflare-realip.sh text eol=lf
 infrastructure/nginx/docker-entrypoint.d/17-render-runtime-config.sh text eol=lf
 tools/ci/deploy_vps.sh text eol=lf
+tools/operations/bootstrap-super-admin.sh text eol=lf
 tools/ci/tests/deploy_vps_fixture.sh text eol=lf
 
 # These JSON artifacts are SHA-256-bound to trained weights/policies; preserve their exact bytes.

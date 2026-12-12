@@ -10,8 +10,9 @@ import {
 } from '@/api/acceptance.api';
 import { uploadStepPhoto } from '@/features/tasks';
 import {
-  formatLocalNow,
   OTHER_WORK_DURATION_MINUTES,
+  otherWorkCreation,
+  type OtherWorkCreation,
   type OtherWorkStage,
 } from '../utils/otherWork';
 
@@ -48,7 +49,7 @@ export interface OtherWorkDraftPhoto {
 export interface OtherWorkCheckpoint {
   taskId: string | null;
   /** Reused on retry: the server may have created the task although its response never arrived. */
-  createKey?: string;
+  creation?: OtherWorkCreation;
   uploadedByUri: Map<string, string>;
 }
 
@@ -81,18 +82,19 @@ export function useSubmitOtherWork() {
       let taskId = checkpoint.taskId;
       if (!taskId) {
         onStage?.({ kind: 'creating' });
+        const creation = otherWorkCreation(checkpoint, Crypto.randomUUID);
         const spec = await selfReport(
           farmId,
           {
             taskType: 'other',
             title,
             note: trimmedNote,
-            doneAt: formatLocalNow(),
+            doneAt: creation.doneAt,
             durationMinutes: OTHER_WORK_DURATION_MINUTES,
             items: [],
             cattleIds: cattleIds?.length ? cattleIds : undefined,
           },
-          (checkpoint.createKey ??= Crypto.randomUUID()),
+          creation.key,
         );
         taskId = spec.workTaskId;
         checkpoint.taskId = taskId;

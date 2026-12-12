@@ -45,11 +45,13 @@ public class SkinImages {
         if (image == null || image.isEmpty() || image.getSize() > IMAGE_BYTES)
             throw invalid("Image is required and exceeds the allowed size");
         if (!("image/png".equals(mediaType) || "image/jpeg".equals(mediaType))) throw invalid("Only PNG and JPEG images are supported");
-        try {
-            byte[] bytes = image.getBytes();
+        try (var input = image.getInputStream()) {
+            byte[] bytes = input.readNBytes((int) IMAGE_BYTES + 1);
+            if (bytes.length > IMAGE_BYTES || bytes.length != image.getSize()) throw invalid("Invalid image size");
             boolean png = bytes.length >= PNG.length && Arrays.equals(Arrays.copyOf(bytes, PNG.length), PNG);
             boolean jpeg = bytes.length >= 3 && (bytes[0] & 0xff) == 0xff && (bytes[1] & 0xff) == 0xd8 && (bytes[2] & 0xff) == 0xff;
             if ("image/png".equals(mediaType) ? !png : !jpeg) throw invalid("Image content does not match its media type");
+            if (!Thumbnails.readable(bytes)) throw invalid("Image cannot be read or exceeds the allowed dimensions");
             return new Upload(bytes, mediaType, sha256(bytes));
         } catch (IOException e) {
             throw invalid("Image could not be read");
@@ -103,7 +105,9 @@ public class SkinImages {
                 String type = "image/jpeg";
                 if (body == null) {
                     try (var opened = storage.openPermanent(farm, id, objectKey, Duration.ofSeconds(25))) {
-                        byte[] whole = opened.stream().readNBytes((int) Math.min(opened.size(), IMAGE_BYTES));
+                        if (opened.size() <= 0 || opened.size() > IMAGE_BYTES) throw invalid("Invalid image size");
+                        byte[] whole = opened.stream().readNBytes((int) opened.size() + 1);
+                        if (whole.length != opened.size()) throw invalid("Invalid image size");
                         body = Thumbnails.jpeg(whole, edge);
                         if (body != null) thumbnails.put(key, body);
                         else { body = whole; type = opened.mediaType(); }

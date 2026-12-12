@@ -84,6 +84,40 @@ class PasskeyServiceTest {
     }
 
     @Test
+    void verifyCredentialLookupIsBoundToTheOwnerHandle() {
+        var adapter = new WebAuthnCredentialAdapter(userRepository, webAuthnCredentialRepository);
+        var id = new ByteArray(new byte[]{1, 2, 3});
+        var handle = new ByteArray(owner.getId().toString().getBytes(StandardCharsets.UTF_8));
+        var credential = WebAuthnCredential.builder().user(owner)
+                .credentialId(id.getBase64Url()).publicKey(id.getBase64Url()).signatureCount(0L).build();
+        when(webAuthnCredentialRepository.findByCredentialId(id.getBase64Url())).thenReturn(Optional.of(credential));
+        assertTrue(adapter.lookup(id, handle).isPresent());
+        assertTrue(adapter.lookup(id, new ByteArray(new byte[]{4, 5, 6})).isEmpty());
+    }
+
+    @Test
+    void publicLoginDoesNotDiscloseCredentialIdsForAnEnrolledAccount() throws Exception {
+        var descriptor = PublicKeyCredentialDescriptor.builder().id(new ByteArray(new byte[]{1, 2, 3})).build();
+        lenient().when(credentialRepository.getCredentialIdsForUsername("owner")).thenReturn(Set.of(descriptor));
+        when(relyingParty.startAssertion(any())).thenAnswer(i -> configuredParty.startAssertion(i.getArgument(0)));
+        for (String hint : List.of("owner", "unknown", "")) {
+            var request = new PasskeyLoginOptionsRequest();
+            request.setUsernameOrEmail(hint);
+            var response = service.createLoginOptions(request, httpRequest);
+            var options = objectMapper.readTree(response.getOptionsJson()).path("publicKey");
+            assertEquals(0, options.path("allowCredentials").size());
+            assertFalse(options.path("challenge").asText().isBlank());
+            var stored = objectMapper.readValue(sessions.get("auth:passkey:assert:" + response.getAssertionId()),
+                    PasskeyService.RedisAssertionSessionData.class);
+            var assertion = AssertionRequest.fromJson(stored.getAssertionRequestJson());
+            assertEquals(hint, assertion.getUsername().orElse(""));
+            assertEquals(options.path("challenge").asText(),
+                    assertion.getPublicKeyCredentialRequestOptions().getChallenge().getBase64Url());
+        }
+        verifyNoInteractions(credentialRepository);
+    }
+
+    @Test
     void publicRelyingPartyHelperCannotTrustCallerSuppliedOrigin() {
         assertSame(relyingParty, service.getRelyingParty("evil.example:443", "https"));
     }
