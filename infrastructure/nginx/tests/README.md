@@ -65,7 +65,7 @@ python -B infrastructure/nginx/tests/gateway_smoke.py --offline-security
 This dispatches only `tools/ci/gateway_security_smoke.py`; it does not execute the
 legacy bridge harness or modify the shared CI runner. Prerequisites: Python 3 stdlib,
 local OpenSSL (Git for Windows is detected), Docker API access and **already cached**
-`nginx:1.30.4-alpine3.24`. Missing prerequisites fail explicitly; nothing is downloaded.
+`nginx:1.30.9-alpine3.24`. Missing prerequisites fail explicitly; nothing is downloaded.
 
 The host only launches Docker and uses fixed OpenSSL arguments to generate one-day
 dummy certificates under a uniquely owned workspace `tmp/sc-gateway-offline-*` directory.
@@ -180,7 +180,7 @@ through Core's CORS filter; FE must also handle generic network/CORS failures.
 
 ## Legacy Gateway / deployment regression (not the offline audit sandbox)
 
-Run with Docker API permission and the cached `nginx:1.30.4-alpine3.24` image:
+Run with Docker API permission and the cached `nginx:1.30.9-alpine3.24` image:
 
 ```powershell
 python infrastructure/nginx/tests/compose_contract_test.py

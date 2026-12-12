@@ -19,7 +19,7 @@ from urllib.request import Request, urlopen
 import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
-IMAGE = "nginx:1.30.4-alpine3.24"
+IMAGE = "nginx:1.30.9-alpine3.24"
 LABEL = "smartcattle.gateway-smoke"
 SEED_AI_DNS = "--seed-ai-dns" in sys.argv
 

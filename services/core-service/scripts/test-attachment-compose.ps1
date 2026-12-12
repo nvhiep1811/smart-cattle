@@ -22,7 +22,7 @@ $overrides=@{
     ATTACHMENTS_FARM_STORAGE_MAX_BYTES='0';ATTACHMENTS_PRIVATE_BUCKET='';ATTACHMENTS_SCANNER_HOST='clamav';
     ATTACHMENTS_SCANNER_PORT='3310';ATTACHMENTS_VALIDATOR_CLASSPATH='/app/attachment-validator.jar';
     ATTACHMENTS_SPOOL_DIR='/tmp';ATTACHMENTS_DOWNLOAD_DEADLINE='PT120S';
-    CLAMAV_IMAGE='clamav/clamav:1.5.4_base-debian@sha256:974ff8d90d274ce85a0b9bb417497a6fd5201ef30f2fc83cb073b916f97727d5';
+    CLAMAV_IMAGE='clamav/clamav:1.5.5_base-debian@sha256:8dbaccaf163cccbfc556114c373d5af4a4ea9e9840bbe7780f9a3e46b19bffd4';
     COMPOSE_PROFILES=''
 }
 foreach($name in $overrides.Keys){$values[$name]=$overrides[$name]}

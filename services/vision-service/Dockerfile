@@ -1,7 +1,7 @@
 # ==================================================
 # Stage 1: Build Python FastAPI Dependencies
 # ==================================================
-FROM python:3.12.14-slim AS builder
+FROM python:3.12.16-slim AS builder
 
 WORKDIR /app
 
@@ -31,7 +31,7 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
 # ==================================================
 # Stage 2: Production Runtime
 # ==================================================
-FROM python:3.12.14-slim AS runner
+FROM python:3.12.16-slim AS runner
 
 WORKDIR /app
 

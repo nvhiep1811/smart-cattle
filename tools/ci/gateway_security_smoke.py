@@ -13,7 +13,7 @@ import tempfile
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
-IMAGE = "nginx:1.30.4-alpine3.24"
+IMAGE = "nginx:1.30.9-alpine3.24"
 LABEL = "smartcattle.gateway-offline-audit"
 
 
