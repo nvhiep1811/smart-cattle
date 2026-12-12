@@ -38,6 +38,8 @@ WORKDIR /app
 # NumPy/Pillow/ONNX wheels do not need the removed OpenCV GL/GLib stack.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    && apt-get install -y --only-upgrade --no-install-recommends \
+        libc-bin libc6 libssl3t64 libzstd1 openssl openssl-provider-legacy \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root system user
