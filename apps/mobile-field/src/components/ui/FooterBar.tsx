@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { selectionFeedback } from '@/utils/motion';
+import { ActionLabel } from './ActionLabel';
 
 /** The one action's colour says its kind: red sends now, black asks first, green saves. */
 export type FooterTone = 'danger' | 'ink' | 'brand';
@@ -88,7 +89,7 @@ export function FooterBar({
                   minHeight: Math.max(52, u(52)),
                   minWidth: 0,
                   paddingVertical: u(8),
-                  paddingHorizontal: u(10),
+                  paddingHorizontal: u(8),
                 }
               : { height: Math.max(52, u(52)) }),
             borderRadius: u(14),
@@ -102,16 +103,14 @@ export function FooterBar({
         >
           {loading ? (
             <ActivityIndicator color="#fff" />
+          ) : wrapLabel ? (
+            <ActionLabel label={label} icon={Icon} color="#fff" />
           ) : (
             <>
               {Icon && <Icon size={u(19)} strokeWidth={2} color="#fff" />}
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={[
-                  iosText(u, 'headline'),
-                  { color: '#fff' },
-                  wrapLabel && { minWidth: 0, flex: 1, textAlign: 'center' },
-                ]}
+                style={[iosText(u, 'headline'), { color: '#fff' }]}
               >
                 {label}
               </Text>
