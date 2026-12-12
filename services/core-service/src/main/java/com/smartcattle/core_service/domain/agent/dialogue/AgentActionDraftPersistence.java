@@ -138,7 +138,8 @@ public class AgentActionDraftPersistence {
             }
         }
         if (draftContext != null) {
-            draftContexts.recordOutcome(draftContext, decision.kind(), 2, proposal == null ? null : proposal.proposalId());
+            draftContexts.recordOutcome(draftContext, decision.kind(), 2, proposal == null ? null : proposal.proposalId(),
+                    decision.awaitsWorkFinish());
         }
         return new AiCompletion<>(new DraftResponse(decision.kind(), decision.message(), proposal),
                 new AiResultRef(AiOperationKind.AGENT_DRAFT, assistantId, decision.kind().name(),
@@ -180,6 +181,6 @@ public class AgentActionDraftPersistence {
     public void persistFailureExchange(UUID farmId, UUID actorId, UUID conversationId, String content) {
         if (!actorId.equals(proposals.actor(farmId))) throw new AgentConversationNotFoundException();
         conversations.saveDraftExchange(farmId, actorId, conversationId, content,
-                messages.getMessage("agent.draft.failure", null, UiLocale.current()));
+                messages.getMessage("agent.draft.failure", null, UiLocale.current()), DraftHistoryOutcome.FAILED);
     }
 }

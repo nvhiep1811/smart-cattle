@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.dialogue.AgentDraftContext.TurnEntry;
@@ -22,14 +23,15 @@ public class AgentDraftContextRepository {
     private final JsonMapper json;
 
     /** {@code proposalId}: the proposal the last drafted turn produced, which an explicit edit may replace. */
-    record StoredState(List<TurnEntry> activeTurns, List<TurnEntry> recentHistory, UUID proposalId) {
+    record StoredState(List<TurnEntry> activeTurns, List<TurnEntry> recentHistory, UUID proposalId,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean awaitsWorkFinish) {
         StoredState {
             activeTurns = activeTurns == null ? List.of() : List.copyOf(activeTurns);
             recentHistory = recentHistory == null ? List.of() : List.copyOf(recentHistory);
         }
 
         StoredState(List<TurnEntry> activeTurns, List<TurnEntry> recentHistory) {
-            this(activeTurns, recentHistory, null);
+            this(activeTurns, recentHistory, null, null);
         }
     }
 
@@ -39,10 +41,11 @@ public class AgentDraftContextRepository {
             int messageCount,
             List<TurnEntry> activeTurns,
             List<TurnEntry> recentHistory,
-            UUID proposalId) {
+            UUID proposalId,
+            boolean awaitsWorkFinish) {
         LoadedContext(String status, long version, int messageCount,
                       List<TurnEntry> activeTurns, List<TurnEntry> recentHistory) {
-            this(status, version, messageCount, activeTurns, recentHistory, null);
+            this(status, version, messageCount, activeTurns, recentHistory, null, false);
         }
     }
 
@@ -70,12 +73,13 @@ public class AgentDraftContextRepository {
 
         if (!rows.isEmpty()) {
             RowSnapshot snapshot = rows.getFirst();
-            // Include USER turns posted to /messages after the last draft-context update so references stay current (F3).
+            // Include successful /messages turns since the last draft update, not failed draft attempts.
             List<TurnEntry> newerMessages = jdbc.query("""
                     SELECT LEFT(m.content, 300) AS content, m.created_at
                     FROM agent_messages m
                     JOIN agent_conversations c ON c.id=m.conversation_id AND c.farm_id=m.farm_id
                     WHERE c.id=? AND c.farm_id=? AND c.created_by=? AND m.role='USER' AND m.created_at > ?
+                      AND m.tool_result->>'draftOutcome' IS DISTINCT FROM 'FAILED'
                     ORDER BY m.created_at ASC, m.id ASC
                     """, (row, num) -> new TurnEntry(
                     row.getString("content"),
@@ -93,7 +97,8 @@ public class AgentDraftContextRepository {
             String effectiveStatus = keepOpen ? "OPEN" : "COMPLETED";
             List<TurnEntry> effectiveActive = keepOpen ? snapshot.state().activeTurns() : List.of();
             return new LoadedContext(effectiveStatus, snapshot.version(), count,
-                    effectiveActive, List.copyOf(mergedRecent), keepOpen ? snapshot.state().proposalId() : null);
+                    effectiveActive, List.copyOf(mergedRecent), keepOpen ? snapshot.state().proposalId() : null,
+                    keepOpen && Boolean.TRUE.equals(snapshot.state().awaitsWorkFinish()));
         }
         // Fallback for conversations created before V159 or where only messages exist yet.
         List<TurnEntry> recent = jdbc.query("""
@@ -101,6 +106,7 @@ public class AgentDraftContextRepository {
                 FROM agent_messages m
                 JOIN agent_conversations c ON c.id=m.conversation_id AND c.farm_id=m.farm_id
                 WHERE c.id=? AND c.farm_id=? AND c.created_by=? AND m.role='USER'
+                  AND m.tool_result->>'draftOutcome' IS DISTINCT FROM 'FAILED'
                 ORDER BY m.created_at DESC, m.id DESC
                 LIMIT ?
                 """, (row, num) -> new TurnEntry(

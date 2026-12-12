@@ -92,6 +92,8 @@ record AgentDraftContext(
             "(?<![\\p{L}\\p{N}_])(?:thôi\\s+(?:không|đừng)|đừng\\s+(?:tạo|ghi|lên\\s+lịch|chuyển)|hủy\\s+bỏ|không\\s+cần\\s+nữa|"
                     + "do\\s+not\\s+(?:create|schedule|record|move)|don't\\s+(?:create|schedule|record|move)|never\\s*mind|cancel\\s+that)(?![\\p{L}\\p{N}_])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern OPEN_DRAFT_STOP = Pattern.compile(
+            "(?iu)(?:thôi(?:(?:\\s*,\\s*|\\s+)không\\s+giao\\s+việc(?:\\s+đó)?\\s+nữa)?|stop)\\s*[.!]*");
 
     record TurnEntry(String text, LocalDateTime anchorAt, String anchorZone) {
         TurnEntry {
@@ -129,7 +131,9 @@ record AgentDraftContext(
     }
 
     boolean isActionCancelled() {
-        return currentText != null && CANCEL_INTENT.matcher(currentText).find();
+        return currentText != null && (CANCEL_INTENT.matcher(currentText).find()
+                || ("OPEN".equals(priorStatus) && revisableProposalId == null && isMultiTurn()
+                && OPEN_DRAFT_STOP.matcher(currentText.strip()).matches()));
     }
 
     String stripResolvedDatesAndTimes() {

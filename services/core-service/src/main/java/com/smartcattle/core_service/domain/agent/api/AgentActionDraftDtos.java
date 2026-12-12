@@ -12,9 +12,13 @@ public final class AgentActionDraftDtos {
     private AgentActionDraftDtos() { }
 
     public record DraftDecision(Kind kind, String message, CreateRequest request,
-                                String toolName, ValidatedAction action) {
+                                String toolName, ValidatedAction action, boolean awaitsWorkFinish) {
         public DraftDecision(Kind kind, String message, CreateRequest request) {
             this(kind, message, request, null, null);
+        }
+
+        public DraftDecision(Kind kind, String message, CreateRequest request, String toolName, ValidatedAction action) {
+            this(kind, message, request, toolName, action, false);
         }
     }
 

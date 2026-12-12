@@ -45,6 +45,10 @@ public final class AgentReadAnswerComposer {
             fact; never write a digit yourself, never invent or compute a value that is not a fact, never round.
             Facts are leaves of the result (path = where it sits, meaning = what it is); a zero count is a real
             record (for example exited = 0 means no animal died), null values were left out on purpose.
+            For herd.report, if the question names a barn or lot, including a short follow-up naming a different group, use that group's name and cattleCount from the same byBarn or byProductionBatch row. Do not answer with the whole-farm total, another group's count, or a capacity. If the requested group is absent from the result, including a truncated result, do not infer zero.
+            For named barn or lot facts, use the matching row. Capacity is maximum headcount, not occupancy.
+            Status, date and time facts are already formatted for the user. Insert them as placeholders without
+            rewriting them. A barn or lot name may already include its type; do not prepend a second name prefix.
             If the facts do not answer the question, say plainly that the record does not show it.
             No medical diagnosis, medicines, dosages or market forecasts. Return JSON {"paragraphs": [...]}:
             one to three paragraphs, each at most four hundred characters.
@@ -78,6 +82,7 @@ public final class AgentReadAnswerComposer {
             Map.entry("knownQuantityKg", "feed recorded in the period, kg"),
             Map.entry("unitPrice", "price of one unit (bag, bottle…) used for costs, VND"),
             Map.entry("onHandQuantity", "quantity on hand in the store"),
+            Map.entry("capacity", "maximum cattle the barn can hold, in head; not its current occupancy"),
             Map.entry("toBuy", "quantity still to buy for the lots' plans"),
             Map.entry("lowStock", "true when the store runs short"),
             Map.entry("revenue", "money from sales, VND"),
@@ -88,9 +93,20 @@ public final class AgentReadAnswerComposer {
 
     /** The composed answer, or empty when the model's text could not be locked to the facts. */
     public Optional<String> compose(AiInvocationContext context, String question, String toolName, Object data,
-                                    Locale locale) {
+                                    Locale locale, String previousQuestion) {
         List<Fact> facts;
-        try { facts = facts(JSON.valueToTree(data), locale); } catch (RuntimeException e) { return Optional.empty(); }
+        try {
+            JsonNode result = JSON.valueToTree(data);
+            if ("herd.report".equals(toolName)) {
+                var direct = AgentHerdCountAnswer.answer(question, result, locale);
+                if (direct.isPresent()) return direct;
+            }
+            if ("barn.list".equals(toolName)) {
+                var direct = AgentBarnCapacityAnswer.answer(question, previousQuestion, result.path("items"), locale);
+                if (direct.isPresent()) return direct;
+            }
+            facts = facts(result, locale, toolName);
+        } catch (RuntimeException e) { return Optional.empty(); }
         if (facts.isEmpty()) return Optional.empty();
         Map<String, Object> user = new LinkedHashMap<>();
         user.put("question", question);
@@ -154,25 +170,30 @@ public final class AgentReadAnswerComposer {
     }
 
     /** The result's leaves as facts: ids and empty values left out, lists cut to their first rows. */
-    static List<Fact> facts(JsonNode data, Locale locale) {
+    static List<Fact> facts(JsonNode data, Locale locale, String toolName) {
         var facts = new ArrayList<Fact>();
-        collect(data, "", facts, locale, 0);
+        collect(data, "", facts, locale, toolName, 0);
         return facts;
     }
 
-    private static void collect(JsonNode node, String path, List<Fact> facts, Locale locale, int depth) {
+    private static void collect(JsonNode node, String path, List<Fact> facts, Locale locale, String toolName, int depth) {
         if (node == null || node.isNull() || node.isMissingNode() || facts.size() >= MAX_FACTS || depth > 5) return;
         if (node.isObject()) {
             for (var e : node.properties()) {
                 String key = e.getKey();
                 if (key.equals("id") || key.endsWith("Id") || key.endsWith("Ids") || key.equals("farmId")) continue;
-                collect(e.getValue(), path.isEmpty() ? key : path + "." + key, facts, locale, depth + 1);
+                collect(e.getValue(), path.isEmpty() ? key : path + "." + key, facts, locale, toolName, depth + 1);
             }
         } else if (node.isArray()) {
-            for (int i = 0; i < node.size() && i < 10; i++) collect(node.get(i), path + "[" + i + "]", facts, locale, depth + 1);
+            for (int i = 0; i < node.size() && i < 10; i++) {
+                collect(node.get(i), path + "[" + i + "]", facts, locale, toolName, depth + 1);
+            }
         } else {
             String value = node.isNumber() ? number(node.decimalValue(), locale) : node.asString();
             if (value == null || value.isBlank() || UUID_TEXT.matcher(value).find() || value.length() > 120) return;
+            if (node.isString()) {
+                value = AgentReadFactDisplay.text(toolName, path.substring(path.lastIndexOf('.') + 1), value, locale);
+            }
             facts.add(new Fact("F" + (facts.size() + 1), path, value));
         }
     }
