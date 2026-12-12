@@ -111,10 +111,10 @@ export const ProposalCard: React.FC<{ proposal: Proposal; names: Names }> = ({
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <strong className="truncate text-[16px] font-bold leading-6">
+          <strong className="break-words text-[16px] font-bold leading-6">
             {proposalHeadline(proposal, names)}
           </strong>
-          <span className="truncate text-[13px] text-white/80">{SUB[state]}</span>
+          <span className="break-words text-[13px] text-white/80">{SUB[state]}</span>
         </span>
         {left && (
           <span

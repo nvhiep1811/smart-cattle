@@ -10,10 +10,12 @@ import com.smartcattle.core_service.domain.farm.api.FarmAssigneeLookup;
 import com.smartcattle.core_service.domain.operations.api.FeedTypeLookup;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +24,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 class AgentDraftContextService {
+    private static final Pattern NEW_WORK = Pattern.compile("(?iu)^(?:giao\\s+việc|phân\\s+công|assign\\s+(?:a\\s+)?task)\\s+");
+    private static final Pattern START_LABEL = Pattern.compile("(?iu)\\b(?:bắt\\s+đầu|start)\\b");
+    private static final Pattern DUE_LABEL = Pattern.compile("(?iu)\\b(?:hạn|deadline|due)\\b");
+    private static final Pattern SELECTED_ASSIGNEE = Pattern.compile(
+            "(?iu)\\bthành\\s+viên\\s+([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\\b");
+    private static final Pattern BARE_CLOCK = Pattern.compile(
+            "(?iu)(?:(?:lúc|at)\\s+)?([01]?\\d|2[0-3]):([0-5]\\d)[.!]?");
+
     private final AgentDraftContextRepository repository;
     private final OperationsClock clock;
     private final CattleCodeLookup cattleCodes;
@@ -39,7 +49,18 @@ class AgentDraftContextService {
         boolean revision = loaded.proposalId() != null && !delegated && AgentDraftContext.hasRevisionCue(currentText);
         List<TurnEntry> activeTurns = "OPEN".equals(loaded.status()) && (loaded.proposalId() == null || revision)
                 ? loaded.activeTurns() : List.of();
+        List<FarmAssigneeLookup.Candidate> freshAssignees = owner && !delegated && !activeTurns.isEmpty()
+                && loaded.proposalId() == null && standaloneWork(currentText, anchorNow)
+                ? currentWorkAssignees(farmId, currentText) : List.of();
+        boolean startsNewWork = freshAssignees.size() == 1;
+        if (startsNewWork) activeTurns = List.of();
         List<TurnEntry> recentHistory = loaded.recentHistory();
+        if (owner && !delegated && loaded.proposalId() == null && loaded.awaitsWorkFinish()
+                && activeTurns.size() == 1) {
+            TurnEntry open = activeTurns.getFirst();
+            String bound = finishReply(open, currentText, anchorNow);
+            if (bound != null && currentWorkAssignees(farmId, open.text()).size() == 1) currentText = bound;
+        }
 
         String cattleEvidence = combineEvidence(activeTurns, recentHistory, currentText);
         String activeEvidence = combineEvidence(activeTurns, List.of(), currentText);
@@ -52,15 +73,57 @@ class AgentDraftContextService {
         List<FeedTypeLookup.Candidate> feeds = safeList(feedTypes.matchingActiveFeedTypes(farmId, activeEvidence));
         // Security boundary: Workers must NEVER gain access to a member/user directory.
         List<FarmAssigneeLookup.Candidate> farmAssignees = owner
-                ? safeList(assignees.matchingActiveAssignees(farmId, activeEvidence))
+                ? (startsNewWork ? freshAssignees : safeList(assignees.matchingActiveAssignees(farmId, activeEvidence)))
                 : List.of();
 
         return new AgentDraftContext(
                 farmId, actorId, conversationId, owner, delegated,
                 anchorNow, zone, loaded.version(), loaded.messageCount(),
-                loaded.status(), canonicalTurns(activeTurns, farmCodes), canonicalTurns(recentHistory, farmCodes),
+                loaded.status(), canonicalTurns(activeTurns, farmCodes),
+                startsNewWork ? List.of() : canonicalTurns(recentHistory, farmCodes),
                 AgentCattleCodeVariants.canonicalize(currentText, farmCodes),
                 cattle, barns, batches, feeds, farmAssignees, revision ? loaded.proposalId() : null);
+    }
+
+    /** shortcut: only a same-day, single-clock reply to an explicit finish question; ask for a date on longer spans. */
+    private static String finishReply(TurnEntry open, String text, LocalDateTime now) {
+        if (text == null || open.text() == null
+                || !START_LABEL.matcher(open.text()).find() || !DUE_LABEL.matcher(open.text()).find()) return null;
+        var clock = BARE_CLOCK.matcher(text.strip());
+        if (!clock.matches()) return null;
+        var parsed = AgentDraftContext.singleTurn(open.text(), open.anchorAt(), ZoneId.of(open.anchorZone()))
+                .resolveWorkTemporalTimeline();
+        var window = parsed.resolvedDateTimes().stream().distinct().sorted().toList();
+        if (parsed.ambiguousOrContradictory() || window.size() != 2 || window.stream().anyMatch(parsed::isGroundedFinish)) {
+            return null;
+        }
+        var start = window.getFirst();
+        var due = window.getLast();
+        var finish = start.toLocalDate().atTime(LocalTime.of(Integer.parseInt(clock.group(1)), Integer.parseInt(clock.group(2))));
+        if (!start.isAfter(now) || !start.toLocalDate().equals(due.toLocalDate())
+                || !finish.isAfter(start) || finish.isAfter(due)) return null;
+        return "dự kiến xong lúc " + finish.toLocalTime();
+    }
+
+    private List<FarmAssigneeLookup.Candidate> currentWorkAssignees(UUID farmId, String text) {
+        var named = safeList(assignees.matchingActiveAssignees(farmId, text));
+        var selected = SELECTED_ASSIGNEE.matcher(text);
+        if (!selected.find()) return named;
+        UUID id = UUID.fromString(selected.group(1));
+        if (selected.find() || named.stream().anyMatch(candidate -> !id.equals(candidate.membershipId()))) return List.of();
+        return assignees.displayActiveAssignee(farmId, id)
+                .map(label -> List.of(new FarmAssigneeLookup.Candidate(id, label))).orElseGet(List::of);
+    }
+
+    /** Do not drop an open clarification for a fragment, edit or ambiguous timeline. */
+    private static boolean standaloneWork(String text, LocalDateTime anchorNow) {
+        String normalized = AgentInputNormalizer.normalize(text);
+        if (normalized == null || !NEW_WORK.matcher(normalized.strip()).find()
+                || AgentDraftContext.hasRevisionCue(normalized)
+                || !START_LABEL.matcher(normalized).find() || !DUE_LABEL.matcher(normalized).find()) return false;
+        var parsed = AgentRelativeTimeParser.parse(normalized, anchorNow);
+        return !parsed.ambiguous() && !parsed.contradiction() && parsed.hasAnyDate()
+                && parsed.times().size() == 3 && parsed.times().stream().anyMatch(t -> t.finishCue());
     }
 
     private static List<TurnEntry> canonicalTurns(List<TurnEntry> turns, List<String> farmCodes) {
@@ -71,11 +134,12 @@ class AgentDraftContextService {
 
     /** Executed inside the persistence lock after conversation & quota validation. */
     void recordOutcome(AgentDraftContext context, Kind outcomeKind, int savedMessageDelta) {
-        recordOutcome(context, outcomeKind, savedMessageDelta, null);
+        recordOutcome(context, outcomeKind, savedMessageDelta, null, false);
     }
 
     /** {@code proposalId}: the proposal this turn created; the next turn may replace it with an explicit edit. */
-    void recordOutcome(AgentDraftContext context, Kind outcomeKind, int savedMessageDelta, UUID proposalId) {
+    void recordOutcome(AgentDraftContext context, Kind outcomeKind, int savedMessageDelta, UUID proposalId,
+                       boolean awaitsWorkFinish) {
         if (context == null || context.conversationId() == null) return;
         TurnEntry current = new TurnEntry(clip(context.currentText()), context.anchorNow(), context.anchorZone().getId());
         List<TurnEntry> nextRecent = appendBounded(context.recentHistory(), current);
@@ -86,7 +150,8 @@ class AgentDraftContextService {
         repository.verifyAndSave(
                 context.farmId(), context.actorId(), context.conversationId(),
                 context.expectedContextVersion(), context.expectedMessageCount(),
-                savedMessageDelta, nextStatus, new StoredState(nextActive, nextRecent, proposed ? proposalId : null));
+                savedMessageDelta, nextStatus, new StoredState(nextActive, nextRecent, proposed ? proposalId : null,
+                        outcomeKind == Kind.CLARIFICATION && awaitsWorkFinish ? Boolean.TRUE : null));
     }
 
     private static List<TurnEntry> appendBounded(List<TurnEntry> existing, TurnEntry next) {

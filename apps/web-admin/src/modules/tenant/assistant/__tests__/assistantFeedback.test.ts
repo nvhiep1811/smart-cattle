@@ -208,6 +208,9 @@ test('cancelled drafts are recognized by server metadata, not by translated pros
 
 test('a standalone cancellation follows an open draft even when Ask is selected', () => {
   for (const phrase of [
+    'Thôi.',
+    'Stop!',
+    'Thôi, không giao việc đó nữa.',
     'Thôi, đừng tạo nữa.',
     'Hủy bỏ bản nháp!',
     'Không cần nữa',
@@ -221,6 +224,8 @@ test('a standalone cancellation follows an open draft even when Ask is selected'
 
 test('questions and mixed instructions are not treated as standalone cancellations', () => {
   for (const phrase of [
+    'Thôi, cho tôi xem lịch hôm nay.',
+    'Stop feeding at 08:00.',
     'Hủy bỏ bản nháp được không?',
     'Đừng tạo nữa, cho tôi xem lịch hôm nay',
     'Không cần nữa thì chuyện gì xảy ra?',

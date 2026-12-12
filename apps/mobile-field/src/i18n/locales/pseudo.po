@@ -2380,6 +2380,11 @@ msgstr ""
 msgid "Thông báo đẩy"
 msgstr ""
 
+#: src/features/cattle/components/WorkButtons.tsx:59
+#: src/features/cattle/screens/CowScreen.tsx:294
+msgid "Thông số"
+msgstr ""
+
 #: src/components/ui/InlineRetryButton.tsx:18
 #: src/features/scan/components/ResultCard.tsx:180
 #: src/features/tasks/components/UpcomingTaskList.tsx:134
@@ -2619,6 +2624,7 @@ msgstr ""
 msgid "Việc đã nộp hoặc chưa bắt đầu. Kéo lại rồi thử."
 msgstr ""
 
+#: src/features/cattle/components/WorkButtons.tsx:50
 #: src/features/tasks/screens/HomeScreen.tsx:351
 msgid "Việc khác"
 msgstr ""

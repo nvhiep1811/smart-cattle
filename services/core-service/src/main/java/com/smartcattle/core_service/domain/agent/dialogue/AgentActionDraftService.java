@@ -280,7 +280,8 @@ public class AgentActionDraftService {
             if (noAction.reason() == AgentActionDraftChoice.Reason.UNSUPPORTED) {
                 return new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.unsupported"), null);
             }
-            return new DraftDecision(Kind.CLARIFICATION, missingMessage(noAction.missingField()), null);
+            return new DraftDecision(Kind.CLARIFICATION, missingMessage(noAction.missingField()), null, null, null,
+                    noAction.missingField() == AgentActionDraftChoice.MissingField.BUSY_UNTIL);
         }
         if (choice instanceof AgentActionDraftChoice.ProposeTyped proposedTyped) {
             // Security invariant: check tool role before field/source validation to prevent clarification enumeration.
@@ -311,7 +312,8 @@ public class AgentActionDraftService {
                         : new DraftDecision(Kind.CLARIFICATION,
                                 rejected.missingField() == null
                                         ? typedClarification(proposedTyped.toolName()) + understood(draftContext)
-                                        : missingMessage(rejected.missingField()), null);
+                                        : missingMessage(rejected.missingField()), null, null, null,
+                                rejected.missingField() == AgentActionDraftChoice.MissingField.BUSY_UNTIL);
             } catch (FeedingInCarePlan onCalendar) {
                 return new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.feed-in-care-plan"), null);
             } catch (OperationsNotFoundException notFound) {
@@ -399,7 +401,7 @@ public class AgentActionDraftService {
     private DraftDecision withExit(DraftDecision decision, AgentDraftContext context) {
         if (decision.kind() != Kind.CLARIFICATION || context == null || context.activeTurns().size() < 2) return decision;
         return new DraftDecision(decision.kind(), decision.message() + " " + text("agent.draft.exit-hint"),
-                decision.request(), decision.toolName(), decision.action());
+                decision.request(), decision.toolName(), decision.action(), decision.awaitsWorkFinish());
     }
 
     /** Echoes only what the user's own text grounded, so a repeated question shows what was already understood. */

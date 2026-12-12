@@ -1,12 +1,15 @@
 package com.smartcattle.core_service.integration.agent;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.agent.api.AgentIntent;
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.MissingField;
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.NoAction;
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.ProposeTyped;
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.Reason;
+import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
+import com.smartcattle.core_service.integration.ai.AiProviderFailure;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.proposal.DelegatedProposalTestDatabase;
 import java.time.LocalDate;
@@ -249,6 +252,73 @@ class AgentNaturalInteractionIntegrationTest extends DelegatedProposalTestDataba
         assertThat(answer.at("/proposal/proposedChanges/plannedQuantity").decimalValue()).isEqualByComparingTo("2.5");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM feeding_schedules WHERE farm_id=?",
                 Long.class, actor.farm())).isZero();
+    }
+
+    @Test
+    void providerFailureDoesNotForgetAnOpenClarification() throws Exception {
+        Worker worker = namedWorker();
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        String open = "Giao việc Dọn máng ăn cho @Lô Văn A, bắt đầu " + date + " 5:00, hạn " + date + " 8:00";
+        String failed = "bận đến 06:50";
+        String corrected = "bận đến 06:45";
+        when(drafts.plan(open)).thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.BUSY_UNTIL));
+        when(drafts.plan(failed)).thenThrow(new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, AiFailureEvidence.NO_DISPATCH));
+        when(drafts.plan(corrected)).thenReturn(workCandidate(worker, date, 6, 45));
+
+        assertThat(draft(key(), open, 201).at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        draft(key(), failed, 503);
+        assertThat(workCount()).isZero();
+        JsonNode answer = draft(key(), corrected, 201).path("data");
+        assertWorkProposal(answer, worker, date, 6, 45);
+
+        JsonNode history = call(as(get("/agent/conversations/{id}", conversation), actor), null, 200).at("/data/messages");
+        JsonNode failedPrompt = history.get(2);
+        assertThat(failedPrompt.path("content").asString()).isEqualTo(failed);
+        assertThat(failedPrompt.hasNonNull("data")).isFalse();
+        assertThat(workCount()).isZero();
+    }
+
+    @Test
+    void bareClockIsAWorkFinishOnlyWhenThatFieldWasRequested() throws Exception {
+        Worker worker = namedWorker();
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        String open = "Giao việc Dọn máng ăn cho @Lô Văn A, bắt đầu " + date + " 5:00, hạn " + date + " 8:00";
+        String bare = "Lúc 6:45.";
+        when(drafts.plan(open)).thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.BUSY_UNTIL));
+        assertThat(draft(key(), open, 201).at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        when(drafts.plan(anyString())).thenReturn(workCandidate(worker, date, 6, 45));
+        assertWorkProposal(draft(key(), bare, 201).path("data"), worker, date, 6, 45);
+        JsonNode history = call(as(get("/agent/conversations/{id}", conversation), actor), null, 200).at("/data/messages");
+        assertThat(history.get(2).path("content").asString()).isEqualTo(bare);
+
+        conversation = createConversationFixture();
+        when(drafts.plan(open)).thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.MULTIPLE));
+        assertThat(draft(key(), open, 201).at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        when(drafts.plan(anyString())).thenReturn(workCandidate(worker, date, 6, 45));
+        assertThat(draft(key(), bare, 201).at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+
+        conversation = createConversationFixture();
+        when(drafts.plan(open)).thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.BUSY_UNTIL));
+        assertThat(draft(key(), open, 201).at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        when(drafts.plan(anyString())).thenReturn(workCandidate(worker, date, 9, 0));
+        assertThat(draft(key(), "Lúc 9:00.", 201).at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        assertThat(workCount()).isZero();
+    }
+
+    @Test
+    void suggestedStopWordClosesOnlyTheOpenDraft() throws Exception {
+        Worker worker = namedWorker();
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        String open = "Giao việc Dọn máng ăn cho @Lô Văn A, bắt đầu " + date + " 5:00, hạn " + date + " 8:00";
+        when(drafts.plan(anyString())).thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.BUSY_UNTIL));
+        assertThat(draft(key(), open, 201).at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        assertThat(draft(key(), "Thôi.", 201).at("/data/kind").asString()).isEqualTo("UNSUPPORTED");
+        JsonNode history = call(as(get("/agent/conversations/{id}", conversation), actor), null, 200).at("/data/messages");
+        assertThat(history.get(3).at("/data/draftOutcome").asString()).isEqualTo("CANCELLED");
+
+        when(drafts.plan(anyString())).thenReturn(workCandidate(worker, date, 6, 45));
+        assertThat(draft(key(), "bận đến 06:45", 201).at("/data/proposal").isObject()).isFalse();
+        assertThat(workCount()).isZero();
     }
 
     private Worker namedWorker() throws Exception {

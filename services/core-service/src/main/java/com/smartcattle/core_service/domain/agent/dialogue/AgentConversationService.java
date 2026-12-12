@@ -219,7 +219,8 @@ public class AgentConversationService {
                     // A second model call on the same admission: its outcome is unknown until it returns.
                     evidence = AiFailureEvidence.UNKNOWN;
                     invocations.requireCurrent(invocation, null);
-                    var answer = readAnswers.compose(invocation, prompt, turn.toolName(), turn.data(), negotiated);
+                    var answer = readAnswers.compose(invocation, prompt, turn.toolName(), turn.data(), negotiated,
+                            history.isEmpty() ? null : history.getFirst());
                     if (answer.isPresent())
                         turn = new AgentTurn(ReplyKind.READ, turn.toolName(), answer.get(), turn.data(), turn.sources(),
                                 turn.suggestedToolName(), turn.replyLocale(), AgentReadPresentation.COMPOSED_VERSION);

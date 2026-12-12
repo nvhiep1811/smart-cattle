@@ -291,7 +291,7 @@ export function CowScreen({ id }: { id: string }) {
 
       {/* What a worker does for this cow on their own, as two equal buttons: anything shown by a photo, or its readings. */}
       <FooterBar
-        label="Thông số"
+        label={translate`Thông số`}
         wrapLabel
         icon={ClipboardPlus}
         tone="brand"

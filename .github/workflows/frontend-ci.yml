@@ -1,0 +1,65 @@
+name: Frontend gates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web build and Agent browser smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VITE_API_URL: /api/v1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - run: npm install --global pnpm@12.15.0
+      - run: pnpm --filter web-admin... install --frozen-lockfile
+      - run: pnpm --filter web-admin build
+      - name: Agent frontend unit tests
+        run: node --test apps/web-admin/src/modules/tenant/assistant/__tests__/*.test.ts
+      - run: python -m pip install playwright==1.64.1
+      - run: python -m playwright install --with-deps chromium
+      - name: Agent browser smoke with local API fixtures
+        run: |
+          node apps/web-admin/node_modules/vite/bin/vite.js preview apps/web-admin --host 127.0.0.1 --port 4188 --strictPort &
+          vite_pid=$!
+          trap 'kill "$vite_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 --max-time 2 http://127.0.0.1:4188/ -o /dev/null
+          python tools/ai-evaluation/agent_web_smoke.py
+
+  mobile:
+    name: Mobile typecheck, lint and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+      - run: npm install --global pnpm@12.15.0
+      - run: pnpm --filter mobile-field... install --frozen-lockfile
+      - run: pnpm --filter mobile-field typecheck
+      - run: pnpm --filter mobile-field lint
+      - run: pnpm --filter mobile-field test
