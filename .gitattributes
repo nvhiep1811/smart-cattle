@@ -1,8 +1,10 @@
 # This production init script is bind-mounted into Linux, including from Windows checkouts.
 infrastructure/postgres/initialize-roles.sh text eol=lf
 infrastructure/nginx/tests/offline_security.sh text eol=lf
+infrastructure/nginx/docker-entrypoint.d/14-render-gateway-roles.sh text eol=lf
 infrastructure/nginx/docker-entrypoint.d/15-render-gateway-domains.sh text eol=lf
 infrastructure/nginx/docker-entrypoint.d/16-cloudflare-realip.sh text eol=lf
+infrastructure/nginx/docker-entrypoint.d/17-render-runtime-config.sh text eol=lf
 tools/ci/deploy_vps.sh text eol=lf
 tools/ci/tests/deploy_vps_fixture.sh text eol=lf
 

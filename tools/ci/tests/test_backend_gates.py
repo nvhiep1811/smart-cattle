@@ -335,7 +335,7 @@ class BackendGatesTest(unittest.TestCase):
     def test_docker_pulls_pinned_nginx_before_running_owned_gateway_fixtures(self):
         root = Path('repo').resolve()
         commands = [step['command'] for step in self.runner.plan('docker', root)]
-        pull = ['docker', 'pull', 'nginx:1.30.4-alpine3.24']
+        pull = ['docker', 'pull', 'nginx:1.30.9-alpine3.24']
         runtime = [sys.executable, 'infrastructure/nginx/tests/gateway_smoke.py']
         self.assertIn(pull, commands)
         self.assertIn(runtime, commands)

@@ -1,7 +1,7 @@
 # ==================================================
 # Stage 1: Build Python FastAPI Dependencies
 # ==================================================
-FROM python:3.12.14-slim AS builder
+FROM python:3.12.16-slim AS builder
 
 WORKDIR /app
 
@@ -31,13 +31,15 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
 # ==================================================
 # Stage 2: Production Runtime
 # ==================================================
-FROM python:3.12.14-slim AS runner
+FROM python:3.12.16-slim AS runner
 
 WORKDIR /app
 
 # NumPy/Pillow/ONNX wheels do not need the removed OpenCV GL/GLib stack.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    && apt-get install -y --only-upgrade --no-install-recommends \
+        libc-bin libc6 libssl3t64 libzstd1 openssl openssl-provider-legacy \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root system user

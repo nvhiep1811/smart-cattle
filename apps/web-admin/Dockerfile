@@ -38,7 +38,8 @@ RUN pnpm --filter web-admin build
 # ==================================================
 # Stage 2: Serve Static Assets via NGINX Alpine
 # ==================================================
-FROM nginx:1.30.4-alpine3.24 AS runner
+FROM nginx:1.30.9-alpine3.24 AS runner
+RUN apk --no-cache upgrade busybox busybox-binsh ssl_client
 
 # Copy compiled static assets from builder stage
 COPY --from=builder /app/apps/web-admin/dist /usr/share/nginx/html

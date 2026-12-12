@@ -7,8 +7,15 @@ $values=@{}
 foreach($line in Get-Content -LiteralPath $example){
     if($line -match '^([A-Z][A-Z0-9_]*)=(.*)$'){$values[$Matches[1]]=$Matches[2]}
 }
+$expectedScannerImage=$values['CLAMAV_IMAGE']
+if($expectedScannerImage -cnotmatch '^clamav/clamav:(\d+\.\d+\.\d+)_base-debian@sha256:[0-9a-f]{64}$'){
+    throw 'Expected a digest-pinned official ClamAV image in .env.example'
+}
+$scannerVersion=$Matches[1]
 $overrides=@{
     POSTGRES_DB='attachment_config_fixture';POSTGRES_USER='fixture';POSTGRES_PASSWORD='fixture-not-a-real-password';
+    POSTGRES_RUNTIME_PASSWORD='fixture-runtime';POSTGRES_MIGRATION_PASSWORD='fixture-migration';
+    POSTGRES_BACKUP_PASSWORD='fixture-backup';GATEWAY_IMAGE_TAG='fixture';GATEWAY_TLS_CERT_DIR='./fixture-tls';
     REDIS_PASSWORD='fixture-not-a-real-password';JWT_SECRET='fixture-not-a-real-signing-key';
     AI_SERVICE_TOKEN='fixture-not-a-real-service-token';R2_ACCESS_KEY_ID='fixture';R2_SECRET_ACCESS_KEY='fixture';
     R2_ENDPOINT_URL='https://fixture.invalid';R2_BUCKET_NAME='diagnosis-fixture';
@@ -22,7 +29,8 @@ $overrides=@{
     ATTACHMENTS_FARM_STORAGE_MAX_BYTES='0';ATTACHMENTS_PRIVATE_BUCKET='';ATTACHMENTS_SCANNER_HOST='clamav';
     ATTACHMENTS_SCANNER_PORT='3310';ATTACHMENTS_VALIDATOR_CLASSPATH='/app/attachment-validator.jar';
     ATTACHMENTS_SPOOL_DIR='/tmp';ATTACHMENTS_DOWNLOAD_DEADLINE='PT120S';
-    CLAMAV_IMAGE='clamav/clamav:1.5.4_base-debian@sha256:974ff8d90d274ce85a0b9bb417497a6fd5201ef30f2fc83cb073b916f97727d5';
+    # Exercise each Compose file's default instead of overriding it with the expected image.
+    CLAMAV_IMAGE='';
     COMPOSE_PROFILES=''
 }
 foreach($name in $overrides.Keys){$values[$name]=$overrides[$name]}
@@ -51,7 +59,7 @@ try {
         Verify ($core.environment.ATTACHMENTS_DOWNLOAD_DEADLINE -eq 'PT120S') "$stage download deadline"
         Verify ($core.mem_limit -ge 3221225472) "$stage native and tmpfs headroom beyond heap/direct/parser ceilings"
         Verify ($core.pids_limit -ge 256) "$stage parser process budget"
-        Verify ($scanner.image -match '^clamav/clamav:1\.5\.4_base-debian@sha256:[0-9a-f]{64}$') "$stage immutable official scanner image"
+        Verify ($scanner.image -ceq $expectedScannerImage) "$stage immutable official scanner image"
         Verify ($null -eq $scanner.ports -or @($scanner.ports).Count -eq 0) "$stage no scanner published port"
         Verify ($scanner.profiles -contains 'attachments') "$stage scanner opt-in profile"
         Verify ($config.networks.attachment_private.internal -eq $true) "$stage private scan network"
@@ -91,7 +99,7 @@ try {
             @{Age=0;Ping=1;Good=$false},@{Age=0;Ping=0;Good=$false;Malformed=$true}
         )
         foreach($case in $cases){
-            $version=if($case.Malformed){'ClamAV invalid'}else{'ClamAV 1.5.4/99999/'+$now.AddSeconds(-$case.Age).ToString('ddd MMM d HH:mm:ss yyyy',$culture)}
+            $version=if($case.Malformed){'ClamAV invalid'}else{"ClamAV $scannerVersion/99999/"+$now.AddSeconds(-$case.Age).ToString('ddd MMM d HH:mm:ss yyyy',$culture)}
             # Run the actual script with only clamdscan/timeout substituted; no files or new container.
             $stub="clamdscan() { case `"`$*`" in *--version*) printf '%s\n' '$version';; *) return $($case.Ping);; esac; }`n"
             $stub+='timeout() { shift; "$@"; }'+"`n"

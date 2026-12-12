@@ -181,9 +181,16 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         MockHttpSession session = (MockHttpSession) page.getRequest().getSession();
         String oldId = session.getId();
         String username = jdbc.queryForObject("SELECT username FROM users WHERE id=?", String.class, actor.user());
-        var result = perform(post("/mcp/login").session(session).param(csrf.getParameterName(), csrf.getToken())
+        var result = perform(post("/mcp/login").session(session)
+                // MockMvc attaches the session but does not send its ID as a browser would.
+                .with(request -> {
+                    request.setRequestedSessionId(oldId);
+                    return request;
+                })
+                .param(csrf.getParameterName(), csrf.getToken())
                 .param("username", username).param("password", "StrongPass!123"))
-                .andExpect(status().is3xxRedirection()).andReturn();
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/mcp/login?authenticated")).andReturn();
         MockHttpSession authenticated = (MockHttpSession) result.getRequest().getSession(false);
         assertThat(authenticated.getId()).isNotEqualTo(oldId);
         var current = perform(get("/mcp/login").session(authenticated)).andExpect(status().isOk()).andReturn();

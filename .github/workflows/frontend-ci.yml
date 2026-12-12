@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
-      - run: npm install --global pnpm@12.15.0
+      - run: npm install --global pnpm@12.29.0
       - run: pnpm --filter web-admin... install --frozen-lockfile
       - run: pnpm --filter web-admin build
       - name: Agent frontend unit tests
@@ -58,7 +58,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .node-version
-      - run: npm install --global pnpm@12.15.0
+      - run: npm install --global pnpm@12.29.0
       - run: pnpm --filter mobile-field... install --frozen-lockfile
       - run: pnpm --filter mobile-field typecheck
       - run: pnpm --filter mobile-field lint

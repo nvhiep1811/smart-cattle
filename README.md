@@ -6,7 +6,7 @@ Hệ thống quản lý trang trại bò thịt. Chủ trại quản lý đàn, 
 
 ## Chạy trên máy cá nhân
 
-Cài Git, Docker Desktop chạy Linux containers (hoặc Docker Engine kèm Compose v2), Node theo [`.node-version`](.node-version) và pnpm theo trường `packageManager` trong [`package.json`](package.json). Bản này dùng Node 24.22.1 và pnpm 12.15.0. Nếu dùng Docker để build backend, không cần cài Java hay Python trên máy.
+Cài Git, Docker Desktop chạy Linux containers (hoặc Docker Engine kèm Compose v2), Node theo [`.node-version`](.node-version) và pnpm theo trường `packageManager` trong [`package.json`](package.json). Bản này dùng Node 24.22.1 và pnpm 12.29.0. Nếu dùng Docker để build backend, không cần cài Java hay Python trên máy.
 
 Lệnh dưới đây dùng PowerShell. Chạy từ thư mục gốc sau khi clone:
 
