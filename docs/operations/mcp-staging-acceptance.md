@@ -17,6 +17,13 @@ Regular CD is unchanged. `stage` defaults to MCP off. The explicit `mcp_staging`
 | `gateway-chain.pem`, `gateway-key.pem` | Gateway leaf/chain and key for the dedicated staging MCP hostname. |
 | `gateway-ca.pem` | Trust anchor for the direct local probe against the gateway certificate. The separate public probe uses system trust instead. |
 
+For the [non-root gateway](production-transport-readiness.md#operator-setup--not-executed-automatically),
+keep `gateway-chain.pem`, `gateway-key.pem` and `upstream-ca.pem` owned by `deploy`
+with mode `0640` and the dedicated gateway group (GID `10081` without remapping).
+These are individual read-only file mounts; keep the host directory at `0700`.
+The mounted public MCP template must also be readable by the gateway. Do not
+share the Core group, private signing key or keystore with the gateway.
+
 Set `MCP_TLS_KEY_STORE_PASSWORD` only in the staging VPS's protected `.env.prod`. Do not copy production secrets or reuse a production OAuth registration. The release includes only code and the checked-in Nginx template; all files above remain on the VPS. Compose resolves the template bind relative to the base manifest. Nginx verifies the upstream CA and `smartcattle-core` name independently of the browser-facing hostname. See the [Compose merge rules](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/) and [Nginx upstream TLS directives](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_ssl_name).
 
 ## Accept the exact candidate

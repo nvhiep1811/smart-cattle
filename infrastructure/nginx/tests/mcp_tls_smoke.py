@@ -115,6 +115,17 @@ class McpTlsGateway(GatewaySmoke):
                 self.assertEqual(status, 200)
                 self.assertEqual(json.loads(body)["uri"], upstream)
 
+    def test_approval_frame_policy(self):
+        for path in ("/api/v1/approvals/login", "/api/v1/approvals/delegated/example",
+                     "/api/v1/approvals/mcp/example"):
+            with self.subTest(path=path):
+                status, headers, _ = self.request_tls(path)
+                self.assertEqual(status, 200)
+                self.assertEqual(headers.get("Content-Security-Policy"), "frame-ancestors 'none'")
+                self.assertEqual(headers.get("Cache-Control"), "no-store")
+                self.assertEqual(headers.get("Strict-Transport-Security"), "max-age=31536000")
+        self.assertNotIn("Content-Security-Policy", self.request_tls("/api/v1/mcp")[1])
+
     def test_tls_bounds_body_and_checks_upstream_hostname_without_logging_query_credentials(self):
         for path, maximum in (("/api/v1/mcp", 65536), ("/api/v1/oauth2/token", 16384), ("/api/v1/mcp/login", 16384)):
             with self.subTest(path=path):
@@ -186,6 +197,11 @@ class ProductionMcpTlsGateway(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(json.loads(body)["uri"], upstream)
                 self.assertEqual(headers.get("Cache-Control"), "no-store")
+                if path.startswith("/api/v1/approvals/"):
+                    self.assertEqual(headers.get("Content-Security-Policy"), "frame-ancestors 'none'")
+                    self.assertEqual(headers.get("Strict-Transport-Security"), "max-age=31536000")
+                if path == "/api/v1/mcp":
+                    self.assertNotIn("Content-Security-Policy", headers)
         for path in ("/api/v1/farms/sample/ai-settings", "/api/v1/admin/users"):
             self.assertEqual(Fixture.request_tls(path, Host=Fixture.production_host)[0], 404)
         self.assertEqual(Fixture.request_tls("/api/v1/mcp", Host="other.example.test")[0], 426)
