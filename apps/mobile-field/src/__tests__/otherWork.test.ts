@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   buildOtherWorkTitle,
   formatLocalNow,
+  otherWorkCreation,
   otherWorkStageLabel,
   validateOtherWork,
 } from '../features/act/utils/otherWork.ts';
@@ -39,6 +40,14 @@ test('buildOtherWorkTitle prefers cow code, falls back to barn name, else plain 
 test('formatLocalNow formats local ISO timestamp with seconds', () => {
   const sample = new Date(2026, 11, 1, 8, 5, 9);
   assert.equal(formatLocalNow(sample), '2026-12-01T08:05:09');
+});
+
+test('other work retries reuse the creation key and original doneAt after a lost response', () => {
+  const checkpoint = {};
+  const first = otherWorkCreation(checkpoint, () => 'key-1', new Date(2026, 11, 1, 8, 5, 9));
+  const retry = otherWorkCreation(checkpoint, () => 'key-2', new Date(2026, 11, 1, 8, 7, 0));
+  assert.deepEqual(first, { key: 'key-1', doneAt: '2026-12-01T08:05:09' });
+  assert.deepEqual(retry, first);
 });
 
 test('otherWorkStageLabel maps each submission stage to clear Vietnamese copy', () => {

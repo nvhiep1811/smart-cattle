@@ -38,6 +38,20 @@ export function formatLocalNow(now = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 }
 
+export interface OtherWorkCreation {
+  key: string;
+  doneAt: string;
+}
+
+/** The server hashes the entire request, so a retry must keep doneAt together with its key. */
+export function otherWorkCreation(
+  checkpoint: { creation?: OtherWorkCreation },
+  newKey: () => string,
+  now?: Date,
+): OtherWorkCreation {
+  return (checkpoint.creation ??= { key: newKey(), doneAt: formatLocalNow(now) });
+}
+
 export type OtherWorkStage =
   | { kind: 'idle' }
   | { kind: 'creating' }
