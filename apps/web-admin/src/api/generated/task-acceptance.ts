@@ -200,7 +200,7 @@ export interface paths {
     put?: never;
     /**
      * A photo of one side of a cow, sent before its readings (they carry its id)
-     * @description Kept for a day for the readings that carry it, else let go with its file. Only its taker sees it until sent. The same Idempotency-Key gives back the photo a retried request kept.
+     * @description Kept for a day for the readings that carry it, else let go with its file. Only its taker sees it until sent. The same Idempotency-Key for this farm and user gives back the stored photo for the same cow, side and image. Pending uploads count towards both worker and farm limits. Retry an interrupted upload with the original key.
      */
     post: operations['photographSideForReadings'];
     delete?: never;
@@ -2544,7 +2544,7 @@ export interface operations {
         'multipart/form-data': {
           /**
            * Format: binary
-           * @description PNG or JPEG up to 5 MB
+           * @description PNG or JPEG up to 5 MiB and 20 megapixels with neither side above 8192 pixels
            */
           image: string;
           /** Format: uuid */
@@ -2580,7 +2580,21 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Image storage is unavailable */
+      /** @description Idempotency key already used for a different request */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Too many pending photos or bytes */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Storage unavailable or identical upload still in progress */
       503: {
         headers: {
           [name: string]: unknown;

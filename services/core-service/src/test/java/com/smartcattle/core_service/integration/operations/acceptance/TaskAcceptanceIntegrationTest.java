@@ -15,6 +15,10 @@ import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import javax.imageio.ImageIO;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,6 +39,12 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisImageStorage;
+import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisStorageException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.verify;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisPreview;
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisPreviewRepository;
 import com.smartcattle.core_service.integration.ai.VisionClient;
@@ -937,7 +947,7 @@ class TaskAcceptanceIntegrationTest {
     }
 
     JsonNode photo(Actor who, String line, String angle, String key, int expected) throws Exception {
-        var image = new MockMultipartFile("image", "skin.png", "image/png", new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 2});
+        var image = skinPhoto(2);
         var r = multipart(line + "/photos").file(image).param("angle", angle);
         r.with(req -> { req.setRemoteAddr(who.farm().toString()); return req; });
         r.header("Authorization", "Bearer " + who.token()).header("X-Farm-Id", who.farm()).header("Idempotency-Key", key);
@@ -1325,7 +1335,7 @@ class TaskAcceptanceIntegrationTest {
     }
 
     JsonNode closeUp(Actor who, String line, int expected) throws Exception {
-        var image = new MockMultipartFile("image", "skin.png", "image/png", new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1});
+        var image = skinPhoto(1);
         var r = multipart(line + "/scans").file(image);
         r.with(req -> { req.setRemoteAddr(who.farm().toString()); return req; });
         r.header("Authorization", "Bearer " + who.token()).header("X-Farm-Id", who.farm()).header("Idempotency-Key", UUID.randomUUID());
@@ -2528,6 +2538,110 @@ class TaskAcceptanceIntegrationTest {
     }
 
     @Test
+    void sidePhotoReplayMatchesBothAngleAndContent() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        UUID cow = jdbc.queryForObject("select id from cattle where barn_id=?", UUID.class, barnWithCattle(a, null, 1));
+        var first = uploadSide(mai, cow, "LEFT", 201, "retry", skinPhoto(3));
+        assertThat(uploadSide(mai, cow, "LEFT", 201, "retry", skinPhoto(3))).isEqualTo(first);
+        uploadSide(mai, cow, "FRONT", 409, "retry", skinPhoto(3));
+        uploadSide(mai, cow, "LEFT", 409, "retry", skinPhoto(4));
+        assertThat(uploadSide(worker(a), cow, "FRONT", 201, "retry", skinPhoto(3)).path("id")).isNotEqualTo(first.path("id"));
+        assertThat(jdbc.queryForObject("select count(*) from reading_side_photos where farm_id=?", Long.class, a.farm())).isEqualTo(2);
+    }
+
+    @Test
+    void pendingSidePhotosAreBoundedPerWorkerAndFarm() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        UUID cow = jdbc.queryForObject("select id from cattle where barn_id=?", UUID.class, barnWithCattle(a, null, 1));
+        jdbc.update("""
+                insert into reading_side_photos(id,farm_id,cattle_id,angle,object_key,media_type,taken_at,taken_by,expires_at,encoded_bytes)
+                select gen_random_uuid(),?,?,'LEFT','count','image/png',now(),?,now()+interval '1 day',90
+                from generate_series(1,64)""", a.farm(), cow, mai.user());
+        sidePhoto(mai, cow, "LEFT", 429);
+        sidePhoto(worker(a), cow, "LEFT", 201);
+        jdbc.update("""
+                insert into reading_side_photos(id,farm_id,cattle_id,angle,object_key,media_type,taken_at,taken_by,expires_at,encoded_bytes)
+                select gen_random_uuid(),?,?,'LEFT','count','image/png',now(),?,now()+interval '1 day',90
+                from generate_series(1,192)""", a.farm(), cow, mai.user());
+        sidePhoto(worker(a), cow, "LEFT", 429);
+    }
+
+    @Test
+    void unknownLegacySizesCountTowardsBothPendingByteLimits() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        UUID cow = jdbc.queryForObject("select id from cattle where barn_id=?", UUID.class, barnWithCattle(a, null, 1));
+        for (int batch = 1; batch <= 4; batch++) {
+            jdbc.update("""
+                    insert into reading_side_photos(id,farm_id,cattle_id,angle,object_key,media_type,taken_at,taken_by,expires_at)
+                    select gen_random_uuid(),?,?,'LEFT','legacy','image/png',now(),?,now()+interval '1 day'
+                    from generate_series(1,32)""", a.farm(), cow, mai.user());
+            if (batch == 1) sidePhoto(mai, cow, "LEFT", 429);
+        }
+        sidePhoto(worker(a), cow, "LEFT", 429);
+    }
+
+    @Test
+    void knownStorageFailureReleasesTheReservation() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        UUID cow = jdbc.queryForObject("select id from cattle where barn_id=?", UUID.class, barnWithCattle(a, null, 1));
+        when(storage.putTemporary(any(), any(), any()))
+                .thenThrow(new DiagnosisStorageException(DiagnosisStorageException.Reason.KNOWN_FAILURE));
+        sidePhoto(mai, cow, "LEFT", 503);
+        assertThat(jdbc.queryForObject("select count(*) from reading_side_photos where farm_id=?", Long.class, a.farm())).isZero();
+    }
+
+    @Test
+    void concurrentSidePhotosShareOneWriteAndCannotBeSentBeforeItFinishes() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        UUID cow = jdbc.queryForObject("select id from cattle where barn_id=?", UUID.class, barnWithCattle(a, null, 1));
+        var start = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            start.countDown();
+            assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
+            return null;
+        }).when(storage).putTemporary(any(), any(), any());
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(() -> uploadSide(mai, cow, "LEFT", 201, "parallel", skinPhoto(3)));
+            try {
+                assertThat(start.await(10, TimeUnit.SECONDS)).isTrue();
+                assertThat(jdbc.queryForObject("select count(*) from reading_side_photos where farm_id=?", Long.class, a.farm()))
+                        .isEqualTo(1);
+                uploadSide(mai, cow, "RIGHT", 409, "parallel", skinPhoto(3));
+                var again = pool.submit(() -> uploadSide(mai, cow, "LEFT", 201, "parallel", skinPhoto(3)));
+                release.countDown();
+                assertThat(again.get(10, TimeUnit.SECONDS)).isEqualTo(first.get(10, TimeUnit.SECONDS));
+                verify(storage).putTemporary(any(), any(), any());
+            } finally {
+                release.countDown();
+            }
+        }
+    }
+
+    @Test
+    void aStorageTimeoutKeepsACleanupRecordWithoutReusingItsKeyOnRetry() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        UUID cow = jdbc.queryForObject("select id from cattle where barn_id=?", UUID.class, barnWithCattle(a, null, 1));
+        when(storage.putTemporary(any(), any(), any()))
+                .thenThrow(new DiagnosisStorageException(DiagnosisStorageException.Reason.TIMEOUT))
+                .thenAnswer(i -> new DiagnosisImageStorage.StoredImage(i.getArgument(0), i.getArgument(2), ((byte[]) i.getArgument(1)).length));
+        uploadSide(mai, cow, "LEFT", 503, "timeout", skinPhoto(3));
+        var oldKey = jdbc.queryForObject("select object_key from reading_side_photos where farm_id=?", String.class, a.farm());
+        var kept = UUID.fromString(uploadSide(mai, cow, "LEFT", 201, "timeout", skinPhoto(3)).path("id").asText());
+        assertThat(jdbc.queryForObject("select object_key from reading_side_photos where id=?", String.class, kept)).isNotEqualTo(oldKey);
+        jdbc.update("update reading_side_photos set expires_at=? where object_key=?", clock.now().minusMinutes(1), oldKey);
+        sidePhotoService.expire();
+        assertThat(jdbc.queryForObject("select count(*) from diagnosis_image_cleanup_tasks where object_key=?", Long.class, oldKey)).isOne();
+        assertThat(jdbc.queryForObject("select count(*) from reading_side_photos where id=?", Long.class, kept)).isOne();
+    }
+
+    @Test
     void sidePhotosNeverSentAreLetGoWithTheirFiles() throws Exception {
         Actor a = owner();
         Actor mai = worker(a);
@@ -3085,12 +3199,14 @@ class TaskAcceptanceIntegrationTest {
         // T-F1 … T-F4
         UUID first = send(mai, cows.get(0), Map.of("weightKg", 205));
         UUID again = send(mai, cows.get(0), Map.of("weightKg", 206));
-        // Measured a little later the same day (two weigh-ins of a cow never share a moment).
-        jdbc.update("update work_task_readings set measured_at=measured_at - interval '5 minutes' where work_task_id=?", again);
         UUID next = send(mai, cows.get(1), Map.of("weightKg", 207));
-        assertThat(pointsOf(mai)).as("nothing before the owner accepts").isEmpty();
+        // Use a completed business day so distinct weigh-ins stay on the same date even at midnight.
+        LocalDate day = today().minusDays(1);
+        jdbc.update("update work_task_readings set measured_at=? where work_task_id in (?,?)", day.atTime(0, 3), first, next);
+        jdbc.update("update work_task_readings set measured_at=? where work_task_id=?", day.atTime(0, 8), again);
+        assertThat(pointsOf(mai, day)).as("nothing before the owner accepts").isEmpty();
         for (UUID t : List.of(first, again, next)) call(write(post("/work-tasks/" + t + "/review"), a), Map.of("decision", "ACCEPT"), 200);
-        assertThat(pointsOf(mai)).containsExactly("READINGS_OK:1", "READINGS_OK:1");
+        assertThat(pointsOf(mai, day)).containsExactly("READINGS_OK:1", "READINGS_OK:1");
         assertThat(count("growth_records", cows.get(0))).as("the second readings still enter the record").isEqualTo(weighIns + 2);
     }
 
@@ -3287,7 +3403,11 @@ class TaskAcceptanceIntegrationTest {
 
     /** The worker's lines this month as KIND:points, newest first. */
     List<String> pointsOf(Actor worker) throws Exception {
-        JsonNode month = read(worker, "/worker-points?month=" + java.time.YearMonth.from(clock.now()));
+        return pointsOf(worker, today());
+    }
+
+    List<String> pointsOf(Actor worker, LocalDate day) throws Exception {
+        JsonNode month = read(worker, "/worker-points?month=" + YearMonth.from(day));
         return StreamSupport.stream(month.spliterator(), false)
                 .filter(m -> m.path("membershipId").asText().equals(worker.member().toString()))
                 .flatMap(m -> StreamSupport.stream(m.path("lines").spliterator(), false))
@@ -3325,10 +3445,19 @@ class TaskAcceptanceIntegrationTest {
     }
 
     JsonNode sidePhoto(Actor by, UUID cow, String angle, int expected) throws Exception {
-        var image = new MockMultipartFile("image", "side.png", "image/png", new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 3});
+        return uploadSide(by, cow, angle, expected, UUID.randomUUID().toString(), skinPhoto(3));
+    }
+
+    MockMultipartFile skinPhoto(int width) throws Exception {
+        var bytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(width, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
+        return new MockMultipartFile("image", "skin.png", "image/png", bytes.toByteArray());
+    }
+
+    JsonNode uploadSide(Actor by, UUID cow, String angle, int expected, String key, MockMultipartFile image) throws Exception {
         var r = multipart("/work-tasks/readings/side-photos").file(image).param("cattleId", cow.toString()).param("angle", angle);
         r.with(req -> { req.setRemoteAddr(by.farm().toString()); return req; });
-        r.header("Authorization", "Bearer " + by.token()).header("X-Farm-Id", by.farm()).header("Idempotency-Key", UUID.randomUUID());
+        r.header("Authorization", "Bearer " + by.token()).header("X-Farm-Id", by.farm()).header("Idempotency-Key", key);
         return json.readTree(mvc.perform(r).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString()).path("data");
     }
 
