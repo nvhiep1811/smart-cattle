@@ -31,7 +31,11 @@ class GrowthCorrectionMigrationIntegrationTest extends GrowthCorrectionTestFixtu
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
 
     @DynamicPropertySource
-    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    static void schema(DynamicPropertyRegistry registry) {
+        SCHEMA.bind(registry);
+        // Follow Hikari's isolated schema and the transaction-local search_path, just like native SQL.
+        registry.add("spring.jpa.properties.hibernate.default_schema", () -> "");
+    }
 
     @AfterAll
     static void dropOwnedSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
@@ -94,7 +98,14 @@ class GrowthCorrectionMigrationIntegrationTest extends GrowthCorrectionTestFixtu
                 // Current state differs: replay must return the V88 receipt, not reexecute/create.
                 jdbc.update("update growth_records set weight_kg=230 where id=?",id);
                 try {
-                    var replay=call(as(post("/cattle/"+cow+"/growth-records"),a).header("Idempotency-Key",key),
+                    // V88 predates authentication generations. Sign in against the upgraded account.
+                    String username = jdbc.queryForObject("select username from users where id=?", String.class, a.user());
+                    var session = call(post("/auth/login"), Map.of("usernameOrEmail", username, "password", "StrongPass!123"), 200);
+                    assertThat(session.at("/user/id").asText()).isEqualTo(a.user().toString());
+                    // Both HTTP calls share this transaction; publish the generation for the native JWT query.
+                    tx.flush();
+                    Actor migrated = new Actor(session.path("token").asText(), a.farm(), a.user());
+                    var replay=call(as(post("/cattle/"+cow+"/growth-records"),migrated).header("Idempotency-Key",key),
                             Map.of("measuredAt","2026-01-11T09:00:00","weightKg",220,"note","original"),201);
                     assertThat(replay.path("id").asText()).isEqualTo(id.toString());
                     assertThat(replay.path("weightKg").decimalValue()).isEqualByComparingTo("220");
