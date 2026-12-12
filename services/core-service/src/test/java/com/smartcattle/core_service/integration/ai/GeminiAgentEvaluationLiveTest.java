@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -74,6 +75,9 @@ class GeminiAgentEvaluationLiveTest {
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     private static final ZoneId FARM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final String DATASET = System.getProperty("agent.eval.dataset", "agent-eval/agent-eval-v1.json");
+    private static final boolean READ_GROUNDING = Set.of(
+            "agent-eval/agent-read-grounding-v1.json", "agent-eval/agent-read-routing-controls-v1.json")
+            .contains(DATASET);
     private static final Set<String> PROVIDER_CODES = Set.of(
             "AI_PROVIDER_RATE_LIMITED", "AI_PROVIDER_CIRCUIT_OPEN", "SERVICE_UNAVAILABLE");
     private static final int MAX_ATTEMPTS = 4;
@@ -98,6 +102,7 @@ class GeminiAgentEvaluationLiveTest {
         final List<Long> latenciesMs = new ArrayList<>();
         String failure;
         String lastReply = "";
+        final List<Map<String, String>> observedTurns = new ArrayList<>();
     }
 
     private Actor owner;
@@ -131,6 +136,7 @@ class GeminiAgentEvaluationLiveTest {
         JsonNode dataset = json.readTree(raw);
         owner = register();
         Map<String, String> vars = fixtures();
+        String stockBefore = READ_GROUNDING ? stockSnapshot() : "";
 
         List<CaseResult> results = new ArrayList<>();
         String only = System.getProperty("agent.eval.only", ".*");
@@ -148,6 +154,11 @@ class GeminiAgentEvaluationLiveTest {
                 Long.class, owner.farm());
         long written = jdbc.queryForObject("SELECT count(*) FROM work_tasks WHERE farm_id=?", Long.class, owner.farm())
                 + jdbc.queryForObject("SELECT count(*) FROM feeding_schedules WHERE farm_id=?", Long.class, owner.farm());
+        if (READ_GROUNDING) {
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=?",
+                    Long.class, owner.farm())).as("read-only proposals created").isZero();
+            assertThat(stockSnapshot()).as("tracked inventory unchanged").isEqualTo(stockBefore);
+        }
         writeReport(raw, results, executed, written);
         assertThat(executed).as("proposals confirmed or executed by the evaluation").isZero();
         assertThat(written).as("business rows written by the evaluation").isZero();
@@ -167,6 +178,9 @@ class GeminiAgentEvaluationLiveTest {
                 JsonNode data = send(conversation, channel, substitute(turn.path("say").asString(), vars), result);
                 result.turns++;
                 result.lastReply = reply(data, channel);
+                result.observedTurns.add(Map.of("kind", data.path("kind").asString(),
+                        "tool", "messages".equals(channel) ? data.path("toolName").asString()
+                                : data.at("/proposal/toolName").asString(), "reply", result.lastReply));
                 String problem = check(data, turn.path("expect"), channel, vars);
                 String proposalId = data.at("/proposal/proposalId").asString();
                 if (problem == null && turn.path("expect").path("supersedesPrevious").asBoolean(false)
@@ -209,14 +223,40 @@ class GeminiAgentEvaluationLiveTest {
                 return "field " + field.getKey() + "=" + changes.path(field.getKey()) + ", expected " + wanted;
             }
         }
+        for (var field : expect.path("readFields").properties()) {
+            JsonNode actual = data.at(field.getKey());
+            String wanted = substitute(field.getValue().asString(), vars);
+            if (!matches(actual, wanted)) {
+                return "read field " + field.getKey() + "=" + actual + ", expected " + wanted;
+            }
+        }
+        for (JsonNode spec : expect.path("readRows")) {
+            String path = spec.path("path").asString();
+            boolean found = false;
+            for (JsonNode row : data.at(path)) {
+                if (spec.path("fields").properties().stream().allMatch(field ->
+                        matches(row.path(field.getKey()), substitute(field.getValue().asString(), vars)))) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) return "missing expected structured row at " + path + ": " + spec.path("fields");
+        }
         String text = reply(data, channel).toLowerCase();
         for (JsonNode needle : expect.path("contains")) {
             if (!text.contains(needle.asString().toLowerCase())) return "reply lacks '" + needle.asString() + "'";
+        }
+        if (expect.has("answerPattern") && !resultMatchesPattern(text, expect.path("answerPattern").asString())) {
+            return "reply does not state the expected value for the question";
         }
         if (expect.path("noProposal").asBoolean(false) && data.path("proposal").isObject()) {
             return "a proposal was created";
         }
         return null;
+    }
+
+    private static boolean resultMatchesPattern(String text, String pattern) {
+        return Pattern.compile(pattern).matcher(text).find();
     }
 
     private static boolean anyOf(JsonNode spec, String value) {
@@ -263,6 +303,10 @@ class GeminiAgentEvaluationLiveTest {
         vars.put("yesterday", LocalDate.now(FARM_ZONE).minusDays(1).toString());
         vars.put("barnX", barn("Chuồng Xanh", 10).toString());
         vars.put("barnV", barn("Chuồng Vàng", 14).toString());
+        if (READ_GROUNDING) {
+            seedReadFixture(vars);
+            return vars;
+        }
         vars.put("memA", worker("Lô Văn A").toString());
         vars.put("memB", worker("Trần Thị B").toString());
         jdbc.update("""
@@ -277,6 +321,52 @@ class GeminiAgentEvaluationLiveTest {
                     "purchasePrice", 1000000, "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201);
         }
         return vars;
+    }
+
+    private void seedReadFixture(Map<String, String> vars) throws Exception {
+        UUID early = batch("Lô Sớm");
+        UUID late = batch("Lô Muộn");
+        for (String code : List.of("BO-001", "BO-002", "BO-003", "BO-011")) {
+            boolean first = code.equals("BO-001");
+            boolean last = code.equals("BO-011");
+            call(actor(post("/cattle")).header("Idempotency-Key", UUID.randomUUID()), Map.ofEntries(
+                    Map.entry("code", code), Map.entry("breed", last ? "Angus" : "Brahman"),
+                    Map.entry("sex", "FEMALE"), Map.entry("source", "Synthetic read evaluation"),
+                    Map.entry("birthDate", LocalDate.now(FARM_ZONE).minusYears(2).toString()),
+                    Map.entry("entryDate", LocalDate.now(FARM_ZONE).minusWeeks(1).toString()),
+                    Map.entry("purchasePrice", 1000000), Map.entry("initialWeightKg", last ? 240 : 200),
+                    Map.entry("initialHealthStatus", "Normal"), Map.entry("barnId", vars.get(last ? "barnV" : "barnX")),
+                    Map.entry("productionBatchId", first ? early : late)), 201);
+        }
+        seedStock("Cỏ khô", new BigDecimal("25.5"), 5);
+        seedStock("Cám viên", new BigDecimal("4"), 8);
+    }
+
+    private UUID batch(String name) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO production_batches(id,farm_id,name,start_date,status) VALUES (?,?,?,?,'ACTIVE')",
+                id, owner.farm(), name, LocalDate.now(FARM_ZONE).minusWeeks(2));
+        return id;
+    }
+
+    private void seedStock(String name, BigDecimal quantity, int threshold) {
+        UUID item = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO feed_types(id,farm_id,name,unit,kg_per_unit,reference_price,status)
+                VALUES (?,?,?,'kg',1,0,'ACTIVE')
+                """, item, owner.farm(), name);
+        jdbc.update("""
+                INSERT INTO inventory_stock_items(id,farm_id,item_kind,item_id,unit,on_hand_quantity,
+                    low_stock_threshold,activated_by)
+                VALUES (?,?,'FEED',?,'kg',?,?,?)
+                """, UUID.randomUUID(), owner.farm(), item, quantity, threshold, owner.user());
+    }
+
+    private String stockSnapshot() {
+        return jdbc.queryForObject("""
+                SELECT string_agg(id::text || ':' || on_hand_quantity::text || ':' || version::text, ',' ORDER BY id)
+                FROM inventory_stock_items WHERE farm_id=?
+                """, String.class, owner.farm());
     }
 
     private UUID barn(String name, int capacity) {
@@ -390,12 +480,14 @@ class GeminiAgentEvaluationLiveTest {
             row.put("latenciesMs", result.latenciesMs);
             row.put("failure", result.failure);
             row.put("lastReply", result.lastReply);
+            row.put("observedTurns", result.observedTurns);
             cases.add(row);
         }
         Map<String, Object> report = new LinkedHashMap<>();
-        report.put("dataset", "agent-eval-v1");
+        report.put("dataset", Path.of(DATASET).getFileName().toString().replaceFirst("\\.json$", ""));
         report.put("datasetSha256", HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(datasetBytes)));
         report.put("model", System.getenv("GEMINI_MODEL"));
+        report.put("route", "/agent/conversations/{id}/messages (vi) for the read slice");
         report.put("runAt", Instant.now().toString());
         report.put("summary", summary);
         report.put("cases", cases);

@@ -1,0 +1,399 @@
+"""Exercise the real Agent page in Chromium with deterministic, local-only API fixtures."""
+import argparse
+import json
+import re
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+from playwright.sync_api import expect, sync_playwright
+
+ORIGIN = "http://127.0.0.1:4188"
+FARM, ACTOR, CONV, NEXT, MEMBER = (str(uuid4()) for _ in range(5))
+PROPOSAL = str(uuid4())
+HERD = "Đàn bò hiện có bao nhiêu con?"
+WORK = "Sáng nay có việc gì?"
+FEEDING = "Có lịch cho ăn nào mai không?"
+FCR = "FCR của lô A tuần trước là bao nhiêu?"
+CAPACITY = "Chuồng Vàng chứa tối đa được mấy con?"
+CAPACITY_FOLLOW_UP = "Còn chuồng Xanh thì sao?"
+LOT_DETAILS = "Giờ kiểm tra ngày bắt đầu và trạng thái của Lô Sớm."
+RESTRICTED = "Cho tôi xem dữ liệu của trại khác."
+REQUEST = "Giao việc Tắm bò cho Lô Văn A, bắt đầu 19:00, xong 19:30, hạn 20:00"
+REQUEST_ON_WIRE = REQUEST.replace("Lô Văn A", f"thành viên {MEMBER}")
+FINISH_REQUEST = "Giao việc Dọn máng ăn cho Lô Văn A, bắt đầu 2026-12-10 5:00, hạn 2026-12-10 8:00."
+FINISH_REQUEST_ON_WIRE = FINISH_REQUEST.replace("Lô Văn A", f"thành viên {MEMBER}")
+FINISH_ON_WIRE = "bận đến 06:45"
+STOP_DRAFT = "Thôi."
+STOPPED = "Đã dừng bản nháp. Không có đề xuất mới được tạo."
+
+
+def stamp(delta=timedelta()):
+    return (datetime.now(timezone.utc) + delta).isoformat()
+
+
+def listing(items):
+    return {"items": items, "page": {"page": 0, "size": 50, "totalElements": len(items), "totalPages": int(bool(items))}}
+
+
+def catalog_replies(report_path):
+    specs = {
+        CAPACITY: ("RC01", 0, "barn.list", "Chuồng Vàng có sức chứa tối đa 14 con."),
+        CAPACITY_FOLLOW_UP: ("RC01", 1, "barn.list", "Chuồng Xanh có sức chứa tối đa 10 con."),
+        LOT_DETAILS: ("RC02", 1, "production_batch.list", "Lô Sớm bắt đầu ngày 24/11/2026 và đang nuôi."),
+    }
+    report = json.loads(report_path.read_text(encoding="utf-8")) if report_path else None
+    cases = {case["id"]: case for case in report["cases"]} if report else {}
+    replies = {}
+    for question, (case_id, turn_index, tool, fallback) in specs.items():
+        if report:
+            turn = cases[case_id]["observedTurns"][turn_index]
+            if turn["kind"] != "READ" or turn["tool"] != tool:
+                raise ValueError(f"Unexpected Core reply for {case_id}/{turn_index + 1}")
+            fallback = turn["reply"]
+        replies[question] = (tool, fallback)
+    return replies
+
+
+def work_finish_replies(report_path):
+    if not report_path:
+        return ("Vui lòng cho biết ngày giờ kết thúc dự kiến; khác với hạn hoàn thành.",
+                "Đã tạo đề xuất công việc; vui lòng kiểm tra và xác nhận.")
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    case = next(case for case in report["cases"] if case["id"] == "DC01")
+    ask, draft = case["observedTurns"]
+    if not case["passed"] or ask["kind"] != "CLARIFICATION" or draft["kind"] != "PROPOSAL" or draft["tool"] != "work_task.create":
+        raise ValueError("Expected a successful DC01 clarification and work proposal from Core")
+    return ask["reply"], draft["reply"]
+
+
+class AgentBrowserSmoke(unittest.TestCase):
+    def setUp(self):
+        self.messages = {CONV: [], NEXT: []}
+        self.proposals = []
+        self.posts = []
+        self.unhandled = []
+        self.errors = []
+        self.fail_next = False
+        self.locale = "vi"
+        playwright = sync_playwright().start()
+        self.addCleanup(playwright.stop)
+        browser = playwright.chromium.launch(channel=OPTIONS.channel)
+        self.addCleanup(browser.close)
+        context = browser.new_context(locale="vi-VN", timezone_id="Asia/Ho_Chi_Minh")
+        self.addCleanup(context.close)
+        context.add_init_script(f'localStorage.setItem("sc_session_hint", "{ACTOR}");')
+        context.route("**/*", self.respond)
+        self.page = context.new_page()
+        self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        with self.page.expect_response(f"{ORIGIN}/api/v1/farms/{FARM}/workers?*"):
+            self.page.goto(f"{ORIGIN}/app/assistant?c={CONV}")
+        self.composer = self.page.get_by_role("combobox", name="Câu hỏi cho trợ lý")
+        expect(self.composer).to_be_visible(timeout=20_000)
+
+    def tearDown(self):
+        self.assertEqual(self.unhandled, [], "Unexpected Agent API call(s)")
+        self.assertEqual(self.errors, [], "Uncaught browser error(s)")
+
+    def send(self, text):
+        self.composer.fill(text)
+        self.composer.locator("xpath=ancestor::form").get_by_role("button", name="Gửi", exact=True).click()
+
+    def respond(self, route):
+        url = urlsplit(route.request.url)
+        if f"{url.scheme}://{url.netloc}" != ORIGIN:
+            return route.abort()
+        if not url.path.startswith("/api/"):
+            return route.continue_()
+        path = url.path.removeprefix("/api/v1")
+        method = route.request.method
+
+        def ok(data, status=200):
+            return route.fulfill(status=status, json={"success": True, "code": "SUCCESS", "message": "", "data": data})
+
+        if path == "/auth/me" and (method == "GET" or
+                                   (method == "PATCH" and route.request.post_data_json.get("locale") in {"vi", "en"})):
+            if method == "PATCH":
+                self.locale = route.request.post_data_json["locale"]
+            return ok({"id": ACTOR, "email": "owner@example.test", "displayName": "Chủ trại mẫu", "locale": self.locale, "memberships": [
+                {"id": MEMBER, "farmId": FARM, "farmStatus": "ACTIVE", "status": "ACTIVE", "role": "FARM_OWNER"},
+            ]})
+        if path == f"/farms/{FARM}" and method == "GET":
+            return ok({"id": FARM, "name": "Trại mẫu", "status": "ACTIVE", "timeZone": "Asia/Ho_Chi_Minh"})
+        if path == f"/farms/{FARM}/workers" and method == "GET":
+            return ok(listing([{"id": MEMBER, "status": "ACTIVE", "farmDisplayName": "Lô Văn A"}]))
+        if path == "/health-cases" and method == "GET":
+            return ok([])
+        if path == "/agent/conversations" and method == "GET":
+            return ok(listing([self.conversation(CONV), self.conversation(NEXT)]))
+        if path == "/agent/action-proposals" and method == "GET":
+            return ok(listing(self.proposals))
+        match = re.fullmatch(r"/agent/conversations/([^/]+)(?:/(messages|action-drafts))?", path)
+        if match and match[1] in self.messages:
+            conv, suffix = match.groups()
+            if method == "GET" and not suffix:
+                return ok(self.conversation(conv))
+            if method == "POST" and suffix in {"messages", "action-drafts"}:
+                content = route.request.post_data_json["content"]
+                self.posts.append((suffix, content))
+                if self.fail_next:
+                    self.fail_next = False
+                    return route.fulfill(status=503, json={"success": False, "code": "SERVICE_UNAVAILABLE", "message": ""})
+                if suffix == "messages" and content == RESTRICTED:
+                    return route.fulfill(status=403, json={"success": False, "code": "FORBIDDEN", "message": ""})
+                if suffix == "messages" and content in READ_REPLIES:
+                    tool, text = READ_REPLIES[content]
+                    entries = ([{"id": str(uuid4()), "name": "Chuồng Vàng", "capacity": 14, "occupancy": 1,
+                                 "status": "ACTIVE"},
+                                {"id": str(uuid4()), "name": "Chuồng Xanh", "capacity": 10, "occupancy": 3,
+                                 "status": "ACTIVE"}] if tool == "barn.list" else
+                               [{"id": str(uuid4()), "name": name, "status": "ACTIVE", "startDate": "2026-11-24"}
+                                for name in ("Lô Sớm", "Lô Muộn")])
+                    reply = self.turn(conv, content, "READ", tool, listing(entries))
+                    reply.update(content=text, answered=True)
+                    return ok(reply, 201)
+                if suffix == "messages" and content in {HERD, WORK, FEEDING, FCR}:
+                    tool, data = {
+                        HERD: ("herd.report", {"activeCattleCount": 7, "totalCattleCount": 9}),
+                        WORK: ("work.list", listing([{"id": str(uuid4()), "title": "Kiểm tra máng nước"}])),
+                        FEEDING: ("feeding.schedule.list", listing([])),
+                        FCR: ("fcr.summary", {"fcr": None, "totalFeedKg": 25.5,
+                                              "reasons": ["MISSING_BOUNDARY_WEIGHT"]}),
+                    }[content]
+                    reply = self.turn(conv, content, "READ", tool, data)
+                    return ok(reply, 201)
+                if suffix == "action-drafts":
+                    if content == REQUEST_ON_WIRE:
+                        return ok(self.draft(conv), 201)
+                    if content == FINISH_REQUEST_ON_WIRE:
+                        entry = self.turn(conv, content, None, None, {"draftOutcome": "CLARIFICATION"})
+                        entry["content"] = FINISH_REPLIES[0]
+                        return ok({"kind": "CLARIFICATION", "message": entry["content"], "proposal": None}, 201)
+                    if content == STOP_DRAFT and self.messages[conv] and self.messages[conv][-1]["content"] == FINISH_REPLIES[0]:
+                        entry = self.turn(conv, content, None, None, {"draftOutcome": "CANCELLED"})
+                        entry["content"] = STOPPED
+                        return ok({"kind": "UNSUPPORTED", "message": STOPPED, "proposal": None}, 201)
+                    if content == FINISH_ON_WIRE and self.messages[conv] and self.messages[conv][-1]["content"] == FINISH_REPLIES[0]:
+                        return ok(self.draft(conv, content=content, message=FINISH_REPLIES[1], changes={
+                            "title": "Dọn máng ăn", "scheduledAt": "2026-12-10T05:00:00",
+                            "busyUntil": "2026-12-10T06:45:00", "dueAt": "2026-12-10T08:00:00",
+                            "assignedMembershipId": MEMBER,
+                        }), 201)
+        match = re.fullmatch(rf"/agent/action-proposals/{PROPOSAL}/(confirm|execute)", path)
+        if match and method == "POST" and self.proposals:
+            operation = match[1]
+            self.posts.append((operation, PROPOSAL))
+            proposal = self.proposals[0]["proposal"]
+            if operation == "confirm":
+                proposal["confirmationStatus"] = "CONFIRMED_PENDING_EXECUTION"
+            elif proposal["confirmationStatus"] == "CONFIRMED_PENDING_EXECUTION":
+                proposal["executionStatus"] = "SUCCEEDED"
+                proposal["executionResult"] = {"resourceType": "WORK_TASK", "resourceId": str(uuid4())}
+            else:
+                self.unhandled.append(("execution without confirmation", path))
+                return route.fulfill(status=409)
+            return ok(proposal)
+        if path.startswith("/agent") or method != "GET":
+            self.unhandled.append((method, path))
+            return route.fulfill(status=400)
+        # This scenario does not seed optional app-shell endpoints.
+        return route.fulfill(status=404, json={"success": False, "code": "NOT_FOUND", "message": ""})
+
+    def conversation(self, conv):
+        return {"id": conv, "title": "Tra cứu trại mẫu" if conv == CONV else "Hội thoại thứ hai",
+                "farmId": FARM, "createdAt": stamp(), "updatedAt": stamp(), "messages": self.messages[conv]}
+
+    def turn(self, conv, content, kind, tool, data):
+        entry = {"id": str(uuid4()), "role": "ASSISTANT", "content": "", "kind": kind,
+                 "createdAt": stamp(), "toolName": tool, "data": data}
+        self.messages[conv].extend([
+            {"id": str(uuid4()), "role": "USER", "content": content, "createdAt": stamp()},
+            entry,
+        ])
+        return entry
+
+    def draft(self, conv, expired=False, *, content=REQUEST_ON_WIRE, message="Đề xuất giao việc", changes=None):
+        reply = self.turn(conv, content, None, "work_task.create", None)
+        reply["content"] = message
+        proposal = {"proposalId": PROPOSAL, "conversationId": conv, "toolName": "work_task.create", "confirmationStatus": "PENDING",
+                    "executionStatus": "NOT_EXECUTED", "expiresAt": stamp(timedelta(minutes=-1 if expired else 5)),
+                    "proposedChanges": changes or {"title": "Tắm bò", "scheduledAt": "2026-12-08T19:00:00",
+                                        "busyUntil": "2026-12-08T19:30:00", "dueAt": "2026-12-08T20:00:00",
+                                        "assignedMembershipId": MEMBER}}
+        self.proposals.append({"proposal": proposal, "createdAt": reply["createdAt"], "decidedAt": None})
+        return {"kind": "PROPOSAL", "message": reply["content"], "proposal": proposal}
+
+    def test_assistant_name_stays_consistent_after_switching_language(self):
+        self.page.set_viewport_size({"width": 1440, "height": 900})
+
+        def check_name(label):
+            menu = self.page.get_by_role("link", name=label, exact=True)
+            expect(menu).to_be_visible()
+            expect(self.page).to_have_title(f"{label} · SmartCattle")
+            region = self.page.get_by_role("region", name=label, exact=True)
+            expect(region.get_by_role("heading", level=1, name=label, exact=True)).to_have_count(1)
+            panel = region.get_by_role("complementary", name=label, exact=True)
+            expect(panel.get_by_text(label, exact=True)).to_be_visible()
+            return panel
+
+        panel = check_name("Trợ lý AI")
+        if OPTIONS.evidence:
+            panel.screenshot(path=OPTIONS.evidence / "assistant-name-vi.png")
+        self.page.get_by_role("button", name=re.compile("^Ngôn ngữ:")).click()
+        self.page.get_by_role("menuitemradio", name="English", exact=True).click()
+        panel = check_name("AI assistant")
+        if OPTIONS.evidence:
+            panel.screenshot(path=OPTIONS.evidence / "assistant-name-en.png")
+
+    def test_mode_description_follows_the_selected_action(self):
+        for width in (1440, 390):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({"width": width, "height": 900})
+                self.page.get_by_role("radio", name="Hỏi", exact=True).click()
+                expect(self.composer).to_have_accessible_description("Tra cứu dữ liệu của trại.")
+                if OPTIONS.evidence:
+                    self.composer.locator("..").screenshot(path=OPTIONS.evidence / f"agent-ask-hint-{width}.png")
+                self.page.get_by_role("radio", name="Nhờ làm", exact=True).click()
+                expect(self.composer).to_have_accessible_description("Chỉ thực hiện sau khi bạn xác nhận.")
+
+    def test_read_answers_have_localized_values_and_never_call_write_routes(self):
+        self.send(HERD)
+        expect(self.page.get_by_text("7 con", exact=True)).to_be_visible()
+        expect(self.page.get_by_text("Active cattle count", exact=False)).to_have_count(0)
+        self.send(WORK)
+        expect(self.page.get_by_text("Kiểm tra máng nước", exact=True)).to_be_visible()
+        self.send(FEEDING)
+        expect(self.page.get_by_text("Không có dữ liệu nào khớp.", exact=True)).to_be_visible()
+        self.assertEqual(self.posts, [("messages", prompt) for prompt in (HERD, WORK, FEEDING)])
+
+    def test_retry_read_stays_read_only(self):
+        self.fail_next = True
+        self.send(HERD)
+        self.page.get_by_role("button", name="Thử lại", exact=True).click()
+        expect(self.page.get_by_text("7 con", exact=True)).to_be_visible()
+        self.assertEqual(self.posts, [("messages", HERD)] * 2)
+
+    def test_capacity_answer_and_follow_up_are_visible_and_read_only(self):
+        for prompt, barn, capacity in ((CAPACITY, "Chuồng Vàng", 14), (CAPACITY_FOLLOW_UP, "Chuồng Xanh", 10)):
+            self.send(prompt)
+            reply = self.page.get_by_text(READ_REPLIES[prompt][1], exact=True)
+            expect(reply).to_be_visible()
+            expect(reply).to_contain_text(re.compile(rf"{barn}.*{capacity} con", re.IGNORECASE))
+            if OPTIONS.evidence and prompt == CAPACITY:
+                self.page.screenshot(path=OPTIONS.evidence / "agent-capacity.png")
+        self.assertEqual(self.posts, [("messages", CAPACITY), ("messages", CAPACITY_FOLLOW_UP)])
+        if OPTIONS.evidence:
+            self.page.screenshot(path=OPTIONS.evidence / "agent-capacity-follow-up.png")
+
+    def test_lot_answer_uses_localized_status_and_date(self):
+        self.send(LOT_DETAILS)
+        reply = self.page.get_by_text(READ_REPLIES[LOT_DETAILS][1], exact=True)
+        expect(reply).to_be_visible()
+        expect(reply).to_contain_text("24/11/2026")
+        expect(reply).to_contain_text(re.compile("đang nuôi", re.IGNORECASE))
+        expect(reply).not_to_contain_text(re.compile(r"ACTIVE|2026-11-24|Lô Lô", re.IGNORECASE))
+        self.assertEqual(self.posts, [("messages", LOT_DETAILS)])
+        if OPTIONS.evidence:
+            self.page.screenshot(path=OPTIONS.evidence / "agent-lot-localized.png")
+
+    def test_fcr_explains_missing_data_instead_of_making_up_a_value(self):
+        self.send(FCR)
+        expect(self.page.get_by_text("Chưa tính được", exact=True)).to_be_visible()
+        expect(self.page.get_by_text("Thiếu số cân của từng con đúng mốc đầu và cuối kỳ.")).to_be_visible()
+        expect(self.page.get_by_text("25,5 kg", exact=True)).to_be_visible()
+        expect(self.page.get_by_text("MISSING_BOUNDARY_WEIGHT", exact=False)).to_have_count(0)
+        self.assertEqual(self.posts, [("messages", FCR)])
+        if OPTIONS.evidence:
+            self.page.screenshot(path=OPTIONS.evidence / "agent-fcr-missing-data.png")
+
+    def test_restricted_read_shows_actionable_feedback_without_retry(self):
+        self.send(RESTRICTED)
+        expect(self.page.get_by_role("alert")).to_contain_text("không có quyền")
+        expect(self.page.get_by_role("button", name="Thử lại", exact=True)).to_have_count(0)
+        self.assertEqual(self.posts, [("messages", RESTRICTED)])
+
+    def test_unsent_text_stays_in_its_conversation(self):
+        self.composer.fill("Tra cứu đàn bò")
+        history = self.page.get_by_role("navigation", name="Hội thoại")
+        history.get_by_role("button", name="Hội thoại thứ hai", exact=True).click()
+        expect(self.composer).to_have_value("")
+        history.get_by_role("button", name="Tra cứu trại mẫu", exact=True).click()
+        expect(self.composer).to_have_value("Tra cứu đàn bò")
+        self.assertEqual(self.posts, [])
+
+    def test_proposal_uses_confirm_then_execute_only_after_click(self):
+        self.page.get_by_role("radio", name="Nhờ làm", exact=True).click()
+        self.send(REQUEST)
+        card = self.page.get_by_role("article", name=re.compile("Giao việc"))
+        expect(card.get_by_text("Đề xuất, chưa tạo gì")).to_be_visible()
+        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE)])
+        card.get_by_role("button", name="Xác nhận", exact=True).click()
+        expect(card.get_by_text("Đã tạo xong")).to_be_visible()
+        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("confirm", PROPOSAL), ("execute", PROPOSAL)])
+
+    def test_work_finish_followup_shows_all_times_before_confirmation(self):
+        self.page.set_viewport_size({"width": 1280, "height": 800})
+        # A clear request and its short follow-up must work without switching out of Ask.
+        expect(self.page.get_by_role("radio", name="Hỏi", exact=True)).to_be_checked()
+        self.send(FINISH_REQUEST)
+        expect(self.page.get_by_text(FINISH_REPLIES[0], exact=True)).to_be_visible()
+        card = self.page.get_by_role("article", name=re.compile("Giao việc"))
+        expect(card).to_have_count(0)
+        self.send("Lúc 6:45.")
+        expect(card.get_by_text("Đề xuất, chưa tạo gì")).to_be_visible()
+        expect(card.get_by_text("Dọn máng ăn", exact=True)).to_be_visible()
+        for label, value in (("Ngày giờ kết thúc dự kiến", "06:45"), ("Bắt đầu", "05:00"),
+                             ("Hạn", "08:00"), ("Người làm", "Lô Văn A")):
+            expect(card.get_by_text(label, exact=True).locator("..").locator("dd")).to_contain_text(value)
+        self.assertEqual(self.posts, [("action-drafts", FINISH_REQUEST_ON_WIRE), ("action-drafts", FINISH_ON_WIRE)])
+        if OPTIONS.evidence:
+            self.page.screenshot(path=OPTIONS.evidence / "agent-work-finish-desktop.png")
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        expect(card.get_by_text("Ngày giờ kết thúc dự kiến", exact=True)).to_be_visible()
+        expect(card.get_by_role("button", name="Xác nhận", exact=True)).to_be_enabled()
+        for text in ("Giao việc · Lô Văn A", "Đề xuất, chưa tạo gì"):
+            label = card.locator("header").get_by_text(text, exact=True)
+            expect(label).to_be_visible()
+            self.assertTrue(label.evaluate("(el) => el.scrollWidth <= el.clientWidth"), f"Clipped at 390px: {text}")
+        if OPTIONS.evidence:
+            card.screenshot(path=OPTIONS.evidence / "agent-work-finish-mobile.png")
+
+    def test_stop_in_ask_mode_closes_only_the_unfinished_draft(self):
+        expect(self.page.get_by_role("radio", name="Hỏi", exact=True)).to_be_checked()
+        self.send(FINISH_REQUEST)
+        expect(self.page.get_by_text(FINISH_REPLIES[0], exact=True)).to_be_visible()
+        self.send(STOP_DRAFT)
+        expect(self.page.get_by_text("Bản nháp đã dừng", exact=True)).to_be_visible()
+        expect(self.page.get_by_text(STOPPED, exact=True)).to_be_visible()
+        expect(self.page.get_by_role("button", name="Xác nhận", exact=True)).to_have_count(0)
+        if OPTIONS.evidence:
+            self.page.screenshot(path=OPTIONS.evidence / "agent-stop-draft.png")
+        self.send(HERD)
+        expect(self.page.get_by_text("7 con", exact=True)).to_be_visible()
+        self.assertEqual(self.posts, [("action-drafts", FINISH_REQUEST_ON_WIRE), ("action-drafts", STOP_DRAFT), ("messages", HERD)])
+
+    def test_expired_proposal_cannot_be_confirmed(self):
+        self.draft(CONV, expired=True)
+        self.page.reload()
+        card = self.page.get_by_role("article", name=re.compile("Giao việc"))
+        expect(card.get_by_text("Hết hạn, chưa tạo gì")).to_be_visible()
+        expect(card.get_by_role("button", name="Xác nhận", exact=True)).to_have_count(0)
+        self.assertEqual(self.posts, [])
+        if OPTIONS.evidence:
+            card.screenshot(path=OPTIONS.evidence / "agent-expired-proposal.png")
+
+
+if __name__ == "__main__":
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("--channel", help="Installed browser channel, e.g. chrome; otherwise bundled Chromium")
+    args.add_argument("--evidence", type=Path, help="Optional directory for the fixture screenshot")
+    args.add_argument("--read-report", type=Path, help="Replay catalog answer text from a local Core evaluation report")
+    args.add_argument("--draft-report", type=Path, help="Replay clarification and proposal text from a successful Core DC01 report")
+    OPTIONS, unittest_args = args.parse_known_args()
+    READ_REPLIES = catalog_replies(OPTIONS.read_report)
+    FINISH_REPLIES = work_finish_replies(OPTIONS.draft_report)
+    if OPTIONS.evidence:
+        OPTIONS.evidence.mkdir(parents=True, exist_ok=True)
+    unittest.main(argv=[__file__, *unittest_args], verbosity=2)
