@@ -204,6 +204,8 @@ class BackendGatesTest(unittest.TestCase):
              'tools/database/tests', '-p', 'test_backup_automation.py', '-v'],
             [sys.executable, '-m', 'unittest', 'discover', '-s',
              'infrastructure/nginx/tests', '-p', 'compose_contract_test.py', '-v'],
+            ['pwsh', '-NoProfile', '-NonInteractive', '-File',
+             'services/core-service/scripts/test-attachment-compose.ps1', '-Run'],
         ])
         self.assertTrue(all(step['cwd'] == root for step in steps))
         self.assertTrue(all(step['environment'] == {} for step in steps))
@@ -214,6 +216,7 @@ class BackendGatesTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('test_backup_automation.py', result.stdout)
         self.assertIn('compose_contract_test.py', result.stdout)
+        self.assertIn('test-attachment-compose.ps1', result.stdout)
         self.assertNotIn('test_role_isolation', result.stdout)
 
     def test_mcp_ui_gate_executes_native_node_regressions_without_installing_packages(self):
@@ -298,7 +301,9 @@ class BackendGatesTest(unittest.TestCase):
         self.assertEqual(args[:4], ('run', '--rm', '--network', 'none'))
         self.assertEqual(args[4], '--mount')
         self.assertTrue(args[5].endswith(',target=/run/gateway-certs,readonly'))
-        self.assertEqual(args[6:9], ('--entrypoint', 'sh', 'smartcattle-ci-gateway'))
+        self.assertEqual(args[-5:-2], ('--entrypoint', 'sh', 'smartcattle-ci-gateway'))
+        self.assertEqual(args[args.index('--cap-drop') + 1], 'ALL')
+        self.assertEqual(args[args.index('--sysctl') + 1], 'net.ipv4.ip_unprivileged_port_start=80')
         self.assertIn('nginx -t', args[-1])
         self.assertIn('test -s /usr/share/nginx/html/index.html', args[-1])
         self.assertIn('/usr/share/nginx/html/assets', args[-1])
