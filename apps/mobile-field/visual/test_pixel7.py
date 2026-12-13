@@ -1,5 +1,6 @@
 """Offline regression tests for the visual runner; never contact a device."""
 import io
+import subprocess
 import unittest
 from contextlib import ExitStack, redirect_stderr
 from http.client import IncompleteRead
@@ -13,6 +14,23 @@ import pixel7
 
 
 class VisualRunnerTests(unittest.TestCase):
+    def test_startup_retries_adb_timeout_once_then_restores_display(self):
+        def shell(*args):
+            return {("wm", "density"): "Physical density: 420",
+                    ("wm", "size"): "Physical size: 1080x2400"}.get(args, "1.0")
+
+        timeout = subprocess.TimeoutExpired(["adb", "exec-out", "screencap", "-p"], 20)
+        with (patch("sys.argv", ["pixel7.py", "--quick"]),
+              patch.object(pixel7, "adb", side_effect=["SmartCattle-Test", timeout, timeout]),
+              patch.object(pixel7, "launch"), patch.object(pixel7, "shell", side_effect=shell) as device,
+              patch.object(pixel7, "ACTUAL"), patch("time.sleep")):
+            with self.assertRaisesRegex(RuntimeError, "ADB"):
+                pixel7.main()
+        commands = [call.args for call in device.call_args_list]
+        self.assertEqual(sum(cmd[:2] == ("am", "start") for cmd in commands), 2)
+        self.assertIn(("settings", "put", "system", "font_scale", "1.0"), commands)
+        self.assertIn(("wm", "size", "reset"), commands)
+
     def test_scan_waits_for_all_three_cards_even_when_two_frames_match(self):
         full = Image.new("RGB", (200, 320), "white")
         full.putpixel((190, 3), (23, 100, 211))

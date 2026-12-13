@@ -222,11 +222,15 @@ def main():
                     shell("settings", "put", "system", "font_scale", str(scale))
                 time.sleep(1)
                 for attempt in range(2):
-                    shell("am", "start", "-S", "-W", "-a", "android.intent.action.VIEW", "-d", "exp://127.0.0.1:18981", EXPO)
                     try:
+                        shell("am", "start", "-S", "-W", "-a", "android.intent.action.VIEW",
+                              "-d", "exp://127.0.0.1:18981", EXPO)
                         frame(timeout=startup_timeout)
                         startup_timeout = 40
                         break
+                    except subprocess.SubprocessError as error:
+                        if attempt:
+                            raise RuntimeError(f"ADB failed during Expo startup after two attempts: {error}") from error
                     except RuntimeError:
                         if attempt:
                             raise
