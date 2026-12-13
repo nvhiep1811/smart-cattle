@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable } from 'react-native';
+import { CountBadge } from '@/components/ui/CountBadge';
 import { colors } from '@/theme/colors';
 import { useDesign } from '@/theme/responsive';
 import { selectionFeedback } from '@/utils/motion';
@@ -21,7 +22,7 @@ export function IconCircleButton({ icon: Icon, label, onPress, variant = 'plain'
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={badge ? `${label}, ${badge}` : label}
       onPress={() => {
         selectionFeedback();
         onPress();
@@ -40,26 +41,7 @@ export function IconCircleButton({ icon: Icon, label, onPress, variant = 'plain'
       })}
     >
       <Icon size={u(20)} strokeWidth={2.2} color={primary ? '#fff' : colors.ink} />
-      {badge ? (
-        <View
-          style={{
-            position: 'absolute',
-            top: -2,
-            right: -2,
-            minWidth: u(18),
-            height: u(18),
-            paddingHorizontal: u(4),
-            borderRadius: 999,
-            borderWidth: 2,
-            borderColor: colors.surface,
-            backgroundColor: colors.brand,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Text style={{ color: '#fff', fontSize: u(10), fontWeight: '700' }}>{badge}</Text>
-        </View>
-      ) : null}
+      <CountBadge count={badge ?? 0} anchor={{ top: -2, right: -2 }} />
     </Pressable>
   );
 }

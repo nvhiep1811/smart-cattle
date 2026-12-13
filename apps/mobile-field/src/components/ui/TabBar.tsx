@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { CountBadge } from '@/components/ui/CountBadge';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Camera, LifeBuoy, ListCheck, Tag, User, type LucideIcon } from 'lucide-react-native';
 import type { MessageDescriptor } from '@lingui/core';
@@ -39,7 +40,7 @@ const ITEMS: TabItemConfig[] = [
 /**
  * Bottom Navigation Bar:
  * Selected destination uses the brand tint and stronger icon and label weights.
- * Badge: 18x18 green circle (#00875a) with white text '1'.
+ * Support counts indicate tickets waiting for the member to confirm.
  */
 export function TabBar({
   state,
@@ -105,7 +106,11 @@ export function TabBar({
             key={key}
             accessibilityRole={route ? 'tab' : 'button'}
             accessibilityState={route ? { selected: active } : undefined}
-            accessibilityLabel={label}
+            accessibilityLabel={
+              key === 'support' && badgeCount > 0
+                ? t`Hỗ trợ, ${badgeCount} phiếu cần xác nhận`
+                : label
+            }
             android_ripple={{ color: 'rgba(0,0,0,0.06)', borderless: true }}
             onPress={() => {
               selectionFeedback();
@@ -146,39 +151,9 @@ export function TabBar({
             >
               <Icon size={u(25)} strokeWidth={strokeWidth} color={tint} />
 
-              {/* Notification Badge on "Hỗ trợ" Tab (Exact match with reference design) */}
-              {key === 'support' && badgeCount > 0 ? (
-                <View
-                  accessibilityLabel={t`${badgeCount} phiếu đang xử lý`}
-                  style={{
-                    position: 'absolute',
-                    top: -u(5),
-                    right: -u(9),
-                    minWidth: u(18),
-                    height: u(18),
-                    paddingHorizontal: u(4),
-                    borderRadius: u(9),
-                    backgroundColor: '#00875a',
-                    borderWidth: 2,
-                    borderColor: '#ffffff',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text
-                    maxFontSizeMultiplier={1}
-                    style={{
-                      color: '#ffffff',
-                      fontSize: u(10),
-                      fontWeight: '600',
-                      lineHeight: u(13),
-                      textAlign: 'center',
-                    }}
-                  >
-                    {badgeCount}
-                  </Text>
-                </View>
-              ) : null}
+              {key === 'support' && (
+                <CountBadge count={badgeCount} anchor={{ top: -u(5), right: -u(9) }} />
+              )}
             </View>
 
             {/* Tab Label */}
