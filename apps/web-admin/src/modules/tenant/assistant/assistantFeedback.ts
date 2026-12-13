@@ -3,9 +3,58 @@
  * for the farm assistant. Kept free of UI/i18n macro imports so Node's test runner verifies every rule directly.
  */
 
-import { feedingFrequencyAnswer, shortDateTimeAnswer, type ShortAnswerField } from './quickAnswers.ts';
+import {
+  feedingFrequencyAnswer,
+  isShortCalendarReply,
+  shortDateTimeAnswer,
+  type ShortAnswerField,
+} from './quickAnswers.ts';
 
 type AgentSendMode = 'ask' | 'act';
+type Member = { id: string; name: string };
+
+/** Only a deliberate @ selection disambiguates namesakes. Never match part of a word. */
+export function bindMentions(text: string, people: Member[], selected: Member[]): string | null {
+  const byName = new Map<string, Member[]>();
+  for (const p of people) {
+    const name = p.name.trim().normalize('NFC').toLowerCase();
+    if (!name) continue;
+    const group = byName.get(name) ?? [];
+    group.push(p);
+    byName.set(name, group);
+  }
+  if (!byName.size) return text;
+  const names = [...byName.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((name) => name.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g, '\\$&'));
+  const pattern = new RegExp(
+    '(?<![\\p{L}\\p{N}_@])(@?)(' + names.join('|') + ')(?![\\p{L}\\p{N}_])',
+    'giu',
+  );
+  let ambiguous = false;
+  const result = text.normalize('NFC').replace(pattern, (original, at, name, offset, source) => {
+    const matches = byName.get(name.toLowerCase());
+    // A name may also be an ordinary word in a task title or a date (e.g. Mai).
+    if (
+      !matches ||
+      (!at &&
+        source.trim() !== original &&
+        !/(?:^|\s)(?:assign|cho|phân công|giao)\s+$/iu.test(source.slice(0, offset)))
+    )
+      return original;
+    const chosen =
+      matches.length === 1
+        ? matches
+        : matches.filter((p) => at && selected.some((s) => s.id === p.id && s.name === p.name));
+    if (chosen.length !== 1) {
+      ambiguous = true;
+      return original;
+    }
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- Core membership token
+    return 'thành viên ' + chosen[0].id;
+  });
+  return ambiguous ? null : result;
+}
 export type DraftFollowup = {
   awaitingDraftFinish?: boolean;
   /** The last assistant turn produced a proposal, which Core replaces when it gets an explicit finish edit. */
@@ -14,17 +63,32 @@ export type DraftFollowup = {
   shortAnswerField?: ShortAnswerField | null;
 };
 
-type DraftHistoryMessage = { role: string; kind?: string | null; toolName?: string | null; data?: unknown };
+type DraftHistoryMessage = {
+  role: string;
+  kind?: string | null;
+  toolName?: string | null;
+  data?: unknown;
+};
 
-const hasDraftOutcome = ({ role, kind, toolName, data }: DraftHistoryMessage, outcome: string): boolean =>
-  role === 'ASSISTANT' && kind == null && toolName == null &&
-  !!data && typeof data === 'object' && 'draftOutcome' in data && data.draftOutcome === outcome;
+const hasDraftOutcome = (
+  { role, kind, toolName, data }: DraftHistoryMessage,
+  outcome: string,
+): boolean =>
+  role === 'ASSISTANT' &&
+  kind == null &&
+  toolName == null &&
+  !!data &&
+  typeof data === 'object' &&
+  'draftOutcome' in data &&
+  data.draftOutcome === outcome;
 
-export const isCancelledDraft = (message: DraftHistoryMessage) => hasDraftOutcome(message, 'CANCELLED');
-export const isDraftClarification = (message: DraftHistoryMessage) => hasDraftOutcome(message, 'CLARIFICATION');
+export const isCancelledDraft = (message: DraftHistoryMessage) =>
+  hasDraftOutcome(message, 'CANCELLED');
+export const isDraftClarification = (message: DraftHistoryMessage) =>
+  hasDraftOutcome(message, 'CLARIFICATION');
 
 const WORK_ASSIGNMENT_REQUEST =
-  /^(?:(?:hãy|nhờ bạn|giúp tôi|vui lòng|làm ơn|please)\s+)?(?:giao\s+(?:(?:việc|cho|anh|chị|cô|chú|bác|bạn)(?=[\s:]|$)|@)|assign(?=[\s:]|$))/iu;
+  /^(?:(?:hãy|nhờ bạn|giúp tôi|vui lòng|làm ơn|please)\s+)?(?:giao\s+(?:(?:việc|cho|anh|chị|cô|chú|bác|bạn)(?=[\s:]|$)|@)|phân\s+công(?=\s+(?!ai\b|gì\b|nào\b))|assign(?=[\s:]|$)|(?:lên|tạo|lập)\s+lịch\s+(?:vệ sinh|chăm sóc|kiểm tra|cho ăn|tiêm phòng)(?=\s|$)|schedule\s+(?:barn cleaning|cleaning|feeding|vaccination|care|a task)\b)/iu;
 const ASSIGNMENT_QUESTION =
   /[?？]|(?<![\p{L}\p{N}_])(?:(?:việc|cho)\s+(?:gì|nào|ai)|(?:lúc|khi)\s+nào|bao\s+nhiêu|mấy|what|which|who|whether)(?![\p{L}\p{N}_])|(?:^|\s)(?:chưa|không)[.!]*$/iu;
 // A second instruction addressed to the assistant is different from another duty for the assignee.
@@ -38,7 +102,8 @@ const MENTION_LOOKUP_OR_NEGATION =
 const WORK_FINISH_CORRECTION =
   /^(?:(?:à|không|no|actually),\s*)?(?:(?:đổi|sửa)\s+(?:giờ\s+)?kết\s+thúc(?:\s+dự\s+kiến)?\s+(?:sang|thành)|change\s+(?:the\s+)?(?:planned\s+)?(?:end|finish)(?:\s+time)?\s+to)\s+(?:(?:lúc|at)\s+)?(?:[01]?\d|2[0-3])\s*(?:[:h]\s*[0-5]\d|h|giờ)\s*[.!]?$/iu;
 const SHORT_CLOCK = /^(?:(?:lúc|at)\s+)?([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)(?:\s+nhé)?\s*[.!]?$/iu;
-const SHORT_DURATION = /^(?:(?:trong|for)\s+)?(?:(\d{1,4})\s*(?:phút|minutes?|mins?)|(nửa\s+(?:tiếng|giờ)|half\s+an\s+hour))(?:\s+nhé)?\s*[.!]?$/iu;
+const SHORT_DURATION =
+  /^(?:(?:trong|for)\s+)?(?:(\d{1,4})\s*(?:phút|minutes?|mins?)|(nửa\s+(?:tiếng|giờ)|half\s+an\s+hour))(?:\s+nhé)?\s*[.!]?$/iu;
 // Exact standalone phrases also recognized by Core. Don't discard the second half of a mixed request.
 const DRAFT_CANCELLATION =
   /^(?:thôi(?:(?:\s*,\s*|\s+)không\s+giao\s+việc(?:\s+đó)?\s+nữa)?|stop|(?:thôi(?:\s*,\s*|\s+))?(?:đừng\s+(?:tạo|ghi|lên\s+lịch)(?:\s+nữa)?|không\s+cần\s+nữa)|hủy\s+bỏ(?:\s+bản\s+nháp)?|never\s+mind|cancel\s+that)\s*[.!]*$/iu;
@@ -54,8 +119,13 @@ export const resolveAgentSendMode = (
   if (ASSIGNMENT_QUESTION.test(text)) return 'ask';
   if (hasDraftClarification && DRAFT_CANCELLATION.test(text)) return 'act';
   if (LATER_HOLD_OR_LOOKUP.test(text)) return 'ask';
-  if ((awaitingDraftFinish || hasRevisableProposal) && WORK_FINISH_CORRECTION.test(text)) return 'act';
-  if (WORK_ASSIGNMENT_REQUEST.test(text)) return 'act';
+  if ((awaitingDraftFinish || hasRevisableProposal) && WORK_FINISH_CORRECTION.test(text))
+    return 'act';
+  if (
+    WORK_ASSIGNMENT_REQUEST.test(text) &&
+    !/(?:^|\s)(?:đừng|khoan|chưa tạo|không tạo|do not|don't|don’t)(?=\s|$)/iu.test(text)
+  )
+    return 'act';
 
   // “Nhờ @tên …” can also be a lookup. Only auto-route this form when it has
   // a scheduled start and a deadline/finish; the server still validates their values.
@@ -72,27 +142,62 @@ export const prepareAgentTurn = (
   content: string,
   mode: AgentSendMode,
   followup?: DraftFollowup,
+  locale = 'vi',
 ): { mode: AgentSendMode; content: string } => {
   if (followup?.hasDraftClarification) {
     const input = content.trim().normalize('NFC');
     /* eslint-disable lingui/no-unlocalized-strings -- request text parsed by Core */
+    const english = /^en(?:-|$)/i.test(locale);
+    const finishCue = english ? 'finish at' : 'bận đến';
+    if (followup.shortAnswerField === 'reschedule' || followup.shortAnswerField === 'workDate') {
+      const replacement = shortDateTimeAnswer(input);
+      if (replacement) return { mode: 'act', content: replacement };
+      if (followup.shortAnswerField === 'workDate' && isShortCalendarReply(input))
+        return { mode: 'act', content: input };
+    }
+    if (followup.shortAnswerField === 'finish') {
+      const time = SHORT_CLOCK.exec(input);
+      if (time)
+        return { mode: 'act', content: finishCue + ' ' + time[1].padStart(2, '0') + ':' + time[2] };
+    }
+    if (
+      followup.shortAnswerField === 'workDate' &&
+      /^(?:(?:ngày|on)\s+)?(?:today|tomorrow|hôm nay|ngày mai|mai)[.!]?$/iu.test(input)
+    ) {
+      return { mode: 'act', content: input };
+    }
+    if (followup.shortAnswerField === 'deadline') {
+      const cue = english ? 'deadline ' : 'hạn ';
+      const full = shortDateTimeAnswer(input);
+      if (full) return { mode: 'act', content: cue + full };
+      const time = SHORT_CLOCK.exec(input);
+      if (time) return { mode: 'act', content: cue + time[1].padStart(2, '0') + ':' + time[2] };
+      if (/^(?:hạn|deadline|due)\s+(?:lúc\s+|at\s+)?\d{1,2}[:h]\d{2}$/iu.test(input))
+        return { mode: 'act', content: input };
+    }
     if (followup.shortAnswerField === 'feedingFrequency') {
       const answer = feedingFrequencyAnswer(input);
       if (answer) return { mode: 'act', content: answer };
     } else if (followup.shortAnswerField === 'datetime') {
       const answer = shortDateTimeAnswer(input);
       if (answer) return { mode: 'act', content: answer };
-    } else if (followup.shortAnswerField === 'minutes') {
+    } else if (followup.shortAnswerField === 'minutes' || followup.shortAnswerField === 'finish') {
       const duration = SHORT_DURATION.exec(input);
       if (duration) {
         const minutes = duration[2] ? 30 : Number(duration[1]);
-        if (minutes >= 1 && minutes <= 1440) return { mode: 'act', content: `trong ${minutes} phút` };
+        if (minutes >= 1 && minutes <= 1440)
+          return {
+            mode: 'act',
+            content: english
+              ? `for ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+              : `trong ${minutes} phút`,
+          };
       }
     } else if (followup.awaitingDraftFinish || followup.shortAnswerField === 'time') {
       const time = SHORT_CLOCK.exec(input);
       if (time) {
         // Name the requested field without supplying a calendar date.
-        const cue = followup.awaitingDraftFinish ? 'bận đến' : 'lúc';
+        const cue = followup.awaitingDraftFinish ? finishCue : english ? 'at' : 'lúc';
         return { mode: 'act', content: `${cue} ${time[1].padStart(2, '0')}:${time[2]}` };
       }
     }
@@ -101,12 +206,19 @@ export const prepareAgentTurn = (
   return { mode: resolveAgentSendMode(content, mode, followup), content };
 };
 
-const HERD_COUNTS = ['activeCattleCount', 'soldCattleCount', 'exitedCattleCount', 'totalCattleCount'] as const;
+const HERD_COUNTS = [
+  'activeCattleCount',
+  'soldCattleCount',
+  'exitedCattleCount',
+  'totalCattleCount',
+] as const;
 
 export const herdReadFacts = (data: Record<string, unknown>) => ({
   counts: HERD_COUNTS.flatMap((key) => {
     const value = data[key];
-    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? [{ key, value }] : [];
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+      ? [{ key, value }]
+      : [];
   }),
   truncated: data.byBarnTruncated === true || data.byProductionBatchTruncated === true,
 });
@@ -114,13 +226,20 @@ export const herdReadFacts = (data: Record<string, unknown>) => ({
 export const visibleReadPage = <T>(items: readonly T[], reportedTotal: unknown) => ({
   // Core allows up to ten projected rows per read page; also bound legacy history here.
   items: items.slice(0, 10),
-  total: typeof reportedTotal === 'number' && Number.isSafeInteger(reportedTotal) && reportedTotal >= items.length
-    ? reportedTotal
-    : items.length,
+  total:
+    typeof reportedTotal === 'number' &&
+    Number.isSafeInteger(reportedTotal) &&
+    reportedTotal >= items.length
+      ? reportedTotal
+      : items.length,
 });
 
 const workLocalDate = (value: unknown): Date | null => {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value)) return null;
+  if (
+    typeof value !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value)
+  )
+    return null;
   // UTC carries the farm wall-clock fields without letting the browser apply its own DST.
   const date = new Date(`${value}Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 16) === value.slice(0, 16)
@@ -128,24 +247,38 @@ const workLocalDate = (value: unknown): Date | null => {
     : null;
 };
 
-export const workReadFacts = ({ scheduledAt, dueAt, progressPercent }: Record<string, unknown>) => ({
+export const workReadFacts = ({
+  scheduledAt,
+  dueAt,
+  progressPercent,
+}: Record<string, unknown>) => ({
   scheduled: workLocalDate(scheduledAt),
   deadline: workLocalDate(dueAt),
-  progress: typeof progressPercent === 'number' && Number.isInteger(progressPercent) &&
-    progressPercent >= 0 && progressPercent <= 100 ? progressPercent / 100 : null,
+  progress:
+    typeof progressPercent === 'number' &&
+    Number.isInteger(progressPercent) &&
+    progressPercent >= 0 &&
+    progressPercent <= 100
+      ? progressPercent / 100
+      : null,
 });
 
 export const feedingReadFacts = (data: Record<string, unknown>) => {
-  const asDay = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
-    ? workLocalDate(`${value}T00:00`)
-    : null;
+  const asDay = (value: unknown) =>
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? workLocalDate(`${value}T00:00`)
+      : null;
   const occurrence = data.sourceKind === 'LOT_CALENDAR_ITEM' || data.sourceKind === 'WORK_TASK';
-  const frequency = !occurrence && (data.frequency === 'ONCE' || data.frequency === 'DAILY') ? data.frequency : null;
+  const frequency =
+    !occurrence && (data.frequency === 'ONCE' || data.frequency === 'DAILY')
+      ? data.frequency
+      : null;
   const start = occurrence ? null : asDay(data.startDate);
   const end = frequency === 'DAILY' ? asDay(data.endDate) : null;
-  const time = !occurrence && typeof data.scheduledTime === 'string'
-    ? workLocalDate(`2000-01-01T${data.scheduledTime}`)
-    : null;
+  const time =
+    !occurrence && typeof data.scheduledTime === 'string'
+      ? workLocalDate(`2000-01-01T${data.scheduledTime}`)
+      : null;
   const amount = data.plannedQuantity;
   const minutes = data.durationMinutes;
   return {
@@ -155,10 +288,16 @@ export const feedingReadFacts = (data: Record<string, unknown>) => {
     end: end && (!start || end >= start) ? end : null,
     time,
     amount: occurrence
-      ? typeof amount === 'string' ? amount.trim() || null : null
-      : typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? amount : null,
-    minutes: typeof minutes === 'number' && Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440
-      ? minutes : null,
+      ? typeof amount === 'string'
+        ? amount.trim() || null
+        : null
+      : typeof amount === 'number' && Number.isFinite(amount) && amount > 0
+        ? amount
+        : null,
+    minutes:
+      typeof minutes === 'number' && Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440
+        ? minutes
+        : null,
   };
 };
 
@@ -228,8 +367,12 @@ export const classifyAgentFailure = (
   const code = error.code ?? '';
   const status = error.status;
   const serverMessage = error.serverMessage ?? '';
-  const freshKeyOnReplay = status >= 500 && !!error.data && typeof error.data === 'object'
-    && 'retryKeyPolicy' in error.data && error.data.retryKeyPolicy === 'NEW_KEY';
+  const freshKeyOnReplay =
+    status >= 500 &&
+    !!error.data &&
+    typeof error.data === 'object' &&
+    'retryKeyPolicy' in error.data &&
+    error.data.retryKeyPolicy === 'NEW_KEY';
 
   if (code === 'AGENT_CONVERSATION_NOT_FOUND') {
     return {
@@ -349,11 +492,7 @@ export const classifyAgentFailure = (
       suggestNewConversation: false,
     };
   }
-  if (
-    code === 'AI_PROVIDER_CIRCUIT_OPEN' ||
-    code === 'SERVICE_UNAVAILABLE' ||
-    status === 503
-  ) {
+  if (code === 'AI_PROVIDER_CIRCUIT_OPEN' || code === 'SERVICE_UNAVAILABLE' || status === 503) {
     return {
       kind: 'provider_unavailable',
       retryable: true,
@@ -378,10 +517,8 @@ export const classifyAgentFailure = (
   };
 };
 
-const UUID_PATTERN =
-  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
-const HYPHENATED_TAG_PATTERN =
-  /(?<![A-Za-z0-9_-])([A-Za-z]{2,6}-\d{2,8})(?![A-Za-z0-9_-])/g;
+const UUID_PATTERN = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+const HYPHENATED_TAG_PATTERN = /(?<![A-Za-z0-9_-])([A-Za-z]{2,6}-\d{2,8})(?![A-Za-z0-9_-])/g;
 const PREFIXED_TAG_PATTERN =
   /(?:mã\s+bò|con\s+bò|bò|cattle|cow)\s+#?([A-Za-z][A-Za-z0-9_-]*\d[A-Za-z0-9_-]*|\d+[A-Za-z][A-Za-z0-9_-]*)(?![A-Za-z0-9_-])/giu;
 

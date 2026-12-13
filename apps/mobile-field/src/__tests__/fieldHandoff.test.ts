@@ -9,6 +9,30 @@ import {
   toApiScreenContext,
 } from '../features/assistant/utils/fieldHandoff.ts';
 
+test('English worker shortcuts open the intended local form, never submit or conflate requests', () => {
+  const cow = { cattleId: 'c-1', cattleCode: 'BHX-B2-061', barnName: 'Vỗ béo B2' };
+  for (const [prompt, path, type] of [
+    ['Update weight or temperature', '/herd', undefined],
+    ['Request supplies', '/ask', 'SUPPLY'],
+    ['Request isolation', '/ask', 'ISOLATION'],
+    ['Request a barn transfer', '/ask', 'CATTLE_MOVE'],
+    ['Open skin scan', '/scan', undefined],
+  ] as const) {
+    const target = type === 'ISOLATION' || type === 'CATTLE_MOVE' ? { cattleId: 'c-1' } : null;
+    const card = planFieldHandoff(prompt, target, [], 'en');
+    assert.equal(card?.pathname, path, prompt);
+    assert.equal(card?.params?.type, type);
+    assert.doesNotMatch(JSON.stringify(card), /[^\x00-\x7F]/);
+  }
+  const card = planFieldHandoff('Update weight or temperature', cow, [], 'en');
+  assert.equal(card?.params?.id, cow.cattleId);
+  assert.equal(card?.facts[1]?.value, cow.barnName);
+  assert.equal(card?.badge, 'Not submitted');
+  assert.equal(planFieldHandoff('How do I request supplies?', cow, [], 'en'), null);
+  assert.equal(planFieldHandoff('What tasks do I have today?', null, [], 'en'), null);
+  assert.equal(planFieldHandoff('Xin thêm vật tư', cow, [], 'en')?.badge, 'Not submitted');
+});
+
 test('toApiScreenContext keeps only verified UUIDs and returns undefined when empty', () => {
   assert.equal(toApiScreenContext(null), undefined);
   assert.equal(toApiScreenContext({ cattleCode: 'BL-003', barnName: 'Chuồng A' }), undefined);
@@ -46,15 +70,26 @@ test('planFieldHandoff does not turn unpunctuated lookups into action cards', ()
 
 test('planFieldHandoff distinguishes asking if a task is done from reporting it', () => {
   const openTasks = [{ id: 'task-feed', title: 'Cho ăn sáng', status: 'PLANNED' }];
-  for (const text of ['Đã cho ăn chuồng B11 chưa?', 'Đã cho ăn chuồng B11 chưa', 'Đã cho ăn chuồng B11?']) {
+  for (const text of [
+    'Đã cho ăn chuồng B11 chưa?',
+    'Đã cho ăn chuồng B11 chưa',
+    'Đã cho ăn chuồng B11?',
+  ]) {
     assert.equal(planFieldHandoff(text, null, openTasks), null, text);
   }
-  assert.equal(planFieldHandoff('Đã cho ăn chuồng B11 5 bao.', null, openTasks)?.params?.id, 'task-feed');
+  assert.equal(
+    planFieldHandoff('Đã cho ăn chuồng B11 5 bao.', null, openTasks)?.params?.id,
+    'task-feed',
+  );
 });
 
 test('planFieldHandoff keeps explicit requests even when phrased politely as a question', () => {
   assert.equal(planFieldHandoff('Xin thêm cám được không?')?.params?.type, 'SUPPLY');
-  assert.equal(planFieldHandoff('Đề xuất chuyển chuồng cho bò này được không?')?.params?.type, 'CATTLE_MOVE');
+  assert.equal(
+    planFieldHandoff('Đề xuất chuyển chuồng cho bò này được không?', { cattleId: 'c-1' })?.params
+      ?.type,
+    'CATTLE_MOVE',
+  );
   assert.equal(planFieldHandoff('Mở quét da giúp tôi nhé?')?.pathname, '/scan');
 });
 
@@ -81,7 +116,11 @@ test('planFieldHandoff keeps the explicit supply amount and unit in an editable 
     const handoff = planFieldHandoff(prompt);
     assert.equal(handoff?.pathname, '/ask', prompt);
     assert.equal(handoff?.badge, 'Chưa gửi', prompt);
-    assert.deepEqual(handoff?.params, { type: 'SUPPLY', supplyName, supplyQuantity, supplyUnit }, prompt);
+    assert.deepEqual(
+      handoff?.params,
+      { type: 'SUPPLY', supplyName, supplyQuantity, supplyUnit },
+      prompt,
+    );
   }
 });
 
@@ -104,9 +143,16 @@ test('planFieldHandoff previews the supply values that will be filled in the for
 test('planFieldHandoff leaves invalid quantity and unit unfilled', () => {
   for (const quantity of ['0', '-5', '100000,01', '1,000', '1.000']) {
     const prompt = `Xin thêm ${quantity} bao cám`;
-    assert.deepEqual(planFieldHandoff(prompt)?.params, { type: 'SUPPLY', supplyName: 'cám' }, prompt);
+    assert.deepEqual(
+      planFieldHandoff(prompt)?.params,
+      { type: 'SUPPLY', supplyName: 'cám' },
+      prompt,
+    );
   }
-  assert.equal(planFieldHandoff('Xin thêm 2 bao cám hoặc 3 bó cỏ')?.params?.supplyQuantity, undefined);
+  assert.equal(
+    planFieldHandoff('Xin thêm 2 bao cám hoặc 3 bó cỏ')?.params?.supplyQuantity,
+    undefined,
+  );
   assert.equal(planFieldHandoff('Xin thêm 2 cám')?.params?.supplyUnit, undefined);
   assert.equal(planFieldHandoff('Tồn kho 5 bao cám còn không?'), null);
 });
@@ -127,8 +173,8 @@ test('planFieldHandoff labels unsent forms as not submitted, not awaiting review
   const cow = { cattleId: 'cow-1', cattleCode: 'BL-001' };
   const cases = [
     { text: 'Xin thêm cám được không?', pathname: '/ask' },
-    { text: 'Xin cách ly con này', pathname: '/ask' },
-    { text: 'Đề xuất chuyển chuồng cho bò này', pathname: '/ask' },
+    { text: 'Xin cách ly con này', context: cow, pathname: '/ask' },
+    { text: 'Đề xuất chuyển chuồng cho bò này', context: cow, pathname: '/ask' },
     { text: 'Ghi cân bò 395 kg', context: cow, pathname: '/readings/[id]' },
     { text: 'Ghi cân bò 395 kg', pathname: '/herd' },
     { text: 'Đã dọn chuồng B11', pathname: '/act' },
@@ -164,7 +210,12 @@ test('planFieldHandoff routes weight/temperature updates to audited ReadingsScre
 test('planFieldHandoff matches open today WorkTask before falling back to SelfReport', () => {
   const openTasks = [
     { id: 'task-feed', title: 'Cho ăn sáng', sourceType: 'FEEDING_SCHEDULE', status: 'PLANNED' },
-    { id: 'task-done', title: 'Tiêm phòng', sourceType: 'VACCINATION_SCHEDULE', status: 'COMPLETED' },
+    {
+      id: 'task-done',
+      title: 'Tiêm phòng',
+      sourceType: 'VACCINATION_SCHEDULE',
+      status: 'COMPLETED',
+    },
   ];
 
   const matched = planFieldHandoff('Đã cho ăn chuồng B11 5 bao', null, openTasks);
@@ -188,9 +239,22 @@ test('planFieldHandoff matches open today WorkTask before falling back to SelfRe
 });
 
 test('planFieldHandoff opens the work list rather than choosing the first of multiple matching assigned tasks', () => {
-  const feedA = { id: 'feed-a', title: 'Cho ăn chuồng A', sourceType: 'FEEDING', status: 'PLANNED' };
-  const feedB = { id: 'feed-b', title: 'Cho ăn chuồng B11', sourceType: 'FEEDING', status: 'IN_PROGRESS' };
-  for (const tasks of [[feedA, feedB], [feedB, feedA]]) {
+  const feedA = {
+    id: 'feed-a',
+    title: 'Cho ăn chuồng A',
+    sourceType: 'FEEDING',
+    status: 'PLANNED',
+  };
+  const feedB = {
+    id: 'feed-b',
+    title: 'Cho ăn chuồng B11',
+    sourceType: 'FEEDING',
+    status: 'IN_PROGRESS',
+  };
+  for (const tasks of [
+    [feedA, feedB],
+    [feedB, feedA],
+  ]) {
     const handoff = planFieldHandoff('Đã cho ăn chuồng B11 5 bao', null, tasks);
     assert.equal(handoff?.kind, 'TASK');
     assert.equal(handoff?.pathname, '/home');
@@ -220,7 +284,7 @@ test('planFieldHandoff routes isolation, cattle move, supply, and skin scan to e
   assert.equal(iso?.params?.type, 'ISOLATION');
   assert.equal(iso?.params?.cattleId, 'cow-5');
 
-  const move = planFieldHandoff('Đề xuất chuyển chuồng con BL-005');
+  const move = planFieldHandoff('Đề xuất chuyển chuồng con BL-005', { cattleId: 'cow-5' });
   assert.equal(move?.kind, 'FIELD_REQUEST');
   assert.equal(move?.params?.type, 'CATTLE_MOVE');
 
@@ -279,13 +343,23 @@ test('mergeConversationTimeline interleaves server messages and local handoffs b
   );
 });
 
+test('missing animal context requires a selection before an isolation or transfer request', () => {
+  for (const prompt of [
+    'Xin cách ly',
+    'Xin chuyển chuồng',
+    'Request isolation',
+    'Request a barn transfer',
+  ]) {
+    assert.equal(planFieldHandoff(prompt)?.pathname, '/herd');
+  }
+});
+
 test('readListDestination returns overview screen when READ list is truncated', () => {
   assert.deepEqual(readListDestination('cattle.list'), { pathname: '/herd' });
   assert.deepEqual(readListDestination('barn.list'), { pathname: '/herd' });
   assert.deepEqual(readListDestination('work.list'), { pathname: '/home' });
-  assert.deepEqual(readListDestination('field.request.list'), {
-    pathname: '/ask',
-    params: { type: 'SUPPLY' },
-  });
+  const history = { pathname: '/bell', params: { tab: 'requests' } };
+  assert.deepEqual(readListDestination('field.request.list'), history);
+  assert.deepEqual(readItemLink('field.request.list', { id: 'r1' }), history);
   assert.equal(readListDestination('stock.list'), null);
 });

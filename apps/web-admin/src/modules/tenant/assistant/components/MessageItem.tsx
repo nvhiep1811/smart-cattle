@@ -119,16 +119,18 @@ export const AssistantMessage: React.FC<{
       <p className={bubble}>{message.content}</p>
       {facts.length > 0 && (
         <dl className="m-0 grid max-w-[620px] grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-1 text-[13.5px]">
-          {facts.map((f) => (
-            <React.Fragment key={f.label}>
+          {facts.map((f, index) => (
+            <React.Fragment key={f.label + index}>
               <dt className="text-ink-muted">{f.label}</dt>
               <dd className="m-0 font-semibold text-ink">{f.value}</dd>
             </React.Fragment>
           ))}
         </dl>
       )}
-      {question && onAnswer &&
-        (isDraftClarification(message) && shortAnswerFieldOf(message.content) === 'feedingFrequency' ? (
+      {question &&
+        onAnswer &&
+        (isDraftClarification(message) &&
+        shortAnswerFieldOf(message.content) === 'feedingFrequency' ? (
           <FeedingFrequencyAnswers onAnswer={onAnswer} />
         ) : (
           <QuickAnswers text={message.content} lastUserText={lastUserText} onAnswer={onAnswer} />
@@ -150,9 +152,9 @@ export const AssistantMessage: React.FC<{
 
 const ReadRows = ({ rows }: { rows: ReturnType<typeof readView>['rows'] }) => (
   <dl className="m-0">
-    {rows.map((row) => (
+    {rows.map((row, index) => (
       <div
-        key={row.label}
+        key={row.label + index}
         className="grid grid-cols-[minmax(110px,34%)_minmax(0,1fr)] gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
       >
         <dt className="text-[13.5px] text-ink-muted">{row.label}</dt>
@@ -165,7 +167,9 @@ const ReadRows = ({ rows }: { rows: ReturnType<typeof readView>['rows'] }) => (
 const ReadNotes = ({ notes }: { notes?: string[] }) =>
   !!notes?.length && (
     <ul className="mt-2 list-disc space-y-1 ps-5 text-[13.5px] text-ink-muted">
-      {notes.map((note) => <li key={note}>{note}</li>)}
+      {notes.map((note) => (
+        <li key={note}>{note}</li>
+      ))}
     </ul>
   );
 
@@ -181,9 +185,7 @@ const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string 
   return (
     <AssistantTurn label={view.count ? `${label} · ${view.count}` : label} icon={Eye}>
       {/* The answer in the user's words, its values placed by the server from the data below. */}
-      {answer && (
-        <p className={`${bubble} mb-2 whitespace-pre-line`}>{answer}</p>
-      )}
+      {answer && <p className={`${bubble} mb-2 whitespace-pre-line`}>{answer}</p>}
       {empty ? (
         !answer && (
           <p className={bubble}>
@@ -200,7 +202,11 @@ const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string 
                   className="flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
                 >
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <strong className={`${item.details ? 'break-words' : 'truncate'} text-[14.5px] text-ink`}>{item.title}</strong>
+                    <strong
+                      className={`${item.details ? 'break-words' : 'truncate'} text-[14.5px] text-ink`}
+                    >
+                      {item.title}
+                    </strong>
                     {item.sub && (
                       <span className="truncate text-[13px] text-ink-muted">{item.sub}</span>
                     )}
@@ -223,7 +229,9 @@ const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string 
                 </li>
               ))}
             </ul>
-          ) : view.rows.length > 0 && <ReadRows rows={view.rows} />}
+          ) : (
+            view.rows.length > 0 && <ReadRows rows={view.rows} />
+          )}
           {view.sections?.map(({ title, rows, notes }, index) => (
             <section
               key={title}
@@ -231,7 +239,11 @@ const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string 
             >
               <h3 className="px-4 pt-3 text-[14px] font-semibold text-ink">{title}</h3>
               <ReadRows rows={rows} />
-              {!!notes?.length && <div className="px-4 pb-3"><ReadNotes notes={notes} /></div>}
+              {!!notes?.length && (
+                <div className="px-4 pb-3">
+                  <ReadNotes notes={notes} />
+                </div>
+              )}
             </section>
           ))}
         </div>
@@ -249,12 +261,18 @@ const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string 
 const chip =
   'inline-flex h-14 min-w-[72px] cursor-pointer flex-col items-center justify-center rounded-xl border-0 bg-surface px-3 text-ink shadow-[0_0_0_1px_var(--color-line)] hover:bg-[color-mix(in_srgb,var(--color-brand)_8%,var(--color-surface))] hover:shadow-[0_0_0_1.5px_var(--color-brand)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
-const FeedingFrequencyAnswers: React.FC<{ onAnswer: (addition: string) => void }> = ({ onAnswer }) => {
+const FeedingFrequencyAnswers: React.FC<{ onAnswer: (addition: string) => void }> = ({
+  onAnswer,
+}) => {
   const { t } = useLingui();
   const [endDate, setEndDate] = useState('');
   const daily = feedingDailyAnswer(endDate);
   return (
-    <div className="flex max-w-[620px] flex-col items-start gap-2" role="group" aria-label={t`Tần suất cho ăn`}>
+    <div
+      className="flex max-w-[620px] flex-col items-start gap-2"
+      role="group"
+      aria-label={t`Tần suất cho ăn`}
+    >
       <button type="button" className={`${chip} h-11!`} onClick={() => onAnswer(FEED_ONCE)}>
         <Trans>Cho ăn một lần</Trans>
       </button>
@@ -309,12 +327,7 @@ const QuickAnswers: React.FC<{
         {presets.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {presets.map((o) => (
-              <button
-                key={o.text}
-                type="button"
-                className={chip}
-                onClick={() => onAnswer(o.text)}
-              >
+              <button key={o.text} type="button" className={chip} onClick={() => onAnswer(o.text)}>
                 <span className="text-[11.5px] font-bold text-ink-muted">{o.label}</span>
                 <strong className="text-[15.5px] tabular-nums">{o.value}</strong>
               </button>

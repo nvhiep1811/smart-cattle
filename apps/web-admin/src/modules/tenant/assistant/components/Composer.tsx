@@ -10,6 +10,7 @@ import { initials } from '@/modules/tenant/staff/staffLabels';
 export interface Person {
   id: string;
   name: string;
+  code?: string | null;
 }
 
 export interface Suggestion {
@@ -99,8 +100,14 @@ export const Composer: React.FC<{
     /\s$/.test(typing.query) &&
     people.some((p) => fold(p.name) === fold(typing.query.trim()));
   const found =
-    typing && !done && mode === 'act'
-      ? people.filter((p) => fold(p.name).includes(fold(typing.query.trim()))).slice(0, 6)
+    typing && !done
+      ? people
+          .filter(
+            (p) =>
+              fold(p.name).includes(fold(typing.query.trim())) ||
+              (p.code && fold(p.code).includes(fold(typing.query.trim()))),
+          )
+          .slice(0, 6)
       : [];
   const listing = found.length > 0;
   const track = (el: HTMLTextAreaElement) => {
@@ -198,6 +205,9 @@ export const Composer: React.FC<{
                   {initials(p.name)}
                 </span>
                 <span className="truncate">{p.name}</span>
+                {p.code && (
+                  <span className="ml-auto shrink-0 text-sm text-ink-muted">{p.code}</span>
+                )}
               </button>
             </li>
           ))}

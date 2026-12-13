@@ -40,6 +40,7 @@ import { dayGroups, dayGroup, missingOf, withAnswer, type Names } from '../agent
 import { shortAnswerFieldOf } from '../quickAnswers';
 import {
   buildSuggestionSpecs,
+  bindMentions,
   classifyAgentFailure,
   extractExplicitCattleCodes,
   matchCattleCodeInList,
@@ -202,26 +203,14 @@ const dayFrom = (offset: number) => {
 
 const UUID = /(thành viên )?\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/gi;
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /**
  * The text a request is sent as. Every farm member named in it — picked after "@", typed or pasted, with or without
  * the "@" — becomes the member id the assistant needs to assign work ("thành viên <id>"), and "hôm nay", "ngày mai",
  * "ngày kia" become the dates the assistant reads (it never guesses a relative day).
  */
-const toServer = (text: string, people: Person[]) =>
-  [...people]
-    .sort((a, b) => b.name.length - a.name.length)
-    .reduce(
-      (acc, p) =>
-        acc.replace(
-          new RegExp(`@?${escape(p.name.normalize('NFC'))}`, 'giu'),
-          // eslint-disable-next-line lingui/no-unlocalized-strings -- the server's mention syntax
-          `thành viên ${p.id}`,
-        ),
-      text.normalize('NFC'),
-    )
-    .replace(/hôm nay/giu, dayFrom(0).iso)
+const toServer = (text: string, people: Person[], mentions: Person[]) =>
+  bindMentions(text, people, mentions)
+    ?.replace(/hôm nay/giu, dayFrom(0).iso)
     .replace(/ngày mai/giu, dayFrom(1).iso)
     .replace(/ngày (kia|mốt)/giu, dayFrom(2).iso);
 
@@ -262,7 +251,7 @@ const pairProposals = (
  * right what the assistant did, its rules and this month's use.
  */
 const AssistantPage: React.FC = () => {
-  const { t: tr } = useLingui();
+  const { t: tr, i18n } = useLingui();
   const { user } = useAuth();
   const { currentFarm, currentFarmId, role } = useFarmSession();
   const owner = role === 'FARM_OWNER';
@@ -287,13 +276,13 @@ const AssistantPage: React.FC = () => {
   const [focusKey, setFocusKey] = useState(0);
   const [pending, setPending] = useState<Pending | null>(null);
   const [validating, setValidating] = useState(false);
+  const [ambiguousDraft, setAmbiguousDraft] = useState<string | null>(null);
   const [panelTab, setPanelTab] = useState<PanelTab>('activity');
   const mention = (p: Person) =>
-    updateDraft((draft) =>
-      draft.mentions.some((x) => x.id === p.id)
-        ? draft
-        : { ...draft, mentions: [...draft.mentions, p] },
-    );
+    updateDraft((draft) => ({
+      ...draft,
+      mentions: [...draft.mentions.filter((x) => x.name !== p.name), p],
+    }));
 
   const conversations = useConversations();
   const conversation = useConversation(current);
@@ -329,7 +318,7 @@ const AssistantPage: React.FC = () => {
     () =>
       (workers.data?.items ?? [])
         .filter((w) => w.status === 'ACTIVE' && !w.invitationPending)
-        .map((w) => ({ id: w.id, name: w.farmDisplayName || nameOf(w) })),
+        .map((w) => ({ id: w.id, name: w.farmDisplayName || nameOf(w), code: w.employeeCode })),
     [workers.data],
   );
   const list = useMemo(() => conversations.data?.items ?? [], [conversations.data]);
@@ -468,11 +457,20 @@ const AssistantPage: React.FC = () => {
 
   const submit = async (content: string, asked: SendMode, followup?: DraftFollowup) => {
     // Route this turn only. Do not persist an inferred route as the user's selected mode.
-    const { mode: how, content: prepared } = prepareAgentTurn(content, asked, followup);
+    const replyingWithPerson =
+      followup?.shortAnswerField === 'assignee' &&
+      people.some((p) => [p.name, '@' + p.name].includes(content.trim()));
+    const { mode: how, content: prepared } = prepareAgentTurn(
+      content,
+      replyingWithPerson ? 'act' : asked,
+      followup,
+      i18n.locale,
+    );
     const body =
       how === 'act'
-        ? toServer(prepared.trim(), [...mentions, ...people])
+        ? toServer(prepared.trim(), people, mentions)
         : mentions.reduce((t, p) => t.split(`@${p.name}`).join(p.name), prepared.trim());
+    setAmbiguousDraft(body == null ? draftKey : null);
     if (!body || send.isPending || create.isPending || validating) return;
 
     // Start fresh if the URL points at a missing/errored conversation instead of posting 404 to it.
@@ -687,26 +685,40 @@ const AssistantPage: React.FC = () => {
 
   const busy = send.isPending || create.isPending || validating;
   const composer = (
-    <Composer
-      key={draftKey}
-      value={text}
-      onChange={(value) => updateDraft((draft) => ({ ...draft, text: value }))}
-      mode={mode}
-      onMode={(value) => updateDraft((draft) => ({ ...draft, mode: value }))}
-      onSend={() =>
-        void submit(text, mode, {
-          awaitingDraftFinish,
-          hasRevisableProposal,
-          hasDraftClarification,
-          shortAnswerField,
-        })
-      }
-      busy={busy}
-      suggestions={suggestions}
-      people={people}
-      onMention={mention}
-      focusKey={focusKey}
-    />
+    <>
+      {ambiguousDraft === draftKey && (
+        <p role="alert" className="mb-2 text-sm text-ink">
+          {tr`Có nhiều nhân viên trùng tên. Gõ @ rồi chọn đúng mã nhân viên.`}
+        </p>
+      )}
+      <Composer
+        key={draftKey}
+        value={text}
+        onChange={(value) => {
+          setAmbiguousDraft(null);
+          updateDraft((draft) => ({
+            ...draft,
+            text: value,
+            mentions: draft.mentions.filter((p) => value.includes('@' + p.name)),
+          }));
+        }}
+        mode={mode}
+        onMode={(value) => updateDraft((draft) => ({ ...draft, mode: value }))}
+        onSend={() =>
+          void submit(text, mode, {
+            awaitingDraftFinish,
+            hasRevisableProposal,
+            hasDraftClarification,
+            shortAnswerField,
+          })
+        }
+        busy={busy}
+        suggestions={suggestions}
+        people={people}
+        onMention={mention}
+        focusKey={focusKey}
+      />
+    </>
   );
   const firstName = user?.fullName.trim().split(/\s+/).at(-1) ?? '';
   const empty = !current || (conversation.isSuccess && messages.length === 0 && !pendingHere);
@@ -1028,12 +1040,13 @@ const AssistantPage: React.FC = () => {
                       >
                         <span
                           className="inline-flex h-11 w-[72px] items-center justify-center gap-1.5 rounded-[18px] rounded-tl-[6px] bg-surface shadow-[0_0_0_1px_var(--color-line)]"
+                          role="status"
                           aria-label={tr`Đang trả lời`}
                         >
                           {[0, 1, 2].map((d) => (
                             <span
                               key={d}
-                              className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-muted"
+                              className="h-1.5 w-1.5 rounded-full bg-ink-muted motion-safe:animate-pulse"
                               style={{ animationDelay: `${d * 140}ms` }}
                             />
                           ))}
