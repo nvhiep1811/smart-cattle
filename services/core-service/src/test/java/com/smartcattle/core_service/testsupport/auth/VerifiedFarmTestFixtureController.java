@@ -59,7 +59,7 @@ public class VerifiedFarmTestFixtureController {
                 WHERE username=? AND email=?
                 """, hash(token), request.username().trim(), request.email().trim().toLowerCase(Locale.ROOT));
         if (updated != 1) throw new IllegalStateException("Test registration draft was not created");
-        AuthResponse session = verification.confirm(token);
+        AuthResponse session = verification.confirm(token, request.password(), true, true);
         jdbc.update("DELETE FROM email_outbox WHERE recipient=? AND template_id='FARM_EMAIL_VERIFICATION' "
                 + "AND status='CANCELED'", request.email().trim().toLowerCase(Locale.ROOT));
         return created(session);
@@ -99,7 +99,7 @@ public class VerifiedFarmTestFixtureController {
                 """, UUID.randomUUID(), farm.getId());
         // Tokens without the full profile read: an old schema lacks newer user columns such as locale (V150).
         AuthResponse session = AuthResponse.builder().token(jwt.generateToken(user))
-                .refreshToken(authService.createRefreshToken(user).getToken()).tokenType("Bearer").build();
+                .refreshToken(authService.createRefreshToken(user)).tokenType("Bearer").build();
         session.setUser(UserDto.builder().id(user.getId()).username(user.getUsername()).email(user.getEmail())
                 .displayName(user.getDisplayName())
                 .memberships(List.of(new AuthMembershipView(membership.getId(), farm.getId(), farm.getName(),

@@ -44,6 +44,18 @@ class AgentDraftReplyLocalizationTest {
     @InjectMocks AgentActionDraftService service;
     @AfterEach void clear() { LocaleContextHolder.resetLocaleContext(); }
 
+    @Test void aWorkClarificationAsksOnlyForTheNextMissingDetail() {
+        var multiple = AgentActionDraftChoice.MissingField.MULTIPLE;
+        var vi = Locale.forLanguageTag("vi");
+        String assignment = "Giao việc Tắm bò cho thành viên " + UUID.randomUUID();
+        assertThat(draft("Giao việc Tắm bò ngày mai lúc 20:00", multiple, vi, 1).message())
+                .contains("cho ai").doesNotContain("hạn chót");
+        assertThat(draft(assignment + " vào 2026-12-14 bắt đầu 20:00, mất 30 phút", multiple, vi, 1).message())
+                .contains("hạn hoàn thành", "20:30").doesNotContain("cho ai");
+        assertThat(draft("Assign " + UUID.randomUUID() + " to check the ditch from 15:00 to 15:30", multiple, Locale.ENGLISH, 1).message())
+                .contains("which date").doesNotContain("start time");
+    }
+
     @Test void englishAndVietnameseDraftClarificationsAreRecordedInTheSelectedLanguage() {
         assertThat(draft("Schedule vaccination", AgentActionDraftChoice.MissingField.SCHEDULED_TIME, Locale.ENGLISH).message())
                 .isEqualTo("Please provide the exact vaccination start time.");
@@ -97,7 +109,18 @@ class AgentDraftReplyLocalizationTest {
         return draft(prompt, missing, locale, 0);
     }
 
+    @Test void aWorkRangeMustNotTurnIntoACareTaskWhenPlannerAsksForTaskContent() {
+        String assignment = "Assign thành viên " + UUID.randomUUID() + " to check ditch from 15:00 to 15:30 p.m.";
+        var reply = draft("15/12/2026", AgentActionDraftChoice.MissingField.TASK_CONTENT, Locale.ENGLISH, 1, assignment);
+        assertThat(reply.message()).contains("deadline", "15:30").doesNotContain("care task");
+    }
+
     private DraftResponse draft(String prompt, AgentActionDraftChoice.MissingField missing, Locale locale, int earlierTurns) {
+        return draft(prompt, missing, locale, earlierTurns, null);
+    }
+
+    private DraftResponse draft(String prompt, AgentActionDraftChoice.MissingField missing, Locale locale, int earlierTurns,
+                                String priorAssignment) {
         LocaleContextHolder.setLocale(locale);
         UUID farm = UUID.randomUUID(), actor = UUID.randomUUID(), conversation = UUID.randomUUID();
         when(proposals.owner(farm)).thenReturn(actor);
@@ -114,7 +137,8 @@ class AgentDraftReplyLocalizationTest {
             var zone = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
             var now = java.time.LocalDateTime.of(2026, 12, 7, 10, 0);
             var turns = java.util.stream.IntStream.range(0, earlierTurns)
-                    .mapToObj(i -> new AgentDraftContext.TurnEntry("earlier " + i, now.minusMinutes(i + 1), zone.getId())).toList();
+                    .mapToObj(i -> new AgentDraftContext.TurnEntry(priorAssignment == null ? "earlier " + i : priorAssignment,
+                            now.minusMinutes(i + 1), zone.getId())).toList();
             var context = new AgentDraftContext(farm, actor, conversation, true, false, now, zone, 1L, earlierTurns, "OPEN",
                     turns, List.of(), prompt, List.of(), List.of(), List.of(), List.of(), List.of());
             when(draftContexts.capture(eq(farm), eq(actor), eq(conversation), anyBoolean(), anyBoolean(), eq(prompt))).thenReturn(context);

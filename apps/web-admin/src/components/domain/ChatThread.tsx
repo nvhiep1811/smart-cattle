@@ -1,3 +1,5 @@
+import { TicketAttachments } from './TicketAttachments';
+import type { TicketAttachment } from '@/api/tickets';
 import { useLingui } from '@lingui/react/macro';
 import React, { useLayoutEffect, useRef } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
@@ -12,6 +14,7 @@ export interface ChatMessage {
   id: string;
   senderUserId: string;
   content: string;
+  attachments?: TicketAttachment[];
   createdAt: string;
 }
 
@@ -136,22 +139,27 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                   ) : (
                     <Avatar name={customerName} size={28} />
                   ))}
-                <p
-                  className={`m-0 px-3.5 py-2 text-sm leading-[22px] whitespace-pre-wrap break-words ${bubbleShape(
-                    fromCustomer ? 'left' : 'right',
-                    joinsPrev,
-                    joinsNext,
-                  )} ${
-                    fromCustomer
-                      ? 'bg-surface-sunken text-ink'
-                      : mine
-                        ? 'bg-brand text-on-brand'
-                        : 'bg-brand-soft text-ink'
-                  }`}
-                >
-                  <span className="sr-only">{sender}: </span>
-                  {m.content}
-                </p>
+                <div className="min-w-0 space-y-1">
+                  {m.content && (
+                    <p
+                      className={`m-0 px-3.5 py-2 text-sm leading-[22px] whitespace-pre-wrap break-words ${bubbleShape(
+                        fromCustomer ? 'left' : 'right',
+                        joinsPrev,
+                        joinsNext,
+                      )} ${
+                        fromCustomer
+                          ? 'bg-surface-sunken text-ink'
+                          : mine
+                            ? 'bg-brand text-on-brand'
+                            : 'bg-brand-soft text-ink'
+                      }`}
+                    >
+                      <span className="sr-only">{sender}: </span>
+                      {m.content}
+                    </p>
+                  )}
+                  <TicketAttachments items={m.attachments} />
+                </div>
               </div>
               {!joinsNext && (
                 <time

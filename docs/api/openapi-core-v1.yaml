@@ -822,7 +822,7 @@ paths:
       operationId: onboardFarm
       security: []
       summary: Legacy combined farm registration adapter
-      description: Stores a pending draft for up to 7 days with a 24-hour link. New FE uses /auth/registrations. Legacy confirmation retains the original consent and uses the same durable allocation policy after cutover, never a separate Free grant. No user/farm before verification.
+      description: Requires both ACCOUNT_ONBOARDING_ENABLED and FARM_CREATION_ENABLED. Web registration stores a pending draft for up to 7 days with a 24-hour link. Confirm with a new password and consent after mailbox verification.
       requestBody:
         required: true
         content:
@@ -842,13 +842,12 @@ paths:
           $ref: '#/components/responses/Conflict'
         '503':
           description: Default subscription configuration unavailable; entire operation rolled back
-  /auth/email/verification/confirm:
+  /auth/email/verification/preview:
     post:
       tags: [Auth]
-      operationId: confirmFarmEmail
+      operationId: previewFarmEmail
       security: []
-      summary: Consume the single-use email token and complete farm registration
-      description: Legacy single-use link, 24-hour token. Creates the originally agreed account/farm under the shared allocation policy atomically. Does not attach to or reset an existing identity. New account-only registration uses /auth/registrations/verify.
+      summary: Review the pending registration without consuming the token or starting a session
       requestBody:
         required: true
         content:
@@ -858,7 +857,51 @@ paths:
               required: [token]
               additionalProperties: false
               properties:
-                token: {type: string, minLength: 1}
+                token: {type: string, minLength: 1, maxLength: 256}
+      responses:
+        '200':
+          description: Pending registration details (no-store)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    required: [username, email, farmName]
+                    properties:
+                      username: {type: string}
+                      email: {type: string, format: email}
+                      farmName: {type: string}
+                      displayName: {type: [string, 'null']}
+                      address: {type: [string, 'null']}
+                      countryCode: {type: [string, 'null']}
+                      provinceCode: {type: [string, 'null']}
+                      phone: {type: [string, 'null']}
+                      herdSize: {type: [string, 'null']}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/ExternalUnavailable'}
+  /auth/email/verification/confirm:
+    post:
+      tags: [Auth]
+      operationId: confirmFarmEmail
+      security: []
+      summary: Consume the single-use email token and complete farm registration
+      description: Requires both signup flags. A fresh password and renewed consent are mandatory even for old drafts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password, acceptedTerms]
+              additionalProperties: false
+              properties:
+                token: {type: string, minLength: 1, maxLength: 256}
+                password: {type: string, writeOnly: true, minLength: 8, maxLength: 72, description: At most 72 UTF-8 bytes}
+                acceptedTerms: {type: boolean, const: true}
       responses:
         '200':
           description: Farm registered and session returned
@@ -868,6 +911,7 @@ paths:
         '400': {$ref: '#/components/responses/InvalidInput'}
         '413': {$ref: '#/components/responses/RequestTooLarge'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/ExternalUnavailable'}
   /auth/email/verification/resend:
     post:
       tags: [Auth]
@@ -890,6 +934,7 @@ paths:
         '400': {$ref: '#/components/responses/InvalidInput'}
         '413': {$ref: '#/components/responses/RequestTooLarge'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/ExternalUnavailable'}
   /auth/login:
     post:
       tags: [Auth]
@@ -2924,7 +2969,7 @@ components:
               const: false
     OnboardingRequest:
       type: object
-      required: [username, email, password, farmName, acceptedTerms]
+      required: [username, email, farmName, acceptedTerms]
       properties:
         username:
           type: string
@@ -2952,7 +2997,9 @@ components:
           format: password
           minLength: 8
           maxLength: 72
-          description: At most 72 UTF-8 bytes
+          deprecated: true
+          writeOnly: true
+          description: Ignored. Set a password during confirmation.
         displayName:
           type: string
           maxLength: 150

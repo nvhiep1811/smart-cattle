@@ -145,7 +145,7 @@ app:
     outbox:
       delivery-enabled: ${EMAIL_OUTBOX_DELIVERY_ENABLED:false}
       encryption-key: ${EMAIL_OUTBOX_ENCRYPTION_KEY:}
-      poll-delay: ${EMAIL_OUTBOX_POLL_DELAY:PT30S}
+      poll-delay: ${EMAIL_OUTBOX_POLL_DELAY:PT5S}
       expiry-scan-delay: ${EMAIL_OUTBOX_EXPIRY_SCAN_DELAY:PT5M}
       batch-size: ${EMAIL_OUTBOX_BATCH_SIZE:20}
       lease-duration: ${EMAIL_OUTBOX_LEASE_DURATION:PT1M}

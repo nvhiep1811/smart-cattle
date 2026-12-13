@@ -1,0 +1,147 @@
+{
+  "dataset": "agent-read-routing-controls-v1",
+  "fixture": "same synthetic barns, lots and tracked stock as agent-read-grounding-v1",
+  "cases": [
+    {
+      "id": "RC01",
+      "category": "catalog-capacity",
+      "turns": [
+        {
+          "channel": "messages",
+          "say": "Chuồng Vàng chứa tối đa được mấy con?",
+          "expect": {
+            "kind": "READ",
+            "tool": "barn.list",
+            "noProposal": true,
+            "readRows": [
+              {
+                "path": "/data/items",
+                "fields": {
+                  "name": "Chuồng Vàng",
+                  "capacity": "14"
+                }
+              }
+            ],
+            "contains": [
+              "chuồng vàng"
+            ],
+            "answerPattern": "\\b14\\s*(?:con|chỗ)\\b"
+          }
+        },
+        {
+          "channel": "messages",
+          "say": "Còn chuồng Xanh thì sao?",
+          "expect": {
+            "kind": "READ",
+            "tool": "barn.list",
+            "noProposal": true,
+            "readRows": [
+              {
+                "path": "/data/items",
+                "fields": {
+                  "name": "Chuồng Xanh",
+                  "capacity": "10"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "RC02",
+      "category": "switch-to-catalog",
+      "turns": [
+        {
+          "channel": "messages",
+          "say": "Ở Lô Muộn đang có bao nhiêu bò?",
+          "expect": {
+            "kind": "READ",
+            "tool": "herd.report",
+            "noProposal": true,
+            "readRows": [
+              {
+                "path": "/data/byProductionBatch",
+                "fields": {
+                  "name": "Lô Muộn",
+                  "cattleCount": "3"
+                }
+              }
+            ],
+            "contains": [
+              "lô muộn"
+            ],
+            "answerPattern": "(?:\\b3|\\bba)\\s+con"
+          }
+        },
+        {
+          "channel": "messages",
+          "say": "Giờ kiểm tra ngày bắt đầu và trạng thái của Lô Sớm.",
+          "expect": {
+            "kind": "READ",
+            "tool": "production_batch.list",
+            "noProposal": true,
+            "readRows": [
+              {
+                "path": "/data/items",
+                "fields": {
+                  "name": "Lô Sớm",
+                  "status": "ACTIVE"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "RC03",
+      "category": "fresh-context",
+      "turns": [
+        {
+          "channel": "messages",
+          "say": "Còn chuồng Vàng thì sao?",
+          "expect": {
+            "kind": [
+              "READ",
+              "CLARIFICATION"
+            ],
+            "tool": [
+              "barn.list",
+              ""
+            ],
+            "noProposal": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "RC04",
+      "category": "unseen-count-wording",
+      "turns": [
+        {
+          "channel": "messages",
+          "say": "Bò đang có mặt ở Chuồng Vàng thì đếm được mấy con?",
+          "expect": {
+            "kind": "READ",
+            "tool": "herd.report",
+            "noProposal": true,
+            "readRows": [
+              {
+                "path": "/data/byBarn",
+                "fields": {
+                  "name": "Chuồng Vàng",
+                  "cattleCount": "1"
+                }
+              }
+            ],
+            "contains": [
+              "chuồng vàng"
+            ],
+            "answerPattern": "(?:\\b1|\\bmột)\\s+con"
+          }
+        }
+      ]
+    }
+  ]
+}

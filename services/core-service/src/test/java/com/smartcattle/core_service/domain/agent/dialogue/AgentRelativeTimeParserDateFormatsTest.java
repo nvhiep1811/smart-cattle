@@ -3,6 +3,7 @@ package com.smartcattle.core_service.domain.agent.dialogue;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -14,6 +15,52 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AgentRelativeTimeParserDateFormatsTest {
     private static final LocalDateTime ANCHOR = LocalDateTime.of(2026, 12, 6, 23, 40);
     private static final LocalDate DEC_8 = LocalDate.of(2026, 12, 8);
+
+    @ParameterizedTest
+    @ValueSource(strings = {"8/12 lúc 08:30", "08/12 8h30", "8/12, bắt đầu 8:30",
+            "08:30 ngày 8/12", "8/12 at 8:30", "8/12 từ 08:30 đến 09:00"})
+    void clockAnchorsShortCalendarDate(String text) {
+        var parsed = AgentRelativeTimeParser.parse(text, ANCHOR);
+        assertFalse(parsed.ambiguous(), text);
+        assertEquals(1, parsed.dates().size());
+        assertEquals(DEC_8, parsed.dates().getFirst().date());
+        assertEquals(LocalTime.of(8, 30), parsed.times().getFirst().time());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"8/12 lúc 3:30 chiều", "8/12/2026 lúc 3:30 chiều", "2026-12-08 3:30 pm",
+            "on 8/12 at 3:30 pm", "8/12/2026 3:30 pm"})
+    void aCalendarDateCannotSwallowAnAfternoonMarker(String text) {
+        var parsed = AgentRelativeTimeParser.parse(text, ANCHOR);
+        assertFalse(parsed.ambiguous() || parsed.contradiction(), text);
+        assertEquals(LocalTime.of(15, 30), parsed.times().getFirst().time(), text);
+        assertEquals(DEC_8, parsed.dates().getFirst().date(), text);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"cho ăn 1/2 kg lúc 08:30", "1/2 bag at 08:30", "on 1/2 kg at 08:00", "1/2", "31/02 lúc 08:30",
+            "mã B-14/12 lúc 08:30", "14/12/26 lúc 08:30", "14/12 lúc 25:80"})
+    void noDateFromQuantityCodeOrMalformedInput(String text) {
+        assertTrue(AgentRelativeTimeParser.parse(text, ANCHOR).dates().isEmpty(), text);
+    }
+
+    @Test
+    void aForeignOffsetCannotSupplyLocalClocksOrPickThePreviousDate() {
+        for (String input : List.of("14/12 08:30+07:00", "2026-12-14 08:30-07:00",
+                "2026-12-14T08:30Z", "14/12 08:30 UTC")) {
+            var parsed = AgentRelativeTimeParser.parse(input, ANCHOR);
+            assertTrue(parsed.ambiguous(), input);
+            assertTrue(parsed.times().isEmpty(), input);
+        }
+    }
+
+    @Test
+    void resolvesAcrossNewYearWithoutRollingYesterdayForwardAYear() {
+        assertEquals(LocalDate.of(2027, 1, 1), AgentRelativeTimeParser.parse("1/1 lúc 08:30", ANCHOR)
+                .dates().getFirst().date());
+        assertEquals(LocalDate.of(2026, 12, 5), AgentRelativeTimeParser.parse("5/12 lúc 08:30", ANCHOR)
+                .dates().getFirst().date());
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {

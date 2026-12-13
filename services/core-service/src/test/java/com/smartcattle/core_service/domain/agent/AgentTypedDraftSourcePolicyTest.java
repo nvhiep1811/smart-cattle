@@ -29,7 +29,7 @@ class AgentTypedDraftSourcePolicyTest {
     @Test
     void workTaskRequiresTwoExplicitTimesTitleAndAssignee() throws Exception {
         String source = "Tạo việc Kiểm tra chuồng cho " + MEMBER
-                + " từ 2026-10-03 08:30 đến 2026-10-03 09:30";
+                + " từ 2026-10-03 08:30 đến 2026-10-03 09:30, hạn 2026-10-03 09:30";
         var validated = policy.validateTyped(source, candidate("Kiểm tra chuồng", MEMBER,
                 "2026-10-03T08:30:00", "2026-10-03T09:30:00"));
         assertThat(validated.toolName()).isEqualTo("work_task.create");

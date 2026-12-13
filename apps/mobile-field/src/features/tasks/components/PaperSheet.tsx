@@ -191,9 +191,13 @@ export function PaperSheet({
         >
           <View style={{ gap: u(8) }}>
             <GroupTitle>{t`LOẠI`}</GroupTitle>
-            <View style={{ flexDirection: 'row', gap: u(8) }}>
+            <View
+              accessibilityRole="radiogroup"
+              style={{ flexDirection: 'row', flexWrap: 'wrap', gap: u(8) }}
+            >
               {KINDS.map((k) => (
                 <ChoiceTile
+                  paired
                   key={k}
                   icon={PAPER_ICON[k]}
                   label={kindLabel(k)}

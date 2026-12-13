@@ -47,6 +47,7 @@ export function PrimaryButton({
   return (
     <AnimatedPressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !!off, busy: !!loading }}
       disabled={off}
       onPressIn={(e) => {
@@ -67,29 +68,35 @@ export function PrimaryButton({
       style={[
         {
           minHeight: Math.max(48, u(56)),
+          paddingVertical: u(8),
+          paddingHorizontal: u(12),
           borderRadius: u(16),
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: colors.brandDeep,
-          opacity: off ? 0.45 : 1,
         },
         style,
+        off && { backgroundColor: colors.lineStrong },
         animated,
       ]}
       {...rest}
     >
       {loading ? (
-        <ActivityIndicator color="#fff" />
+        <ActivityIndicator color={colors.forest} />
       ) : (
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
+          textBreakStrategy="simple"
           style={[
             {
               color: '#fff',
+              alignSelf: 'stretch',
+              textAlign: 'center',
               ...iosText(u, 'headline'),
               letterSpacing: -u(17) * 0.02,
             },
             labelStyle,
+            disabled && { color: colors.forest },
           ]}
         >
           {label}

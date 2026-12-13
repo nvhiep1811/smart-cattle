@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Camera, Clock, Hash, Send } from 'lucide-react-native';
@@ -35,18 +36,6 @@ import {
   type OtherWorkStage,
 } from '../utils/otherWork';
 
-const AGO = [
-  { key: '0', label: 'Vừa xong' },
-  { key: '30', label: '30 phút' },
-  { key: '60', label: '1 giờ' },
-  { key: '120', label: '2 giờ' },
-] as const;
-const LONG = [
-  { key: '15', label: '15 phút' },
-  { key: '30', label: '30 phút' },
-  { key: '60', label: '1 giờ' },
-] as const;
-
 const pad = (n: number) => String(n).padStart(2, '0');
 const localAgo = (minutes: number) => {
   const d = new Date(Date.now() - minutes * 60_000);
@@ -80,6 +69,7 @@ export function SelfDoneScreen(props: Props) {
 }
 
 function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const submitOther = useSubmitOtherWork();
   const [photos, setPhotos] = useState<OtherWorkDraftPhoto[]>([]);
@@ -94,7 +84,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
   });
 
   const validation = validateOtherWork({ photoCount: photos.length, note });
-  const place = code ? `${code}${barnName ? ` · ${barnName}` : ''}` : barnName || 'Tại trại';
+  const place = code ? `${code}${barnName ? ` · ${barnName}` : ''}` : barnName || tr`Tại trại`;
 
   const handleSubmit = () => {
     if (!validation.valid || submitOther.isPending) return;
@@ -116,11 +106,11 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
         onError: (e) => {
           setStage({ kind: 'idle' });
           if (e instanceof ApiError && e.status === 422) {
-            setError('Ảnh minh chứng chưa hợp lệ. Vui lòng chụp lại rồi gửi.');
+            setError(tr`Ảnh minh chứng chưa hợp lệ. Vui lòng chụp lại rồi gửi.`);
           } else if (e instanceof ApiError && e.status === 400) {
-            setError('Thông tin chưa hợp lệ. Kiểm tra lại ghi chú và thử lại.');
+            setError(tr`Thông tin chưa hợp lệ. Kiểm tra lại ghi chú và thử lại.`);
           } else {
-            setError('Chưa gửi được. Kiểm tra mạng rồi bấm Gửi duyệt lại.');
+            setError(tr`Chưa gửi được. Kiểm tra mạng rồi bấm Gửi duyệt lại.`);
           }
         },
       },
@@ -144,7 +134,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
       <StatusBar style="dark" />
       <ScreenHeader
         compact
-        title={title || 'Việc khác'}
+        title={title || tr`Việc khác`}
         subtitle={code ? `${code}${barnName ? ` · ${barnName}` : ''}` : barnName}
         back
       />
@@ -163,13 +153,13 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
               </Text>
             }
           >
-            ẢNH MINH CHỨNG
+            {tr`Ảnh minh chứng`.toUpperCase()}
           </GroupTitle>
           <StackedPhotos
             photos={photos.map((p) => ({ uri: p.uri }))}
             height={210}
             max={MAX_PHOTOS}
-            empty="Chụp ảnh minh chứng"
+            empty={tr`Chụp ảnh minh chứng`}
             hideEmptyLabel
             stamp={
               photos.length
@@ -188,7 +178,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
         </View>
 
         <TextField
-          label="Ghi chú"
+          label={tr`Ghi chú`}
           value={note}
           onChangeText={(text) => {
             setNote(text);
@@ -196,13 +186,13 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
           }}
           maxLength={OTHER_WORK_MAX_NOTE}
           multiline
-          placeholder="VD: Thay van nước máng Chuồng A, quét vôi cửa chuồng..."
+          placeholder={tr`VD: Thay van nước máng Chuồng A, quét vôi cửa chuồng...`}
         />
       </KeyboardAwareScrollView>
 
       <FooterBar
         safeBottom
-        label={submitOther.isPending ? otherWorkStageLabel(stage) : 'Gửi duyệt'}
+        label={submitOther.isPending ? otherWorkStageLabel(stage) : tr`Gửi duyệt`}
         icon={Send}
         tone="brand"
         onPress={handleSubmit}
@@ -213,7 +203,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
 
       <EvidenceCamera
         open={shooting}
-        title="Chụp ảnh minh chứng"
+        title={tr`Chụp ảnh minh chứng`}
         place={place}
         onShot={(shot) => {
           setPhotos((prev) => [
@@ -227,7 +217,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
 
       <PhotoSheet
         uri={viewing?.uri ?? null}
-        title="Ảnh minh chứng"
+        title={tr`Ảnh minh chứng`}
         onClose={() => setViewing(null)}
         onDelete={viewing ? () => removePhoto(viewing.uri) : undefined}
         onRetake={
@@ -244,11 +234,23 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
 }
 
 function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Props) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const catalog = useTaskCatalog();
   const send = useSelfReport();
-  const [ago, setAgo] = useState<(typeof AGO)[number]['key']>('0');
-  const [long, setLong] = useState<(typeof LONG)[number]['key']>('30');
+  const finishedOptions = [
+    { key: '0' as const, label: tr`Vừa xong` },
+    { key: '30' as const, label: tr`30 phút` },
+    { key: '60' as const, label: tr`1 giờ` },
+    { key: '120' as const, label: tr`2 giờ` },
+  ];
+  const durationOptions = [
+    { key: '15' as const, label: tr`15 phút` },
+    { key: '30' as const, label: tr`30 phút` },
+    { key: '60' as const, label: tr`1 giờ` },
+  ];
+  const [ago, setAgo] = useState<(typeof finishedOptions)[number]['key']>('0');
+  const [long, setLong] = useState<(typeof durationOptions)[number]['key']>('30');
   const [values, setValues] = useState<Record<number, EvidenceValue>>({});
   const [texts, setTexts] = useState<Record<number, string>>({});
   const [note, setNote] = useState('');
@@ -290,8 +292,8 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
         onError: (e) =>
           setError(
             e instanceof ApiError && e.status === 400
-              ? 'Thông tin chưa hợp lệ. Giờ làm phải trong 24 giờ qua.'
-              : 'Chưa gửi được. Kiểm tra mạng rồi thử lại.',
+              ? tr`Thông tin chưa hợp lệ. Giờ làm phải trong 24 giờ qua.`
+              : tr`Chưa gửi được. Kiểm tra mạng rồi thử lại.`,
           ),
       },
     );
@@ -300,22 +302,37 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
   return (
     <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
-      <ScreenHeader compact title={title} subtitle={code ? `${code} · ${barnName ?? ''}` : barnName} back />
+      <ScreenHeader
+        compact
+        title={title}
+        subtitle={code ? `${code} · ${barnName ?? ''}` : barnName}
+        back
+      />
       <KeyboardAwareScrollView contentContainerStyle={{ padding: u(20), gap: u(22) }}>
         <View style={{ gap: u(10) }}>
           <GroupTitle right={<Clock size={u(15)} strokeWidth={2} color={colors.inkMuted} />}>
-            XONG LÚC
+            {tr`Xong lúc`.toUpperCase()}
           </GroupTitle>
-          <Segmented label="Xong lúc" value={ago} onChange={setAgo} options={[...AGO]} />
+          <Segmented
+            label={tr`Xong lúc`}
+            value={ago}
+            onChange={setAgo}
+            options={finishedOptions}
+          />
         </View>
         <View style={{ gap: u(10) }}>
-          <GroupTitle>MẤT KHOẢNG</GroupTitle>
-          <Segmented label="Mất khoảng" value={long} onChange={setLong} options={[...LONG]} />
+          <GroupTitle>{tr`Mất khoảng`.toUpperCase()}</GroupTitle>
+          <Segmented
+            label={tr`Mất khoảng`}
+            value={long}
+            onChange={setLong}
+            options={durationOptions}
+          />
         </View>
 
         {(typed.length > 0 || photos) && (
           <View>
-            <GroupTitle>MINH CHỨNG</GroupTitle>
+            <GroupTitle>{tr`Minh chứng`.toUpperCase()}</GroupTitle>
             <Group>
               {typed.map((e) =>
                 e.kind === 'ok' ? (
@@ -391,7 +408,7 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
                     .filter((e) => e.kind === 'cam' && !e.optional)
                     .map((e) => e.label)
                     .join(', ')}
-                  sub="Chụp ở bước sau, rồi nộp"
+                  sub={tr`Chụp ở bước sau, rồi nộp`}
                 />
               )}
             </Group>
@@ -399,17 +416,17 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
         )}
 
         <TextField
-          label="Ghi chú"
+          label={tr`Ghi chú`}
           value={note}
           onChangeText={setNote}
           maxLength={500}
           multiline
-          placeholder="Nhập ghi chú"
+          placeholder={tr`Nhập ghi chú`}
         />
       </KeyboardAwareScrollView>
       <FooterBar
         safeBottom
-        label="Gửi duyệt"
+        label={tr`Gửi duyệt`}
         icon={Send}
         tone="brand"
         onPress={submit}

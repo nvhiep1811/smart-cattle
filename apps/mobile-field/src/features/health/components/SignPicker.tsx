@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Check, Plus, Search } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -24,6 +25,7 @@ type Props = {
  * (it goes into the report's text, the server's triage only scores listed signs).
  */
 export function SignPicker({ open, signs, picked, extra, onToggle, onAdd, onClose }: Props) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const [query, setQuery] = useState('');
   const q = plain(query);
@@ -35,7 +37,7 @@ export function SignPicker({ open, signs, picked, extra, onToggle, onAdd, onClos
     !extra.some((e) => plain(e) === q);
 
   return (
-    <Sheet open={open} onClose={onClose} title="Dấu hiệu">
+    <Sheet open={open} onClose={onClose} title={tr`Dấu hiệu`}>
       <View
         style={{
           flexDirection: 'row',
@@ -51,9 +53,9 @@ export function SignPicker({ open, signs, picked, extra, onToggle, onAdd, onClos
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Tìm hoặc gõ dấu hiệu mới"
+          placeholder={tr`Tìm hoặc gõ dấu hiệu mới`}
           placeholderTextColor={colors.faint}
-          accessibilityLabel="Tìm dấu hiệu"
+          accessibilityLabel={tr`Tìm dấu hiệu`}
           maxLength={80}
           maxFontSizeMultiplier={MAX_SCALE}
           style={{ flex: 1, fontSize: u(17), color: colors.ink, padding: 0 }}
@@ -62,7 +64,7 @@ export function SignPicker({ open, signs, picked, extra, onToggle, onAdd, onClos
       {canAdd && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Thêm ${typed}`}
+          accessibilityLabel={tr`Thêm ${typed}`}
           onPress={() => {
             onAdd(typed);
             setQuery('');
@@ -71,7 +73,8 @@ export function SignPicker({ open, signs, picked, extra, onToggle, onAdd, onClos
             flexDirection: 'row',
             alignItems: 'center',
             gap: u(12),
-            height: u(50),
+            minHeight: Math.max(48, u(50)),
+            paddingVertical: u(8),
             paddingHorizontal: u(14),
             borderRadius: u(14),
             backgroundColor: colors.brandSoft,
@@ -82,7 +85,7 @@ export function SignPicker({ open, signs, picked, extra, onToggle, onAdd, onClos
             maxFontSizeMultiplier={MAX_SCALE}
             style={{ flex: 1, fontSize: u(17), fontWeight: '600', color: colors.brandInk }}
           >
-            Thêm “{typed}”
+            {tr`Thêm “${typed}”`}
           </Text>
         </Pressable>
       )}
@@ -120,7 +123,7 @@ export function SignPicker({ open, signs, picked, extra, onToggle, onAdd, onClos
           maxFontSizeMultiplier={MAX_SCALE}
           style={{ fontSize: u(17), fontWeight: '600', color: '#fff' }}
         >
-          Xong
+          {tr`Xong`}
         </Text>
       </Pressable>
     </Sheet>

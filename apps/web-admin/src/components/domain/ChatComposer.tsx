@@ -1,7 +1,9 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Paperclip, SendHorizontal } from 'lucide-react';
+import { SendHorizontal } from 'lucide-react';
+import { useSupportFiles, type Scope } from './useSupportFiles';
+import type { SupportReply } from '@smartcattle/support-core';
 import { ApiError } from '@/api/http';
 
 const MAX_LENGTH = 10_000;
@@ -16,10 +18,11 @@ const failureText = (error: unknown) => {
 
 interface ChatComposerProps {
   recipient: string;
+  scope: Scope;
   /** Resolves once the message is recorded; the draft is kept if it rejects. */
-  onSend: (content: string) => Promise<unknown>;
+  onSend: (payload: SupportReply) => Promise<unknown>;
   /** Optional second action next to Send, e.g. "Gửi & giải quyết" on tickets. */
-  secondary?: { label: string; onSend: (content: string) => Promise<unknown> };
+  secondary?: { label: string; onSend: (payload: SupportReply) => Promise<unknown> };
   /** Replaces the input with this note when replying is not allowed. */
   disabledReason?: string;
   /** Card variant: a switch that changes what Send does, e.g. "mark resolved when sending". */
@@ -37,6 +40,7 @@ interface ChatComposerProps {
 // Chat-style reply box: single line that grows, Enter sends, Shift+Enter breaks the line.
 export const ChatComposer: React.FC<ChatComposerProps> = ({
   recipient,
+  scope,
   onSend,
   secondary,
   disabledReason,
@@ -50,6 +54,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const content = draft.trim();
+  const length = draft.length;
+  const files = useSupportFiles(scope, pending);
+  const blocked = (!content && !files.hasFiles) || pending || files.busy;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Grow with the text up to max-h-40, then scroll inside.
@@ -61,11 +68,14 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   }, [draft]);
 
   const submit = async (action = onSend) => {
-    if (!content || pending) return;
+    if (blocked) return;
     setPending(true);
     setError(null);
     try {
-      await action(content);
+      const attached = await files.prepare();
+      if (!attached) return;
+      await action({ content, ...attached });
+      files.clear();
       setDraft('');
     } catch (e) {
       setError(e);
@@ -100,6 +110,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           rows={2}
           maxLength={MAX_LENGTH}
           value={draft}
+          readOnly={pending}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             // ⌘/Ctrl + Enter sends; Enter alone breaks the line. Skip while an IME is composing.
@@ -111,17 +122,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           placeholder={placeholder ?? t`Nhập tin nhắn`}
           className="min-h-[52px] max-h-40 resize-none border-0 bg-transparent px-4 pt-3 pb-1 text-sm leading-6 text-ink placeholder:text-ink-muted focus:outline-none"
         />
-        <div className="flex items-center gap-3 px-3 pb-2.5 pt-1">
-          {/* Placeholder until uploads exist: the reply contract already reserves attachmentIds. */}
-          <button
-            type="button"
-            disabled
-            aria-label={t`Đính kèm tệp, sắp có`}
-            title={t`Đính kèm · sắp có`}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted opacity-60 cursor-not-allowed"
-          >
-            <Paperclip className="h-4 w-4" aria-hidden />
-          </button>
+        <div className="px-3">{files.list}</div>
+        <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5 pt-1">
+          {files.picker}
           {option ? (
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-ink">
               <input
@@ -140,8 +143,8 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             hint && <span className="text-xs text-ink-muted">{hint}</span>
           )}
           <span className="ml-auto hidden items-center gap-1 text-[11px] text-ink-muted sm:flex">
-            {draft.length > MAX_LENGTH * 0.9 ? (
-              t`${draft.length}/${MAX_LENGTH} ký tự`
+            {length > MAX_LENGTH * 0.9 ? (
+              t`${length}/${MAX_LENGTH} ký tự`
             ) : (
               <>
                 <kbd className="rounded border border-line bg-surface-sunken px-1.5 font-sans">
@@ -157,7 +160,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           </span>
           <button
             type="submit"
-            disabled={!content || pending}
+            disabled={blocked}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-sm font-bold text-on-brand cursor-pointer transition-colors hover:enabled:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <SendHorizontal className="h-4 w-4" aria-hidden />
@@ -182,16 +185,19 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         void submit();
       }}
     >
+      {files.list}
       <label htmlFor="reply" className="sr-only">
         <Trans>Trả lời {recipient}</Trans>
       </label>
       <div className="flex items-end gap-2 pl-4 pr-1.5 py-1.5 rounded-[24px] border border-line-strong bg-surface focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/20">
+        {files.picker}
         <textarea
           id="reply"
           ref={textareaRef}
           rows={1}
           maxLength={MAX_LENGTH}
           value={draft}
+          readOnly={pending}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             // Enter sends, Shift+Enter breaks the line. Skip while an IME (Telex/VNI) is composing.
@@ -205,7 +211,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         />
         <button
           type="submit"
-          disabled={!content || pending}
+          disabled={blocked}
           aria-label={pending ? t`Đang gửi` : t`Gửi`}
           className="flex shrink-0 items-center justify-center w-10 h-10 rounded-full bg-brand text-on-brand cursor-pointer transition-colors hover:enabled:bg-brand-hover disabled:bg-surface-sunken disabled:text-ink-muted disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
@@ -214,14 +220,14 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       </div>
       <div className="flex items-center justify-between gap-3 px-4">
         <span className="text-[11px] leading-4 text-ink-muted">
-          {draft.length > MAX_LENGTH * 0.9
-            ? t`${draft.length}/${MAX_LENGTH} ký tự`
+          {length > MAX_LENGTH * 0.9
+            ? t`${length}/${MAX_LENGTH} ký tự`
             : t`Enter để gửi · Shift + Enter để xuống dòng`}
         </span>
         {secondary && (
           <button
             type="button"
-            disabled={!content || pending}
+            disabled={blocked}
             onClick={() => void submit(secondary.onSend)}
             className="text-xs leading-4 font-bold text-brand-ink cursor-pointer hover:enabled:underline disabled:text-ink-muted disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-focus rounded"
           >

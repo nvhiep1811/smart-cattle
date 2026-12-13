@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.integration.auth;
 
 import com.smartcattle.core_service.integration.email.EmailOutboxPayloadCipher;
+import com.smartcattle.core_service.domain.platform.activity.UserActivityRecorder;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import java.util.UUID;
 import java.time.Instant;
@@ -33,7 +34,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AccountRegistrationIntegrationTest {
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
-    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+    @AfterAll
+    static void cleanup(@Autowired JdbcTemplate jdbc, @Autowired UserActivityRecorder activity) {
+        try {
+            activity.flush();
+        } finally {
+            SCHEMA.drop(jdbc);
+        }
+    }
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired EmailOutboxPayloadCipher cipher;
@@ -51,8 +59,10 @@ class AccountRegistrationIntegrationTest {
                 """, byte[].class, username);
         String action = cipher.decrypt(encrypted).get("actionUrl");
         String token = action.substring(action.indexOf("#token=") + 7);
+        mvc.perform(post("/auth/registrations/verify").contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("token", token)))).andExpect(status().isBadRequest());
         String body = mvc.perform(post("/auth/registrations/verify").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"" + token + "\"}"))
+                .content(json(Map.of("token", token, "username", username, "password", "VerifiedPassword123!"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.user.memberships").isEmpty())
                 .andReturn().getResponse().getContentAsString();
         var auth = JsonMapper.builder().build().readTree(body).get("data");
@@ -69,11 +79,26 @@ class AccountRegistrationIntegrationTest {
                 .content("{\"refreshToken\":\"" + auth.get("refreshToken").asString() + "\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.user.memberships").isEmpty());
         mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"usernameOrEmail\":\"" + email + "\",\"password\":\"StrongPassword123!\"}"))
+                .content(json(Map.of("usernameOrEmail", email, "password", "StrongPassword123!"))))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usernameOrEmail\":\"" + email + "\",\"password\":\"VerifiedPassword123!\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.user.memberships").isEmpty());
         mvc.perform(post("/auth/registrations/verify").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"" + token + "\"}"))
+                .content(json(Map.of("token", token, "username", username, "password", "VerifiedPassword123!"))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test void verificationRequiresTheOriginalUsernameAndAcceptsAPasswordOnlyAtConfirmation() throws Exception {
+        String username = "account_" + UUID.randomUUID().toString().substring(0, 8);
+        String email = username + "@example.test";
+        mvc.perform(post("/auth/registrations").contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("username", username, "email", email))))
+                .andExpect(status().isAccepted());
+        String secret = token(email);
+        verify(secret, username + "_other").andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE email=?", Integer.class, email)).isZero();
+        verify(secret, username).andExpect(status().isOk());
     }
 
     @Test void knownIdentityReceivesTheSameNeutralReplyWithoutBeingModified() throws Exception {
@@ -103,8 +128,8 @@ class AccountRegistrationIntegrationTest {
                 .andExpect(status().isAccepted());
         assertThat(jdbc.queryForObject("SELECT token_expires_at FROM account_registration_drafts WHERE email=?", Timestamp.class, email)
                 .toInstant()).isEqualTo(bound);
-        verify(oldToken).andExpect(status().isBadRequest());
-        verify(token(email)).andExpect(status().isOk());
+        verify(oldToken, username).andExpect(status().isBadRequest());
+        verify(token(email), username).andExpect(status().isOk());
     }
 
     @Test void expiredTokenCannotCreateAccount() throws Exception {
@@ -112,7 +137,7 @@ class AccountRegistrationIntegrationTest {
         register(username, email).andExpect(status().isAccepted());
         String secret = token(email);
         jdbc.update("UPDATE account_registration_drafts SET token_expires_at=CURRENT_TIMESTAMP-INTERVAL '1 second' WHERE email=?", email);
-        verify(secret).andExpect(status().isBadRequest());
+        verify(secret, username).andExpect(status().isBadRequest());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE email=?", Integer.class, email)).isZero();
     }
 
@@ -140,10 +165,10 @@ class AccountRegistrationIntegrationTest {
                 .content(json(Map.of("username", username, "email", email, "password", "StrongPassword123!"))));
     }
 
-    private ResultActions verify(String token) throws Exception {
+    private ResultActions verify(String token, String username) throws Exception {
         return mvc.perform(post("/auth/registrations/verify").contentType(MediaType.APPLICATION_JSON)
                 .with(request -> { request.setRemoteAddr(UUID.randomUUID().toString()); return request; })
-                .content(json(Map.of("token", token))));
+                .content(json(Map.of("token", token, "username", username, "password", "VerifiedPassword123!"))));
     }
 
     private String token(String email) {

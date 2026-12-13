@@ -48,7 +48,7 @@ const CLOCK_TITLE = {
 export function HomeScreen() {
   const openAssistant = useContext(AssistantLauncher);
   const { u, width } = useDesign();
-  const { format } = useI18n();
+  const { format, locale } = useI18n();
   const { t } = useLingui();
   const { farmId } = useProfile();
   const queryClient = useQueryClient();
@@ -245,6 +245,13 @@ export function HomeScreen() {
     if (isError && tasks.length === 0) {
       return t`Chưa tải được lịch hôm nay. Kéo xuống để thử lại.`;
     }
+    if (locale === 'en') {
+      const when = isToday ? 'today' : `on ${format.date(selectedDate, 'dateShort')}`;
+      if (!tasks.length) return `You have no tasks assigned ${when}.`;
+      if (!remainingTasksCount)
+        return `You’ve completed all your tasks for ${isToday ? 'today' : format.date(selectedDate, 'dateShort')}.`;
+      return `You have ${remainingTasksCount} ${remainingTasksCount === 1 ? 'task' : 'tasks'} left ${when}.`;
+    }
     if (tasks.length === 0) {
       return `${isToday ? 'Hôm nay' : `Ngày ${format.date(selectedDate, 'dateShort')}`} chưa có lịch công việc được giao.`;
     }
@@ -259,6 +266,7 @@ export function HomeScreen() {
     remainingTasksCount,
     isToday,
     dayName,
+    locale,
     format,
     selectedDate,
     t,

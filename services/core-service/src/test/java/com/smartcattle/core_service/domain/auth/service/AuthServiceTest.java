@@ -122,8 +122,7 @@ class AuthServiceTest {
         var issuedRefresh = ArgumentCaptor.forClass(RefreshToken.class);
         verify(refreshTokenRepository).save(issuedRefresh.capture());
         assertEquals(1, issuedRefresh.getValue().getAuthenticationGeneration());
-        verify(passwordLoginThrottle).checkAllowed("testuser");
-        verify(passwordLoginThrottle).clear("testuser");
+        verify(passwordLoginThrottle).loginBudget("testuser", sampleUser);
     }
 
     @Test
@@ -138,8 +137,7 @@ class AuthServiceTest {
 
         AppException exception = assertThrows(AppException.class, () -> authService.passwordLogin(request));
         assertEquals(ErrorCode.INVALID_CREDENTIALS, exception.getErrorCode());
-        verify(passwordLoginThrottle).checkAllowed("testuser");
-        verify(passwordLoginThrottle).recordFailure("testuser");
+        verify(passwordLoginThrottle).loginBudget("testuser", sampleUser);
     }
 
     @Test
@@ -152,8 +150,7 @@ class AuthServiceTest {
         when(passwordService.matches("password123", "encodedPassword")).thenReturn(true);
         var identity = authService.authenticatePassword(request);
         assertEquals(userId, identity.userId()); assertEquals(7, identity.tokenVersion());
-        verify(passwordLoginThrottle).checkAllowed("testuser");
-        verify(passwordLoginThrottle).checkAllowedForAccount(userId);
+        verify(passwordLoginThrottle).loginBudget("testuser", sampleUser);
         verifyNoInteractions(jwtService, refreshTokenRepository);
     }
 
@@ -251,6 +248,7 @@ class AuthServiceTest {
 
         verify(userRepository, times(1)).save(sampleUser);
         verify(refreshTokenRepository, times(1)).deleteByUser(sampleUser);
+        verify(passwordLoginThrottle).clearForAccount(userId);
         verify(emailNotices).passwordReset(sampleUser);
         assertEquals("newEncodedPassword", sampleUser.getPassword());
     }

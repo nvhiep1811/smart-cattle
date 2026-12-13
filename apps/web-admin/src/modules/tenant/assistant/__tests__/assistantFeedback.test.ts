@@ -18,8 +18,12 @@ import {
 
 test('feeding display keeps daily dates and distinguishes them from a lot calendar occurrence', () => {
   const recurring = {
-    frequency: 'DAILY', startDate: '2026-03-08', endDate: '2026-03-10',
-    scheduledTime: '07:30:00', plannedQuantity: 2.5, durationMinutes: 30,
+    frequency: 'DAILY',
+    startDate: '2026-03-08',
+    endDate: '2026-03-10',
+    scheduledTime: '07:30:00',
+    plannedQuantity: 2.5,
+    durationMinutes: 30,
   };
   const daily = feedingReadFacts(recurring);
   assert.equal(daily.start?.toISOString(), '2026-03-08T00:00:00.000Z');
@@ -31,7 +35,10 @@ test('feeding display keeps daily dates and distinguishes them from a lot calend
 
   for (const sourceKind of ['LOT_CALENDAR_ITEM', 'WORK_TASK']) {
     const plan = feedingReadFacts({
-      ...recurring, sourceKind, scheduledAt: '2026-03-08T02:15', plannedQuantity: '3 kg Cỏ khô',
+      ...recurring,
+      sourceKind,
+      scheduledAt: '2026-03-08T02:15',
+      plannedQuantity: '3 kg Cỏ khô',
     });
     assert.equal(plan.occurrence?.toISOString(), '2026-03-08T02:15:00.000Z');
     assert.equal(plan.amount, '3 kg Cỏ khô');
@@ -44,13 +51,30 @@ test('feeding display keeps daily dates and distinguishes them from a lot calend
 
 test('invalid feeding values are omitted instead of inventing a range or a measurement', () => {
   const result = feedingReadFacts({
-    startDate: '2026-02-30', frequency: 'DAILY', scheduledTime: '24:00',
-    endDate: '2026-04-31', durationMinutes: 0, plannedQuantity: -2,
+    startDate: '2026-02-30',
+    frequency: 'DAILY',
+    scheduledTime: '24:00',
+    endDate: '2026-04-31',
+    durationMinutes: 0,
+    plannedQuantity: -2,
   });
-  assert.deepEqual(result, { frequency: 'DAILY', occurrence: null, start: null, end: null, time: null, amount: null, minutes: null });
-  assert.equal(feedingReadFacts({
-    startDate: '2026-03-10', endDate: '2026-03-08', frequency: 'DAILY',
-  }).end, null);
+  assert.deepEqual(result, {
+    frequency: 'DAILY',
+    occurrence: null,
+    start: null,
+    end: null,
+    time: null,
+    amount: null,
+    minutes: null,
+  });
+  assert.equal(
+    feedingReadFacts({
+      startDate: '2026-03-10',
+      endDate: '2026-03-08',
+      frequency: 'DAILY',
+    }).end,
+    null,
+  );
   assert.equal(feedingReadFacts({ plannedQuantity: '2.5', durationMinutes: 1441 }).amount, null);
   assert.equal(feedingReadFacts({ durationMinutes: 1441 }).minutes, null);
 });
@@ -68,7 +92,13 @@ test('work times preserve an explicit wall clock and progress zero is not absent
 });
 
 test('malformed work times and progress are not presented as valid facts', () => {
-  for (const value of ['2026-02-30T08:00', '2026-03-08T24:00', '2026-03-08T02:15Z', '2026-03-08T02:15+07:00', '2026-03-08']) {
+  for (const value of [
+    '2026-02-30T08:00',
+    '2026-03-08T24:00',
+    '2026-03-08T02:15Z',
+    '2026-03-08T02:15+07:00',
+    '2026-03-08',
+  ]) {
     assert.equal(workReadFacts({ scheduledAt: value }).scheduled, null, value);
   }
   for (const value of [null, -1, 100.1, 101, '50', NaN]) {
@@ -86,7 +116,8 @@ test('read cards show a full Core page and preserve a valid larger total', () =>
 test('read cards fall back to received rows if total metadata is unusable', () => {
   for (const reported of [undefined, null, '42', -1, 0, 1, 2.5, Infinity, NaN]) {
     assert.deepEqual(visibleReadPage(['first', 'second'], reported), {
-      items: ['first', 'second'], total: 2,
+      items: ['first', 'second'],
+      total: 2,
     });
   }
 });
@@ -111,10 +142,27 @@ test('does not reinterpret ambiguous, out-of-range or ungrounded finish replies'
   for (const context of [{}, { awaitingDraftFinish: true }, { hasDraftClarification: true }]) {
     assert.deepEqual(prepareAgentTurn('6:45', 'ask', context), { mode: 'ask', content: '6:45' });
   }
-  assert.deepEqual(
-    prepareAgentTurn('À, đổi giờ kết thúc sang 6h45', 'ask', followup),
-    { mode: 'act', content: 'À, đổi giờ kết thúc sang 6h45' },
-  );
+  assert.deepEqual(prepareAgentTurn('À, đổi giờ kết thúc sang 6h45', 'ask', followup), {
+    mode: 'act',
+    content: 'À, đổi giờ kết thúc sang 6h45',
+  });
+});
+
+test('English work replies keep the requested field in the chat language', () => {
+  for (const [shortAnswerField, input, expected] of [
+    ['deadline', '16:30', 'deadline 16:30'],
+    ['deadline', '14/12 at 16:30', 'deadline 14/12 at 16:30'],
+    ['finish', '9:00', 'finish at 09:00'],
+    ['minutes', 'half an hour', 'for 30 minutes'],
+    ['minutes', '1 minute', 'for 1 minute'],
+    ['time', '8:30', 'at 08:30'],
+  ] as const) {
+    const followup = { hasDraftClarification: true, shortAnswerField };
+    assert.deepEqual(prepareAgentTurn(input, 'ask', followup, 'en'), {
+      mode: 'act',
+      content: expected,
+    });
+  }
 });
 
 test('short duration replies fill the current draft with one explicit minute count', () => {
@@ -126,49 +174,92 @@ test('short duration replies fill the current draft with one explicit minute cou
     ['half an hour', 'trong 30 phút'],
     ['1440 phút', 'trong 1440 phút'],
   ]) {
-    assert.deepEqual(prepareAgentTurn(input, 'ask', followup), { mode: 'act', content: output }, input);
+    assert.deepEqual(
+      prepareAgentTurn(input, 'ask', followup),
+      { mode: 'act', content: output },
+      input,
+    );
   }
-  for (const input of ['30', '0 phút', '1441 phút', '20–30 phút', '1,5 phút', '30 phút hay 45 phút?', 'Trong 30 phút có những việc gì?']) {
-    assert.deepEqual(prepareAgentTurn(input, 'ask', followup), { mode: 'ask', content: input }, input);
+  for (const input of [
+    '30',
+    '0 phút',
+    '1441 phút',
+    '20–30 phút',
+    '1,5 phút',
+    '30 phút hay 45 phút?',
+    'Trong 30 phút có những việc gì?',
+  ]) {
+    assert.deepEqual(
+      prepareAgentTurn(input, 'ask', followup),
+      { mode: 'ask', content: input },
+      input,
+    );
   }
   assert.deepEqual(prepareAgentTurn('30 phút', 'ask', { shortAnswerField: 'minutes' }), {
-    mode: 'ask', content: '30 phút',
+    mode: 'ask',
+    content: '30 phút',
   });
 });
 
 test('short vaccination time replies do not imply an end time or invent a date', () => {
   const followup = { hasDraftClarification: true, shortAnswerField: 'time' } as const;
   for (const input of ['7h30', 'lúc 07:30 nhé', 'at 7:30']) {
-    assert.deepEqual(prepareAgentTurn(input, 'ask', followup), { mode: 'act', content: 'lúc 07:30' }, input);
+    assert.deepEqual(
+      prepareAgentTurn(input, 'ask', followup),
+      { mode: 'act', content: 'lúc 07:30' },
+      input,
+    );
   }
   for (const input of ['24:00', '7:30+07:00', '7:30 hoặc 8:30', 'Đàn bò đang có bao nhiêu con?']) {
-    assert.deepEqual(prepareAgentTurn(input, 'ask', followup), { mode: 'ask', content: input }, input);
+    assert.deepEqual(
+      prepareAgentTurn(input, 'ask', followup),
+      { mode: 'ask', content: input },
+      input,
+    );
   }
 });
 
 test('an explicit local date and time continue the current draft without changing Ask', () => {
   const followup = { hasDraftClarification: true, shortAnswerField: 'datetime' } as const;
-  for (const [input, output] of [
-    ['Ngày 8/12/2026 lúc 7h30 nhé.', '2026-12-08 07:30'],
-    [' 08/12/2026 07:30 ', '2026-12-08 07:30'],
-    ['On 2026-12-08 at 7:30.', '2026-12-08 07:30'],
-    ['Lúc 7h30 ngày 8/12/2026 nhé.', '2026-12-08 07:30'],
-    ['At 7:30 on 2026-12-08', '2026-12-08 07:30'],
-    ['2028-02-29T0:05:22', '2028-02-29 00:05:22'],
+  for (const input of [
+    'Ngày 8/12/2026 lúc 7h30 nhé.',
+    ' 08/12/2026 07:30 ',
+    'On 2026-12-08 at 7:30.',
+    'Lúc 7h30 ngày 8/12/2026 nhé.',
+    'At 7:30 on 2026-12-08',
+    '2028-02-29T0:05:22',
+    '8/12 lúc 7h30',
   ]) {
-    assert.deepEqual(prepareAgentTurn(input, 'ask', followup), { mode: 'act', content: output }, input);
+    assert.deepEqual(
+      prepareAgentTurn(input, 'ask', followup),
+      { mode: 'act', content: input.trim() },
+      input,
+    );
   }
   for (const input of [
-    '8/12 lúc 7h30', '7h30', 'ngày 8/12/2026', 'mai lúc 7h30', 'lúc 7h30 ngày mai',
-    '2026-02-29 07:30', '2026-12-08 24:00', '2026-12-08 07:30:60',
-    '2026-12-08T07:30Z', '2026-12-08 07:30+07:00', '2026-12-08 07:30 UTC',
-    'Ngày 8/12/2026 lúc 7h30 hay 8h30?', '8/12/2026 7h30, cho tôi xem lịch',
+    '7h30',
+    'ngày 8/12/2026',
+    'mai lúc 7h30',
+    'lúc 7h30 ngày mai',
+    '2026-02-29 07:30',
+    '2026-12-08 24:00',
+    '2026-12-08 07:30:60',
+    '2026-12-08T07:30Z',
+    '2026-12-08 07:30+07:00',
+    '2026-12-08 07:30 UTC',
+    'Ngày 8/12/2026 lúc 7h30 hay 8h30?',
+    '8/12/2026 7h30, cho tôi xem lịch',
   ]) {
-    assert.deepEqual(prepareAgentTurn(input, 'ask', followup), { mode: 'ask', content: input }, input);
+    assert.deepEqual(
+      prepareAgentTurn(input, 'ask', followup),
+      { mode: 'ask', content: input },
+      input,
+    );
   }
   const input = '8/12/2026 7h30';
   assert.deepEqual(prepareAgentTurn(input, 'ask', { shortAnswerField: 'datetime' }), {
-    mode: 'ask', content: input,
+    mode: 'ask',
+    content: input,
   });
 });
 
@@ -182,20 +273,40 @@ test('a clear feeding frequency continues the draft without guessing the end dat
     ['mỗi ngày đến hết ngày 9/12/2026', 'hằng ngày đến ngày 2026-12-09'],
     ['Daily until 2028-02-29', 'hằng ngày đến ngày 2028-02-29'],
   ]) {
-    assert.deepEqual(prepareAgentTurn(input, 'ask', followup), { mode: 'act', content: output }, input);
+    assert.deepEqual(
+      prepareAgentTurn(input, 'ask', followup),
+      { mode: 'act', content: output },
+      input,
+    );
   }
-  for (const input of ['daily until 2026-02-29', 'hằng ngày đến chủ nhật', 'một lần hay hằng ngày?', 'mỗi ngày lúc 7h30', 'đến 09/12/2026', 'một lần, cho tôi xem lịch']) {
-    assert.deepEqual(prepareAgentTurn(input, 'ask', followup), { mode: 'ask', content: input }, input);
+  for (const input of [
+    'daily until 2026-02-29',
+    'hằng ngày đến chủ nhật',
+    'một lần hay hằng ngày?',
+    'mỗi ngày lúc 7h30',
+    'đến 09/12/2026',
+    'một lần, cho tôi xem lịch',
+  ]) {
+    assert.deepEqual(
+      prepareAgentTurn(input, 'ask', followup),
+      { mode: 'ask', content: input },
+      input,
+    );
   }
   assert.deepEqual(prepareAgentTurn('một lần', 'ask', { shortAnswerField: 'feedingFrequency' }), {
-    mode: 'ask', content: 'một lần',
+    mode: 'ask',
+    content: 'một lần',
   });
 });
 
 test('cancelled drafts are recognized by server metadata, not by translated prose', () => {
   const message = {
-    id: 'm1', role: 'ASSISTANT' as const, content: 'Drafting stopped.',
-    createdAt: '2026-12-04T08:00:00Z', kind: null, toolName: null,
+    id: 'm1',
+    role: 'ASSISTANT' as const,
+    content: 'Drafting stopped.',
+    createdAt: '2026-12-04T08:00:00Z',
+    kind: null,
+    toolName: null,
     data: { draftOutcome: 'CANCELLED' },
   };
   const translated = { ...message, content: 'Đã dừng bản nháp.' };
@@ -208,26 +319,39 @@ test('cancelled drafts are recognized by server metadata, not by translated pros
 
 test('a standalone cancellation follows an open draft even when Ask is selected', () => {
   for (const phrase of [
+    'Thôi.',
+    'Stop!',
+    'Thôi, không giao việc đó nữa.',
     'Thôi, đừng tạo nữa.',
     'Hủy bỏ bản nháp!',
     'Không cần nữa',
     'Never mind.',
     'Cancel that',
   ]) {
-    assert.equal(resolveAgentSendMode(phrase, 'ask', { hasDraftClarification: true }), 'act', phrase);
+    assert.equal(
+      resolveAgentSendMode(phrase, 'ask', { hasDraftClarification: true }),
+      'act',
+      phrase,
+    );
     assert.equal(resolveAgentSendMode(phrase, 'ask'), 'ask', phrase);
   }
 });
 
 test('questions and mixed instructions are not treated as standalone cancellations', () => {
   for (const phrase of [
+    'Thôi, cho tôi xem lịch hôm nay.',
+    'Stop feeding at 08:00.',
     'Hủy bỏ bản nháp được không?',
     'Đừng tạo nữa, cho tôi xem lịch hôm nay',
     'Không cần nữa thì chuyện gì xảy ra?',
     'Cancel which one?',
     'Never mind, how many cows are there?',
   ]) {
-    assert.equal(resolveAgentSendMode(phrase, 'ask', { hasDraftClarification: true }), 'ask', phrase);
+    assert.equal(
+      resolveAgentSendMode(phrase, 'ask', { hasDraftClarification: true }),
+      'ask',
+      phrase,
+    );
   }
 });
 
@@ -235,24 +359,34 @@ test('only a typed assistant clarification can enable the cancellation shortcut'
   const data = { draftOutcome: 'CLARIFICATION' };
   assert.equal(isDraftClarification({ role: 'ASSISTANT', kind: null, toolName: null, data }), true);
   assert.equal(isDraftClarification({ role: 'ASSISTANT' }), false);
-  assert.equal(isDraftClarification({ role: 'ASSISTANT', data: { draftOutcome: 'CANCELLED' } }), false);
+  assert.equal(
+    isDraftClarification({ role: 'ASSISTANT', data: { draftOutcome: 'CANCELLED' } }),
+    false,
+  );
   assert.equal(isDraftClarification({ role: 'ASSISTANT', kind: 'CLARIFICATION', data }), false);
   assert.equal(isDraftClarification({ role: 'USER', data }), false);
 });
 
 test('herd report facts preserve zero, lead with active cattle, and omit internal flags', () => {
-  assert.deepEqual(herdReadFacts({
-    totalCattleCount: 5, exitedCattleCount: 3, activeCattleCount: 0, soldCattleCount: 2,
-    byBarnGroupCount: 1, byProductionBatchTruncated: true,
-  }), {
-    counts: [
-      { key: 'activeCattleCount', value: 0 },
-      { key: 'soldCattleCount', value: 2 },
-      { key: 'exitedCattleCount', value: 3 },
-      { key: 'totalCattleCount', value: 5 },
-    ],
-    truncated: true,
-  });
+  assert.deepEqual(
+    herdReadFacts({
+      totalCattleCount: 5,
+      exitedCattleCount: 3,
+      activeCattleCount: 0,
+      soldCattleCount: 2,
+      byBarnGroupCount: 1,
+      byProductionBatchTruncated: true,
+    }),
+    {
+      counts: [
+        { key: 'activeCattleCount', value: 0 },
+        { key: 'soldCattleCount', value: 2 },
+        { key: 'exitedCattleCount', value: 3 },
+        { key: 'totalCattleCount', value: 5 },
+      ],
+      truncated: true,
+    },
+  );
   assert.deepEqual(herdReadFacts({ activeCattleCount: null, soldCattleCount: '0' }).counts, []);
 });
 
@@ -318,17 +452,32 @@ test('the explicit proposal mode remains selected for a short draft clarificatio
   assert.equal(resolveAgentSendMode('À, đổi giờ kết thúc sang 6h45', 'act'), 'act');
   assert.equal(resolveAgentSendMode('À, đổi giờ kết thúc sang 6h45', 'ask'), 'ask');
   // After a proposal exists, an explicit finish edit goes to Act; Core replaces the pending proposal.
-  for (const edit of ['À, đổi giờ kết thúc sang 6h45', 'đổi giờ kết thúc sang 9h', 'sửa kết thúc thành 9 giờ'])
+  for (const edit of [
+    'À, đổi giờ kết thúc sang 6h45',
+    'đổi giờ kết thúc sang 9h',
+    'sửa kết thúc thành 9 giờ',
+  ])
     assert.equal(resolveAgentSendMode(edit, 'ask', { hasRevisableProposal: true }), 'act', edit);
-  assert.equal(resolveAgentSendMode('Đàn bò có bao nhiêu con?', 'ask', { hasRevisableProposal: true }), 'ask');
+  assert.equal(
+    resolveAgentSendMode('Đàn bò có bao nhiêu con?', 'ask', { hasRevisableProposal: true }),
+    'ask',
+  );
 });
 
 test('a finish correction follows a targeted clarification without redirecting a new lookup', () => {
   const correction = 'À, đổi giờ kết thúc sang 6h45';
   assert.equal(resolveAgentSendMode(correction, 'ask', { awaitingDraftFinish: true }), 'act');
   assert.equal(resolveAgentSendMode(correction, 'ask'), 'ask');
-  assert.equal(resolveAgentSendMode('Đàn bò hiện có bao nhiêu con?', 'ask', { awaitingDraftFinish: true }), 'ask');
-  assert.equal(resolveAgentSendMode('Đổi giờ kết thúc sang 6:45 hay 7:45?', 'ask', { awaitingDraftFinish: true }), 'ask');
+  assert.equal(
+    resolveAgentSendMode('Đàn bò hiện có bao nhiêu con?', 'ask', { awaitingDraftFinish: true }),
+    'ask',
+  );
+  assert.equal(
+    resolveAgentSendMode('Đổi giờ kết thúc sang 6:45 hay 7:45?', 'ask', {
+      awaitingDraftFinish: true,
+    }),
+    'ask',
+  );
 });
 
 test('classifyAgentFailure never blames the network for 4xx/404/quota errors and disables retry on deterministic failures', () => {
@@ -403,7 +552,9 @@ test('only a known full conversation suggests a new one after a conflict', () =>
   }
 
   const full = classifyAgentFailure({
-    status: 409, code: 'CONFLICT', serverMessage: 'Agent conversation is full',
+    status: 409,
+    code: 'CONFLICT',
+    serverMessage: 'Agent conversation is full',
   });
   assert.equal(full.kind, 'conversation_full');
   assert.equal(full.retryable, false);
@@ -417,7 +568,11 @@ test('only the known protected-input rejection asks the user to remove sensitive
     assert.equal(failure.kind, 'invalid_input');
   }
 
-  const sensitive = classifyAgentFailure({ status: 400, code: 'INVALID_INPUT', serverMessage: rejection });
+  const sensitive = classifyAgentFailure({
+    status: 400,
+    code: 'INVALID_INPUT',
+    serverMessage: rejection,
+  });
   assert.equal(sensitive.kind, 'sensitive_input');
   assert.equal(sensitive.retryable, false);
   assert.equal(sensitive.suggestNewConversation, false);
@@ -470,8 +625,11 @@ test('classifyAgentFailure distinguishes idempotent same-key retries from termin
 
 test('retries uncertain gateway failures with the current key until Core marks a terminal replay', () => {
   for (const [status, code] of [
-    [502, 'UNKNOWN_ERROR'], [503, 'UNKNOWN_ERROR'], [504, 'UNKNOWN_ERROR'],
-    [503, 'SERVICE_UNAVAILABLE'], [503, 'AI_PROVIDER_CIRCUIT_OPEN'],
+    [502, 'UNKNOWN_ERROR'],
+    [503, 'UNKNOWN_ERROR'],
+    [504, 'UNKNOWN_ERROR'],
+    [503, 'SERVICE_UNAVAILABLE'],
+    [503, 'AI_PROVIDER_CIRCUIT_OPEN'],
     [500, 'INTERNAL_SERVER_ERROR'],
   ] as const) {
     const failure = classifyAgentFailure({ status, code });
@@ -479,11 +637,15 @@ test('retries uncertain gateway failures with the current key until Core marks a
     assert.equal(failure.freshKeyOnRetry, false, `${status} ${code}`);
   }
   const terminal = classifyAgentFailure({
-    status: 503, code: 'SERVICE_UNAVAILABLE', data: { retryKeyPolicy: 'NEW_KEY' },
+    status: 503,
+    code: 'SERVICE_UNAVAILABLE',
+    data: { retryKeyPolicy: 'NEW_KEY' },
   });
   assert.equal(terminal.freshKeyOnRetry, true);
   const pending = classifyAgentFailure({
-    status: 409, code: 'AI_REQUEST_IN_PROGRESS', data: { retryKeyPolicy: 'NEW_KEY' },
+    status: 409,
+    code: 'AI_REQUEST_IN_PROGRESS',
+    data: { retryKeyPolicy: 'NEW_KEY' },
   });
   assert.equal(pending.freshKeyOnRetry, false);
 });
@@ -531,7 +693,9 @@ test('buildSuggestionSpecs never fabricates SC-26001 or fake barns on an empty f
     owner: true,
   });
   assert.equal(
-    emptyOwner.some((s) => s.kind === 'ask_cow' || s.kind === 'act_weigh' || s.kind === 'plan_clean'),
+    emptyOwner.some(
+      (s) => s.kind === 'ask_cow' || s.kind === 'act_weigh' || s.kind === 'plan_clean',
+    ),
     false,
   );
   assert.equal(
@@ -551,7 +715,13 @@ test('buildSuggestionSpecs never fabricates SC-26001 or fake barns on an empty f
   });
   assert.deepEqual(
     emptyWorker.map((s) => s.kind),
-    ['ask_herd_count', 'ask_barns_overview', 'ask_health_month', 'ask_today_work', 'ask_vaccination'],
+    [
+      'ask_herd_count',
+      'ask_barns_overview',
+      'ask_health_month',
+      'ask_today_work',
+      'ask_vaccination',
+    ],
   );
 
   const populatedOwner = buildSuggestionSpecs({

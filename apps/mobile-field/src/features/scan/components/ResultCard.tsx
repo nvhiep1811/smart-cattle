@@ -35,7 +35,7 @@ export function ResultCard({
         style={{
           alignSelf: 'flex-start',
           paddingHorizontal: u(10),
-          height: u(24),
+          minHeight: u(24),
           borderRadius: u(12),
           justifyContent: 'center',
           backgroundColor: tone,
@@ -225,7 +225,6 @@ function GhostButton({
       accessibilityRole="button"
       onPress={onPress}
       style={{
-        flex: 1,
         minHeight: Math.max(48, u(56)),
         borderRadius: u(16),
         alignItems: 'center',
@@ -237,7 +236,14 @@ function GhostButton({
     >
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
-        style={{ color: '#fff', fontSize: u(17), fontWeight: '400', textAlign: 'center' }}
+        textBreakStrategy="simple"
+        style={{
+          alignSelf: 'stretch',
+          color: '#fff',
+          fontSize: u(17),
+          fontWeight: '400',
+          textAlign: 'center',
+        }}
       >
         {label}
       </Text>

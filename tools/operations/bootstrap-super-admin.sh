@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time, operator-run creation (or password reset) of a platform SUPER_ADMIN.
+# Operator-run first creation or password recovery of a platform SUPER_ADMIN.
 #
 # Flyway never creates this account and the application has no public path to become one, so a fresh
 # production database has nobody who can sign in to admin.<domain>. Run this on the VPS by someone who
@@ -47,7 +47,9 @@ ask() {
 ask BOOTSTRAP_ADMIN_USERNAME "Username (lowercase letters, digits, . _ -)"
 username="${BOOTSTRAP_ADMIN_USERNAME}"
 [[ "$username" =~ ^[a-z0-9][a-z0-9._-]{2,49}$ ]] || fail "Username must be 3-50 characters: lowercase letters, digits, '.', '_' or '-'"
-case "$username" in demo.*|admin|root|administrator) fail "Choose a non-guessable username (not demo.*, admin, root, administrator)";; esac
+if (( ! RESET )); then
+    case "$username" in demo.*|admin|root|administrator) fail "Choose a non-guessable username (not demo.*, admin, root, administrator)";; esac
+fi
 
 ask BOOTSTRAP_ADMIN_EMAIL "Email"
 email="$(printf '%s' "${BOOTSTRAP_ADMIN_EMAIL}" | tr 'A-Z' 'a-z')"
@@ -109,7 +111,10 @@ if (( RESET )); then
             authentication_generation = authentication_generation + 1, row_version = row_version + 1, enabled = TRUE
         WHERE username = :'username' AND platform_role = 'SUPER_ADMIN' RETURNING id;"
 else
-    sql="INSERT INTO users (id, username, email, password, display_name, platform_role, enabled, email_verified, created_at)
+    # The pre-hash count is advisory. Serialize the final check and creation;
+    # READ COMMITTED takes a fresh snapshot after any earlier creator commits.
+    sql="LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;
+        INSERT INTO users (id, username, email, password, display_name, platform_role, enabled, email_verified, created_at)
         SELECT gen_random_uuid(), :'username', :'email', :'hash', :'display_name', 'SUPER_ADMIN', TRUE, TRUE, now()
         WHERE NOT EXISTS (SELECT 1 FROM users WHERE platform_role = 'SUPER_ADMIN') RETURNING id;"
 fi
@@ -120,7 +125,8 @@ result="$(psql_db <<SQL
 \\set email '$email'
 \\set display_name '$display_name'
 \\set hash '$hash'
-BEGIN;
+BEGIN ISOLATION LEVEL READ COMMITTED;
+SET LOCAL lock_timeout = '5s';
 $sql
 $end;
 SQL

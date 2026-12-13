@@ -6,7 +6,7 @@ Hệ thống quản lý trang trại bò thịt. Chủ trại quản lý đàn, 
 
 ## Chạy trên máy cá nhân
 
-Cài Git, Docker Desktop chạy Linux containers (hoặc Docker Engine kèm Compose v2), Node theo [`.node-version`](.node-version) và pnpm theo trường `packageManager` trong [`package.json`](package.json). Bản này dùng Node 24.22.1 và pnpm 12.15.0. Nếu dùng Docker để build backend, không cần cài Java hay Python trên máy.
+Cài Git, Docker Desktop chạy Linux containers (hoặc Docker Engine kèm Compose v2), Node theo [`.node-version`](.node-version) và pnpm theo trường `packageManager` trong [`package.json`](package.json). Bản này dùng Node 24.22.1 và pnpm 12.29.0. Nếu dùng Docker để build backend, không cần cài Java hay Python trên máy.
 
 Lệnh dưới đây dùng PowerShell. Chạy từ thư mục gốc sau khi clone:
 
@@ -50,6 +50,8 @@ Tạo `apps/mobile-field/.env.local` từ [`apps/mobile-field/.env.example`](app
 | Android Emulator trên máy chạy Docker | `http://10.0.2.2:8080/api/v1` |
 | iOS Simulator trên Mac chạy Docker | `http://localhost:8080/api/v1` |
 | Điện thoại thật cùng mạng với máy chạy Docker | `http://<IP-LAN-của-máy>:8080/api/v1` |
+
+Mặc định Docker chỉ mở các cổng dev trên máy cục bộ. Khi thử điện thoại thật trên mạng riêng tin cậy, đặt `DEV_CORE_BIND_IP` trong tệp env của Compose thành IP LAN cụ thể của máy, rồi tạo lại container `core-service`. Khi thử xong, bỏ biến này và tạo lại container để trở về localhost. Không mở cổng ra Internet hoặc dùng dữ liệu mẫu trên mạng dùng chung.
 
 ```powershell
 pnpm dev:mobile

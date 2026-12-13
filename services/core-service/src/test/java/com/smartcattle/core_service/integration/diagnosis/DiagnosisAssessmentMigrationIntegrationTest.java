@@ -9,6 +9,7 @@ import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisPreviewRe
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisRecordRepository;
 import com.smartcattle.core_service.integration.ai.VisionAssessment;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
@@ -28,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 @SpringBootTest(properties="app.subscription.entitlements.mode=ENFORCE")
 @AutoConfigureMockMvc
@@ -35,7 +37,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class DiagnosisAssessmentMigrationIntegrationTest extends DiagnosisAssessmentTestFixture {
     private static final AgentQuotaTestSchema SCHEMA=new AgentQuotaTestSchema();
-    @DynamicPropertySource static void schema(DynamicPropertyRegistry r) {SCHEMA.bind(r);}
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry r) {
+        SCHEMA.bind(r);
+        // Follow Hikari's isolated schema and the transaction-local search_path, just like native SQL.
+        r.add("spring.jpa.properties.hibernate.default_schema", () -> "");
+    }
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) {SCHEMA.drop(jdbc);}
     @Autowired DataSource source;
     @Autowired DiagnosisPreviewRepository previews;
@@ -66,6 +72,13 @@ class DiagnosisAssessmentMigrationIntegrationTest extends DiagnosisAssessmentTes
                 assertThat(records.find(actor.farm(),id).orElseThrow().result().assessment().status()).isEqualTo(VisionAssessment.Status.NOT_ASSESSED);
                 assertThat(previews.find(actor.farm(),actor.user(),id).orElseThrow().result().assessment().status()).isEqualTo(VisionAssessment.Status.NOT_ASSESSED);
                 try {
+                    // V89 predates authentication generations. Sign in against the upgraded account.
+                    String username = jdbc.queryForObject("select username from users where id=?", String.class, actor.user());
+                    var session = call(post("/auth/login"), Map.of("usernameOrEmail", username, "password", "StrongPass!123"), 200).path("data");
+                    assertThat(session.at("/user/id").asString()).isEqualTo(actor.user().toString());
+                    // Both HTTP calls share this transaction; publish the generation for the native JWT query.
+                    tx.flush();
+                    actor = new Actor(actor.user(), actor.farm(), "Bearer " + session.path("token").asString());
                     assertThat(save(id).at("/result/assessment/reasonCodes/0").asString()).isEqualTo("LEGACY_NOT_ASSESSED");
                     assertThat(call(as(get("/diagnoses"),actor),null,200).at("/data/items/0/result/assessment/status").asString()).isEqualTo("NOT_ASSESSED");
                 } catch(Exception failure) {throw new IllegalStateException("Legacy API snapshot failed",failure);}

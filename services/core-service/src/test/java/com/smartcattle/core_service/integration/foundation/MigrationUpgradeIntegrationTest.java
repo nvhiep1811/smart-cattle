@@ -38,8 +38,11 @@ class MigrationUpgradeIntegrationTest {
                 try (var rows = statement.executeQuery("SELECT count(*) FROM " + schema + ".farm_memberships")) {
                     rows.next(); assertThat(rows.getInt(1)).isZero();
                 }
-                try (var rows = statement.executeQuery("SELECT token,token_version FROM " + schema + ".refresh_tokens")) {
-                    rows.next(); assertThat(rows.getString(1)).isEqualTo("legacy-refresh"); assertThat(rows.getLong(2)).isZero();
+                try (var rows = statement.executeQuery("SELECT token,token_version,revoked FROM " + schema + ".refresh_tokens")) {
+                    assertThat(rows.next()).isTrue();
+                    assertThat(rows.getString(1)).matches("[0-9a-f]{64}");
+                    assertThat(rows.getLong(2)).isZero();
+                    assertThat(rows.getBoolean(3)).isTrue();
                 }
             }
         } finally {

@@ -14,11 +14,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -35,6 +38,13 @@ import org.springframework.web.multipart.MultipartFile;
 public class ReadingSidePhotoService {
     /** How long a side photo waits for its readings. */
     static final Duration KEPT_UNSENT = Duration.ofHours(24);
+    private static final Duration UPLOAD_LEASE = Duration.ofMinutes(15);
+    private static final long MIB = 1024L * 1024;
+    private static final int USER_PHOTOS = 64, FARM_PHOTOS = 256;
+    private static final long USER_BYTES = 160 * MIB, FARM_BYTES = 640 * MIB;
+    @Component
+    record ExpiryPolicy(@Value("${app.readings.side-photo-expiry-dry-run:false}") boolean dryRun) { }
+    private final ExpiryPolicy expiry;
     private final FarmCommandGuard guard;
     private final TenantContext tenant;
     private final ReadingsRepository readings;
@@ -48,29 +58,90 @@ public class ReadingSidePhotoService {
     public SidePhoto upload(UUID farm, UUID cattle, String angle, MultipartFile image, String requestKey) {
         UUID actor = guard.authorize(farm, false);
         String side = SkinSet.side(angle);
-        var read = new TransactionTemplate(transactions);
-        read.setReadOnly(true);
-        read.executeWithoutResult(s -> readings.activeCode(farm, cattle).orElseThrow(ReadingSidePhotoService::notFound));
-        UUID id = requestKey == null || requestKey.isBlank() ? UUID.randomUUID()
-                : UUID.nameUUIDFromBytes((farm + ":" + actor + ":" + cattle + ":" + requestKey.strip()).getBytes(StandardCharsets.UTF_8));
-        var again = skin.sidePhoto(farm, id);
-        if (again.isPresent()) return view(again.get());
+        String key = requestKey == null || requestKey.isBlank() ? null : requestKey.strip();
+        if (key != null && key.length() > 128) throw new AppException(ErrorCode.INVALID_INPUT, "Idempotency key is too long");
         var upload = SkinImages.read(image);
-        String key = SkinImages.temporaryKey(farm, id, upload);
+        var tx = new TransactionTemplate(transactions);
+        var claim = tx.execute(s -> reserve(farm, actor, cattle, side, key, upload));
+        var photo = claim.photo();
+        if (!claim.owned()) return claim.uploading() ? awaitReady(farm, actor, photo.id()) : view(photo);
         try {
-            images.putTemporary(key, upload);
-        } catch (DiagnosisStorageException unavailable) {
-            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Image storage is temporarily unavailable");
+            images.putTemporary(photo.objectKey(), upload);
+            tx.executeWithoutResult(s -> {
+                guard.lock(farm, false);
+                readings.activeCode(farm, cattle).orElseThrow(ReadingSidePhotoService::notFound);
+                var now = clock.now();
+                if (!skin.complete(farm, photo.id(), now, now.plus(KEPT_UNSENT))) throw unavailable();
+            });
+            return view(photo);
+        } catch (RuntimeException failure) {
+            // Also safe after an ambiguous DB commit: never discard a completed or linked photo.
+            boolean absent = failure instanceof DiagnosisStorageException storage && storage.safeToRelease();
+            try {
+                tx.executeWithoutResult(s -> skin.abandon(farm, photo.id(), absent));
+            } catch (RuntimeException cleanupFailure) {
+                log.warn("Side photo reservation left for expiry ({})", cleanupFailure.getClass().getSimpleName());
+            }
+            if (failure instanceof AppException app) throw app;
+            throw unavailable();
         }
+    }
+
+    private record Claim(ReadingSkinRepository.SidePhoto photo, boolean owned, boolean uploading) { }
+
+    private Claim reserve(UUID farm, UUID actor, UUID cattle, String side, String key, SkinImages.Upload upload) {
+        guard.lock(farm, false);
+        readings.activeCode(farm, cattle).orElseThrow(ReadingSidePhotoService::notFound);
+        if (key != null) {
+            var previous = skin.attempt(farm, actor, key).or(() -> legacy(farm, actor, cattle, key));
+            if (previous.isPresent()) {
+                var p = previous.get().photo();
+                String expected = SkinImages.temporaryKey(farm, p.id(), upload);
+                if (!p.takenBy().equals(actor) || !p.cattleId().equals(cattle) || !p.angle().equals(side)
+                        || !p.objectKey().equals(p.taskId() == null ? expected : SkinImages.permanentOf(expected)))
+                    throw new AppException(ErrorCode.CONFLICT, "Idempotency key was used with a different request");
+                return new Claim(p, false, previous.get().uploading());
+            }
+        }
+        int bytes = upload.bytes().length;
+        var pending = skin.pending(farm, actor);
+        if (pending.count() >= FARM_PHOTOS || pending.actorCount() >= USER_PHOTOS
+                || pending.bytes() + bytes > FARM_BYTES || pending.actorBytes() + bytes > USER_BYTES)
+            throw new AppException(ErrorCode.TOO_MANY_REQUESTS, "Pending side photo limit reached");
         var now = clock.now().withNano(0);
-        try {
-            new TransactionTemplate(transactions).executeWithoutResult(s ->
-                    skin.insertSidePhoto(farm, id, cattle, side, key, upload.mediaType(), now, actor, now.plus(KEPT_UNSENT)));
-        } catch (RuntimeException refused) {
-            if (skin.sidePhoto(farm, id).isEmpty()) images.forgetTemporary(key);
-            throw refused;
+        UUID id = UUID.randomUUID();
+        var photo = new ReadingSkinRepository.SidePhoto(id, cattle, side, SkinImages.temporaryKey(farm, id, upload),
+                upload.mediaType(), actor, null, now, null);
+        skin.insertSidePhoto(farm, photo, now.plus(UPLOAD_LEASE), bytes, key);
+        return new Claim(photo, true, true);
+    }
+
+    private Optional<ReadingSkinRepository.Attempt> legacy(UUID farm, UUID actor, UUID cattle, String key) {
+        // Before V265 the request key was only represented in the deterministic photo id.
+        UUID id = UUID.nameUUIDFromBytes((farm + ":" + actor + ":" + cattle + ":" + key).getBytes(StandardCharsets.UTF_8));
+        return skin.sidePhoto(farm, id).map(p -> new ReadingSkinRepository.Attempt(p, false));
+    }
+
+    private SidePhoto awaitReady(UUID farm, UUID actor, UUID id) {
+        // Never hold a database connection while the other request writes to object storage.
+        for (int retry = 0; retry < 20; retry++) {
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw unavailable();
+            }
+            var photo = skin.sidePhoto(farm, id);
+            if (photo.isPresent()) {
+                if (!guard.authorize(farm, false).equals(actor)) throw notFound();
+                return view(photo.get());
+            }
         }
-        return view(skin.sidePhoto(farm, id).orElseThrow());
+        throw unavailable();
+    }
+
+    private static AppException unavailable() {
+        return new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Image storage is temporarily unavailable");
     }
 
     /** A side photo taken again before the readings are sent: the one taken before goes. */
@@ -106,6 +177,10 @@ public class ReadingSidePhotoService {
     @Scheduled(fixedDelayString = "${app.readings.side-photo-expiry-delay:PT10M}", initialDelayString = "PT1M")
     public void expire() {
         try {
+            if (expiry.dryRun()) {
+                log.info("Expired unsent side photos (dry run): {}", skin.expiredCount(clock.now()));
+                return;
+            }
             new TransactionTemplate(transactions).executeWithoutResult(s ->
                     skin.expire(clock.now(), 200).forEach(images::forgetTemporary));
         } catch (RuntimeException failure) {

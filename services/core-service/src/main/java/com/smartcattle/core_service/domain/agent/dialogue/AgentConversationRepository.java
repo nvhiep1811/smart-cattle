@@ -29,7 +29,7 @@ import java.util.UUID;
 @Repository
 @RequiredArgsConstructor
 public class AgentConversationRepository {
-    enum DraftHistoryOutcome { CLARIFICATION, CANCELLED }
+    enum DraftHistoryOutcome { CLARIFICATION, CANCELLED, FAILED }
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
@@ -260,16 +260,18 @@ public class AgentConversationRepository {
                            String prompt, String safeReply, DraftHistoryOutcome outcome) {
         lockForTwoMessages(farmId, userId, conversationId);
         touch(farmId, userId, conversationId, prompt);
+        boolean failed = outcome == DraftHistoryOutcome.FAILED;
         jdbc.update("""
-                INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,created_at)
-                VALUES (?,?,?,'USER',?,clock_timestamp())
-                """, UUID.randomUUID(), conversationId, farmId, prompt);
+                INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,tool_result,created_at)
+                VALUES (?,?,?,'USER',?,CAST(? AS jsonb),clock_timestamp())
+                """, UUID.randomUUID(), conversationId, farmId, prompt,
+                failed ? encode(Map.of("draftOutcome", outcome.name())) : null);
         UUID assistantId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,tool_result,created_at)
                 VALUES (?,?,?,'ASSISTANT',?,CAST(? AS jsonb),clock_timestamp())
                 """, assistantId, conversationId, farmId, safeReply,
-                outcome == null ? null : encode(Map.of("draftOutcome", outcome.name())));
+                outcome == null || failed ? null : encode(Map.of("draftOutcome", outcome.name())));
         return assistantId;
     }
 
@@ -374,7 +376,7 @@ public class AgentConversationRepository {
         SuggestedAction suggestedAction = decodeSuggestedAction(suggestedActionRaw);
         Boolean answered = presentationVersion != null && presentationVersion == AgentReadPresentation.COMPOSED_VERSION
                 ? Boolean.TRUE : null;
-        return new StoredMessage(new Message(id, role, content, toolName, decode(toolResult),
+        return new StoredMessage(new Message(id, role, content, toolName, "USER".equals(role) ? null : decode(toolResult),
                 decodeKind(replyKind), decodeSources(sourceRefs), createdAt, suggestedAction, answered),
                 replyLocale, presentationVersion);
     }

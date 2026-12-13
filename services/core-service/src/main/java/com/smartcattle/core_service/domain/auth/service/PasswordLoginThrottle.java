@@ -2,7 +2,11 @@ package com.smartcattle.core_service.domain.auth.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import lombok.RequiredArgsConstructor;
+import com.smartcattle.core_service.common.aspect.TrustedClientIpResolver;
+import com.smartcattle.core_service.domain.auth.entity.User;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -18,7 +22,6 @@ import java.util.Locale;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class PasswordLoginThrottle {
 
     static final int MAX_FAILURES = 5;
@@ -41,6 +44,42 @@ public class PasswordLoginThrottle {
             """, String.class);
 
     private final StringRedisTemplate redis;
+    private final TrustedClientIpResolver clientIps;
+
+    @Autowired
+    public PasswordLoginThrottle(StringRedisTemplate redis, TrustedClientIpResolver clientIps) {
+        this.redis = redis;
+        this.clientIps = clientIps;
+    }
+
+    // Password reset changes tokenVersion, retiring both login budgets without enumerating addresses.
+    record LoginBudget(String aggregate, String source) { }
+
+    LoginBudget loginBudget(String identifier, User user) {
+        String target = user == null ? "unknown:" + identifier.toLowerCase(Locale.ROOT)
+                : "user:" + user.getId() + ":" + user.getTokenVersion();
+        String source = RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+                ? clientIps.resolve(attributes.getRequest()) : "local";
+        return new LoginBudget(keyFor("login:" + target), keyFor("login-source:" + target + ":" + source));
+    }
+
+    void checkLogin(LoginBudget budget) {
+        long local = failures(budget.source());
+        // Under distributed pressure restrict repeat failures, never a clean source's first attempt.
+        if (local >= MAX_FAILURES || (local > 0 && failures(budget.aggregate()) >= MAX_FAILURES)) {
+            throw new AppException(ErrorCode.TOO_MANY_REQUESTS);
+        }
+    }
+
+    void failedLogin(LoginBudget budget) {
+        recordFailureKey(budget.source());
+        recordFailureKey(budget.aggregate());
+    }
+
+    void successfulLogin(LoginBudget budget) {
+        clearKey(budget.source());
+        clearKey(budget.aggregate());
+    }
 
     public void checkAllowed(String identifier) {
         checkAllowedKey(keyForIdentifier(identifier));
@@ -51,14 +90,16 @@ public class PasswordLoginThrottle {
     }
 
     private void checkAllowedKey(String key) {
+        if (failures(key) >= MAX_FAILURES) throw new AppException(ErrorCode.TOO_MANY_REQUESTS);
+    }
+
+    private long failures(String key) {
         try {
             String rawCount = redis.execute(CHECK_FAILURES, List.of(key), Long.toString(WINDOW.toMillis()));
             if (rawCount == null) {
                 throw unavailable();
             }
-            if (parseCount(rawCount) >= MAX_FAILURES) {
-                throw new AppException(ErrorCode.TOO_MANY_REQUESTS);
-            }
+            return parseCount(rawCount);
         } catch (DataAccessException exception) {
             throw unavailable();
         }

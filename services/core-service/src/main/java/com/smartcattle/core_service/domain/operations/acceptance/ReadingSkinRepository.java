@@ -1,6 +1,8 @@
 package com.smartcattle.core_service.domain.operations.acceptance;
 
 import com.smartcattle.core_service.domain.operations.shared.SkinSet;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,19 +23,56 @@ class ReadingSkinRepository {
     record SidePhoto(UUID id, UUID cattleId, String angle, String objectKey, String mediaType, UUID takenBy, UUID taskId,
                      LocalDateTime takenAt, LocalDateTime replacedAt) { }
 
-    void insertSidePhoto(UUID farm, UUID id, UUID cattle, String angle, String key, String mediaType, LocalDateTime at, UUID by,
-            LocalDateTime expires) {
+    record Attempt(SidePhoto photo, boolean uploading) { }
+    record Pending(long count, long bytes, long actorCount, long actorBytes) { }
+
+    Pending pending(UUID farm, UUID actor) {
+        return jdbc.queryForObject("""
+                SELECT count(*), coalesce(sum(encoded_bytes), 0),
+                       count(*) FILTER (WHERE taken_by=?), coalesce(sum(encoded_bytes) FILTER (WHERE taken_by=?), 0)
+                FROM reading_side_photos WHERE farm_id=? AND work_task_id IS NULL""",
+                (r, n) -> new Pending(r.getLong(1), r.getLong(2), r.getLong(3), r.getLong(4)), actor, actor, farm);
+    }
+
+    Optional<Attempt> attempt(UUID farm, UUID actor, String requestKey) {
+        return jdbc.query("""
+                SELECT * FROM reading_side_photos WHERE farm_id=? AND taken_by=? AND request_key=?""",
+                (r, n) -> new Attempt(photo(r), r.getBoolean("uploading")), farm, actor, requestKey).stream().findFirst();
+    }
+
+    void insertSidePhoto(UUID farm, SidePhoto photo, LocalDateTime expires, int bytes, String requestKey) {
         jdbc.update("""
-                INSERT INTO reading_side_photos(id,farm_id,cattle_id,angle,object_key,media_type,taken_at,taken_by,expires_at)
-                VALUES (?,?,?,?,?,?,?,?,?)""", id, farm, cattle, angle, key, mediaType, at, by, expires);
+                INSERT INTO reading_side_photos(id,farm_id,cattle_id,angle,object_key,media_type,taken_at,taken_by,expires_at,
+                                                encoded_bytes,request_key,uploading)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,true)""", photo.id(), farm, photo.cattleId(), photo.angle(), photo.objectKey(),
+                photo.mediaType(), photo.takenAt(), photo.takenBy(), expires, bytes, requestKey);
+    }
+
+    boolean complete(UUID farm, UUID id, LocalDateTime now, LocalDateTime expires) {
+        return jdbc.update("""
+                UPDATE reading_side_photos SET uploading=false, expires_at=?
+                WHERE farm_id=? AND id=? AND uploading AND expires_at > ?""", expires, farm, id, now) == 1;
+    }
+
+    // A timeout may have written the object. Release the request key, not the quota or cleanup record.
+    void abandon(UUID farm, UUID id, boolean definitelyAbsent) {
+        if (definitelyAbsent) {
+            jdbc.update("DELETE FROM reading_side_photos WHERE farm_id=? AND id=? AND uploading", farm, id);
+        } else {
+            jdbc.update("UPDATE reading_side_photos SET request_key=NULL WHERE farm_id=? AND id=? AND uploading", farm, id);
+        }
     }
 
     Optional<SidePhoto> sidePhoto(UUID farm, UUID id) {
-        return jdbc.query("SELECT * FROM reading_side_photos WHERE farm_id=? AND id=?", (r, n) -> new SidePhoto(
+        return jdbc.query("SELECT * FROM reading_side_photos WHERE farm_id=? AND id=? AND NOT uploading",
+                (r, n) -> photo(r), farm, id).stream().findFirst();
+    }
+
+    private static SidePhoto photo(ResultSet r) throws SQLException {
+        return new SidePhoto(
                 r.getObject("id", UUID.class), r.getObject("cattle_id", UUID.class), r.getString("angle"), r.getString("object_key"),
                 r.getString("media_type"), r.getObject("taken_by", UUID.class), r.getObject("work_task_id", UUID.class),
-                r.getObject("taken_at", LocalDateTime.class), r.getObject("replaced_at", LocalDateTime.class)), farm, id)
-                .stream().findFirst();
+                r.getObject("taken_at", LocalDateTime.class), r.getObject("replaced_at", LocalDateTime.class));
     }
 
     /** An unsent side photo taken off; false when it was sent meanwhile. */
@@ -51,7 +90,7 @@ class ReadingSkinRepository {
     void send(UUID farm, UUID id, UUID task, String permanentKey) {
         if (jdbc.update("""
                 UPDATE reading_side_photos SET work_task_id=?, object_key=?, expires_at=NULL
-                WHERE farm_id=? AND id=? AND work_task_id IS NULL""", task, permanentKey, farm, id) != 1)
+                WHERE farm_id=? AND id=? AND work_task_id IS NULL AND NOT uploading""", task, permanentKey, farm, id) != 1)
             throw new IllegalStateException("Side photo was sent meanwhile");
     }
 
@@ -125,10 +164,15 @@ class ReadingSkinRepository {
         return out;
     }
 
+    long expiredCount(LocalDateTime now) {
+        return jdbc.queryForObject("SELECT count(*) FROM reading_side_photos WHERE work_task_id IS NULL AND expires_at < ?",
+                Long.class, now);
+    }
+
     /** Side photos never sent whose time is up: their rows go, their temporary files are given back to be deleted. */
     List<String> expire(LocalDateTime now, int limit) {
         return jdbc.queryForList("""
-                DELETE FROM reading_side_photos WHERE id IN (
+                DELETE FROM reading_side_photos WHERE work_task_id IS NULL AND id IN (
                     SELECT id FROM reading_side_photos WHERE work_task_id IS NULL AND expires_at < ?
                     ORDER BY expires_at LIMIT ? FOR UPDATE SKIP LOCKED)
                 RETURNING object_key""", String.class, now, limit);

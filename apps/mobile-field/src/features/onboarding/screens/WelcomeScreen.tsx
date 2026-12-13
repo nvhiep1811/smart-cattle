@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
@@ -9,6 +10,7 @@ import { markOnboarded } from '../utils/flag';
 
 /** After the slides: the canvas's text-only welcome, then activation by code. */
 export function WelcomeScreen() {
+  const { t: tr } = useLingui();
   const router = useRouter();
   const replay = useLocalSearchParams<{ replay?: string }>().replay === '1';
   const d = useDesign();
@@ -76,7 +78,7 @@ export function WelcomeScreen() {
         entering={enterRise(1100)}
         style={{ position: 'absolute', left: u(28), right: u(28), bottom: d.bottom(40) }}
       >
-        <PrimaryButton label="Bắt đầu" onPress={start} />
+        <PrimaryButton label={tr`Bắt đầu`} onPress={start} />
       </Animated.View>
     </View>
   );

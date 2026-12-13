@@ -10,6 +10,7 @@ import com.smartcattle.core_service.integration.email.EmailOutboxPayloadCipher;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import com.smartcattle.core_service.domain.platform.activity.UserActivityRecorder;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import java.util.UUID;
 import java.util.Map;
@@ -44,7 +45,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AccountFarmCreationIntegrationTest {
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
-    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+    @AfterAll
+    static void cleanup(@Autowired JdbcTemplate jdbc, @Autowired UserActivityRecorder activity) {
+        try {
+            activity.flush();
+        } finally {
+            SCHEMA.drop(jdbc);
+        }
+    }
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired UserRepository users;
@@ -140,7 +148,7 @@ class AccountFarmCreationIntegrationTest {
                 WHERE d.email=?
                 """, byte[].class, email);
         String link = cipher.decrypt(encrypted).get("actionUrl");
-        var result = legacyRegistration.confirm(link.substring(link.indexOf("#token=") + 7));
+        var result = legacyRegistration.confirm(link.substring(link.indexOf("#token=") + 7), "VerifiedPassword123!", true, true);
         assertThat(result.getToken()).isNotBlank();
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM owner_free_allocations a JOIN users u ON u.id=a.owner_user_id WHERE u.email=?

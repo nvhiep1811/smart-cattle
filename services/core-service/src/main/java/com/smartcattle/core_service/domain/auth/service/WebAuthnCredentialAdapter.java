@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -80,7 +81,10 @@ public class WebAuthnCredentialAdapter implements CredentialRepository {
 
         WebAuthnCredential cred = credOpt.get();
         User user = cred.getUser();
-        ByteArray handle = ByteArray.fromBase64Url(Base64.getUrlEncoder().withoutPadding().encodeToString(user.getId().toString().getBytes()));
+        ByteArray handle = new ByteArray(user.getId().toString().getBytes(StandardCharsets.UTF_8));
+        if (!handle.equals(userHandle)) {
+            return Optional.empty();
+        }
 
         return Optional.of(RegisteredCredential.builder()
                 .credentialId(ByteArray.fromBase64Url(cred.getCredentialId()))

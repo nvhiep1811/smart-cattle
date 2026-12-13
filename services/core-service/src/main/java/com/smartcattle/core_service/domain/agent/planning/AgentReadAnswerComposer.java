@@ -35,6 +35,8 @@ public final class AgentReadAnswerComposer {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{F(\\d{1,3})\\}\\}");
     private static final Pattern DIGIT = Pattern.compile("\\d");
+    private static final Pattern VI_PROSE = Pattern.compile("(?iu)\\b(?:bò|chuồng|trại|được|đang|của|là|nhập|giống|và|không|hiện|nặng|ngày|việc)\\b");
+    private static final Pattern EN_PROSE = Pattern.compile("(?i)\\b(?:the|this|there|your|currently|weighs|recorded|assigned|scheduled)\\b");
     private static final Pattern UUID_TEXT = Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     static final String INSTRUCTION = """
             You answer a SmartCattle farm user's question from ONE result the farm's server already read for them.
@@ -45,6 +47,12 @@ public final class AgentReadAnswerComposer {
             fact; never write a digit yourself, never invent or compute a value that is not a fact, never round.
             Facts are leaves of the result (path = where it sits, meaning = what it is); a zero count is a real
             record (for example exited = 0 means no animal died), null values were left out on purpose.
+            matchingRecords counts all matches, not just the displayed rows. Answer in the user's terms
+            (tasks, cattle, etc.). Never mention field names, pagination or technical details.
+            For herd.report, if the question names a barn or lot, including a short follow-up naming a different group, use that group's name and cattleCount from the same byBarn or byProductionBatch row. Do not answer with the whole-farm total, another group's count, or a capacity. If the requested group is absent from the result, including a truncated result, do not infer zero.
+            For named barn or lot facts, use the matching row. Capacity is maximum headcount, not occupancy.
+            Status, date and time facts are already formatted for the user. Insert them as placeholders without
+            rewriting them. A barn or lot name may already include its type; do not prepend a second name prefix.
             If the facts do not answer the question, say plainly that the record does not show it.
             No medical diagnosis, medicines, dosages or market forecasts. Return JSON {"paragraphs": [...]}:
             one to three paragraphs, each at most four hundred characters.
@@ -78,6 +86,7 @@ public final class AgentReadAnswerComposer {
             Map.entry("knownQuantityKg", "feed recorded in the period, kg"),
             Map.entry("unitPrice", "price of one unit (bag, bottle…) used for costs, VND"),
             Map.entry("onHandQuantity", "quantity on hand in the store"),
+            Map.entry("capacity", "maximum cattle the barn can hold, in head; not its current occupancy"),
             Map.entry("toBuy", "quantity still to buy for the lots' plans"),
             Map.entry("lowStock", "true when the store runs short"),
             Map.entry("revenue", "money from sales, VND"),
@@ -88,9 +97,20 @@ public final class AgentReadAnswerComposer {
 
     /** The composed answer, or empty when the model's text could not be locked to the facts. */
     public Optional<String> compose(AiInvocationContext context, String question, String toolName, Object data,
-                                    Locale locale) {
+                                    Locale locale, String previousQuestion) {
         List<Fact> facts;
-        try { facts = facts(JSON.valueToTree(data), locale); } catch (RuntimeException e) { return Optional.empty(); }
+        try {
+            JsonNode result = JSON.valueToTree(data);
+            if ("herd.report".equals(toolName)) {
+                var direct = AgentHerdCountAnswer.answer(question, result, locale);
+                if (direct.isPresent()) return direct;
+            }
+            if ("barn.list".equals(toolName)) {
+                var direct = AgentBarnCapacityAnswer.answer(question, previousQuestion, result.path("items"), locale);
+                if (direct.isPresent()) return direct;
+            }
+            facts = facts(result, locale, toolName);
+        } catch (RuntimeException e) { return Optional.empty(); }
         if (facts.isEmpty()) return Optional.empty();
         Map<String, Object> user = new LinkedHashMap<>();
         user.put("question", question);
@@ -109,11 +129,16 @@ public final class AgentReadAnswerComposer {
         var schema = Map.of("type", "object", "additionalProperties", false, "required", List.of("paragraphs"),
                 "properties", Map.of("paragraphs", Map.of("type", "array", "minItems", 1, "maxItems", MAX_PARAGRAPHS,
                         "items", Map.of("type", "string", "maxLength", MAX_PARAGRAPH))));
-        var request = new GenerationRequest(Capability.ADVICE, INSTRUCTION, JSON.writeValueAsString(user),
+        String language = switch (locale.getLanguage()) {
+            case "en" -> "Write the answer in English, even if the farm's notes are in Vietnamese.";
+            case "vi" -> "Write the answer in Vietnamese, even if the question or records use English.";
+            default -> "";
+        };
+        var request = new GenerationRequest(Capability.ADVICE, INSTRUCTION + language, JSON.writeValueAsString(user),
                 JSON.writeValueAsString(schema), List.of());
         Function<GenerationOutput, String> decode = output -> {
             if (!output.functions().isEmpty()) throw invalid();
-            return render(output.text(), facts).orElseThrow(AgentReadAnswerComposer::invalid);
+            return render(output.text(), facts, locale).orElseThrow(AgentReadAnswerComposer::invalid);
         };
         try {
             return Optional.of(context == null ? gateway.generate(request, decode) : gateway.generate(context, request, decode));
@@ -127,6 +152,10 @@ public final class AgentReadAnswerComposer {
      * every placeholder becomes its fact's value.
      */
     static Optional<String> render(String text, List<Fact> facts) {
+        return render(text, facts, Locale.ROOT);
+    }
+
+    static Optional<String> render(String text, List<Fact> facts, Locale locale) {
         JsonNode root;
         try { root = JSON.readTree(text == null ? "" : text.strip()); } catch (RuntimeException e) { return Optional.empty(); }
         JsonNode paragraphs = root == null ? null : root.path("paragraphs");
@@ -139,12 +168,22 @@ public final class AgentReadAnswerComposer {
             if (!p.isString()) return Optional.empty();
             String raw = p.asString().strip();
             if (raw.isEmpty() || raw.length() > MAX_PARAGRAPH) return Optional.empty();
-            if (DIGIT.matcher(PLACEHOLDER.matcher(raw).replaceAll("")).find()) return Optional.empty();
+            String prose = PLACEHOLDER.matcher(raw).replaceAll(" ");
+            if (DIGIT.matcher(prose).find()) return Optional.empty();
+            // Check only model text. Names and free-form notes can be in either language.
+            if (("en".equals(locale.getLanguage()) && VI_PROSE.matcher(prose).results().limit(2).count() == 2)
+                    || ("vi".equals(locale.getLanguage()) && EN_PROSE.matcher(prose).results().limit(2).count() == 2)) {
+                return Optional.empty();
+            }
             Matcher m = PLACEHOLDER.matcher(raw);
             StringBuilder written = new StringBuilder();
             while (m.find()) {
                 String value = values.get("F" + m.group(1));
                 if (value == null) return Optional.empty();
+                if (value.contains(" ") && (raw.regionMatches(true, m.end(), " " + value, 0, value.length() + 1)
+                        || raw.regionMatches(true, m.start() - value.length() - 1, value + " ", 0, value.length() + 1))) {
+                    return Optional.empty();
+                }
                 m.appendReplacement(written, Matcher.quoteReplacement(value));
             }
             m.appendTail(written);
@@ -154,25 +193,41 @@ public final class AgentReadAnswerComposer {
     }
 
     /** The result's leaves as facts: ids and empty values left out, lists cut to their first rows. */
-    static List<Fact> facts(JsonNode data, Locale locale) {
+    static List<Fact> facts(JsonNode data, Locale locale, String toolName) {
         var facts = new ArrayList<Fact>();
-        collect(data, "", facts, locale, 0);
+        collect(data, "", facts, locale, toolName, 0);
         return facts;
     }
 
-    private static void collect(JsonNode node, String path, List<Fact> facts, Locale locale, int depth) {
+    private static void collect(JsonNode node, String path, List<Fact> facts, Locale locale, String toolName, int depth) {
         if (node == null || node.isNull() || node.isMissingNode() || facts.size() >= MAX_FACTS || depth > 5) return;
         if (node.isObject()) {
             for (var e : node.properties()) {
                 String key = e.getKey();
+                // Projected tool pages wrap metadata under "page"; legacy results may be flat.
+                if (depth == 0 && "page".equals(key) && e.getValue().isObject()) {
+                    if (!node.has("totalElements")) {
+                        collect(e.getValue().get("totalElements"), "matchingRecords", facts, locale, toolName, depth + 1);
+                    }
+                    continue;
+                }
+                if (depth == 0 && node.has("totalElements")) {
+                    if ("page".equals(key) || "size".equals(key) || "totalPages".equals(key)) continue;
+                    if ("totalElements".equals(key)) key = "matchingRecords";
+                }
                 if (key.equals("id") || key.endsWith("Id") || key.endsWith("Ids") || key.equals("farmId")) continue;
-                collect(e.getValue(), path.isEmpty() ? key : path + "." + key, facts, locale, depth + 1);
+                collect(e.getValue(), path.isEmpty() ? key : path + "." + key, facts, locale, toolName, depth + 1);
             }
         } else if (node.isArray()) {
-            for (int i = 0; i < node.size() && i < 10; i++) collect(node.get(i), path + "[" + i + "]", facts, locale, depth + 1);
+            for (int i = 0; i < node.size() && i < 10; i++) {
+                collect(node.get(i), path + "[" + i + "]", facts, locale, toolName, depth + 1);
+            }
         } else {
             String value = node.isNumber() ? number(node.decimalValue(), locale) : node.asString();
             if (value == null || value.isBlank() || UUID_TEXT.matcher(value).find() || value.length() > 120) return;
+            if (node.isString()) {
+                value = AgentReadFactDisplay.text(toolName, path.substring(path.lastIndexOf('.') + 1), value, locale);
+            }
             facts.add(new Fact("F" + (facts.size() + 1), path, value));
         }
     }

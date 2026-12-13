@@ -14,18 +14,20 @@ import {
   Tag,
 } from 'lucide-react-native';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/errors';
 import { formatClock } from '@/utils/formatClock';
 import { intakeScanImageUrl, type IntakeLine } from '@/api/intake.api';
-import { FooterBar, Group, GroupRow, GroupTitle, KeyboardAwareView, RunHeader, ScreenHeader } from '@/components/ui';
+import {
+  FooterBar,
+  Group,
+  GroupRow,
+  GroupTitle,
+  KeyboardAwareView,
+  RunHeader,
+  ScreenHeader,
+} from '@/components/ui';
 import {
   ConditionGroup,
   emptySet,
@@ -720,7 +722,9 @@ export function IntakeRunScreen({ id }: { id: string }) {
                   accessibilityRole="button"
                   onPress={() => setSheet(null)}
                   style={{
-                    height: u(50),
+                    minHeight: Math.max(48, u(50)),
+                    paddingVertical: u(8),
+                    paddingHorizontal: u(12),
                     borderRadius: u(14),
                     backgroundColor: colors.forest,
                     flexDirection: 'row',
@@ -731,7 +735,13 @@ export function IntakeRunScreen({ id }: { id: string }) {
                 >
                   <Text
                     maxFontSizeMultiplier={MAX_SCALE}
-                    style={{ color: '#fff', fontSize: u(17), fontWeight: '600' }}
+                    style={{
+                      flexShrink: 1,
+                      textAlign: 'center',
+                      color: '#fff',
+                      fontSize: u(17),
+                      fontWeight: '600',
+                    }}
                   >
                     {t`Tiếp tục · ${line.earTagCode ?? t`con ${line.position + 1}`}`}
                   </Text>

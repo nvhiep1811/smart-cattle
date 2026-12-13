@@ -25,7 +25,7 @@ public class EmailOutboxWorker {
     private final EmailProperties properties;
     private final List<EmailOutboxHandoffGuard> guards;
 
-    @Scheduled(fixedDelayString = "${app.email.outbox.poll-delay:PT30S}")
+    @Scheduled(fixedDelayString = "${app.email.outbox.poll-delay:PT5S}")
     public void dispatchOnce() {
         if (TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("Email worker cannot join a business transaction");
         if (!properties.outbox().deliveryEnabled() || !sender.available()) return;

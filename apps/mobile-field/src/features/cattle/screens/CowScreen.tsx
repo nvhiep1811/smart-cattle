@@ -75,8 +75,10 @@ export function CowScreen({ id }: { id: string }) {
         <ScreenHeader compact title={translate`Bò`} back={back} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           {twin.isError ? (
-            <Text maxFontSizeMultiplier={MAX_SCALE}
-              style={{ fontSize: u(15), color: colors.inkMuted }}>
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={{ fontSize: u(15), color: colors.inkMuted }}
+            >
               Chưa tải được con này.
             </Text>
           ) : (
@@ -147,9 +149,11 @@ export function CowScreen({ id }: { id: string }) {
           .filter(Boolean)
           .join(' · ')}
         back={back}
-        actions={openAssistant ? (
-          <AssistantEntryButton label={translate`Hỏi AI`} onPress={openAssistant} />
-        ) : undefined}
+        actions={
+          openAssistant ? (
+            <AssistantEntryButton label={translate`Hỏi AI`} onPress={openAssistant} />
+          ) : undefined
+        }
       />
       <ScrollView contentContainerStyle={{ padding: u(20), paddingTop: u(4), gap: u(12) }}>
         {/* Kept apart: the cow's state, wherever it stands. */}
@@ -291,8 +295,7 @@ export function CowScreen({ id }: { id: string }) {
 
       {/* What a worker does for this cow on their own, as two equal buttons: anything shown by a photo, or its readings. */}
       <FooterBar
-        label="Thông số"
-        wrapLabel
+        label={translate`Thông số`}
         icon={ClipboardPlus}
         tone="brand"
         onPress={() =>

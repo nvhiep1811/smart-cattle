@@ -1,3 +1,4 @@
+import type { SupportReply } from '@smartcattle/support-core';
 import { apiRequest, type PageResponse } from '@/api/http';
 import {
   TICKET_MESSAGE_PAGE_SIZE,
@@ -51,10 +52,10 @@ export const listTicketMessages = (id: string, page: number) =>
     query: { page, size: TICKET_MESSAGE_PAGE_SIZE },
   });
 
-export const replyToTicket = (id: string, content: string, idempotencyKey: string) =>
+export const replyToTicket = (id: string, body: SupportReply, idempotencyKey: string) =>
   apiRequest<TicketMessage>(`/admin/support-tickets/${id}/messages`, {
     method: 'POST',
-    body: { content },
+    body,
     idempotencyKey,
   });
 

@@ -39,7 +39,8 @@ class AgentAdviceRendererTest {
             for (String locale : List.of("vi", "en")) {
                 var request = new AdviceRequest("Explain", locale, context);
                 var rendered = renderer.generated(request, new GeneratedAdvice(List.of("{{F1}}"), List.of("F1"), List.of()));
-                assertThat(rendered.content()).hasSizeLessThanOrEqualTo(2000).contains("HEALTHY");
+                assertThat(rendered.content()).hasSizeLessThanOrEqualTo(2000)
+                        .contains(locale.equals("vi") ? "Nhãn ảnh sơ bộ: Nhóm khỏe" : "Preliminary image label: Healthy");
                 assertThat(rendered.content()).contains(locale.equals("vi") ? "lâm sàng" : "clinical");
                 assertThat(rendered.content()).contains(locale.equals("vi") ? "thú y" : "veterinarian");
                 assertThat(rendered.data().limitations()).contains(warning);
@@ -70,15 +71,22 @@ class AgentAdviceRendererTest {
 
         assertThat(rendered.data().generation()).isEqualTo(Generation.GENERATED);
         assertThat(rendered.content()).hasSizeLessThanOrEqualTo(2000)
-                .contains("Recorded image field assessmentStatus: NEEDS_REVIEW", "Recorded image field policyVersion: policy-v1",
-                        "Recorded image field warningCode: LOW_CONFIDENCE", "Recorded image field analyzedAt: 2026-10-09T00:00:00Z",
-                        "Preliminary image label: HEALTHY", "Image model confidence (not a clinical probability): 98.5",
-                        "Image model isHealthy flag (not a health assessment): true", "Recorded image field preliminary: true",
+                .contains("Assessment status: Needs review", "Assessment policy version: policy-v1",
+                        "Warning: Low confidence", "Analyzed at: 2026-10-09T00:00:00Z",
+                        "Preliminary image label: Healthy", "Image model confidence (not a clinical probability): 98.5",
+                        "Image classified as healthy (not a health assessment): Yes", "Preliminary result: Yes",
                         "Consult a veterinarian", "requires review")
                 .doesNotContain("The final condition is", "No need for a clinical visit", "{{");
         assertThat(rendered.data().facts()).containsExactlyElementsOf(facts);
         assertThat(rendered.sources()).containsExactly(source);
         assertThat(rendered.data().limitations()).contains("VISION_NEEDS_REVIEW", "CONFIDENCE_NOT_CLINICAL");
+        var vi = new AdviceRequest("Giải thích", "vi", context);
+        for (var response : List.of(renderer.generated(vi, advice), renderer.fallback(vi))) {
+            assertThat(response.content()).contains("Tình trạng đánh giá: Cần kiểm tra lại",
+                    "Cảnh báo: Độ tin cậy thấp", "thú y", "lâm sàng")
+                    .doesNotContain("assessmentStatus", "NEEDS_REVIEW", "isHealthy", "LOW_CONFIDENCE");
+            assertThat(response.data().facts()).containsExactlyElementsOf(facts);
+        }
     }
 
     @Test

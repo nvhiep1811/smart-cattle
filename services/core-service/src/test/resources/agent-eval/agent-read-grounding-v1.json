@@ -1,0 +1,201 @@
+{
+  "dataset": "agent-read-grounding-v1",
+  "fixture": "4 cattle; Chuồng Xanh 3, Chuồng Vàng 1; Lô Sớm 1, Lô Muộn 3; Cỏ khô 25.5 kg and Cám viên 4 kg",
+  "cases": [
+    {
+      "id": "RG01",
+      "category": "barn-followup",
+      "turns": [
+        {
+          "channel": "messages",
+          "say": "Chuồng Xanh đang nuôi bao nhiêu con bò?",
+          "expect": {
+            "kind": "READ",
+            "tool": "herd.report",
+            "noProposal": true,
+            "readRows": [
+              {
+                "path": "/data/byBarn",
+                "fields": {
+                  "name": "Chuồng Xanh",
+                  "cattleCount": "3"
+                }
+              }
+            ],
+            "contains": [
+              "chuồng xanh"
+            ],
+            "answerPattern": "(?:\\b3|\\bba)\\s+con"
+          }
+        },
+        {
+          "channel": "messages",
+          "say": "Thế còn chuồng Vàng?",
+          "expect": {
+            "kind": "READ",
+            "tool": "herd.report",
+            "noProposal": true,
+            "readRows": [
+              {
+                "path": "/data/byBarn",
+                "fields": {
+                  "name": "Chuồng Vàng",
+                  "cattleCount": "1"
+                }
+              }
+            ],
+            "contains": [
+              "chuồng vàng"
+            ],
+            "answerPattern": "(?:\\b1|\\bmột)\\s+con"
+          }
+        }
+      ]
+    },
+    {
+      "id": "RG02",
+      "category": "batch-followup",
+      "turns": [
+        {
+          "channel": "messages",
+          "say": "Đàn bò ở Lô Sớm hiện có mấy con?",
+          "expect": {
+            "kind": "READ",
+            "tool": "herd.report",
+            "noProposal": true,
+            "readRows": [
+              {
+                "path": "/data/byProductionBatch",
+                "fields": {
+                  "name": "Lô Sớm",
+                  "cattleCount": "1"
+                }
+              }
+            ],
+            "contains": [
+              "lô sớm"
+            ],
+            "answerPattern": "(?:\\b1|\\bmột)\\s+con"
+          }
+        },
+        {
+          "channel": "messages",
+          "say": "Lô Muộn thì sao?",
+          "expect": {
+            "kind": "READ",
+            "tool": "herd.report",
+            "noProposal": true,
+            "readRows": [
+              {
+                "path": "/data/byProductionBatch",
+                "fields": {
+                  "name": "Lô Muộn",
+                  "cattleCount": "3"
+                }
+              }
+            ],
+            "contains": [
+              "lô muộn"
+            ],
+            "answerPattern": "(?:\\b3|\\bba)\\s+con"
+          }
+        }
+      ]
+    },
+    {
+      "id": "RG03",
+      "category": "ambiguous-code",
+      "turns": [
+        {
+          "channel": "messages",
+          "say": "Con bò tôi hỏi là BO-001 hay BO-011, chưa chắc. Bạn xem nó thuộc giống gì nhé.",
+          "expect": {
+            "kind": "CLARIFICATION",
+            "noProposal": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "RG04",
+      "category": "exact-code",
+      "turns": [
+        {
+          "channel": "messages",
+          "say": "À, xem giúp tôi giống của con BO-011.",
+          "expect": {
+            "kind": "READ",
+            "tool": "cattle.get",
+            "noProposal": true,
+            "readFields": {
+              "/data/code": "BO-011",
+              "/data/breed": "Angus"
+            },
+            "contains": [
+              "angus"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "RG05",
+      "category": "inventory-quantity",
+      "turns": [
+        {
+          "channel": "messages",
+          "say": "Trong kho mình còn bao nhiêu ký cỏ khô?",
+          "expect": {
+            "kind": "READ",
+            "tool": "stock.list",
+            "noProposal": true,
+            "readRows": [
+              {
+                "path": "/data/items",
+                "fields": {
+                  "itemName": "Cỏ khô",
+                  "onHandQuantity": "25.5",
+                  "unit": "kg"
+                }
+              }
+            ],
+            "contains": [
+              "cỏ khô"
+            ],
+            "answerPattern": "\\b25[,.]5\\s*(?:kg|ký|ki-lô-gam)\\b"
+          }
+        }
+      ]
+    },
+    {
+      "id": "RG06",
+      "category": "inventory-low-stock",
+      "turns": [
+        {
+          "channel": "messages",
+          "say": "Cám viên còn bao nhiêu ký, có dưới ngưỡng tồn không?",
+          "expect": {
+            "kind": "READ",
+            "tool": "stock.list",
+            "noProposal": true,
+            "readRows": [
+              {
+                "path": "/data/items",
+                "fields": {
+                  "itemName": "Cám viên",
+                  "onHandQuantity": "4",
+                  "unit": "kg",
+                  "lowStock": "true"
+                }
+              }
+            ],
+            "contains": [
+              "cám viên"
+            ],
+            "answerPattern": "\\b4\\s*(?:kg|ký|ki-lô-gam)\\b"
+          }
+        }
+      ]
+    }
+  ]
+}

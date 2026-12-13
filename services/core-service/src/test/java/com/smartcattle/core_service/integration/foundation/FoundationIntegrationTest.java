@@ -17,7 +17,7 @@ import jakarta.persistence.EntityManager;
 import org.springframework.transaction.annotation.Propagation;
 import java.util.Map;
 
-@SpringBootTest
+@SpringBootTest(properties = {"app.farm-creation.enabled=true", "app.account-onboarding.enabled=true"})
 @AutoConfigureMockMvc
 @Transactional
 class FoundationIntegrationTest {
@@ -94,11 +94,23 @@ class FoundationIntegrationTest {
         mvc.perform(get("/farms/" + farm).header("Authorization", bearer)).andExpect(status().isForbidden());
     }
 
-    @Test void refreshRotatesAndLogoutAllInvalidatesAccess() throws Exception {
+    @Test void replayingRotatedRefreshRevokesAccess() throws Exception {
         JsonNode auth = onboard();
         String body = json.writeValueAsString(Map.of("refreshToken", auth.path("refreshToken").asText()));
-        mvc.perform(post("/auth/refresh").contentType("application/json").content(body)).andExpect(status().isOk());
+        String result = mvc.perform(post("/auth/refresh").contentType("application/json").content(body))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode rotated = json.readTree(result).path("data");
+        assertThat(rotated.path("refreshToken").asText()).isNotBlank().isNotEqualTo(auth.path("refreshToken").asText());
+        String bearer = "Bearer " + rotated.path("token").asText();
+        mvc.perform(get("/auth/me").header("Authorization", bearer)).andExpect(status().isOk());
         mvc.perform(post("/auth/refresh").contentType("application/json").content(body)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/auth/me").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/auth/logout-all").header("Authorization", "Bearer " + auth.path("token").asText()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test void logoutAllInvalidatesActiveAccess() throws Exception {
+        JsonNode auth = onboard();
         String bearer = "Bearer " + auth.path("token").asText();
         mvc.perform(post("/auth/logout-all").header("Authorization", bearer)).andExpect(status().isOk());
         entityManager.flush(); entityManager.clear();
@@ -136,23 +148,28 @@ class FoundationIntegrationTest {
                 .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("TOO_MANY_REQUESTS"));
     }
 
-    @Test void passwordLoginThrottleCannotBeBypassedByChangingRemoteAddress() throws Exception {
+    @Test void distributedFailuresLimitRepeatSourcesButLeaveCleanSourcesAvailable() throws Exception {
         JsonNode auth = onboard();
         String username = auth.path("user").path("username").asText();
         String body = json.writeValueAsString(Map.of("usernameOrEmail", username, "password", "WrongPass!123"));
 
         for (int attempt = 0; attempt < 5; attempt++) {
-            String address = "account_rate_" + UUID.randomUUID();
+            String address = "account_rate_" + username + "_" + attempt;
             mvc.perform(post("/auth/login").with(r -> { r.setRemoteAddr(address); return r; })
                             .contentType("application/json").content(body))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
         }
 
-        mvc.perform(post("/auth/login").with(r -> { r.setRemoteAddr("account_rate_" + UUID.randomUUID()); return r; })
+        mvc.perform(post("/auth/login").with(r -> { r.setRemoteAddr("account_rate_" + username + "_0"); return r; })
                         .contentType("application/json").content(body))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("TOO_MANY_REQUESTS"));
+
+        String valid = json.writeValueAsString(Map.of("usernameOrEmail", username, "password", "StrongPass!123"));
+        mvc.perform(post("/auth/login").with(r -> { r.setRemoteAddr("clean_" + username); return r; })
+                        .contentType("application/json").content(valid))
+                .andExpect(status().isOk());
     }
 
     @Test void passwordLoginThrottleCannotBeBypassedBySwitchingUsernameAndEmail() throws Exception {
@@ -163,14 +180,14 @@ class FoundationIntegrationTest {
         for (int attempt = 0; attempt < 5; attempt++) {
             String identifier = attempt % 2 == 0 ? username : email;
             String body = json.writeValueAsString(Map.of("usernameOrEmail", identifier, "password", "WrongPass!123"));
-            mvc.perform(post("/auth/login").with(r -> { r.setRemoteAddr("alias_rate_" + UUID.randomUUID()); return r; })
+            mvc.perform(post("/auth/login").with(r -> { r.setRemoteAddr("alias_rate_" + username); return r; })
                             .contentType("application/json").content(body))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
         }
 
         String body = json.writeValueAsString(Map.of("usernameOrEmail", email, "password", "WrongPass!123"));
-        mvc.perform(post("/auth/login").with(r -> { r.setRemoteAddr("alias_rate_" + UUID.randomUUID()); return r; })
+        mvc.perform(post("/auth/login").with(r -> { r.setRemoteAddr("alias_rate_" + username); return r; })
                         .contentType("application/json").content(body))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("TOO_MANY_REQUESTS"));

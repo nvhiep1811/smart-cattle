@@ -1,3 +1,4 @@
+import type { SupportReply } from '@smartcattle/support-core';
 import { useEffect, useMemo, useRef } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { newIdempotencyKey } from '@/api/http';
@@ -146,7 +147,8 @@ export const useMyTicketActions = (id: string) => {
   };
 
   const reply = useMutation({
-    mutationFn: (content: string) => replyToMyTicket(farmId, id, content, retry.keyFor(content)),
+    mutationFn: (payload: SupportReply) =>
+      replyToMyTicket(farmId, id, payload, retry.keyFor(payload)),
     onSuccess: () => {
       retry.reset();
       refresh();

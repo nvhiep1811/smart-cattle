@@ -1,0 +1,106 @@
+{
+  "dataset": "agent-draft-continuity-v1",
+  "source": "synthetic",
+  "cases": [
+    {
+      "id": "DC01",
+      "category": "single-time-followup",
+      "turns": [
+        {
+          "channel": "action-drafts",
+          "say": "Giao việc Dọn máng ăn cho @Lô Văn A, bắt đầu ${date2} 5:00, hạn ${date2} 8:00.",
+          "expect": {
+            "kind": "CLARIFICATION",
+            "contains": [
+              "giờ kết thúc"
+            ],
+            "noProposal": true
+          }
+        },
+        {
+          "channel": "action-drafts",
+          "say": "Lúc 6:45.",
+          "expect": {
+            "kind": "PROPOSAL",
+            "tool": "work_task.create",
+            "fields": {
+              "title": "Dọn máng ăn",
+              "assignedMembershipId": "${memA}",
+              "scheduledAt": "${date2}T05:00",
+              "busyUntil": "${date2}T06:45",
+              "dueAt": "${date2}T08:00"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "DC02",
+      "category": "new-complete-request",
+      "turns": [
+        {
+          "channel": "action-drafts",
+          "say": "Giao việc Dọn máng ăn cho @Lô Văn A, bắt đầu ${date2} 5:00, hạn ${date2} 8:00.",
+          "expect": {
+            "kind": "CLARIFICATION",
+            "contains": [
+              "giờ kết thúc"
+            ],
+            "noProposal": true
+          }
+        },
+        {
+          "channel": "action-drafts",
+          "say": "Giao việc Kiểm tra hàng rào cho @Trần Thị B, bắt đầu ${tomorrow} 14:00, dự kiến xong ${tomorrow} 14:30, hạn ${tomorrow} 15:00.",
+          "expect": {
+            "kind": "PROPOSAL",
+            "tool": "work_task.create",
+            "fields": {
+              "title": "Kiểm tra hàng rào",
+              "assignedMembershipId": "${memB}",
+              "scheduledAt": "${tomorrow}T14:00",
+              "busyUntil": "${tomorrow}T14:30",
+              "dueAt": "${tomorrow}T15:00"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "DC03",
+      "category": "cancel-clears-open-draft",
+      "turns": [
+        {
+          "channel": "action-drafts",
+          "say": "Giao việc Dọn máng ăn cho @Lô Văn A, bắt đầu ${date2} 5:00, hạn ${date2} 8:00.",
+          "expect": {
+            "kind": "CLARIFICATION",
+            "contains": [
+              "giờ kết thúc"
+            ],
+            "noProposal": true
+          }
+        },
+        {
+          "channel": "action-drafts",
+          "say": "Thôi, không giao việc đó nữa.",
+          "expect": {
+            "kind": "UNSUPPORTED",
+            "noProposal": true
+          }
+        },
+        {
+          "channel": "action-drafts",
+          "say": "Lúc 6:45.",
+          "expect": {
+            "kind": [
+              "CLARIFICATION",
+              "UNSUPPORTED"
+            ],
+            "noProposal": true
+          }
+        }
+      ]
+    }
+  ]
+}

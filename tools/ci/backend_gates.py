@@ -592,6 +592,9 @@ def plan(gate, root, shard_index=None, shard_count=4):
         add('Nginx Compose contract (synthetic env, config rendering only)',
             [sys.executable, '-m', 'unittest', 'discover', '-s',
              'infrastructure/nginx/tests', '-p', 'compose_contract_test.py', '-v'], root)
+        add('Attachment Compose defaults and scanner pin (synthetic config only)',
+            ['pwsh', '-NoProfile', '-NonInteractive', '-File',
+             'services/core-service/scripts/test-attachment-compose.ps1', '-Run'], root)
     if gate in ('mcp-ui', 'all'):
         add('MCP approval UI native Node regressions (no package installation)',
             ['node', '--test', 'tools/mcp/tests/proposal-view.test.cjs'], root)
@@ -670,7 +673,7 @@ def plan(gate, root, shard_index=None, shard_count=4):
         # The runtime harness deliberately never pulls; cache its pinned fixture
         # explicitly on the disposable hosted runner before owned-container tests.
         add('Pinned Nginx fixture image for provider-free gateway runtime tests',
-            ['docker', 'pull', 'nginx:1.30.4-alpine3.24'], root)
+            ['docker', 'pull', 'nginx:1.30.9-alpine3.24'], root)
         add('Gateway dev/prod runtime smoke (16 tests, uniquely owned containers and cleanup)',
             [sys.executable, 'infrastructure/nginx/tests/gateway_smoke.py'], root)
     return steps

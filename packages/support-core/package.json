@@ -16,5 +16,8 @@
   },
   "dependencies": {
     "@smartcattle/i18n": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2"
   }
 }

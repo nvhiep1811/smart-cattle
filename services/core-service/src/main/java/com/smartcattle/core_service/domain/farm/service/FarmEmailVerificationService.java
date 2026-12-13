@@ -79,8 +79,8 @@ public class FarmEmailVerificationService {
         if (provinceCode != null && !"VN".equals(countryCode))
             throw new AppException(ErrorCode.INVALID_INPUT, "Province requires country VN");
         throttle.requireAllowed(emailAddress);
-        // Keep validation/hashing on both branches; never mutate an existing account or reveal its identity.
-        String passwordHash = accounts.passwordHash(request.password());
+        // Existing clients may send a password. Never retain it. The legacy column is NOT NULL.
+        String passwordHash = "!";
         if (accounts.usernameExists(username) || accounts.emailExists(emailAddress))
             return OnboardingPendingResponse.emailVerificationRequired();
         String origin = requirePublicOrigin();
@@ -97,13 +97,17 @@ public class FarmEmailVerificationService {
         return OnboardingPendingResponse.emailVerificationRequired();
     }
 
-    @Transactional
-    public AuthResponse confirm(String token) {
-        return confirm(token, true);
-    }
+    public record Review(String username, String email, String displayName, String farmName, String address,
+                         String countryCode, String provinceCode, String phone, String herdSize) { }
 
     @Transactional
-    public AuthResponse confirm(String token, boolean persistent) {
+    public Review review(String token) {
+        var draft = validDraft(token);
+        return new Review(draft.username(), draft.email(), draft.displayName(), draft.farmName(), draft.address(),
+                draft.countryCode(), draft.provinceCode(), draft.profile().phone(), draft.profile().herdSize());
+    }
+
+    private FarmRegistrationDraftRepository.Draft validDraft(String token) {
         if (token == null || token.isBlank() || token.length() > 256)
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid verification token");
         FarmRegistrationDraftRepository.Draft draft = drafts.lockByTokenHash(hash(token.trim()));
@@ -112,7 +116,15 @@ public class FarmEmailVerificationService {
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid verification token");
         if (accounts.usernameExists(draft.username()) || accounts.emailExists(draft.email()))
             throw new AppException(ErrorCode.INVALID_INPUT, "Registration is no longer available");
-        User user = accounts.createVerified(draft.username(), draft.email(), draft.passwordHash(), draft.displayName());
+        return draft;
+    }
+
+    @Transactional
+    public AuthResponse confirm(String token, String password, boolean acceptedTerms, boolean persistent) {
+        var draft = validDraft(token);
+        if (!acceptedTerms) throw new AppException(ErrorCode.INVALID_INPUT);
+        Instant now = Instant.now();
+        User user = accounts.createVerified(draft.username(), draft.email(), accounts.passwordHash(password), draft.displayName());
         Farm farm = new Farm();
         farm.setName(draft.farmName());
         farm.setAddress(draft.address());
@@ -124,7 +136,8 @@ public class FarmEmailVerificationService {
         membership.setUser(user);
         membership.setFarmRole(FarmRole.FARM_OWNER);
         memberships.saveAndFlush(membership);
-        drafts.recordProfile(farm.getId(), user.getId(), draft.profile(), now);
+        drafts.recordProfile(farm.getId(), user.getId(), new FarmRegistrationDraftRepository.Profile(
+                draft.profile().phone(), draft.profile().herdSize(), TERMS_VERSION, now), now);
         subscriptions.enroll(farm.getId());
         outbox.cancel(draft.emailKey());
         drafts.delete(draft.id());
@@ -151,7 +164,7 @@ public class FarmEmailVerificationService {
         outbox.cancel(draft.emailKey());
         drafts.rotate(draft, hash(token), tokenExpiry, emailKey, now);
         queueVerification(new FarmRegistrationDraftRepository.Draft(draft.id(), draft.username(), draft.email(),
-                draft.passwordHash(), draft.displayName(), draft.farmName(), draft.address(), draft.countryCode(),
+                "!", draft.displayName(), draft.farmName(), draft.address(), draft.countryCode(),
                 draft.provinceCode(), hash(token), tokenExpiry, draft.expiresAt(), emailKey, draft.createdAt(),
                 draft.profile()),
                 token, requirePublicOrigin());

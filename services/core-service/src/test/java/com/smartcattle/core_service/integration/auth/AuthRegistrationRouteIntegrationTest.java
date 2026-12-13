@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
+        "app.account-onboarding.enabled=false", "app.farm-creation.enabled=false",
         "app.email.public-web-origin=https://smartcattle.test",
         "app.email.outbox.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 })
@@ -51,20 +52,27 @@ class AuthRegistrationRouteIntegrationTest {
     }
 
     @Test
-    void farmOnboardingRemainsThePublicRegistrationFlow() throws Exception {
+    void disabledRegistrationDoesNotCreateFarmDrafts() throws Exception {
         String username = "farm_onboarding_" + UUID.randomUUID().toString().replace("-", "");
         String body = """
                 {"username":"%s","email":"%s@example.test","password":"StrongPass!123", "farmName":"Test farm","acceptedTerms":true}
                 """.formatted(username, username);
 
+        mvc.perform(post("/auth/email/verification/preview").contentType(APPLICATION_JSON)
+                .content("{\"token\":\"unavailable\"}")).andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/auth/email/verification/confirm").contentType(APPLICATION_JSON)
+                .content("{\"token\":\"unavailable\",\"password\":\"StrongPass!123\",\"acceptedTerms\":true}"))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/auth/email/verification/resend").contentType(APPLICATION_JSON)
+                .content("{\"email\":\"unavailable@example.test\"}")).andExpect(status().isServiceUnavailable());
         mvc.perform(post("/onboarding/farms")
                         .contentType(APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isAccepted());
+                .andExpect(status().isServiceUnavailable());
 
         assertThat(jdbc.queryForObject("select count(*) from users where username = ?", Integer.class, username))
                 .isZero();
         assertThat(jdbc.queryForObject("select count(*) from farm_registration_drafts where username = ?",
-                Integer.class, username)).isEqualTo(1);
+                Integer.class, username)).isZero();
     }
 }

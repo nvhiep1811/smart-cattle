@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { selectionFeedback } from '@/utils/motion';
+import { ActionLabel } from './ActionLabel';
 
 /** The one action's colour says its kind: red sends now, black asks first, green saves. */
 export type FooterTone = 'danger' | 'ink' | 'brand';
@@ -22,13 +23,11 @@ type Props = {
   note?: string | null;
   /** A square button left of the main one (scan, camera). */
   leading?: ReactNode;
-  /** Let the label wrap beside a sibling button instead of clipping. */
-  wrapLabel?: boolean;
   /** Off when the tab bar sits under it and already keeps clear of the home indicator. */
   safeBottom?: boolean;
 };
 
-/** Footer pinned to the bottom of a task screen: one 52px button with a one-word label, at the same height everywhere. */
+/** Pinned task action; grows with its label and any sibling actions. */
 export function FooterBar({
   label,
   icon: Icon,
@@ -38,7 +37,6 @@ export function FooterBar({
   loading,
   note,
   leading,
-  wrapLabel,
   safeBottom = false,
 }: Props) {
   const { u } = useDesign();
@@ -83,39 +81,22 @@ export function FooterBar({
           cssInterop={false}
           style={({ pressed }) => ({
             flex: 1,
-            ...(wrapLabel
-              ? {
-                  minHeight: Math.max(52, u(52)),
-                  minWidth: 0,
-                  paddingVertical: u(8),
-                  paddingHorizontal: u(10),
-                }
-              : { height: Math.max(52, u(52)) }),
+            minHeight: Math.max(52, u(52)),
+            minWidth: 0,
+            paddingVertical: u(8),
+            paddingHorizontal: u(8),
             borderRadius: u(14),
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: u(8),
             backgroundColor: off ? colors.lineStrong : BG[tone],
             opacity: pressed ? 0.85 : 1,
           })}
         >
           {loading ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={colors.forest} />
           ) : (
-            <>
-              {Icon && <Icon size={u(19)} strokeWidth={2} color="#fff" />}
-              <Text
-                maxFontSizeMultiplier={MAX_SCALE}
-                style={[
-                  iosText(u, 'headline'),
-                  { color: '#fff' },
-                  wrapLabel && { minWidth: 0, flex: 1, textAlign: 'center' },
-                ]}
-              >
-                {label}
-              </Text>
-            </>
+            <ActionLabel label={label} icon={Icon} color={off ? colors.forest : '#fff'} />
           )}
         </Pressable>
       </View>

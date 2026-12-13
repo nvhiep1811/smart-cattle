@@ -1,9 +1,14 @@
 import { i18n } from '@lingui/core';
 import { t as tr } from '@lingui/core/macro';
-import { detectLocale, formatters } from '@smartcattle/i18n';
+import { agentFieldLabel, agentValueLabel, detectLocale, formatters } from '@smartcattle/i18n';
 import type { AgentMessage, AiMode, Proposal } from '@/api/tenant/agent';
 import { knownFcrReasonText } from '../reports/reportModel';
-import { feedingReadFacts, herdReadFacts, visibleReadPage, workReadFacts } from './assistantFeedback';
+import {
+  feedingReadFacts,
+  herdReadFacts,
+  visibleReadPage,
+  workReadFacts,
+} from './assistantFeedback';
 import {
   busyUntilAnswer,
   dateAnswer,
@@ -352,7 +357,7 @@ export const proposalRows = (p: Proposal, names: Names): Row[] => {
     str(c.vaccinatedAt) ??
     str(c.measuredAt) ??
     str(c.movedAt);
-  if (at) add(tr`Ngày giờ`, whenText(at));
+  if (at) add(p.toolName === 'work_task.create' ? tr`Bắt đầu` : tr`Ngày giờ`, whenText(at));
   else if (str(c.scheduledDate))
     add(
       tr`Ngày giờ`,
@@ -364,6 +369,8 @@ export const proposalRows = (p: Proposal, names: Names): Row[] => {
       `${whenText(c.startDate as string)} → ${whenText(c.endDate as string)}${str(c.scheduledTime) ? ` · ${c.scheduledTime}` : ''}`,
     );
   else if (str(c.expectedSaleDate)) add(tr`Ngày bán`, whenText(c.expectedSaleDate as string));
+  const plannedFinish = p.toolName === 'work_task.create' ? str(c.busyUntil) : null;
+  if (plannedFinish) add(tr`Ngày giờ kết thúc dự kiến`, whenText(plannedFinish));
   if (str(c.dueAt)) add(tr`Hạn`, whenText(c.dueAt as string));
   if (typeof c.durationMinutes === 'number') add(tr`Làm trong`, tr`${c.durationMinutes} phút`);
   if (str(c.assignedMembershipId))
@@ -652,11 +659,6 @@ const PRIMARY = [
 const HIDDEN = /(^id$|Id$|^farmId$|At$|^deletedAt$|^version$|^createdBy|^updatedBy)/;
 const DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?)?$/;
 
-const humanize = (key: string) => {
-  const words = key.replace(/([A-Z])/g, ' $1').toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
-
 const valueText = (key: string, v: unknown, names: Names): string | null => {
   if (v == null || v === '') return null;
   if (key === 'barnId') return names.barns.get(String(v)) ?? null;
@@ -671,12 +673,21 @@ const valueText = (key: string, v: unknown, names: Names): string | null => {
   if (typeof v === 'string') {
     if (ENUMS[v]) return ENUMS[v];
     if (DATE.test(v)) return v.endsWith('Z') ? `${whenText(v.slice(0, 10))}` : whenText(v);
-    return v;
+    return /status|priority|^type$|^state$|severity|frequency|Kind$|Type$|Scope$|^predictedLabel$/i.test(
+      key,
+    )
+      ? agentValueLabel(v, i18n.locale)
+      : v;
   }
   return null;
 };
 
-const facts = (item: Record<string, unknown>, names: Names, skip: string[] = []): Row[] =>
+const facts = (
+  item: Record<string, unknown>,
+  names: Names,
+  skip: string[] = [],
+  tool?: AgentMessage['toolName'],
+): Row[] =>
   Object.entries(item)
     .filter(
       ([k]) =>
@@ -689,7 +700,13 @@ const facts = (item: Record<string, unknown>, names: Names, skip: string[] = [])
           k === 'openedAt' ||
           k === 'handedInAt'),
     )
-    .map(([k, v]) => ({ label: FIELD_LABELS[k] ?? humanize(k), value: valueText(k, v, names) }))
+    .map(([k, v]) => ({
+      label: FIELD_LABELS[k] ?? agentFieldLabel(k, i18n.locale),
+      value:
+        (tool === 'cattle.get' || tool === 'cattle.list') && k === 'status' && v === 'ACTIVE'
+          ? tr`Đang nuôi`
+          : valueText(k, v, names),
+    }))
     .filter((r): r is Row => !!r.value);
 
 export interface ReadView {
@@ -737,7 +754,7 @@ const fcrReadView = (data: Record<string, unknown>): ReadView => {
 
 const summaryObject = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
+    ? (value as Record<string, unknown>)
     : null;
 
 const batchReadView = (data: Record<string, unknown>): ReadView => {
@@ -750,10 +767,13 @@ const batchReadView = (data: Record<string, unknown>): ReadView => {
   // Core returns local business clocks and dates. UTC is only a formatting carrier, not a conversion.
   const addDate = (list: Row[], label: string, value: unknown, dateOnly: boolean) => {
     if (typeof value !== 'string') return;
-    const valid = dateOnly ? /^\d{4}-\d{2}-\d{2}$/.test(value) : DATE.test(value) && value.includes('T') && !value.endsWith('Z');
+    const valid = dateOnly
+      ? /^\d{4}-\d{2}-\d{2}$/.test(value)
+      : DATE.test(value) && value.includes('T') && !value.endsWith('Z');
     if (!valid) return;
     const date = new Date(dateOnly ? `${value}T00:00:00Z` : `${value}Z`);
-    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value.slice(0, 10)) return;
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value.slice(0, 10))
+      return;
     list.push({ label, value: fmt.date(date, dateOnly ? 'date' : 'dateTime', 'UTC') });
   };
   addDate(rows, tr`Bắt đầu kỳ`, data.from, false);
@@ -795,13 +815,20 @@ const batchReadView = (data: Record<string, unknown>): ReadView => {
   if (finance?.currency === 'VND') {
     const financeRows: Row[] = [];
     addDate(financeRows, tr`Bắt đầu kỳ thu–chi`, finance.financialFromDate, true);
-    addDate(financeRows, tr`Kết thúc kỳ thu–chi (không tính mốc này)`, finance.financialToDate, true);
+    addDate(
+      financeRows,
+      tr`Kết thúc kỳ thu–chi (không tính mốc này)`,
+      finance.financialToDate,
+      true,
+    );
     const moneyRows = [
       { label: tr`Doanh thu đã xác định`, value: finance.revenue },
       { label: tr`Chi phí đã xác định`, value: finance.identifiedExpenses },
       { label: tr`Chênh lệch thu–chi đã xác định`, value: finance.periodDifference },
     ].flatMap(({ label, value }) =>
-      typeof value === 'number' && Number.isFinite(value) ? [{ label, value: fmt.money(value) }] : [],
+      typeof value === 'number' && Number.isFinite(value)
+        ? [{ label, value: fmt.money(value) }]
+        : [],
     );
     if (moneyRows.length) {
       sections.push({
@@ -814,7 +841,11 @@ const batchReadView = (data: Record<string, unknown>): ReadView => {
   return { count: null, items: [], rows, sections };
 };
 
-const workReadRows = (data: Record<string, unknown>, names: Names, showDescription = false): Row[] => {
+const workReadRows = (
+  data: Record<string, unknown>,
+  names: Names,
+  showDescription = false,
+): Row[] => {
   const fmt = formatters(detectLocale(i18n.locale));
   const { scheduled, deadline, progress } = workReadFacts(data);
   const rows: Row[] = [];
@@ -824,10 +855,17 @@ const workReadRows = (data: Record<string, unknown>, names: Names, showDescripti
     rows.push({ label: FIELD_LABELS.status, value: ENUMS[status] });
   }
   if (progress !== null) rows.push({ label: tr`Tiến độ`, value: fmt.percent(progress) });
-  if (scheduled) rows.push({ label: tr`Bắt đầu dự kiến`, value: fmt.date(scheduled, 'dateTime', 'UTC') });
-  if (deadline) rows.push({ label: FIELD_LABELS.dueAt, value: fmt.date(deadline, 'dateTime', 'UTC') });
+  if (scheduled)
+    rows.push({ label: tr`Bắt đầu dự kiến`, value: fmt.date(scheduled, 'dateTime', 'UTC') });
+  if (deadline)
+    rows.push({ label: FIELD_LABELS.dueAt, value: fmt.date(deadline, 'dateTime', 'UTC') });
   const assigned = data.assignedMembershipId;
-  const assignee = assigned === null ? tr`Chưa giao` : typeof assigned === 'string' ? names.people.get(assigned) : undefined;
+  const assignee =
+    assigned === null
+      ? tr`Chưa giao`
+      : typeof assigned === 'string'
+        ? names.people.get(assigned)
+        : undefined;
   if (assignee) rows.push({ label: tr`Người làm`, value: assignee });
   const description = showDescription ? str(data.description)?.trim() : null;
   if (description) rows.push({ label: tr`Nội dung`, value: description });
@@ -850,7 +888,10 @@ const feedingReadRows = (data: Record<string, unknown>, names: Names): Row[] => 
   if (feedId) add(tr`Thức ăn`, names.feeds.get(feedId));
   if (typeof amount === 'number') {
     add(tr`Mỗi lần`, fmt.number(amount, { maximumFractionDigits: 20 }));
-    add(tr`Đơn vị hiện tại`, (feedId && names.feedUnits.get(feedId)) || tr`Chưa xác minh được đơn vị`);
+    add(
+      tr`Đơn vị hiện tại`,
+      (feedId && names.feedUnits.get(feedId)) || tr`Chưa xác minh được đơn vị`,
+    );
   } else if (amount) add(FIELD_LABELS.plannedQuantity, amount);
   if (frequency === 'ONCE') add(tr`Tần suất`, tr`Một lần`);
   if (frequency === 'DAILY') add(tr`Tần suất`, tr`Hằng ngày`);
@@ -880,7 +921,10 @@ export const readView = (m: AgentMessage, names: Names): ReadView => {
       count: null,
       items: [],
       truncated,
-      rows: counts.map(({ key, value }) => ({ label: FIELD_LABELS[key], value: tr`${number.format(value)} con` })),
+      rows: counts.map(({ key, value }) => ({
+        label: FIELD_LABELS[key],
+        value: tr`${number.format(value)} con`,
+      })),
     };
   }
   if (m.toolName === 'fcr.summary') return fcrReadView(data);
@@ -903,7 +947,10 @@ export const readView = (m: AgentMessage, names: Names): ReadView => {
     const shown = number(items.length);
     const total = number(totalCount);
     return {
-      count: items.length < totalCount ? tr`Hiển thị ${shown} trong ${total} kết quả` : tr`${total} kết quả`,
+      count:
+        items.length < totalCount
+          ? tr`Hiển thị ${shown} trong ${total} kết quả`
+          : tr`${total} kết quả`,
       items: items.map((item, i) => {
         if (m.toolName === 'feeding.schedule.list') {
           return {
@@ -920,7 +967,7 @@ export const readView = (m: AgentMessage, names: Names): ReadView => {
           };
         }
         const key = PRIMARY.find((k) => typeof item[k] === 'string' && item[k]);
-        const rest = facts(item, names, key ? [key, 'note'] : ['note']);
+        const rest = facts(item, names, key ? [key, 'note'] : ['note'], m.toolName);
         const occupancy =
           typeof item.capacity === 'number' && typeof item.occupancy === 'number'
             ? tr`${item.occupancy}/${item.capacity} con`
@@ -945,7 +992,7 @@ export const readView = (m: AgentMessage, names: Names): ReadView => {
       rows: [],
     };
   }
-  return { count: null, items: [], rows: facts(data, names).slice(0, 10) };
+  return { count: null, items: [], rows: facts(data, names, [], m.toolName).slice(0, 10) };
 };
 
 /** The recorded facts an advice was grounded on. */
@@ -954,8 +1001,8 @@ export const adviceFacts = (m: AgentMessage): Row[] => {
     facts?: { label: string; value: unknown; unit: string | null }[];
   } | null;
   return (data?.facts ?? []).map((f) => ({
-    label: f.label,
-    value: `${String(f.value ?? '—')}${f.unit ? ` ${f.unit}` : ''}`,
+    label: agentFieldLabel(f.label, i18n.locale),
+    value: `${agentValueLabel(String(f.value ?? '—'), i18n.locale)}${f.unit ? ` ${f.unit}` : ''}`,
   }));
 };
 
@@ -981,7 +1028,13 @@ export const datetimeOptions = (from = new Date()) => {
     { days: 2, hour: 8, minute: 30 },
   ];
   return slots.map((slot) => {
-    const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + slot.days, slot.hour, slot.minute);
+    const d = new Date(
+      from.getFullYear(),
+      from.getMonth(),
+      from.getDate() + slot.days,
+      slot.hour,
+      slot.minute,
+    );
     const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     return {
       label: `${weekday(d.getDay())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`,

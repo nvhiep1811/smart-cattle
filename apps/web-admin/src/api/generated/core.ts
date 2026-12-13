@@ -120,7 +120,7 @@ export interface paths {
     put?: never;
     /**
      * Request verification for an account without creating a farm
-     * @description ACCOUNT_ONBOARDING_ENABLED defaults to true. Draft TTL is 7 days. The email token is valid for 24 hours.
+     * @description ACCOUNT_ONBOARDING_ENABLED defaults to false. Draft TTL is 7 days. The email token is valid for 24 hours.
      *     Same neutral 202 for an existing or unavailable identity; never resets or attaches it.
      *     No user, farm, membership, subscription or Free allocation before confirmation.
      *     Body limit 16 KiB. IP and normalized-email throttles are cumulative.
@@ -5682,9 +5682,26 @@ export interface paths {
     put?: never;
     /**
      * Legacy combined farm registration adapter
-     * @description Stores a pending draft for up to 7 days with a 24-hour link. New FE uses /auth/registrations. Legacy confirmation retains the original consent and uses the same durable allocation policy after cutover, never a separate Free grant. No user/farm before verification.
+     * @description Requires both ACCOUNT_ONBOARDING_ENABLED and FARM_CREATION_ENABLED. Web registration stores a pending draft for up to 7 days with a 24-hour link. Confirm with a new password and consent after mailbox verification.
      */
     post: operations['onboardFarm'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/email/verification/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Review the pending registration without consuming the token or starting a session */
+    post: operations['previewFarmEmail'];
     delete?: never;
     options?: never;
     head?: never;
@@ -5702,7 +5719,7 @@ export interface paths {
     put?: never;
     /**
      * Consume the single-use email token and complete farm registration
-     * @description Legacy single-use link, 24-hour token. Creates the originally agreed account/farm under the shared allocation policy atomically. Does not attach to or reset an existing identity. New account-only registration uses /auth/registrations/verify.
+     * @description Requires both signup flags. A fresh password and renewed consent are mandatory even for old drafts.
      */
     post: operations['confirmFarmEmail'];
     delete?: never;
@@ -7118,9 +7135,10 @@ export interface components {
       email: string;
       /**
        * Format: password
-       * @description At most 72 UTF-8 bytes
+       * @deprecated
+       * @description Ignored. Set a password during confirmation.
        */
-      password: string;
+      password?: string;
       displayName?: string;
       farmName: string;
       address?: string;
@@ -8202,8 +8220,11 @@ export interface components {
       username: string;
       /** Format: email */
       email: string;
-      /** @description At most 72 UTF-8 bytes */
-      password: string;
+      /**
+       * @deprecated
+       * @description Ignored. Set a password during verification.
+       */
+      password?: string;
       displayName?: string | null;
     };
     Envelope: {
@@ -9006,6 +9027,13 @@ export interface components {
     ReadinessEnvelope: components['schemas']['openapi-attachments-v1_components-schemas-Envelope'] & {
       data?: components['schemas']['Readiness'];
     };
+    'openapi-agent-v1_components-schemas-Envelope': {
+      success: boolean;
+      code: string;
+      message: string;
+      /** @description On a stored terminal 5xx replay, Agent may return retryKeyPolicy NEW_KEY to allow a fresh explicit attempt. Other responses retain their existing data shapes. */
+      data: unknown;
+    };
     ConversationSummary: {
       /** Format: uuid */
       id: string;
@@ -9021,7 +9049,7 @@ export interface components {
       items: components['schemas']['ConversationSummary'][];
       page: components['schemas']['PageMetadata'];
     };
-    ConversationPageEnvelope: components['schemas']['schemas-Envelope'] & {
+    ConversationPageEnvelope: components['schemas']['openapi-agent-v1_components-schemas-Envelope'] & {
       data?: components['schemas']['ConversationPage'];
     };
     AgentSourceRef: {
@@ -9130,7 +9158,7 @@ export interface components {
       role: 'USER' | 'ASSISTANT';
       content: string;
       toolName?: string | null;
-      /** @description READ keeps its tool-specific result; legacy ADVICE has null data. Structured ADVICE uses AgentAdviceData. Snapshot is historical, not a refreshed read; source visibility is rechecked on replay/history. */
+      /** @description READ keeps its tool-specific result; legacy ADVICE has null data. Structured ADVICE uses AgentAdviceData. A draft turn may have server-set draftOutcome CLARIFICATION or CANCELLED with null kind and toolName. Snapshot is historical, not a refreshed read; source visibility is rechecked on replay/history. */
       data?: unknown;
       /**
        * @description Null on legacy messages; FAILURE is server-owned and cannot be selected by the model.
@@ -9158,10 +9186,10 @@ export interface components {
       title: string;
       messages: components['schemas']['Message'][];
     };
-    ConversationEnvelope: components['schemas']['schemas-Envelope'] & {
+    ConversationEnvelope: components['schemas']['openapi-agent-v1_components-schemas-Envelope'] & {
       data?: components['schemas']['Conversation'];
     };
-    MessagePageEnvelope: components['schemas']['schemas-Envelope'] & {
+    MessagePageEnvelope: components['schemas']['openapi-agent-v1_components-schemas-Envelope'] & {
       data?: {
         items: components['schemas']['Message'][];
         page: components['schemas']['PageMetadata'];
@@ -9186,7 +9214,7 @@ export interface components {
         taskId?: string | null;
       } | null;
     };
-    MessageEnvelope: components['schemas']['schemas-Envelope'] & {
+    MessageEnvelope: components['schemas']['openapi-agent-v1_components-schemas-Envelope'] & {
       data?: components['schemas']['Message'];
     };
     ActionDraftRequest:
@@ -9434,7 +9462,7 @@ export interface components {
       message: string;
       proposal: null | components['schemas']['Proposal'];
     };
-    ActionDraftEnvelope: components['schemas']['schemas-Envelope'] & {
+    ActionDraftEnvelope: components['schemas']['openapi-agent-v1_components-schemas-Envelope'] & {
       data?: components['schemas']['ActionDraft'];
     };
     /** @description scheduledAt must be in the future, as a business-local date/time without Z or offset (default zone Asia/Ho_Chi_Minh). Exactly one barnId/cattleId must be non-null. Explicit duration required; missing draft timing asks for clarification rather than guessing. Availability is checked again at confirm/execute. Old unexecuted proposals missing timing must be recreated; succeeded proposals replay the original result. */
@@ -9463,7 +9491,7 @@ export interface components {
           barnId?: null;
         }
     );
-    ProposalEnvelope: components['schemas']['schemas-Envelope'] & {
+    ProposalEnvelope: components['schemas']['openapi-agent-v1_components-schemas-Envelope'] & {
       data?: components['schemas']['Proposal'];
     };
     Change: {
@@ -14277,7 +14305,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['schemas-Envelope'];
+        'application/json': components['schemas']['openapi-agent-v1_components-schemas-Envelope'];
       };
     };
     /**
@@ -14286,6 +14314,8 @@ export interface components {
      *     AI_PROVIDER_CIRCUIT_OPEN (local circuit open on final attempted route),
      *     or SERVICE_UNAVAILABLE (timeout, 5xx, network, structured output or configuration failure).
      *     Terminal replay keeps the stored failure outcome/code and never replays an old Retry-After deadline.
+     *     A stored terminal 5xx replay may return data.retryKeyPolicy NEW_KEY. Without this marker,
+     *     reuse the original key and unchanged input after a 5xx; it does not prove the operation failed.
      */
     ProviderUnavailable: {
       headers: {
@@ -14294,7 +14324,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['schemas-Envelope'];
+        'application/json': components['schemas']['openapi-agent-v1_components-schemas-Envelope'];
       };
     };
     /** @description Device state; registration is not a synchronization acknowledgment */
@@ -15032,6 +15062,11 @@ export interface operations {
       content: {
         'application/json': {
           token: string;
+          /** @description Must match the registration */
+          username: string;
+          /** @description At most 72 UTF-8 bytes */
+          password: string;
+          displayName?: string | null;
         };
       };
     };
@@ -17348,7 +17383,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['schemas-Envelope'] & {
+          'application/json': components['schemas']['openapi-agent-v1_components-schemas-Envelope'] & {
             data?: components['schemas']['ConversationSummary'];
           };
         };
@@ -26226,6 +26261,49 @@ export interface operations {
       };
     };
   };
+  previewFarmEmail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          token: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Pending registration details (no-store) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            data?: {
+              username: string;
+              /** Format: email */
+              email: string;
+              farmName: string;
+              displayName?: string | null;
+              address?: string | null;
+              countryCode?: string | null;
+              provinceCode?: string | null;
+              phone?: string | null;
+              herdSize?: string | null;
+            };
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      413: components['responses']['RequestTooLarge'];
+      429: components['responses']['TooManyRequests'];
+      503: components['responses']['ExternalUnavailable'];
+    };
+  };
   confirmFarmEmail: {
     parameters: {
       query?: never;
@@ -26237,6 +26315,10 @@ export interface operations {
       content: {
         'application/json': {
           token: string;
+          /** @description At most 72 UTF-8 bytes */
+          password: string;
+          /** @constant */
+          acceptedTerms: true;
         };
       };
     };
@@ -26253,6 +26335,7 @@ export interface operations {
       400: components['responses']['InvalidInput'];
       413: components['responses']['RequestTooLarge'];
       429: components['responses']['TooManyRequests'];
+      503: components['responses']['ExternalUnavailable'];
     };
   };
   resendFarmEmailVerification: {
@@ -26281,6 +26364,7 @@ export interface operations {
       400: components['responses']['InvalidInput'];
       413: components['responses']['RequestTooLarge'];
       429: components['responses']['TooManyRequests'];
+      503: components['responses']['ExternalUnavailable'];
     };
   };
   login: {

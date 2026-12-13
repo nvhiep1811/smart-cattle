@@ -26,7 +26,13 @@ export interface TodayTaskHint {
 
 export type HandoffKind = 'TASK' | 'READINGS' | 'SELF_REPORT' | 'FIELD_REQUEST' | 'SCAN';
 
-const UNSUBMITTED_BADGE = 'Chưa gửi';
+export const fieldShortcuts = {
+  readings: 'Update weight or temperature',
+  supplies: 'Request supplies',
+  isolation: 'Request isolation',
+  transfer: 'Request a barn transfer',
+  scan: 'Open skin scan',
+} as const;
 
 export interface FieldHandoff {
   kind: HandoffKind;
@@ -40,7 +46,7 @@ export interface FieldHandoff {
 }
 
 export interface ReadDestination {
-  pathname: '/cow/[id]' | '/task/[id]' | '/herd' | '/home' | '/ask';
+  pathname: '/cow/[id]' | '/task/[id]' | '/herd' | '/home' | '/bell';
   params?: Record<string, string>;
 }
 
@@ -65,8 +71,7 @@ const QUESTION_ENDING = /\?[?!]*$|(?:^|[\s,])chưa[.!?]*$/iu;
 const SKIN_SCAN_INTENT =
   /(mở\s+)?(chụp|quét|nhận diện|sàng lọc|kiểm tra)\s+(da|bệnh da|nổi cục|viêm da|lsd)|bị nổi cục|nghi\s+(viêm da|lsd|nổi cục)/iu;
 
-const ISOLATION_INTENT =
-  /(xin|đề xuất|yêu cầu|báo|cần|muốn)?\s*(cách ly|tách chuồng|tách riêng)/iu;
+const ISOLATION_INTENT = /(xin|đề xuất|yêu cầu|báo|cần|muốn)?\s*(cách ly|tách chuồng|tách riêng)/iu;
 
 const MOVE_INTENT =
   /(xin|đề xuất|yêu cầu|báo|cần|muốn)?\s*(chuyển chuồng|điều chuyển|sang chuồng)/iu;
@@ -127,8 +132,12 @@ export function planFieldHandoff(
   rawText: string,
   context?: AssistantScreenContext | null,
   openTasks: readonly TodayTaskHint[] = [],
+  locale = 'vi',
 ): FieldHandoff | null {
+  const en = locale === 'en';
+  const notSubmitted = en ? 'Not submitted' : 'Chưa gửi';
   const text = rawText.trim().normalize('NFC');
+  const command = text.toLowerCase();
   if (!text) return null;
 
   // "Đã ... chưa" asks for status; "Xin ... được không?" still asks to open a workflow.
@@ -137,24 +146,43 @@ export function planFieldHandoff(
   }
 
   const baseFacts: { label: string; value: string }[] = [];
-  if (context?.cattleCode) baseFacts.push({ label: 'Bò', value: context.cattleCode });
-  if (context?.barnName) baseFacts.push({ label: 'Chuồng', value: context.barnName });
+  if (context?.cattleCode)
+    baseFacts.push({ label: en ? 'Cattle' : 'Bò', value: context.cattleCode });
+  if (context?.barnName) baseFacts.push({ label: en ? 'Barn' : 'Chuồng', value: context.barnName });
 
   // 1. Skin disease screening -> existing Nhận diện AI tab
-  if (SKIN_SCAN_INTENT.test(text)) {
+  if (command === fieldShortcuts.scan.toLowerCase() || SKIN_SCAN_INTENT.test(text)) {
     return {
       kind: 'SCAN',
       pathname: '/scan',
-      badge: 'Nhận diện AI',
-      title: 'Mở tab Nhận diện bệnh da',
-      description: 'Chụp ảnh vùng da bò để sàng lọc sơ bộ LSD và chuyển sang báo cáo sức khoẻ nếu cần.',
-      ctaLabel: 'Mở Nhận diện AI',
+      badge: en ? 'AI Vision' : 'Nhận diện AI',
+      title: en ? 'Check for skin changes' : 'Mở tab Nhận diện bệnh da',
+      description: en
+        ? 'Take a photo of the skin to screen for signs of lumpy skin disease. Submit a health report if needed.'
+        : 'Chụp ảnh vùng da bò để sàng lọc sơ bộ LSD và chuyển sang báo cáo sức khoẻ nếu cần.',
+      ctaLabel: en ? 'Open AI Vision' : 'Mở Nhận diện AI',
       facts: baseFacts,
     };
   }
 
   // 2. Field requests (Isolation / Move / Supply) -> AskScreen (owner approval queue)
-  if (ISOLATION_INTENT.test(text)) {
+  const isolation =
+    command === fieldShortcuts.isolation.toLowerCase() || ISOLATION_INTENT.test(text);
+  const transfer = command === fieldShortcuts.transfer.toLowerCase() || MOVE_INTENT.test(text);
+  if ((isolation || transfer) && !context?.cattleId) {
+    return {
+      kind: 'FIELD_REQUEST',
+      pathname: '/herd',
+      badge: notSubmitted,
+      title: en ? 'Choose an animal first' : 'Chọn bò trước khi gửi yêu cầu',
+      description: en
+        ? 'Scan an ear tag here or open an animal in Cattle, then request isolation or a transfer.'
+        : 'Quét thẻ tai ở đây hoặc chọn bò trong danh sách rồi yêu cầu cách ly hoặc chuyển chuồng.',
+      ctaLabel: en ? 'Choose an animal' : 'Chọn bò',
+      facts: baseFacts,
+    };
+  }
+  if (isolation) {
     const params: Record<string, string> = { type: 'ISOLATION' };
     if (context?.cattleId) params.cattleId = context.cattleId;
     if (context?.cattleCode) params.code = context.cattleCode;
@@ -164,15 +192,20 @@ export function planFieldHandoff(
       kind: 'FIELD_REQUEST',
       pathname: '/ask',
       params,
-      badge: UNSUBMITTED_BADGE,
-      title: 'Gửi yêu cầu cách ly',
-      description: 'Tạo phiếu yêu cầu cách ly gửi thẳng lên hàng đợi duyệt của chủ trang trại.',
-      ctaLabel: 'Mở phiếu cách ly',
-      facts: [...baseFacts, { label: 'Loại yêu cầu', value: 'Cách ly' }],
+      badge: notSubmitted,
+      title: en ? 'Request isolation' : 'Gửi yêu cầu cách ly',
+      description: en
+        ? 'Fill out an isolation request for the farm owner to review.'
+        : 'Tạo phiếu yêu cầu cách ly gửi thẳng lên hàng đợi duyệt của chủ trang trại.',
+      ctaLabel: en ? 'Open isolation form' : 'Mở phiếu cách ly',
+      facts: [
+        ...baseFacts,
+        { label: en ? 'Request type' : 'Loại yêu cầu', value: en ? 'Isolation' : 'Cách ly' },
+      ],
     };
   }
 
-  if (MOVE_INTENT.test(text)) {
+  if (transfer) {
     const params: Record<string, string> = { type: 'CATTLE_MOVE' };
     if (context?.cattleId) params.cattleId = context.cattleId;
     if (context?.cattleCode) params.code = context.cattleCode;
@@ -182,16 +215,24 @@ export function planFieldHandoff(
       kind: 'FIELD_REQUEST',
       pathname: '/ask',
       params,
-      badge: UNSUBMITTED_BADGE,
-      title: 'Gửi yêu cầu chuyển chuồng',
-      description: 'Gửi đề xuất điều chuyển bò để chủ trang trại xác nhận và cập nhật sổ chuồng.',
-      ctaLabel: 'Mở phiếu chuyển chuồng',
-      facts: [...baseFacts, { label: 'Loại yêu cầu', value: 'Chuyển chuồng' }],
+      badge: notSubmitted,
+      title: en ? 'Request a barn transfer' : 'Gửi yêu cầu chuyển chuồng',
+      description: en
+        ? 'Ask the farm owner to approve the transfer before moving the animal.'
+        : 'Gửi đề xuất điều chuyển bò để chủ trang trại xác nhận và cập nhật sổ chuồng.',
+      ctaLabel: en ? 'Open transfer form' : 'Mở phiếu chuyển chuồng',
+      facts: [
+        ...baseFacts,
+        {
+          label: en ? 'Request type' : 'Loại yêu cầu',
+          value: en ? 'Barn transfer' : 'Chuyển chuồng',
+        },
+      ],
     };
   }
 
   const supplied = SUPPLY_NAME_REQUEST.exec(text)?.groups;
-  if (supplied || SUPPLY_INTENT.test(text)) {
+  if (supplied || command === fieldShortcuts.supplies.toLowerCase() || SUPPLY_INTENT.test(text)) {
     const params: Record<string, string> = { type: 'SUPPLY' };
     const supplyName = supplied?.name?.replace(/\s+/g, ' ');
     if (supplyName) params.supplyName = supplyName;
@@ -203,26 +244,34 @@ export function planFieldHandoff(
     if (context?.barnId) params.fromBarnId = context.barnId;
     if (context?.barnName) params.fromBarnName = context.barnName;
     const supplyFact = supplyName
-      ? { label: 'Vật tư', value: measure ? `${measure.quantity} ${measure.unit} ${supplyName}` : supplyName }
-      : { label: 'Loại yêu cầu', value: 'Cấp vật tư' };
+      ? {
+          label: en ? 'Supplies' : 'Vật tư',
+          value: measure ? `${measure.quantity} ${measure.unit} ${supplyName}` : supplyName,
+        }
+      : {
+          label: en ? 'Request type' : 'Loại yêu cầu',
+          value: en ? 'Supply request' : 'Cấp vật tư',
+        };
     return {
       kind: 'FIELD_REQUEST',
       pathname: '/ask',
       params,
-      badge: UNSUBMITTED_BADGE,
-      title: 'Xin vật tư / thức ăn',
-      description: 'Báo thiếu cám, thuốc hoặc vật tư lên cổng chủ trang trại để duyệt cấp bổ sung.',
-      ctaLabel: 'Mở phiếu vật tư',
+      badge: notSubmitted,
+      title: en ? 'Request supplies or feed' : 'Xin vật tư / thức ăn',
+      description: en
+        ? 'Tell the farm owner which supplies you need and how much.'
+        : 'Báo thiếu cám, thuốc hoặc vật tư lên cổng chủ trang trại để duyệt cấp bổ sung.',
+      ctaLabel: en ? 'Open supply form' : 'Mở phiếu vật tư',
       facts: [...baseFacts, supplyFact],
     };
   }
 
   // 3. Weight & Temperature readings -> ReadingsScreen (owner-reviewed measurements)
-  if (READINGS_INTENT.test(text)) {
+  if (command === fieldShortcuts.readings.toLowerCase() || READINGS_INTENT.test(text)) {
     const m = extractMeasurement(text);
     const facts = [...baseFacts];
-    if (m.weight) facts.push({ label: 'Cân nặng ghi chú', value: m.weight });
-    if (m.temp) facts.push({ label: 'Nhiệt độ ghi chú', value: m.temp });
+    if (m.weight) facts.push({ label: en ? 'Weight' : 'Cân nặng ghi chú', value: m.weight });
+    if (m.temp) facts.push({ label: en ? 'Temperature' : 'Nhiệt độ ghi chú', value: m.temp });
     if (context?.cattleId) {
       const params: Record<string, string> = {
         id: context.cattleId,
@@ -233,22 +282,24 @@ export function planFieldHandoff(
         kind: 'READINGS',
         pathname: '/readings/[id]',
         params,
-        badge: UNSUBMITTED_BADGE,
-        title: `Cập nhật thông số${context.cattleCode ? ` · ${context.cattleCode}` : ''}`,
-        description:
-          'Cân nặng và nhiệt độ từ nhân viên cần gửi qua màn Cập nhật thông số để chủ trại duyệt.',
-        ctaLabel: 'Mở Cập nhật thông số',
+        badge: notSubmitted,
+        title: `${en ? 'Update readings' : 'Cập nhật thông số'}${context.cattleCode ? ` · ${context.cattleCode}` : ''}`,
+        description: en
+          ? 'Submit the weight and temperature for the farm owner to review.'
+          : 'Cân nặng và nhiệt độ từ nhân viên cần gửi qua màn Cập nhật thông số để chủ trại duyệt.',
+        ctaLabel: en ? 'Update readings' : 'Mở Cập nhật thông số',
         facts,
       };
     }
     return {
       kind: 'READINGS',
       pathname: '/herd',
-      badge: UNSUBMITTED_BADGE,
-      title: 'Cập nhật cân nặng / nhiệt độ',
-      description:
-        'Quét thẻ tai ngay trong khung chat hoặc chọn con bò trong tab Bò để gửi thông số chờ chủ trại duyệt.',
-      ctaLabel: 'Mở tab Bò để chọn con',
+      badge: notSubmitted,
+      title: en ? 'Update weight or temperature' : 'Cập nhật cân nặng / nhiệt độ',
+      description: en
+        ? 'Scan an ear tag here or select an animal in Cattle to record its measurements.'
+        : 'Quét thẻ tai ngay trong khung chat hoặc chọn con bò trong tab Bò để gửi thông số chờ chủ trại duyệt.',
+      ctaLabel: en ? 'Choose an animal' : 'Mở tab Bò để chọn con',
       facts,
     };
   }
@@ -260,24 +311,30 @@ export function planFieldHandoff(
       return {
         kind: 'TASK',
         pathname: '/home',
-        badge: 'Việc được giao',
-        title: 'Chọn việc đã làm',
-        description: 'Bạn có nhiều việc cùng loại hôm nay. Chọn đúng việc trước khi nhập số liệu.',
-        ctaLabel: 'Mở danh sách việc',
+        badge: en ? 'Assigned tasks' : 'Việc được giao',
+        title: en ? 'Choose the task you completed' : 'Chọn việc đã làm',
+        description: en
+          ? 'Several tasks match. Choose one before entering the details.'
+          : 'Bạn có nhiều việc cùng loại hôm nay. Chọn đúng việc trước khi nhập số liệu.',
+        ctaLabel: en ? 'View tasks' : 'Mở danh sách việc',
         facts: [],
       };
     }
     if (matched) {
-      const facts = [{ label: 'Việc hôm nay', value: matched.title }, ...baseFacts];
+      const facts = [
+        { label: en ? 'Today’s task' : 'Việc hôm nay', value: matched.title },
+        ...baseFacts,
+      ];
       return {
         kind: 'TASK',
         pathname: '/task/[id]',
         params: { id: matched.id },
-        badge: 'Việc được giao',
+        badge: en ? 'Assigned tasks' : 'Việc được giao',
         title: matched.title,
-        description:
-          'Hôm nay bạn đang có việc này trong ca. Mở đúng việc để nhập số liệu và nộp minh chứng cho chủ trại duyệt.',
-        ctaLabel: 'Mở việc được giao',
+        description: en
+          ? 'Open the assigned task and submit the details for review.'
+          : 'Hôm nay bạn đang có việc này trong ca. Mở đúng việc để nhập số liệu và nộp minh chứng cho chủ trại duyệt.',
+        ctaLabel: en ? 'Open task' : 'Mở việc được giao',
         facts,
       };
     }
@@ -289,11 +346,12 @@ export function planFieldHandoff(
       kind: 'SELF_REPORT',
       pathname: '/act',
       params: Object.keys(params).length > 0 ? params : undefined,
-      badge: UNSUBMITTED_BADGE,
-      title: 'Tự báo việc ngoài lịch',
-      description:
-        'Nhân viên không ghi tắt trực tiếp vào sổ. Mở luồng Tự báo việc để nộp minh chứng chờ chủ trại duyệt.',
-      ctaLabel: 'Mở Tự báo việc',
+      badge: notSubmitted,
+      title: en ? 'Report unscheduled work' : 'Tự báo việc ngoài lịch',
+      description: en
+        ? 'Submit the details and supporting evidence for the farm owner to review.'
+        : 'Nhân viên không ghi tắt trực tiếp vào sổ. Mở luồng Tự báo việc để nộp minh chứng chờ chủ trại duyệt.',
+      ctaLabel: en ? 'Open work report' : 'Mở Tự báo việc',
       facts: baseFacts,
     };
   }
@@ -327,7 +385,7 @@ export function readItemLink(
     case 'barn.get':
       return { pathname: '/herd' };
     case 'field.request.list':
-      return { pathname: '/ask', params: { type: 'SUPPLY' } };
+      return readListDestination(toolName);
     default:
       return null;
   }
@@ -342,7 +400,7 @@ export function readListDestination(toolName: string | null | undefined): ReadDe
     case 'work.list':
       return { pathname: '/home' };
     case 'field.request.list':
-      return { pathname: '/ask', params: { type: 'SUPPLY' } };
+      return { pathname: '/bell', params: { tab: 'requests' } };
     default:
       return null;
   }
@@ -359,8 +417,15 @@ export function formatAnswerTimestamps(text: string): string {
   return text
     .replace(
       /\b(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?\b/g,
-      (_match, year: string, month: string, day: string, hour: string, minute: string, tz?: string) =>
-        tz ? `${day}/${month}/${year}` : `${hour}:${minute} · ${day}/${month}`,
+      (
+        _match,
+        year: string,
+        month: string,
+        day: string,
+        hour: string,
+        minute: string,
+        tz?: string,
+      ) => (tz ? `${day}/${month}/${year}` : `${hour}:${minute} · ${day}/${month}`),
     )
     .replace(
       /(?<![A-Za-z0-9-])(\d{4})-(\d{2})-(\d{2})(?![A-Za-z0-9-])/g,
@@ -368,7 +433,10 @@ export function formatAnswerTimestamps(text: string): string {
     );
 }
 
-export type TimelineEntry<M extends { id: string; createdAt: string }, H extends { id: string; createdAt: string }> =
+export type TimelineEntry<
+  M extends { id: string; createdAt: string },
+  H extends { id: string; createdAt: string },
+> =
   | { kind: 'message'; id: string; createdAt: string; item: M }
   | { kind: 'handoff'; id: string; createdAt: string; item: H };
 

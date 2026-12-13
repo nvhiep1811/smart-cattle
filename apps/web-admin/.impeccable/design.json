@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T13:25:24.415Z",
+  "title": "Design System: SmartCattle Web",
+  "extensions": {
+    "colorMeta": {
+      "brand": {
+        "role": "primary",
+        "displayName": "Xanh SmartCattle",
+        "tonalRamp": [
+          "oklch(15% 0.0382 161.2)",
+          "oklch(27% 0.0688 161.2)",
+          "oklch(38% 0.0968 161.2)",
+          "oklch(50% 0.1223 161.2)",
+          "oklch(62% 0.1056 161.2)",
+          "oklch(74% 0.0722 161.2)",
+          "oklch(85% 0.0417 161.2)",
+          "oklch(95% 0.0139 161.2)"
+        ]
+      },
+      "brand-hover": {
+        "role": "primary",
+        "displayName": "Xanh đậm",
+        "tonalRamp": [
+          "oklch(15% 0.0334 161.2)",
+          "oklch(27% 0.0601 161.2)",
+          "oklch(38% 0.0846 161.2)",
+          "oklch(50% 0.1069 161.2)",
+          "oklch(62% 0.0923 161.2)",
+          "oklch(74% 0.0632 161.2)",
+          "oklch(85% 0.0364 161.2)",
+          "oklch(95% 0.0121 161.2)"
+        ]
+      },
+      "brand-soft": {
+        "role": "primary",
+        "displayName": "Xanh nhạt",
+        "tonalRamp": [
+          "oklch(15% 0.0101 161.3)",
+          "oklch(27% 0.0181 161.3)",
+          "oklch(38% 0.0255 161.3)",
+          "oklch(50% 0.0322 161.3)",
+          "oklch(62% 0.0278 161.3)",
+          "oklch(74% 0.0191 161.3)",
+          "oklch(85% 0.0110 161.3)",
+          "oklch(95% 0.0037 161.3)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Đen ánh xanh",
+        "tonalRamp": [
+          "oklch(15% 0.0099 264.7)",
+          "oklch(27% 0.0179 264.7)",
+          "oklch(38% 0.0251 264.7)",
+          "oklch(50% 0.0318 264.7)",
+          "oklch(62% 0.0274 264.7)",
+          "oklch(74% 0.0188 264.7)",
+          "oklch(85% 0.0108 264.7)",
+          "oklch(95% 0.0036 264.7)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Trắng",
+        "tonalRamp": [
+          "oklch(15% 0.0000 153.4)",
+          "oklch(27% 0.0000 153.4)",
+          "oklch(38% 0.0000 153.4)",
+          "oklch(50% 0.0000 153.4)",
+          "oklch(62% 0.0000 153.4)",
+          "oklch(74% 0.0000 153.4)",
+          "oklch(85% 0.0000 153.4)",
+          "oklch(95% 0.0000 153.4)"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Trắng ánh lá",
+        "tonalRamp": [
+          "oklch(15% 0.0011 145.6)",
+          "oklch(27% 0.0019 145.6)",
+          "oklch(38% 0.0027 145.6)",
+          "oklch(50% 0.0034 145.6)",
+          "oklch(62% 0.0029 145.6)",
+          "oklch(74% 0.0020 145.6)",
+          "oklch(85% 0.0011 145.6)",
+          "oklch(95% 0.0004 145.6)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Xám phân cách",
+        "tonalRamp": [
+          "oklch(15% 0.0013 286.3)",
+          "oklch(27% 0.0023 286.3)",
+          "oklch(38% 0.0032 286.3)",
+          "oklch(50% 0.0040 286.3)",
+          "oklch(62% 0.0035 286.3)",
+          "oklch(74% 0.0024 286.3)",
+          "oklch(85% 0.0014 286.3)",
+          "oklch(95% 0.0005 286.3)"
+        ]
+      },
+      "danger": {
+        "role": "error",
+        "displayName": "Đỏ cảnh báo",
+        "tonalRamp": [
+          "oklch(15% 0.0618 16.9)",
+          "oklch(27% 0.1113 16.9)",
+          "oklch(38% 0.1566 16.9)",
+          "oklch(50% 0.1978 16.9)",
+          "oklch(62% 0.1708 16.9)",
+          "oklch(74% 0.1169 16.9)",
+          "oklch(85% 0.0674 16.9)",
+          "oklch(95% 0.0225 16.9)"
+        ]
+      }
+    },
+    "shadows": [
+      {
+        "name": "shell",
+        "value": "0 25px 50px -12px rgba(2,44,34,0.1)",
+        "purpose": "Khung ngoài"
+      }
+    ],
+    "motion": [
+      {
+        "name": "button",
+        "value": "200ms",
+        "purpose": "Chuyển trạng thái nút"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "48rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Lưu thay đổi",
+      "kind": "button",
+      "refersTo": "button-action",
+      "description": "Button · action",
+      "html": "<button type=\"button\" class=\"ds-button-action\">Lưu thay đổi</button>",
+      "css": ".ds-button-action{font-family:system-ui,sans-serif;cursor:pointer;background:var(--color-action, #111827);color:var(--color-on-action, #fff);border:1px solid transparent;padding:14px 16px;font-size:14px;line-height:20px;font-weight:700;border-radius:16px;transition:background-color .2s,transform .2s}.ds-button-action:hover{filter:brightness(.95)}.ds-button-action:focus-visible{outline:2px solid var(--color-focus, #00704a);outline-offset:2}.ds-button-action:active{transform:scale(.98)}"
+    },
+    {
+      "name": "Thêm bò",
+      "kind": "button",
+      "refersTo": "button-brand",
+      "description": "Button · brand",
+      "html": "<button type=\"button\" class=\"ds-button-brand\">Thêm bò</button>",
+      "css": ".ds-button-brand{font-family:system-ui,sans-serif;cursor:pointer;background:var(--color-brand, #00875a);color:var(--color-on-brand, #fff);border:1px solid transparent;padding:14px 16px;font-size:14px;line-height:20px;font-weight:700;border-radius:16px;transition:background-color .2s,transform .2s}.ds-button-brand:hover{background:var(--color-brand-hover, #00704a)}.ds-button-brand:focus-visible{outline:2px solid var(--color-focus, #00704a);outline-offset:2}.ds-button-brand:active{transform:scale(.98)}"
+    },
+    {
+      "name": "Hủy",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Button · secondary",
+      "html": "<button type=\"button\" class=\"ds-button-secondary\">Hủy</button>",
+      "css": ".ds-button-secondary{font-family:system-ui,sans-serif;cursor:pointer;background:var(--color-surface, #fff);color:var(--color-ink, #111827);border:1px solid var(--color-line-strong, #d4d4d8);padding:14px 16px;font-size:14px;line-height:20px;font-weight:700;border-radius:16px;transition:background-color .2s,transform .2s}.ds-button-secondary:hover{filter:brightness(.95)}.ds-button-secondary:focus-visible{outline:2px solid var(--color-focus, #00704a);outline-offset:2}.ds-button-secondary:active{transform:scale(.98)}"
+    },
+    {
+      "name": "Thử lại",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Button · ghost",
+      "html": "<button type=\"button\" class=\"ds-button-ghost\">Thử lại</button>",
+      "css": ".ds-button-ghost{font-family:system-ui,sans-serif;cursor:pointer;background:transparent;color:var(--color-brand-ink, #00704a);border:1px solid transparent;padding:14px 16px;font-size:14px;line-height:20px;font-weight:700;border-radius:16px;transition:background-color .2s,transform .2s}.ds-button-ghost:hover{text-decoration:underline}.ds-button-ghost:focus-visible{outline:2px solid var(--color-focus, #00704a);outline-offset:2}.ds-button-ghost:active{transform:scale(.98)}"
+    },
+    {
+      "name": "Xác nhận xóa",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Button · danger",
+      "html": "<button type=\"button\" class=\"ds-button-danger\">Xác nhận xóa</button>",
+      "css": ".ds-button-danger{font-family:system-ui,sans-serif;cursor:pointer;background:var(--color-danger, #be123c);color:#fff;border:1px solid transparent;padding:14px 16px;font-size:14px;line-height:20px;font-weight:700;border-radius:16px;transition:background-color .2s,transform .2s}.ds-button-danger:hover{filter:brightness(.95)}.ds-button-danger:focus-visible{outline:2px solid var(--color-focus, #00704a);outline-offset:2}.ds-button-danger:active{transform:scale(.98)}"
+    },
+    {
+      "name": "Mã bò",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Tìm theo mã",
+      "html": "<input class=\"ds-field\" aria-label=\"Mã bò\" value=\"B-061\">",
+      "css": ".ds-field{font-family:system-ui,sans-serif;background:var(--color-surface, #fff);color:var(--color-ink, #111827);border:1px solid var(--color-line-strong, #d4d4d8);height:44px;padding:0 12px;border-radius:12px;font-size:15px;font-weight:600}.ds-field:hover{border-color:var(--color-focus, #00704a)}.ds-field:focus-visible{outline:2px solid var(--color-focus, #00704a);outline-offset:2}"
+    },
+    {
+      "name": "Hồ sơ",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Nhóm thông tin",
+      "html": "<article class=\"ds-card\"><strong>B-061</strong><br>Khối lượng: 342 kg</article>",
+      "css": ".ds-card{font-family:system-ui,sans-serif;background:var(--color-surface, #fff);color:var(--color-ink, #111827);border:1px solid var(--color-line, #e4e4e7);padding:24px;border-radius:24px}"
+    },
+    {
+      "name": "Điều hướng",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Mục đang chọn",
+      "html": "<button class=\"ds-navigation\" type=\"button\" aria-current=\"page\">Tổng quan</button>",
+      "css": ".ds-navigation{font-family:system-ui,sans-serif;font-weight:600;border:none;border-radius:10px;color:white;height:40px;background:var(--color-brand-header, #00875a);font-size:13.5px}.ds-navigation:hover{text-decoration:underline}.ds-navigation:focus-visible{outline:2px solid var(--color-focus, #00704a);outline-offset:2}"
+    },
+    {
+      "name": "Trạng thái",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Nhãn ngắn",
+      "html": "<span class=\"ds-badge\">Đang xử lý</span>",
+      "css": ".ds-badge{font-family:system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;font-size:11px;padding:2px 8px;line-height:16px;background:var(--color-brand-soft, #d8f1e3);color:var(--color-brand-ink, #00704a);font-weight:700}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Bàn điều hành trang trại",
+    "overview": "Người quản lý cần nhìn ra trại đang chọn, khoảng thời gian và việc cần xử lý trước khi đọc từng con số. Đặt thao tác cạnh nhóm dữ liệu mà nó tác động. Khi lọc danh sách, giữ rõ điều kiện đang áp dụng.\n\nTrang giới thiệu có thể dành chỗ cho hình ảnh. Trong cổng chủ trại và khu quản trị, ưu tiên so sánh số liệu, đọc trạng thái và hoàn tất công việc bằng bàn phím.",
+    "keyCharacteristics": [
+      "Có điểm tựa khi chuyển trại hoặc đổi phạm vi xem.",
+      "Nút tạo mới khác nút gửi biểu mẫu.",
+      "Cùng ngữ nghĩa trên nền sáng và tối."
+    ],
+    "rules": [],
+    "dos": [
+      "**Do** Ghi rõ hạn mức theo trại hay tài khoản, theo tháng hay toàn kỳ; khi vượt mức, giải thích thay vì chỉ tô đỏ.",
+      "**Do** Kiểm tra thứ tự Tab, focus, tên dài và độ tương phản chữ thường tối thiểu 4,5:1 ở cả hai giao diện."
+    ],
+    "donts": [
+      "**Don't** Hiện số 0 khi chưa tải được dữ liệu.",
+      "**Don't** Dùng màu hoặc hiệu ứng rê chuột làm dấu hiệu duy nhất cho một thao tác."
+    ]
+  }
+}

@@ -1,6 +1,9 @@
+# Used by deploy_vps.sh to prevent recovery to a pre-V264 token writer.
+x-smartcattle-session-format: digest-v1
+
 services:
   postgres:
-    image: postgres:16.15-alpine3.24
+    image: postgres:16.16-alpine3.24
     container_name: smartcattle-db
     restart: unless-stopped
     security_opt:
@@ -43,7 +46,7 @@ services:
           memory: 256M
 
   redis:
-    image: redis:7.4.9-alpine
+    image: redis:7.4.12-alpine
     container_name: smartcattle-redis
     restart: unless-stopped
     security_opt:
@@ -187,7 +190,7 @@ services:
       EMAIL_DEFAULT_TIME_ZONE: ${EMAIL_DEFAULT_TIME_ZONE:-Asia/Ho_Chi_Minh}
       EMAIL_OUTBOX_DELIVERY_ENABLED: ${EMAIL_OUTBOX_DELIVERY_ENABLED:?EMAIL_OUTBOX_DELIVERY_ENABLED must be set in production}
       EMAIL_OUTBOX_ENCRYPTION_KEY: ${EMAIL_OUTBOX_ENCRYPTION_KEY:?EMAIL_OUTBOX_ENCRYPTION_KEY must be set in production}
-      EMAIL_OUTBOX_POLL_DELAY: ${EMAIL_OUTBOX_POLL_DELAY:-PT30S}
+      EMAIL_OUTBOX_POLL_DELAY: ${EMAIL_OUTBOX_POLL_DELAY:-PT5S}
       EMAIL_OUTBOX_EXPIRY_SCAN_DELAY: ${EMAIL_OUTBOX_EXPIRY_SCAN_DELAY:-PT5M}
       EMAIL_OUTBOX_BATCH_SIZE: ${EMAIL_OUTBOX_BATCH_SIZE:-20}
       EMAIL_OUTBOX_LEASE_DURATION: ${EMAIL_OUTBOX_LEASE_DURATION:-PT1M}
@@ -291,7 +294,7 @@ services:
           memory: 512M
 
   clamav:
-    image: ${CLAMAV_IMAGE:-clamav/clamav:1.5.4_base-debian@sha256:974ff8d90d274ce85a0b9bb417497a6fd5201ef30f2fc83cb073b916f97727d5}
+    image: ${CLAMAV_IMAGE:-clamav/clamav:1.5.5_base-debian@sha256:8dbaccaf163cccbfc556114c373d5af4a4ea9e9840bbe7780f9a3e46b19bffd4}
     profiles: [attachments]
     restart: unless-stopped
     init: true
@@ -385,6 +388,11 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop: [ALL]
+    # Keep the health probe and both MCP overlays on their existing listeners.
+    # This setting is scoped to the gateway's private network namespace.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "80"
     environment:
       GATEWAY_API_DOMAIN: ${GATEWAY_API_DOMAIN:-}
       GATEWAY_ADMIN_DOMAIN: ${GATEWAY_ADMIN_DOMAIN:-}

@@ -199,8 +199,10 @@ public class FarmWorkerService {
         FarmMembership membership = requireWorker(farmId, membershipId);
         if (membership.getStatus() != FarmMembership.Status.ACTIVE || profiles.hasLeft(membershipId))
             throw new AppException(ErrorCode.CONFLICT, "Worker is not active at this farm");
-        User worker = accounts.lock(membership.getUser().getId())
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Worker not found"));
+        UUID workerId = membership.getUser().getId();
+        var participants = accounts.lockParticipants(List.of(actorId, workerId));
+        User worker = participants.get(workerId);
+        if (worker == null) throw new AppException(ErrorCode.USER_NOT_FOUND, "Worker not found");
         if (!worker.isEnabled())
             throw new AppException(ErrorCode.CONFLICT, "Worker is not activated; issue an activation code");
         boolean shared = worker.getPlatformRole() != null || memberships.findByUserId(worker.getId()).stream()
@@ -208,7 +210,9 @@ public class FarmWorkerService {
                         && other.getStatus() == FarmMembership.Status.ACTIVE);
         if (shared) throw new AppException(ErrorCode.CONFLICT, "Worker account is shared with another farm");
         String code = WorkerInvitationTokens.resetCode();
-        resets.issue(worker, code, RESET_CODE_TTL);
+        var owner = access.requireCurrent(farmId, true);
+        resets.issue(worker, code, RESET_CODE_TTL, new AuthWorkerPasswordResets.Scope(
+                farmId, owner.getId(), owner.getVersion(), membershipId, membership.getVersion()));
         audit(farmId, actorId, membershipId, "PASSWORD_RESET_CODE", null);
         return new PasswordResetCode(code.substring(0, 4) + "-" + code.substring(4, 8) + "-" + code.substring(8),
                 Instant.now().plus(RESET_CODE_TTL));

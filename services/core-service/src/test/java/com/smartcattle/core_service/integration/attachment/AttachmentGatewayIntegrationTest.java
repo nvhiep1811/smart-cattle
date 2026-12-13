@@ -116,7 +116,7 @@ class AttachmentGatewayIntegrationTest extends TicketAttachmentFixture {
         docker(List.of("run", "--detach", "--rm", "--init", "--name", container, "--memory", "128m", "--cpus", "1",
                 "--pids-limit", "64", "--security-opt", "no-new-privileges:true", "--publish", "127.0.0.1::80",
                 "--mount", "type=bind,source=" + config.toAbsolutePath() + ",target=/etc/nginx/nginx.conf,readonly",
-                "nginx:1.30.4-alpine3.24"));
+                "nginx:1.30.9-alpine3.24"));
         String mapping = docker(List.of("port", container, "80/tcp")).strip();
         assertThat(mapping).matches("127\\.0\\.0\\.1:[0-9]+"); origin = URI.create("http://" + mapping);
         await().atMost(Duration.ofSeconds(20)).ignoreExceptions().until(() ->

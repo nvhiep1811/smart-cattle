@@ -39,7 +39,7 @@ export function Stars({ value, onChange, size = 12, labels }: Props) {
             key={n}
             accessibilityRole="radio"
             accessibilityState={{ selected: n === value }}
-            accessibilityLabel={`${n} sao${labels?.[n] ? `, ${labels[n]}` : ''}`}
+            accessibilityLabel={[t`${n} trên 5 sao`, labels?.[n]].filter(Boolean).join(', ')}
             onPress={() => {
               selectionFeedback();
               onChange(n);

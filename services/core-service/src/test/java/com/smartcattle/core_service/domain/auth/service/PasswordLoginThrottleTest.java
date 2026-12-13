@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.auth.service;
 
+import com.smartcattle.core_service.common.aspect.TrustedClientIpResolver;
+import com.smartcattle.core_service.config.properties.RateLimitProperties;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,7 +45,7 @@ class PasswordLoginThrottleTest {
     void setUp() {
         // Legacy counter tests use value operations; atomic boundary tests must not use them.
         lenient().when(redis.opsForValue()).thenReturn(values);
-        throttle = new PasswordLoginThrottle(redis);
+        throttle = new PasswordLoginThrottle(redis, new TrustedClientIpResolver(new RateLimitProperties("")));
     }
 
     @Test

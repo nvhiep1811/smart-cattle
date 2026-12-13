@@ -2,7 +2,7 @@
   "name": "smart-cattle",
   "private": true,
   "version": "0.1.0",
-  "packageManager": "pnpm@12.15.0",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev:web": "pnpm --filter web-admin dev",
     "dev:mobile": "pnpm --filter mobile-field start",
@@ -25,6 +25,6 @@
   },
   "engines": {
     "node": ">=24.22.1 <25",
-    "pnpm": "12.15.0"
+    "pnpm": "12.29.0"
   }
 }

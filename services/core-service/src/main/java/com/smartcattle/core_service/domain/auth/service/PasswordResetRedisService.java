@@ -1,5 +1,9 @@
 package com.smartcattle.core_service.domain.auth.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.domain.auth.api.AuthWorkerPasswordResets.Scope;
+import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -22,6 +26,11 @@ public class PasswordResetRedisService {
     /** The reset-token key of the account's latest owner-issued worker code, so a new code voids the previous one. */
     private static final String WORKER_CODE_KEY_PREFIX = "auth:worker_reset_code:";
     private final StringRedisTemplate stringRedisTemplate;
+    private final ObjectMapper json;
+
+    record WorkerCode(ResetToken credential, long tokenVersion, AuthenticationOrigin issuer, Scope scope) {
+        @Override public String toString() { return "WorkerCode[REDACTED]"; }
+    }
 
     /**
      * Stores a password reset token in Redis with automatic TTL expiration (e.g. 15 minutes)
@@ -37,15 +46,33 @@ public class PasswordResetRedisService {
      * Stores an owner-issued worker reset code as a reset token (same single-use, credential-bound capability as the
      * emailed link) and deletes the account's previous code, so only the newest handed-over code works.
      */
-    public void replaceWorkerResetCode(String code, UUID userId, String encodedPassword, Duration ttl) {
+    void replaceWorkerResetCode(String code, WorkerCode grant, Duration ttl) {
+        UUID userId = grant.credential().userId();
         String latest = WORKER_CODE_KEY_PREFIX + userId;
         String previous = stringRedisTemplate.opsForValue().getAndDelete(latest);
         if (previous != null) stringRedisTemplate.delete(previous);
         String key = resetKey(code);
-        ResetToken capability = ResetToken.forCredential(userId, encodedPassword);
-        stringRedisTemplate.opsForValue().set(key, userId + ":" + capability.credentialFingerprint(), ttl);
+        try {
+            stringRedisTemplate.opsForValue().set(key, json.writeValueAsString(grant), ttl);
+        } catch (JsonProcessingException failed) {
+            throw new IllegalStateException("Could not encode worker reset authorization", failed);
+        }
         stringRedisTemplate.opsForValue().set(latest, key, ttl);
         log.info("Stored worker reset code for user ID {}, expires in {}", userId, ttl);
+    }
+
+    Optional<WorkerCode> workerCode(String code, boolean consume) {
+        var values = stringRedisTemplate.opsForValue();
+        String payload = consume ? values.getAndDelete(resetKey(code)) : values.get(resetKey(code));
+        // Pre-cutover worker codes have no issuer or membership binding. Never interpret them as email links.
+        if (payload == null || !payload.startsWith("{")) return Optional.empty();
+        try {
+            WorkerCode grant = json.readValue(payload, WorkerCode.class);
+            return Optional.ofNullable(grant).filter(value -> value.issuer() != null && value.scope() != null
+                    && value.credential() != null && value.credential().userId() != null);
+        } catch (JsonProcessingException invalid) {
+            return Optional.empty();
+        }
     }
 
     /**

@@ -18,6 +18,7 @@ RUN --mount=type=cache,target=/root/.m2,sharing=locked \
 # Stage 2: Ultra-lightweight JRE 25 Production Runtime
 # ==================================================
 FROM eclipse-temurin:25-jre-alpine AS runner
+RUN apk --no-cache upgrade busybox busybox-binsh ssl_client libcrypto3 libssl3 openssl
 
 WORKDIR /app
 

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import {
@@ -54,6 +55,8 @@ const sameDay = (iso: string, now = new Date()) => {
  * plus audited handoff cards that pre-fill and open the real review-gated mobile workflows.
  */
 export function useAssistant(enabled: boolean) {
+  const { i18n } = useLingui();
+  const locale = i18n.locale;
   const { farmId } = useProfile();
   const client = useQueryClient();
   const [started, setStarted] = useState<string | null>(null);
@@ -114,7 +117,7 @@ export function useAssistant(enabled: boolean) {
     ) => {
       const trimmed = content.trim();
       if (!trimmed || sending) return;
-      const handoff = planFieldHandoff(trimmed, screenContext, openTasks);
+      const handoff = planFieldHandoff(trimmed, screenContext, openTasks, locale);
       if (handoff) {
         setHandoffs((prev) => [
           ...prev,
@@ -134,7 +137,7 @@ export function useAssistant(enabled: boolean) {
         error: null,
       });
     },
-    [sendMutate, sending],
+    [sendMutate, sending, locale],
   );
 
   /** Retry only retryable failures; terminal server failures mint a new key so replay does not loop. */

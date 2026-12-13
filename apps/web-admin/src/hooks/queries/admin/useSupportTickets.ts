@@ -1,3 +1,4 @@
+import type { SupportReply } from '@smartcattle/support-core';
 import { useEffect, useMemo, useRef } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { newIdempotencyKey } from '@/api/http';
@@ -141,11 +142,12 @@ export const useTicketActions = (id: string) => {
   const onError = () => void queryClient.invalidateQueries({ queryKey: ticketKeys.detail(id) });
 
   const reply = useMutation({
-    mutationFn: (content: string) => {
+    mutationFn: (payload: SupportReply) => {
+      const content = JSON.stringify(payload);
       if (replyAttempt.current?.content !== content) {
         replyAttempt.current = { content, key: newIdempotencyKey() };
       }
-      return replyToTicket(id, content, replyAttempt.current.key);
+      return replyToTicket(id, payload, replyAttempt.current.key);
     },
     onSuccess: () => {
       replyAttempt.current = null;
@@ -180,8 +182,7 @@ export const useTicketActions = (id: string) => {
    * Replies, then walks the allowed transitions (OPEN → IN_PROGRESS → RESOLVED). A reply bumps the
    * ticket version, so the transitions start from a fresh read.
    */
-  const replyAndResolve = async (content: string) => {
-    await reply.mutateAsync(content);
+  const resolveAfterReply = async () => {
     let current = await getTicket(id);
     if (current.status === 'OPEN') {
       current = await status.mutateAsync({ to: 'IN_PROGRESS', version: current.version });
@@ -205,11 +206,5 @@ export const useTicketActions = (id: string) => {
     }
   };
 
-  /** The first reply on a new ticket also takes it. */
-  const replyAndTake = async (content: string, adminId: string | undefined) => {
-    await reply.mutateAsync(content);
-    await take(adminId);
-  };
-
-  return { reply, status, assign, classify, replyAndResolve, take, replyAndTake };
+  return { reply, status, assign, classify, resolveAfterReply, take };
 };

@@ -1,3 +1,4 @@
+import type { SupportReply } from '@smartcattle/support-core';
 import { apiRequest, type PageResponse } from '@/api/http';
 import {
   TICKET_MESSAGE_PAGE_SIZE,
@@ -14,6 +15,8 @@ import {
 // server only returns tickets the signed-in member created in that farm.
 
 export interface NewTicket {
+  attachmentDraftId?: string;
+  attachmentIds?: string[];
   title: string;
   content: string;
   category: TicketCategory;
@@ -46,13 +49,13 @@ export const createTicket = (farmId: string, ticket: NewTicket, idempotencyKey: 
 export const replyToMyTicket = (
   farmId: string,
   id: string,
-  content: string,
+  body: SupportReply,
   idempotencyKey: string,
 ) =>
   apiRequest<TicketMessage>(`/support-tickets/${id}/messages`, {
     method: 'POST',
     farmId,
-    body: { content },
+    body,
     idempotencyKey,
   });
 

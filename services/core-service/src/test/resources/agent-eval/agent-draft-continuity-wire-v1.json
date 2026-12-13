@@ -1,0 +1,42 @@
+{
+  "dataset": "agent-draft-continuity-wire-v1",
+  "source": "synthetic, same membership encoding as web",
+  "cases": [
+    {
+      "id": "DW01",
+      "category": "new-complete-web-request",
+      "turns": [
+        {
+          "channel": "action-drafts",
+          "say": "Giao việc Dọn máng ăn cho thành viên ${memA}, bắt đầu ${date2} 5:00, hạn ${date2} 8:00.",
+          "expect": {
+            "kind": "CLARIFICATION",
+            "contains": [
+              "giờ kết thúc"
+            ],
+            "noProposal": true
+          }
+        },
+        {
+          "channel": "action-drafts",
+          "say": "Giao việc Kiểm tra hàng rào cho thành viên ${memB}, bắt đầu ${tomorrow} 14:00, dự kiến xong ${tomorrow} 14:30, hạn ${tomorrow} 15:00.",
+          "expect": {
+            "kind": "PROPOSAL",
+            "tool": "work_task.create",
+            "fields": {
+              "title": "Kiểm tra hàng rào",
+              "assignedMembershipId": "${memB}",
+              "scheduledAt": "${tomorrow}T14:00",
+              "busyUntil": "${tomorrow}T14:30",
+              "dueAt": "${tomorrow}T15:00"
+            },
+            "readFields": {
+              "/proposal/confirmationStatus": "PENDING",
+              "/proposal/executionStatus": "NOT_EXECUTED"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

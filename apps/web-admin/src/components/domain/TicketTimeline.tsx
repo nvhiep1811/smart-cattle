@@ -4,6 +4,7 @@ import { CheckCircle2, Lock, RotateCcw, Wrench } from 'lucide-react';
 import type { TicketDetail, TicketEvent, TicketMessage } from '@/api/tickets';
 import { formatDayLabel, formatTime } from '@/utils/format';
 import { RatingStars } from './RatingStars';
+import { buildTicketThread } from '@smartcattle/support-core';
 import { TicketAttachments } from './TicketAttachments';
 
 interface TimelineProps {
@@ -81,6 +82,10 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
   const { t } = useLingui();
   const memberLabel = memberLabelProp ?? t`Bạn`;
   const supportLabel = supportLabelProp ?? t`Hỗ trợ SmartCattle`;
+  const { openingFiles, replies } = useMemo(
+    () => buildTicketThread(ticket.attachments, messages),
+    [ticket.attachments, messages],
+  );
   const entries = useMemo(() => {
     const closeText = (): React.ReactNode =>
       ticket.closeReason === 'MEMBER_ACCEPTED' ? (
@@ -101,12 +106,12 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
     const resolvedAt = ticket.resolvedAt ?? (ticket.status === 'CLOSED' ? ticket.closedAt : null);
     const resultId =
       resolvedAt &&
-      [...messages]
+      [...replies]
         .reverse()
         .find((m) => m.senderUserId !== ticket.createdBy && m.createdAt <= resolvedAt)?.id;
     const list: Entry[] = [
       { kind: 'origin', at: ticket.createdAt },
-      ...messages.map((m): Entry => ({
+      ...replies.map((m): Entry => ({
         kind: 'message',
         at: m.createdAt,
         message: m,
@@ -171,7 +176,7 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
       const day = formatDayLabel(entry.at);
       return { entry, day, newDay: i === 0 || day !== formatDayLabel(list[i - 1].at) };
     });
-  }, [ticket, messages, memberLabel, audience, events, t]);
+  }, [ticket, replies, memberLabel, audience, events, t]);
 
   return (
     <ol className="relative m-0 flex list-none flex-col gap-4 p-0">
@@ -283,9 +288,10 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
               <div className="flex min-w-0 flex-col gap-2 pt-1">
                 {header}
                 {body}
-                {entry.kind === 'message' && (
-                  <TicketAttachments items={entry.message.attachments} />
-                )}
+                <TicketAttachments
+                  farmId={audience === 'member' ? ticket.farmId : undefined}
+                  items={entry.kind === 'origin' ? openingFiles : entry.message.attachments}
+                />
               </div>
             </li>
           </React.Fragment>

@@ -61,7 +61,7 @@ class PlatformAccountGuardIntegrationTest {
 
     @Test void reactivationDoesNotReviveOldRefreshTokenAndSearchFiltersRemainConsistent() {
         User admin = user(true), target = user(false);
-        String token = auth.createRefreshToken(target).getToken();
+        String token = auth.createRefreshToken(target);
         em.flush();
         asAdmin(admin, () -> {
             accounts.changeStatus(target.getId(), new ChangeAccountStatusRequest(false, 0, "Disable"));

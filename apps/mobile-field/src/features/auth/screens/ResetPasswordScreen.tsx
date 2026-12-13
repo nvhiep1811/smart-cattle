@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -56,6 +57,7 @@ function emailError(err: unknown): string {
  * who activated through an emailed invitation can instead get a reset link by email (it opens the web page).
  */
 export function ResetPasswordScreen() {
+  const { t: tr } = useLingui();
   const router = useRouter();
   const d = useDesign();
   const { u } = d;
@@ -343,7 +345,12 @@ export function ResetPasswordScreen() {
               {overLimit && (
                 <Rule d={d} ok={false} warn label="Mật khẩu quá dài, vui lòng rút ngắn bớt." />
               )}
-              <Rule d={d} ok={checks.matchesConfirm} warn={mismatch} label="Hai lần nhập giống nhau" />
+              <Rule
+                d={d}
+                ok={checks.matchesConfirm}
+                warn={mismatch}
+                label="Hai lần nhập giống nhau"
+              />
             </View>
           </View>
         )}
@@ -360,13 +367,13 @@ export function ResetPasswordScreen() {
 
         {done ? (
           <PrimaryButton
-            label="Về đăng nhập"
+            label={tr`Về đăng nhập`}
             onPress={() => router.replace('/login')}
             style={{ marginTop: u(22) }}
           />
         ) : mode === 'code' ? (
           <PrimaryButton
-            label="Đặt mật khẩu mới"
+            label={tr`Đặt mật khẩu mới`}
             onPress={submitCode}
             loading={busy}
             disabled={!codeReady || !checks.valid}
@@ -374,7 +381,7 @@ export function ResetPasswordScreen() {
           />
         ) : (
           <PrimaryButton
-            label="Gửi liên kết"
+            label={tr`Gửi liên kết`}
             onPress={submitEmail}
             loading={busy}
             disabled={!identifier.trim()}

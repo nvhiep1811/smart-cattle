@@ -1,4 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
+import { CountBadge } from '@/components/ui/CountBadge';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import {
@@ -466,7 +467,7 @@ export function SmartMascotBubble({
           accessibilityElementsHidden={!visible}
           importantForAccessibility={visible ? 'yes' : 'no-hide-descendants'}
           accessibilityRole="button"
-          accessibilityLabel={t`Trợ lý AI`}
+          accessibilityLabel={badgeCount > 0 ? t`Trợ lý AI, ${badgeCount} thông báo` : t`Trợ lý AI`}
           accessibilityHint={t`Mở trợ lý. Kéo nút để đổi vị trí.`}
           onAccessibilityTap={handleTapMascot}
           style={[
@@ -500,36 +501,7 @@ export function SmartMascotBubble({
               height: mascotSize - u(10),
             }}
           />
-          {badgeCount > 0 && (
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                top: -u(2),
-                right: -u(2),
-                minWidth: u(18),
-                height: u(18),
-                borderRadius: u(9),
-                backgroundColor: '#ef4444',
-                alignItems: 'center',
-                justifyContent: 'center',
-                paddingHorizontal: u(4),
-                borderWidth: 1.5,
-                borderColor: '#ffffff',
-              }}
-            >
-              <Text
-                maxFontSizeMultiplier={MAX_SCALE}
-                style={{
-                  fontSize: u(10),
-                  fontWeight: '600',
-                  color: '#ffffff',
-                }}
-              >
-                {badgeCount}
-              </Text>
-            </View>
-          )}
+          <CountBadge count={badgeCount} tone="danger" anchor={{ top: -u(2), right: -u(2) }} />
         </Animated.View>
       </GestureDetector>
     </View>

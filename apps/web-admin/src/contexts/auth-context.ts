@@ -12,7 +12,7 @@ export interface AuthContextType extends AuthState {
   /** Starts farm registration; the owner signs in only after confirming the emailed link. */
   register: (input: OnboardingInput) => Promise<void>;
   /** Confirms the registration email and signs the new owner in. */
-  confirmEmail: (token: string) => Promise<void>;
+  confirmEmail: (token: string, password: string, acceptedTerms: boolean) => Promise<void>;
   logout: () => Promise<void>;
   /** Clears local auth state after server-side password change revocation without calling /auth/logout or wiping drafts. */
   completePasswordChange: () => Promise<void>;

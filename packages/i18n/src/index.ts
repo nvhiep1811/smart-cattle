@@ -8,6 +8,7 @@ export {
   matchLocale,
   type SupportedLocale,
 } from './locale.ts';
+export { agentFieldLabel, agentValueLabel } from './agentFacts.ts';
 export { errorMessage } from './errors.ts';
 export { translate } from './translate.ts';
 export { formatters, type DateStyle, type Formatters } from './format.ts';

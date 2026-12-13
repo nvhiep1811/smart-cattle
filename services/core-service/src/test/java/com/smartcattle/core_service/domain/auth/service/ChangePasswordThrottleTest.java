@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.auth.service;
 
+import com.smartcattle.core_service.common.aspect.TrustedClientIpResolver;
+import com.smartcattle.core_service.config.properties.RateLimitProperties;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.api.AccountMemberships;
@@ -50,10 +52,10 @@ class ChangePasswordThrottleTest {
     private final AuthEmailNotices notices = mock(AuthEmailNotices.class);
     private final EntityManager entities = mock(EntityManager.class);
     private final PasswordService passwords = spy(new PasswordService());
-    private final PasswordLoginThrottle throttle = new PasswordLoginThrottle(redis);
+    private final PasswordLoginThrottle throttle = new PasswordLoginThrottle(redis, new TrustedClientIpResolver(new RateLimitProperties("")));
     private final Map<String, Long> counters = new HashMap<>();
     private final User actor = User.builder().id(UUID.randomUUID()).username("farmer")
-            .email("farmer@example.invalid").tokenVersion(7).build();
+            .email("farmer@example.invalid").enabled(true).emailVerified(true).tokenVersion(7).build();
     private AuthService auth;
     private int rowLocks;
 
@@ -76,7 +78,7 @@ class ChangePasswordThrottleTest {
         auth = new AuthService(users, mock(WebAuthnCredentialRepository.class), sessions,
                 mock(PasswordResetRedisService.class), passwords, mock(JwtService.class), mock(AccountMemberships.class),
                 mock(PasswordResetDelivery.class), throttle, notices, entities,
-                mock(MailboxProofRepository.class));
+                mock(MailboxProofRepository.class), null);
     }
 
     @Test void fifthWrongOldPasswordBlocksTheNextAttemptBeforeRowLockAndBcrypt() {
@@ -166,7 +168,7 @@ class ChangePasswordThrottleTest {
         verifyNoInteractions(sessions, notices);
     }
 
-    @Test void browserProviderAlreadyEnforcesAccountLockoutAcrossUsernameAndEmailAliases() {
+    @Test void browserFailuresDoNotLockAuthenticatedAccountActions() {
         var provider = new HumanApprovalAuthenticationProvider(auth);
         for (int i = 0; i < 5; i++) {
             String alias = i % 2 == 0 ? actor.getUsername() : actor.getEmail();
@@ -175,10 +177,7 @@ class ChangePasswordThrottleTest {
                     .isInstanceOf(BadCredentialsException.class);
         }
 
-        // Neither identifier alone reached five failures; this is the shared account bucket.
-        assertError(ErrorCode.TOO_MANY_REQUESTS, () -> throttle.checkAllowedForAccount(actor.getId()));
-        assertThatCode(() -> throttle.checkAllowed(actor.getUsername())).doesNotThrowAnyException();
-        assertThatCode(() -> throttle.checkAllowed(actor.getEmail())).doesNotThrowAnyException();
+        assertThatCode(() -> throttle.checkAllowedForAccount(actor.getId())).doesNotThrowAnyException();
         assertThat(rowLocks).isZero();
         verifyNoInteractions(sessions, notices);
     }

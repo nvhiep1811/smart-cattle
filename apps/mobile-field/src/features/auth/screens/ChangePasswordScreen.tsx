@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { useRef, useState } from 'react';
@@ -55,6 +56,7 @@ function changePasswordError(err: unknown): { message: string; isOldPassword: bo
  * session and redirects to /login with a confirmation banner.
  */
 export function ChangePasswordScreen() {
+  const { t: tr } = useLingui();
   const d = useDesign();
   const { u } = d;
   const { scrollRef, onScroll, scrollToFocused } = useKeyboardScroll();
@@ -307,8 +309,7 @@ export function ChangePasswordScreen() {
       </ScrollView>
       <FooterBar
         safeBottom
-        wrapLabel
-        label="Lưu mật khẩu mới"
+        label={tr`Lưu mật khẩu mới`}
         onPress={() => void submit()}
         loading={busy}
         disabled={!canSubmit}

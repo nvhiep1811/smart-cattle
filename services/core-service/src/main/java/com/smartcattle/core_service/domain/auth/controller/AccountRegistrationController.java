@@ -41,7 +41,7 @@ public class AccountRegistrationController {
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse) {
         boolean remember = cookieTransport.isRememberRequested(httpRequest);
-        AuthResponse session = registrations.confirm(request.token(), remember);
+        AuthResponse session = registrations.confirm(request, remember);
         AuthResponse payload = cookieTransport.writeNewSession(httpRequest, httpResponse, session, remember);
         return ResponseEntity.ok(ApiResponse.success("EMAIL_VERIFIED", "Email verified", payload));
     }
