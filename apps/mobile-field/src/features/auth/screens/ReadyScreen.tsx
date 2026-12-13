@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -32,6 +33,7 @@ const givenName = (name: string) => name.trim().split(/\s+/).pop() ?? name;
 
 /** After the first sign-in: download the farm, show what arrived, then start work. */
 export function ReadyScreen() {
+  const { t: tr } = useLingui();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { runTransition } = useLaunchTransition();
@@ -186,7 +188,7 @@ export function ReadyScreen() {
         )}
 
         <PrimaryButton
-          label={sync.phase === 'failed' ? 'Vào app, tải sau' : 'Bắt đầu'}
+          label={sync.phase === 'failed' ? tr`Vào app, tải sau` : tr`Bắt đầu`}
           disabled={sync.phase === 'running'}
           onPress={() => {
             void runTransition(

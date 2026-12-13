@@ -5,6 +5,15 @@ import { messages as vi } from '../i18n/locales/vi.ts';
 import { messages as en } from '../i18n/locales/en.ts';
 
 for (const [source, expected] of [
+  ['Thông số', 'Readings'],
+  ['Việc khác', 'Other work'],
+  ['Gửi lại', 'Send again'],
+  ['Đóng mà không đánh giá', 'Close without rating'],
+  ['Gửi đánh giá và đóng yêu cầu', 'Submit rating and close'],
+  ['Đăng nhập', 'Sign in'],
+  ['Lưu mật khẩu mới', 'Save new password'],
+  ['Gửi duyệt', 'Submit for review'],
+  ['Gửi chủ trại', 'Send to owner'],
   ['Cần quyền camera để chụp vùng da của bò.', 'Allow camera access to photograph the cow’s skin.'],
   ['Quét da cho con nào?', 'Which cow are you scanning?'],
   ['Chưa có bò để quét.', 'No cattle are available to scan yet.'],

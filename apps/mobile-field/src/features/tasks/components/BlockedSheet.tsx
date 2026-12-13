@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { CircleHelp, PackageX, SearchX, Wrench, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
@@ -34,6 +35,7 @@ export function BlockedSheet({
   onSend: (reason: BlockedReason, note: string) => void;
 }) {
   const { u } = useDesign();
+  const { t: tr } = useLingui();
   const [reason, setReason] = useState<BlockedReason | null>(null);
   const [note, setNote] = useState('');
   return (
@@ -109,7 +111,7 @@ export function BlockedSheet({
           </Text>
         ) : null}
         <PrimaryButton
-          label="Gửi chủ trại"
+          label={tr`Gửi chủ trại`}
           loading={sending}
           disabled={!reason}
           onPress={() => reason && onSend(reason, note.trim())}

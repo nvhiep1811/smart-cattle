@@ -1,18 +1,11 @@
+import { useLingui } from '@lingui/react/macro';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Camera, Settings, Zap, ZapOff } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Linking,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -75,6 +68,7 @@ function ScanBar({ left, top, span }: { left: number; top: number; span: number 
 
 /** First sign-in: scan the QR on the owner's slip or type its 8-character code. */
 export function ActivateScreen() {
+  const { t: tr } = useLingui();
   const router = useRouter();
   const d = useDesign();
   const { scrollRef, onScroll } = useKeyboardScroll();
@@ -217,7 +211,9 @@ export function ActivateScreen() {
               </Text>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => (canOpenSettings ? void Linking.openSettings() : void requestPermission())}
+                onPress={() =>
+                  canOpenSettings ? void Linking.openSettings() : void requestPermission()
+                }
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -303,7 +299,9 @@ export function ActivateScreen() {
                   },
                 ]}
               />
-              {cameraActive && <ScanBar left={u(62)} top={d.safeTop + u(200)} span={d.width - u(124)} />}
+              {cameraActive && (
+                <ScanBar left={u(62)} top={d.safeTop + u(200)} span={d.width - u(124)} />
+              )}
             </>
           )}
         </View>
@@ -394,7 +392,7 @@ export function ActivateScreen() {
           )}
           <View style={{ flex: 1, minHeight: u(16) }} />
           <PrimaryButton
-            label="Tiếp tục"
+            label={tr`Tiếp tục`}
             onPress={() => void submit()}
             loading={busy}
             disabled={code.length !== CODE_LENGTH}

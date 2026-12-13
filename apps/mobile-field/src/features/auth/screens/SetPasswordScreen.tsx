@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -46,6 +47,7 @@ function acceptError(err: unknown): string {
 
 /** After a valid code: greet the worker by name, set a password, sign in, then load the farm. */
 export function SetPasswordScreen() {
+  const { t: tr } = useLingui();
   const router = useRouter();
   const d = useDesign();
   const { scrollRef, onScroll } = useKeyboardScroll();
@@ -80,7 +82,14 @@ export function SetPasswordScreen() {
 
   if (restoring) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.ground, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors.ground,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
         <ActivityIndicator color={colors.brand} />
       </View>
     );
@@ -308,7 +317,12 @@ export function SetPasswordScreen() {
             {overLimit && (
               <Rule d={d} ok={false} warn label="Mật khẩu quá dài, vui lòng rút ngắn bớt." />
             )}
-            <Rule d={d} ok={checks.matchesConfirm} warn={mismatch} label="Hai lần nhập giống nhau" />
+            <Rule
+              d={d}
+              ok={checks.matchesConfirm}
+              warn={mismatch}
+              label="Hai lần nhập giống nhau"
+            />
           </View>
         </View>
 
@@ -323,7 +337,7 @@ export function SetPasswordScreen() {
         )}
 
         <PrimaryButton
-          label="Tiếp tục"
+          label={tr`Tiếp tục`}
           onPress={submit}
           loading={busy}
           disabled={!checks.valid}

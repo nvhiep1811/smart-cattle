@@ -26,6 +26,13 @@ export function SecondaryButton({
   const { u } = useDesign();
   const primary = variant === 'primary';
   const off = disabled || loading;
+  const foreground = off
+    ? colors.forest
+    : primary
+      ? '#fff'
+      : variant === 'ghost'
+        ? colors.inkMuted
+        : colors.ink;
   return (
     <Pressable
       accessibilityRole="button"
@@ -40,26 +47,35 @@ export function SecondaryButton({
       cssInterop={false}
       style={({ pressed }) => ({
         flex: grow ? 1 : undefined,
-        minHeight: Math.max(44, u(46)),
+        minHeight: Math.max(48, u(46)),
+        paddingVertical: u(8),
         paddingHorizontal: u(16),
         borderRadius: u(12),
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor:
-          variant === 'ghost' ? 'transparent' : primary ? colors.brandDeep : colors.fill,
-        opacity: off ? 0.5 : pressed ? 0.85 : 1,
+          variant === 'ghost'
+            ? 'transparent'
+            : off
+              ? colors.lineStrong
+              : primary
+                ? colors.brandDeep
+                : colors.fill,
+        opacity: pressed ? 0.85 : 1,
       })}
     >
       {loading ? (
-        <ActivityIndicator color={primary ? '#fff' : colors.ink} />
+        <ActivityIndicator color={foreground} />
       ) : (
         <Text
-          numberOfLines={1}
+          textBreakStrategy="simple"
           maxFontSizeMultiplier={MAX_SCALE}
           style={[
             iosText(u, 'subheadline', '600'),
             {
-              color: primary ? '#fff' : variant === 'ghost' ? colors.inkMuted : colors.ink,
+              color: foreground,
+              alignSelf: 'stretch',
+              textAlign: 'center',
             },
           ]}
         >

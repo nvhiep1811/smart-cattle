@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Camera, Clock, Hash, Send } from 'lucide-react-native';
@@ -35,18 +36,6 @@ import {
   type OtherWorkStage,
 } from '../utils/otherWork';
 
-const AGO = [
-  { key: '0', label: 'Vừa xong' },
-  { key: '30', label: '30 phút' },
-  { key: '60', label: '1 giờ' },
-  { key: '120', label: '2 giờ' },
-] as const;
-const LONG = [
-  { key: '15', label: '15 phút' },
-  { key: '30', label: '30 phút' },
-  { key: '60', label: '1 giờ' },
-] as const;
-
 const pad = (n: number) => String(n).padStart(2, '0');
 const localAgo = (minutes: number) => {
   const d = new Date(Date.now() - minutes * 60_000);
@@ -80,6 +69,7 @@ export function SelfDoneScreen(props: Props) {
 }
 
 function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const submitOther = useSubmitOtherWork();
   const [photos, setPhotos] = useState<OtherWorkDraftPhoto[]>([]);
@@ -202,7 +192,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
 
       <FooterBar
         safeBottom
-        label={submitOther.isPending ? otherWorkStageLabel(stage) : 'Gửi duyệt'}
+        label={submitOther.isPending ? otherWorkStageLabel(stage) : tr`Gửi duyệt`}
         icon={Send}
         tone="brand"
         onPress={handleSubmit}
@@ -244,11 +234,12 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
 }
 
 function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Props) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const catalog = useTaskCatalog();
   const send = useSelfReport();
-  const [ago, setAgo] = useState<(typeof AGO)[number]['key']>('0');
-  const [long, setLong] = useState<(typeof LONG)[number]['key']>('30');
+  const [ago, setAgo] = useState<'0' | '30' | '60' | '120'>('0');
+  const [long, setLong] = useState<'15' | '30' | '60'>('30');
   const [values, setValues] = useState<Record<number, EvidenceValue>>({});
   const [texts, setTexts] = useState<Record<number, string>>({});
   const [note, setNote] = useState('');
@@ -300,17 +291,41 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
   return (
     <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
-      <ScreenHeader compact title={title} subtitle={code ? `${code} · ${barnName ?? ''}` : barnName} back />
+      <ScreenHeader
+        compact
+        title={title}
+        subtitle={code ? `${code} · ${barnName ?? ''}` : barnName}
+        back
+      />
       <KeyboardAwareScrollView contentContainerStyle={{ padding: u(20), gap: u(22) }}>
         <View style={{ gap: u(10) }}>
           <GroupTitle right={<Clock size={u(15)} strokeWidth={2} color={colors.inkMuted} />}>
             XONG LÚC
           </GroupTitle>
-          <Segmented label="Xong lúc" value={ago} onChange={setAgo} options={[...AGO]} />
+          <Segmented
+            label={tr`Xong lúc`}
+            value={ago}
+            onChange={setAgo}
+            options={[
+              { key: '0', label: tr`Vừa xong` },
+              { key: '30', label: tr`30 phút` },
+              { key: '60', label: tr`1 giờ` },
+              { key: '120', label: tr`2 giờ` },
+            ]}
+          />
         </View>
         <View style={{ gap: u(10) }}>
           <GroupTitle>MẤT KHOẢNG</GroupTitle>
-          <Segmented label="Mất khoảng" value={long} onChange={setLong} options={[...LONG]} />
+          <Segmented
+            label={tr`Mất khoảng`}
+            value={long}
+            onChange={setLong}
+            options={[
+              { key: '15', label: tr`15 phút` },
+              { key: '30', label: tr`30 phút` },
+              { key: '60', label: tr`1 giờ` },
+            ]}
+          />
         </View>
 
         {(typed.length > 0 || photos) && (
@@ -409,7 +424,7 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
       </KeyboardAwareScrollView>
       <FooterBar
         safeBottom
-        label="Gửi duyệt"
+        label={tr`Gửi duyệt`}
         icon={Send}
         tone="brand"
         onPress={submit}
