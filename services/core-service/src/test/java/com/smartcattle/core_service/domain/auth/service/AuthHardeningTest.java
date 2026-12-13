@@ -215,8 +215,7 @@ class AuthHardeningTest {
         assertThatThrownBy(() -> service.passwordLogin(request))
                 .isInstanceOfSatisfying(AppException.class, exception ->
                         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_CREDENTIALS));
-        verify(passwordLoginThrottle).checkAllowed("missing@example.com");
-        verify(passwordLoginThrottle).recordFailure("missing@example.com");
+        verify(passwordLoginThrottle).loginBudget("missing@example.com", null);
     }
 
     @Test void resetDeliveryMustBeConfiguredBeforeUserLookup() {

@@ -97,24 +97,18 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
 
     private User verifyPassword(PasswordLoginRequest request) {
         String identifier = loginIdentifier(request.getUsernameOrEmail().trim());
-        passwordLoginThrottle.checkAllowed(identifier);
         User user = userRepository.findByUsernameOrEmail(identifier, identifier.toLowerCase(Locale.ROOT))
                 .orElse(null);
-        if (user != null) {
-            passwordLoginThrottle.checkAllowedForAccount(user.getId());
-        }
+        var budget = passwordLoginThrottle.loginBudget(identifier, user);
+        passwordLoginThrottle.checkLogin(budget);
 
         if (user == null || !user.isEnabled() || !user.isEmailVerified()
                 || !passwordService.matches(request.getPassword(), user.getPassword())) {
-            passwordLoginThrottle.recordFailure(identifier);
-            if (user != null) {
-                passwordLoginThrottle.recordFailureForAccount(user.getId());
-            }
+            passwordLoginThrottle.failedLogin(budget);
             throw new AppException(ErrorCode.INVALID_CREDENTIALS);
         }
 
-        passwordLoginThrottle.clear(identifier);
-        passwordLoginThrottle.clearForAccount(user.getId());
+        passwordLoginThrottle.successfulLogin(budget);
 
         return user;
     }
@@ -366,6 +360,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
 
         // Revoke all active refresh sessions on all devices for safety
         refreshTokenRepository.deleteByUser(user);
+        passwordLoginThrottle.clearForAccount(user.getId());
         emailNotices.passwordReset(user);
         log.info("Password successfully reset via Redis token for user {}", user.getUsername());
     }

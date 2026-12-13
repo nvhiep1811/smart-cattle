@@ -1,7 +1,10 @@
 package com.smartcattle.core_service.domain.auth.service;
 
+import com.smartcattle.core_service.common.aspect.TrustedClientIpResolver;
+import com.smartcattle.core_service.config.properties.RateLimitProperties;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.auth.entity.User;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -58,7 +61,7 @@ class PasswordLoginThrottleRedisRegressionTest {
         connections.afterPropertiesSet();
         connections.start();
         redis = new StringRedisTemplate(connections);
-        throttle = new PasswordLoginThrottle(redis);
+        throttle = new PasswordLoginThrottle(redis, new TrustedClientIpResolver(new RateLimitProperties("")));
     }
 
     @AfterEach
@@ -73,6 +76,24 @@ class PasswordLoginThrottleRedisRegressionTest {
         if (connections != null) {
             connections.destroy();
         }
+    }
+
+    @Test
+    void tokenVersionChangeStartsAFreshLoginBudgetWithoutClearingThePreviousOne() {
+        User user = User.builder().id(UUID.randomUUID()).tokenVersion(1L).build();
+        String identifier = newIdentifier();
+        var previous = throttle.loginBudget(identifier, user);
+        ownedKeys.add(previous.source());
+        ownedKeys.add(previous.aggregate());
+        for (int i = 0; i < 5; i++) throttle.failedLogin(previous);
+        assertBlocked(() -> throttle.checkLogin(previous));
+
+        user.setTokenVersion(2L);
+        var current = throttle.loginBudget(identifier, user);
+        assertThat(current.source()).isNotEqualTo(previous.source());
+        assertThat(current.aggregate()).isNotEqualTo(previous.aggregate());
+        throttle.checkLogin(current);
+        assertBlocked(() -> throttle.checkLogin(previous));
     }
 
     @Test
@@ -95,7 +116,7 @@ class PasswordLoginThrottleRedisRegressionTest {
                 .when(interrupted).expire(anyString(), any(Duration.class));
 
         // Real Redis execution remains intact; only the unsafe separate client command is interrupted.
-        assertThatCode(() -> new PasswordLoginThrottle(interrupted).recordFailure(identifier))
+        assertThatCode(() -> new PasswordLoginThrottle(interrupted, new TrustedClientIpResolver(new RateLimitProperties(""))).recordFailure(identifier))
                 .doesNotThrowAnyException();
 
         assertThat(redis.opsForValue().get(key)).isEqualTo("1");
