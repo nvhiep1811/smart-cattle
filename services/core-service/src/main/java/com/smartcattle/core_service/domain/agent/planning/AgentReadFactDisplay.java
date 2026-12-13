@@ -22,6 +22,23 @@ final class AgentReadFactDisplay {
     static String text(String tool, String field, String value, Locale locale) {
         boolean vi = "vi".equals(locale.getLanguage());
         if (!vi && !"en".equals(locale.getLanguage())) return value;
+        if ("cattle.get".equals(tool) || "cattle.list".equals(tool)) {
+            if ("status".equals(field)) {
+                return switch (value) {
+                    case "ACTIVE" -> vi ? "đang nuôi" : "on the farm";
+                    case "SOLD" -> vi ? "đã bán" : "sold";
+                    case "EXITED" -> vi ? "đã rời trại" : "no longer on the farm";
+                    default -> value;
+                };
+            }
+            if ("sex".equals(field)) {
+                return switch (value) {
+                    case "MALE" -> vi ? "đực" : "male";
+                    case "FEMALE" -> vi ? "cái" : "female";
+                    default -> value;
+                };
+            }
+        }
         if ("status".equals(field)) {
             if ("production_batch.list".equals(tool) || "production_batch.get".equals(tool)) {
                 return switch (value) {

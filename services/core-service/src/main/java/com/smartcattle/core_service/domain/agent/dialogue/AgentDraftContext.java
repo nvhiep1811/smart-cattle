@@ -279,8 +279,22 @@ record AgentDraftContext(
                     continue;
                 }
             }
-            ParsedTurnTime parsed = AgentRelativeTimeParser.parse(turn.text(), turn.anchorAt());
+            String temporalText = turn.text();
+            // A standalone fraction is only a date when answering a missing date for an existing clock.
+            if (dates.isEmpty() && !times.isEmpty() && temporalText != null
+                    && temporalText.strip().matches("\\d{1,2}/\\d{1,2}[.!]?")) {
+                temporalText = "ngày " + temporalText.strip();
+            }
+            ParsedTurnTime parsed = AgentRelativeTimeParser.parse(temporalText, turn.anchorAt());
             boolean hasCorrection = turn.text() != null && CORRECTION_CUE.matcher(turn.text()).find();
+            // Rebind a standalone start reply, never a labelled finish/deadline or an unrelated command.
+            if (!hasCorrection && !times.isEmpty() && parsed.dates().size() == 1 && parsed.times().size() == 1
+                    && !parsed.ambiguous() && !parsed.contradiction() && isStartReply(temporalText, parsed)) {
+                boolean pastStart = dates.size() == 1 && turn.anchorAt() != null
+                        && !dates.getFirst().date().atTime(times.getFirst().time()).isAfter(turn.anchorAt());
+                hasCorrection = ambiguous || contradiction || pastStart || (!workDraft && times.size() > 1)
+                        || (dates.isEmpty() && times.size() == 1);
+            }
             if (hasCorrection && !parsed.ambiguous()) {
                 ambiguous = false;
             }
@@ -321,7 +335,7 @@ record AgentDraftContext(
                     times.addAll(parsed.times());
                 }
             }
-            if (hasCorrection && !parsed.dayParts().isEmpty()) {
+            if (hasCorrection && parsed.hasAnyTime()) {
                 dayParts.clear();
             }
             dayParts.addAll(parsed.dayParts());
@@ -333,6 +347,15 @@ record AgentDraftContext(
         }
         return new ResolvedTimeline(List.copyOf(dates), List.copyOf(times), List.copyOf(dateTimes),
                 ambiguous || contradiction || unresolvedFinishEdit, isMultiTurn());
+    }
+
+    private static boolean isStartReply(String text, ParsedTurnTime parsed) {
+        var date = parsed.dates().getFirst();
+        var time = parsed.times().getFirst();
+        var rest = new StringBuilder(text);
+        for (int i = date.start(); i < date.end(); i++) rest.setCharAt(i, ' ');
+        for (int i = time.start(); i < time.end(); i++) rest.setCharAt(i, ' ');
+        return rest.toString().strip().matches("(?iu)(?:(?:ngày|on|lúc|at|nhé|,)\\s*)*[.!]?");
     }
 
     /** Dates and clock times were stated apart ("ngày mai ... bắt đầu 5h, xong 6h"): swap only the one finish time. */

@@ -50,6 +50,8 @@ final class AgentInputNormalizer {
             NOT_WORD + "(\\d+)\\s*tiếng\\s*rưỡi" + END_WORD, FLAGS);
     private static final Pattern HALF_HOUR = Pattern.compile(NOT_WORD + "nửa\\s*tiếng" + END_WORD, FLAGS);
     private static final Pattern HOURS_LONG = Pattern.compile(NOT_WORD + "(\\d+)\\s*tiếng(?!\\s*\\d)" + END_WORD, FLAGS);
+    private static final Pattern DOTTED_PERIOD = Pattern.compile("(?<=\\d)\\h*([ap])\\.\\h*m\\.?" + END_WORD, FLAGS);
+    private static final Pattern REDUNDANT_PM = Pattern.compile(NOT_WORD + "((?:1[3-9]|2[0-3]):[0-5]\\d)\\h*pm" + END_WORD, FLAGS);
     private static final Pattern MINUTES_P = Pattern.compile(NOT_WORD + "(\\d{1,3})\\s*(?:p|')" + END_WORD, FLAGS);
     private static final Pattern APPROXIMATE = Pattern.compile(
             NOT_WORD + "(?:tầm|chừng|khoảng\\s+chừng|khoảng|độ|cỡ)\\s+(?=\\d+\\s*(?:phút|tiếng))", FLAGS);
@@ -90,6 +92,10 @@ final class AgentInputNormalizer {
     private static final Pattern NGAY_BEFORE_NUMBER = Pattern.compile(NOT_WORD + "ngay(?=\\s+\\d)", FLAGS);
     private static final String CLOCK_TEXT =
             "\\d{1,2}(?::\\d{2}|\\s*(?:h|g|giờ)(?:\\s*\\d{1,2})?)(?:\\s*(?:sáng|trưa|chiều|tối|đêm))?";
+    // The dash is a range only in a scheduling context, not an ISO offset or a farm code.
+    private static final Pattern CLOCK_RANGE = Pattern.compile(
+            "(?<![\\p{L}\\p{N}_/.-])((?:\\d{1,2}/\\d{1,2}|lúc|từ|from|at)\\h+"
+                    + "(?:[01]?\\d|2[0-3]):[0-5]\\d)\\h*[-–—]\\h*(?=(?:[01]?\\d|2[0-3]):[0-5]\\d\\b)", FLAGS);
     private static final Pattern TIME_THEN_DONE = Pattern.compile(
             NOT_WORD + "(" + CLOCK_TEXT + ")\\s+xong" + END_WORD, FLAGS);
 
@@ -201,7 +207,10 @@ final class AgentInputNormalizer {
 
     static String normalize(String text) {
         if (text == null || text.isBlank()) return text;
-        String s = text;
+        // Resolve p.m. before the Vietnamese shorthand "30p" can consume its p.
+        String s = DOTTED_PERIOD.matcher(text).replaceAll(" $1m");
+        s = REDUNDANT_PM.matcher(s).replaceAll("$1");
+        s = CLOCK_RANGE.matcher(s).replaceAll("$1 đến ");
         s = restoreDomainWords(s);
         s = spokenNumbers(s);
         s = replaceGroup(s, CLOCK_MINUTES_P, "$1");

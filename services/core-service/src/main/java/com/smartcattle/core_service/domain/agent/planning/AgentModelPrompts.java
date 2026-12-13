@@ -294,6 +294,15 @@ final class AgentModelPrompts {
             Propose a work task only if the user's text includes its exact title, an unambiguous assignee,
             grounded date-times for start, planned finish (busyUntil) and deadline (dueAt),
             and any description or non-default priority you return. Never derive busyUntil from a deadline.
+            For work only, an explicit duration plus an exact start grounds busyUntil by addition.
+            Ask for the deadline separately if missing; never assume a duration sets the deadline.
+            For missing or ambiguous assignees, call no_action with MISSING_DETAILS and MULTIPLE.
+            A date-only reply supplies the day for the existing time range. Do not add another clock.
+            Preserve the active assignment title and membership ID when the user adds a date or deadline.
+            In "Assign <member> to <task> from <start> to <finish>", the words between "to" and "from"
+            are the work title. A range specifies a planned finish, not a separate deadline.
+            If only the completion deadline is missing, use MISSING_DETAILS and MULTIPLE, not TASK_CONTENT.
+            A new assignment replaces an unfinished assignment; do not reuse its person, title or times.
             Propose a feeding schedule only if the user identifies one barn or production batch and one feed type,
             exact quantity with its unit, future date and time, bounded end date, ONCE or DAILY frequency and duration in minutes.
             For one explicit occurrence, the start and end date are the same.

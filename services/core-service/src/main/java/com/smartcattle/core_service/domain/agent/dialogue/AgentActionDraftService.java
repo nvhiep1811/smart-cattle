@@ -280,6 +280,14 @@ public class AgentActionDraftService {
             if (noAction.reason() == AgentActionDraftChoice.Reason.UNSUPPORTED) {
                 return new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.unsupported"), null);
             }
+            if (selfOwner && !delegated && draftContext != null
+                    && draftContext.timelineTurns().stream().anyMatch(t -> WorkDraftChecks.isAssignment(t.text()))) {
+                var clarification = nextDetail(draftContext, true);
+                if (clarification != null) return clarification;
+                if (noAction.missingField() == AgentActionDraftChoice.MissingField.TASK_CONTENT) {
+                    return new DraftDecision(Kind.CLARIFICATION, text("agent.draft.work.title"), null);
+                }
+            }
             return new DraftDecision(Kind.CLARIFICATION, missingMessage(noAction.missingField()), null, null, null,
                     noAction.missingField() == AgentActionDraftChoice.MissingField.BUSY_UNTIL);
         }
@@ -307,6 +315,10 @@ public class AgentActionDraftService {
                         previewMessage(action),
                         null, proposedTyped.toolName(), action);
             } catch (AgentDraftSourcePolicy.Rejected rejected) {
+                if (rejected.kind() != AgentDraftSourcePolicy.Kind.UNSUPPORTED && "work_task.create".equals(proposedTyped.toolName())) {
+                    var clarification = nextDetail(draftContext, true);
+                    if (clarification != null) return clarification;
+                }
                 return rejected.kind() == AgentDraftSourcePolicy.Kind.UNSUPPORTED
                         ? new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.unsupported"), null)
                         : new DraftDecision(Kind.CLARIFICATION,
@@ -335,6 +347,10 @@ public class AgentActionDraftService {
                     ? sourcePolicy.validate(prompt, proposed, draftContext)
                     : sourcePolicy.validate(prompt, proposed);
         } catch (AgentDraftSourcePolicy.Rejected rejected) {
+            if (rejected.kind() != AgentDraftSourcePolicy.Kind.UNSUPPORTED) {
+                var clarification = nextDetail(draftContext, false);
+                if (clarification != null) return clarification;
+            }
             return rejected.kind() == AgentDraftSourcePolicy.Kind.UNSUPPORTED
                     ? new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.unsupported"), null)
                     : new DraftDecision(Kind.CLARIFICATION,
@@ -373,6 +389,13 @@ public class AgentActionDraftService {
             return text("agent.draft.proposed-movement");
         }
         return text("agent.draft.proposed-work");
+    }
+
+    private DraftDecision nextDetail(AgentDraftContext context, boolean work) {
+        var question = WorkDraftChecks.nextQuestion(context, work);
+        if (question == null) return null;
+        String prompt = messages.getMessage("agent.draft.work." + question.key(), question.args(), UiLocale.current());
+        return new DraftDecision(Kind.CLARIFICATION, prompt, null, null, null, "finish".equals(question.key()));
     }
 
     private String typedClarification(String toolName) {
