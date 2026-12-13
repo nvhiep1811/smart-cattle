@@ -33,7 +33,7 @@ def badges(image, color=GREEN):
 
 
 def measure(image, box, color=GREEN):
-    tile = image.crop(box)
+    tile = image.crop(box).convert("RGB")
     # Only measure ink enclosed by the fill, never the antialiased rounded corners.
     background = ImageColor.getrgb(color)
     ink = []

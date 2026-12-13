@@ -189,7 +189,8 @@ function Scene({ scan }: { scan: boolean }) {
 
 function Fixture() {
   const [page, setPage] = useState(0);
-  const [ready, setReady] = useState(-1);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
   const { width, fontScale } = useWindowDimensions();
   useEffect(() => {
     let live = true;
@@ -199,13 +200,18 @@ function Fixture() {
       locale,
       () => (locale === 'vi' ? vi : en),
       () => live,
-    ).then(() => {
-      if (live) setReady(page);
-    });
+    ).then(
+      () => {
+        if (live) setStatus('ready');
+      },
+      () => {
+        if (live) setStatus('failed');
+      },
+    );
     return () => {
       live = false;
     };
-  }, [page]);
+  }, [page, attempt]);
   return (
     <SafeAreaProvider>
       <ReducedMotionConfig mode={ReduceMotion.Always} />
@@ -215,7 +221,12 @@ function Fixture() {
             <Pressable
               key={key}
               style={{ height: 44, flex: 1, justifyContent: 'center' }}
-              onPress={() => setPage(i)}
+              onPress={() => {
+                if (page === i && status !== 'failed') return;
+                setStatus('loading');
+                setPage(i);
+                if (page === i) setAttempt((value) => value + 1);
+              }}
             >
               <Text allowFontScaling={false} style={{ textAlign: 'center', fontSize: 11 }}>
                 {key}
@@ -223,7 +234,14 @@ function Fixture() {
             </Pressable>
           ))}
         </View>
-        {ready === page && (
+        {status === 'failed' && (
+          <Text accessibilityRole="alert" style={{ color: '#111412' }}>
+            {page % 2
+              ? 'Could not load the language. Tap the tab again to retry.'
+              : 'Không tải được ngôn ngữ. Nhấn lại thẻ để thử lại.'}
+          </Text>
+        )}
+        {status === 'ready' && (
           <I18nProvider i18n={i18n}>
             <View style={{ height: 4, backgroundColor: markers[page] }}>
               <View

@@ -2,6 +2,7 @@
 import argparse
 import io
 from contextlib import ExitStack
+from itertools import groupby
 from pathlib import Path
 import subprocess
 import time
@@ -33,6 +34,12 @@ def launch(stack):
         if response.read().strip() != b"packager-status:running":
             raise RuntimeError("Start the visual Metro server first")
     port = "tcp:18981"
+    for line in adb("reverse", "--list").splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and fields[-2] == port:
+            if fields[-1] != port:
+                raise RuntimeError(f"ADB reverse {port} already points to another service")
+            return  # The caller owns this mapping; leave it in place.
     adb("reverse", "--no-rebind", port, port)
     stack.callback(adb, "reverse", "--remove", port)
 
@@ -41,16 +48,21 @@ def frame(page=None, timeout=90):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         image = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binary=True))).convert("RGB")
-        stripe = image.crop((10, 0, 11, image.height))
-        colors = [stripe.getpixel((0, y)) for y in range(image.height)]
-        for name, marker in PAGES.items():
-            if page is not None and name != page:
+        # Markers are solid 4 dp bars. Ignore isolated pixels and unrelated UI.
+        markers = {tuple(bytes.fromhex(value[1:])) for name, value in PAGES.items()
+                   if page is None or name == page}
+        first = start = None
+        colors = (image.getpixel((10, y)) for y in range(image.height))
+        y = 0
+        for color, run in groupby(colors):
+            top = y
+            y += sum(1 for _ in run)
+            if y - top < 4 or image.getpixel((image.width // 2, top)) != color:
                 continue
-            color = tuple(bytes.fromhex(marker[1:]))
-            if color in colors and (0, 204, 255) in colors:
-                first = colors.index(color)
-                last = colors.index((0, 204, 255))
-                return image, first, colors.index(color) + colors.count(color), last
+            if color in markers:
+                first, start = top, y
+            elif color == (0, 204, 255) and start is not None and top > start:
+                return image, first, start, top
         time.sleep(0.4)
     raise RuntimeError(f"Missing fixture markers ({page}); inspect Expo Go for overlays or overflow")
 
@@ -155,7 +167,10 @@ def main():
     with ExitStack() as stack:
         launch(stack)
         stack.callback(shell, "wm", "size", "reset")
-        stack.callback(shell, "settings", "put", "system", "font_scale", font)
+        if font == "null":
+            stack.callback(shell, "settings", "delete", "system", "font_scale")
+        else:
+            stack.callback(shell, "settings", "put", "system", "font_scale", font)
         stack.callback(shell, "am", "force-stop", EXPO)
         for width, height in [(840, 2020), (945, 2100), (1080, 2400)]:
             if args.quick and width == 945:
@@ -164,7 +179,8 @@ def main():
                 print("Testing",width, scale, flush=True)
                 shell("am", "force-stop", EXPO)
                 shell("wm", "size", "reset" if width == 1080 else f"{width}x{height}")
-                if float(shell("settings", "get", "system", "font_scale")) != scale:
+                current = shell("settings", "get", "system", "font_scale")
+                if current == "null" or float(current) != scale:
                     shell("settings", "put", "system", "font_scale", str(scale))
                 time.sleep(1)
                 for attempt in range(2):
