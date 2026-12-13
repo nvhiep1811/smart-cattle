@@ -77,6 +77,8 @@ def check_document(path):
             raise ValueError(f'Expected JSON object: {path!r}')
         if path.name == 'design.json' and not {'schemaVersion', 'extensions', 'components'} <= data.keys():
             raise ValueError(f'Incomplete design sidecar: {path!r}')
+    elif path.parent not in (Path('apps/mobile-field'), Path('apps/web-admin')):
+        return  # Ordinary docs can share filenames with the app design guides.
     elif path.name == 'PRODUCT.md':
         platform = 'adaptive' if path.parent.name == 'mobile-field' else 'web'
         if not re.search(rf'^## Platform\s+{platform}\s*$', text, re.M):

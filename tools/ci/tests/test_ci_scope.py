@@ -1,5 +1,6 @@
 """Exercise scope selection on the checkout and enforcement at the release boundary."""
 import os
+from contextlib import chdir
 from pathlib import Path
 import runpy
 import subprocess
@@ -53,13 +54,27 @@ class ScopeTests(unittest.TestCase):
         paths = [f'docs/thesis/{i}.md' for i in range(3100)]
         self.assertEqual(select(paths + ['services/core-service/pom.xml']), {'backend'})
 
+    def test_ordinary_documents_do_not_need_app_metadata(self):
+        check = runpy.run_path(str(SCRIPT))['check_document']
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            for folder in ('docs/superpowers', 'docs/architecture/apps/web-admin', 'docs/thesis'):
+                Path(folder).mkdir(parents=True)
+                for name in ('PRODUCT.md', 'DESIGN.md'):
+                    with self.subTest(folder=folder, name=name):
+                        path = Path(folder) / name
+                        path.write_text('# Notes', encoding='utf-8')
+                        check(path)
+                        path.write_text('<<<<<<< conflict', encoding='utf-8')
+                        with self.assertRaises(ValueError):
+                            check(path)
+
     def test_design_checks_reject_wrong_platform_and_broken_sidecars(self):
         check = runpy.run_path(str(SCRIPT))['check_document']
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
             for app, platform, wrong in [('mobile-field', 'adaptive', 'web'),
                                          ('web-admin', 'web', 'adaptive')]:
-                folder = Path(tmp) / app
-                folder.mkdir()
+                folder = Path('apps') / app
+                folder.mkdir(parents=True)
                 for name, valid, invalid in [
                     ('PRODUCT.md', f'# Product\n## Platform\n\n{platform}\n', f'## Platform\n{wrong}'),
                     ('DESIGN.md', '# Design System: SmartCattle', '# Incomplete'),
