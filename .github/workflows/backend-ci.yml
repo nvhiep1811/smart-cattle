@@ -14,7 +14,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Determine checks and validate documents
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.plan.outputs.backend }}
+      web: ${{ steps.plan.outputs.web }}
+      mobile: ${{ steps.plan.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # PR checkout is the tested merge tree; include its base parent.
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python3 -B -m unittest tools.ci.tests.test_ci_scope
+      - id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 tools/ci/ci_scope.py plan
+
+  web:
+    needs: scope
+    if: needs.scope.outputs.web == 'true'
+    uses: ./.github/workflows/frontend-ci.yml
+    with:
+      suite: web
+
+  mobile:
+    needs: scope
+    if: needs.scope.outputs.mobile == 'true'
+    uses: ./.github/workflows/frontend-ci.yml
+    with:
+      suite: mobile
+
   provider-free:
+    needs: scope
+    if: needs.scope.outputs.backend == 'true'
     name: Architecture, backup automation and nginx Compose contracts
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -40,6 +76,8 @@ jobs:
         run: python -m unittest discover -s tools/ci/tests -p test_cd_contracts.py -v
 
   tooling:
+    needs: scope
+    if: needs.scope.outputs.backend == 'true'
     name: Offline ML tooling and MCP approval UI regressions
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -63,6 +101,8 @@ jobs:
         run: python tools/ci/backend_gates.py ml
 
   backup-boundary:
+    needs: scope
+    if: needs.scope.outputs.backend == 'true'
     name: Windows provider-free backup boundary regressions
     runs-on: windows-2022
     timeout-minutes: 15
@@ -99,6 +139,8 @@ jobs:
         run: python -m unittest discover -s tools/database/tests -p test_postgres_backup.py -v
 
   core-fast:
+    needs: scope
+    if: needs.scope.outputs.backend == 'true'
     name: Core fast suite and SQL role isolation
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -164,6 +206,8 @@ jobs:
           python tools/ci/backend_gates.py mcp-browser --isolated-services
 
   core-integration:
+    needs: scope
+    if: needs.scope.outputs.backend == 'true'
     name: Core integration shard ${{ matrix.shard }}/4
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -222,8 +266,8 @@ jobs:
 
   core:
     name: Core tests, isolated migrations and package
-    needs: [core-fast, core-integration]
-    if: always()
+    needs: [scope, core-fast, core-integration]
+    if: always() && needs.scope.outputs.backend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -266,6 +310,8 @@ jobs:
         run: python tools/ci/backend_gates.py core-package
 
   vision-contract:
+    needs: scope
+    if: needs.scope.outputs.backend == 'true'
     name: Vision Service tests, build and real Core-to-FastAPI contract
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -291,7 +337,8 @@ jobs:
 
   docker:
     name: Core, AI and gateway image builds, artifacts and isolated runtime smoke
-    needs: [provider-free, tooling, core, vision-contract]
+    needs: [scope, provider-free, tooling, core, vision-contract]
+    if: needs.scope.outputs.backend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -311,40 +358,15 @@ jobs:
 
   backend-gate:
     name: Backend required gate
-    needs: [provider-free, tooling, backup-boundary, core-fast, core-integration, core, vision-contract, docker]
+    needs: [scope, web, mobile, provider-free, tooling, backup-boundary, core-fast, core-integration, core, vision-contract, docker]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Verify every required backend job succeeded
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Require every selected job and reject unexpected skips
         env:
-          TESTED_SHA: ${{ github.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          R_PROVIDER_FREE: ${{ needs.provider-free.result }}
-          R_TOOLING: ${{ needs.tooling.result }}
-          R_BACKUP_BOUNDARY: ${{ needs.backup-boundary.result }}
-          R_CORE_FAST: ${{ needs.core-fast.result }}
-          R_CORE_INTEGRATION: ${{ needs.core-integration.result }}
-          R_CORE: ${{ needs.core.result }}
-          R_VISION_CONTRACT: ${{ needs.vision-contract.result }}
-          R_DOCKER: ${{ needs.docker.result }}
-        run: |
-          echo "Tested commit/merge SHA: $TESTED_SHA"
-          echo "Pull request head SHA: ${PR_HEAD_SHA:-n/a}"
-          for pair in \
-            "provider-free:$R_PROVIDER_FREE" \
-            "tooling:$R_TOOLING" \
-            "backup-boundary:$R_BACKUP_BOUNDARY" \
-            "core-fast:$R_CORE_FAST" \
-            "core-integration:$R_CORE_INTEGRATION" \
-            "core:$R_CORE" \
-            "vision-contract:$R_VISION_CONTRACT" \
-            "docker:$R_DOCKER"; do
-            name="${pair%%:*}"
-            status="${pair#*:}"
-            echo "  $name=$status"
-            if [ "$status" != "success" ]; then
-              echo "Required gate failed because $name=$status" >&2
-              exit 1
-            fi
-          done
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: python3 tools/ci/ci_scope.py verify

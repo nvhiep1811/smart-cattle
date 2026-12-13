@@ -1,20 +1,24 @@
 name: Frontend gates
 
 on:
-  pull_request:
-  push:
-    branches: [main]
+  # Backend gates orchestrates PRs and main pushes. Direct dispatch runs both.
+  workflow_call:
+    inputs:
+      suite:
+        type: string
+        required: true
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: frontend-${{ github.ref }}
+  group: frontend-${{ github.workflow }}-${{ github.ref }}-${{ inputs.suite }}
   cancel-in-progress: true
 
 jobs:
   web:
+    if: inputs.suite == 'web' || inputs.suite == ''
     name: Web build and Agent browser smoke
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -46,6 +50,7 @@ jobs:
           python tools/ai-evaluation/agent_web_smoke.py
 
   mobile:
+    if: inputs.suite == 'mobile' || inputs.suite == ''
     name: Mobile typecheck, lint and tests
     runs-on: ubuntu-24.04
     timeout-minutes: 20

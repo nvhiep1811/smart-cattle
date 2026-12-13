@@ -623,6 +623,8 @@ sys.exit(code)
         uses_lines = re.findall(r'uses:\s*(\S+)', workflow)
         self.assertTrue(uses_lines)
         for target in uses_lines:
+            if target == './.github/workflows/frontend-ci.yml':
+                continue
             self.assertRegex(
                 target, r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}$',
                 f'Action reference must be pinned to a 40-char commit SHA: {target}',
@@ -633,7 +635,8 @@ sys.exit(code)
         self.assertIn('verify-core-evidence', workflow)
         self.assertIn('core-package', workflow)
         self.assertIn('name: Backend required gate', workflow)
-        self.assertIn('needs: [provider-free, tooling, backup-boundary, core-fast, core-integration, core, vision-contract, docker]', workflow)
+        self.assertIn('needs: [scope, web, mobile, provider-free, tooling, backup-boundary, '
+                      'core-fast, core-integration, core, vision-contract, docker]', workflow)
 
 
 if __name__ == '__main__':
