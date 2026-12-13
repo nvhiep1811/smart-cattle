@@ -950,9 +950,7 @@ class AgentActionDraftIntegrationTest {
                 "work_task.create", json.readTree(json.writeValueAsString(Map.of(
                         "title", "Kiểm tra chuồng", "assignedMembershipId", assignee.toString(),
                         "scheduledAt", start.toString(), "dueAt", due.toString(), "busyUntil", due.toString(), "priority", "NORMAL")))));
-        String prompt = "Tạo việc Kiểm tra chuồng cho " + assignee + " từ "
-                + start.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " đến "
-                + due.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        String prompt = workPromptWithDeadline(assignee, start, due);
 
         JsonNode response = json.readTree(draft(owner, conversation, prompt, 201)).path("data");
 
@@ -997,9 +995,7 @@ class AgentActionDraftIntegrationTest {
                 "work_task.create", json.readTree(json.writeValueAsString(Map.of(
                         "title", "Kiểm tra chuồng", "assignedMembershipId", assignee.toString(),
                         "scheduledAt", start.toString(), "dueAt", due.toString(), "busyUntil", due.toString(), "priority", "NORMAL")))));
-        String prompt = "Tạo việc Kiểm tra chuồng cho " + assignee + " từ "
-                + start.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " đến "
-                + due.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        String prompt = workPromptWithDeadline(assignee, start, due);
 
         JsonNode draft = json.readTree(draft(owner, conversation, prompt, 201)).path("data");
         assertThat(draft.path("kind").asText()).isEqualTo("PROPOSAL");
@@ -1238,10 +1234,9 @@ class AgentActionDraftIntegrationTest {
                 "work_task.create", json.readTree(json.writeValueAsString(Map.of(
                         "title", "Kiểm tra chuồng", "assignedMembershipId", assignee.toString(),
                         "scheduledAt", start.toString(), "dueAt", due.toString(), "busyUntil", due.toString(), "priority", "NORMAL")))));
-        String prompt = "Tạo việc Kiểm tra chuồng cho " + assignee + " từ "
-                + start.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " đến "
-                + due.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        String prompt = workPromptWithDeadline(assignee, start, due);
         JsonNode preview = json.readTree(draft(owner, conversation, prompt, 201)).path("data");
+        assertThat(preview.path("kind").asText()).isEqualTo("PROPOSAL");
         UUID proposalId = UUID.fromString(preview.at("/proposal/proposalId").asText());
         action(owner, proposalId, "confirm");
         jdbc.update("UPDATE farm_memberships SET status='DISABLED' WHERE id=?", assignee);
@@ -1400,6 +1395,12 @@ class AgentActionDraftIntegrationTest {
 
     private String prompt(String code, LocalDateTime at) {
         return "Vệ sinh chuồng cho " + code + " ngày " + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " trong 30 phút";
+    }
+
+    private static String workPromptWithDeadline(UUID assignee, LocalDateTime start, LocalDateTime due) {
+        DateTimeFormatter format = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+        return "Tạo việc Kiểm tra chuồng cho " + assignee + " từ " + start.format(format)
+                + " đến " + due.format(format) + ", hạn " + due.format(format);
     }
 
     private LocalDateTime future() {
