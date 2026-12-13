@@ -44,8 +44,8 @@ python visual/pixel7.py
   Đo chữ trắng trên nền xanh, đỏ, cam và chữ tối trên nền xám của hai
   lựa chọn không được chọn. Tổng cộng 324 lượt đo trên 36 ảnh có badge.
 - UI Automator tìm từng thẻ kiểm thử theo nhãn và chỉ nhấn khi có đúng
-  một nút khả dụng trong Expo Go. Lần mở đầu chờ tối đa 120 giây để Metro
-  đóng gói, các lần sau chờ tối đa 40 giây mỗi lần.
+  một nút khả dụng trong Expo Go. Trước khi nhận được khung hình đầu tiên,
+  mỗi lần mở chờ tối đa 120 giây để Metro đóng gói, sau đó là 40 giây.
 - Ở 1080 px, chữ 130%, nhóm Hỗ trợ dùng UI Automator để kiểm tra 6 nhãn
   trợ năng mỗi ngôn ngữ. Mỗi nhãn phải xuất hiện đúng một lần và chứa
   số thật thay vì 99+. Không lưu nội dung cây giao diện xuống đĩa.

@@ -111,16 +111,17 @@ def capture(page, width, scale):
         raise RuntimeError(f"Expected {width}px, got {image.width}px")
     # A newly mounted Expo view can ignore the first touch during startup.
     for attempt in range(3):
-        x, y = tab_center(page)
-        shell("input", "tap", str(x), str(y))
-        time.sleep(1)
         try:
+            if attempt:
+                frame(timeout=5)  # Never tap outside the fixture.
+            x, y = tab_center(page)
+            shell("input", "tap", str(x), str(y))
+            time.sleep(1)
             image, top, start, end = frame(page, timeout=8)
             break
         except RuntimeError:
             if attempt == 2:
                 raise
-            frame(timeout=5)  # Never tap outside the fixture.
     if image.width != width or image.getpixel((width - 10, top + 3)) != (23, round(scale * 100), 211):
         raise RuntimeError("Unexpected display settings")
     # Only the component area is recorded; exclude Android chrome, development controls and clock.
@@ -207,7 +208,7 @@ def main():
         else:
             stack.callback(shell, "settings", "put", "system", "font_scale", font)
         stack.callback(shell, "am", "force-stop", EXPO)
-        # A cold Metro bundle can take over a minute. Only the first launch needs this.
+        # Keep the cold-start allowance until the first successful frame.
         startup_timeout = 120
         for width, height in [(840, 2020), (945, 2100), (1080, 2400)]:
             if args.quick and width == 945:
@@ -224,12 +225,11 @@ def main():
                     shell("am", "start", "-S", "-W", "-a", "android.intent.action.VIEW", "-d", "exp://127.0.0.1:18981", EXPO)
                     try:
                         frame(timeout=startup_timeout)
+                        startup_timeout = 40
                         break
                     except RuntimeError:
                         if attempt:
                             raise
-                    finally:
-                        startup_timeout = 40
                 time.sleep(2)
                 for page in PAGES:
                     name = f"{width}-{round(scale * 100)}-{page}.png"

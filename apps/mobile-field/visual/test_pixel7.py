@@ -40,14 +40,27 @@ class VisualRunnerTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "timeout"):
                 pixel7.main()
         self.assertGreaterEqual(frame.call_args_list[0].kwargs["timeout"], 90)
-        self.assertEqual(frame.call_args_list[1].kwargs["timeout"], 40)
+        self.assertEqual(frame.call_args_list[1].kwargs["timeout"], 120)
+
+    def test_capture_recovers_when_markers_are_temporarily_missing(self):
+        image = Image.new("RGB", (200, 320), "white")
+        image.putpixel((190, 3), (23, 100, 211))
+        ready = (image, 0, 10, 290)
+        missing = RuntimeError("missing markers")
+        with (patch.object(pixel7, "frame", side_effect=[ready, missing, missing, ready, ready, ready]),
+              patch.object(pixel7, "tab_center", return_value=(50, 25)),
+              patch.object(pixel7, "shell") as tap, patch("time.sleep")):
+            self.assertEqual(pixel7.capture("vi", 200, 1.0), image.crop((0, 10, 200, 290)))
+            self.assertEqual(tap.call_count, 2)
 
     def test_tab_target_requires_a_unique_enabled_expo_control(self):
         node = (b'<node package="host.exp.exponent" content-desc="vi-scan" '
                 b'enabled="true" clickable="true" bounds="[101,60][201,160]"/>')
         foreign = node.replace(b"host.exp.exponent", b"another.app")
         for nodes, expected in [(foreign + node, (151, 110)), (node + node, None),
-                                (foreign, None), (node.replace(b"true", b"false"), None)]:
+                                (foreign, None),
+                                (node.replace(b'enabled="true"', b'enabled="false"'), None),
+                                (node.replace(b'clickable="true"', b'clickable="false"'), None)]:
             xml = b'<?xml version="1.0"?><hierarchy>' + nodes + b'</hierarchy>done'
             with self.subTest(nodes=nodes), patch.object(pixel7, "adb", return_value=xml):
                 if expected:

@@ -253,7 +253,7 @@ function Fixture() {
                   height: 4,
                   width: 10,
                   alignSelf: 'flex-end',
-                  backgroundColor: `rgb(23, ${Math.round(fontScale * 100)}, 211)`,
+                  backgroundColor: `rgb(23, ${Math.min(255, Math.round(fontScale * 100))}, 211)`,
                 }}
               />
             </View>
