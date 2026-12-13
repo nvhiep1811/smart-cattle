@@ -2,9 +2,12 @@
 import argparse
 import io
 from contextlib import ExitStack
+from http.client import HTTPException
 from itertools import groupby
 from pathlib import Path
+import re
 import subprocess
+import sys
 import time
 from urllib.request import urlopen
 from xml.etree import ElementTree
@@ -30,9 +33,14 @@ def shell(*args):
 
 
 def launch(stack):
-    with urlopen("http://127.0.0.1:18981/status", timeout=5) as response:
-        if response.read().strip() != b"packager-status:running":
-            raise RuntimeError("Start the visual Metro server first")
+    message = "Start the visual Metro server first (127.0.0.1:18981)"
+    try:
+        with urlopen("http://127.0.0.1:18981/status", timeout=5) as response:
+            status = response.read(129)
+    except (OSError, HTTPException) as error:
+        raise RuntimeError(message) from error
+    if len(status) > 128 or status.strip() != b"packager-status:running":
+        raise RuntimeError(message)
     port = "tcp:18981"
     for line in adb("reverse", "--list").splitlines():
         fields = line.split()
@@ -67,14 +75,44 @@ def frame(page=None, timeout=90):
     raise RuntimeError(f"Missing fixture markers ({page}); inspect Expo Go for overlays or overflow")
 
 
+def expo_nodes():
+    raw = adb("exec-out", "uiautomator", "dump", "/dev/tty", binary=True)
+    # UI Automator writes its own status line after the XML. Keep the dump in memory.
+    start = raw.find(b"<?xml")
+    xml, end, _ = raw.partition(b"</hierarchy>")
+    if start < 0 or not end:
+        raise RuntimeError("Could not read Android accessibility hierarchy")
+    root = ElementTree.fromstring(xml[start:] + end)
+    return [node for node in root.iter("node") if node.get("package") == EXPO]
+
+
+def tab_center(page):
+    matches = [node for node in expo_nodes() if node.get("content-desc") == page
+               and node.get("clickable") == "true" and node.get("enabled") == "true"]
+    if len(matches) != 1:
+        raise RuntimeError(f"Expected one enabled fixture tab: {page}, found {len(matches)}")
+    bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", matches[0].get("bounds", ""))
+    if bounds:
+        left, top, right, bottom = map(int, bounds.groups())
+        if left < right and top < bottom:
+            return (left + right) // 2, (top + bottom) // 2
+    raise RuntimeError(f"Invalid fixture tab bounds: {page}")
+
+
+def scan_cards_visible(image):
+    """Three dark cards separated by white gaps. Markers alone only confirm layout."""
+    rows = ImageChops.difference(image, Image.new("RGB", image.size, "white")).getprojection()[1]
+    return sum(1 for painted, _ in groupby(rows) if painted) == 3
+
+
 def capture(page, width, scale):
-    image, y, _, _ = frame()
+    image, _, _, _ = frame()
     if image.width != width:
         raise RuntimeError(f"Expected {width}px, got {image.width}px")
-    x = int((list(PAGES).index(page) + 0.5) * width / len(PAGES))
     # A newly mounted Expo view can ignore the first touch during startup.
     for attempt in range(3):
-        shell("input", "tap", str(x), str(y - 55))
+        x, y = tab_center(page)
+        shell("input", "tap", str(x), str(y))
         time.sleep(1)
         try:
             image, top, start, end = frame(page, timeout=8)
@@ -91,8 +129,13 @@ def capture(page, width, scale):
         other, _, a, b = frame(page, timeout=5)
         updated = other.crop((0, a, width, b))
         if updated.size == crop.size and not ImageChops.difference(crop, updated).getbbox():
+            if page.endswith("-scan") and not scan_cards_visible(updated):
+                time.sleep(0.4)
+                continue
             return crop
         crop = updated
+    if page.endswith("-scan") and not scan_cards_visible(crop):
+        raise RuntimeError(f"Missing Vision card(s): {page}")
     raise RuntimeError(f"Unstable snapshot: {page}")
 
 
@@ -102,7 +145,7 @@ def compare(image, name, record):
         try:
             validate_badges(image, name.endswith("-help.png"))
         except ValueError as error:
-            print(name, error, flush=True)
+            print(name, error, file=sys.stderr, flush=True)
             return False
     expected = BASE / name
     if record:
@@ -132,15 +175,7 @@ def check_labels(page):
             "In progress, Tickets: 120", "To confirm, Tickets: 120", "Support, awaiting your confirmation: 12",
         ),
     }[page]
-    raw = adb("exec-out", "uiautomator", "dump", "/dev/tty", binary=True)
-    # UI Automator writes its own status line after the XML. Keep the dump in memory.
-    start = raw.find(b"<?xml")
-    xml, end, _ = raw.partition(b"</hierarchy>")
-    if start < 0 or not end:
-        raise RuntimeError("Could not read Android accessibility hierarchy")
-    root = ElementTree.fromstring(xml[start:] + end)
-    labels = [node.get("content-desc", "") for node in root.iter("node")
-              if node.get("package") == EXPO]
+    labels = [node.get("content-desc", "") for node in expo_nodes()]
     invalid = [label for label in expected if labels.count(label) != 1]
     if invalid or any("99+" in label for label in labels):
         raise RuntimeError(f"{page}: missing, duplicate or capped accessibility counts: {invalid}")
@@ -172,6 +207,8 @@ def main():
         else:
             stack.callback(shell, "settings", "put", "system", "font_scale", font)
         stack.callback(shell, "am", "force-stop", EXPO)
+        # A cold Metro bundle can take over a minute. Only the first launch needs this.
+        startup_timeout = 120
         for width, height in [(840, 2020), (945, 2100), (1080, 2400)]:
             if args.quick and width == 945:
                 continue
@@ -186,11 +223,13 @@ def main():
                 for attempt in range(2):
                     shell("am", "start", "-S", "-W", "-a", "android.intent.action.VIEW", "-d", "exp://127.0.0.1:18981", EXPO)
                     try:
-                        frame(timeout=40)
+                        frame(timeout=startup_timeout)
                         break
                     except RuntimeError:
                         if attempt:
                             raise
+                    finally:
+                        startup_timeout = 40
                 time.sleep(2)
                 for page in PAGES:
                     name = f"{width}-{round(scale * 100)}-{page}.png"
@@ -210,4 +249,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except RuntimeError as error:
+        raise SystemExit(str(error)) from None

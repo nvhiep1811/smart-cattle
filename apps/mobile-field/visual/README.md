@@ -30,7 +30,8 @@ python visual/pixel7.py
   thao tác bò, footer, bộ lọc có đếm, nút phụ, loại chứng từ, nút vô
   hiệu hóa và thử lại; thẻ Vision (kết quả, lỗi gửi, cần chụp lại);
   bộ lọc hỗ trợ, đánh giá, lưu mật khẩu và thanh điều hướng.
-  Dữ liệu giả, component và bản dịch thật.
+  Dữ liệu giả, component và bản dịch thật. Hai trường hợp lỗi Vision dùng
+  cùng hàm `scanError` như màn quét (mất mạng và vùng da chưa rõ).
   Có cả trường hợp cố ý ép nút dài cạnh một nút khác.
 - Nhóm Hỗ trợ có cả `TaskHeader` thật (33 thông báo, 109 mục chờ gửi),
   dãy 0, 1, 8, 9, 10, 11, 99, 100 và tab Hỗ trợ có 12 phiếu. Số 0 ẩn;
@@ -42,6 +43,9 @@ python visual/pixel7.py
   Kiểm tra chạy cả khi ghi ảnh chuẩn; không ghi đè ảnh nếu đo không đạt.
   Đo chữ trắng trên nền xanh, đỏ, cam và chữ tối trên nền xám của hai
   lựa chọn không được chọn. Tổng cộng 324 lượt đo trên 36 ảnh có badge.
+- UI Automator tìm từng thẻ kiểm thử theo nhãn và chỉ nhấn khi có đúng
+  một nút khả dụng trong Expo Go. Lần mở đầu chờ tối đa 120 giây để Metro
+  đóng gói, các lần sau chờ tối đa 40 giây mỗi lần.
 - Ở 1080 px, chữ 130%, nhóm Hỗ trợ dùng UI Automator để kiểm tra 6 nhãn
   trợ năng mỗi ngôn ngữ. Mỗi nhãn phải xuất hiện đúng một lần và chứa
   số thật thay vì 99+. Không lưu nội dung cây giao diện xuống đĩa.

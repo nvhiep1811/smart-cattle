@@ -31,6 +31,8 @@ import { Segmented } from '@/components/ui/Segmented';
 import { ChoiceTile } from '@/components/ui/ChoiceTile';
 import { WorkPair, OtherButton } from '@/features/cattle/components/WorkButtons';
 import { ResultCard, ErrorCard } from '@/features/scan/components/ResultCard';
+import { ApiError } from '@/api/errors';
+import { scanError } from '@/features/scan/utils/labels';
 import { useDesign } from '@/theme/responsive';
 
 const i18n = createI18n();
@@ -87,7 +89,7 @@ function SupportScene() {
 }
 
 function Scene({ scan }: { scan: boolean }) {
-  const { t, i18n } = useLingui();
+  const { t } = useLingui();
   const { u } = useDesign();
   const row = { flexDirection: 'row', gap: u(10) } as const;
   if (scan)
@@ -115,12 +117,12 @@ function Scene({ scan }: { scan: boolean }) {
           }}
         />
         <ErrorCard
-          message={i18n.locale === 'vi' ? 'Chưa gửi được ảnh.' : 'Could not send the photo.'}
+          message={scanError(new Error('offline'))}
           onRetake={noop}
           onRetry={noop}
         />
         <ErrorCard
-          message={i18n.locale === 'vi' ? 'Ảnh chưa rõ.' : 'Unclear photo.'}
+          message={scanError(new ApiError(422, 'IMAGE_SCOPE_UNCERTAIN'))}
           onRetake={noop}
         />
       </View>
@@ -220,6 +222,8 @@ function Fixture() {
           {keys.map((key, i) => (
             <Pressable
               key={key}
+              accessibilityLabel={key}
+              accessibilityRole="button"
               style={{ height: 44, flex: 1, justifyContent: 'center' }}
               onPress={() => {
                 if (page === i && status !== 'failed') return;

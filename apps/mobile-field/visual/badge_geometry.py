@@ -58,23 +58,28 @@ def validate_badges(image, support):
     expected = 9 if support else 3
     if len(green) != expected:
         raise ValueError(f"Expected {expected} green badges, found {len(green)}: {green}")
+    # Boundary row is ordered by x (minor y rounding varies by device).
+    # Remaining counts are all multi-digit, including the selected filter and tab.
+    if support:
+        green = sorted(green[:7]) + green[7:]
     targets = [(box, GREEN) for box in green]
     muted = badges(image, MUTED)
     if len(muted) != 2:
         raise ValueError(f"Expected two inactive filter counts, found {muted}")
     targets.extend((box, MUTED) for box in muted)
     if support:
-        # The first row is the boundary series; zero must not take up a slot.
-        for value, (l, t, r, b) in zip((1, 8, 9, 10, 11, 99, 100), sorted(green[:7])):
-            extra = (r-l) - (b-t)
-            if (value < 10 and abs(extra) > 2) or (value >= 10 and extra < 3):
-                raise ValueError(f"Wrong shape for {value}: {r-l}x{b-t}")
         for color in ("#be123c", "#b45309"):  # TaskHeader bell and pending upload
             boxes = badges(image, color)
             if len(boxes) != 1:
                 raise ValueError(f"Expected one {color} badge, found {boxes}")
             targets.append((boxes[0], color))
-    for box, color in targets:
+    for index, (box, color) in enumerate(targets):
+        # Only 1, 8 and 9 in the support boundary row should be circular.
+        single = support and index < 3
+        l, t, r, b = box
+        extra = (r-l) - (b-t)
+        if (single and abs(extra) > 2) or (not single and extra < 3):
+            raise ValueError(f"Wrong shape for {'single' if single else 'multi'}-digit badge: {box}")
         dx, dy = measure(image, box, color)
         # 2.5 physical pixels is less than 1 dp at 420 dpi. Allow glyph side bearings.
         if max(abs(dx), abs(dy)) > 2.5:
