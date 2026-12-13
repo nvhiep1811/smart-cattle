@@ -1,4 +1,6 @@
+import { useLingui } from '@lingui/react/macro';
 import { Bell, CloudUpload, Globe, Moon, Sun } from 'lucide-react-native';
+import { CountBadge } from '@/components/ui/CountBadge';
 import { Pressable, Text, View } from 'react-native';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 
@@ -38,6 +40,7 @@ export function TaskHeader({
   onPending,
 }: TaskHeaderProps) {
   const { u } = useDesign();
+  const { t } = useLingui();
   const avatarSize = u(40);
 
   return (
@@ -53,7 +56,7 @@ export function TaskHeader({
       {/* Left: User Avatar + Online Dot + Full Name */}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Hồ sơ của ${displayName}`}
+        accessibilityLabel={t`Hồ sơ của ${displayName}`}
         disabled={!onPressProfile}
         onPress={onPressProfile}
         style={{
@@ -126,7 +129,7 @@ export function TaskHeader({
         {pending > 0 && onPending && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Chờ gửi, ${pending} việc`}
+            accessibilityLabel={t`Chờ gửi, ${pending} việc`}
             hitSlop={6}
             onPress={onPending}
             style={{
@@ -143,35 +146,17 @@ export function TaskHeader({
               strokeWidth={1.8}
               color={pendingFailed ? colors.danger : colors.warning}
             />
-            <View
-              style={{
-                position: 'absolute',
-                top: -u(3),
-                right: -u(3),
-                minWidth: u(18),
-                height: u(18),
-                paddingHorizontal: u(4),
-                borderRadius: 999,
-                borderWidth: 2,
-                borderColor: '#ffffff',
-                backgroundColor: pendingFailed ? colors.danger : colors.warning,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text
-                maxFontSizeMultiplier={MAX_SCALE}
-                style={{ color: '#fff', fontSize: u(10), fontWeight: '600' }}
-              >
-                {pending > 99 ? '99+' : pending}
-              </Text>
-            </View>
+            <CountBadge
+              count={pending}
+              tone={pendingFailed ? 'danger' : 'warning'}
+              anchor={{ top: -u(3), right: -u(3) }}
+            />
           </Pressable>
         )}
         {onBell && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
+            accessibilityLabel={unread > 0 ? t`Thông báo, ${unread} chưa đọc` : t`Thông báo`}
             hitSlop={6}
             onPress={onBell}
             style={{
@@ -184,31 +169,7 @@ export function TaskHeader({
             }}
           >
             <Bell size={u(18)} strokeWidth={1.8} color={colors.ink} />
-            {unread > 0 && (
-              <View
-                style={{
-                  position: 'absolute',
-                  top: -u(3),
-                  right: -u(3),
-                  minWidth: u(18),
-                  height: u(18),
-                  paddingHorizontal: u(4),
-                  borderRadius: 999,
-                  borderWidth: 2,
-                  borderColor: '#ffffff',
-                  backgroundColor: colors.danger,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text
-                  maxFontSizeMultiplier={MAX_SCALE}
-                  style={{ color: '#fff', fontSize: u(10), fontWeight: '600' }}
-                >
-                  {unread > 99 ? '99+' : unread}
-                </Text>
-              </View>
-            )}
+            <CountBadge count={unread} tone="danger" anchor={{ top: -u(3), right: -u(3) }} />
           </Pressable>
         )}
 
@@ -229,7 +190,7 @@ export function TaskHeader({
             <>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Chuyển chế độ giao diện"
+                accessibilityLabel={t`Chuyển chế độ giao diện`}
                 hitSlop={8}
                 onPress={onToggleTheme}
                 style={{ alignItems: 'center', justifyContent: 'center' }}
@@ -252,7 +213,7 @@ export function TaskHeader({
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Chọn ngôn ngữ"
+            accessibilityLabel={t`Chọn ngôn ngữ`}
             hitSlop={8}
             onPress={onSwitchLanguage}
             style={{ flexDirection: 'row', alignItems: 'center', gap: u(4) }}

@@ -48,7 +48,9 @@ class BackupBoundaryWorkflowTest(unittest.TestCase):
         self.assertIn('    permissions:\n      contents: read\n', self.job)
         self.assertIn('          persist-credentials: false\n', self.job)
         self.assertIn('        shell: pwsh\n', self.job)
-        self.assertNotRegex(self.job, r'(?im)secrets\.|\bservices:|\benvironment:|'
+        scope = "    needs: scope\n    if: needs.scope.outputs.backend == 'true'\n"
+        self.assertTrue(self.job.startswith(scope))
+        self.assertNotRegex(self.job[len(scope):], r'(?im)secrets\.|\bservices:|\benvironment:|'
                             r'continue-on-error:|\bif:|\bneeds:|\bdocker\b|'
                             r'\bmvn\b|\bdeploy\b|https?://')
 

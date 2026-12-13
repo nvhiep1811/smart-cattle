@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import {
   MEMBER_STATUS_TEXT,
   quotaLeft,
@@ -56,6 +57,7 @@ function Label({ children }: { children: string }) {
 
 /** "Bạn cần hỗ trợ gì?": category, impact, title, description, optional photos, then send. */
 export function SupportNewScreen() {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const { bottom } = useSafeAreaInsets();
   const uploads = useTicketFiles();
@@ -246,7 +248,7 @@ export function SupportNewScreen() {
           ) : null}
 
           <PrimaryButton
-            label="Gửi yêu cầu"
+            label={tr`Gửi yêu cầu`}
             disabled={!canSend}
             loading={create.isPending}
             onPress={() => void submit()}

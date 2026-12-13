@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -49,10 +50,7 @@ import { useSession } from '../hooks/session';
 const IDLE_MS = 3 * 60 * 1000;
 
 /** Offers Face ID / fingerprint setup cleanly after landing on Home without blocking the sign-in transition. */
-function scheduleBiometricOffer(
-  label: string,
-  creds: { username: string; password: string },
-) {
+function scheduleBiometricOffer(label: string, creds: { username: string; password: string }) {
   setTimeout(() => {
     Alert.alert(`Dùng ${label} cho lần sau?`, 'Đăng nhập nhanh, không phải gõ mật khẩu.', [
       { text: 'Để sau', style: 'cancel' },
@@ -70,6 +68,7 @@ function scheduleBiometricOffer(
 
 /** Returning workers sign in with account + password (or Face ID); first-timers go to activation. */
 export function LoginScreen() {
+  const { t: tr } = useLingui();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { runTransition } = useLaunchTransition();
@@ -509,7 +508,7 @@ export function LoginScreen() {
           )}
 
           <PrimaryButton
-            label="Đăng nhập"
+            label={tr`Đăng nhập`}
             onPress={submit}
             disabled={busy}
             style={{ marginTop: u(6) }}

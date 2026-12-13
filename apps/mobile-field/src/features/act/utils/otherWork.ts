@@ -1,3 +1,5 @@
+import { translate } from '@smartcattle/i18n';
+
 /**
  * Pure helpers for the 1-screen "Việc khác" (self-reported extra work) flow.
  * Workers capture 1-3 evidence photos + write a short note, then submit in one tap.
@@ -61,12 +63,14 @@ export type OtherWorkStage =
 export function otherWorkStageLabel(stage: OtherWorkStage): string {
   switch (stage.kind) {
     case 'creating':
-      return 'Đang tạo phiếu…';
-    case 'uploading':
-      return `Đang gửi ảnh ${stage.done}/${stage.total}…`;
+      return translate(/*i18n*/ { id: 'otherWork.creating', message: 'Đang tạo phiếu…' });
+    case 'uploading': {
+      const label = translate(/*i18n*/ { id: 'otherWork.uploading', message: 'Đang gửi ảnh' });
+      return `${label} ${stage.done}/${stage.total}…`;
+    }
     case 'handing-in':
-      return 'Đang gửi duyệt…';
+      return translate(/*i18n*/ { id: 'otherWork.submitting', message: 'Đang gửi duyệt…' });
     default:
-      return 'Gửi duyệt';
+      return translate(/*i18n*/ { id: 'otherWork.submit', message: 'Gửi duyệt' });
   }
 }

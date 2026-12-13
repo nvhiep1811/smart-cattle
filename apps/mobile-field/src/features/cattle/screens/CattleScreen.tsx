@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import { ChevronDown, Plus, Search, ShieldPlus, Tag, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -26,6 +27,7 @@ const today = () => {
  * there, the card shows how full it is and its average weight, and its cows follow, those needing a look first.
  */
 export function CattleScreen() {
+  const { t: tr } = useLingui();
   const { u, contentMaxWidth } = useDesign();
   const herd = useBarnHerd();
   const states = useCowStates();
@@ -91,12 +93,12 @@ export function CattleScreen() {
       )}
       {look > 0 && (
         <Segmented
-          label="Lọc bò"
+          label={tr`Lọc bò`}
           value={filter}
           onChange={setFilter}
           options={[
-            { key: 'all', label: 'Tất cả', count: rows.length },
-            { key: 'look', label: 'Cần để ý', count: look },
+            { key: 'all', label: tr`Tất cả`, count: rows.length },
+            { key: 'look', label: tr`Cần để ý`, count: look },
           ]}
         />
       )}

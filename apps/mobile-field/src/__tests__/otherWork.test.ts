@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { i18n } from '@lingui/core';
+import { messages as en } from '../i18n/locales/en.ts';
+import { messages as vi } from '../i18n/locales/vi.ts';
 import {
   buildOtherWorkTitle,
   formatLocalNow,
@@ -55,4 +58,19 @@ test('otherWorkStageLabel maps each submission stage to clear Vietnamese copy', 
   assert.equal(otherWorkStageLabel({ kind: 'creating' }), 'Đang tạo phiếu…');
   assert.equal(otherWorkStageLabel({ kind: 'uploading', done: 1, total: 2 }), 'Đang gửi ảnh 1/2…');
   assert.equal(otherWorkStageLabel({ kind: 'handing-in' }), 'Đang gửi duyệt…');
+});
+
+test('other work progress follows the active locale while keeping the photo count', () => {
+  i18n.load({ en, vi });
+  const upload = { kind: 'uploading', done: 1, total: 3 } as const;
+  i18n.activate('en');
+  try {
+    assert.equal(otherWorkStageLabel({ kind: 'creating' }), 'Creating task…');
+    assert.equal(otherWorkStageLabel(upload), 'Uploading photo 1/3…');
+    assert.equal(otherWorkStageLabel({ kind: 'handing-in' }), 'Submitting for review…');
+    assert.equal(otherWorkStageLabel({ kind: 'idle' }), 'Submit for review');
+  } finally {
+    i18n.activate('vi');
+  }
+  assert.equal(otherWorkStageLabel(upload), 'Đang gửi ảnh 1/3…');
 });

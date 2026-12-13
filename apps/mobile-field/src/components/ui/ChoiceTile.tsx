@@ -9,10 +9,12 @@ type Props = {
   label: string;
   selected: boolean;
   onPress: () => void;
+  /** Two columns for long labels in a wrapping row of four. */
+  paired?: boolean;
 };
 
 /** One of a row of big pick-one tiles (icon over label); the picked one is deep green. */
-export function ChoiceTile({ icon: Icon, label, selected, onPress }: Props) {
+export function ChoiceTile({ icon: Icon, label, selected, onPress, paired }: Props) {
   const { u } = useDesign();
   return (
     <Pressable
@@ -24,7 +26,10 @@ export function ChoiceTile({ icon: Icon, label, selected, onPress }: Props) {
         onPress();
       }}
       style={{
-        flex: 1,
+        flexGrow: 1,
+        flexBasis: paired ? '45%' : 0,
+        paddingVertical: u(6),
+        paddingHorizontal: u(4),
         minHeight: u(84),
         borderRadius: u(16),
         alignItems: 'center',
@@ -38,7 +43,10 @@ export function ChoiceTile({ icon: Icon, label, selected, onPress }: Props) {
       <Icon size={u(22)} strokeWidth={1.9} color={selected ? '#fff' : colors.ink} />
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
-        style={[iosText(u, 'subheadline', '600'), { color: selected ? '#fff' : colors.ink }]}
+        style={[
+          iosText(u, 'subheadline', '600'),
+          { color: selected ? '#fff' : colors.ink, textAlign: 'center', alignSelf: 'stretch' },
+        ]}
       >
         {label}
       </Text>

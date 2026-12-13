@@ -10,6 +10,15 @@ const LINGUI_COMPILER = '@lingui/message-utils/compileMessage';
 const NO_COMPILER = path.join(__dirname, 'src/i18n/no-message-compiler.ts');
 const resolveRequest = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  // Explicit local Expo Go fixture. Never substitute the entry on release builds.
+  if (
+    process.env.NODE_ENV === 'development' &&
+    process.env.SMARTCATTLE_VISUAL_TEST === '1' &&
+    platform === 'android' &&
+    moduleName === 'expo-router/entry-classic'
+  ) {
+    return { type: 'sourceFile', filePath: path.join(__dirname, 'visual/index.tsx') };
+  }
   if (moduleName === LINGUI_COMPILER && process.env.NODE_ENV === 'production') {
     return { type: 'sourceFile', filePath: NO_COMPILER };
   }

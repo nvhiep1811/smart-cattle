@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
+import { CountBadge } from '@/components/ui/CountBadge';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { selectionFeedback } from '@/utils/motion';
@@ -10,10 +11,17 @@ type Props<K extends string> = {
   value: K;
   onChange: (key: K) => void;
   label: string;
+  countLabel?: (count: number) => string;
 };
 
 /** Grey track with a white raised thumb, each option optionally carrying a count. */
-export function Segmented<K extends string>({ options, value, onChange, label }: Props<K>) {
+export function Segmented<K extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  countLabel,
+}: Props<K>) {
   const { u } = useDesign();
   return (
     <View
@@ -32,6 +40,9 @@ export function Segmented<K extends string>({ options, value, onChange, label }:
           <Pressable
             key={o.key}
             accessibilityRole="tab"
+            accessibilityLabel={
+              o.count == null ? o.label : `${o.label}, ${countLabel?.(o.count) ?? o.count}`
+            }
             accessibilityState={{ selected: on }}
             onPress={() => {
               if (on) return;
@@ -40,7 +51,9 @@ export function Segmented<K extends string>({ options, value, onChange, label }:
             }}
             style={{
               flex: 1,
-              minHeight: Math.max(40, u(40)),
+              minHeight: Math.max(48, u(40)),
+              paddingVertical: u(5),
+              paddingHorizontal: u(3),
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
@@ -55,32 +68,16 @@ export function Segmented<K extends string>({ options, value, onChange, label }:
             }}
           >
             <Text
-              numberOfLines={1}
+              textBreakStrategy="simple"
               maxFontSizeMultiplier={MAX_SCALE}
               style={[
                 iosText(u, 'footnote', on ? '600' : '500'),
-                { color: on ? colors.ink : colors.inkMuted },
+                { color: on ? colors.ink : colors.inkMuted, flexShrink: 1, textAlign: 'center' },
               ]}
             >
               {o.label}
             </Text>
-            {o.count != null ? (
-              <View
-                style={{
-                  minWidth: u(20),
-                  height: u(20),
-                  paddingHorizontal: u(5),
-                  borderRadius: 999,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: on ? colors.brandDeep : colors.lineStrong,
-                }}
-              >
-                <Text style={[iosText(u, 'caption2', '600'), { color: on ? '#fff' : colors.ink }]}>
-                  {o.count}
-                </Text>
-              </View>
-            ) : null}
+            <CountBadge count={o.count ?? 0} tone={on ? 'brand' : 'muted'} />
           </Pressable>
         );
       })}
