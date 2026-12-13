@@ -15,7 +15,7 @@ export interface paths {
     put?: never;
     /**
      * Request verification for an account without creating a farm
-     * @description ACCOUNT_ONBOARDING_ENABLED defaults to true. Draft TTL is 7 days. The email token is valid for 24 hours.
+     * @description ACCOUNT_ONBOARDING_ENABLED defaults to false. Draft TTL is 7 days. The email token is valid for 24 hours.
      *     Same neutral 202 for an existing or unavailable identity; never resets or attaches it.
      *     No user, farm, membership, subscription or Free allocation before confirmation.
      *     Body limit 16 KiB. IP and normalized-email throttles are cumulative.
@@ -229,8 +229,11 @@ export interface components {
       username: string;
       /** Format: email */
       email: string;
-      /** @description At most 72 UTF-8 bytes */
-      password: string;
+      /**
+       * @deprecated
+       * @description Ignored. Set a password during verification.
+       */
+      password?: string;
       displayName?: string | null;
     };
     FarmSetup: {
@@ -551,6 +554,11 @@ export interface operations {
       content: {
         'application/json': {
           token: string;
+          /** @description Must match the registration */
+          username: string;
+          /** @description At most 72 UTF-8 bytes */
+          password: string;
+          displayName?: string | null;
         };
       };
     };

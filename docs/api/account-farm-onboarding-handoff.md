@@ -12,9 +12,10 @@ Contract: [API account/consent](openapi-account-farm-onboarding-v1.yaml),
 
 ## 1. Tài khoản không đồng nghĩa với trang trại
 
-1. `POST /auth/registrations` nhận username/email/password/displayName, trả 202 trung tính.
-2. Người dùng mở `/verify-account#token=...` theo liên kết email và FE gọi
-   `POST /auth/registrations/verify`. Liên kết chỉ xác minh account, không tạo farm.
+1. `POST /auth/registrations` nhận username/email/displayName, bỏ qua mật khẩu gửi kèm, trả 202 trung tính.
+2. Khi mở `/verify-account#token=...`, chủ hộp thư nhập lại tên đăng nhập và đặt mật khẩu.
+   `POST /auth/registrations/verify` nhận token, username, password và displayName (nếu có).
+   Bước này chỉ tạo tài khoản, không tạo trại.
 3. Response là session ứng dụng với `user.memberships: []`. FE cho khám phá/hướng dẫn,
    không tự đăng xuất, tạo trại hoặc sử dụng dữ liệu thật của một trại demo chung.
 4. `GET /account/onboarding` không cần `X-Farm-Id`. Chỉ trả memberships của mình,
@@ -57,9 +58,11 @@ Receipt cũ fingerprint v1 vẫn replay với AUTO; không đổi sang PAID/FREE
 Sau 90 ngày giữ tombstone, trả IDEMPOTENCY_REPLAY_EXPIRED và không thực thi lại.
 
 Allocation không hồi lại khi upgrade, hết gói hay đóng trại. Farm/Owner cũ được bảo toàn bằng
-inventory đóng băng, không tự suy từ emailVerified hoặc số trại hiện tại. Legacy `/onboarding/farms`
-là adapter tương thích: link cũ vẫn thực hiện đúng consent account+farm ban đầu nhưng phải qua cùng
-policy allocation; không gắn draft vào identity đã tồn tại. FE mới không dùng adapter này để đăng ký.
+inventory đóng băng, không tự suy từ emailVerified hoặc số trại hiện tại. Web hiện dùng `/onboarding/farms` để đăng ký cả tài khoản và trại.
+Cả hai cờ ACCOUNT_ONBOARDING_ENABLED và FARM_CREATION_ENABLED phải bật. Khi mở liên kết
+(kể cả liên kết cũ), gọi POST `/auth/email/verification/preview` với token để xem lại thông tin.
+Chỉ sau khi người dùng đặt mật khẩu và đồng ý điều khoản mới gọi POST `/auth/email/verification/confirm`
+với token, password và acceptedTerms=true. Không dùng mật khẩu từ bản nháp hay gắn trại vào tài khoản có sẵn.
 
 ## 3. Đọc trạng thái, setup và thanh toán
 

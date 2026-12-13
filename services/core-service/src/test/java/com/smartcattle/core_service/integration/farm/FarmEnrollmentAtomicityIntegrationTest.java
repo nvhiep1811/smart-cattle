@@ -29,7 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doThrow;
 
-@SpringBootTest(properties = {"app.email.public-web-origin=https://smartcattle.test",
+@SpringBootTest(properties = {"app.farm-creation.enabled=true", "app.account-onboarding.enabled=true","app.email.public-web-origin=https://smartcattle.test",
         "app.email.outbox.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class FarmEnrollmentAtomicityIntegrationTest {
@@ -70,7 +70,7 @@ class FarmEnrollmentAtomicityIntegrationTest {
     }
 
     private void failsWithoutPartialWrites(Registration draft) {
-        assertThatThrownBy(() -> verification.confirm(draft.token())).isInstanceOfSatisfying(AppException.class,
+        assertThatThrownBy(() -> verification.confirm(draft.token(), "VerifiedPassword123!", true, true)).isInstanceOfSatisfying(AppException.class,
                 error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE username=?", Integer.class, draft.username())).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farms WHERE name=?", Integer.class, draft.farm())).isZero();
@@ -79,7 +79,7 @@ class FarmEnrollmentAtomicityIntegrationTest {
     }
 
     private void confirmsAllSideEffectsOnce(Registration draft) {
-        AuthResponse response = verification.confirm(draft.token());
+        AuthResponse response = verification.confirm(draft.token(), "VerifiedPassword123!", true, true);
         assertThat(response.getToken()).isNotBlank();
         assertThat(response.getRefreshToken()).isNotBlank();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE username=?", Integer.class, draft.username())).isEqualTo(1);
@@ -92,7 +92,7 @@ class FarmEnrollmentAtomicityIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens r JOIN users u ON u.id=r.user_id WHERE u.username=?", Integer.class, draft.username())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_registration_drafts WHERE username=?", Integer.class, draft.username())).isZero();
         assertThat(jdbc.queryForObject("SELECT secret_payload FROM email_outbox WHERE idempotency_key=?", byte[].class, draft.emailKey())).isNull();
-        assertThatThrownBy(() -> verification.confirm(draft.token())).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> verification.confirm(draft.token(), "VerifiedPassword123!", true, true)).isInstanceOf(AppException.class);
     }
 
     private record Registration(String username, String farm, String emailKey, String token) { }

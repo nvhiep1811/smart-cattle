@@ -62,7 +62,7 @@ class AuthRequestBodySizeLimitFilterTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/auth/email/verification/confirm", "/auth/email/verification/resend",
+    @ValueSource(strings = {"/auth/email/verification/preview", "/auth/email/verification/confirm", "/auth/email/verification/resend",
             "/auth/worker-invitations/accept"})
     void rejectsOversizedEmailOnboardingBodiesEvenWithUnknownLength(String path) throws Exception {
         var request = new ChunkedMockHttpServletRequest("/api/v1" + path,
@@ -79,7 +79,7 @@ class AuthRequestBodySizeLimitFilterTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/auth/email/verification/confirm", "/auth/email/verification/resend",
+    @ValueSource(strings = {"/auth/email/verification/preview", "/auth/email/verification/confirm", "/auth/email/verification/resend",
             "/auth/worker-invitations/accept"})
     void preservesValidEmailOnboardingBodiesForMvc(String path) throws Exception {
         byte[] body = "{\"token\":\"example\"}".getBytes(StandardCharsets.UTF_8);

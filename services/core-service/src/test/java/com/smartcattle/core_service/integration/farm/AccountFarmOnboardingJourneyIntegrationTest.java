@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.integration.farm;
 
 import com.smartcattle.core_service.integration.email.EmailOutboxPayloadCipher;
+import com.smartcattle.core_service.domain.platform.activity.UserActivityRecorder;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.farm.FarmWorkerProfileTestFixture;
 import java.time.LocalDate;
@@ -37,7 +38,14 @@ class AccountFarmOnboardingJourneyIntegrationTest extends FarmWorkerProfileTestF
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     private static final String PASSWORD = "JourneyPrivatePass123!";
     @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
-    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+    @AfterAll
+    static void cleanup(@Autowired JdbcTemplate jdbc, @Autowired UserActivityRecorder activity) {
+        try {
+            activity.flush();
+        } finally {
+            SCHEMA.drop(jdbc);
+        }
+    }
     @Autowired EmailOutboxPayloadCipher cipher;
 
     @Test void existingWorkerJoinsTwoOwnersThenLeavesOne() throws Exception {
@@ -99,19 +107,19 @@ class AccountFarmOnboardingJourneyIntegrationTest extends FarmWorkerProfileTestF
                 "acceptedTerms", true))
                 .andExpect(status().isAccepted());
         String token = verificationToken("farm_registration_drafts", email);
-        JsonNode verified = data(postJson("/auth/email/verification/confirm", null, Map.of("token", token))
+        JsonNode verified = data(postJson("/auth/email/verification/confirm", null, Map.of("token", token, "password", PASSWORD, "acceptedTerms", true))
                 .andExpect(status().isOk()));
         Account account = new Account(UUID.fromString(verified.path("user").path("id").asString()), "Bearer " + verified.path("token").asString());
         postJson("/farms", account.bearer(), Map.of("name", "No duplicate Free"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FARM_LIMIT_REACHED"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM owner_free_allocations WHERE owner_user_id=?", Integer.class, account.id())).isEqualTo(1);
-        postJson("/auth/email/verification/confirm", null, Map.of("token", token)).andExpect(status().isBadRequest());
+        postJson("/auth/email/verification/confirm", null, Map.of("token", token, "password", PASSWORD, "acceptedTerms", true)).andExpect(status().isBadRequest());
     }
 
     private Account register() throws Exception {
         String username = "journey_" + UUID.randomUUID().toString().substring(0, 12), email = username + "@example.test";
         postJson("/auth/registrations", null, Map.of("username", username, "email", email, "password", PASSWORD)).andExpect(status().isAccepted());
-        JsonNode result = data(postJson("/auth/registrations/verify", null, Map.of("token", verificationToken("account_registration_drafts", email)))
+        JsonNode result = data(postJson("/auth/registrations/verify", null, Map.of("token", verificationToken("account_registration_drafts", email), "username", username, "password", PASSWORD))
                 .andExpect(status().isOk()));
         return new Account(UUID.fromString(result.path("user").path("id").asString()), "Bearer " + result.path("token").asString());
     }

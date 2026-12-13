@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.integration.auth;
 
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -7,6 +9,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -18,15 +24,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
-        "spring.flyway.default-schema=phase2d_body_limit_verify",
-        "spring.jpa.properties.hibernate.default_schema=phase2d_body_limit_verify",
-        "spring.datasource.hikari.schema=phase2d_body_limit_verify",
         "spring.data.redis.database=15",
         "app.security.request-body.auth-max-bytes=64",
         "app.security.request-body.passkey-verification-max-bytes=1024"
 })
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AuthRequestBodySizeLimitIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+
+    @AfterAll
+    static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired
     private MockMvc mvc;
 
@@ -41,7 +53,7 @@ class AuthRequestBodySizeLimitIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/auth/email/verification/confirm", "/auth/email/verification/resend",
+    @ValueSource(strings = {"/auth/email/verification/preview", "/auth/email/verification/confirm", "/auth/email/verification/resend",
             "/auth/worker-invitations/accept"})
     void rejectsOversizedEmailOnboardingBeforeMvcOrDomainMutation(String path) throws Exception {
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(new byte[65]))

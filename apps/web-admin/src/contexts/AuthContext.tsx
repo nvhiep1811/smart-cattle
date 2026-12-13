@@ -236,8 +236,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const confirmEmail = useCallback(
-    async (token: string) => {
-      const auth = await confirmFarmEmail(token);
+    async (token: string, password: string, acceptedTerms: boolean) => {
+      const auth = await confirmFarmEmail(token, password, acceptedTerms);
       await establishOwnerSession(auth, true);
     },
     [establishOwnerSession],

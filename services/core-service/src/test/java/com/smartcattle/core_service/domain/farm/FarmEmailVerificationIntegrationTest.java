@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(properties = {
+@SpringBootTest(properties = {"app.farm-creation.enabled=true", "app.account-onboarding.enabled=true",
         "app.email.public-web-origin=https://smartcattle.test",
         "app.email.outbox.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 })
@@ -56,10 +56,10 @@ class FarmEmailVerificationIntegrationTest {
             assertThat(count("users", "email", email)).isZero();
             assertThat(count("farms", "name", "Farm " + suffix)).isZero();
             String token = currentToken(email);
-            assertThat(verification.confirm(token).getToken()).isNotBlank();
+            assertThat(verification.confirm(token, "VerifiedPassword123!", true, true).getToken()).isNotBlank();
             assertThat(count("users", "email", email)).isEqualTo(1);
             assertThat(count("farms", "name", "Farm " + suffix)).isEqualTo(1);
-            assertThatThrownBy(() -> verification.confirm(token)).isInstanceOf(RuntimeException.class);
+            assertThatThrownBy(() -> verification.confirm(token, "VerifiedPassword123!", true, true)).isInstanceOf(RuntimeException.class);
             assertThat(jdbc.queryForObject("SELECT secret_payload FROM email_outbox WHERE idempotency_key LIKE ?",
                     byte[].class, "farm-verify:" + username + ":%")) .isNull();
         } finally {
@@ -84,8 +84,8 @@ class FarmEmailVerificationIntegrationTest {
                     String.class, oldKey)).isEqualTo("CANCELED");
             assertThat(jdbc.queryForObject("SELECT secret_payload FROM email_outbox WHERE idempotency_key=?",
                     byte[].class, oldKey)).isNull();
-            assertThatThrownBy(() -> verification.confirm(oldToken)).isInstanceOf(RuntimeException.class);
-            assertThat(verification.confirm(currentToken(email)).getToken()).isNotBlank();
+            assertThatThrownBy(() -> verification.confirm(oldToken, "VerifiedPassword123!", true, true)).isInstanceOf(RuntimeException.class);
+            assertThat(verification.confirm(currentToken(email), "VerifiedPassword123!", true, true).getToken()).isNotBlank();
         } finally {
             cleanupDraft(username, email);
         }
@@ -104,7 +104,7 @@ class FarmEmailVerificationIntegrationTest {
             String token = currentToken(email);
             jdbc.update("UPDATE farm_registration_drafts SET token_expires_at=now()-interval '1 second' WHERE email=?",
                     email);
-            assertThatThrownBy(() -> verification.confirm(token)).isInstanceOf(RuntimeException.class);
+            assertThatThrownBy(() -> verification.confirm(token, "VerifiedPassword123!", true, true)).isInstanceOf(RuntimeException.class);
             jdbc.update("UPDATE farm_registration_drafts SET expires_at=now()-interval '1 second' WHERE email=?",
                     email);
             cleanupService.cleanup();
@@ -151,7 +151,7 @@ class FarmEmailVerificationIntegrationTest {
         try {
             onboarding.register(new OnboardingRequest(username, email, "StrongPassword123!", "Owner", farmName,
                     null, "01", "VN", "0912 345 678", OnboardingRequest.HerdSize.FROM_50_TO_200, true));
-            verification.confirm(currentToken(email));
+            verification.confirm(currentToken(email), "VerifiedPassword123!", true, true);
             var profile = jdbc.queryForMap("""
                     SELECT p.phone, p.herd_size, p.terms_version, p.terms_accepted_at, p.owner_user_id=u.id AS owner
                     FROM farm_registration_profiles p JOIN farms f ON f.id=p.farm_id
@@ -217,7 +217,7 @@ class FarmEmailVerificationIntegrationTest {
 
     private boolean confirmSucceeded(String token) {
         try {
-            verification.confirm(token);
+            verification.confirm(token, "VerifiedPassword123!", true, true);
             return true;
         } catch (RuntimeException rejected) {
             return false;

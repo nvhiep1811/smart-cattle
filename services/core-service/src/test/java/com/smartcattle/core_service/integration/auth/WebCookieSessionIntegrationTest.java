@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {
+@SpringBootTest(properties = {"app.farm-creation.enabled=true",
         "app.activity.enabled=false",
         "app.account-onboarding.enabled=true",
         "app.cors.allowed-origins=https://smartcattle.id.vn,https://app.smartcattle.id.vn,https://admin.smartcattle.id.vn",
@@ -295,7 +295,7 @@ class WebCookieSessionIntegrationTest {
                         .header("Origin", ORIGIN)
                         .cookie(new Cookie("sc_rt", rtB))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"token\":\"" + verifyToken + "\"}"))
+                        .content(json.writeValueAsString(Map.of("token", verifyToken, "password", "CookiePass!123", "acceptedTerms", true))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.token").doesNotExist())
                 .andExpect(jsonPath("$.data.user.username").value(nameC))
@@ -388,7 +388,7 @@ class WebCookieSessionIntegrationTest {
                         .header("X-Auth-Transport", "cookie")
                         .header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"token\":\"" + token + "\"}"))
+                        .content(json.writeValueAsString(Map.of("token", token, "username", username, "password", "CookiePass!123"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.token").doesNotExist())
                 .andExpect(jsonPath("$.data.refreshToken").doesNotExist())

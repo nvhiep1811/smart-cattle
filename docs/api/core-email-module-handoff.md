@@ -16,7 +16,8 @@ Each delivery worker leases one message immediately before sending; `EMAIL_OUTBO
 | Action | Endpoint | Client behavior |
 | --- | --- | --- |
 | Register farm | `POST /api/v1/onboarding/farms` | `202 EMAIL_VERIFICATION_REQUIRED`, data `{status}`. Do not store a session or show the farm as active yet. |
-| Confirm owner email | `POST /api/v1/auth/email/verification/confirm` with `{token}` | Creates owner, farm, membership and default subscription; returns the normal auth session. Token is single-use and valid for 24 hours. |
+| Review farm details | `POST /api/v1/auth/email/verification/preview` with `{token}` | Requires both registration flags, as do registration, confirmation and resend. Never auto-confirm. No session or token consumption. |
+| Confirm owner email | `POST /api/v1/auth/email/verification/confirm` with `{token,password,acceptedTerms:true}` | Creates owner, farm, membership and default subscription; returns the normal auth session. Token is single-use and valid for 24 hours. |
 | Resend verification | `POST /api/v1/auth/email/verification/resend` with `{email}` | Generic `200` response regardless of whether a draft exists. A new link invalidates the previous token. |
 | Create worker | `POST /api/v1/farms/{farmId}/workers` | Supply username, email and optional displayName—**no password**. Worker remains unable to log in while `invitationPending=true`. |
 | Resend worker invitation | `POST /api/v1/farms/{farmId}/workers/{membershipId}/invitation` | Owner-only; replaces the former token with a new 24-hour link. |

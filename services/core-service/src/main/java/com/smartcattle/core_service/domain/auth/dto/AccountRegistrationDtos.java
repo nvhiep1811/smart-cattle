@@ -13,7 +13,7 @@ public final class AccountRegistrationDtos {
 
     public record Register(@NotBlank @Pattern(regexp = "[A-Za-z0-9_.-]{3,50}") String username,
                            @NotBlank @Email @Size(max = 150) String email,
-                           @NotBlank @Size(min = 8, max = 72) String password,
+                           @Size(min = 8, max = 72) String password,
                            @Size(max = 150) String displayName) {
         @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
         public static Register from(Map<String, Object> fields) {
@@ -24,11 +24,15 @@ public final class AccountRegistrationDtos {
         @Override public String toString() { return "AccountRegistration[redacted]"; }
     }
 
-    public record Confirm(@NotBlank @Size(max = 256) String token) {
+    public record Confirm(@NotBlank @Size(max = 256) String token,
+                          @NotBlank @Size(min = 8, max = 72) String password,
+                          @NotBlank @Pattern(regexp = "[A-Za-z0-9_.-]{3,50}") String username,
+                          @Size(max = 150) String displayName) {
         @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
         public static Confirm from(Map<String, Object> fields) {
-            requireFields(fields, Set.of("token"));
-            return new Confirm((String) fields.get("token"));
+            requireFields(fields, Set.of("token", "password", "username", "displayName"));
+            return new Confirm((String) fields.get("token"), (String) fields.get("password"),
+                    (String) fields.get("username"), (String) fields.get("displayName"));
         }
         @Override public String toString() { return "AccountConfirmation[redacted]"; }
     }
