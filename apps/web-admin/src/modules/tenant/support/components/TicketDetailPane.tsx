@@ -163,6 +163,7 @@ export const TicketDetailPane: React.FC<{ ticketId: string }> = ({ ticketId }) =
                     </Note>
                   ) : (
                     <ChatComposer
+                      scope={{ farmId: t.farmId, ticketId }}
                       recipient={tr`bộ phận hỗ trợ`}
                       onSend={(content) => actions.reply.mutateAsync(content)}
                     />

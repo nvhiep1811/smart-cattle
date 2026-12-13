@@ -3,6 +3,7 @@
 // Contract: docs/api/openapi-support-v1.yaml (regenerate types with `pnpm --filter @smartcattle/support-core gen`).
 import { translate, type MessageDescriptor } from '@smartcattle/i18n';
 import type { components } from './generated/support.ts';
+export * from './uploads.ts';
 
 type Schemas = components['schemas'];
 export type TicketSummary = Schemas['TicketSummary'];
@@ -17,6 +18,18 @@ export type TicketStats = Schemas['TicketStats'];
 export type TicketEvent = Schemas['TicketEvent'];
 export type TicketAttachment = Schemas['FileSummary'];
 export type MemberRole = Schemas['MemberRole'];
+
+/** Sequence zero binds opening files. It is not a second message, even on a later page. */
+export function buildTicketThread(
+  files: TicketAttachment[] | undefined,
+  messages: TicketMessage[],
+) {
+  const opening = messages.find((message) => message.sequence === 0);
+  return {
+    openingFiles: files?.length ? files : (opening?.attachments ?? []),
+    replies: messages.filter((message) => message.sequence !== 0),
+  };
+}
 
 // Labels are Lingui messages with stable ids (catalog: packages/i18n, `pnpm --filter @smartcattle/i18n extract`).
 // They translate when read, so `TICKET_STATUS[s].label` stays a plain string in the current language.

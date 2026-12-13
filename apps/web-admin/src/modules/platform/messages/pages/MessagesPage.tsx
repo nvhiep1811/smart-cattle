@@ -91,6 +91,7 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
 
         <div className="px-4 pt-3 pb-4 sm:px-6 border-t border-line bg-surface">
           <ChatComposer
+            scope={{ admin: true, conversationId: id }}
             recipient={farmName}
             onSend={async (content) => {
               await send.mutateAsync(content);

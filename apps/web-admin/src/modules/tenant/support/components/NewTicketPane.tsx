@@ -1,3 +1,5 @@
+import { useFarmSession } from '@/hooks/useFarmSession';
+import { useSupportFiles } from '@/components/domain/useSupportFiles';
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React, { useState } from 'react';
@@ -77,6 +79,7 @@ export const NewTicketPane: React.FC = () => {
   const { t } = useLingui();
   const navigate = useNavigate();
   const create = useCreateTicket();
+  const files = useSupportFiles({ farmId: useFarmSession().currentFarmId ?? '' }, create.isPending);
   const { data: quota } = useTicketQuota();
   const { tickets } = useMyTickets();
   const [category, setCategory] = useState<TicketCategory | null>(null);
@@ -93,12 +96,15 @@ export const NewTicketPane: React.FC = () => {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setTouched(true);
-    if (!valid || !category || full) return;
+    if (!valid || !category || full || files.busy || create.isPending) return;
+    const attachments = await files.prepare();
+    if (!attachments) return;
     const detail = await create.mutateAsync({
       title: title.trim(),
       content: content.trim(),
       category,
       priority,
+      ...attachments,
     });
     navigate(`/app/support/${detail.id}`, { replace: true });
   };
@@ -290,6 +296,10 @@ export const NewTicketPane: React.FC = () => {
               </span>
             )}
           </label>
+          <div>
+            {files.picker}
+            {files.list}
+          </div>
         </div>
       </div>
 
@@ -328,7 +338,7 @@ export const NewTicketPane: React.FC = () => {
             type="submit"
             variant="brand"
             size="sm"
-            disabled={create.isPending || full}
+            disabled={create.isPending || files.busy || full}
             icon={<Send className="h-3.5 w-3.5" />}
           >
             {create.isPending ? t`Đang gửi…` : t`Gửi yêu cầu`}

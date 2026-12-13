@@ -13,18 +13,25 @@ const sizeText = (bytes: number) =>
  * Opens a private file: downloadPath is an authenticated API path ("/api/v1/…/content", the admin alias for
  * the support desk), so it is fetched with the session and handed to the browser as a blob.
  */
-const openFile = async (file: TicketAttachment) => {
-  const response = await fetchWithAuth(file.downloadPath.replace(/^\/api\/v1/, ''));
+const openFile = async (file: TicketAttachment, farmId?: string) => {
+  const base = farmId ? '/attachments' : '/admin/attachments';
+  const response = await fetchWithAuth(base + '/' + encodeURIComponent(file.id) + '/content', {
+    headers: farmId ? { 'X-Farm-Id': farmId } : {},
+  });
   if (!response.ok) throw new Error(String(response.status));
   const url = URL.createObjectURL(await response.blob());
-  window.open(url, '_blank', 'noopener');
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.fileName;
+  link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };
 
 /** Files sent with a ticket or one of its messages (docs/api/core-attachments-handoff.md). */
-export const TicketAttachments: React.FC<{ items: TicketAttachment[] | undefined }> = ({
-  items,
-}) => {
+export const TicketAttachments: React.FC<{
+  items: TicketAttachment[] | undefined;
+  farmId?: string;
+}> = ({ items, farmId }) => {
   const { t } = useLingui();
   const [opening, setOpening] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -34,7 +41,7 @@ export const TicketAttachments: React.FC<{ items: TicketAttachment[] | undefined
     setOpening(file.id);
     setFailed(null);
     try {
-      await openFile(file);
+      await openFile(file, farmId);
     } catch {
       setFailed(file.id);
     } finally {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import * as support from './index.ts';
 import {
   DESK_STATUS,
   TICKET_CATEGORY,
@@ -13,6 +14,35 @@ import {
   ticketCode,
   ticketStage,
 } from './index.ts';
+
+test('one opening with a photo, even when the author later repeats the same text', () => {
+  const photo: support.TicketAttachment = {
+    id: 'file',
+    fileName: 'cow.jpg',
+    mediaType: 'image/jpeg',
+    sizeBytes: 123,
+    state: 'BOUND',
+    downloadPath: '/api/v1/attachments/file/content',
+  };
+  const opening: support.TicketMessage = {
+    ticketId: 'ticket',
+    id: 'opening',
+    senderUserId: 'member',
+    sequence: 0,
+    createdAt: '2026-12-13T02:49:00Z',
+    kind: 'REPLY',
+    content: 'Ảnh chụp',
+    attachments: [photo],
+  };
+  const reply = { ...opening, id: 'reply', sequence: 2, attachments: [] };
+  const later = { ...reply, id: 'again', sequence: 5, kind: 'REOPEN_REASON' as const };
+  const thread = support.buildTicketThread([photo], [opening, reply, later]);
+  assert.deepEqual(thread.openingFiles, [photo]);
+  assert.deepEqual(thread.replies, [reply, later]);
+  assert.deepEqual(support.buildTicketThread([], [opening]).openingFiles, [photo]);
+  assert.deepEqual(support.buildTicketThread([], [reply]).replies, [reply]);
+  assert.deepEqual(support.buildTicketThread([photo], []).openingFiles, [photo]);
+});
 
 test('ticket code is the first six hex digits, upper case, with a hash', () => {
   assert.equal(ticketCode('7c21d0e4-1111-2222-3333-444455556666'), '#7C21D0');

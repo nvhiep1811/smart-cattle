@@ -9,23 +9,13 @@ import {
   type TicketCategory,
   type TicketPriority,
 } from '@smartcattle/support-core';
-import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
+import { TicketPicker } from '../components/TicketPicker';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowRight, Camera, ImagePlus, MessageCircle, X } from 'lucide-react-native';
-import { useMemo, useRef, useState } from 'react';
+import { ArrowRight, MessageCircle } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  ActivityIndicator,
-  Keyboard,
-  Linking,
-  Platform,
-  Pressable,
-  Text,
-  View,
-} from 'react-native';
-import { useProfile } from '@/features/auth';
+import { Platform, Text, View } from 'react-native';
 import { appVersion } from '@/lib/device';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import {
@@ -39,12 +29,7 @@ import {
   TextField,
 } from '@/components/ui';
 import { errorFeedback, successFeedback } from '@/utils/motion';
-import {
-  attachmentsUnavailable,
-  MAX_PHOTOS,
-  TicketPhotoUploader,
-  type PendingPhoto,
-} from '../utils/attachments';
+import { useTicketFiles } from '../utils/attachments';
 import { useCreateTicket, useQuota, useTickets } from '../hooks';
 import { CATEGORY_ICON, FIELD_CATEGORIES } from '../utils/visual';
 
@@ -73,76 +58,29 @@ function Label({ children }: { children: string }) {
 export function SupportNewScreen() {
   const { u } = useDesign();
   const { bottom } = useSafeAreaInsets();
-  const { farmId } = useProfile();
+  const uploads = useTicketFiles();
   const tickets = useTickets();
   const quota = useQuota();
   const create = useCreateTicket();
-  const uploader = useRef(new TicketPhotoUploader(farmId));
 
   const [category, setCategory] = useState<TicketCategory>('TECHNICAL');
   const [impact, setImpact] = useState<TicketPriority>('NORMAL');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [photos, setPhotos] = useState<PendingPhoto[]>([]);
-  const [photosOff, setPhotosOff] = useState(false);
 
   const openTicket = useMemo(
     () => (tickets.data ?? []).find((t) => t.status !== 'CLOSED'),
     [tickets.data],
   );
   const limit = quota.data ? quotaLeft(quota.data) : null;
-  const uploading = photos.some((p) => p.state === 'uploading');
+  const uploading = uploads.busy;
   const valid = title.trim().length > 0 && content.trim().length > 0;
   const canSend = valid && !uploading && (limit?.canCreate ?? true) && !create.isPending;
 
-  const addPhoto = async (source: 'camera' | 'library') => {
-    // Neither the picker nor its permission dialog should inherit the form's focused field.
-    Keyboard.dismiss();
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
-    const permission =
-      source === 'camera'
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      if (permission.canAskAgain === false) void Linking.openSettings();
-      return;
-    }
-    const picked =
-      source === 'camera'
-        ? await ImagePicker.launchCameraAsync(options)
-        : await ImagePicker.launchImageLibraryAsync(options);
-    if (picked.canceled || !picked.assets?.[0]) return;
-    const asset = picked.assets[0];
-    const localId = `${Date.now()}`;
-    setPhotos((list) => [...list, { localId, uri: asset.uri, state: 'uploading' }]);
-    try {
-      const id = await uploader.current.upload({
-        uri: asset.uri,
-        width: asset.width,
-        height: asset.height,
-      });
-      setPhotos((list) =>
-        list.map((p) => (p.localId === localId ? { ...p, state: 'ready', attachmentId: id } : p)),
-      );
-    } catch (err) {
-      if (attachmentsUnavailable(err)) {
-        // The server has photos switched off: drop them and keep the form text-only.
-        setPhotosOff(true);
-        setPhotos([]);
-        return;
-      }
-      setPhotos((list) => list.map((p) => (p.localId === localId ? { ...p, state: 'failed' } : p)));
-    }
-  };
-
-  /** Photos ride on the form's draft; a text-only ticket sends no draft at all. */
   const submit = async () => {
-    const ready = photos
-      .filter((p) => p.state === 'ready' && p.attachmentId)
-      .map((p) => p.attachmentId as string);
-    const attach = ready.length
-      ? { attachmentDraftId: await uploader.current.draftId(), attachmentIds: ready }
-      : {};
+    if (!canSend) return;
+    const attach = await uploads.prepare();
+    if (!attach) return;
     create.mutate(
       {
         title: title.trim(),
@@ -292,132 +230,9 @@ export function SupportNewScreen() {
               onChangeText={setContent}
               placeholder="Nhập mô tả"
             />
-            {!photosOff ? (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: u(10),
-                  paddingHorizontal: u(16),
-                  paddingBottom: u(16),
-                }}
-              >
-                {photos.map((p) => (
-                  <View key={p.localId} style={{ width: u(64), height: u(64) }}>
-                    <Image
-                      source={{ uri: p.uri }}
-                      style={{ width: '100%', height: '100%', borderRadius: u(12) }}
-                      contentFit="cover"
-                    />
-                    {p.state === 'uploading' ? (
-                      <View
-                        style={{
-                          position: 'absolute',
-                          inset: 0,
-                          borderRadius: u(12),
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: colors.scrim,
-                        }}
-                      >
-                        <ActivityIndicator color="#fff" />
-                      </View>
-                    ) : null}
-                    {p.state === 'failed' ? (
-                      <View
-                        style={{
-                          position: 'absolute',
-                          inset: 0,
-                          borderRadius: u(12),
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: colors.dangerSoft,
-                        }}
-                      >
-                        <Text
-                          style={[type(u, 11, 14), { color: colors.danger, fontWeight: '500' }]}
-                        >
-                          Lỗi
-                        </Text>
-                      </View>
-                    ) : null}
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Bỏ ảnh"
-                      onPress={() =>
-                        setPhotos((list) => list.filter((x) => x.localId !== p.localId))
-                      }
-                      hitSlop={10}
-                      style={{
-                        position: 'absolute',
-                        top: -u(6),
-                        right: -u(6),
-                        width: u(22),
-                        height: u(22),
-                        borderRadius: 99,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: colors.ink,
-                      }}
-                    >
-                      <X size={u(12)} color="#fff" strokeWidth={3} />
-                    </Pressable>
-                  </View>
-                ))}
-                {photos.length < MAX_PHOTOS ? (
-                  <>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Thêm ảnh màn hình lỗi"
-                      onPress={() => void addPhoto('library')}
-                      style={{
-                        width: u(64),
-                        height: u(64),
-                        borderRadius: u(12),
-                        borderWidth: 1.5,
-                        borderStyle: 'dashed',
-                        borderColor: colors.lineStrong,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <ImagePlus size={u(20)} color={colors.brandDeep} />
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Chụp ảnh"
-                      onPress={() => void addPhoto('camera')}
-                      style={{
-                        width: u(64),
-                        height: u(64),
-                        borderRadius: u(12),
-                        borderWidth: 1.5,
-                        borderStyle: 'dashed',
-                        borderColor: colors.lineStrong,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Camera size={u(20)} color={colors.brandDeep} />
-                    </Pressable>
-                  </>
-                ) : null}
-                {photos.length === 0 ? (
-                  <Text style={[type(u, 12, 17), { flex: 1, color: colors.inkMuted }]}>
-                    Thêm tối đa {MAX_PHOTOS} ảnh màn hình lỗi
-                  </Text>
-                ) : null}
-              </View>
-            ) : (
-              <Text
-                style={[
-                  type(u, 12, 17),
-                  { paddingHorizontal: u(16), paddingBottom: u(14), color: colors.inkMuted },
-                ]}
-              >
-                Gửi ảnh tạm chưa dùng được, bạn mô tả bằng chữ nhé.
-              </Text>
-            )}
+            <View style={{ paddingHorizontal: u(16), paddingBottom: u(12) }}>
+              <TicketPicker uploads={uploads} disabled={create.isPending} />
+            </View>
           </Card>
 
           {create.error ? (
@@ -431,7 +246,7 @@ export function SupportNewScreen() {
           ) : null}
 
           <PrimaryButton
-            label={uploading ? 'Đang gửi ảnh…' : 'Gửi yêu cầu'}
+            label="Gửi yêu cầu"
             disabled={!canSend}
             loading={create.isPending}
             onPress={() => void submit()}

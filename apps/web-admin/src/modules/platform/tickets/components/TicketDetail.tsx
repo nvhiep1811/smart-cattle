@@ -298,13 +298,18 @@ export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
                     </div>
                   ) : t.status === 'OPEN' ? (
                     <ChatComposer
+                      scope={{ admin: true, ticketId: id }}
                       variant="card"
                       recipient={tr`khách`}
                       hint={tr`Gửi tin đầu tiên cũng nhận xử lý yêu cầu`}
-                      onSend={(content) => actions.replyAndTake(content, user?.id)}
+                      onSend={async (payload) => {
+                        await actions.reply.mutateAsync(payload);
+                        await take();
+                      }}
                     />
                   ) : t.status === 'IN_PROGRESS' ? (
                     <ChatComposer
+                      scope={{ admin: true, ticketId: id }}
                       variant="card"
                       recipient={tr`khách`}
                       option={{
@@ -312,17 +317,18 @@ export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
                         checked: resolveOnSend,
                         onChange: setResolveOnSend,
                       }}
-                      onSend={async (content) => {
+                      onSend={async (payload) => {
+                        setTakeError(null);
+                        await actions.reply.mutateAsync(payload);
                         if (resolveOnSend) {
-                          await actions.replyAndResolve(content);
+                          await actions.resolveAfterReply().catch(setTakeError);
                           setResolveOnSend(false);
-                        } else {
-                          await actions.reply.mutateAsync(content);
                         }
                       }}
                     />
                   ) : (
                     <ChatComposer
+                      scope={{ admin: true, ticketId: id }}
                       variant="card"
                       recipient={tr`khách`}
                       placeholder={tr`Nhập tin nhắn`}

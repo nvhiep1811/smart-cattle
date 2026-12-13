@@ -1,3 +1,4 @@
+import type { SupportReply } from '@smartcattle/support-core';
 import type { components } from '@/api/generated/support';
 import { apiRequest, type PageResponse } from '@/api/http';
 
@@ -21,9 +22,9 @@ export const listConversationMessages = (id: string, page: number) =>
     query: { page, size: MESSAGE_PAGE_SIZE },
   });
 
-export const sendConversationMessage = (id: string, content: string, idempotencyKey: string) =>
+export const sendConversationMessage = (id: string, body: SupportReply, idempotencyKey: string) =>
   apiRequest<ConversationMessage>(`/admin/support-conversations/${id}/messages`, {
     method: 'POST',
-    body: { content },
+    body,
     idempotencyKey,
   });

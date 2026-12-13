@@ -1,77 +1,140 @@
+import { useEffect, useRef, useState } from 'react';
 import * as Crypto from 'expo-crypto';
-import { ApiError } from '@/api/errors';
-import { createDraft, createUpload, getAttachment, putContent } from '@/api/support.api';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
+import { Keyboard } from 'react-native';
+import {
+  MAX_FILES,
+  prepareFiles,
+  validateFile,
+  type PendingFile,
+  type UploadApi,
+  type UploadTarget,
+} from '@smartcattle/support-core';
+import {
+  createDraft,
+  createUpload,
+  getAttachment,
+  putContent,
+  cancelUpload,
+} from '@/api/support.api';
+import { useProfile } from '@/features/auth';
 import { compressPhoto } from '@/utils/compressPhoto';
 import { EVIDENCE_PHOTO_PRESET } from '@/utils/photoCompression';
 
-/** A photo picked on the create form, then uploaded and scanned by the server. */
-export type PendingPhoto = {
-  localId: string;
-  uri: string;
-  state: 'uploading' | 'ready' | 'failed';
-  attachmentId?: string;
-};
-
-export const MAX_PHOTOS = 3;
-
-/** True when the server says attachments are switched off or not ready (503, or 404 on the route). */
-export const attachmentsUnavailable = (error: unknown) =>
-  error instanceof ApiError && (error.status === 503 || error.status === 404);
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/**
- * One create form owns one draft: every photo is an intent on that draft, uploaded as raw JPEG bytes,
- * then polled (with backoff, never a busy loop) until the scanner marks it READY.
- */
-export class TicketPhotoUploader {
-  private draft: Promise<string> | null = null;
-  private readonly farmId: string;
-
-  constructor(farmId: string) {
-    this.farmId = farmId;
-  }
-
-  draftId() {
-    if (!this.draft) {
-      const key = Crypto.randomUUID();
-      this.draft = createDraft(this.farmId, key).then((d) => d.id);
-      // A failed draft is retried on the next photo with a fresh key.
-      this.draft.catch(() => {
-        this.draft = null;
-      });
+export function useTicketFiles(ticketId?: string) {
+  const { farmId } = useProfile();
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  const [target] = useState<UploadTarget>(() =>
+    ticketId
+      ? { purpose: 'SUPPORT_TICKET_MESSAGE', parentId: ticketId }
+      : { key: Crypto.randomUUID() },
+  );
+  const [files, setFiles] = useState<PendingFile<string>[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const locked = useRef(false);
+  const pick = async (source: 'camera' | 'library' | 'pdf') => {
+    if (locked.current || files.length >= MAX_FILES) return;
+    locked.current = true;
+    setBusy(true);
+    Keyboard.dismiss();
+    setError('');
+    try {
+      let uri: string, name: string, type: string;
+      if (source === 'pdf') {
+        const picked = await DocumentPicker.getDocumentAsync({
+          type: 'application/pdf',
+          copyToCacheDirectory: true,
+        });
+        if (picked.canceled) return;
+        uri = picked.assets[0].uri;
+        name = picked.assets[0].name.normalize('NFC');
+        type = 'application/pdf';
+      } else {
+        if (source === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+          setError('Hãy cấp quyền camera để chụp ảnh.');
+          return;
+        }
+        const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
+        const picked = await (source === 'camera'
+          ? ImagePicker.launchCameraAsync(options)
+          : ImagePicker.launchImageLibraryAsync(options));
+        if (picked.canceled) return;
+        uri = (await compressPhoto(picked.assets[0], EVIDENCE_PHOTO_PRESET)).uri;
+        name = 'anh-' + Date.now() + '.jpg';
+        type = 'image/jpeg';
+      }
+      const size = new File(uri).size;
+      const file = { name, type, size, source: uri, key: Crypto.randomUUID() };
+      if (validateFile(file)) {
+        setError('Kiểm tra tên và dung lượng tệp. Ảnh tối đa 5 MB, PDF tối đa 10 MB.');
+        return;
+      }
+      setFiles((list) => [...list, file]);
+    } catch {
+      setError('Không chọn được tệp. Vui lòng thử lại.');
+    } finally {
+      locked.current = false;
+      setBusy(false);
     }
-    return this.draft;
-  }
-
-  async upload(photo: { uri: string; width: number; height: number }): Promise<string> {
-    const draftId = await this.draftId();
-    const jpeg = await compressPhoto(photo, EVIDENCE_PHOTO_PRESET);
-    const bytes = await (await fetch(jpeg.uri)).arrayBuffer();
-    const meta = await createUpload(
-      this.farmId,
-      {
-        purpose: 'SUPPORT_TICKET_CREATE',
-        draftId,
-        fileName: `anh-${Date.now()}.jpg`,
-        declaredMediaType: 'image/jpeg',
-        expectedBytes: bytes.byteLength,
+  };
+  const prepare = async () => {
+    if (locked.current) return null;
+    if (!files.length) return {};
+    locked.current = true;
+    setBusy(true);
+    setError('');
+    const api: UploadApi<string> = {
+      draft: (key) => createDraft(farmId, key),
+      intent: (body, key) => createUpload(farmId, body, key),
+      put: async (id, f) => {
+        // In Expo Go the document picker and File.bytes() use different cache scopes.
+        // Read only the local URI returned by the picker or the photo compressor.
+        if (!f.source.startsWith('file://')) throw Error('INVALID_URI');
+        const bytes = await (await fetch(f.source)).arrayBuffer();
+        if (bytes.byteLength !== f.size) throw Error('FILE_CHANGED');
+        return putContent(farmId, '/attachments/' + id + '/content', bytes, f.type);
       },
-      Crypto.randomUUID(),
-    );
-    if (!meta.uploadPath || !meta.statusPath) throw new Error('Upload path missing');
-    await putContent(this.farmId, meta.uploadPath, bytes, 'image/jpeg');
-    for (
-      let attempt = 0, delay = 800;
-      attempt < 12;
-      attempt++, delay = Math.min(delay * 1.6, 5000)
-    ) {
-      const status = await getAttachment(this.farmId, meta.statusPath);
-      if (status.state === 'READY' || status.state === 'BOUND') return meta.id;
-      if (status.state === 'REJECTED' || status.state === 'DELETED')
-        throw new Error('Photo rejected');
-      await wait(delay);
+      status: (id) => getAttachment(farmId, '/attachments/' + id),
+    };
+    try {
+      const result = await prepareFiles(files, api, target, () => active.current);
+      return active.current ? result : null;
+    } catch (e) {
+      setError(
+        e instanceof Error && e.message === 'REJECTED'
+          ? 'Tệp không qua kiểm tra. Hãy bỏ tệp và chọn lại.'
+          : 'Chưa tải được tệp. Hãy thử lại hoặc bỏ tệp để gửi tin nhắn.',
+      );
+      return null;
+    } finally {
+      locked.current = false;
+      setBusy(false);
     }
-    throw new Error('Photo scan timed out');
-  }
+  };
+  const remove = (f: PendingFile<string>) => {
+    setFiles((list) => list.filter((x) => x !== f));
+    setError('');
+    if (f.id) void cancelUpload(farmId, f.id).catch(() => undefined);
+  };
+  return {
+    files,
+    busy,
+    error,
+    pick,
+    remove,
+    prepare,
+    clear: () => {
+      setFiles([]);
+      setError('');
+    },
+  };
 }
