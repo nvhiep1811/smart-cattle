@@ -59,7 +59,7 @@ public class VerifiedFarmTestFixtureController {
                 WHERE username=? AND email=?
                 """, hash(token), request.username().trim(), request.email().trim().toLowerCase(Locale.ROOT));
         if (updated != 1) throw new IllegalStateException("Test registration draft was not created");
-        AuthResponse session = verification.confirm(token);
+        AuthResponse session = verification.confirm(token, request.password(), true, true);
         jdbc.update("DELETE FROM email_outbox WHERE recipient=? AND template_id='FARM_EMAIL_VERIFICATION' "
                 + "AND status='CANCELED'", request.email().trim().toLowerCase(Locale.ROOT));
         return created(session);

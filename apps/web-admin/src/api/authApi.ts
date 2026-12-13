@@ -14,6 +14,9 @@ export const loginWithPassword = (usernameOrEmail: string, password: string, rem
 
 export const fetchCurrentUser = () => apiRequest<ApiUser>('/auth/me');
 
+export const saveMyDisplayName = (displayName: string) =>
+  apiRequest<ApiUser>('/auth/me', { method: 'PATCH', body: { displayName } });
+
 /** Saves the language on the account, so web, mobile and emails follow it. */
 export const saveMyLocale = (locale: 'vi' | 'en') =>
   apiRequest<ApiUser>('/auth/me', { method: 'PATCH', body: { locale } });
@@ -44,7 +47,6 @@ export const logoutSession = async (): Promise<void> => {
 export interface OnboardingInput {
   username: string;
   email: string;
-  password: string;
   displayName?: string;
   farmName: string;
   address?: string;
@@ -70,11 +72,20 @@ export const registerFarm = (input: OnboardingInput) =>
     anonymous: true,
   });
 
-/** Confirms the owner's email with the single-use, 24-hour token and returns the new session. */
-export const confirmFarmEmail = (token: string) =>
-  apiRequest<AuthResponse>('/auth/email/verification/confirm', {
+export type RegistrationReview = Omit<OnboardingInput, 'acceptedTerms'>;
+
+export const previewFarmEmail = (token: string) =>
+  apiRequest<RegistrationReview>('/auth/email/verification/preview', {
     method: 'POST',
     body: { token },
+    anonymous: true,
+  });
+
+/** Confirms the owner's email with the single-use, 24-hour token and returns the new session. */
+export const confirmFarmEmail = (token: string, password: string, acceptedTerms: boolean) =>
+  apiRequest<AuthResponse>('/auth/email/verification/confirm', {
+    method: 'POST',
+    body: { token, password, acceptedTerms },
     anonymous: true,
     cookieSession: true,
     remember: true,

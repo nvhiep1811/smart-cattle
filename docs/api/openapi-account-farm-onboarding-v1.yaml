@@ -16,7 +16,7 @@ paths:
       security: []
       summary: Request verification for an account without creating a farm
       description: |
-        ACCOUNT_ONBOARDING_ENABLED defaults to true. Draft TTL is 7 days. The email token is valid for 24 hours.
+        ACCOUNT_ONBOARDING_ENABLED defaults to false. Draft TTL is 7 days. The email token is valid for 24 hours.
         Same neutral 202 for an existing or unavailable identity; never resets or attaches it.
         No user, farm, membership, subscription or Free allocation before confirmation.
         Body limit 16 KiB. IP and normalized-email throttles are cumulative.
@@ -48,9 +48,12 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [token]
+              required: [token, username, password]
               properties:
                 token: {type: string, minLength: 1, maxLength: 256}
+                username: {type: string, pattern: '^[A-Za-z0-9_.-]{3,50}$', description: Must match the registration}
+                password: {type: string, writeOnly: true, minLength: 8, maxLength: 72, description: At most 72 UTF-8 bytes}
+                displayName: {type: [string, 'null'], maxLength: 150}
       responses:
         '200':
           description: Verified account and application session
@@ -328,11 +331,11 @@ components:
     AccountRegistration:
       type: object
       additionalProperties: false
-      required: [username, email, password]
+      required: [username, email]
       properties:
         username: {type: string, pattern: '^[A-Za-z0-9_.-]{3,50}$'}
         email: {type: string, format: email, maxLength: 150}
-        password: {type: string, minLength: 8, maxLength: 72, writeOnly: true, description: At most 72 UTF-8 bytes, not only characters}
+        password: {type: string, minLength: 8, maxLength: 72, writeOnly: true, deprecated: true, description: Ignored. Set a password during verification.}
         displayName: {type: [string, 'null'], maxLength: 150}
     FarmSetup:
       type: object

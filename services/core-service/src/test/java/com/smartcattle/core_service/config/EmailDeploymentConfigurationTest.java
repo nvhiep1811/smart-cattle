@@ -28,11 +28,11 @@ class EmailDeploymentConfigurationTest {
         Map<?, ?> onboarding = map(map(paths.get("/onboarding/farms")).get("post"));
         assertThat(map(onboarding.get("responses")).containsKey("202")).isTrue();
         assertThat(map(onboarding.get("responses")).containsKey("201")).isFalse();
-        for (String path : List.of("/auth/email/verification/confirm", "/auth/email/verification/resend",
+        for (String path : List.of("/auth/email/verification/preview", "/auth/email/verification/confirm", "/auth/email/verification/resend",
                 "/auth/worker-invitations/accept", "/farms/{farmId}/workers/{membershipId}/invitation")) {
             assertThat(paths.containsKey(path)).as("Documented path %s", path).isTrue();
         }
-        for (String path : List.of("/auth/email/verification/confirm", "/auth/email/verification/resend")) {
+        for (String path : List.of("/auth/email/verification/preview", "/auth/email/verification/confirm", "/auth/email/verification/resend")) {
             Map<?, ?> responses = map(map(map(paths.get(path)).get("post")).get("responses"));
             assertThat(responses.containsKey("413")).as("Body limit for %s", path).isTrue();
             assertThat(responses.containsKey("429")).as("Rate limit for %s", path).isTrue();

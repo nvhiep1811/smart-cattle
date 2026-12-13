@@ -6,10 +6,9 @@ import { resendFarmEmail, type HerdSize } from '../../../api/authApi';
 import { useProvinceNames } from '../../../hooks/queries/tenant/useMyFarms';
 import { useAuth } from '../../../hooks/useAuth';
 import { useLanguage } from '../../../hooks/useLanguage';
-import { ArrowRight, Check, Eye, EyeOff, MailCheck } from 'lucide-react';
+import { ArrowRight, Check, MailCheck } from 'lucide-react';
 import { CodeChip, SearchSelect, type SearchOption, type SearchSection } from './SearchSelect';
 import { toE164Phone } from '@/utils/phone';
-import { evaluateNewPassword } from '@/utils/passwordRules';
 import { countries, dialOf, guessCountry, isE164, toE164 } from '../geo/countries';
 
 /**
@@ -53,8 +52,6 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
   const [herdSize, setHerdSize] = useState<HerdSize | null>(null);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Registration waits for the emailed link; this holds the address it was sent to.
@@ -115,21 +112,11 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
       setError(t`Số điện thoại chưa đúng. Chọn mã vùng rồi nhập số, ví dụ 0912 345 678.`);
       return;
     }
-    const passwordChecks = evaluateNewPassword(password, password);
-    if (!passwordChecks.longEnough) {
-      setError(t`Mật khẩu cần ít nhất 8 ký tự (không chỉ gồm khoảng trắng).`);
-      return;
-    }
-    if (!passwordChecks.withinByteLimit) {
-      setError(t`Mật khẩu quá dài, vui lòng rút ngắn bớt.`);
-      return;
-    }
     setIsLoading(true);
     try {
       await register({
         username: usernameFromEmail(email),
         email: email.trim(),
-        password,
         displayName: ownerName.trim() || undefined,
         farmName: farmName.trim(),
         countryCode,
@@ -146,7 +133,7 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
         err instanceof ApiError && err.status === 409
           ? t`Email hoặc tên đăng nhập đã được dùng.`
           : err instanceof ApiError && err.status === 400
-            ? t`Thông tin chưa hợp lệ: kiểm tra số điện thoại, mật khẩu cần ít nhất 8 ký tự.`
+            ? t`Vui lòng kiểm tra lại thông tin đăng ký.`
             : t`Không tạo được trang trại, vui lòng thử lại.`,
       );
     } finally {
@@ -395,7 +382,7 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
           </div>
         </fieldset>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4">
           <div>
             <label htmlFor={id('email')} className={labelClass}>
               {t`Email`}
@@ -411,35 +398,6 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
               placeholder={t`Nhập email`}
               className={fieldClass}
             />
-          </div>
-
-          <div>
-            <label htmlFor={id('password')} className={labelClass}>
-              {t`Mật khẩu`}{' '}
-              <span className="font-medium text-zinc-400">· {t`ít nhất 8 ký tự`}</span>
-            </label>
-            <div className="relative">
-              <input
-                id={id('password')}
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={8}
-                maxLength={72}
-                autoComplete="new-password"
-                placeholder={t`Nhập mật khẩu`}
-                className={`${fieldClass} pr-11`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? t`Ẩn mật khẩu` : t`Hiện mật khẩu`}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer p-1"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
           </div>
         </div>
 

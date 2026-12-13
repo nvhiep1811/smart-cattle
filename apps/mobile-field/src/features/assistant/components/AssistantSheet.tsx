@@ -3,13 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import {
   Camera,
+  ListChecks,
+  PackageOpen,
   Package,
   Scale,
   Send,
   SquarePen,
   Syringe,
   Tag,
-  Warehouse,
   X,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -35,7 +36,11 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
-import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import {
+  GestureDetector,
+  GestureHandlerRootView,
+  usePanGesture,
+} from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -58,6 +63,7 @@ import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { useAssistant, type HandoffTurn, type Pending } from '../hooks/useAssistant';
 import { classifyAgentFailure, type AgentFailure } from '../utils/agentView';
 import {
+  fieldShortcuts,
   mergeConversationTimeline,
   type AssistantScreenContext,
   type FieldHandoff,
@@ -191,7 +197,7 @@ const Conversation = memo(function Conversation({
   onResetConversation: () => void;
   onDismiss: () => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { u } = useDesign();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const shown = useRef(false);
@@ -201,7 +207,10 @@ const Conversation = memo(function Conversation({
   useEffect(() => {
     const animated = shown.current;
     shown.current = true;
-    const id = setTimeout(() => scroll.current?.scrollToEnd({ animated }), 60);
+    const id = setTimeout(() => {
+      if (turns === 0) scroll.current?.scrollTo({ y: 0, animated: false });
+      else scroll.current?.scrollToEnd({ animated });
+    }, 60);
     return () => clearTimeout(id);
   }, [turns, failed]);
 
@@ -327,6 +336,7 @@ const Conversation = memo(function Conversation({
                 alignItems: 'center',
                 gap: u(6),
                 minHeight: Math.max(48, u(48)),
+                minWidth: u(160),
                 maxWidth: '100%',
                 paddingHorizontal: u(12),
                 paddingVertical: u(8),
@@ -340,7 +350,10 @@ const Conversation = memo(function Conversation({
               <s.icon size={u(16)} color={s.tone} />
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={[iosText(u, 'subheadline', '600'), { color: colors.ink, minWidth: 0, flexShrink: 1 }]}
+                style={[
+                  iosText(u, 'subheadline', '600'),
+                  { color: colors.ink, minWidth: 0, flexGrow: 1, flexShrink: 1 },
+                ]}
               >
                 {s.text}
               </Text>
@@ -434,7 +447,11 @@ const Conversation = memo(function Conversation({
                               backgroundColor: colors.brand,
                               justifyContent: 'center',
                             }
-                          : { minHeight: Math.max(40, u(40)), paddingHorizontal: u(12), justifyContent: 'center' }
+                          : {
+                              minHeight: Math.max(40, u(40)),
+                              paddingHorizontal: u(12),
+                              justifyContent: 'center',
+                            }
                       }
                     >
                       <Text
@@ -450,7 +467,11 @@ const Conversation = memo(function Conversation({
                     <Pressable
                       accessibilityRole="button"
                       onPress={onDismiss}
-                      style={{ minHeight: Math.max(40, u(40)), paddingHorizontal: u(12), justifyContent: 'center' }}
+                      style={{
+                        minHeight: Math.max(40, u(40)),
+                        paddingHorizontal: u(12),
+                        justifyContent: 'center',
+                      }}
                     >
                       <Text
                         maxFontSizeMultiplier={MAX_SCALE}
@@ -467,14 +488,19 @@ const Conversation = memo(function Conversation({
             <AssistantTurn>
               <View
                 accessibilityLabel={t`Trợ lý đang trả lời`}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: u(8), paddingVertical: u(6) }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: u(8),
+                  paddingVertical: u(6),
+                }}
               >
                 <ActivityIndicator size="small" color={colors.brand} />
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={[iosText(u, 'footnote'), { color: colors.inkMuted }]}
                 >
-                  Đang tra dữ liệu trại…
+                  {i18n.locale === 'en' ? 'Checking farm records…' : 'Đang tra dữ liệu trại…'}
                 </Text>
               </View>
             </AssistantTurn>
@@ -503,16 +529,18 @@ function SheetHead({
   onToggle: () => void;
   onClose: () => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { u } = useDesign();
   const contextLabel = context?.cattleCode
-    ? `Bò ${context.cattleCode}${context.barnName ? ` · ${context.barnName}` : ''}`
+    ? `${i18n.locale === 'en' ? 'Cattle' : 'Bò'} ${context.cattleCode}${context.barnName ? ` · ${context.barnName}` : ''}`
     : context?.barnName
       ? context.barnName
-      : context?.taskTitle ?? null;
+      : (context?.taskTitle ?? null);
 
   return (
-    <View style={{ paddingTop: u(8), paddingBottom: u(10), backgroundColor: colors.ground, gap: u(8) }}>
+    <View
+      style={{ paddingTop: u(8), paddingBottom: u(10), backgroundColor: colors.ground, gap: u(8) }}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t`Mở rộng trợ lý`}
@@ -521,7 +549,12 @@ function SheetHead({
         style={{ alignSelf: 'center', paddingVertical: u(2) }}
       >
         <View
-          style={{ width: u(40), height: u(5), borderRadius: 99, backgroundColor: colors.lineStrong }}
+          style={{
+            width: u(40),
+            height: u(5),
+            borderRadius: 99,
+            backgroundColor: colors.lineStrong,
+          }}
         />
       </Pressable>
       <View
@@ -612,11 +645,11 @@ function SheetHead({
               maxFontSizeMultiplier={MAX_SCALE}
               style={[iosText(u, 'caption1', '600'), { color: colors.brandInk, maxWidth: u(240) }]}
             >
-              {`Đang gắn: ${contextLabel}`}
+              {`${i18n.locale === 'en' ? 'Context' : 'Đang gắn'}: ${contextLabel}`}
             </Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Gỡ ngữ cảnh đang gắn"
+              accessibilityLabel={i18n.locale === 'en' ? 'Remove context' : 'Gỡ ngữ cảnh đang gắn'}
               hitSlop={8}
               onPress={onClearContext}
               style={{
@@ -657,7 +690,7 @@ function Sheet({
   composerRef: RefObject<ComposerHandle | null>;
   initialDraft: string;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { u } = useDesign();
   const insets = useSafeAreaInsets();
   const { height: screen } = useWindowDimensions();
@@ -702,34 +735,66 @@ function Sheet({
   }, [open]);
 
   const suggestions = useMemo<Suggestion[]>(() => {
+    const en = i18n.locale === 'en';
     if (activeContext?.cattleCode) {
       const code = activeContext.cattleCode;
       return [
-        { icon: Syringe, text: `Mũi tiêm gần nhất của ${code}?`, tone: '#7c3aed' },
-        { icon: Scale, text: `Cập nhật cân nặng / nhiệt độ ${code}`, tone: colors.brand },
-        { icon: Send, text: `Xin cách ly / chuyển chuồng ${code}`, tone: '#1d4ed8' },
-        { icon: Camera, text: 'Mở chụp kiểm tra da nổi cục', tone: colors.amber },
+        {
+          icon: Syringe,
+          text: en ? `When was ${code} last vaccinated?` : `Mũi tiêm gần nhất của ${code}?`,
+          tone: '#7c3aed',
+        },
+        {
+          icon: Scale,
+          text: en ? fieldShortcuts.readings : 'Cập nhật cân nặng / nhiệt độ',
+          tone: colors.brand,
+        },
+        { icon: Send, text: en ? fieldShortcuts.isolation : 'Xin cách ly', tone: colors.amber },
+        { icon: Send, text: en ? fieldShortcuts.transfer : 'Xin chuyển chuồng', tone: '#1d4ed8' },
+        {
+          icon: Camera,
+          text: en ? fieldShortcuts.scan : 'Mở chụp kiểm tra da nổi cục',
+          tone: colors.amber,
+        },
       ];
     }
     return [
       { icon: Syringe, text: t`Lịch tiêm tuần này`, tone: '#7c3aed' },
-      { icon: Warehouse, text: t`Các chuồng đang nuôi bao nhiêu con?`, tone: '#c2410c' },
-      { icon: Package, text: 'Tồn kho cám và thuốc hiện tại?', tone: colors.amber },
-      { icon: Scale, text: 'Cập nhật cân nặng / nhiệt độ', tone: colors.brand },
-      { icon: Send, text: 'Xin thêm vật tư / chuyển chuồng', tone: '#1d4ed8' },
-      { icon: Camera, text: 'Mở chụp kiểm tra da nổi cục', tone: colors.brand },
+      {
+        icon: ListChecks,
+        text: en ? 'What tasks do I have today?' : 'Hôm nay tôi có việc gì?',
+        tone: '#c2410c',
+      },
+      {
+        icon: Package,
+        text: en ? 'How much feed and medicine is in stock?' : 'Tồn kho cám và thuốc hiện tại?',
+        tone: colors.amber,
+      },
+      {
+        icon: PackageOpen,
+        text: en ? fieldShortcuts.supplies : 'Xin thêm vật tư',
+        tone: colors.brand,
+      },
+      {
+        icon: Scale,
+        text: en ? fieldShortcuts.readings : 'Cập nhật cân nặng / nhiệt độ',
+        tone: colors.brand,
+      },
+      { icon: Send, text: en ? fieldShortcuts.transfer : 'Xin chuyển chuồng', tone: '#1d4ed8' },
+      {
+        icon: Camera,
+        text: en ? fieldShortcuts.scan : 'Mở chụp kiểm tra da nổi cục',
+        tone: colors.brand,
+      },
     ];
-  }, [activeContext?.cattleCode, t]);
+  }, [activeContext?.cattleCode, i18n.locale, t]);
 
   const { ask, dismiss } = a;
   const handleSend = useCallback(
     (text: string) => ask(text, activeContext, openTasks),
     [ask, activeContext, openTasks],
   );
-  const onPick = useCallback(
-    (s: Suggestion) => handleSend(s.text),
-    [handleSend],
-  );
+  const onPick = useCallback((s: Suggestion) => handleSend(s.text), [handleSend]);
   const onEditFailed = useCallback(
     (failed: Pending) => {
       composer.current?.prefill(failed.content);
@@ -851,6 +916,7 @@ export const AssistantSheet = memo(function AssistantSheet({
   screenContext?: AssistantScreenContext | null;
   openTasks?: readonly TodayTaskHint[];
 }) {
+  const { i18n } = useLingui();
   const { farmId } = useProfile();
   const online = useOnline();
   const composerRef = useRef<ComposerHandle>(null);
@@ -994,7 +1060,11 @@ export const AssistantSheet = memo(function AssistantSheet({
         fuzzy
         loadingCodes={cattleQuery.isLoading}
         metaByCode={cattleMetaByCode}
-        missLabel={(code) => `Thẻ ${code} không có trong trang trại`}
+        missLabel={(code) =>
+          i18n.locale === 'en'
+            ? `Tag ${code} was not found on this farm`
+            : `Thẻ ${code} không có trong trang trại`
+        }
         onFound={handleTagFound}
         onClose={() => setScannerOpen(false)}
       />

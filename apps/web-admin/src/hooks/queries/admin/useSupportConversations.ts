@@ -1,3 +1,4 @@
+import type { SupportReply } from '@smartcattle/support-core';
 import { useEffect, useMemo, useRef } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { newIdempotencyKey } from '@/api/http';
@@ -87,11 +88,12 @@ export const useSendConversationMessage = (id: string) => {
   const queryClient = useQueryClient();
   const attempt = useRef<{ content: string; key: string } | null>(null);
   return useMutation({
-    mutationFn: (content: string) => {
+    mutationFn: (payload: SupportReply) => {
+      const content = JSON.stringify(payload);
       if (attempt.current?.content !== content) {
         attempt.current = { content, key: newIdempotencyKey() };
       }
-      return sendConversationMessage(id, content, attempt.current.key);
+      return sendConversationMessage(id, payload, attempt.current.key);
     },
     onSuccess: () => {
       attempt.current = null;

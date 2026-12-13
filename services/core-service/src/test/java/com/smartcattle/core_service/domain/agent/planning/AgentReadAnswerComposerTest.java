@@ -22,6 +22,21 @@ class AgentReadAnswerComposerTest {
         return AgentReadAnswerComposer.facts(data, vi, "fcr.summary");
     }
 
+    @Test void pagedAnswersKeepTheMatchCountButNotPaginationInternals() {
+        var data = JSON.readTree("""
+                {"page":0,"size":20,"totalElements":35,"totalPages":2,"items":[{"size":7}]}
+                """);
+        var facts = AgentReadAnswerComposer.facts(data, Locale.ENGLISH, "work_task.list");
+        assertThat(facts).extracting(AgentReadAnswerComposer.Fact::path)
+                .containsExactly("matchingRecords", "items[0].size");
+        assertThat(facts).extracting(AgentReadAnswerComposer.Fact::value).containsExactly("35", "7");
+        var nested = JSON.readTree("""
+                {"page":{"page":0,"size":20,"totalElements":0,"totalPages":0},"items":[]}
+                """);
+        assertThat(AgentReadAnswerComposer.facts(nested, vi, "work_task.list"))
+                .containsExactly(new AgentReadAnswerComposer.Fact("F1", "matchingRecords", "0"));
+    }
+
     @Test void factsLeaveOutIdsAndWriteNumbersTheVietnameseWay() {
         var facts = facts();
         assertThat(facts).extracting(AgentReadAnswerComposer.Fact::path)
@@ -100,6 +115,34 @@ class AgentReadAnswerComposerTest {
                 .extracting(AgentReadAnswerComposer.Fact::value)
                 .containsExactly("24/11/2026", "08:00", "08:00 ngày 24/11/2026", "2026-11-24",
                         "01:00 ngày 24/11/2026 (UTC)");
+    }
+
+    @Test void checkOnlyGeneratedProseNotFarmTextForLanguageDrift() {
+        var facts = AgentReadAnswerComposer.facts(JSON.readTree("""
+                {"initialHealthStatus":"Bình thường","status":"ACTIVE"}
+                """), Locale.ENGLISH, "cattle.get");
+        assertThat(AgentReadAnswerComposer.render("""
+                {"paragraphs":["Cân nặng lúc nhập chuồng của bò là {{F1}}."]}
+                """, facts, Locale.ENGLISH)).isEmpty();
+        assertThat(AgentReadAnswerComposer.render("""
+                {"paragraphs":["The animal is {{F2}} on the farm."]}
+                """, facts, Locale.ENGLISH)).isEmpty();
+        assertThat(AgentReadAnswerComposer.render("""
+                {"paragraphs":["Health on arrival: {{F1}}."]}
+                """, facts, Locale.ENGLISH)).contains("Health on arrival: Bình thường.");
+    }
+
+    @Test void cattleFactsTranslateEnumsButKeepTheFarmersText() {
+        var data = JSON.readTree("""
+                {"code":"ACTIVE","status":"ACTIVE","sex":"MALE","breed":"Lai Sind"}
+                """);
+        assertThat(AgentReadAnswerComposer.facts(data, vi, "cattle.get"))
+                .extracting(AgentReadAnswerComposer.Fact::value)
+                .containsExactly("ACTIVE", "đang nuôi", "đực", "Lai Sind");
+        assertThat(AgentReadAnswerComposer.facts(data, Locale.ENGLISH, "cattle.list"))
+                .extracting(AgentReadAnswerComposer.Fact::value)
+                .containsExactly("ACTIVE", "on the farm", "male", "Lai Sind");
+        assertThat(data.path("status").asString()).isEqualTo("ACTIVE");
     }
 
     @Test void statusLabelsFollowTheToolAndLocaleWithoutRenamingBusinessData() {

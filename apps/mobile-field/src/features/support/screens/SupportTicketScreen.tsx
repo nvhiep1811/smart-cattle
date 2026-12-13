@@ -1,5 +1,7 @@
 import {
   awaitingMember,
+  buildTicketThread,
+  type TicketAttachment,
   MEMBER_CLOSE_TEXT,
   supportErrorText,
   TICKET_CATEGORY,
@@ -7,6 +9,11 @@ import {
   ticketCode,
   ticketStage,
 } from '@smartcattle/support-core';
+import { TicketPicker } from '../components/TicketPicker';
+import { useTicketFiles } from '../utils/attachments';
+import * as Sharing from 'expo-sharing';
+import { File, Paths } from 'expo-file-system';
+import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -14,6 +21,7 @@ import {
   Clock,
   Hand,
   Info,
+  Paperclip,
   LifeBuoy,
   RotateCcw,
   Send,
@@ -24,6 +32,7 @@ import {
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Platform,
   Pressable,
   RefreshControl,
@@ -33,7 +42,9 @@ import {
   View,
 } from 'react-native';
 import { colors } from '@/theme/colors';
-import { useProfile } from '@/features/auth';
+import { calculateInitials } from '@/features/profile';
+import { API_URL } from '@/config';
+import { useProtectedImage, useImageHeaders } from '@/hooks';
 import { MAX_SCALE, useDesign } from '@/theme';
 import { EmptyState, KeyboardAwareView, ScreenHeader } from '@/components/ui';
 import { CircularStepTimeline, type MilestoneStep } from '../components/CircularStepTimeline';
@@ -55,6 +66,7 @@ type ConversationItem =
       senderRole: 'user' | 'support';
       senderName: string;
       senderInitials: string;
+      attachments: TicketAttachment[];
       timestamp: string;
       content: string;
       isInitialRequest?: boolean;
@@ -62,9 +74,71 @@ type ConversationItem =
       isReopenReason?: boolean;
     };
 
+function TicketFile({ file }: { file: TicketAttachment }) {
+  const { u } = useDesign();
+  const url = API_URL + '/attachments/' + encodeURIComponent(file.id) + '/content';
+  const headers = useImageHeaders();
+  const image = useProtectedImage(file.mediaType.startsWith('image/') ? url : null);
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState(false);
+  const open = async () => {
+    if (opening || !headers) return;
+    setOpening(true);
+    setError(false);
+    let temp: File | undefined;
+    try {
+      if (!(await Sharing.isAvailableAsync())) throw Error('Unavailable');
+      let uri = image.uri;
+      if (!uri) {
+        const response = await fetch(url, { headers });
+        if (!response.ok) throw Error('Unavailable');
+        const ext =
+          file.mediaType === 'application/pdf'
+            ? 'pdf'
+            : file.mediaType === 'image/png'
+              ? 'png'
+              : 'jpg';
+        temp = new File(Paths.cache, Crypto.randomUUID() + '.' + ext);
+        temp.write(new Uint8Array(await response.arrayBuffer()));
+        uri = temp.uri;
+      }
+      await Sharing.shareAsync(uri, { mimeType: file.mediaType, dialogTitle: file.fileName });
+    } catch {
+      setError(true);
+    } finally {
+      setOpening(false);
+      if (temp?.exists) temp.delete();
+    }
+  };
+  return (
+    <Pressable
+      onPress={() => void open()}
+      disabled={opening || !headers}
+      accessibilityRole="button"
+      accessibilityLabel={'Mở ' + file.fileName}
+      style={{ minHeight: 44, justifyContent: 'center' }}
+    >
+      {image.uri ? (
+        <Image
+          source={{ uri: image.uri }}
+          resizeMode="contain"
+          style={{ width: '100%', height: u(160), borderRadius: u(10) }}
+        />
+      ) : null}
+      <Text style={{ fontSize: u(14), color: colors.brandDeep }}>
+        {opening ? 'Đang tải…' : file.fileName}
+      </Text>
+      {error && (
+        <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+          Không mở được tệp. Hãy thử lại.
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
 export function SupportTicketScreen({ id }: { id: string }) {
   const { u } = useDesign();
-  const { userId } = useProfile();
   // A new ticket replaces the form, and a web refresh drops history, so there may be no screen behind.
   const backToList = () => (router.canGoBack() ? router.back() : router.replace('/support'));
 
@@ -76,6 +150,10 @@ export function SupportTicketScreen({ id }: { id: string }) {
   const [draft, setDraft] = useState('');
   const [reopeningMode, setReopeningMode] = useState(false);
   const [showRateModal, setShowRateModal] = useState(false);
+  const uploads = useTicketFiles(id);
+  const [showFiles, setShowFiles] = useState(false);
+  const canSend = !!draft.trim() || (!reopeningMode && uploads.files.length > 0);
+  const busy = uploads.busy || replyMutation.isPending || reopenMutation.isPending;
 
   const ticket = ticketQuery.data;
 
@@ -121,17 +199,20 @@ export function SupportTicketScreen({ id }: { id: string }) {
     if (!ticket) return [];
     const list: ConversationItem[] = [];
 
-    // 1. Initial ticket creation
+    const { openingFiles, replies } = buildTicketThread(
+      ticket.attachments,
+      messagesQuery.data ?? [],
+    );
+    const memberName = ticket.createdByName?.trim() || 'Bạn';
+    const memberInitials = calculateInitials(ticket.createdByName?.trim());
     list.push({
       id: `init-${ticket.id}`,
       type: 'message',
       senderRole: 'user',
-      senderName: ticket.createdByName || 'Bạn',
-      senderInitials: (ticket.createdByName
-        ? ticket.createdByName.slice(0, 2)
-        : 'BẠ'
-      ).toUpperCase(),
-      timestamp: when(ticket.createdAt),
+      senderName: memberName,
+      senderInitials: memberInitials,
+      attachments: openingFiles,
+      timestamp: ticket.createdAt,
       content: ticket.content,
       isInitialRequest: true,
       title: 'NỘI DUNG YÊU CẦU BAN ĐẦU',
@@ -143,22 +224,21 @@ export function SupportTicketScreen({ id }: { id: string }) {
         id: `event-accepted-${ticket.id}`,
         type: 'event',
         title: 'Hỗ trợ SmartCattle đã tiếp nhận phiếu',
-        timestamp: when(ticket.acceptedAt),
+        timestamp: ticket.acceptedAt,
         icon: 'wrench',
       });
     }
 
-    // 3. Real messages from messagesQuery
-    const msgs = messagesQuery.data ?? [];
-    for (const msg of msgs) {
-      const isUser = msg.senderUserId === userId;
+    for (const msg of replies) {
+      const isUser = msg.senderUserId === ticket.createdBy;
       list.push({
         id: msg.id,
         type: 'message',
         senderRole: isUser ? 'user' : 'support',
-        senderName: isUser ? ticket.createdByName || 'Bạn' : 'Hỗ trợ SmartCattle',
-        senderInitials: isUser ? 'BẠ' : 'SC',
-        timestamp: when(msg.createdAt),
+        senderName: isUser ? memberName : 'Hỗ trợ SmartCattle',
+        senderInitials: isUser ? memberInitials : 'SC',
+        attachments: msg.attachments,
+        timestamp: msg.createdAt,
         content: msg.content,
         isReopenReason: msg.kind === 'REOPEN_REASON',
       });
@@ -169,7 +249,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
         id: `event-resolved-${ticket.id}`,
         type: 'event',
         title: 'Hỗ trợ SmartCattle đã đánh dấu giải quyết',
-        timestamp: when(ticket.resolvedAt),
+        timestamp: ticket.resolvedAt,
         icon: 'check',
       });
     }
@@ -179,17 +259,17 @@ export function SupportTicketScreen({ id }: { id: string }) {
         id: `event-closed-${ticket.id}`,
         type: 'event',
         title: ticket.closeReason ? MEMBER_CLOSE_TEXT[ticket.closeReason] : 'Yêu cầu đã đóng',
-        timestamp: when(ticket.closedAt),
+        timestamp: ticket.closedAt,
         icon: 'star',
       });
     }
 
-    return list;
-  }, [ticket, messagesQuery.data, userId]);
+    return list.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+  }, [ticket, messagesQuery.data]);
 
-  const handleSendReply = () => {
+  const handleSendReply = async () => {
     const text = draft.trim();
-    if (!text || !ticket) return;
+    if (!ticket || !canSend || busy || ticket.status === 'CLOSED') return;
 
     if (reopeningMode) {
       reopenMutation.mutate(
@@ -202,11 +282,18 @@ export function SupportTicketScreen({ id }: { id: string }) {
         },
       );
     } else {
-      replyMutation.mutate(text, {
-        onSuccess: () => {
-          setDraft('');
+      const attached = await uploads.prepare();
+      if (!attached) return;
+      replyMutation.mutate(
+        { content: text, ...attached },
+        {
+          onSuccess: () => {
+            uploads.clear();
+            setShowFiles(false);
+            setDraft('');
+          },
         },
-      });
+      );
     }
   };
 
@@ -510,7 +597,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
               </Text>
               <View style={{ flex: 1, height: 1, backgroundColor: '#e6e8e6' }} />
               <Text style={{ fontSize: u(11), color: '#6b716d' }}>
-                {conversationItems.length} tin
+                {conversationItems.filter((item) => item.type === 'message').length} tin
               </Text>
             </View>
 
@@ -574,7 +661,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                           marginLeft: 'auto',
                         }}
                       >
-                        {item.timestamp}
+                        {when(item.timestamp)}
                       </Text>
                     </View>
                   );
@@ -627,6 +714,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                       >
                         <Text
                           style={{
+                            flexShrink: 1,
                             fontSize: u(13),
                             fontWeight: '600',
                             color: '#111412',
@@ -661,7 +749,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                             marginLeft: 'auto',
                           }}
                         >
-                          {item.timestamp}
+                          {when(item.timestamp)}
                         </Text>
                       </View>
 
@@ -701,7 +789,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                             {item.content}
                           </Text>
                         </View>
-                      ) : (
+                      ) : item.content ? (
                         <View
                           style={{
                             padding: u(10),
@@ -722,7 +810,10 @@ export function SupportTicketScreen({ id }: { id: string }) {
                             {item.content}
                           </Text>
                         </View>
-                      )}
+                      ) : null}
+                      {item.attachments?.map((file) => (
+                        <TicketFile key={file.id} file={file} />
+                      ))}
                     </View>
                   </View>
                 );
@@ -732,7 +823,11 @@ export function SupportTicketScreen({ id }: { id: string }) {
         </ScrollView>
 
         {/* Bottom Input or Resolution Notice Bar */}
-        {isWaiting && !reopeningMode ? (
+        {isClosed ? (
+          <Text style={{ padding: u(14), textAlign: 'center', color: colors.inkMuted }}>
+            Yêu cầu đã đóng
+          </Text>
+        ) : isWaiting && !reopeningMode ? (
           <View
             style={{
               flexDirection: 'row',
@@ -770,12 +865,36 @@ export function SupportTicketScreen({ id }: { id: string }) {
               backgroundColor: '#ffffff',
             }}
           >
+            {!reopeningMode && (
+              <TicketPicker uploads={uploads} expanded={showFiles} disabled={busy} />
+            )}
+            {replyMutation.isError && !reopeningMode && (
+              <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+                {supportErrorText(replyMutation.error)}
+              </Text>
+            )}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(8) }}>
+              {!reopeningMode && (
+                <Pressable
+                  disabled={busy}
+                  accessibilityLabel="Đính kèm"
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showFiles }}
+                  onPress={() => setShowFiles(!showFiles)}
+                  style={{
+                    minWidth: 44,
+                    minHeight: 44,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Paperclip color={colors.brandDeep} size={u(21)} />
+                </Pressable>
+              )}
               <TextInput
+                editable={!busy}
                 accessibilityLabel="Nhắn cho SmartCattle"
-                placeholder={
-                  reopeningMode ? 'Nhập lý do' : 'Nhập tin nhắn'
-                }
+                placeholder={reopeningMode ? 'Nhập lý do' : 'Nhập tin nhắn'}
                 placeholderTextColor="#71717a"
                 value={draft}
                 onChangeText={setDraft}
@@ -799,18 +918,18 @@ export function SupportTicketScreen({ id }: { id: string }) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Gửi tin nhắn"
-                disabled={!draft.trim() || replyMutation.isPending || reopenMutation.isPending}
-                onPress={handleSendReply}
+                disabled={!canSend || busy}
+                onPress={() => void handleSendReply()}
                 style={{
                   width: Math.max(44, u(42)),
                   height: Math.max(44, u(42)),
                   borderRadius: Math.max(22, u(21)),
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: draft.trim() ? colors.brand : '#e6e8e6',
+                  backgroundColor: canSend && !busy ? colors.brand : '#e6e8e6',
                 }}
               >
-                <SendHorizontal size={u(18)} color={draft.trim() ? '#ffffff' : '#6b716d'} />
+                <SendHorizontal size={u(18)} color={canSend && !busy ? '#ffffff' : '#6b716d'} />
               </Pressable>
             </View>
           </View>

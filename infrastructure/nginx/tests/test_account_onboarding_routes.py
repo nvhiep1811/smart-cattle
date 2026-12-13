@@ -25,7 +25,8 @@ class AccountOnboardingRouteContract(unittest.TestCase):
             auth = re.search(r'location ~ (\^/api/v1/\(auth/[^\n]+) \{([^}]+)\}', text)
             self.assertIsNotNone(auth)
             self.assertIn('client_max_body_size 16k;', auth[2])
-            for suffix in ('registrations', 'registrations/verify', 'registrations/resend'):
+            for suffix in ('registrations', 'registrations/verify', 'registrations/resend',
+                           'email/verification/preview', 'email/verification/confirm', 'email/verification/resend'):
                 with self.subTest(config=config, route=suffix):
                     self.assertIsNotNone(re.fullmatch(auth[1], '/api/v1/auth/' + suffix))
             self.assertIsNone(re.fullmatch(auth[1], '/api/v1/auth/registrations/unknown'))

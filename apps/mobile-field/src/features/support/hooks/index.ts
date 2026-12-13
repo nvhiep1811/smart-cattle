@@ -1,4 +1,4 @@
-import { awaitingMember, type TicketDetail } from '@smartcattle/support-core';
+import { awaitingMember, type SupportReply, type TicketDetail } from '@smartcattle/support-core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { useRef } from 'react';
@@ -81,14 +81,28 @@ function useRefresh() {
  * Create keeps one Idempotency-Key per filled-in form: a lost response is retried with the same
  * key and payload, so the server returns the first ticket instead of opening a second one.
  */
+function useSendKey() {
+  const attempt = useRef<{ body: string; key: string } | null>(null);
+  const keyFor = (payload: unknown) => {
+    const body = JSON.stringify(payload);
+    if (attempt.current?.body !== body) attempt.current = { body, key: Crypto.randomUUID() };
+    return attempt.current.key;
+  };
+  return {
+    keyFor,
+    reset: () => {
+      attempt.current = null;
+    },
+  };
+}
 export function useCreateTicket() {
   const { farmId } = useProfile();
   const refresh = useRefresh();
-  const key = useRef(Crypto.randomUUID());
+  const key = useSendKey();
   return useMutation({
-    mutationFn: (ticket: NewTicket) => createTicket(farmId, ticket, key.current),
+    mutationFn: (ticket: NewTicket) => createTicket(farmId, ticket, key.keyFor(ticket)),
     onSuccess: () => {
-      key.current = Crypto.randomUUID();
+      key.reset();
       void refresh();
     },
   });
@@ -97,11 +111,11 @@ export function useCreateTicket() {
 export function useReply(id: string) {
   const { farmId } = useProfile();
   const refresh = useRefresh();
-  const key = useRef(Crypto.randomUUID());
+  const key = useSendKey();
   return useMutation({
-    mutationFn: (content: string) => reply(farmId, id, { content }, key.current),
+    mutationFn: (payload: SupportReply) => reply(farmId, id, payload, key.keyFor(payload)),
     onSuccess: () => {
-      key.current = Crypto.randomUUID();
+      key.reset();
       void refresh();
     },
   });

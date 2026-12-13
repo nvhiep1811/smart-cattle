@@ -2,6 +2,7 @@ package com.smartcattle.core_service.integration.farm;
 
 import com.smartcattle.core_service.domain.subscription.entitlement.OwnerPlanTermRepository;
 import com.smartcattle.core_service.integration.email.EmailOutboxPayloadCipher;
+import com.smartcattle.core_service.domain.platform.activity.UserActivityRecorder;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.farm.MultiFarmTestFixture;
 import java.time.Instant;
@@ -36,7 +37,14 @@ class AccountPlanOnboardingIntegrationTest extends MultiFarmTestFixture {
     @Autowired EmailOutboxPayloadCipher cipher;
 
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
-    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+    @AfterAll
+    static void cleanup(@Autowired JdbcTemplate jdbc, @Autowired UserActivityRecorder activity) {
+        try {
+            activity.flush();
+        } finally {
+            SCHEMA.drop(jdbc);
+        }
+    }
 
     @Test void verifyingAnAccountOpensFreeBeforeTheFirstFarm() throws Exception {
         String name = "plan_signup_" + UUID.randomUUID().toString().substring(0, 8);
@@ -51,7 +59,7 @@ class AccountPlanOnboardingIntegrationTest extends MultiFarmTestFixture {
                 """, byte[].class, address);
         String token = cipher.decrypt(payload).get("actionUrl").split("#token=", 2)[1];
         var verified = data(mvc.perform(post("/auth/registrations/verify")
-                .contentType("application/json").content(json.writeValueAsString(Map.of("token", token))))
+                .contentType("application/json").content(json.writeValueAsString(Map.of("token", token, "username", name, "password", "OnboardingFixture-9!"))))
                 .andExpect(status().isOk()));
         UUID owner = UUID.fromString(verified.path("user").path("id").asString());
         String bearer = "Bearer " + verified.path("token").asString();

@@ -24,7 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 class AgentDraftContextService {
-    private static final Pattern NEW_WORK = Pattern.compile("(?iu)^(?:giao\\s+việc|phân\\s+công|assign\\s+(?:a\\s+)?task)\\s+");
     private static final Pattern START_LABEL = Pattern.compile("(?iu)\\b(?:bắt\\s+đầu|start)\\b");
     private static final Pattern DUE_LABEL = Pattern.compile("(?iu)\\b(?:hạn|deadline|due)\\b");
     private static final Pattern SELECTED_ASSIGNEE = Pattern.compile(
@@ -118,11 +117,13 @@ class AgentDraftContextService {
     /** Do not drop an open clarification for a fragment, edit or ambiguous timeline. */
     private static boolean standaloneWork(String text, LocalDateTime anchorNow) {
         String normalized = AgentInputNormalizer.normalize(text);
-        if (normalized == null || !NEW_WORK.matcher(normalized.strip()).find()
-                || AgentDraftContext.hasRevisionCue(normalized)
-                || !START_LABEL.matcher(normalized).find() || !DUE_LABEL.matcher(normalized).find()) return false;
+        if (normalized == null || !WorkDraftChecks.isAssignment(normalized)
+                || AgentDraftContext.hasRevisionCue(normalized)) return false;
         var parsed = AgentRelativeTimeParser.parse(normalized, anchorNow);
-        return !parsed.ambiguous() && !parsed.contradiction() && parsed.hasAnyDate()
+        if (parsed.ambiguous() || parsed.contradiction()) return false;
+        if (parsed.times().size() == 2 && parsed.times().getLast().rangeCue()) return true;
+        if (parsed.hasAnyDate() && parsed.hasAnyTime() && WorkDraftChecks.minutes(normalized) != null) return true;
+        return parsed.hasAnyDate() && START_LABEL.matcher(normalized).find() && DUE_LABEL.matcher(normalized).find()
                 && parsed.times().size() == 3 && parsed.times().stream().anyMatch(t -> t.finishCue());
     }
 

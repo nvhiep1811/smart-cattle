@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { detectLocale, formatters } from '@smartcattle/i18n';
+import { agentFieldLabel, agentValueLabel, detectLocale, formatters } from '@smartcattle/i18n';
 import { Image } from 'expo-image';
 import { ChevronRight, ShieldAlert } from 'lucide-react-native';
 import type { ReactNode } from 'react';
@@ -121,8 +121,7 @@ function useFact() {
   const label = (key: string) => {
     const known = FACT_LABEL[key];
     if (known) return i18n._(known);
-    const words = key.replace(/([A-Z])/g, ' $1').toLowerCase();
-    return words.charAt(0).toUpperCase() + words.slice(1);
+    return agentFieldLabel(key, i18n.locale);
   };
   const value = (f: Fact) => {
     if (typeof f.value === 'boolean') return f.value ? t`Có` : t`Không`;
@@ -136,7 +135,11 @@ function useFact() {
     if (word) return i18n._(word);
     if (DATE.test(f.value))
       return f.value.endsWith('Z') ? whenText(f.value.slice(0, 10)) : whenText(f.value);
-    return f.value;
+    return /status|priority|^type$|^state$|severity|frequency|Kind$|Type$|Scope$|^predictedLabel$/i.test(
+      f.key,
+    )
+      ? agentValueLabel(f.value, i18n.locale)
+      : f.value;
   };
   return { label, value };
 }
@@ -163,7 +166,9 @@ function ReadAnswer({
   const label =
     view.total != null
       ? `${i18n._(KIND_LABEL.READ)} · ${t`${view.total} kết quả`}`
-      : isFcrReport ? t`Xem hiệu quả thức ăn` : i18n._(KIND_LABEL.READ);
+      : isFcrReport
+        ? t`Xem hiệu quả thức ăn`
+        : i18n._(KIND_LABEL.READ);
   const answer = message.answered ? message.content.trim() : '';
   if (view.items.length === 0 && view.facts.length === 0 && !view.fcrUnavailable)
     return (
@@ -180,20 +185,21 @@ function ReadAnswer({
           dest: readItemLink(message.toolName, rawItems[i]),
         }))
       : [
-        ...(view.fcrUnavailable
-          ? [{ key: 'fcr', title: fact.label('fcr'), sub: t`Chưa tính được`, dest: null }]
-          : []),
-        ...view.facts.map((f) => ({
-          key: f.key,
-          title: fact.label(f.key),
-          sub: isHerdReport && typeof f.value === 'number'
-            ? t`${format.number(f.value)} con`
-            : isFcrReport && typeof f.value === 'number'
-              ? `${format.number(f.value, { maximumFractionDigits: 6 })}${f.key === 'fcr' ? '' : ' kg'}`
-            : fact.value(f),
-          dest: null,
-        })),
-      ];
+          ...(view.fcrUnavailable
+            ? [{ key: 'fcr', title: fact.label('fcr'), sub: t`Chưa tính được`, dest: null }]
+            : []),
+          ...view.facts.map((f) => ({
+            key: f.key,
+            title: fact.label(f.key),
+            sub:
+              isHerdReport && typeof f.value === 'number'
+                ? t`${format.number(f.value)} con`
+                : isFcrReport && typeof f.value === 'number'
+                  ? `${format.number(f.value, { maximumFractionDigits: 6 })}${f.key === 'fcr' ? '' : ' kg'}`
+                  : fact.value(f),
+            dest: null,
+          })),
+        ];
   const list = view.items.length > 0;
   const hiddenCount = list && view.total != null ? Math.max(0, view.total - view.items.length) : 0;
   const listDest = hiddenCount > 0 ? readListDestination(message.toolName) : null;
@@ -214,13 +220,23 @@ function ReadAnswer({
           const clickable = list && !!r.dest && !!onNavigate;
           const inner = (
             <>
-              <View style={{ flex: 1, minWidth: 0, gap: list ? u(2) : u(12), flexDirection: list ? 'column' : 'row' }}>
+              <View
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  gap: list ? u(2) : u(12),
+                  flexDirection: list ? 'column' : 'row',
+                }}
+              >
                 <Text
                   numberOfLines={isFcrReport ? undefined : isHerdReport ? 2 : 1}
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={[
                     list ? iosText(u, 'subheadline', '600') : iosText(u, 'subheadline'),
-                    { color: list ? colors.ink : colors.inkMuted, width: list ? undefined : u(110) },
+                    {
+                      color: list ? colors.ink : colors.inkMuted,
+                      width: list ? undefined : u(110),
+                    },
                   ]}
                 >
                   {r.title}
@@ -256,7 +272,7 @@ function ReadAnswer({
               <Pressable
                 key={r.key}
                 accessibilityRole="button"
-                accessibilityLabel={`Mở ${r.title}`}
+                accessibilityLabel={i18n.locale === 'en' ? `Open ${r.title}` : `Mở ${r.title}`}
                 onPress={() => onNavigate(r.dest!)}
                 style={rowStyle}
               >
@@ -273,7 +289,10 @@ function ReadAnswer({
 
         {view.truncated && (
           <Text
-            style={[iosText(u, 'footnote'), { color: colors.inkMuted, paddingHorizontal: u(14), paddingVertical: u(9) }]}
+            style={[
+              iosText(u, 'footnote'),
+              { color: colors.inkMuted, paddingHorizontal: u(14), paddingVertical: u(9) },
+            ]}
           >
             {t`Chi tiết theo chuồng hoặc lô chưa đầy đủ.`}
           </Text>
@@ -291,7 +310,11 @@ function ReadAnswer({
           (listDest && onNavigate ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Còn ${hiddenCount} kết quả khác, mở danh sách`}
+              accessibilityLabel={
+                i18n.locale === 'en'
+                  ? `Show ${hiddenCount} more results`
+                  : `Còn ${hiddenCount} kết quả khác, mở danh sách`
+              }
               onPress={() => onNavigate(listDest)}
               style={{
                 flexDirection: 'row',
@@ -308,7 +331,9 @@ function ReadAnswer({
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[iosText(u, 'footnote', '600'), { color: colors.brandInk }]}
               >
-                {`Còn ${hiddenCount} kết quả khác · Mở danh sách`}
+                {i18n.locale === 'en'
+                  ? `Show ${hiddenCount} more results`
+                  : `Còn ${hiddenCount} kết quả khác · Mở danh sách`}
               </Text>
               <ChevronRight size={u(16)} color={colors.brandInk} />
             </Pressable>
@@ -326,7 +351,9 @@ function ReadAnswer({
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[iosText(u, 'footnote'), { color: colors.inkMuted }]}
               >
-                {`Còn ${hiddenCount} kết quả khác`}
+                {i18n.locale === 'en'
+                  ? `${hiddenCount} more results`
+                  : `Còn ${hiddenCount} kết quả khác`}
               </Text>
             </View>
           ))}
@@ -334,7 +361,7 @@ function ReadAnswer({
         {singleDest && onNavigate && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Mở chi tiết"
+            accessibilityLabel={i18n.locale === 'en' ? 'View details' : 'Mở chi tiết'}
             onPress={() => onNavigate(singleDest)}
             style={{
               flexDirection: 'row',
@@ -351,7 +378,7 @@ function ReadAnswer({
               maxFontSizeMultiplier={MAX_SCALE}
               style={[iosText(u, 'footnote', '600'), { color: colors.brandInk }]}
             >
-              Mở màn chi tiết
+              {i18n.locale === 'en' ? 'View details' : 'Mở chi tiết'}
             </Text>
             <ChevronRight size={u(16)} color={colors.brandInk} />
           </Pressable>
@@ -374,17 +401,26 @@ export function AssistantMessage({
   if (message.kind === 'READ') return <ReadAnswer message={message} onNavigate={onNavigate} />;
   const facts = message.kind === 'ADVICE' ? adviceFacts(message) : [];
   return (
-    <AssistantTurn label={isCancelledDraft(message) ? t`Bản nháp đã dừng` : i18n._(KIND_LABEL[message.kind ?? 'CLARIFICATION'])}>
+    <AssistantTurn
+      label={
+        isCancelledDraft(message)
+          ? t`Bản nháp đã dừng`
+          : i18n._(KIND_LABEL[message.kind ?? 'CLARIFICATION'])
+      }
+    >
       <AssistantText text={message.content} />
       {facts.length > 0 && (
         <View style={{ gap: u(2), paddingHorizontal: u(4) }}>
-          {facts.map((f) => (
+          {facts.map((f, index) => (
             <Text
-              key={f.label}
+              key={f.label + index}
               maxFontSizeMultiplier={MAX_SCALE}
               style={[iosText(u, 'footnote'), { color: colors.inkMuted }]}
             >
-              {f.label}: <Text style={{ color: colors.ink, fontWeight: '600' }}>{f.value}</Text>
+              {agentFieldLabel(f.label, i18n.locale)}:{' '}
+              <Text style={{ color: colors.ink, fontWeight: '600' }}>
+                {agentValueLabel(f.value, i18n.locale)}
+              </Text>
             </Text>
           ))}
         </View>
@@ -407,7 +443,9 @@ export function AssistantMessage({
             maxFontSizeMultiplier={MAX_SCALE}
             style={[iosText(u, 'caption2', '600'), { color: '#92400e' }]}
           >
-            Tham khảo kỹ thuật · Không thay thế chẩn đoán thú y
+            {i18n.locale === 'en'
+              ? 'For guidance only. Not a veterinary diagnosis.'
+              : 'Tham khảo kỹ thuật · Không thay thế chẩn đoán thú y'}
           </Text>
         </View>
       )}

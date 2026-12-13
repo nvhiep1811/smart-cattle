@@ -17,6 +17,7 @@ import { ApiError, SessionEndedError } from './errors';
 export { ApiError, SessionEndedError };
 
 export type RequestOptions = {
+  timeoutMs?: number;
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   query?: Record<string, string | number | undefined>;
@@ -258,6 +259,7 @@ export async function api<T>(
   path: string,
   {
     method = 'GET',
+    timeoutMs: requestTimeout,
     body,
     query,
     farmId,
@@ -294,7 +296,7 @@ export async function api<T>(
     body: raw?.body ?? form ?? (body === undefined ? undefined : JSON.stringify(body)),
   };
 
-  const timeoutMs = form || raw ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
+  const timeoutMs = requestTimeout ?? (form || raw ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
 
   let res: Response;
   try {

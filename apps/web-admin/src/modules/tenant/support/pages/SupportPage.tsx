@@ -36,7 +36,7 @@ const SupportPage: React.FC = () => {
       </div>
       <div className={`${paneOpen ? 'block' : 'hidden lg:block'} min-h-0`}>
         {creating ? (
-          <NewTicketPane />
+          <NewTicketPane key={currentFarmId} />
         ) : ticketId ? (
           <TicketDetailPane key={ticketId} ticketId={ticketId} />
         ) : (

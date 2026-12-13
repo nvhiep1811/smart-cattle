@@ -2,6 +2,7 @@ package com.smartcattle.core_service.integration.farm;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.domain.platform.activity.UserActivityRecorder;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import jakarta.persistence.EntityManager;
 import java.util.HashMap;
@@ -28,14 +29,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {"app.farm-creation.enabled=true", "app.account-onboarding.enabled=true"})
 @AutoConfigureMockMvc
 @Transactional
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class FarmLocationIntegrationTest {
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
-    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+    @AfterAll
+    static void cleanup(@Autowired JdbcTemplate jdbc, @Autowired UserActivityRecorder activity) {
+        try {
+            activity.flush();
+        } finally {
+            SCHEMA.drop(jdbc);
+        }
+    }
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;

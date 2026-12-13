@@ -37,7 +37,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
-@SpringBootTest(properties = {
+@SpringBootTest(properties = {"app.farm-creation.enabled=true", "app.account-onboarding.enabled=true",
         "app.activity.enabled=false",
         "app.email.public-web-origin=https://smartcattle.test",
         "app.email.outbox.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
@@ -307,7 +307,7 @@ class RefreshRotationIntegrationTest {
                 WHERE d.email=?
                 """, byte[].class, request.email());
         String link = cipher.decrypt(encrypted).get("actionUrl");
-        return verification.confirm(link.substring(link.indexOf("#token=") + 7));
+        return verification.confirm(link.substring(link.indexOf("#token=") + 7), request.password(), true, true);
     }
 
     private void awaitLockWaiterBlockedBy(int blockingPid) throws InterruptedException {

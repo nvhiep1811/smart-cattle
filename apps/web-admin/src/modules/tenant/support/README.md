@@ -19,4 +19,6 @@ handoff `docs/api/phase2c4g-ticket-rating-autoclose-quota.md`.
 - Quota comes from `GET /support-tickets/quota`; the create button and form lock at the limit.
 - `TicketStepper`, `TicketTimeline`, `ticketLabels` live in `components/domain` for reuse by the admin desk.
 - Desktop first; below `lg` the list and the detail show one at a time.
-- Not built yet (no API): attachments, the support chat tab, the notification bell.
+- The create form uses a SUPPORT_TICKET_CREATE draft. Replies use SUPPORT_TICKET_MESSAGE with the ticket ID.
+  Only READY files can be sent. Sequence 0 holds opening files, not a separate reply.
+  See docs/api/core-attachments-handoff.md for limits and permission checks.

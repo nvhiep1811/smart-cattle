@@ -200,7 +200,7 @@ public class AgentDraftSourcePolicy {
                 || description != null && !fold(evidence).contains(fold(description))) throw invalid();
         if (!context.owner()) throw new AppException(ErrorCode.FORBIDDEN, "Owner role required");
         try {
-            if (!context.supportsEntityUuid(assigned)) throw invalid();
+            if (!WorkDraftChecks.matchesAssignee(context, assigned)) throw invalid();
             LocalDateTime start = LocalDateTime.parse(startText);
             LocalDateTime due = LocalDateTime.parse(dueText);
             if (!start.isAfter(context.anchorNow()) || due.isBefore(start)
@@ -209,6 +209,13 @@ public class AgentDraftSourcePolicy {
             if (timeline.ambiguousOrContradictory()) throw invalid();
             List<LocalDateTime> dates = timeline.resolvedDateTimes();
             Set<LocalDateTime> uniqueDates = new java.util.LinkedHashSet<>(dates);
+            Integer minutes = WorkDraftChecks.minutes(evidence);
+            if (minutes != null) {
+                resolveGroundedDuration(context, minutes);
+                if (busyText == null || !WorkDraftChecks.matchesDuration(timeline, start, due,
+                        LocalDateTime.parse(busyText), minutes)) throw invalid();
+                return new ValidatedTypedDraft(choice.toolName(), candidate.deepCopy());
+            }
             if (uniqueDates.size() <= 2 && uniqueDates.contains(start) && uniqueDates.contains(due)
                     && uniqueDates.stream().noneMatch(timeline::isGroundedFinish)) {
                 throw missing(MissingField.BUSY_UNTIL);
@@ -216,6 +223,9 @@ public class AgentDraftSourcePolicy {
             if (busyText == null) throw invalid();
             LocalDateTime busy = LocalDateTime.parse(busyText);
             if (!busy.isAfter(start) || Duration.between(start, busy).compareTo(Duration.ofDays(1)) > 0) throw invalid();
+            // A range grounds the planned finish, not permission to also use it as the deadline.
+            if (busy.equals(due) && (!WorkDraftChecks.explicitDeadline(timeline, due)
+                    || dates.stream().filter(due::equals).count() < 2)) throw invalid();
             int expectedCount = busy.equals(due) ? 2 : 3;
             if ((!context.isMultiTurn() && dates.size() > 3) || uniqueDates.size() != expectedCount || !uniqueDates.contains(start)
                     || !uniqueDates.contains(due) || !uniqueDates.contains(busy) || !timeline.isGroundedFinish(busy)) {

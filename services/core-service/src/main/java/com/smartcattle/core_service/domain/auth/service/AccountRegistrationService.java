@@ -6,6 +6,7 @@ import com.smartcattle.core_service.config.properties.AccountOnboardingPropertie
 import com.smartcattle.core_service.domain.auth.api.AuthRegistrationAccounts;
 import com.smartcattle.core_service.domain.auth.api.OwnerRegistrationEnrollment;
 import com.smartcattle.core_service.domain.auth.api.VerifiedAccountSessions;
+import com.smartcattle.core_service.domain.auth.dto.AccountRegistrationDtos.Confirm;
 import com.smartcattle.core_service.domain.auth.dto.AccountRegistrationDtos.Register;
 import com.smartcattle.core_service.domain.auth.dto.AuthResponse;
 import com.smartcattle.core_service.domain.auth.repository.AccountRegistrationRepository;
@@ -47,8 +48,8 @@ public class AccountRegistrationService {
         if (request == null || !validator.validate(request).isEmpty()) throw new AppException(ErrorCode.INVALID_INPUT);
         String address = AccountVerificationTokens.email(request.email());
         throttle.requireAllowed(address);
-        // Keep hashing/validation on both existing and unknown identities; never mutate an existing account.
-        String passwordHash = accounts.passwordHash(request.password());
+        // Do not persist an unverified password. Existing schemas require a non-null draft column.
+        String passwordHash = "!";
         if (accounts.usernameExists(request.username()) || accounts.emailExists(address)) return;
         String token = AccountVerificationTokens.issue();
         Instant at = Instant.now();
@@ -60,22 +61,20 @@ public class AccountRegistrationService {
     }
 
     @Transactional
-    public AuthResponse confirm(String rawToken) {
-        return confirm(rawToken, true);
-    }
-
-    @Transactional
-    public AuthResponse confirm(String rawToken, boolean persistent) {
+    public AuthResponse confirm(Confirm confirmation, boolean persistent) {
         requireEnabled();
+        if (confirmation == null || !validator.validate(confirmation).isEmpty()) throw new AppException(ErrorCode.INVALID_INPUT);
+        String rawToken = confirmation.token();
         Draft draft = drafts.lockByTokenHash(AccountVerificationTokens.hash("account-registration", rawToken))
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT));
         Instant now = Instant.now();
         if (!draft.tokenExpiresAt().isAfter(now) || !draft.expiresAt().isAfter(now)
-                || accounts.usernameExists(draft.username()) || accounts.emailExists(draft.email())) {
+                || !draft.username().equals(confirmation.username()) || accounts.usernameExists(draft.username()) || accounts.emailExists(draft.email())) {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
         try {
-            var user = accounts.createVerified(draft.username(), draft.email(), draft.passwordHash(), draft.displayName());
+            String name = confirmation.displayName() == null ? confirmation.username() : confirmation.displayName().strip();
+            var user = accounts.createVerified(confirmation.username(), draft.email(), accounts.passwordHash(confirmation.password()), name);
             enrollment.grantFreeTerm(user.getId());
             outbox.cancel(draft.emailKey());
             drafts.delete(draft.id());
@@ -104,7 +103,7 @@ public class AccountRegistrationService {
         String key = "account-verify:" + UUID.randomUUID();
         outbox.cancel(draft.emailKey());
         drafts.rotate(draft.id(), AccountVerificationTokens.hash("account-registration", token), expiry, key);
-        enqueue(new Draft(draft.id(), draft.username(), draft.email(), draft.passwordHash(), draft.displayName(),
+        enqueue(new Draft(draft.id(), draft.username(), draft.email(), "!", draft.displayName(),
                 null, expiry, draft.expiresAt(), key, draft.createdAt()), token);
     }
 

@@ -27,16 +27,18 @@ export function moveTargets<B extends TargetBarn>(barns: B[], fromBarnId?: strin
 
 export function checkRequest(
   r: Partial<NewFieldRequest> & { type: NewFieldRequest['type'] },
+  locale = 'vi',
 ): string | null {
-  if (!r.reason || r.reason.trim() === '') return 'Ghi lý do';
+  if (!r.reason || r.reason.trim() === '') return locale === 'en' ? 'Enter a reason' : 'Ghi lý do';
   if (r.type === 'SUPPLY') {
-    if (!r.supplyName?.trim()) return 'Ghi tên vật tư';
-    if (!r.supplyQuantity || r.supplyQuantity <= 0) return 'Ghi số lượng';
-    if (!r.supplyUnit?.trim()) return 'Ghi đơn vị';
+    if (!r.supplyName?.trim()) return locale === 'en' ? 'Enter the item name' : 'Ghi tên vật tư';
+    if (!r.supplyQuantity || r.supplyQuantity <= 0)
+      return locale === 'en' ? 'Enter a quantity' : 'Ghi số lượng';
+    if (!r.supplyUnit?.trim()) return locale === 'en' ? 'Enter a unit' : 'Ghi đơn vị';
     return null;
   }
-  if (!r.cattleIds?.length) return 'Chọn bò';
-  if (!r.toBarnId) return 'Chọn chuồng đến';
+  if (!r.cattleIds?.length) return locale === 'en' ? 'Choose an animal' : 'Chọn bò';
+  if (!r.toBarnId) return locale === 'en' ? 'Choose a destination barn' : 'Chọn chuồng đến';
   return null;
 }
 

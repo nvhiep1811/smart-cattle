@@ -99,6 +99,9 @@ export interface ScreenContext {
   taskId?: string;
 }
 
+// Planning and composing a reply can take multiple model calls. Reads and confirmations keep the normal timeout.
+const GENERATION_TIMEOUT_MS = 45_000;
+
 /** "Hỏi": answered from the farm's records (READ) or as advice; never changes anything. */
 export const askAgent = (
   farmId: string,
@@ -109,6 +112,7 @@ export const askAgent = (
 ) =>
   api<AgentMessage>(`/agent/conversations/${id}/messages`, {
     method: 'POST',
+    timeoutMs: GENERATION_TIMEOUT_MS,
     farmId,
     body: screenContext ? { content, screenContext } : { content },
     headers: { 'Idempotency-Key': key },
@@ -118,6 +122,7 @@ export const askAgent = (
 export const draftAction = (farmId: string, id: string, content: string, key: string) =>
   api<ActionDraft>(`/agent/conversations/${id}/action-drafts`, {
     method: 'POST',
+    timeoutMs: GENERATION_TIMEOUT_MS,
     farmId,
     body: { content },
     headers: { 'Idempotency-Key': key },

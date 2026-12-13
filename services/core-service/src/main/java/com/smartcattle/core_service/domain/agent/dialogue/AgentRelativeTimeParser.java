@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 
 /**
  * Deterministic VI/EN relative date and clock-time parser anchored to a captured OperationsClock time.
- * Never guesses ambiguous spans such as "next week", partial dates without year, or day-parts without clock time.
+ * Only infer a missing year for day/month expressions with calendar or clock context.
  */
 final class AgentRelativeTimeParser {
     private static final Pattern ISO_DT = Pattern.compile(
@@ -30,9 +30,15 @@ final class AgentRelativeTimeParser {
             "(?<![0-9/.-])([0-9]{1,2}[-/.][0-9]{1,2}[-/.][0-9]{4})(?![0-9/]|[.-][0-9])");
     private static final Pattern LONG_VN_DATE = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}_])(?:ngày\\s+)?([0-9]{1,2})\\s+tháng\\s+([0-9]{1,2})\\s+năm\\s+([0-9]{4})(?![0-9])");
-    // "ngày 8/12" and "ngày 8 tháng 12" (no year). A bare "8/12" stays ambiguous because "1/2 ký" is a fraction.
+    // Explicit calendar markers work even if the clock arrives in another turn.
     private static final Pattern SHORT_DATE = Pattern.compile(
-            "(?iu)(?<![\\p{L}\\p{N}_])ngày\\s+(\\d{1,2})\\s*(?:/\\s*|\\s+tháng\\s+)(\\d{1,2})(?![0-9/])(?!\\s+năm\\s+\\d{4})(?!\\s*/)");
+            "(?iu)(?<![\\p{L}\\p{N}_])(?:ngày|on(?=\\s+\\d{1,2}/\\d{1,2}[.!]?\\s*$))\\s+"
+                    + "(\\d{1,2})\\s*(?:/\\s*|\\s+tháng\\s+)(\\d{1,2})(?![0-9/])(?!\\s+năm\\s+\\d{4})(?!\\s*/)");
+    private static final Pattern ZONED_CLOCK = Pattern.compile(
+            "(?iu)\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*(?:UTC|GMT|Z)\\b|[+-]\\d{2}:?\\d{2}\\b)");
+    private static final Pattern BEFORE_CLOCK = Pattern.compile(
+            "(?iu)(?<![\\p{L}\\p{N}_/.-])(\\d{1,2})\\s*/\\s*(\\d{1,2})(?:\\s*,\\s*|\\s+)"
+                    + "(?:(?:lúc|từ|bắt\\s+đầu(?:\\s+lúc)?|at|from|starting(?:\\s+at)?)\\s+)?");
     private static final Pattern RELATIVE_DAY = Pattern.compile(
             "(?<![\\p{L}\\p{N}_])("
                     + "the\\s+day\\s+after\\s+tomorrow|day\\s+after\\s+tomorrow|"
@@ -47,6 +53,7 @@ final class AgentRelativeTimeParser {
                     + "hôm\\s+nay|bữa\\s+nay|hôm\\s+qua|hôm\\s+kia|mai|mốt"
                     + ")(?![\\p{L}\\p{N}_])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern CLOCK_SUFFIX = Pattern.compile("(?iu)\\s*(?:am|pm|sáng|trưa|chiều|tối|đêm)(?![\\p{L}\\p{N}_])");
     private static final Pattern CLOCK_COLON = Pattern.compile(
             "(?<![0-9:-])([01]?[0-9]|2[0-3]):([0-5][0-9])(?::([0-5][0-9]))?(?!:[0-9])\\s*(am|pm|sáng|trưa|chiều|tối|đêm)?(?![\\p{L}\\p{N}_])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -124,6 +131,10 @@ final class AgentRelativeTimeParser {
         if (text == null || text.isBlank()) {
             return new ParsedTurnTime(anchorDate, List.of(), List.of(), List.of(), Set.of(), false, false);
         }
+        // Drafts use farm-local wall time. Neither a UTC stamp nor its offset is a second business clock.
+        if (ZONED_CLOCK.matcher(text).find()) {
+            return new ParsedTurnTime(anchorDate, List.of(), List.of(), List.of(), Set.of(), true, false);
+        }
         List<int[]> claimed = new ArrayList<>();
         List<DateTimeMention> dateTimes = new ArrayList<>();
         List<DateMention> dates = new ArrayList<>();
@@ -138,7 +149,7 @@ final class AgentRelativeTimeParser {
             claimed.add(new int[]{shortDate.start(), shortDate.end()});
             for (int i = shortDate.start(); i < shortDate.end(); i++) masked.setCharAt(i, ' ');
         }
-        boolean ambiguous = PARTIAL_DATE.matcher(masked).find() || PARTIAL_VN_DAY_MONTH.matcher(masked).find();
+        boolean ambiguous = PARTIAL_VN_DAY_MONTH.matcher(masked).find();
 
         parseDateTimePattern(text, ISO_DT, true, claimed, dateTimes, dates, times);
         parseDateTimePattern(text, VN_DT, false, claimed, dateTimes, dates, times);
@@ -258,6 +269,25 @@ final class AgentRelativeTimeParser {
             claimed.add(new int[]{vnHour.start(), clockEnd});
         }
 
+        // Require an adjacent, already validated clock. A clock elsewhere in a
+        // sentence about "1/2 kg" or a tag ending in "-14/12" is not evidence.
+        Matcher beforeClock = BEFORE_CLOCK.matcher(text);
+        while (beforeClock.find()) {
+            int clockStart = beforeClock.end();
+            if (overlaps(claimed, beforeClock.start(), clockStart)
+                    || times.stream().noneMatch(time -> time.start() == clockStart)) continue;
+            LocalDate day = nearestDayMonth(Integer.parseInt(beforeClock.group(1)),
+                    Integer.parseInt(beforeClock.group(2)), anchorDate);
+            if (day == null) {
+                ambiguous = true;
+                continue;
+            }
+            int end = beforeClock.end(2);
+            dates.add(new DateMention(day, beforeClock.start(), end, true, null, text.substring(beforeClock.start(), end)));
+            for (int i = beforeClock.start(); i < end; i++) masked.setCharAt(i, ' ');
+        }
+        ambiguous |= PARTIAL_DATE.matcher(masked).find();
+
         Matcher dpMatcher = DAY_PART_WORD.matcher(text);
         while (dpMatcher.find()) {
             String dp = normalizeDayPart(dpMatcher.group(1));
@@ -312,6 +342,9 @@ final class AgentRelativeTimeParser {
         Matcher m = pattern.matcher(text);
         while (m.find()) {
             if (overlaps(claimed, m.start(), m.end())) continue;
+            // Let the ordinary date and clock matchers handle the suffix together.
+            // Claiming only "3:30" here would silently turn 3:30 pm into 03:30.
+            if (CLOCK_SUFFIX.matcher(text).region(m.end(), text.length()).lookingAt()) continue;
             LocalDate date = parseStrictDate(m.group(1), iso);
             String rawTime = m.group(2);
             LocalTime time = parseStrictTime(rawTime);

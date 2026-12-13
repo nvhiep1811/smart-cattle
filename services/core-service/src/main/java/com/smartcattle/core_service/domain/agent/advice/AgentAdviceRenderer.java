@@ -50,7 +50,7 @@ public class AgentAdviceRenderer {
             paragraphs.addAll(advice.paragraphs());
             for (Fact fact : request.grounding().facts()) {
                 String token = "{{" + fact.id() + "}}";
-                String value = String.valueOf(fact.value()) + (fact.unit() == null ? "" : " " + fact.unit());
+                String value = factValue(fact, locale);
                 paragraphs.replaceAll(p -> p.replace(token, value));
             }
         }
@@ -64,14 +64,25 @@ public class AgentAdviceRenderer {
         return rendered(request, Generation.GENERATED, content);
     }
 
+    private String factLabel(Fact fact, Locale locale) {
+        return messages.getMessage("agent.fact." + fact.field(), null, fact.label(), locale);
+    }
+
+    private String factValue(Fact fact, Locale locale) {
+        if (fact.value() == null) return "—";
+        String value = String.valueOf(fact.value());
+        String translated = messages.getMessage("agent.value." + value, null, value, locale);
+        return translated + (fact.unit() == null ? "" : " " + fact.unit());
+    }
+
     private String imageFact(Fact fact, Locale locale) {
         String label = switch (fact.field()) {
             case "predictedLabel" -> text("agent.advice.image.field.predictedLabel", locale);
             case "isHealthy" -> text("agent.advice.image.field.isHealthy", locale);
             case "confidence" -> text("agent.advice.image.field.confidence", locale);
-            default -> text("agent.advice.image.field.default", locale, fact.label());
+            default -> factLabel(fact, locale);
         };
-        return label + ": " + String.valueOf(fact.value()) + (fact.unit() == null ? "" : " " + fact.unit()) + ".";
+        return label + ": " + factValue(fact, locale) + ".";
     }
 
     public RenderedAdvice fallback(AdviceRequest request) {
@@ -82,8 +93,7 @@ public class AgentAdviceRenderer {
             content.append(' ').append(text("agent.advice.fallback.no-data", locale));
         }
         for (Fact fact : request.grounding().facts()) {
-            String line = "\n" + fact.label() + ": " + String.valueOf(fact.value())
-                    + (fact.unit() == null ? "" : " " + fact.unit());
+            String line = "\n" + factLabel(fact, locale) + ": " + factValue(fact, locale);
             if (content.length() + line.length() + warnings.length() + 2 > MAX_CONTENT_LENGTH) {
                 break;
             }

@@ -6,15 +6,13 @@ import { View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabBar } from '@/components';
 import { AssistantSheet } from '@/features/assistant';
+import { useI18n } from '@/i18n';
 import { useAwaitingCount } from '@/features/support';
 import { useKeyboardOpen } from '@/hooks/useKeyboardOverlap';
 import { AssistantLauncher } from '@/lib/assistantLauncher';
 import { shouldHideFieldTabs } from '@/lib/fieldNavigation';
 import { useDesign } from '@/theme';
-import {
-  resolveRouteScreenContext,
-  useAssistantScreenSnapshot,
-} from '@/lib/assistantContext';
+import { resolveRouteScreenContext, useAssistantScreenSnapshot } from '@/lib/assistantContext';
 import {
   AppTopBar,
   mascotVisibleForPath,
@@ -57,7 +55,10 @@ export default function TabsLayout() {
 
   const mascotVisible = !keyboardOpen && !isFullScreenCamera && mascotVisibleForPath(pathname);
   const screenContext = resolveRouteScreenContext(pathname, screenSnap);
-  const greeting = reminder.message || DEFAULT_GREETING;
+  const { locale } = useI18n();
+  const greeting =
+    reminder.message ||
+    (locale === 'en' ? 'What would you like to check or record today?' : DEFAULT_GREETING);
 
   return (
     <View style={{ flex: 1 }}>

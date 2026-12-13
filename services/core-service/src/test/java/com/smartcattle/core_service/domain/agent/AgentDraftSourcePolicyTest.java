@@ -69,7 +69,12 @@ class AgentDraftSourcePolicyTest {
 
     @Test
     void rejectsMissingOrInventedDateTime() {
-        rejects("Vệ sinh BO-01 03/10 lúc 08:30 trong 30 phút", choice("BO-01", "Vệ sinh", "2026-10-03T08:30", null));
+        String shortDate = "Vệ sinh BO-01 03/10 lúc 08:30 trong 30 phút";
+        assertThat(policy.validate(shortDate, choice("BO-01", "Vệ sinh", "2026-10-03T08:30", null))
+                .scheduledAt()).hasToString("2026-10-03T08:30");
+        rejects(shortDate, choice("BO-01", "Vệ sinh", "2027-10-03T08:30", null));
+        rejects(shortDate, choice("BO-01", "Vệ sinh", "2026-10-04T08:30", null));
+        rejects("Vệ sinh BO-01 03/10 trong 30 phút", choice("BO-01", "Vệ sinh", "2026-10-03T08:30", null));
         rejects("Vệ sinh BO-01 ngày mai lúc 08:30 trong 30 phút", choice("BO-01", "Vệ sinh", "2026-10-03T08:30", null));
         rejects("Vệ sinh BO-01 ngày 03/10/2026 trong 30 phút", choice("BO-01", "Vệ sinh", "2026-10-03T08:30", null));
         rejects("Vệ sinh BO-01 03/10/2026 lúc 08:30 trong 30 phút", choice("BO-01", "Vệ sinh", "2026-10-04T08:30", null));

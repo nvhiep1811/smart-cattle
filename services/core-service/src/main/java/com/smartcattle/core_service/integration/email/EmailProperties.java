@@ -64,7 +64,7 @@ public record EmailProperties(String provider, String from, String supportTo, St
                          int batchSize, Duration leaseDuration, Duration retryBaseDelay, int maxAttempts) {
         public Outbox {
             encryptionKey = encryptionKey == null ? "" : encryptionKey.trim();
-            pollDelay = pollDelay == null ? Duration.ofSeconds(30) : pollDelay;
+            pollDelay = pollDelay == null ? Duration.ofSeconds(5) : pollDelay;
             batchSize = batchSize == 0 ? 20 : batchSize;
             leaseDuration = leaseDuration == null ? Duration.ofMinutes(1) : leaseDuration;
             retryBaseDelay = retryBaseDelay == null ? Duration.ofSeconds(30) : retryBaseDelay;

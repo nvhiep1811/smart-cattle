@@ -1,6 +1,8 @@
 package com.smartcattle.core_service.integration.auth;
 
+import com.smartcattle.core_service.domain.auth.service.PasswordService;
 import com.smartcattle.core_service.integration.email.EmailOutboxPayloadCipher;
+import com.smartcattle.core_service.domain.platform.activity.UserActivityRecorder;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -23,10 +25,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Keep legacy clients and valid drafts working without reopening account enumeration. */
-@SpringBootTest(properties = {
+@SpringBootTest(properties = {"app.farm-creation.enabled=true",
         "app.account-onboarding.enabled=true",
         "app.email.public-web-origin=https://smartcattle.test",
         "app.email.outbox.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
@@ -36,7 +39,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LegacyRegistrationNeutralityIntegrationTest {
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
-    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+    @AfterAll
+    static void cleanup(@Autowired JdbcTemplate jdbc, @Autowired UserActivityRecorder activity) {
+        try {
+            activity.flush();
+        } finally {
+            SCHEMA.drop(jdbc);
+        }
+    }
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired EmailOutboxPayloadCipher cipher;
@@ -81,7 +91,41 @@ class LegacyRegistrationNeutralityIntegrationTest {
         assertThat(jdbc.queryForMap("SELECT * FROM farm_registration_drafts WHERE email=?", email)).isEqualTo(original);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key=?",
                 Integer.class, original.get("email_key"))).isEqualTo(1);
-        confirm(token(email)).andExpect(status().isOk());
+        String proof = token(email);
+        var preview = request("/auth/email/verification/preview", Map.of("token", proof))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value(username))
+                .andExpect(jsonPath("$.data.farmName").value("Legacy compatibility farm"))
+                .andReturn().getResponse();
+        assertThat(preview.getHeader("Cache-Control")).contains("no-store");
+        assertThat(preview.getContentAsString()).doesNotContain(proof, "password", "StrongPass!123");
+        request("/auth/email/verification/confirm", Map.of("token", proof, "password", "VerifiedPassword123!",
+                "acceptedTerms", false)).andExpect(status().isBadRequest());
+        request("/auth/email/verification/confirm", Map.of("token", proof))
+                .andExpect(status().isBadRequest());
+        confirm(proof).andExpect(status().isOk());
+        request("/auth/login", Map.of("usernameOrEmail", email, "password", "StrongPass!123"))
+                .andExpect(status().isUnauthorized());
+        request("/auth/login", Map.of("usernameOrEmail", email, "password", "VerifiedPassword123!"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void resendOfPreUpgradeDraftNeverActivatesItsLegacyPassword(@Autowired PasswordService passwords) throws Exception {
+        String username = name(), email = username + "@example.test";
+        register("/onboarding/farms", username, email).andExpect(status().isAccepted());
+        String oldToken = token(email);
+        String oldPassword = "OldDraftPassword123!";
+        assertThat(jdbc.update("UPDATE farm_registration_drafts SET password_hash=? WHERE email=?",
+                passwords.encode(oldPassword), email)).isEqualTo(1);
+        request("/auth/email/verification/resend", Map.of("email", email)).andExpect(status().isOk());
+        String replacement = token(email);
+        assertThat(replacement).isNotEqualTo(oldToken);
+        confirm(replacement).andExpect(status().isOk());
+        request("/auth/login", Map.of("usernameOrEmail", email, "password", oldPassword))
+                .andExpect(status().isUnauthorized());
+        request("/auth/login", Map.of("usernameOrEmail", email, "password", "VerifiedPassword123!"))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -133,7 +177,7 @@ class LegacyRegistrationNeutralityIntegrationTest {
     }
 
     private ResultActions confirm(String token) throws Exception {
-        return request("/auth/email/verification/confirm", Map.of("token", token));
+        return request("/auth/email/verification/confirm", Map.of("token", token, "password", "VerifiedPassword123!", "acceptedTerms", true));
     }
 
     private String token(String email) {

@@ -32,7 +32,7 @@ msgid "error.IMAGE_OUT_OF_SCOPE"
 msgstr "This photo is not of cattle or cattle skin. Take it closer to the skin area."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:223
+#: ../support-core/src/index.ts:236
 msgid "support.error.quota"
 msgstr "You've reached the request limit (3 open or 5 a day). Add to an existing request or try later."
 
@@ -57,12 +57,12 @@ msgid "error.TOO_MANY_REQUESTS"
 msgstr "You're going too fast. Wait a minute and try again."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:232
+#: ../support-core/src/index.ts:245
 msgid "support.error.tooFast"
 msgstr "You're going too fast; please wait a minute."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:79
+#: ../support-core/src/index.ts:92
 msgid "support.close.memberAccepted"
 msgstr "You confirmed it's fixed; the request is closed"
 
@@ -77,27 +77,27 @@ msgid "task.late.start"
 msgstr "Started late {span}"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:122
+#: ../support-core/src/index.ts:135
 msgid "support.impact.normal"
 msgstr "Affected"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:135
+#: ../support-core/src/index.ts:148
 msgid "support.priority.high"
 msgstr "High"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:112
+#: ../support-core/src/index.ts:125
 msgid "support.categoryHint.other"
 msgstr "Other questions or feedback"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:119
+#: ../support-core/src/index.ts:132
 msgid "support.impact.lowHint"
 msgstr "Just inconvenient"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:73
+#: ../support-core/src/index.ts:86
 msgid "support.member.resolved"
 msgstr "Awaiting your confirmation"
 
@@ -107,12 +107,12 @@ msgid "task.phase.submitted"
 msgstr "Awaiting review"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:65
+#: ../support-core/src/index.ts:78
 msgid "support.desk.resolved"
 msgstr "Awaiting confirmation"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:140
+#: ../support-core/src/index.ts:153
 msgid "support.role.owner"
 msgstr "Farm owner"
 
@@ -142,27 +142,27 @@ msgid "error.SUBSCRIPTION_LIMIT_EXCEEDED"
 msgstr "You've reached your plan's limit. Upgrade to add more."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:58
+#: ../support-core/src/index.ts:71
 msgid "support.status.closed"
 msgstr "Closed"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:66
+#: ../support-core/src/index.ts:79
 msgid "support.desk.closed"
 msgstr "Closed"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:74
+#: ../support-core/src/index.ts:87
 msgid "support.member.closed"
 msgstr "Closed"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:57
+#: ../support-core/src/index.ts:70
 msgid "support.status.resolved"
 msgstr "Resolved"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:71
+#: ../support-core/src/index.ts:84
 msgid "support.member.open"
 msgstr "Sent · awaiting pickup"
 
@@ -187,22 +187,22 @@ msgid "task.phase.inProgress"
 msgstr "In progress"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:104
+#: ../support-core/src/index.ts:117
 msgid "support.categoryHint.account"
 msgstr "Sign-in, password, Face ID, access"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:54
+#: ../support-core/src/index.ts:67
 msgid "support.status.inProgress"
 msgstr "In progress"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:64
+#: ../support-core/src/index.ts:77
 msgid "support.desk.inProgress"
 msgstr "In progress"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:72
+#: ../support-core/src/index.ts:85
 msgid "support.member.inProgress"
 msgstr "In progress"
 
@@ -212,7 +212,7 @@ msgid "error.SERVICE_UNAVAILABLE"
 msgstr "The service is briefly unavailable. Try again in a few minutes."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:170
+#: ../support-core/src/index.ts:183
 msgid "support.stage.closed"
 msgstr "Closed"
 
@@ -242,7 +242,7 @@ msgid "error.EMAIL_ALREADY_EXISTS"
 msgstr "That email is already registered."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:168
+#: ../support-core/src/index.ts:181
 msgid "support.stage.resolved"
 msgstr "Resolved"
 
@@ -252,7 +252,7 @@ msgid "error.WORK_TASK_TIME_UNVERIFIED"
 msgstr "The work time needs checking or rescheduling."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:108
+#: ../support-core/src/index.ts:121
 msgid "support.categoryHint.billing"
 msgstr "Plans, invoices, payments"
 
@@ -267,22 +267,22 @@ msgid "error.SERVICE_PLAN_NOT_PURCHASABLE"
 msgstr "This plan is not currently available for purchase or is missing its quota policy."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:166
+#: ../support-core/src/index.ts:179
 msgid "support.stage.sent"
 msgstr "Sent"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:87
+#: ../support-core/src/index.ts:100
 msgid "support.close.admin"
 msgstr "Support closed the request"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:95
+#: ../support-core/src/index.ts:108
 msgid "support.category.other"
 msgstr "Other"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:83
+#: ../support-core/src/index.ts:96
 msgid "support.close.auto"
 msgstr "No confirmation within 72 hours; the request closed itself"
 
@@ -297,12 +297,12 @@ msgid "error.PASSKEY_LOGIN_FAILED"
 msgstr "Could not sign in with the passkey."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:126
+#: ../support-core/src/index.ts:139
 msgid "support.impact.high"
 msgstr "Not usable"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:244
+#: ../support-core/src/index.ts:257
 msgid "support.error.network"
 msgstr "Can't reach the server; please try again."
 
@@ -352,7 +352,7 @@ msgid "error.NOTIFICATION_NOT_FOUND"
 msgstr "Notification not found."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:92
+#: ../support-core/src/index.ts:105
 msgid "support.category.technical"
 msgstr "Technical"
 
@@ -367,7 +367,7 @@ msgid "error.UNSUPPORTED_MEDIA_TYPE"
 msgstr "This file type isn't supported yet."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:100
+#: ../support-core/src/index.ts:113
 msgid "support.categoryHint.technical"
 msgstr "App errors, sync, AI diagnosis photos"
 
@@ -382,17 +382,17 @@ msgid "error.INTERNAL_SERVER_ERROR"
 msgstr "The server hit an error. Try again in a few minutes."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:52
+#: ../support-core/src/index.ts:65
 msgid "support.status.open"
 msgstr "Open"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:63
+#: ../support-core/src/index.ts:76
 msgid "support.desk.open"
 msgstr "New"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:123
+#: ../support-core/src/index.ts:136
 msgid "support.impact.normalHint"
 msgstr "Some work is blocked"
 
@@ -417,12 +417,12 @@ msgid "error.KEEPERS_CHANGED"
 msgstr "The lot's keepers were just changed elsewhere. Look again, then save."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:141
+#: ../support-core/src/index.ts:154
 msgid "support.role.worker"
 msgstr "Farm worker"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:236
+#: ../support-core/src/index.ts:249
 msgid "support.error.invalid"
 msgstr "Some content is not valid; please check it."
 
@@ -437,7 +437,7 @@ msgid "error.SYNC_SCOPE_CHANGED"
 msgstr "Your data scope changed; reloading from scratch."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:240
+#: ../support-core/src/index.ts:253
 msgid "support.error.session"
 msgstr "Your session has expired. Sign in again to continue."
 
@@ -462,7 +462,7 @@ msgid "task.phase.upcoming"
 msgstr "Upcoming"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:93
+#: ../support-core/src/index.ts:106
 msgid "support.category.account"
 msgstr "Account"
 
@@ -472,7 +472,7 @@ msgid "error.USERNAME_ALREADY_EXISTS"
 msgstr "That username is already taken."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:94
+#: ../support-core/src/index.ts:107
 msgid "support.category.billing"
 msgstr "Billing"
 
@@ -482,7 +482,7 @@ msgid "error.IDEMPOTENCY_REPLAY_EXPIRED"
 msgstr "This action expired and was not run again. Start over."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:133
+#: ../support-core/src/index.ts:146
 msgid "support.priority.low"
 msgstr "Low"
 
@@ -502,7 +502,7 @@ msgid "error.SERVICE_PLAN_VERSION_MISMATCH"
 msgstr "Plan details or pricing were just updated. The price list has been refreshed—please review and try again."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:134
+#: ../support-core/src/index.ts:147
 msgid "support.priority.normal"
 msgstr "Normal"
 
@@ -517,7 +517,7 @@ msgid "error.SUBSCRIPTION_ORDER_ALREADY_OPEN"
 msgstr "This farm already has an open payment order. Complete or cancel it before choosing another plan."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:127
+#: ../support-core/src/index.ts:140
 msgid "support.impact.highHint"
 msgstr "The farm has to stop work"
 
@@ -532,7 +532,7 @@ msgid "task.late.overdue"
 msgstr "Late {span}"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:118
+#: ../support-core/src/index.ts:131
 msgid "support.impact.low"
 msgstr "Still usable"
 
@@ -542,7 +542,7 @@ msgid "error.TASK_REASSIGNED"
 msgstr "This work was handed over to someone else."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:169
+#: ../support-core/src/index.ts:182
 msgid "support.stage.confirm"
 msgstr "Confirm"
 
@@ -552,7 +552,7 @@ msgid "task.phase.done"
 msgstr "Done"
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:167
+#: ../support-core/src/index.ts:180
 msgid "support.stage.handling"
 msgstr "Handling"
 
@@ -562,6 +562,6 @@ msgid "error.AI_REQUEST_EXPIRED"
 msgstr "The AI request expired. Please send it again."
 
 #. js-lingui-explicit-id
-#: ../support-core/src/index.ts:228
+#: ../support-core/src/index.ts:241
 msgid "support.error.conflict"
 msgstr "The request was just updated (or closed itself). We reloaded it; please take another look."
