@@ -84,7 +84,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
   });
 
   const validation = validateOtherWork({ photoCount: photos.length, note });
-  const place = code ? `${code}${barnName ? ` · ${barnName}` : ''}` : barnName || 'Tại trại';
+  const place = code ? `${code}${barnName ? ` · ${barnName}` : ''}` : barnName || tr`Tại trại`;
 
   const handleSubmit = () => {
     if (!validation.valid || submitOther.isPending) return;
@@ -106,11 +106,11 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
         onError: (e) => {
           setStage({ kind: 'idle' });
           if (e instanceof ApiError && e.status === 422) {
-            setError('Ảnh minh chứng chưa hợp lệ. Vui lòng chụp lại rồi gửi.');
+            setError(tr`Ảnh minh chứng chưa hợp lệ. Vui lòng chụp lại rồi gửi.`);
           } else if (e instanceof ApiError && e.status === 400) {
-            setError('Thông tin chưa hợp lệ. Kiểm tra lại ghi chú và thử lại.');
+            setError(tr`Thông tin chưa hợp lệ. Kiểm tra lại ghi chú và thử lại.`);
           } else {
-            setError('Chưa gửi được. Kiểm tra mạng rồi bấm Gửi duyệt lại.');
+            setError(tr`Chưa gửi được. Kiểm tra mạng rồi bấm Gửi duyệt lại.`);
           }
         },
       },
@@ -134,7 +134,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
       <StatusBar style="dark" />
       <ScreenHeader
         compact
-        title={title || 'Việc khác'}
+        title={title || tr`Việc khác`}
         subtitle={code ? `${code}${barnName ? ` · ${barnName}` : ''}` : barnName}
         back
       />
@@ -153,13 +153,13 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
               </Text>
             }
           >
-            ẢNH MINH CHỨNG
+            {tr`Ảnh minh chứng`.toUpperCase()}
           </GroupTitle>
           <StackedPhotos
             photos={photos.map((p) => ({ uri: p.uri }))}
             height={210}
             max={MAX_PHOTOS}
-            empty="Chụp ảnh minh chứng"
+            empty={tr`Chụp ảnh minh chứng`}
             hideEmptyLabel
             stamp={
               photos.length
@@ -178,7 +178,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
         </View>
 
         <TextField
-          label="Ghi chú"
+          label={tr`Ghi chú`}
           value={note}
           onChangeText={(text) => {
             setNote(text);
@@ -186,7 +186,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
           }}
           maxLength={OTHER_WORK_MAX_NOTE}
           multiline
-          placeholder="VD: Thay van nước máng Chuồng A, quét vôi cửa chuồng..."
+          placeholder={tr`VD: Thay van nước máng Chuồng A, quét vôi cửa chuồng...`}
         />
       </KeyboardAwareScrollView>
 
@@ -203,7 +203,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
 
       <EvidenceCamera
         open={shooting}
-        title="Chụp ảnh minh chứng"
+        title={tr`Chụp ảnh minh chứng`}
         place={place}
         onShot={(shot) => {
           setPhotos((prev) => [
@@ -217,7 +217,7 @@ function OtherWorkScreen({ title, cattleId, code, barnName }: Props) {
 
       <PhotoSheet
         uri={viewing?.uri ?? null}
-        title="Ảnh minh chứng"
+        title={tr`Ảnh minh chứng`}
         onClose={() => setViewing(null)}
         onDelete={viewing ? () => removePhoto(viewing.uri) : undefined}
         onRetake={
@@ -238,8 +238,19 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
   const { u } = useDesign();
   const catalog = useTaskCatalog();
   const send = useSelfReport();
-  const [ago, setAgo] = useState<'0' | '30' | '60' | '120'>('0');
-  const [long, setLong] = useState<'15' | '30' | '60'>('30');
+  const finishedOptions = [
+    { key: '0' as const, label: tr`Vừa xong` },
+    { key: '30' as const, label: tr`30 phút` },
+    { key: '60' as const, label: tr`1 giờ` },
+    { key: '120' as const, label: tr`2 giờ` },
+  ];
+  const durationOptions = [
+    { key: '15' as const, label: tr`15 phút` },
+    { key: '30' as const, label: tr`30 phút` },
+    { key: '60' as const, label: tr`1 giờ` },
+  ];
+  const [ago, setAgo] = useState<(typeof finishedOptions)[number]['key']>('0');
+  const [long, setLong] = useState<(typeof durationOptions)[number]['key']>('30');
   const [values, setValues] = useState<Record<number, EvidenceValue>>({});
   const [texts, setTexts] = useState<Record<number, string>>({});
   const [note, setNote] = useState('');
@@ -281,8 +292,8 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
         onError: (e) =>
           setError(
             e instanceof ApiError && e.status === 400
-              ? 'Thông tin chưa hợp lệ. Giờ làm phải trong 24 giờ qua.'
-              : 'Chưa gửi được. Kiểm tra mạng rồi thử lại.',
+              ? tr`Thông tin chưa hợp lệ. Giờ làm phải trong 24 giờ qua.`
+              : tr`Chưa gửi được. Kiểm tra mạng rồi thử lại.`,
           ),
       },
     );
@@ -300,37 +311,28 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
       <KeyboardAwareScrollView contentContainerStyle={{ padding: u(20), gap: u(22) }}>
         <View style={{ gap: u(10) }}>
           <GroupTitle right={<Clock size={u(15)} strokeWidth={2} color={colors.inkMuted} />}>
-            XONG LÚC
+            {tr`Xong lúc`.toUpperCase()}
           </GroupTitle>
           <Segmented
             label={tr`Xong lúc`}
             value={ago}
             onChange={setAgo}
-            options={[
-              { key: '0', label: tr`Vừa xong` },
-              { key: '30', label: tr`30 phút` },
-              { key: '60', label: tr`1 giờ` },
-              { key: '120', label: tr`2 giờ` },
-            ]}
+            options={finishedOptions}
           />
         </View>
         <View style={{ gap: u(10) }}>
-          <GroupTitle>MẤT KHOẢNG</GroupTitle>
+          <GroupTitle>{tr`Mất khoảng`.toUpperCase()}</GroupTitle>
           <Segmented
             label={tr`Mất khoảng`}
             value={long}
             onChange={setLong}
-            options={[
-              { key: '15', label: tr`15 phút` },
-              { key: '30', label: tr`30 phút` },
-              { key: '60', label: tr`1 giờ` },
-            ]}
+            options={durationOptions}
           />
         </View>
 
         {(typed.length > 0 || photos) && (
           <View>
-            <GroupTitle>MINH CHỨNG</GroupTitle>
+            <GroupTitle>{tr`Minh chứng`.toUpperCase()}</GroupTitle>
             <Group>
               {typed.map((e) =>
                 e.kind === 'ok' ? (
@@ -406,7 +408,7 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
                     .filter((e) => e.kind === 'cam' && !e.optional)
                     .map((e) => e.label)
                     .join(', ')}
-                  sub="Chụp ở bước sau, rồi nộp"
+                  sub={tr`Chụp ở bước sau, rồi nộp`}
                 />
               )}
             </Group>
@@ -414,12 +416,12 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
         )}
 
         <TextField
-          label="Ghi chú"
+          label={tr`Ghi chú`}
           value={note}
           onChangeText={setNote}
           maxLength={500}
           multiline
-          placeholder="Nhập ghi chú"
+          placeholder={tr`Nhập ghi chú`}
         />
       </KeyboardAwareScrollView>
       <FooterBar

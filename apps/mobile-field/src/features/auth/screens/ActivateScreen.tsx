@@ -108,7 +108,8 @@ export function ActivateScreen() {
   const panel = keyboardOpen ? d.safeTop + u(92) : d.top(440);
   const corner = u(36);
   const canOpenSettings = permission?.status === 'denied' && permission?.canAskAgain === false;
-  const cameraActive = focused && !keyboardOpen && permission?.granted === true;
+  const canScan = focused && permission?.granted === true;
+  const cameraActive = canScan && !keyboardOpen;
 
   const submit = async (value = code) => {
     if (value.length !== CODE_LENGTH || busy) return;
@@ -299,7 +300,7 @@ export function ActivateScreen() {
                   },
                 ]}
               />
-              {cameraActive && (
+              {canScan && (
                 <ScanBar left={u(62)} top={d.safeTop + u(200)} span={d.width - u(124)} />
               )}
             </>

@@ -146,21 +146,21 @@ msgstr ""
 msgid "✓ đã nhập"
 msgstr ""
 
-#: src/features/act/screens/SelfDoneScreen.tsx:312
-#: src/features/act/screens/SelfDoneScreen.tsx:326
+#: src/features/act/screens/SelfDoneScreen.tsx:244
+#: src/features/act/screens/SelfDoneScreen.tsx:250
 msgid "1 giờ"
 msgstr ""
 
-#: src/features/act/screens/SelfDoneScreen.tsx:324
+#: src/features/act/screens/SelfDoneScreen.tsx:248
 msgid "15 phút"
 msgstr ""
 
-#: src/features/act/screens/SelfDoneScreen.tsx:313
+#: src/features/act/screens/SelfDoneScreen.tsx:245
 msgid "2 giờ"
 msgstr ""
 
-#: src/features/act/screens/SelfDoneScreen.tsx:311
-#: src/features/act/screens/SelfDoneScreen.tsx:325
+#: src/features/act/screens/SelfDoneScreen.tsx:243
+#: src/features/act/screens/SelfDoneScreen.tsx:249
 msgid "30 phút"
 msgstr ""
 
@@ -237,6 +237,15 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/features/scan/utils/labels.ts:68
 msgid "scan.error.notCattle"
+msgstr ""
+
+#: src/features/act/screens/SelfDoneScreen.tsx:156
+#: src/features/act/screens/SelfDoneScreen.tsx:220
+msgid "Ảnh minh chứng"
+msgstr ""
+
+#: src/features/act/screens/SelfDoneScreen.tsx:109
+msgid "Ảnh minh chứng chưa hợp lệ. Vui lòng chụp lại rồi gửi."
 msgstr ""
 
 #: src/features/tasks/components/IntakeParts.tsx:43
@@ -724,6 +733,14 @@ msgstr ""
 msgid "Chưa đọc"
 msgstr ""
 
+#: src/features/act/screens/SelfDoneScreen.tsx:113
+msgid "Chưa gửi được. Kiểm tra mạng rồi bấm Gửi duyệt lại."
+msgstr ""
+
+#: src/features/act/screens/SelfDoneScreen.tsx:296
+msgid "Chưa gửi được. Kiểm tra mạng rồi thử lại."
+msgstr ""
+
 #: src/features/profile/screens/NotificationPreferencesScreen.tsx:176
 msgid "Chưa kiểm tra được quyền thông báo của điện thoại. Vui lòng thử lại."
 msgstr ""
@@ -864,6 +881,11 @@ msgstr ""
 msgid "Chụp {0}"
 msgstr ""
 
+#: src/features/act/screens/SelfDoneScreen.tsx:162
+#: src/features/act/screens/SelfDoneScreen.tsx:206
+msgid "Chụp ảnh minh chứng"
+msgstr ""
+
 #: src/features/scan/screens/ScanScreen.tsx:323
 msgid "Chụp gần chỗ da bất thường, cách 30–50 cm, đủ sáng"
 msgstr ""
@@ -884,6 +906,10 @@ msgstr ""
 
 #: src/features/tasks/screens/VaccRunScreen.tsx:189
 msgid "Chụp nhãn lọ vắc-xin"
+msgstr ""
+
+#: src/features/act/screens/SelfDoneScreen.tsx:411
+msgid "Chụp ở bước sau, rồi nộp"
 msgstr ""
 
 #: src/features/tasks/components/IntakeParts.tsx:60
@@ -1142,9 +1168,19 @@ msgstr ""
 msgid "Đang gửi"
 msgstr ""
 
+#. js-lingui-explicit-id
+#: src/features/act/utils/otherWork.ts:68
+msgid "otherWork.uploading"
+msgstr ""
+
 #: src/features/tasks/screens/PhotoRunScreen.tsx:95
 #: src/features/tasks/screens/VaccRunScreen.tsx:298
 msgid "Đang gửi ảnh…"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/features/act/utils/otherWork.ts:72
+msgid "otherWork.submitting"
 msgstr ""
 
 #: src/features/profile/components/PointsLoadNotice.tsx:21
@@ -1219,6 +1255,11 @@ msgstr ""
 #: src/features/tasks/screens/HomeScreen.tsx:243
 #: src/features/tasks/screens/HomeScreen.tsx:385
 msgid "Đang tải…"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/features/act/utils/otherWork.ts:66
+msgid "otherWork.creating"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -1387,6 +1428,8 @@ msgstr ""
 msgid "Ghi cho ăn"
 msgstr ""
 
+#: src/features/act/screens/SelfDoneScreen.tsx:181
+#: src/features/act/screens/SelfDoneScreen.tsx:419
 #: src/features/assistant/components/labels.ts:35
 #: src/features/assistant/components/labels.ts:83
 #: src/features/health/screens/ReadingsScreen.tsx:570
@@ -1468,8 +1511,13 @@ msgstr ""
 msgid "Gửi đánh giá và đóng yêu cầu"
 msgstr ""
 
+#. js-lingui-explicit-id
+#: src/features/act/utils/otherWork.ts:74
+msgid "otherWork.submit"
+msgstr ""
+
 #: src/features/act/screens/SelfDoneScreen.tsx:195
-#: src/features/act/screens/SelfDoneScreen.tsx:427
+#: src/features/act/screens/SelfDoneScreen.tsx:429
 msgid "Gửi duyệt"
 msgstr ""
 
@@ -1966,7 +2014,8 @@ msgstr ""
 msgid "Mất kết nối"
 msgstr ""
 
-#: src/features/act/screens/SelfDoneScreen.tsx:320
+#: src/features/act/screens/SelfDoneScreen.tsx:324
+#: src/features/act/screens/SelfDoneScreen.tsx:326
 msgid "Mất khoảng"
 msgstr ""
 
@@ -1997,6 +2046,10 @@ msgstr ""
 
 #: src/features/assistant/components/AssistantSheet.tsx:302
 msgid "Máy chủ gặp lỗi khi xử lý yêu cầu. Thử lại sau ít phút."
+msgstr ""
+
+#: src/features/act/screens/SelfDoneScreen.tsx:335
+msgid "Minh chứng"
 msgstr ""
 
 #: src/features/tasks/components/TagScanner.tsx:299
@@ -2124,6 +2177,7 @@ msgstr ""
 msgid "Nhập câu hỏi"
 msgstr ""
 
+#: src/features/act/screens/SelfDoneScreen.tsx:424
 #: src/features/health/screens/ReadingsScreen.tsx:575
 #: src/features/requests/screens/AskScreen.tsx:321
 msgid "Nhập ghi chú"
@@ -2428,6 +2482,7 @@ msgstr ""
 msgid "Tài liệu vẫn được lưu lại để đối chiếu nhưng không vào hồ sơ lô."
 msgstr ""
 
+#: src/features/act/screens/SelfDoneScreen.tsx:87
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:322
 #: src/features/tasks/screens/VaccRunScreen.tsx:310
 msgid "Tại trại"
@@ -2577,6 +2632,14 @@ msgstr ""
 msgid "Thông số"
 msgstr ""
 
+#: src/features/act/screens/SelfDoneScreen.tsx:295
+msgid "Thông tin chưa hợp lệ. Giờ làm phải trong 24 giờ qua."
+msgstr ""
+
+#: src/features/act/screens/SelfDoneScreen.tsx:111
+msgid "Thông tin chưa hợp lệ. Kiểm tra lại ghi chú và thử lại."
+msgstr ""
+
 #: src/components/ui/InlineRetryButton.tsx:18
 #: src/features/scan/components/ResultCard.tsx:180
 #: src/features/tasks/components/UpcomingTaskList.tsx:134
@@ -2628,7 +2691,7 @@ msgstr ""
 msgid "TIẾP THEO"
 msgstr ""
 
-#: src/features/auth/screens/ActivateScreen.tsx:395
+#: src/features/auth/screens/ActivateScreen.tsx:396
 #: src/features/auth/screens/SetPasswordScreen.tsx:340
 msgid "Tiếp tục"
 msgstr ""
@@ -2834,6 +2897,10 @@ msgstr ""
 msgid "Vào app, tải sau"
 msgstr ""
 
+#: src/features/act/screens/SelfDoneScreen.tsx:189
+msgid "VD: Thay van nước máng Chuồng A, quét vôi cửa chuồng..."
+msgstr ""
+
 #: src/features/auth/screens/ResetPasswordScreen.tsx:370
 msgid "Về đăng nhập"
 msgstr ""
@@ -2853,6 +2920,7 @@ msgstr ""
 msgid "Việc đã nộp hoặc chưa bắt đầu. Kéo lại rồi thử."
 msgstr ""
 
+#: src/features/act/screens/SelfDoneScreen.tsx:137
 #: src/features/cattle/components/WorkButtons.tsx:50
 #: src/features/tasks/screens/HomeScreen.tsx:359
 msgid "Việc khác"
@@ -2867,7 +2935,7 @@ msgstr ""
 msgid "Vừa"
 msgstr ""
 
-#: src/features/act/screens/SelfDoneScreen.tsx:310
+#: src/features/act/screens/SelfDoneScreen.tsx:242
 msgid "Vừa xong"
 msgstr ""
 
@@ -2929,7 +2997,8 @@ msgstr ""
 msgid "xong hết"
 msgstr ""
 
-#: src/features/act/screens/SelfDoneScreen.tsx:306
+#: src/features/act/screens/SelfDoneScreen.tsx:314
+#: src/features/act/screens/SelfDoneScreen.tsx:317
 msgid "Xong lúc"
 msgstr ""
 
