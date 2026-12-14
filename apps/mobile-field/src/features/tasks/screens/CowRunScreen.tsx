@@ -29,7 +29,7 @@ import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { CowCardHead } from '../components/CowCardHead';
 import { useTaskRun } from '../hooks';
 import { useRecordTarget, useTargets } from '../hooks/useTargets';
-import { readValue, runState, runStep, valueOf, type RunTab } from '../utils/cowRun';
+import { planDose, readValue, runState, runStep, valueOf, type RunTab } from '../utils/cowRun';
 import { taskFacts } from '../utils/taskFacts';
 
 const SKIP = [
@@ -163,7 +163,11 @@ export function CowRunScreen({ id }: { id: string }) {
             total={s.total}
           />
           <Rows tone="white">
-            <ValueRow label="Lần trước" value={last(s.current) || '—'} tone="muted" />
+            {step.kind === 'kg' ? (
+              <ValueRow label="Lần trước" value={last(s.current) || '—'} tone="muted" />
+            ) : (
+              <ValueRow label="Theo phác đồ" value={planDose(task?.description) ?? '—'} />
+            )}
           </Rows>
           <View
             style={{

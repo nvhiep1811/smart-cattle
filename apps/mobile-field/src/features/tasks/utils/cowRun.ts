@@ -15,12 +15,26 @@ export interface RunStep {
 
 const UNIT: Record<RunKind, string> = { kg: 'kg', num: '' };
 
-/** The first evidence item taken one value per cow, or null when the task has none. */
+/** The first evidence item taken one value per cow, or null when the task has none. A number item names its unit in
+ *  the label ("Liều đã tiêm (ml)"). */
 export function runStep(evidence: { kind: EvidenceKind; label: string }[]): RunStep | null {
   const i = evidence.findIndex((e) => e.kind === 'kg' || e.kind === 'num');
   if (i < 0) return null;
   const kind = evidence[i].kind as RunKind;
+  const named = kind === 'num' ? /^(.*?)\s*\(([^()]+)\)\s*$/.exec(evidence[i].label) : null;
+  if (named) return { index: i, kind, label: named[1], unit: named[2].trim() };
   return { index: i, kind, label: evidence[i].label, unit: UNIT[kind] };
+}
+
+const DOSE = /^\d+(?:[.,]\d+)?\s*(?:ml|liều|g|mg|viên)(?:\s|$)/i;
+
+/** The dose a treatment or vaccine task asks for, the part of its description that starts with an amount
+ *  ("30 ml Oxytetracycline 20% LA"), or null when there is none. */
+export function planDose(description: string | null | undefined): string | null {
+  if (!description) return null;
+  const parts = description.split(' · ').map((p) => p.trim());
+  for (let k = parts.length - 1; k >= 0; k--) if (DOSE.test(parts[k])) return parts[k];
+  return null;
 }
 
 /** null when empty, undefined when it cannot be taken. */
