@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { resetPassword, takeHashToken } from '@/api/authApi';
 import { ApiError } from '@/api/http';
 import { useAuth } from '@/hooks/useAuth';
+import { usePlatformSession } from '@/hooks/usePlatformSession';
 import { LinkPageIcon, LinkPageShell } from '../components/LinkPageShell';
 import { evaluateNewPassword, PASSWORD_MIN_LENGTH } from '@/utils/passwordRules';
 
@@ -30,9 +31,20 @@ const Rule: React.FC<{ ok: boolean; children: React.ReactNode }> = ({ ok, childr
   </li>
 );
 
-export const ResetPasswordPage: React.FC = () => {
+interface ResetPasswordViewProps {
+  /** A session is open in this browser, maybe for another account. */
+  isAuthenticated: boolean;
+  logout: () => Promise<void>;
+  /** Where "Về tài khoản đang dùng" goes on this surface. */
+  homePath: string;
+}
+
+const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
+  isAuthenticated,
+  logout,
+  homePath,
+}) => {
   const { t } = useLingui();
-  const { isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const [token] = useState(takeHashToken);
   const [phase, setPhase] = useState<'form' | 'done' | 'invalid'>(token ? 'form' : 'invalid');
@@ -116,7 +128,7 @@ export const ResetPasswordPage: React.FC = () => {
               {t`Đăng nhập tài khoản vừa đổi`}
             </button>
             <Link
-              to="/app"
+              to={homePath}
               replace
               className="flex h-11 items-center justify-center rounded-xl border border-line-strong bg-transparent text-sm font-bold text-ink no-underline hover:bg-surface-sunken"
             >
@@ -202,6 +214,24 @@ export const ResetPasswordPage: React.FC = () => {
         </button>
       </form>
     </LinkPageShell>
+  );
+};
+
+/** Owner portal: the link from PASSWORD_RESET_URL. */
+export const ResetPasswordPage: React.FC = () => {
+  const { isAuthenticated, logout } = useAuth();
+  return <ResetPasswordView isAuthenticated={isAuthenticated} logout={logout} homePath="/app" />;
+};
+
+/** Super Admin console (admin.*): the link from ADMIN_PASSWORD_RESET_URL. */
+export const PlatformResetPasswordPage: React.FC = () => {
+  const { status, signOut } = usePlatformSession();
+  return (
+    <ResetPasswordView
+      isAuthenticated={status === 'authenticated'}
+      logout={signOut}
+      homePath="/dashboard"
+    />
   );
 };
 

@@ -1,8 +1,18 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React, { useState } from 'react';
-import { AlertTriangle, Eye, EyeOff, LogIn, ShieldCheck } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Fingerprint,
+  LogIn,
+  ShieldCheck,
+} from 'lucide-react';
 import { ApiError } from '@/api/http';
+import { passkeyCancelled, passkeysSupported } from '@/api/passkeyApi';
 import { Button } from '../../../../components/ui/Button';
 import { Checkbox } from '../../../../components/ui/Checkbox';
 import { TextField } from '../../../../components/ui/TextField';
@@ -44,14 +54,29 @@ const describeFailure = (error: unknown): LoginFailure => {
   };
 };
 
+// A Passkey the server refuses (unknown key, wrong site, removed): point back to the password.
+const describePasskeyFailure = (error: unknown): LoginFailure =>
+  error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 429
+    ? {
+        title: t`Passkey không dùng được`,
+        detail: t`Passkey này không đăng nhập được vào cổng quản trị. Hãy đăng nhập bằng mật khẩu.`,
+      }
+    : describeFailure(error);
+
 interface AdminLoginFormProps {
   onSuccess: () => void;
 }
 
 export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => {
   const { t } = useLingui();
-  const { signIn } = usePlatformSession();
-  const [identity, setIdentity] = useState('');
+  const { signIn, signInWithPasskey } = usePlatformSession();
+  // After "Đổi mật khẩu" in Cài đặt: say so, and keep the account name typed in.
+  const routeState = useLocation().state as {
+    notice?: 'password_changed';
+    prefillIdentifier?: string;
+  } | null;
+  const passwordChanged = routeState?.notice === 'password_changed';
+  const [identity, setIdentity] = useState(() => routeState?.prefillIdentifier ?? '');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
@@ -73,6 +98,20 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
     }
   };
 
+  // The name typed above narrows the browser's prompt to that account; empty lets the device offer its keys.
+  const handlePasskey = async () => {
+    setSubmitting(true);
+    setFailure(null);
+    try {
+      await signInWithPasskey(identity.trim() || undefined, remember);
+      onSuccess();
+    } catch (error) {
+      if (!passkeyCancelled(error)) setFailure(describePasskeyFailure(error));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-2">
@@ -83,6 +122,21 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
           <Trans>Quản lý trang trại khách hàng, gói dịch vụ và hỗ trợ trên toàn nền tảng.</Trans>
         </p>
       </div>
+
+      {passwordChanged && !failure && (
+        <div
+          role="status"
+          className="flex gap-3 items-start py-3.5 px-4 rounded-2xl border border-brand/30 bg-brand/10 text-ink"
+        >
+          <CheckCircle2
+            className="w-[18px] h-[18px] mt-px shrink-0 text-brand-ink"
+            aria-hidden="true"
+          />
+          <span className="text-sm leading-5 font-medium">
+            {t`Đổi mật khẩu thành công. Đăng nhập lại bằng mật khẩu mới để tiếp tục.`}
+          </span>
+        </div>
+      )}
 
       {failure && (
         <div
@@ -106,7 +160,7 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
           value={identity}
           onChange={(e) => setIdentity(e.target.value)}
           required
-          autoFocus
+          autoFocus={!(passwordChanged && identity)}
         />
         <TextField
           id="admin-password"
@@ -117,6 +171,7 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
+          autoFocus={passwordChanged && Boolean(identity)}
           trailing={
             <button
               type="button"
@@ -129,11 +184,19 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
             </button>
           }
         />
-        <Checkbox
-          label={t`Ghi nhớ trên thiết bị này`}
-          checked={remember}
-          onChange={(e) => setRemember(e.target.checked)}
-        />
+        <div className="flex items-center justify-between gap-3">
+          <Checkbox
+            label={t`Ghi nhớ trên thiết bị này`}
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+          />
+          <Link
+            to="/forgot-password"
+            className="shrink-0 text-xs font-semibold text-brand-ink no-underline hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            {t`Quên mật khẩu?`}
+          </Link>
+        </div>
         <Button
           type="submit"
           variant="action"
@@ -144,6 +207,18 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
         >
           {submitting ? t`Đang đăng nhập…` : t`Đăng nhập`}
         </Button>
+        {passkeysSupported() && (
+          <Button
+            type="button"
+            variant="secondary"
+            block
+            disabled={submitting}
+            onClick={handlePasskey}
+            icon={<Fingerprint className="w-4 h-4" aria-hidden="true" />}
+          >
+            {t`Đăng nhập bằng Passkey`}
+          </Button>
+        )}
       </form>
 
       <div className="flex items-center gap-2 pt-4 border-t border-line text-ink-muted text-xs leading-4 font-medium">
