@@ -71,7 +71,7 @@ msgstr "{at} · Not sent: {why}"
 msgid "{code} đã ghi rồi."
 msgstr "{code} is recorded already."
 
-#: src/features/support/screens/SupportListScreen.tsx:97
+#: src/features/support/screens/SupportListScreen.tsx:104
 msgid "{count} phiếu"
 msgstr "Tickets: {count}"
 
@@ -88,11 +88,11 @@ msgstr "{count} done"
 msgid "{doneCount}/{0} xong"
 msgstr "{doneCount}/{0} done"
 
-#: src/features/tasks/screens/HomeScreen.tsx:209
+#: src/features/tasks/screens/HomeScreen.tsx:210
 msgid "{h} giờ"
 msgstr "{h} h"
 
-#: src/features/tasks/screens/HomeScreen.tsx:209
+#: src/features/tasks/screens/HomeScreen.tsx:210
 msgid "{m} phút"
 msgstr "{m} min"
 
@@ -116,7 +116,7 @@ msgstr "{weekday}, {dateLabel}"
 msgid "{weekday}, {dateLabel}, còn việc trễ"
 msgstr "{weekday}, {dateLabel}, overdue work"
 
-#: src/features/tasks/screens/HomeScreen.tsx:351
+#: src/features/tasks/screens/HomeScreen.tsx:353
 msgid "{workedCount}/{totalCount} việc hôm nay"
 msgstr "{workedCount}/{totalCount} tasks today"
 
@@ -283,6 +283,14 @@ msgstr "You do not have permission to view this data or perform this request."
 msgid "Bản nháp đã dừng"
 msgstr "Draft cancelled"
 
+#: src/features/onboarding/utils/fieldGuideSteps.ts:47
+msgid "Báo hư hỏng, thiếu vật tư hoặc khi cần người giúp."
+msgstr "Report damage, missing supplies or when you need a hand."
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:125
+msgid "Báo sự cố kèm ảnh để chủ trại xử lý."
+msgstr "Report a problem with photos for the owner to handle."
+
 #: src/features/auth/screens/ReadyScreen.tsx:191
 #: src/features/onboarding/screens/WelcomeScreen.tsx:81
 #: src/features/tasks/screens/IntakeRunScreen.tsx:458
@@ -293,6 +301,10 @@ msgstr "Start"
 #: src/features/tasks/screens/PhotoRunScreen.tsx:86
 msgid "Bắt đầu làm"
 msgstr "Start"
+
+#: src/features/onboarding/components/FieldGuideProvider.tsx:85
+msgid "Bắt đầu làm việc"
+msgstr "Start working"
 
 #: src/features/tasks/components/OutboxSheet.tsx:32
 msgid "Bắt đầu việc"
@@ -316,9 +328,10 @@ msgstr "Deducted"
 msgid "Bình thường"
 msgstr "Normal"
 
-#: src/components/ui/TabBar.tsx:34
+#: src/components/ui/TabBar.tsx:35
 #: src/features/assistant/components/labels.ts:25
 #: src/features/cattle/screens/CowScreen.tsx:75
+#: src/features/onboarding/utils/fieldGuideSteps.ts:34
 msgid "Bò"
 msgstr "Cattle"
 
@@ -359,6 +372,7 @@ msgstr "Skin set · {setDay}"
 msgid "Bỏ lỡ · chủ trại xử lý"
 msgstr "Missed · for the owner"
 
+#: src/components/ui/Guide.tsx:369
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:245
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:422
 #: src/features/tasks/screens/CheckRunScreen.tsx:220
@@ -392,6 +406,10 @@ msgstr "Remove page"
 msgid "Bỏ trang {0}?"
 msgstr "Remove page {0}?"
 
+#: src/components/ui/Guide.tsx:281
+msgid "Bước {stepNo} trên {total}"
+msgstr "Step {stepNo} of {total}"
+
 #: src/features/tasks/hooks/useStepRun.ts:189
 msgid "Bước {stepNum} ({label}) chưa hợp lệ. Kiểm tra lại rồi thử lại."
 msgstr "Step {stepNum} ({label}) is invalid. Check it and try again."
@@ -414,9 +432,18 @@ msgstr "Previous step"
 msgid "Ca Chiều & Tối (12:00 - 24:00)"
 msgstr "Afternoon and evening shift (12:00–00:00)"
 
+#: src/features/onboarding/utils/fieldGuideSteps.ts:22
+#: src/features/onboarding/utils/fieldGuideSteps.ts:85
+msgid "Ca làm hôm nay"
+msgstr "Today's shift"
+
 #: src/features/assistant/components/AssistantSheet.tsx:716
 #~ msgid "Các chuồng đang nuôi bao nhiêu con?"
 #~ msgstr "How many cattle are in each barn?"
+
+#: src/features/onboarding/components/FieldGuideProvider.tsx:96
+msgid "Các nút chính của ứng dụng"
+msgstr "The app's main buttons"
 
 #: src/features/tasks/components/PaperSheet.tsx:222
 msgid "CÁC TRANG"
@@ -426,9 +453,17 @@ msgstr "PAGES"
 msgid "Các trang đã chụp sẽ bị bỏ."
 msgstr "The pages taken will be discarded."
 
+#: src/features/onboarding/utils/fieldGuideSteps.ts:29
+msgid "Các việc còn lại trong ngày, xếp theo giờ."
+msgstr "The rest of today's tasks, in time order."
+
 #: src/features/profile/screens/PointsDetailScreen.tsx:261
 msgid "Các việc quá hạn hoặc không đạt duyệt sẽ hiện rõ ở đây."
 msgstr "Overdue tasks or unapproved reports will appear clearly here."
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:135
+msgid "Các yêu cầu đã giải quyết."
+msgstr "Requests that have been resolved."
 
 #: src/features/tasks/screens/IntakeRunScreen.tsx:595
 msgid "Cách ly"
@@ -451,6 +486,10 @@ msgstr "How points work"
 #: src/features/assistant/components/labels.ts:107
 msgid "Cái"
 msgstr "Female"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:146
+msgid "Cài đặt"
+msgstr "Settings"
 
 #: src/features/health/components/MeasureGroup.tsx:127
 #: src/features/health/screens/ReadingsScreen.tsx:272
@@ -484,7 +523,7 @@ msgstr "Close-up {number}"
 msgid "cần để ý"
 msgstr "to check"
 
-#: src/features/cattle/screens/CattleScreen.tsx:101
+#: src/features/cattle/screens/CattleScreen.tsx:108
 msgid "Cần để ý"
 msgstr "Needs attention"
 
@@ -497,7 +536,7 @@ msgid "CẦN LÀM LẠI"
 msgstr "REDO REQUIRED"
 
 #. placeholder {0}: noteOf.get(t.id) ?? tr`chủ trại trả lại`
-#: src/features/tasks/hooks/index.ts:604
+#: src/features/tasks/hooks/index.ts:606
 msgid "Cần làm lại · {0}"
 msgstr "Redo required · {0}"
 
@@ -534,7 +573,7 @@ msgstr "The camera is needed to scan ear tags."
 msgid "Cần thêm thông tin"
 msgstr "Needs more information"
 
-#: src/features/support/screens/SupportListScreen.tsx:103
+#: src/features/support/screens/SupportListScreen.tsx:110
 msgid "Cần xác nhận"
 msgstr "To confirm"
 
@@ -574,9 +613,38 @@ msgstr "Invalid question"
 msgid "Câu hỏi quá dài"
 msgstr "Message too long"
 
+#: src/features/onboarding/utils/fieldGuideSteps.ts:71
+msgid "Chạm dấu hỏi để dạo lại hoặc xem hướng dẫn của màn đang mở."
+msgstr "Tap the question mark to take the tour again or see the guide for this screen."
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:65
+#: src/features/onboarding/utils/fieldGuideSteps.ts:96
+msgid "Chạm để hỏi về việc và đàn bò của trại."
+msgstr "Tap to ask about your tasks and the farm's cattle."
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:118
+msgid "Chạm một con để xem sức khoẻ, số đo và lịch sử."
+msgstr "Tap an animal to see its health, readings and history."
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:81
+msgid "Chạm một ngày để xem việc của ngày đó. Lịch tháng và việc khác cũng ở đây."
+msgstr "Tap a day to see its tasks. The month calendar and other work are here too."
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:91
+msgid "Chạm một việc để xem các bước. Việc đã xong nằm trong Lịch sử."
+msgstr "Tap a task to see its steps. Finished tasks are in History."
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:103
+msgid "Chạm tên chuồng để xem đàn ở chuồng khác."
+msgstr "Tap the barn name to see the herd in another barn."
+
 #: src/features/assistant/components/labels.ts:76
 msgid "Chẩn đoán"
 msgstr "Diagnosis"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:16
+msgid "Chào mừng đến Smart Cattle"
+msgstr "Welcome to Smart Cattle"
 
 #: src/features/profile/screens/PointsDetailScreen.tsx:66
 msgid "Chi tiết điểm"
@@ -598,7 +666,7 @@ msgstr "AWAITING REVIEW"
 msgid "Chờ gửi"
 msgstr "Waiting to send"
 
-#: src/features/tasks/components/TaskHeader.tsx:132
+#: src/features/tasks/components/TaskHeader.tsx:137
 msgid "Chờ gửi, {pending} việc"
 msgstr "Pending sync: {pending}"
 
@@ -623,7 +691,7 @@ msgstr "Choose from photos"
 msgid "Chọn bò"
 msgstr "Select a cow"
 
-#: src/features/tasks/components/TaskHeader.tsx:216
+#: src/features/tasks/components/TaskHeader.tsx:241
 msgid "Chọn ngôn ngữ"
 msgstr "Choose language"
 
@@ -635,7 +703,7 @@ msgstr "Choose a star rating first"
 msgid "Chủ trại · không đạt"
 msgstr "Owner · not passed"
 
-#: src/features/tasks/hooks/index.ts:604
+#: src/features/tasks/hooks/index.ts:606
 msgid "chủ trại trả lại"
 msgstr "returned by the farm owner"
 
@@ -719,7 +787,7 @@ msgid "Chưa có việc tháng này"
 msgstr "No work this month"
 
 #: src/features/requests/components/MyRequests.tsx:37
-#: src/features/support/screens/SupportListScreen.tsx:141
+#: src/features/support/screens/SupportListScreen.tsx:148
 msgid "Chưa có yêu cầu nào"
 msgstr "No requests yet"
 
@@ -802,11 +870,11 @@ msgstr "Couldn't load points."
 msgid "Chưa tải được dữ liệu công việc."
 msgstr "Unable to load work details."
 
-#: src/features/tasks/screens/HomeScreen.tsx:387
+#: src/features/tasks/screens/HomeScreen.tsx:393
 msgid "Chưa tải được lịch hôm nay."
 msgstr "Couldn't load today's schedule."
 
-#: src/features/tasks/screens/HomeScreen.tsx:246
+#: src/features/tasks/screens/HomeScreen.tsx:247
 msgid "Chưa tải được lịch hôm nay. Kéo xuống để thử lại."
 msgstr "Couldn't load today's schedule. Pull down to try again."
 
@@ -814,7 +882,7 @@ msgstr "Couldn't load today's schedule. Pull down to try again."
 msgid "Chưa tải được tùy chọn. Hãy kiểm tra kết nối mạng."
 msgstr "Couldn't load your preferences. Check your connection."
 
-#: src/features/support/screens/SupportListScreen.tsx:133
+#: src/features/support/screens/SupportListScreen.tsx:140
 msgid "Chưa tải được yêu cầu"
 msgstr "Couldn’t load requests"
 
@@ -839,7 +907,7 @@ msgstr "Feeding records for this period have not been confirmed as complete."
 msgid "Chưa xác nhận được thay đổi. Hãy kiểm tra lựa chọn và thử lại."
 msgstr "Couldn't confirm the change. Check your setting and try again."
 
-#: src/features/tasks/hooks/index.ts:606
+#: src/features/tasks/hooks/index.ts:608
 msgid "chưa xong"
 msgstr "not done"
 
@@ -860,7 +928,7 @@ msgstr "Barn"
 msgid "CHUỒNG"
 msgstr "BARN"
 
-#: src/features/tasks/hooks/index.ts:488
+#: src/features/tasks/hooks/index.ts:490
 msgid "Chuồng {barn}"
 msgstr "Barn {barn}"
 
@@ -879,6 +947,10 @@ msgstr "Shoot {0}"
 #: src/features/act/screens/SelfDoneScreen.tsx:206
 msgid "Chụp ảnh minh chứng"
 msgstr "Take a proof photo"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:41
+msgid "Chụp da bò để AI sàng lọc viêm da nổi cục ngay tại chuồng."
+msgstr "Photograph cattle skin so AI can screen for lumpy skin disease right at the barn."
 
 #: src/features/scan/screens/ScanScreen.tsx:323
 msgid "Chụp gần chỗ da bất thường, cách 30–50 cm, đủ sáng"
@@ -919,7 +991,7 @@ msgstr "Keep shooting"
 msgid "Chụp trang"
 msgstr "Shoot page"
 
-#: src/features/tasks/components/TaskHeader.tsx:193
+#: src/features/tasks/components/TaskHeader.tsx:218
 msgid "Chuyển chế độ giao diện"
 msgstr "Switch theme"
 
@@ -998,7 +1070,7 @@ msgstr "{0} places free"
 msgid "Còn {0} thẻ"
 msgstr "{0} tags left"
 
-#: src/features/tasks/screens/HomeScreen.tsx:210
+#: src/features/tasks/screens/HomeScreen.tsx:211
 msgid "còn {time}"
 msgstr "in {time}"
 
@@ -1016,7 +1088,7 @@ msgid "con chưa có số"
 msgstr "cow without a number"
 
 #: src/features/tasks/components/SolarShiftArc.tsx:391
-#: src/features/tasks/screens/HomeScreen.tsx:365
+#: src/features/tasks/screens/HomeScreen.tsx:369
 msgid "còn lại"
 msgstr "remaining"
 
@@ -1049,8 +1121,8 @@ msgstr "Earned +{0}"
 #: src/features/tasks/screens/HistoryScreen.tsx:206
 #: src/features/tasks/screens/MonthScreen.tsx:313
 #: src/features/tasks/screens/RunScreen.tsx:34
-#: src/features/tasks/screens/TaskRunScreen.tsx:97
-#: src/features/tasks/screens/TaskRunScreen.tsx:107
+#: src/features/tasks/screens/TaskRunScreen.tsx:101
+#: src/features/tasks/screens/TaskRunScreen.tsx:111
 msgid "Công việc"
 msgstr "Task"
 
@@ -1088,7 +1160,7 @@ msgstr "The scan limit has been reached. Wait a moment and try again."
 msgid "Đã hoàn điểm"
 msgstr "Refunded"
 
-#: src/features/tasks/hooks/index.ts:548
+#: src/features/tasks/hooks/index.ts:550
 msgid "Đã hoàn thành"
 msgstr "Completed"
 
@@ -1141,11 +1213,15 @@ msgstr "DONE"
 msgid "Đã xong việc trong ngày"
 msgstr "Today’s tasks are complete"
 
+#: src/features/onboarding/utils/fieldGuideSteps.ts:117
+msgid "Đàn trong chuồng"
+msgstr "Herd in this barn"
+
 #: src/features/assistant/components/labels.ts:117
 msgid "Đang chờ"
 msgstr "Waiting"
 
-#: src/features/tasks/hooks/index.ts:548
+#: src/features/tasks/hooks/index.ts:550
 msgid "Đang chờ thực hiện"
 msgstr "Waiting to start"
 
@@ -1191,7 +1267,7 @@ msgstr "In progress"
 msgid "ĐANG LÀM"
 msgstr "IN PROGRESS"
 
-#: src/features/tasks/screens/HomeScreen.tsx:398
+#: src/features/tasks/screens/HomeScreen.tsx:405
 msgid "Đang làm · đã nộp"
 msgstr "In progress · handed in"
 
@@ -1199,11 +1275,11 @@ msgstr "In progress · handed in"
 msgid "Đang lưu tùy chọn…"
 msgstr "Saving preferences…"
 
-#: src/features/tasks/components/AppTopBar.tsx:93
+#: src/features/tasks/components/AppTopBar.tsx:96
 msgid "Đang ngoại tuyến · Dữ liệu vẫn được lưu trên máy"
 msgstr "Offline · Your data stays on this device"
 
-#: src/features/tasks/components/AppTopBar.tsx:92
+#: src/features/tasks/components/AppTopBar.tsx:95
 msgid "Đang ngoại tuyến · Mục chờ gửi: {pendingCount}"
 msgstr "Offline · Items waiting to sync: {pendingCount}"
 
@@ -1246,8 +1322,8 @@ msgstr "Loading today’s schedule…"
 
 #: src/components/ui/InlineRetryButton.tsx:18
 #: src/features/tasks/components/WorkDataNotice.tsx:21
-#: src/features/tasks/screens/HomeScreen.tsx:243
-#: src/features/tasks/screens/HomeScreen.tsx:385
+#: src/features/tasks/screens/HomeScreen.tsx:244
+#: src/features/tasks/screens/HomeScreen.tsx:391
 msgid "Đang tải…"
 msgstr "Loading…"
 
@@ -1265,7 +1341,7 @@ msgstr "Trying again…"
 msgid "Đang xem da…"
 msgstr "Checking skin…"
 
-#: src/features/support/screens/SupportListScreen.tsx:102
+#: src/features/support/screens/SupportListScreen.tsx:109
 msgid "Đang xử lý"
 msgstr "In progress"
 
@@ -1275,8 +1351,8 @@ msgstr "Previous turn in progress"
 
 #: src/features/profile/hooks/useProfileActions.ts:32
 #: src/features/profile/hooks/useProfileActions.ts:35
-#: src/features/profile/screens/ProfileScreen.tsx:92
-#: src/features/profile/screens/ProfileScreen.tsx:113
+#: src/features/profile/screens/ProfileScreen.tsx:97
+#: src/features/profile/screens/ProfileScreen.tsx:118
 msgid "Đăng xuất"
 msgstr "Sign out"
 
@@ -1284,6 +1360,14 @@ msgstr "Sign out"
 #: src/features/tasks/screens/CheckRunScreen.tsx:363
 msgid "Danh sách bò"
 msgstr "Cattle list"
+
+#: src/features/onboarding/components/FieldGuideProvider.tsx:96
+msgid "Dạo một vòng"
+msgstr "Take the tour"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:17
+msgid "Dạo nhanh một vòng để biết các nút chính. Đang bận thì bấm Bỏ qua."
+msgstr "A quick tour of the main buttons. Busy right now? Tap Skip."
 
 #: src/features/tasks/screens/HistoryScreen.tsx:222
 msgid "Đạt"
@@ -1300,6 +1384,18 @@ msgstr "Signs"
 #: src/features/profile/components/ProfilePoints.tsx:86
 msgid "Điểm · {monthLabel}"
 msgstr "{monthLabel} points"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:142
+msgid "Điểm cộng trừ theo kết quả chủ trại duyệt."
+msgstr "Points added or taken off as the owner reviews your work."
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:141
+msgid "Điểm tháng này"
+msgstr "This month's points"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:53
+msgid "Điểm tháng này, đổi mật khẩu và cài đặt."
+msgstr "This month's points, password and settings."
 
 #: src/features/support/components/ResolveSheets.tsx:107
 msgid "Điều chưa ổn"
@@ -1321,6 +1417,10 @@ msgstr "Change"
 msgid "Đổi camera"
 msgstr "Switch camera"
 
+#: src/features/onboarding/utils/fieldGuideSteps.ts:102
+msgid "Đổi chuồng"
+msgstr "Change barn"
+
 #: src/features/profile/components/ProfileSettingsMenu.tsx:117
 #: src/features/profile/components/ProfileSettingsMenu.tsx:133
 msgid "Đổi mật khẩu"
@@ -1335,6 +1435,10 @@ msgstr "Change tag number"
 #: src/features/profile/components/ProfileSettingsMenu.tsx:53
 msgid "Đổi tên hiển thị"
 msgstr "Change display name"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:147
+msgid "Đổi tên hiển thị, ngôn ngữ, thông báo và mật khẩu."
+msgstr "Change your display name, language, notifications and password."
 
 #: src/features/tasks/screens/IntakeRunScreen.tsx:536
 msgid "Đổi thẻ"
@@ -1358,6 +1462,10 @@ msgstr "Close"
 #: src/features/tasks/components/TagScanner.tsx:175
 msgid "Đóng camera"
 msgstr "Close the camera"
+
+#: src/components/ui/Guide.tsx:309
+msgid "Đóng hướng dẫn"
+msgstr "Close guide"
 
 #: src/features/support/components/ResolveSheets.tsx:79
 msgid "Đóng mà không đánh giá"
@@ -1402,7 +1510,7 @@ msgstr "Use stock tag {freeCode}"
 msgid "Gấp"
 msgstr "Urgent"
 
-#: src/features/support/screens/SupportListScreen.tsx:142
+#: src/features/support/screens/SupportListScreen.tsx:149
 msgid "Gặp lỗi app, đăng nhập hay đồng bộ? Bấm + để nhắn SmartCattle."
 msgstr "Having trouble with the app, sign-in or sync? Tap + to contact SmartCattle."
 
@@ -1438,6 +1546,14 @@ msgstr "Note for the owner"
 msgid "Ghi tiêm"
 msgstr "Vaccination record"
 
+#: src/features/onboarding/utils/fieldGuideSteps.ts:107
+msgid "Ghi việc"
+msgstr "Log work"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:108
+msgid "Ghi việc vừa làm hoặc xin trước cho bò ở chuồng này."
+msgstr "Log work you just did, or ask ahead, for cattle in this barn."
+
 #: src/features/assistant/components/labels.ts:54
 msgid "Giới tính"
 msgstr "Sex"
@@ -1456,6 +1572,10 @@ msgstr "Keep"
 #: src/features/tasks/screens/CheckRunScreen.tsx:551
 msgid "Giữ lại"
 msgstr "Kept back"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:113
+msgid "Gõ mã thẻ tai để tìm nhanh một con."
+msgstr "Type an ear tag code to find an animal fast."
 
 #: src/features/tasks/components/TagScanner.tsx:245
 msgid "Gõ số thẻ tai"
@@ -1550,7 +1670,8 @@ msgstr "Send and reopen request"
 msgid "Gửi yêu cầu"
 msgstr "Send request"
 
-#: src/features/support/screens/SupportListScreen.tsx:87
+#: src/features/onboarding/utils/fieldGuideSteps.ts:124
+#: src/features/support/screens/SupportListScreen.tsx:93
 msgid "Gửi yêu cầu mới"
 msgstr "New support request"
 
@@ -1590,16 +1711,17 @@ msgstr "All tags used"
 msgid "Hiện còn {pendingCount} mục chưa gửi lên hệ thống. Nếu đăng xuất ngay, dữ liệu vẫn được giữ trên máy và sẽ tự gửi khi bạn đăng nhập lại."
 msgstr "Items waiting to sync: {pendingCount}. They will stay on this device and sync when you sign back in."
 
-#: src/features/tasks/components/TaskHeader.tsx:59
+#: src/features/tasks/components/TaskHeader.tsx:64
 msgid "Hồ sơ của {displayName}"
 msgstr "Profile: {displayName}"
 
-#: src/components/ui/TabBar.tsx:36
-#: src/features/support/screens/SupportListScreen.tsx:76
+#: src/components/ui/TabBar.tsx:37
+#: src/features/onboarding/utils/fieldGuideSteps.ts:46
+#: src/features/support/screens/SupportListScreen.tsx:79
 msgid "Hỗ trợ"
 msgstr "Support"
 
-#: src/components/ui/TabBar.tsx:111
+#: src/components/ui/TabBar.tsx:114
 msgid "Hỗ trợ, {badgeCount} phiếu cần xác nhận"
 msgstr "Support, awaiting your confirmation: {badgeCount}"
 
@@ -1635,6 +1757,15 @@ msgstr "today"
 #: src/features/tasks/components/PaperSheet.tsx:44
 msgid "Hợp đồng"
 msgstr "Contract"
+
+#: src/features/onboarding/components/FieldGuideProvider.tsx:99
+msgid "Hướng dẫn màn này"
+msgstr "Guide for this screen"
+
+#: src/features/onboarding/components/FieldGuideProvider.tsx:93
+#: src/features/tasks/components/TaskHeader.tsx:165
+msgid "Hướng dẫn sử dụng"
+msgstr "User guide"
 
 #: src/features/profile/hooks/useProfileActions.ts:33
 msgid "Hủy"
@@ -1729,7 +1860,7 @@ msgstr "No deducted tasks"
 msgid "Không có việc ngày này"
 msgstr "No work this day"
 
-#: src/features/support/screens/SupportListScreen.tsx:141
+#: src/features/support/screens/SupportListScreen.tsx:148
 msgid "Không có yêu cầu chờ bạn"
 msgstr "No requests need your confirmation"
 
@@ -1880,21 +2011,26 @@ msgid "Lên xe"
 msgstr "Load"
 
 #: src/features/tasks/screens/HistoryScreen.tsx:92
-#: src/features/tasks/screens/HomeScreen.tsx:382
+#: src/features/tasks/screens/HomeScreen.tsx:388
 msgid "Lịch sử"
 msgstr "History"
 
-#: src/features/support/screens/SupportListScreen.tsx:81
+#: src/features/onboarding/utils/fieldGuideSteps.ts:134
+#: src/features/support/screens/SupportListScreen.tsx:85
 msgid "Lịch sử hỗ trợ"
 msgstr "Support history"
 
-#: src/features/tasks/screens/HomeScreen.tsx:352
+#: src/features/tasks/screens/HomeScreen.tsx:354
 msgid "Lịch tháng"
 msgstr "Month calendar"
 
 #: src/features/assistant/components/AssistantSheet.tsx:762
 msgid "Lịch tiêm tuần này"
 msgstr "Vaccinations this week"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:80
+msgid "Lịch tuần"
+msgstr "Week calendar"
 
 #: src/features/assistant/components/labels.ts:32
 #: src/features/assistant/components/labels.ts:75
@@ -1917,7 +2053,7 @@ msgstr "new lot"
 msgid "LOẠI"
 msgstr "KIND"
 
-#: src/features/cattle/screens/CattleScreen.tsx:96
+#: src/features/cattle/screens/CattleScreen.tsx:103
 msgid "Lọc bò"
 msgstr "Filter cattle"
 
@@ -1929,7 +2065,8 @@ msgstr "Filter points list"
 msgid "Lọc thông báo"
 msgstr "Filter notifications"
 
-#: src/features/support/screens/SupportListScreen.tsx:96
+#: src/features/onboarding/utils/fieldGuideSteps.ts:129
+#: src/features/support/screens/SupportListScreen.tsx:103
 msgid "Lọc yêu cầu"
 msgstr "Filter requests"
 
@@ -1999,6 +2136,10 @@ msgstr "The cattle code matches multiple records. Enter the exact cattle code an
 #: src/features/tasks/components/TagScanner.tsx:345
 msgid "Mã thẻ chỉ gồm chữ, số và dấu -"
 msgstr "A tag code has only letters, digits and -"
+
+#: src/features/onboarding/components/FieldGuideProvider.tsx:100
+msgid "Màn này chưa có hướng dẫn riêng"
+msgstr "This screen has no guide of its own yet"
 
 #: src/features/health/components/SkinSetGroup.tsx:135
 msgid "Mặt {sideLabel}, chạm để xem"
@@ -2071,7 +2212,7 @@ msgstr "Expand assistant"
 msgid "Mô tả"
 msgstr "Description"
 
-#: src/features/tasks/screens/HomeScreen.tsx:408
+#: src/features/tasks/screens/HomeScreen.tsx:416
 msgid "Mở Trợ lý AI"
 msgstr "Open AI assistant"
 
@@ -2143,7 +2284,8 @@ msgstr "Display language"
 msgid "Ngưng"
 msgstr "Inactive"
 
-#: src/components/ui/TabBar.tsx:35
+#: src/components/ui/TabBar.tsx:36
+#: src/features/onboarding/utils/fieldGuideSteps.ts:40
 msgid "Nhận diện AI"
 msgstr "AI Vision"
 
@@ -2157,7 +2299,7 @@ msgstr "Vial label"
 msgid "Nhãn lọ thuốc"
 msgstr "Vial label"
 
-#: src/features/tasks/components/AppTopBar.tsx:37
+#: src/features/tasks/components/AppTopBar.tsx:39
 msgid "Nhân viên"
 msgstr "Staff member"
 
@@ -2213,7 +2355,7 @@ msgstr "Enter a name of 1–150 characters on one line."
 msgid "Nhẹ"
 msgstr "Mild"
 
-#: src/features/tasks/hooks/index.ts:607
+#: src/features/tasks/hooks/index.ts:609
 msgid "Nhiệm vụ trong ngày"
 msgstr "Scheduled for this day"
 
@@ -2289,6 +2431,7 @@ msgid "Quá hạn"
 msgstr "Overdue"
 
 #: src/components/ui/BackButton.tsx:14
+#: src/components/ui/Guide.tsx:376
 #: src/components/ui/RunHeader.tsx:51
 #: src/components/ui/ScreenHeader.tsx:53
 #: src/features/tasks/screens/VaccRunScreen.tsx:162
@@ -2494,10 +2637,10 @@ msgstr "Fair"
 msgid "Tăng trọng"
 msgstr "Weight gain"
 
-#: src/features/cattle/screens/CattleScreen.tsx:100
+#: src/features/cattle/screens/CattleScreen.tsx:107
 #: src/features/notifications/screens/BellScreen.tsx:130
 #: src/features/profile/screens/PointsDetailScreen.tsx:226
-#: src/features/support/screens/SupportListScreen.tsx:101
+#: src/features/support/screens/SupportListScreen.tsx:108
 msgid "Tất cả"
 msgstr "All"
 
@@ -2596,7 +2739,7 @@ msgstr "Add a sign"
 msgid "Theo dõi"
 msgstr "Monitoring"
 
-#: src/features/tasks/hooks/index.ts:489
+#: src/features/tasks/hooks/index.ts:491
 msgid "Theo kế hoạch trang trại"
 msgstr "From the farm schedule"
 
@@ -2609,7 +2752,8 @@ msgid "Thiếu số cân của từng con đúng mốc đầu và cuối kỳ."
 msgstr "Missing each animal’s weight at the start and end of the period."
 
 #: src/features/notifications/screens/BellScreen.tsx:122
-#: src/features/tasks/components/TaskHeader.tsx:159
+#: src/features/onboarding/utils/fieldGuideSteps.ts:58
+#: src/features/tasks/components/TaskHeader.tsx:184
 msgid "Thông báo"
 msgstr "Notifications"
 
@@ -2617,7 +2761,7 @@ msgstr "Notifications"
 msgid "Thông báo đẩy"
 msgstr "Push notifications"
 
-#: src/features/tasks/components/TaskHeader.tsx:159
+#: src/features/tasks/components/TaskHeader.tsx:184
 msgid "Thông báo, {unread} chưa đọc"
 msgstr "Notifications, unread: {unread}"
 
@@ -2670,6 +2814,7 @@ msgstr "Vaccinate each cow"
 msgid "Tiến độ"
 msgstr "Progress"
 
+#: src/components/ui/Guide.tsx:414
 #: src/features/tasks/screens/CheckRunScreen.tsx:568
 #: src/features/tasks/screens/VaccRunScreen.tsx:238
 msgid "Tiếp"
@@ -2677,7 +2822,7 @@ msgstr "Next"
 
 #: src/features/assistant/components/AssistantSheet.tsx:377
 #: src/features/tasks/components/UpcomingTaskList.tsx:66
-#: src/features/tasks/screens/HomeScreen.tsx:381
+#: src/features/tasks/screens/HomeScreen.tsx:387
 msgid "Tiếp theo"
 msgstr "Next up"
 
@@ -2695,6 +2840,10 @@ msgstr "Continue"
 msgid "Tiếp tục · {0}"
 msgstr "Continue · {0}"
 
+#: src/features/onboarding/utils/fieldGuideSteps.ts:35
+msgid "Tìm bò theo mã tai, xem tình trạng từng con và ghi việc tại chuồng."
+msgstr "Find cattle by ear tag, check each animal and log work at the barn."
+
 #: src/features/health/components/SignPicker.tsx:58
 msgid "Tìm dấu hiệu"
 msgstr "Search signs"
@@ -2703,6 +2852,7 @@ msgstr "Search signs"
 msgid "Tìm hoặc gõ dấu hiệu mới"
 msgstr "Find or add a sign"
 
+#: src/features/onboarding/utils/fieldGuideSteps.ts:112
 #: src/features/scan/components/CowPicker.tsx:146
 #: src/features/scan/components/CowPicker.tsx:149
 msgid "Tìm mã tai"
@@ -2721,7 +2871,8 @@ msgstr "Condition"
 msgid "TÌNH TRẠNG"
 msgstr "CONDITION"
 
-#: src/components/ui/TabBar.tsx:37
+#: src/components/ui/TabBar.tsx:38
+#: src/features/onboarding/utils/fieldGuideSteps.ts:52
 msgid "Tôi"
 msgstr "Profile"
 
@@ -2780,7 +2931,7 @@ msgstr "This page will not be part of the paper."
 msgid "Trạng thái"
 msgstr "Status"
 
-#: src/features/tasks/hooks/index.ts:585
+#: src/features/tasks/hooks/index.ts:587
 msgid "Trễ hạn"
 msgstr "Overdue"
 
@@ -2798,6 +2949,8 @@ msgid "Triệu chứng"
 msgstr "Signs"
 
 #: src/features/assistant/components/AssistantSheet.tsx:589
+#: src/features/onboarding/utils/fieldGuideSteps.ts:64
+#: src/features/onboarding/utils/fieldGuideSteps.ts:95
 #: src/features/tasks/components/SmartMascotBubble.tsx:470
 msgid "Trợ lý AI"
 msgstr "AI assistant"
@@ -2903,7 +3056,7 @@ msgstr "Back to sign in"
 msgid "Vị trí ảnh AI"
 msgstr "Location of flagged photo"
 
-#: src/components/ui/TabBar.tsx:33
+#: src/components/ui/TabBar.tsx:34
 #: src/features/assistant/components/labels.ts:29
 #: src/features/assistant/components/labels.ts:68
 #: src/features/assistant/components/labels.ts:69
@@ -2916,14 +3069,28 @@ msgstr "The work is handed in or not started. Pull to refresh and try again."
 
 #: src/features/act/screens/SelfDoneScreen.tsx:137
 #: src/features/cattle/components/WorkButtons.tsx:50
-#: src/features/tasks/screens/HomeScreen.tsx:359
+#: src/features/tasks/screens/HomeScreen.tsx:361
 msgid "Việc khác"
 msgstr "Other work"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:59
+msgid "Việc mới được giao và trả lời của chủ trại hiện ở đây."
+msgstr "New tasks and the owner's replies show up here."
 
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:254
 #: src/features/tasks/screens/CheckRunScreen.tsx:345
 msgid "Việc này chưa có danh sách bò"
 msgstr "This work has no cattle list yet"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:28
+#: src/features/onboarding/utils/fieldGuideSteps.ts:90
+msgid "Việc tiếp theo"
+msgstr "Up next"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:23
+#: src/features/onboarding/utils/fieldGuideSteps.ts:86
+msgid "Vòng mặt trời cho thấy giờ làm và việc đang tới. Chạm vào việc để làm từng bước rồi nộp."
+msgstr "The sun arc shows your working hours and the next task. Tap a task to do it step by step, then submit."
 
 #: src/features/assistant/components/labels.ts:123
 msgid "Vừa"
@@ -2962,10 +3129,18 @@ msgstr "View points for {monthLabel}"
 msgid "Xem hiệu quả thức ăn"
 msgstr "View feed efficiency"
 
+#: src/features/onboarding/utils/fieldGuideSteps.ts:70
+msgid "Xem lại bất cứ lúc nào"
+msgstr "Come back any time"
+
 #: src/features/tasks/screens/CheckRunScreen.tsx:427
 #: src/features/tasks/screens/PhotoRunScreen.tsx:95
 msgid "Xem việc"
 msgstr "View work"
+
+#: src/features/onboarding/utils/fieldGuideSteps.ts:130
+msgid "Xem yêu cầu đang xử lý hoặc cần bạn xác nhận đã xong."
+msgstr "See requests in progress or waiting for you to confirm they are done."
 
 #: src/features/scan/components/CowPicker.tsx:165
 msgid "Xoá từ khoá"
@@ -2975,6 +3150,7 @@ msgstr "Clear search"
 #: src/components/ui/KeyboardDoneBar.tsx:44
 #: src/features/assistant/components/labels.ts:115
 #: src/features/health/components/SignPicker.tsx:126
+#: src/features/onboarding/components/FieldGuideProvider.tsx:85
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:244
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:291
 #: src/features/tasks/screens/CheckRunScreen.tsx:370
@@ -2987,7 +3163,7 @@ msgid "Xong {at}"
 msgstr "Done {at}"
 
 #: src/features/tasks/components/SolarShiftArc.tsx:390
-#: src/features/tasks/screens/HomeScreen.tsx:366
+#: src/features/tasks/screens/HomeScreen.tsx:370
 msgid "xong hết"
 msgstr "all done"
 

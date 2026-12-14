@@ -29,3 +29,4 @@ export * from './KeyboardAwareView';
 export * from './KeyboardAwareScrollView';
 export * from './KeyboardDoneBar';
 export * from './CameraPermission';
+export * from './Guide';

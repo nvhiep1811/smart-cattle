@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { CountBadge } from '@/components/ui/CountBadge';
+import { useGuideRef } from '@/components/ui/Guide';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Camera, LifeBuoy, ListCheck, Tag, User, type LucideIcon } from 'lucide-react-native';
 import type { MessageDescriptor } from '@lingui/core';
@@ -75,6 +76,7 @@ export function TabBar({
     points: 'me',
   };
   const { t } = useLingui();
+  const guideRef = useGuideRef();
 
   // Only show badge when there are real tickets awaiting member confirmation in DB
   const badgeCount = supportBadgeCount;
@@ -104,6 +106,7 @@ export function TabBar({
         return (
           <Pressable
             key={key}
+            ref={guideRef(`tab.${key}`)}
             accessibilityRole={route ? 'tab' : 'button'}
             accessibilityState={route ? { selected: active } : undefined}
             accessibilityLabel={

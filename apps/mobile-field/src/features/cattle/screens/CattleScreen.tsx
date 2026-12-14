@@ -3,7 +3,13 @@ import { router } from 'expo-router';
 import { ChevronDown, Plus, Search, ShieldPlus, Tag, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Platform, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
-import { PickerSheet, Segmented, SkeletonListCard } from '@/components/ui';
+import {
+  GuideTarget,
+  PickerSheet,
+  Segmented,
+  SkeletonListCard,
+  useGuideRef,
+} from '@/components/ui';
 import { InlineRetryButton } from '@/components/ui/InlineRetryButton';
 import { stateLabel, useCowStates } from '@/features/health';
 import { useSafeRefresh } from '@/hooks/useSafeRefresh';
@@ -29,6 +35,7 @@ const today = () => {
 export function CattleScreen() {
   const { t: tr } = useLingui();
   const { u, contentMaxWidth } = useDesign();
+  const guideRef = useGuideRef();
   const herd = useBarnHerd();
   const states = useCowStates();
   const listRef = useRef<FlatList<(typeof rows)[number]>>(null);
@@ -119,6 +126,7 @@ export function CattleScreen() {
       <View style={{ paddingTop: u(14), paddingHorizontal: u(16), paddingBottom: u(12) }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(12) }}>
           <Pressable
+            ref={guideRef('herd.barn')}
             accessibilityRole="button"
             accessibilityLabel={`${barnName}, đổi chuồng`}
             onPress={() => setPicking(true)}
@@ -148,6 +156,7 @@ export function CattleScreen() {
           </Pressable>
           {herd.barnId && (
             <Pressable
+              ref={guideRef('herd.log')}
               accessibilityRole="button"
               accessibilityLabel={`Ghi việc ở ${barnName}`}
               onPress={() => setStarting(true)}
@@ -187,6 +196,7 @@ export function CattleScreen() {
 
       {/* Sticky search bar kept outside FlatList so typing never drops keyboard focus on Android. */}
       <View
+        ref={guideRef('herd.search')}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -235,75 +245,77 @@ export function CattleScreen() {
           <SkeletonListCard rows={5} />
         </View>
       ) : (
-        <FlatList
-          ref={listRef}
-          data={shown}
-          keyExtractor={(c) => c.id}
-          ListHeaderComponent={header}
-          contentContainerStyle={{ paddingHorizontal: u(16), paddingBottom: u(24) }}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          directionalLockEnabled
-          windowSize={5}
-          maxToRenderPerBatch={10}
-          initialNumToRender={12}
-          removeClippedSubviews={Platform.OS === 'android'}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => void refresh()}
-              tintColor={colors.brand}
-            />
-          }
-          ListEmptyComponent={
-            <View style={{ alignItems: 'center', marginTop: u(40), gap: u(12) }}>
-              <Tag size={u(36)} strokeWidth={1.8} color={colors.faint} />
-              <Text
-                maxFontSizeMultiplier={MAX_SCALE}
-                style={{ fontSize: u(15), fontWeight: '400', color: colors.inkMuted }}
-              >
-                {herd.isError
-                  ? 'Chưa tải được danh sách bò.'
-                  : q
-                    ? 'Không có con nào khớp'
-                    : 'Chuồng này chưa có bò'}
-              </Text>
-              {herd.isError ? (
-                <InlineRetryButton loading={refreshing} onPress={() => void refresh()} />
-              ) : q || filter !== 'all' ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setSearch('');
-                    setFilter('all');
-                  }}
-                  style={{
-                    minHeight: 44,
-                    paddingHorizontal: u(16),
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
+        <GuideTarget name="herd.list" style={{ flex: 1 }}>
+          <FlatList
+            ref={listRef}
+            data={shown}
+            keyExtractor={(c) => c.id}
+            ListHeaderComponent={header}
+            contentContainerStyle={{ paddingHorizontal: u(16), paddingBottom: u(24) }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            directionalLockEnabled
+            windowSize={5}
+            maxToRenderPerBatch={10}
+            initialNumToRender={12}
+            removeClippedSubviews={Platform.OS === 'android'}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => void refresh()}
+                tintColor={colors.brand}
+              />
+            }
+            ListEmptyComponent={
+              <View style={{ alignItems: 'center', marginTop: u(40), gap: u(12) }}>
+                <Tag size={u(36)} strokeWidth={1.8} color={colors.faint} />
+                <Text
+                  maxFontSizeMultiplier={MAX_SCALE}
+                  style={{ fontSize: u(15), fontWeight: '400', color: colors.inkMuted }}
                 >
-                  <Text style={{ fontSize: u(14), fontWeight: '600', color: colors.brandDeep }}>
-                    Xoá bộ lọc
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-          }
-          renderItem={({ item }) => (
-            <CowRow
-              code={item.code}
-              weightKg={item.latestWeightKg}
-              temp={item.temp}
-              score={item.healthIndex?.score ?? null}
-              state={item.state}
-              pending={item.pending}
-              isolated={!!item.isolation}
-              onPress={() => router.push({ pathname: '/cow/[id]', params: { id: item.id } })}
-            />
-          )}
-        />
+                  {herd.isError
+                    ? 'Chưa tải được danh sách bò.'
+                    : q
+                      ? 'Không có con nào khớp'
+                      : 'Chuồng này chưa có bò'}
+                </Text>
+                {herd.isError ? (
+                  <InlineRetryButton loading={refreshing} onPress={() => void refresh()} />
+                ) : q || filter !== 'all' ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setSearch('');
+                      setFilter('all');
+                    }}
+                    style={{
+                      minHeight: 44,
+                      paddingHorizontal: u(16),
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: u(14), fontWeight: '600', color: colors.brandDeep }}>
+                      Xoá bộ lọc
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            }
+            renderItem={({ item }) => (
+              <CowRow
+                code={item.code}
+                weightKg={item.latestWeightKg}
+                temp={item.temp}
+                score={item.healthIndex?.score ?? null}
+                state={item.state}
+                pending={item.pending}
+                isolated={!!item.isolation}
+                onPress={() => router.push({ pathname: '/cow/[id]', params: { id: item.id } })}
+              />
+            )}
+          />
+        </GuideTarget>
       )}
 
       <PickerSheet

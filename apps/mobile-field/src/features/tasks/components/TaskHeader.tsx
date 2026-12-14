@@ -1,5 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
-import { Bell, CloudUpload, Globe, Moon, Sun } from 'lucide-react-native';
+import { Bell, CircleHelp, CloudUpload, Globe, Moon, Sun } from 'lucide-react-native';
+import { useGuideRef } from '@/components';
 import { CountBadge } from '@/components/ui/CountBadge';
 import { Pressable, Text, View } from 'react-native';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
@@ -21,6 +22,8 @@ interface TaskHeaderProps {
   pending?: number;
   pendingFailed?: boolean;
   onPending?: () => void;
+  /** The "?" button: the app's guides; hidden without a handler. */
+  onHelp?: () => void;
 }
 
 export function TaskHeader({
@@ -38,9 +41,11 @@ export function TaskHeader({
   pending = 0,
   pendingFailed = false,
   onPending,
+  onHelp,
 }: TaskHeaderProps) {
   const { u } = useDesign();
   const { t } = useLingui();
+  const guideRef = useGuideRef();
   const avatarSize = u(40);
 
   return (
@@ -153,8 +158,28 @@ export function TaskHeader({
             />
           </Pressable>
         )}
+        {onHelp && (
+          <Pressable
+            ref={guideRef('top.help')}
+            accessibilityRole="button"
+            accessibilityLabel={t`Hướng dẫn sử dụng`}
+            hitSlop={6}
+            onPress={onHelp}
+            style={{
+              width: Math.max(40, u(38)),
+              height: Math.max(40, u(38)),
+              borderRadius: Math.max(20, u(19)),
+              backgroundColor: '#f1f3f2',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <CircleHelp size={u(18)} strokeWidth={1.8} color={colors.ink} />
+          </Pressable>
+        )}
         {onBell && (
           <Pressable
+            ref={guideRef('top.bell')}
             accessibilityRole="button"
             accessibilityLabel={unread > 0 ? t`Thông báo, ${unread} chưa đọc` : t`Thông báo`}
             hitSlop={6}
