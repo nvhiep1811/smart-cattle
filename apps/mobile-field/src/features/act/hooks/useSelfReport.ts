@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { useProfile } from '@/hooks/useAuth';
+import { useI18n } from '@/i18n';
+import { workTaskKeys } from '@/lib/workTaskKeys';
 import {
   bindStepPhotos,
   getTaskTypes,
@@ -19,8 +21,9 @@ import {
 /** The shared task taxonomy (same cache as the task screens). */
 export function useTaskCatalog() {
   const { farmId } = useProfile();
+  const { locale } = useI18n();
   return useQuery({
-    queryKey: ['task-types', farmId],
+    queryKey: workTaskKeys.types(farmId, locale),
     queryFn: () => getTaskTypes(farmId),
     staleTime: Infinity,
   });
