@@ -10,6 +10,87 @@ security:
 tags:
   - name: Platform Administration
 paths:
+  /admin/notifications:
+    get:
+      tags: [Platform Administration]
+      operationId: getPlatformNotifications
+      summary: Newest 30 notices and unread row totals across the shared Super Admin inbox
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/PlatformNoticeInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {description: Request limit reached}
+  /admin/notifications/{id}/read:
+    post:
+      tags: [Platform Administration]
+      operationId: readPlatformNotification
+      summary: Mark one notice read, including an already read notice
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {type: 'null'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Notification not found}
+        '429': {description: Request limit reached}
+  /admin/notifications/subjects/{subjectId}/read:
+    post:
+      tags: [Platform Administration]
+      operationId: readPlatformSubject
+      summary: Mark notices about one subject read
+      parameters:
+        - {name: subjectId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/PlatformReadCount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {description: Request limit reached}
+  /admin/notifications/read-all:
+    post:
+      tags: [Platform Administration]
+      operationId: readAllPlatformNotifications
+      summary: Mark all notices read
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/PlatformReadCount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {description: Request limit reached}
   /admin/stats/overview:
     get:
       tags: [Platform Administration]
@@ -263,6 +344,50 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/ErrorEnvelope'}
   schemas:
+    PlatformNotice:
+      type: object
+      required: [id, kind, group, subjectId, details, count, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        kind:
+          type: string
+          enum: [TICKET_CREATED, TICKET_REPLIED, TICKET_REOPENED, TICKET_ACCEPTED, CONVERSATION_MESSAGE, PLAN_PURCHASED, PLAN_RENEWED, PLAN_CHANGED, PAYMENT_NEEDS_REVIEW]
+        group: {type: string, enum: [TICKETS, MESSAGES, BILLING]}
+        subjectId: {type: string, format: uuid}
+        farmId: {type: [string, 'null'], format: uuid}
+        farmName: {type: [string, 'null']}
+        details:
+          type: object
+          properties:
+            snippet: {type: string, maxLength: 140}
+            rating: {type: integer}
+            planName: {type: string}
+            amount: {type: integer, format: int64}
+            currency: {type: string}
+        count: {type: integer, minimum: 1}
+        createdAt: {type: string, format: date-time}
+        readAt: {type: [string, 'null'], format: date-time}
+    PlatformNoticeInbox:
+      type: object
+      required: [items, unread, unreadByGroup]
+      properties:
+        items:
+          type: array
+          maxItems: 30
+          items: {$ref: '#/components/schemas/PlatformNotice'}
+        unread: {type: integer, minimum: 0}
+        unreadByGroup:
+          type: object
+          required: [TICKETS, MESSAGES, BILLING]
+          properties:
+            TICKETS: {type: integer, minimum: 0}
+            MESSAGES: {type: integer, minimum: 0}
+            BILLING: {type: integer, minimum: 0}
+    PlatformReadCount:
+      type: object
+      required: [read]
+      properties:
+        read: {type: integer, minimum: 0}
     ApiResponse:
       type: object
       required: [success, code, message, data]

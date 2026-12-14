@@ -418,6 +418,7 @@ class EmailTemplateRendererTest {
                 Map.entry(EmailTemplate.SUPPORT_TICKET_PLATFORM_NOTICE, Map.of("ticketId", "T1", "ticketUrl", "https://smartcattle.test/support/T1")),
                 Map.entry(EmailTemplate.SUPPORT_TICKET_UPDATE, Map.of("ticketId", "T1", "status", "CLOSED", "ticketUrl", "https://smartcattle.test/support/T1")),
                 Map.entry(EmailTemplate.VACCINATION_REVIEW_NOTICE, Map.of("sessionId", "S1")),
+                Map.entry(EmailTemplate.PLATFORM_PAYMENT_REVIEW, Map.of("amount", "100000", "currency", "VND", "actionUrl", "https://admin.smartcattle.test/users/farms/F1")),
                 Map.entry(EmailTemplate.FARM_NOTIFICATION, Map.of("actionUrl", "https://smartcattle.test/notifications/event"))
         );
         for (EmailTemplate template : EmailTemplate.values()) {
@@ -425,7 +426,9 @@ class EmailTemplateRendererTest {
                 Map<String, String> plain = new HashMap<>(values.get(template));
                 Map<String, String> secrets = new HashMap<>();
                 for (String name : new String[] {"token", "actionUrl"}) {
-                    if (plain.containsKey(name) && template != EmailTemplate.FARM_NOTIFICATION) secrets.put(name, plain.remove(name));
+                    // Console links carry no secret: they stay plain.
+                    if (plain.containsKey(name) && template != EmailTemplate.FARM_NOTIFICATION
+                            && template != EmailTemplate.PLATFORM_PAYMENT_REVIEW) secrets.put(name, plain.remove(name));
                 }
                 EmailMessage message = renderer.render(new EmailTemplateRequest(template, "owner@example.test", locale,
                         plain, secrets, null));

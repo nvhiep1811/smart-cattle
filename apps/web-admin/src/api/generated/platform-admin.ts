@@ -4,6 +4,74 @@
  */
 
 export interface paths {
+  '/admin/notifications': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Newest 30 notices and unread row totals across the shared Super Admin inbox */
+    get: operations['getPlatformNotifications'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/notifications/{id}/read': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark one notice read, including an already read notice */
+    post: operations['readPlatformNotification'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/notifications/subjects/{subjectId}/read': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark notices about one subject read */
+    post: operations['readPlatformSubject'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/notifications/read-all': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark all notices read */
+    post: operations['readAllPlatformNotifications'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/stats/overview': {
     parameters: {
       query?: never;
@@ -174,6 +242,53 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    PlatformNotice: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      kind:
+        | 'TICKET_CREATED'
+        | 'TICKET_REPLIED'
+        | 'TICKET_REOPENED'
+        | 'TICKET_ACCEPTED'
+        | 'CONVERSATION_MESSAGE'
+        | 'PLAN_PURCHASED'
+        | 'PLAN_RENEWED'
+        | 'PLAN_CHANGED'
+        | 'PAYMENT_NEEDS_REVIEW';
+      /** @enum {string} */
+      group: 'TICKETS' | 'MESSAGES' | 'BILLING';
+      /** Format: uuid */
+      subjectId: string;
+      /** Format: uuid */
+      farmId?: string | null;
+      farmName?: string | null;
+      details: {
+        snippet?: string;
+        rating?: number;
+        planName?: string;
+        /** Format: int64 */
+        amount?: number;
+        currency?: string;
+      };
+      count: number;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      readAt?: string | null;
+    };
+    PlatformNoticeInbox: {
+      items: components['schemas']['PlatformNotice'][];
+      unread: number;
+      unreadByGroup: {
+        TICKETS: number;
+        MESSAGES: number;
+        BILLING: number;
+      };
+    };
+    PlatformReadCount: {
+      read: number;
+    };
     ApiResponse: {
       success: boolean;
       code: string;
@@ -528,6 +643,141 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  getPlatformNotifications: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['PlatformNoticeInbox'];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      /** @description Request limit reached */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  readPlatformNotification: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: null;
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      /** @description Notification not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Request limit reached */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  readPlatformSubject: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        subjectId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['PlatformReadCount'];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      /** @description Request limit reached */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  readAllPlatformNotifications: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['PlatformReadCount'];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      /** @description Request limit reached */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   getPlatformOverview: {
     parameters: {
       query?: {
