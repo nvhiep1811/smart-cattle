@@ -71,6 +71,14 @@ msgstr "{at} · Not sent: {why}"
 msgid "{code} đã ghi rồi."
 msgstr "{code} is recorded already."
 
+#: src/components/AiQuotaNotice.tsx:95
+msgid "{count} ảnh"
+msgstr "{count} photos"
+
+#: src/components/AiQuotaNotice.tsx:95
+msgid "{count} lượt"
+msgstr "{count} requests"
+
 #: src/features/support/screens/SupportListScreen.tsx:104
 msgid "{count} phiếu"
 msgstr "Tickets: {count}"
@@ -88,10 +96,16 @@ msgstr "{count} done"
 msgid "{doneCount}/{0} xong"
 msgstr "{doneCount}/{0} done"
 
+#: src/components/AiQuotaNotice.tsx:23
 #: src/features/tasks/screens/HomeScreen.tsx:210
 msgid "{h} giờ"
 msgstr "{h} h"
 
+#: src/components/AiQuotaNotice.tsx:23
+msgid "{h} giờ {m} phút"
+msgstr "{h} hr {m} min"
+
+#: src/components/AiQuotaNotice.tsx:23
 #: src/features/tasks/screens/HomeScreen.tsx:210
 msgid "{m} phút"
 msgstr "{m} min"
@@ -182,23 +196,23 @@ msgstr "Too bright: get out of harsh sun and shoot again."
 msgid "Ảnh bị mờ, giữ yên tay và chụp gần hơn."
 msgstr "Blurry: hold still and shoot closer."
 
-#: src/features/health/components/SkinSetGroup.tsx:186
+#: src/features/health/components/SkinSetGroup.tsx:187
 msgid "Ảnh cận da {number}"
 msgstr "Close-up {number}"
 
-#: src/features/health/components/SkinSetGroup.tsx:189
+#: src/features/health/components/SkinSetGroup.tsx:190
 msgid "Ảnh cận da {number}, nghi bệnh, chưa chọn vị trí"
 msgstr "Close-up {number}, possible signs, location not marked"
 
-#: src/features/health/components/SkinSetGroup.tsx:188
+#: src/features/health/components/SkinSetGroup.tsx:189
 msgid "Ảnh cận da {number}, nghi bệnh, ở mặt {sideLabel}"
 msgstr "Close-up {number}, possible signs, {sideLabel} side"
 
-#: src/features/health/components/SkinSetGroup.tsx:185
+#: src/features/health/components/SkinSetGroup.tsx:186
 msgid "Ảnh cận da {number}, tín hiệu khoẻ"
 msgstr "Close-up {number}, no visible signs"
 
-#: src/features/health/components/SkinSetGroup.tsx:160
+#: src/features/health/components/SkinSetGroup.tsx:161
 msgid "Ảnh cận da {number}: chụp ảnh AI"
 msgstr "Close-up {number}: take a photo for AI screening"
 
@@ -215,7 +229,7 @@ msgid "Ảnh chưa rõ"
 msgstr "Photo not clear"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:83
+#: src/features/scan/utils/labels.ts:86
 msgid "scan.error.scope"
 msgstr "The photo is outside the scope for cattle skin screening. Please retake it."
 
@@ -224,12 +238,12 @@ msgid "Ảnh da đang tải"
 msgstr "Uploading skin photos"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:49
+#: src/features/scan/utils/labels.ts:52
 msgid "scan.error.invalid"
 msgstr "Invalid image. Retake it as a JPEG or PNG under 5 MB."
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:68
+#: src/features/scan/utils/labels.ts:71
 msgid "scan.error.notCattle"
 msgstr "The photo does not show cattle skin. Retake it with the affected area clearly visible."
 
@@ -262,6 +276,14 @@ msgstr "Applies to your account at this farm. Your phone still needs to allow no
 msgid "Bạn có chắc chắn muốn đăng xuất khỏi ứng dụng?"
 msgstr "Are you sure you want to sign out?"
 
+#: src/components/AiQuotaNotice.tsx:132
+msgid "Bạn có thể gửi lại câu hỏi."
+msgstr "You can send your question again."
+
+#: src/components/AiQuotaNotice.tsx:131
+msgid "Bạn có thể quét lại ảnh."
+msgstr "You can scan the photo again."
+
 #. js-lingui-explicit-id
 #: src/app/_layout.tsx:87
 msgid "mobile.recovery.help"
@@ -271,11 +293,11 @@ msgstr "Try opening this screen again. If the problem continues, contact your ma
 msgid "Bạn đánh giá thế nào về hỗ trợ lần này?"
 msgstr "How was the support you received?"
 
-#: src/features/assistant/components/AssistantSheet.tsx:292
+#: src/features/assistant/components/AssistantSheet.tsx:290
 msgid "Bạn hỏi nhanh quá, đợi một chút rồi gửi lại."
 msgstr "You're asking too fast. Wait a moment, then send again."
 
-#: src/features/assistant/components/AssistantSheet.tsx:237
+#: src/features/assistant/components/AssistantSheet.tsx:240
 msgid "Bạn không có quyền xem dữ liệu hoặc thực hiện yêu cầu này."
 msgstr "You do not have permission to view this data or perform this request."
 
@@ -310,7 +332,7 @@ msgstr "Start working"
 msgid "Bắt đầu việc"
 msgstr "Start task"
 
-#: src/features/scan/screens/ScanScreen.tsx:168
+#: src/features/scan/screens/ScanScreen.tsx:170
 msgid "Bật đèn"
 msgstr "Turn on the flash"
 
@@ -335,7 +357,7 @@ msgstr "Normal"
 msgid "Bò"
 msgstr "Cattle"
 
-#: src/features/assistant/components/AssistantSheet.tsx:480
+#: src/features/assistant/components/AssistantSheet.tsx:485
 #: src/features/tasks/components/OutboxSheet.tsx:84
 #: src/features/tasks/components/PaperSheet.tsx:121
 msgid "Bỏ"
@@ -348,7 +370,7 @@ msgstr "Remove {0}"
 
 #. placeholder {0}: cow.code
 #: src/features/health/screens/ReadingsScreen.tsx:106
-#: src/features/scan/screens/ScanScreen.tsx:131
+#: src/features/scan/screens/ScanScreen.tsx:133
 msgid "Bò {0}, đổi bò"
 msgstr "Cow {0}, select another cow"
 
@@ -360,7 +382,7 @@ msgstr "Animal {cowCode}"
 msgid "Bộ ảnh da"
 msgstr "Skin photos"
 
-#: src/features/health/components/SkinSetGroup.tsx:122
+#: src/features/health/components/SkinSetGroup.tsx:123
 msgid "BỘ ẢNH DA"
 msgstr "SKIN PHOTOS"
 
@@ -475,7 +497,7 @@ msgid "Cách ly · {0}"
 msgstr "Isolation · {0}"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:31
+#: src/features/scan/utils/labels.ts:32
 msgid "scan.lsd.advice"
 msgstr "Isolate this animal, check its temperature, and tell the farm owner or veterinarian right away. This AI screening result is not a diagnosis."
 
@@ -507,7 +529,7 @@ msgstr "Weigh & load"
 msgid "Cần có mạng để dùng trợ lý"
 msgstr "The assistant needs a connection"
 
-#: src/features/assistant/components/AssistantSheet.tsx:307
+#: src/features/assistant/components/AssistantSheet.tsx:305
 msgid "Cần có mạng để hỏi trợ lý."
 msgstr "A connection is needed to ask the assistant."
 
@@ -515,7 +537,7 @@ msgstr "A connection is needed to ask the assistant."
 msgid "Cần có mạng để lưu tên hiển thị."
 msgstr "Connect to the internet to save your display name."
 
-#: src/features/health/components/SkinSetGroup.tsx:159
+#: src/features/health/components/SkinSetGroup.tsx:160
 msgid "Cận da {number}"
 msgstr "Close-up {number}"
 
@@ -561,7 +583,7 @@ msgstr "Weight in kilograms"
 msgid "Cân phải lớn hơn 0"
 msgstr "Weight must be greater than 0"
 
-#: src/features/scan/screens/ScanScreen.tsx:110
+#: src/features/scan/screens/ScanScreen.tsx:112
 msgid "Cần quyền camera để chụp vùng da của bò."
 msgstr "Allow camera access to photograph the cow’s skin."
 
@@ -605,11 +627,11 @@ msgstr "Allow notifications on this phone"
 msgid "Cắt móng"
 msgstr "Hoof trimming"
 
-#: src/features/assistant/components/AssistantSheet.tsx:261
+#: src/features/assistant/components/AssistantSheet.tsx:259
 msgid "Câu hỏi chưa hợp lệ"
 msgstr "Invalid question"
 
-#: src/features/assistant/components/AssistantSheet.tsx:256
+#: src/features/assistant/components/AssistantSheet.tsx:254
 msgid "Câu hỏi quá dài"
 msgstr "Message too long"
 
@@ -679,15 +701,15 @@ msgstr "Waiting for signal"
 msgid "Cho phép dùng camera"
 msgstr "Allow the camera"
 
-#: src/features/scan/screens/ScanScreen.tsx:197
+#: src/features/scan/screens/ScanScreen.tsx:199
 msgid "Chọn ảnh có sẵn"
 msgstr "Choose from photos"
 
 #: src/features/health/screens/ReadingsScreen.tsx:106
 #: src/features/health/screens/ReadingsScreen.tsx:112
 #: src/features/health/screens/ReadingsScreen.tsx:138
-#: src/features/scan/screens/ScanScreen.tsx:131
-#: src/features/scan/screens/ScanScreen.tsx:160
+#: src/features/scan/screens/ScanScreen.tsx:133
+#: src/features/scan/screens/ScanScreen.tsx:162
 msgid "Chọn bò"
 msgstr "Select a cow"
 
@@ -719,7 +741,7 @@ msgstr "Could not set it aside"
 msgid "Chưa chắc"
 msgstr "Unsure"
 
-#: src/features/health/components/SkinSetGroup.tsx:182
+#: src/features/health/components/SkinSetGroup.tsx:183
 msgid "Chưa chọn vị trí"
 msgstr "Location not marked"
 
@@ -742,6 +764,10 @@ msgstr "No data saved on this device. Connect to the internet to load your work.
 #: src/features/profile/screens/PointsDetailScreen.tsx:254
 msgid "Chưa có ghi nhận điểm trong tháng này"
 msgstr "No point records this month"
+
+#: src/components/AiQuotaNotice.tsx:137
+msgid "Chưa có giờ hồi lượt. Vui lòng thử lại sau."
+msgstr "Reset time unavailable. Try again later."
 
 #: src/features/assistant/components/labels.ts:90
 msgid "Chưa có lần cho ăn nào được ghi cho lô trong kỳ."
@@ -836,7 +862,7 @@ msgstr "Couldn't save your display name. Try again."
 msgid "Chưa lưu được. Kiểm tra mạng rồi thử lại."
 msgstr "Not saved. Check the connection and try again."
 
-#: src/features/assistant/components/AssistantSheet.tsx:246
+#: src/features/assistant/components/AssistantSheet.tsx:249
 msgid "Chưa mở tính năng"
 msgstr "Feature not included"
 
@@ -932,7 +958,7 @@ msgstr "BARN"
 msgid "Chuồng {barn}"
 msgstr "Barn {barn}"
 
-#: src/features/scan/screens/ScanScreen.tsx:205
+#: src/features/scan/screens/ScanScreen.tsx:207
 msgid "Chụp"
 msgstr "Take photo"
 
@@ -952,7 +978,7 @@ msgstr "Take a proof photo"
 msgid "Chụp da bò để AI sàng lọc viêm da nổi cục ngay tại chuồng."
 msgstr "Photograph cattle skin so AI can screen for lumpy skin disease right at the barn."
 
-#: src/features/scan/screens/ScanScreen.tsx:323
+#: src/features/scan/screens/ScanScreen.tsx:329
 msgid "Chụp gần chỗ da bất thường, cách 30–50 cm, đủ sáng"
 msgstr "Photograph the affected area from 30–50 cm away in good light."
 
@@ -966,7 +992,7 @@ msgctxt "Vision result action"
 msgid "Chụp lại"
 msgstr "Retake"
 
-#: src/features/health/components/SkinSetGroup.tsx:135
+#: src/features/health/components/SkinSetGroup.tsx:136
 msgid "Chụp mặt {sideLabel}"
 msgstr "Photograph the {sideLabel} side"
 
@@ -1027,7 +1053,11 @@ msgstr "A scheduled feeding has not been recorded."
 msgid "Có lỗi"
 msgstr "Something went wrong"
 
-#: src/features/assistant/components/AssistantSheet.tsx:266
+#: src/components/AiQuotaNotice.tsx:134
+msgid "Có lượt mới sau {time}"
+msgstr "Resets in {time}"
+
+#: src/features/assistant/components/AssistantSheet.tsx:264
 msgid "Có thông tin nhạy cảm"
 msgstr "Sensitive information detected"
 
@@ -1075,7 +1105,7 @@ msgid "còn {time}"
 msgstr "in {time}"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:63
+#: src/features/scan/utils/labels.ts:66
 msgid "scan.error.departed"
 msgstr "This animal is no longer on the farm."
 
@@ -1135,13 +1165,17 @@ msgid "Đã bật tại trại này, nhưng điện thoại này chưa cấp quy
 msgstr "Enabled for this farm, but this phone has not allowed notifications."
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:16
+#: src/features/scan/utils/labels.ts:17
 msgid "scan.healthy.title"
 msgstr "No visible skin changes"
 
 #: src/features/assistant/components/labels.ts:36
 msgid "Đã cho"
 msgstr "Fed"
+
+#: src/components/AiQuotaNotice.tsx:26
+msgid "Đã có lượt quét da AI"
+msgstr "Skin scans available"
 
 #: src/features/notifications/screens/BellScreen.tsx:164
 msgid "Đã đọc hết"
@@ -1151,10 +1185,27 @@ msgstr "You're all caught up"
 msgid "Đã hết giờ làm"
 msgstr "Shift is over"
 
+#: src/components/AiQuotaNotice.tsx:29
+msgid "Đã hết lượt quét da AI"
+msgstr "Skin scan limit reached"
+
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:91
+#: src/features/scan/utils/labels.ts:49
+msgid "scan.error.quota"
+msgstr "AI skin scan limit reached."
+
+#. js-lingui-explicit-id
+#: src/features/scan/utils/labels.ts:94
 msgid "scan.error.limit"
 msgstr "The scan limit has been reached. Wait a moment and try again."
+
+#: src/components/AiQuotaNotice.tsx:30
+msgid "Đã hết lượt Trợ lý AI"
+msgstr "AI assistant limit reached"
+
+#: src/components/AiQuotaNotice.tsx:154
+msgid "Đã hiểu"
+msgstr "Got it"
 
 #: src/features/profile/screens/PointsDetailScreen.tsx:443
 msgid "Đã hoàn điểm"
@@ -1196,6 +1247,10 @@ msgstr "Handed in"
 #: src/features/tasks/screens/MonthScreen.tsx:85
 msgid "Đã nộp {at}"
 msgstr "Handed in {at}"
+
+#: src/components/AiQuotaNotice.tsx:89
+msgid "Đã sử dụng"
+msgstr "Used"
 
 #: src/features/tasks/screens/MonthScreen.tsx:230
 msgid "đã xong"
@@ -1256,6 +1311,10 @@ msgstr "Submitting for review…"
 #: src/features/profile/components/PointsLoadNotice.tsx:21
 msgid "Đang hiển thị điểm đã tải trước đó."
 msgstr "Showing your last downloaded points."
+
+#: src/components/AiQuotaNotice.tsx:136
+msgid "Đang kiểm tra hạn mức…"
+msgstr "Checking usage…"
 
 #: src/features/assistant/components/labels.ts:114
 #: src/features/tasks/components/UpcomingTaskList.tsx:285
@@ -1345,7 +1404,7 @@ msgstr "Checking skin…"
 msgid "Đang xử lý"
 msgstr "In progress"
 
-#: src/features/assistant/components/AssistantSheet.tsx:281
+#: src/features/assistant/components/AssistantSheet.tsx:279
 msgid "Đang xử lý câu trước"
 msgstr "Previous turn in progress"
 
@@ -1413,7 +1472,7 @@ msgstr "Reads the QR code or barcode printed on the tag"
 msgid "Đổi"
 msgstr "Change"
 
-#: src/features/scan/screens/ScanScreen.tsx:233
+#: src/features/scan/screens/ScanScreen.tsx:235
 msgid "Đổi camera"
 msgstr "Switch camera"
 
@@ -1446,10 +1505,10 @@ msgstr "Change tag"
 
 #: src/components/ui/Sheet.tsx:97
 #: src/components/ui/Sheet.tsx:122
-#: src/features/assistant/components/AssistantSheet.tsx:839
+#: src/features/assistant/components/AssistantSheet.tsx:862
 #: src/features/scan/components/CowPicker.tsx:80
 #: src/features/scan/components/CowPicker.tsx:122
-#: src/features/scan/screens/ScanScreen.tsx:179
+#: src/features/scan/screens/ScanScreen.tsx:181
 #: src/features/tasks/components/IntakeParts.tsx:147
 #: src/features/tasks/components/IntakeParts.tsx:206
 #: src/features/tasks/components/IntakeParts.tsx:353
@@ -1471,7 +1530,7 @@ msgstr "Close guide"
 msgid "Đóng mà không đánh giá"
 msgstr "Close without rating"
 
-#: src/features/assistant/components/AssistantSheet.tsx:611
+#: src/features/assistant/components/AssistantSheet.tsx:616
 msgid "Đóng trợ lý"
 msgstr "Close assistant"
 
@@ -1482,6 +1541,10 @@ msgstr "Put the code on the ear tag inside the frame"
 #: src/features/tasks/screens/VaccRunScreen.tsx:309
 msgid "Đưa nhãn lọ vào khung"
 msgstr "Fit the vial label in the frame"
+
+#: src/components/AiQuotaNotice.tsx:154
+msgid "Đưa về ô soạn"
+msgstr "Back to draft"
 
 #: src/features/assistant/components/labels.ts:106
 msgid "Đực"
@@ -1581,7 +1644,7 @@ msgstr "Type an ear tag code to find an animal fast."
 msgid "Gõ số thẻ tai"
 msgstr "Type the ear tag number"
 
-#: src/features/assistant/components/AssistantSheet.tsx:247
+#: src/features/assistant/components/AssistantSheet.tsx:250
 msgid "Gói hiện tại của trại chưa có Trợ lý AI."
 msgstr "Your farm's current plan does not include the AI Assistant."
 
@@ -1635,7 +1698,7 @@ msgstr "Submit for review"
 msgid "Gửi duyệt"
 msgstr "Submit for review"
 
-#: src/features/assistant/components/AssistantSheet.tsx:291
+#: src/features/assistant/components/AssistantSheet.tsx:289
 msgid "Gửi hơi nhanh"
 msgstr "Too many requests"
 
@@ -1643,7 +1706,7 @@ msgstr "Too many requests"
 msgid "Gửi kết quả kiểm tra"
 msgstr "Send inspection results"
 
-#: src/features/assistant/components/AssistantSheet.tsx:414
+#: src/features/assistant/components/AssistantSheet.tsx:419
 #: src/features/tasks/components/OutboxSheet.tsx:86
 msgid "Gửi lại"
 msgstr "Send again"
@@ -1679,15 +1742,19 @@ msgstr "New support request"
 msgid "Hạn"
 msgstr "Due"
 
-#: src/features/assistant/components/AssistantSheet.tsx:267
+#: src/components/AiQuotaNotice.tsx:70
+msgid "Hạn mức chung · {hours} giờ"
+msgstr "Shared limit · {hours} hr"
+
+#: src/features/assistant/components/AssistantSheet.tsx:265
 msgid "Hãy bỏ thông tin đăng nhập hoặc thanh toán khỏi câu trước khi gửi lại."
 msgstr "Remove sign-in or payment details before sending again."
 
-#: src/features/assistant/components/AssistantSheet.tsx:262
+#: src/features/assistant/components/AssistantSheet.tsx:260
 msgid "Hãy kiểm tra lại nội dung rồi sửa câu trước khi gửi lại."
 msgstr "Check your message and edit it before sending again."
 
-#: src/features/assistant/components/AssistantSheet.tsx:272
+#: src/features/assistant/components/AssistantSheet.tsx:270
 msgid "Hãy xem lại hội thoại và kiểm tra yêu cầu trước khi gửi lại."
 msgstr "Review the conversation and check your request before sending again."
 
@@ -1696,10 +1763,14 @@ msgid "Hệ số chuyển đổi thức ăn (FCR)"
 msgstr "Feed conversion ratio (FCR)"
 
 #: src/features/assistant/components/AssistantSheet.tsx:251
-msgid "Hết lượt tháng này"
-msgstr "Monthly limit reached"
+#~ msgid "Hết lượt AI tạm thời"
+#~ msgstr "AI window quota reached"
 
-#: src/features/assistant/components/AssistantSheet.tsx:241
+#: src/features/assistant/components/AssistantSheet.tsx:251
+#~ msgid "Hết lượt tháng này"
+#~ msgstr "Monthly limit reached"
+
+#: src/features/assistant/components/AssistantSheet.tsx:244
 msgid "Hết phiên đăng nhập"
 msgstr "Session expired"
 
@@ -1733,20 +1804,20 @@ msgstr "Invoice"
 msgid "Hỏi AI"
 msgstr "Ask AI"
 
-#: src/features/assistant/components/AssistantSheet.tsx:276
+#: src/features/assistant/components/AssistantSheet.tsx:274
 msgid "Hội thoại đã đầy"
 msgstr "Conversation full"
 
-#: src/features/assistant/components/AssistantSheet.tsx:434
-#: src/features/assistant/components/AssistantSheet.tsx:594
+#: src/features/assistant/components/AssistantSheet.tsx:439
+#: src/features/assistant/components/AssistantSheet.tsx:599
 msgid "Hội thoại mới"
 msgstr "New conversation"
 
-#: src/features/assistant/components/AssistantSheet.tsx:277
+#: src/features/assistant/components/AssistantSheet.tsx:275
 msgid "Hội thoại này đã đạt giới hạn. Mở hội thoại mới để tiếp tục."
 msgstr "This conversation has reached its limit. Start a new conversation to continue."
 
-#: src/features/assistant/components/AssistantSheet.tsx:227
+#: src/features/assistant/components/AssistantSheet.tsx:230
 msgid "Hội thoại này không còn tồn tại. Mở hội thoại mới để tiếp tục."
 msgstr "This conversation no longer exists. Start a new conversation to continue."
 
@@ -1822,7 +1893,7 @@ msgstr "No free tags in stock"
 #: src/features/assistant/components/labels.ts:108
 #: src/features/health/components/ConditionGroup.tsx:61
 #: src/features/health/components/ConditionGroup.tsx:87
-#: src/features/health/components/SkinSetGroup.tsx:172
+#: src/features/health/components/SkinSetGroup.tsx:173
 #: src/features/tasks/components/IntakeParts.tsx:260
 msgid "Khoẻ"
 msgstr "Healthy"
@@ -1843,7 +1914,7 @@ msgstr "Nothing matches."
 msgid "Không có ở chuồng"
 msgstr "Not in the barn"
 
-#: src/features/assistant/components/AssistantSheet.tsx:236
+#: src/features/assistant/components/AssistantSheet.tsx:239
 msgid "Không có quyền"
 msgstr "Access denied"
 
@@ -1869,7 +1940,7 @@ msgid "Không đạt"
 msgstr "Not passed"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:106
+#: src/features/scan/utils/labels.ts:109
 msgid "scan.error.network"
 msgstr "Could not send the photo. Check your connection and try again."
 
@@ -1904,7 +1975,7 @@ msgid "Không thấy con này"
 msgstr "Could not find this cow"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:15
+#: src/features/scan/utils/labels.ts:16
 msgid "scan.healthy.tag"
 msgstr "No visible signs in this photo"
 
@@ -1921,20 +1992,20 @@ msgstr "No lumpy-skin-disease nodules seen. The photo is clear and well lit."
 msgid "Không tiêm được"
 msgstr "Could not vaccinate"
 
-#: src/features/assistant/components/AssistantSheet.tsx:221
+#: src/features/assistant/components/AssistantSheet.tsx:224
 msgid "Không tìm thấy dữ liệu"
 msgstr "Data not found"
 
-#: src/features/assistant/components/AssistantSheet.tsx:226
+#: src/features/assistant/components/AssistantSheet.tsx:229
 msgid "Không tìm thấy hội thoại"
 msgstr "Conversation not found"
 
-#: src/features/assistant/components/AssistantSheet.tsx:222
+#: src/features/assistant/components/AssistantSheet.tsx:225
 msgid "Không tìm thấy mã bò hoặc dữ liệu bạn hỏi trong trang trại hiện tại. Kiểm tra lại mã bò rồi sửa câu hỏi."
 msgstr "The cattle code or data you asked about was not found in the current farm. Check the ear tag and edit your question."
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:76
+#: src/features/scan/utils/labels.ts:79
 msgid "scan.error.uncertain"
 msgstr "The image does not clearly show cattle skin. Try a closer, sharper photo."
 
@@ -1946,6 +2017,7 @@ msgstr "Quarantine"
 msgid "Kiểm tra đàn"
 msgstr "Herd check"
 
+#: src/components/AiQuotaNotice.tsx:150
 #: src/features/health/screens/ReadingsScreen.tsx:473
 msgid "Kiểm tra lại"
 msgstr "Recheck"
@@ -2024,7 +2096,7 @@ msgstr "Support history"
 msgid "Lịch tháng"
 msgstr "Month calendar"
 
-#: src/features/assistant/components/AssistantSheet.tsx:762
+#: src/features/assistant/components/AssistantSheet.tsx:785
 msgid "Lịch tiêm tuần này"
 msgstr "Vaccinations this week"
 
@@ -2071,7 +2143,7 @@ msgid "Lọc yêu cầu"
 msgstr "Filter requests"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:28
+#: src/features/scan/utils/labels.ts:29
 msgid "scan.lsd.tag"
 msgstr "LSD · lumpy skin disease"
 
@@ -2125,11 +2197,11 @@ msgstr "Code"
 msgid "Mã bò"
 msgstr "Ear tag"
 
-#: src/features/assistant/components/AssistantSheet.tsx:231
+#: src/features/assistant/components/AssistantSheet.tsx:234
 msgid "Mã bò bị trùng"
 msgstr "Ambiguous cattle code"
 
-#: src/features/assistant/components/AssistantSheet.tsx:232
+#: src/features/assistant/components/AssistantSheet.tsx:235
 msgid "Mã bò khớp nhiều bản ghi khác nhau. Nhập chính xác mã bò rồi sửa câu hỏi."
 msgstr "The cattle code matches multiple records. Enter the exact cattle code and edit your question."
 
@@ -2141,11 +2213,11 @@ msgstr "A tag code has only letters, digits and -"
 msgid "Màn này chưa có hướng dẫn riêng"
 msgstr "This screen has no guide of its own yet"
 
-#: src/features/health/components/SkinSetGroup.tsx:135
+#: src/features/health/components/SkinSetGroup.tsx:136
 msgid "Mặt {sideLabel}, chạm để xem"
 msgstr "{sideLabel} side, tap to view"
 
-#: src/features/assistant/components/AssistantSheet.tsx:306
+#: src/features/assistant/components/AssistantSheet.tsx:304
 msgid "Mất kết nối"
 msgstr "Connection lost"
 
@@ -2171,15 +2243,15 @@ msgid "Mặt trước"
 msgstr "Front photo"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:98
+#: src/features/scan/utils/labels.ts:101
 msgid "scan.error.unavailable"
 msgstr "AI screening is temporarily unavailable. Try again in a few minutes."
 
-#: src/features/assistant/components/AssistantSheet.tsx:301
+#: src/features/assistant/components/AssistantSheet.tsx:299
 msgid "Máy chủ gặp lỗi"
 msgstr "Server error"
 
-#: src/features/assistant/components/AssistantSheet.tsx:302
+#: src/features/assistant/components/AssistantSheet.tsx:300
 msgid "Máy chủ gặp lỗi khi xử lý yêu cầu. Thử lại sau ít phút."
 msgstr "The server ran into an error while processing your request. Try again in a few minutes."
 
@@ -2204,7 +2276,7 @@ msgstr "Open phone settings"
 msgid "Mở công việc {0}"
 msgstr "Open task {0}"
 
-#: src/features/assistant/components/AssistantSheet.tsx:546
+#: src/features/assistant/components/AssistantSheet.tsx:551
 msgid "Mở rộng trợ lý"
 msgstr "Expand assistant"
 
@@ -2267,7 +2339,7 @@ msgid "Nghi viêm da nổi cục"
 msgstr "Suspected lumpy skin disease"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:29
+#: src/features/scan/utils/labels.ts:30
 msgid "scan.lsd.title"
 msgstr "Possible lumpy skin disease"
 
@@ -2378,7 +2450,7 @@ msgstr "Temperature in degrees Celsius"
 msgid "Nhiệt từ 35 đến 42 °C"
 msgstr "Temperature must be between 35 and 42 °C"
 
-#: src/features/assistant/components/AssistantSheet.tsx:257
+#: src/features/assistant/components/AssistantSheet.tsx:255
 msgid "Nội dung quá dài. Rút gọn lại rồi gửi lại."
 msgstr "Message is too long. Shorten it and try again."
 
@@ -2400,7 +2472,7 @@ msgstr "Hand in again"
 msgid "Nộp việc"
 msgstr "Hand in"
 
-#: src/features/health/components/SkinSetGroup.tsx:181
+#: src/features/health/components/SkinSetGroup.tsx:182
 msgid "Ở mặt {sideLabel}"
 msgstr "{sideLabel} side"
 
@@ -2413,7 +2485,7 @@ msgstr "Sick"
 msgid "Ổn"
 msgstr "Fine"
 
-#: src/features/health/components/SkinSetGroup.tsx:46
+#: src/features/health/components/SkinSetGroup.tsx:47
 #: src/features/tasks/components/LastSkinStrip.tsx:27
 msgid "Phải"
 msgstr "Right"
@@ -2422,7 +2494,7 @@ msgstr "Right"
 msgid "Phản ứng"
 msgstr "Reaction"
 
-#: src/features/assistant/components/AssistantSheet.tsx:242
+#: src/features/assistant/components/AssistantSheet.tsx:245
 msgid "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục."
 msgstr "Your session has expired. Sign in again to continue."
 
@@ -2447,6 +2519,10 @@ msgstr "Go back"
 msgid "Quét da cho con nào?"
 msgstr "Which cow are you scanning?"
 
+#: src/components/AiQuotaNotice.tsx:154
+msgid "Quét lại ảnh"
+msgstr "Scan again"
+
 #: src/features/tasks/components/TagPanel.tsx:72
 msgid "Quét số trên thẻ"
 msgstr "Scan the number on the tag"
@@ -2466,7 +2542,7 @@ msgstr "Scan a cattle ear tag to attach context"
 msgid "Quét thẻ trên tai"
 msgstr "Scan the tag on the ear"
 
-#: src/features/scan/screens/ScanScreen.tsx:109
+#: src/features/scan/screens/ScanScreen.tsx:111
 msgid "Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc chọn ảnh có sẵn từ thư viện."
 msgstr "Camera access is off. Enable it in Settings or choose an existing photo."
 
@@ -2494,7 +2570,7 @@ msgstr "Break soon"
 msgid "Sắp hết giờ làm"
 msgstr "Shift ends soon"
 
-#: src/features/health/components/SkinSetGroup.tsx:47
+#: src/features/health/components/SkinSetGroup.tsx:48
 #: src/features/tasks/components/LastSkinStrip.tsx:28
 msgid "Sau"
 msgstr "Rear"
@@ -2554,7 +2630,7 @@ msgstr "High fever"
 msgid "Sửa {0}"
 msgstr "Edit {0}"
 
-#: src/features/assistant/components/AssistantSheet.tsx:464
+#: src/features/assistant/components/AssistantSheet.tsx:469
 msgid "Sửa câu"
 msgstr "Edit message"
 
@@ -2603,7 +2679,7 @@ msgid "TÁCH BÒ"
 msgstr "SEPARATE THIS COW"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:56
+#: src/features/scan/utils/labels.ts:59
 msgid "scan.error.forbidden"
 msgstr "AI skin screening is not available for this account or plan."
 
@@ -2649,7 +2725,7 @@ msgstr "All"
 msgid "Tất cả ca trực hiện trường đang ở trạng thái sẵn sàng"
 msgstr "Ready to receive tasks"
 
-#: src/features/scan/screens/ScanScreen.tsx:168
+#: src/features/scan/screens/ScanScreen.tsx:170
 msgid "Tắt đèn"
 msgstr "Turn off the flash"
 
@@ -2820,7 +2896,7 @@ msgstr "Progress"
 msgid "Tiếp"
 msgstr "Next"
 
-#: src/features/assistant/components/AssistantSheet.tsx:377
+#: src/features/assistant/components/AssistantSheet.tsx:375
 #: src/features/tasks/components/UpcomingTaskList.tsx:66
 #: src/features/tasks/screens/HomeScreen.tsx:387
 msgid "Tiếp theo"
@@ -2858,7 +2934,7 @@ msgstr "Find or add a sign"
 msgid "Tìm mã tai"
 msgstr "Search ear tags"
 
-#: src/features/health/components/SkinSetGroup.tsx:178
+#: src/features/health/components/SkinSetGroup.tsx:179
 msgid "Tín hiệu khoẻ"
 msgstr "No visible signs"
 
@@ -2900,7 +2976,7 @@ msgstr "Good"
 msgid "Tra cứu"
 msgstr "Lookup"
 
-#: src/features/health/components/SkinSetGroup.tsx:44
+#: src/features/health/components/SkinSetGroup.tsx:45
 #: src/features/tasks/components/LastSkinStrip.tsx:25
 msgid "Trái"
 msgstr "Left"
@@ -2910,8 +2986,12 @@ msgid "Trại đã có số thẻ này, hoặc một con khác đang mang số n
 msgstr "The farm already has this tag number, or another cow is bringing it."
 
 #: src/features/assistant/components/AssistantSheet.tsx:252
-msgid "Trại đã dùng hết lượt trợ lý tháng này."
-msgstr "The farm has used all of this month's assistant requests."
+#~ msgid "Trại đã dùng hết lượt trợ lý tháng này."
+#~ msgstr "The farm has used all of this month's assistant requests."
+
+#: src/features/assistant/components/AssistantSheet.tsx:252
+#~ msgid "Trại đã dùng hết lượt trợ lý trong khung 5 giờ hiện tại. Đợi khung mới rồi thử lại."
+#~ msgstr "This farm has reached its AI assistant limit for the current 5-hour window. Wait for the next window and try again."
 
 #. placeholder {0}: pages.length + 1
 #: src/features/tasks/components/PaperSheet.tsx:325
@@ -2948,30 +3028,34 @@ msgstr "Overdue · in progress"
 msgid "Triệu chứng"
 msgstr "Signs"
 
-#: src/features/assistant/components/AssistantSheet.tsx:589
+#: src/features/assistant/components/AssistantSheet.tsx:594
 #: src/features/onboarding/utils/fieldGuideSteps.ts:64
 #: src/features/onboarding/utils/fieldGuideSteps.ts:95
 #: src/features/tasks/components/SmartMascotBubble.tsx:470
 msgid "Trợ lý AI"
 msgstr "AI assistant"
 
+#: src/components/AiQuotaNotice.tsx:27
+msgid "Trợ lý AI đã sẵn sàng"
+msgstr "AI assistant available"
+
 #: src/features/tasks/components/SmartMascotBubble.tsx:470
 msgid "Trợ lý AI, {badgeCount} thông báo"
 msgstr "AI assistant, notifications: {badgeCount}"
 
-#: src/features/assistant/components/AssistantSheet.tsx:296
+#: src/features/assistant/components/AssistantSheet.tsx:294
 msgid "Trợ lý đang tạm nghỉ"
 msgstr "Assistant temporarily unavailable"
 
-#: src/features/assistant/components/AssistantSheet.tsx:297
+#: src/features/assistant/components/AssistantSheet.tsx:295
 msgid "Trợ lý đang tạm nghỉ. Thử lại sau ít phút."
 msgstr "The assistant is unavailable. Try again in a few minutes."
 
-#: src/features/assistant/components/AssistantSheet.tsx:490
+#: src/features/assistant/components/AssistantSheet.tsx:495
 msgid "Trợ lý đang trả lời"
 msgstr "Assistant is answering"
 
-#: src/features/assistant/components/AssistantSheet.tsx:282
+#: src/features/assistant/components/AssistantSheet.tsx:280
 msgid "Trợ lý đang trả lời câu trước, chờ một chút."
 msgstr "The assistant is still answering your last question. Wait a moment."
 
@@ -2992,7 +3076,7 @@ msgstr "On break"
 msgid "Trừ {0}"
 msgstr "Deducted {0}"
 
-#: src/features/health/components/SkinSetGroup.tsx:45
+#: src/features/health/components/SkinSetGroup.tsx:46
 #: src/features/tasks/components/LastSkinStrip.tsx:26
 #: src/features/tasks/screens/VaccRunScreen.tsx:264
 #: src/features/tasks/screens/VaccRunScreen.tsx:294
@@ -3036,7 +3120,7 @@ msgid "Vấn đề vẫn còn?"
 msgstr "Still having trouble?"
 
 #. js-lingui-explicit-id
-#: src/features/scan/utils/labels.ts:18
+#: src/features/scan/utils/labels.ts:19
 msgid "scan.healthy.advice"
 msgstr "Keep monitoring this animal as usual. If you notice lumps or a fever, scan again or tell the farm owner."
 
@@ -3176,11 +3260,11 @@ msgstr "Finished"
 msgid "Yêu cầu"
 msgstr "Requests"
 
-#: src/features/assistant/components/AssistantSheet.tsx:271
+#: src/features/assistant/components/AssistantSheet.tsx:269
 msgid "Yêu cầu bị xung đột"
 msgstr "Request conflict"
 
-#: src/features/assistant/components/AssistantSheet.tsx:286
+#: src/features/assistant/components/AssistantSheet.tsx:284
 msgid "Yêu cầu đã hết hạn"
 msgstr "Request expired"
 
@@ -3188,6 +3272,6 @@ msgstr "Request expired"
 msgid "Yêu cầu sẽ được đóng. Đánh giá không sửa được sau khi gửi."
 msgstr "This closes the request. You can’t change your rating after submitting it."
 
-#: src/features/assistant/components/AssistantSheet.tsx:287
+#: src/features/assistant/components/AssistantSheet.tsx:285
 msgid "Yêu cầu trước đã hết hạn. Gửi lại bằng lượt mới."
 msgstr "The previous request expired. Send again as a new turn."

@@ -1,3 +1,4 @@
+import { minutesUntilReset } from '../../../utils/aiQuota.ts';
 import type { AgentMessage, Proposal } from '../../../api/agent.api.ts';
 
 /**
@@ -409,3 +410,18 @@ export const classifyAgentFailure = (error: unknown): AgentFailure => {
     suggestNewConversation: false,
   };
 };
+
+/**
+ * Formats the remaining time until a 5-hour AI quota window resets for field workers.
+ * Returns null when inactive or already expired; never shows owner billing/checkout prompts.
+ */
+export function formatAiWindowReset(
+  resetsAt: string | null | undefined,
+  nowMs: number,
+): string | null {
+  const totalMinutes = minutesUntilReset(resetsAt, nowMs);
+  if (totalMinutes === null) return null;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours > 0 ? `${hours}g ${minutes}p` : `${minutes} phút`;
+}

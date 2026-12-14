@@ -55,11 +55,12 @@ import { listBarns } from '@/api/farm.api';
 import { useProfile } from '@/hooks/useAuth';
 import { useAndroidBack } from '@/hooks/useAndroidBack';
 import { useKeyboardOverlap } from '@/hooks/useKeyboardOverlap';
-import { computeSheetBounds } from '@/utils/keyboardOverlap';
+import { computeSheetBounds, modalKeyboardOverlap } from '@/utils/keyboardOverlap';
 import { TagScanner } from '@/features/tasks';
 import { useOnline } from '@/sync';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
+import { AiQuotaNotice } from '@/components/AiQuotaNotice';
 import { useAssistant, type HandoffTurn, type Pending } from '../hooks/useAssistant';
 import { classifyAgentFailure, type AgentFailure } from '../utils/agentView';
 import {
@@ -214,8 +215,10 @@ const Conversation = memo(function Conversation({
     return () => clearTimeout(id);
   }, [turns, failed]);
 
-  const failureCopy = (failure: AgentFailure): { label: string; text: string } => {
-    switch (failure.kind) {
+  const failureCopy = (
+    kind: Exclude<AgentFailure['kind'], 'usage_limit_exceeded'>,
+  ): { label: string; text: string } => {
+    switch (kind) {
       case 'not_found_resource':
         return {
           label: t`Không tìm thấy dữ liệu`,
@@ -245,11 +248,6 @@ const Conversation = memo(function Conversation({
         return {
           label: t`Chưa mở tính năng`,
           text: t`Gói hiện tại của trại chưa có Trợ lý AI.`,
-        };
-      case 'usage_limit_exceeded':
-        return {
-          label: t`Hết lượt tháng này`,
-          text: t`Trại đã dùng hết lượt trợ lý tháng này.`,
         };
       case 'request_too_large':
         return {
@@ -387,7 +385,14 @@ const Conversation = memo(function Conversation({
           {pending.error ? (
             (() => {
               const failure = classifyAgentFailure(pending.error);
-              const copy = failureCopy(failure);
+              if (failure.kind === 'usage_limit_exceeded') {
+                return (
+                  <AssistantTurn>
+                    <AiQuotaNotice meter="AGENT" onDismiss={() => onEditFailed(pending)} />
+                  </AssistantTurn>
+                );
+              }
+              const copy = failureCopy(failure.kind);
               const primaryEdit = !failure.retryable && !failure.suggestNewConversation;
               return (
                 <AssistantTurn label={copy.label}>
@@ -700,7 +705,12 @@ function Sheet({
 
   const activeContext = overrideContext === undefined ? (screenContext ?? null) : overrideContext;
 
-  const { containerRef, onLayout: onKeyboardLayout, overlap, keyboardOpen } = useKeyboardOverlap();
+  const {
+    containerRef,
+    onLayout: onKeyboardLayout,
+    overlap: measuredOverlap,
+    keyboardOpen,
+  } = useKeyboardOverlap();
   const [containerHeight, setContainerHeight] = useState(0);
   const handleContainerLayout = useCallback(
     (e: LayoutChangeEvent) => {
@@ -712,6 +722,10 @@ function Sheet({
   );
 
   const safeTop = Math.max(insets.top, Platform.OS === 'android' ? 28 : 20);
+  const overlap =
+    keyboardOpen && Platform.OS === 'android'
+      ? modalKeyboardOverlap(measuredOverlap, containerHeight, Keyboard.metrics()?.screenY)
+      : measuredOverlap;
   const { half, full } = computeSheetBounds({
     screenHeight: screen,
     containerHeight,
@@ -733,6 +747,15 @@ function Sheet({
     didOpenRef.current = true;
     open();
   }, [open]);
+
+  // Leave the full notice visible even with large text or the keyboard still open.
+  const failedRequest = a.pending?.error;
+  useEffect(() => {
+    if (failedRequest && classifyAgentFailure(failedRequest).kind === 'usage_limit_exceeded') {
+      Keyboard.dismiss();
+      expand();
+    }
+  }, [failedRequest, expand]);
 
   const suggestions = useMemo<Suggestion[]>(() => {
     const en = i18n.locale === 'en';

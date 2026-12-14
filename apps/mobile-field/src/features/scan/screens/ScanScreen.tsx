@@ -6,6 +6,8 @@ import { ChevronDown, Image as ImageIcon, SwitchCamera, X, Zap, ZapOff } from 'l
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { MAX_SCALE, type, useDesign } from '@/theme';
+import { AiQuotaNotice } from '@/components/AiQuotaNotice';
+import { isQuotaError } from '@/utils/aiQuota';
 import { CameraPermission } from '@/components/ui';
 import { CowPicker } from '../components/CowPicker';
 import { requiresNewScanPhoto, scanError } from '../utils/labels';
@@ -239,6 +241,10 @@ function Scan({ opened }: { opened: Opened }) {
             </View>
           ) : preview.isPending ? (
             <PendingCard />
+          ) : preview.isError && isQuotaError(preview.error) ? (
+            <View style={{ paddingHorizontal: u(16) }}>
+              <AiQuotaNotice meter="VISION" onDismiss={retake} onRetry={() => send(shot)} />
+            </View>
           ) : preview.isError ? (
             <ErrorCard
               message={scanError(preview.error)}

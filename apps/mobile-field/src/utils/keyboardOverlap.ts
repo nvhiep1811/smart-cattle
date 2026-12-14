@@ -96,3 +96,9 @@ export function computeSheetBounds({
   const half = Math.min(desiredHalf, full);
   return { half, full };
 }
+
+/** In a full-screen translucent Android modal, keyboard.height can exclude the navigation bar. */
+export function modalKeyboardOverlap(measured: number, containerHeight: number, top?: number) {
+  if (top == null || !Number.isFinite(top) || top <= 0) return measured;
+  return Math.max(measured, Math.ceil(containerHeight - top));
+}

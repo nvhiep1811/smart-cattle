@@ -4,6 +4,7 @@ import {
   computeAnimatedKeyboardPadding,
   computeKeyboardOverlap,
   computeScrollIntoViewDelta,
+  modalKeyboardOverlap,
   computeSheetBounds,
 } from '../utils/keyboardOverlap.ts';
 
@@ -145,4 +146,11 @@ test('computeScrollIntoViewDelta scrolls only when focused input sits behind the
     }),
     0,
   );
+});
+
+test('a full-screen Android modal clears the keyboard and its navigation inset only once', () => {
+  assert.equal(modalKeyboardOverlap(312, 914, 577.9), 337);
+  assert.equal(modalKeyboardOverlap(0, 578, 578), 0);
+  assert.equal(modalKeyboardOverlap(320, 914, undefined), 320);
+  assert.equal(modalKeyboardOverlap(0, 914, 0), 0);
 });
