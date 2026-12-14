@@ -1379,7 +1379,9 @@ class TaskAcceptanceIntegrationTest {
         // Its plan day: left undone, it is missed on that day, not moved to another.
         assertThat(spec.path("planDate").asText()).isEqualTo(today().toString());
         assertThat(read(a, "/care-plans/day?date=" + today()).path("items").get(0).path("workTaskId").asText()).isEqualTo(task);
-        String own = fixFor(a, mai);
+        // Keep the same worker and evidence, but never overlap today's 06:00 feeding slot.
+        String own = taskAt(a, mai, "other", today().plusDays(1).atTime(10, 0));
+        call(write(put("/work-tasks/" + own + "/spec"), a), Map.of("taskType", "other", "evidence", FIX_STEPS), 200);
         assertThat(read(a, "/work-task-specs?taskIds=" + own).get(0).path("planDate").isNull()).isTrue();
     }
 
