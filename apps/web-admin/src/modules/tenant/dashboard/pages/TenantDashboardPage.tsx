@@ -178,133 +178,135 @@ export const TenantDashboardPage: React.FC = () => {
 
   return (
     <div
-      className={`ov ${day ? 'ov-day' : ''}`}
+      className={`ov-scene ${day ? 'ov-day' : ''}`}
       style={{
         backgroundImage: day
           ? `linear-gradient(180deg, rgba(4,9,6,.34) 0px, rgba(4,9,6,0) 120px), linear-gradient(180deg, rgba(4,9,6,.06) 0%, rgba(4,9,6,.30) 40%, rgba(4,9,6,.62) 100%), url(${dayPhoto})`
           : `linear-gradient(180deg, rgba(4,9,6,.50) 0%, rgba(4,9,6,.78) 42%, rgba(4,9,6,.90) 100%), url(${farmPhoto})`,
       }}
     >
-      <div className="ov-r1">
-        <section
-          className="ov-island ov-side flex flex-col"
-          style={{ padding: '22px 24px' }}
-          aria-label={t`Hôm nay ở trại`}
-        >
-          <span
-            className="ov-n text-[11px] font-semibold uppercase tracking-[.14em]"
-            style={{ color: 'var(--ov-faint)' }}
-          >
-            {dateLine}
-          </span>
-          <h1 className="mb-2 mt-2.5 text-[30px] font-medium leading-9 tracking-[-0.03em]">
-            {hello}
-          </h1>
-          <p className="m-0 text-[15px] leading-[23px]" style={{ color: 'var(--ov-muted)' }}>
-            {late == null || !cases.data || diff == null ? (
-              t`Đang tải tình hình trại…`
-            ) : (
-              <>
-                {late > 0 ? (
-                  <b className="font-semibold" style={{ color: 'var(--ov-rose)' }}>
-                    {t`${late} việc trễ`}
-                  </b>
-                ) : (
-                  <b className="font-semibold" style={{ color: 'var(--ov-lime)' }}>
-                    {t`Không việc nào trễ`}
-                  </b>
-                )}
-                {', '}
-                {cases.data.length > 0 ? (
-                  <>
-                    <b className="font-semibold" style={{ color: 'var(--ov-amber)' }}>
-                      {t`${cases.data.length} con`}
-                    </b>{' '}
-                    {t`cần xem`}
-                  </>
-                ) : (
-                  t`không con nào cần xem`
-                )}
-                {summary.data && summary.data.revenue === 0 && summary.data.expenses === 0 ? (
-                  t`, và chưa có thu chi tháng này.`
-                ) : (
-                  <>
-                    {t`, và tháng này đang`}{' '}
-                    <b
-                      className="font-semibold"
-                      style={{ color: diff < 0 ? 'var(--ov-rose)' : 'var(--ov-lime)' }}
-                    >
-                      {diff < 0
-                        ? t`âm ${millions(format, -diff)} triệu`
-                        : t`dương ${millions(format, diff)} triệu`}
+      <div className="ov">
+        <div className="ov-r1">
+          <section className="ov-island ov-side flex flex-col" aria-label={t`Hôm nay ở trại`}>
+            <span
+              className="ov-n text-[11px] font-semibold uppercase tracking-[.14em]"
+              style={{ color: 'var(--ov-faint)' }}
+            >
+              {dateLine}
+            </span>
+            <h1 className="mb-2 mt-2.5 text-[30px] font-medium leading-9 tracking-[-0.03em]">
+              {hello}
+            </h1>
+            <p className="m-0 text-[15px] leading-[23px]" style={{ color: 'var(--ov-muted)' }}>
+              {late == null || !cases.data || diff == null ? (
+                t`Đang tải tình hình trại…`
+              ) : (
+                <>
+                  {late > 0 ? (
+                    <b className="font-semibold" style={{ color: 'var(--ov-rose)' }}>
+                      {t`${late} việc trễ`}
                     </b>
-                    .
-                  </>
-                )}
-              </>
-            )}
-          </p>
-          <span className="flex-1" />
-          <div
-            className="grid grid-cols-4 gap-2.5 pt-3.5"
-            style={{ borderTop: '1px solid var(--ov-line)' }}
-          >
-            <Stat
-              value={farm ? String(farm.occupancy) : '…'}
-              of={farm ? `/${farm.capacity}` : ''}
-              label={t`chỗ dùng`}
-            />
-            <Stat
-              value={dayWork ? String(dayWork.filter((w) => w.status === 'COMPLETED').length) : '…'}
-              of={dayWork ? `/${dayWork.length}` : ''}
-              label={t`việc xong`}
-            />
-            <Stat value={waiting == null ? '…' : String(waiting)} label={t`chờ bạn`} />
-            <Stat
-              value={
-                stockLeft === undefined
-                  ? '…'
-                  : stockLeft === null
-                    ? t`0 ngày`
-                    : t`${stockLeft} ngày`
-              }
-              label={t`kho còn`}
-              warn={stockLeft != null && stockLeft <= 7}
-            />
-          </div>
-        </section>
-        <CashIsland
-          month={month}
-          cash={cash}
-          summary={summary.data}
-          canNext={month < today.slice(0, 7)}
-          onMonth={(step) => setMonth((m) => nextMonth(m, step))}
+                  ) : (
+                    <b className="font-semibold" style={{ color: 'var(--ov-lime)' }}>
+                      {t`Không việc nào trễ`}
+                    </b>
+                  )}
+                  {', '}
+                  {cases.data.length > 0 ? (
+                    <>
+                      <b className="font-semibold" style={{ color: 'var(--ov-amber)' }}>
+                        {t`${cases.data.length} con`}
+                      </b>{' '}
+                      {t`cần xem`}
+                    </>
+                  ) : (
+                    t`không con nào cần xem`
+                  )}
+                  {summary.data && summary.data.revenue === 0 && summary.data.expenses === 0 ? (
+                    t`, và chưa có thu chi tháng này.`
+                  ) : (
+                    <>
+                      {t`, và tháng này đang`}{' '}
+                      <b
+                        className="font-semibold"
+                        style={{
+                          color: diff < 0 ? 'var(--ov-rose)' : 'var(--ov-lime)',
+                        }}
+                      >
+                        {diff < 0
+                          ? t`âm ${millions(format, -diff)} triệu`
+                          : t`dương ${millions(format, diff)} triệu`}
+                      </b>
+                      .
+                    </>
+                  )}
+                </>
+              )}
+            </p>
+            <span className="flex-1" />
+            <div
+              className="ov-stats grid gap-2.5 pt-3.5 mt-4"
+              style={{ borderTop: '1px solid var(--ov-line)' }}
+            >
+              <Stat
+                value={farm ? String(farm.occupancy) : '…'}
+                of={farm ? `/${farm.capacity}` : ''}
+                label={t`chỗ dùng`}
+              />
+              <Stat
+                value={
+                  dayWork ? String(dayWork.filter((w) => w.status === 'COMPLETED').length) : '…'
+                }
+                of={dayWork ? `/${dayWork.length}` : ''}
+                label={t`việc xong`}
+              />
+              <Stat value={waiting == null ? '…' : String(waiting)} label={t`chờ bạn`} />
+              <Stat
+                value={
+                  stockLeft === undefined
+                    ? '…'
+                    : stockLeft === null
+                      ? t`0 ngày`
+                      : t`${stockLeft} ngày`
+                }
+                label={t`kho còn`}
+                warn={stockLeft != null && stockLeft <= 7}
+              />
+            </div>
+          </section>
+          <CashIsland
+            month={month}
+            cash={cash}
+            summary={summary.data}
+            canNext={month < today.slice(0, 7)}
+            onMonth={(step) => setMonth((m) => nextMonth(m, step))}
+          />
+        </div>
+
+        <div className="ov-r2">
+          <LotsIsland lots={lots} today={today} />
+          <TodayIsland needs={needs} agenda={agenda} hours={hours} />
+        </div>
+
+        <BottomRow
+          today={today}
+          now={now}
+          points={points.data}
+          board={board.data}
+          sales={sales.data}
         />
+        <span className="sr-only">{currentFarm?.name}</span>
       </div>
-
-      <div className="ov-r2">
-        <LotsIsland lots={lots} today={today} />
-        <TodayIsland needs={needs} agenda={agenda} hours={hours} />
-      </div>
-
-      <BottomRow
-        today={today}
-        now={now}
-        points={points.data}
-        board={board.data}
-        sales={sales.data}
-      />
-      <span className="sr-only">{currentFarm?.name}</span>
     </div>
   );
 };
 
-const Stat: React.FC<{ value: string; of?: string; label: string; warn?: boolean }> = ({
-  value,
-  of,
-  label,
-  warn,
-}) => (
+const Stat: React.FC<{
+  value: string;
+  of?: string;
+  label: string;
+  warn?: boolean;
+}> = ({ value, of, label, warn }) => (
   <span className="flex flex-col">
     <b
       className="ov-n text-[20px] font-semibold leading-6"

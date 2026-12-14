@@ -12,16 +12,33 @@ import { Link } from 'react-router-dom';
 import type { AgendaRow, AgendaState, Need, NeedKind } from '../utils/overview';
 
 const NEED: Record<NeedKind, { icon: LucideIcon; tone: string; tint: string }> = {
-  review: { icon: ClipboardCheck, tone: '#a3e635', tint: 'rgba(163,230,53,.14)' },
+  review: {
+    icon: ClipboardCheck,
+    tone: '#a3e635',
+    tint: 'rgba(163,230,53,.14)',
+  },
   case: { icon: Stethoscope, tone: '#fb7185', tint: 'rgba(251,113,133,.14)' },
-  request: { icon: PackageOpen, tone: '#f4f7f5', tint: 'rgba(255,255,255,.08)' },
-  quota: { icon: TriangleAlert, tone: '#fbbf24', tint: 'rgba(251,191,36,.14)' },
+  request: {
+    icon: PackageOpen,
+    tone: '#f4f7f5',
+    tint: 'rgba(255,255,255,.08)',
+  },
+  quota: {
+    icon: TriangleAlert,
+    tone: '#fbbf24',
+    tint: 'rgba(251,191,36,.14)',
+  },
   stock: { icon: Boxes, tone: '#fbbf24', tint: 'rgba(251,191,36,.14)' },
 };
 
 const AGENDA: Record<AgendaState, { time: string; state: string; fill: string; ring: string }> = {
   late: { time: '#fb7185', state: '#fb7185', fill: '#fb7185', ring: '#fb7185' },
-  doing: { time: 'var(--ov-ink)', state: '#a3e635', fill: 'rgba(163,230,53,.25)', ring: '#a3e635' },
+  doing: {
+    time: 'var(--ov-ink)',
+    state: '#a3e635',
+    fill: 'rgba(163,230,53,.25)',
+    ring: '#a3e635',
+  },
   next: {
     time: 'var(--ov-muted)',
     state: 'var(--ov-faint)',
@@ -66,7 +83,7 @@ export const TodayIsland: React.FC<{
       ) : !needs.length ? (
         <span className="ov-k py-2">{t`Không có gì chờ bạn.`}</span>
       ) : (
-        <div className="ov-scroll min-h-[50px] shrink">
+        <div className="ov-scroll min-h-[54px] shrink">
           {needs.map((n) => {
             const look = NEED[n.kind];
             const Icon = look.icon;
@@ -74,7 +91,7 @@ export const TodayIsland: React.FC<{
               <Link
                 key={n.kind}
                 to={n.to}
-                className="ov-row -mx-2 flex items-center gap-3 rounded-xl px-2 py-[9px]"
+                className="ov-row flex items-center gap-3 rounded-xl py-[9px]"
               >
                 <span
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
@@ -127,11 +144,16 @@ export const TodayIsland: React.FC<{
                 </span>
                 <span
                   className="box-border h-2 w-2 rounded-full"
-                  style={{ background: look.fill, border: `1.5px solid ${look.ring}` }}
+                  style={{
+                    background: look.fill,
+                    border: `1.5px solid ${look.ring}`,
+                  }}
                 />
                 <span
                   className="ov-ellipsis text-[13px]"
-                  style={{ color: a.state === 'done' ? 'var(--ov-muted)' : undefined }}
+                  style={{
+                    color: a.state === 'done' ? 'var(--ov-muted)' : undefined,
+                  }}
                   title={a.what}
                 >
                   {a.what}

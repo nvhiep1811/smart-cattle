@@ -10,12 +10,6 @@ const TONE: Record<Tone, string> = {
   sick: 'var(--ov-rose)',
 };
 
-// Name | timeline | cows | average weight | state; the timeline's gridlines sit over the second column.
-const COLS = '200px minmax(0, 1fr) 72px 88px 100px';
-const GAP = 16;
-const LEFT = 200 + GAP;
-const RIGHT = 72 + 88 + 100 + 3 * GAP;
-
 /** The running lots on one time axis: raised so far, sales done and the planned end; hovering a lot tells its story. */
 export const LotsIsland: React.FC<{ lots: Lots | null; today: string }> = ({ lots, today }) => {
   const { t } = useLingui();
@@ -24,15 +18,17 @@ export const LotsIsland: React.FC<{ lots: Lots | null; today: string }> = ({ lot
 
   return (
     <section
-      className="ov-island ov-grow flex min-h-0 flex-col overflow-hidden"
-      style={{ padding: '18px 22px 0' }}
+      className="ov-island ov-lots flex min-h-0 flex-col overflow-hidden"
       aria-label={t`Các lô đang nuôi`}
     >
-      <div className="mb-1 flex items-baseline gap-2.5">
+      <div className="mb-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
         <h2 className="ov-h shrink-0">{t`Các lô đang nuôi`}</h2>
         {lots && <span className="ov-k ov-n">{t`${lots.rows.length} lô · ${lots.cows} con`}</span>}
         <span className="flex-1" />
-        <span className="hidden gap-4 text-[11.5px] sm:flex" style={{ color: 'var(--ov-muted)' }}>
+        <span
+          className="ov-legend flex flex-wrap gap-x-4 text-[11.5px]"
+          style={{ color: 'var(--ov-muted)' }}
+        >
           <span className="flex items-center gap-1.5">
             <span className="h-1 w-3.5 rounded-sm" style={{ background: 'var(--ov-lime)' }} />
             {t`Đã nuôi`}
@@ -56,18 +52,18 @@ export const LotsIsland: React.FC<{ lots: Lots | null; today: string }> = ({ lot
       ) : !lots.rows.length ? (
         <span className="ov-k pb-5">{t`Chưa có lô nào đang nuôi.`}</span>
       ) : (
-        <div className="ov-scroll relative flex min-h-0 flex-1 flex-col overflow-x-auto">
-          <div className="relative flex min-w-[640px] flex-1 flex-col">
-            <div
-              aria-hidden
-              className="pointer-events-none absolute top-0"
-              style={{ bottom: 38, left: LEFT, right: RIGHT }}
-            >
+        <div className="ov-scroll relative flex min-h-0 flex-1 flex-col">
+          <div className="ov-lot-list relative flex flex-1 flex-col">
+            <div aria-hidden className="ov-lot-axis pointer-events-none absolute top-0">
               {lots.months.map((m) => (
                 <span
                   key={m.label + m.at}
                   className="absolute bottom-0"
-                  style={{ top: 30, left: `${m.at}%`, borderLeft: '1px solid var(--ov-line)' }}
+                  style={{
+                    top: 30,
+                    left: `${m.at}%`,
+                    borderLeft: '1px solid var(--ov-line)',
+                  }}
                 />
               ))}
               <span
@@ -81,20 +77,22 @@ export const LotsIsland: React.FC<{ lots: Lots | null; today: string }> = ({ lot
               />
             </div>
             <div
-              className="grid h-[34px] items-end pb-[5px] text-[11px] leading-4 tracking-[.02em]"
-              style={{ gridTemplateColumns: COLS, columnGap: GAP, color: 'var(--ov-faint)' }}
+              className="ov-lot-head grid h-[34px] items-end pb-[5px] text-[11px] leading-4 tracking-[.02em]"
+              style={{ color: 'var(--ov-faint)' }}
             >
               <span>{t`LÔ · CHUỒNG`}</span>
               <span className="relative h-full">
-                {lots.months.map((m) => (
-                  <span
-                    key={m.label + m.at}
-                    className="absolute bottom-0 pl-1.5"
-                    style={{ left: `${m.at}%` }}
-                  >
-                    {m.label}
-                  </span>
-                ))}
+                {lots.months
+                  .filter((_, index) => index % Math.ceil(lots.months.length / 4) === 0)
+                  .map((m) => (
+                    <span
+                      key={m.label + m.at}
+                      className="absolute bottom-0 pl-1.5"
+                      style={{ left: `${m.at}%` }}
+                    >
+                      {m.label}
+                    </span>
+                  ))}
                 <span
                   className="absolute -top-[5px] -translate-x-1/2 text-[10.5px] font-bold"
                   style={{ left: `${lots.todayAt}%`, color: 'var(--ov-rose)' }}
@@ -114,21 +112,19 @@ export const LotsIsland: React.FC<{ lots: Lots | null; today: string }> = ({ lot
                 onMouseLeave={() => setOn(null)}
                 onFocus={() => setOn(i)}
                 onBlur={() => setOn(null)}
-                className="ov-row -mx-2.5 grid min-h-[36px] flex-1 items-center rounded-xl px-2.5"
+                className="ov-row ov-lot grid min-h-[42px] flex-1 items-center rounded-xl"
                 style={{
-                  gridTemplateColumns: COLS,
-                  columnGap: GAP,
                   borderTop: '1px solid var(--ov-line)',
                   background: on === i ? 'rgba(255,255,255,.06)' : undefined,
                 }}
               >
-                <span className="flex min-w-0 flex-col leading-[17px]">
+                <span className="ov-lot-name flex min-w-0 flex-col leading-[17px]">
                   <span className="ov-ellipsis font-semibold">{lot.name}</span>
                   <span className="ov-ellipsis text-[12px]" style={{ color: 'var(--ov-muted)' }}>
                     {lot.barn}
                   </span>
                 </span>
-                <span className="relative h-3.5">
+                <span className="ov-lot-track relative h-3.5">
                   <span
                     className="absolute top-1.5 h-0.5 rounded-sm"
                     style={{
@@ -163,8 +159,11 @@ export const LotsIsland: React.FC<{ lots: Lots | null; today: string }> = ({ lot
                     />
                   ))}
                 </span>
-                <span className="ov-n flex flex-col text-right leading-[17px]">
-                  <b className="font-semibold">{lot.cows}</b>
+                <span className="ov-lot-count ov-n flex flex-col text-right leading-[17px]">
+                  <b className="font-semibold">
+                    {lot.cows}
+                    <span className="ov-lot-unit"> {t`con`}</span>
+                  </b>
                   <span
                     className="whitespace-nowrap text-[11.5px]"
                     style={{ color: 'var(--ov-muted)' }}
@@ -172,7 +171,7 @@ export const LotsIsland: React.FC<{ lots: Lots | null; today: string }> = ({ lot
                     {lot.sub}
                   </span>
                 </span>
-                <span className="ov-n flex flex-col text-right leading-[17px]">
+                <span className="ov-lot-weight ov-n flex flex-col text-right leading-[17px]">
                   <b className="font-semibold">{lot.avg}</b>
                   <span
                     className="whitespace-nowrap text-[11.5px]"
@@ -182,19 +181,22 @@ export const LotsIsland: React.FC<{ lots: Lots | null; today: string }> = ({ lot
                   </span>
                 </span>
                 <span
-                  className="inline-flex items-center gap-[7px] whitespace-nowrap text-[12px] font-semibold"
+                  className="ov-lot-flag inline-flex items-center gap-[7px] text-[12px] font-semibold"
                   style={{ color: TONE[lot.tone] }}
                 >
                   <span
                     className="h-1.5 w-1.5 rounded-full"
-                    style={{ background: TONE[lot.tone], boxShadow: `0 0 8px ${TONE[lot.tone]}` }}
+                    style={{
+                      background: TONE[lot.tone],
+                      boxShadow: `0 0 8px ${TONE[lot.tone]}`,
+                    }}
                   />
                   {lot.flag}
                 </span>
               </Link>
             ))}
             <div
-              className="flex h-[38px] shrink-0 items-center gap-2.5 text-[12px]"
+              className="ov-lot-note flex h-[38px] shrink-0 items-center gap-2.5 text-[12px]"
               style={{ borderTop: '1px solid var(--ov-line)' }}
             >
               <Info
