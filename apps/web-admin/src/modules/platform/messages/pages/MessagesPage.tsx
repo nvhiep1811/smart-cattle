@@ -1,3 +1,5 @@
+import { useReadNoticeSubject } from '@/hooks/queries/admin/usePlatformNotices';
+import { subjectToRead } from '@/layouts/platform/noticeLinks';
 import { useLingui } from '@lingui/react/macro';
 import React, { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
@@ -30,10 +32,11 @@ const iconButton =
 const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
   const { t } = useLingui();
   const { user } = usePlatformSession();
-  const { search } = useLocation();
+  const { search, pathname } = useLocation();
   const conversation = useConversation(id);
   const farm = useFarm(conversation.data?.farmId);
   const thread = useConversationMessages(conversation.data);
+  useReadNoticeSubject(conversation.isSuccess && thread.isSuccess ? subjectToRead(pathname) : null);
   const send = useSendConversationMessage(id);
   const [infoOpen, setInfoOpen] = useState(false);
   const [sentCount, setSentCount] = useState(0);

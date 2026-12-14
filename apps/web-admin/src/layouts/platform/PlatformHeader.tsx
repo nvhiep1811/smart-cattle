@@ -2,7 +2,8 @@ import { useLingui } from '@lingui/react/macro';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { type FormEvent, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Menu, Search, Settings } from 'lucide-react';
+import { Menu, Search, Settings } from 'lucide-react';
+import { PlatformNoticeBell } from './PlatformNoticeBell';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 const iconButton =
@@ -63,16 +64,7 @@ export const PlatformHeader = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
         <Link to="/settings" aria-label={t`Cài đặt`} title={t`Cài đặt`} className={iconButton}>
           <Settings className="h-[17px] w-[17px]" aria-hidden />
         </Link>
-        {/* The platform notification inbox is not built yet. */}
-        <button
-          type="button"
-          disabled
-          aria-label={t`Thông báo (sắp có)`}
-          title={t`Thông báo · sắp có`}
-          className={`${iconButton} opacity-60`}
-        >
-          <Bell className="h-[17px] w-[17px]" aria-hidden />
-        </button>
+        <PlatformNoticeBell className={iconButton} />
       </div>
     </header>
   );

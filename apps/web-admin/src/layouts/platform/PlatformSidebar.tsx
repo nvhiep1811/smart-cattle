@@ -2,7 +2,7 @@ import { useLingui } from '@lingui/react/macro';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import markUrl from '@/assets/smartcattle-mark.svg';
-import { useTickets } from '@/hooks/queries/admin/useSupportTickets';
+import { usePlatformNotices } from '@/hooks/queries/admin/usePlatformNotices';
 import { usePlatformSession } from '@/hooks/usePlatformSession';
 import { platformNav, platformSettingsNav, type PlatformNavItem } from '../platformNav';
 import { NavGrass } from '../tenant/NavGrass';
@@ -115,7 +115,7 @@ export const PlatformSidebar: React.FC<PlatformSidebarProps> = ({
   const { user, signOut } = usePlatformSession();
   const { t } = useLingui();
   const navigate = useNavigate();
-  const newTickets = useTickets('OPEN').total;
+  const unread = usePlatformNotices().data?.unreadByGroup;
   const displayName = user?.displayName || user?.username || 'Super Admin';
   const initials =
     displayName
@@ -125,7 +125,10 @@ export const PlatformSidebar: React.FC<PlatformSidebarProps> = ({
       .map((w) => w[0])
       .join('')
       .toUpperCase() || 'SA';
-  const badges: Record<string, number> = { tickets: newTickets };
+  const badges: Record<string, number> = {
+    tickets: unread?.TICKETS ?? 0,
+    messages: unread?.MESSAGES ?? 0,
+  };
 
   const handleSignOut = async () => {
     await signOut();
@@ -167,12 +170,7 @@ export const PlatformSidebar: React.FC<PlatformSidebarProps> = ({
           className={`flex min-h-0 flex-col items-center gap-1 overflow-y-auto ${noScrollbar}`}
         >
           {platformNav.map((item) => (
-            <NavItem
-              key={item.path}
-              item={item}
-              collapsed
-              badge={badges[item.path]}
-            />
+            <NavItem key={item.path} item={item} collapsed badge={badges[item.path]} />
           ))}
         </nav>
 
@@ -274,10 +272,7 @@ export const PlatformSidebar: React.FC<PlatformSidebarProps> = ({
           <span className="truncate text-[13px] font-semibold leading-[18px] text-white">
             {displayName}
           </span>
-          <span
-            className="truncate text-[11px] leading-[14px] text-white/78"
-            title={user?.email}
-          >
+          <span className="truncate text-[11px] leading-[14px] text-white/78" title={user?.email}>
             {user?.email}
           </span>
         </span>
