@@ -11,7 +11,12 @@ import { useFarmSession } from '@/hooks/useFarmSession';
 import { ChangePasswordDialog } from '@/components/domain/ChangePasswordDialog';
 import { PasskeyDialog } from '@/components/domain/PasskeyDialog';
 import { SessionsDialog } from '@/components/domain/SessionsDialog';
-import { clampCows, minCows as minCowsFor } from '../accountModel';
+import {
+  canChangeToPlan,
+  clampCows,
+  minCows as minCowsFor,
+  type BillingPeriodMonths,
+} from '../accountModel';
 import { AddFarmDialog } from '../components/AddFarmDialog';
 import { ChangePlanDrawer } from '../components/ChangePlanDrawer';
 import { HistoryTab } from '../components/HistoryTab';
@@ -40,7 +45,8 @@ export const AccountPage: React.FC = () => {
 
   const asked = params.get('tab');
   const tab: Tab = TABS.find((x) => x === asked) ?? 'overview';
-  const setTab = (next: Tab) => setParams(next === 'overview' ? {} : { tab: next }, { replace: true });
+  const setTab = (next: Tab) =>
+    setParams(next === 'overview' ? {} : { tab: next }, { replace: true });
   // ?add=1 (Thêm trại in the farm switcher) and ?farm=…&resume=… (an order waiting for payment) open a dialog once;
   // closing it drops them and keeps the tab.
   const adding = params.get('add') === '1';
@@ -64,11 +70,21 @@ export const AccountPage: React.FC = () => {
   const minCows = minCowsFor(keptCows);
   const [herd, setHerd] = useState<number | null>(null);
   const cows = herd ?? clampCows(data?.plan.cows ?? minCows, keptCows);
-  const [change, setChange] = useState<{ planId: string; cows: number } | null>(null);
+  const [change, setChange] = useState<{
+    planId: string;
+    cows: number;
+    periodMonths?: BillingPeriodMonths;
+  } | null>(null);
   const plans = catalog.data ?? [];
 
-  const openChange = (planId?: string, forCows?: number) =>
-    data && setChange({ planId: planId ?? data.plan.id, cows: forCows ?? cows });
+  const openChange = (planId?: string, forCows?: number, periodMonths?: BillingPeriodMonths) => {
+    if (!data) return;
+    if (!plans.some(canChangeToPlan)) {
+      setTab('plans');
+      return;
+    }
+    setChange({ planId: planId ?? data.plan.id, cows: forCows ?? cows, periodMonths });
+  };
   const label: Record<Tab, string> = {
     overview: t`Tổng quan`,
     plans: t`Các gói`,
@@ -76,7 +92,10 @@ export const AccountPage: React.FC = () => {
   };
 
   return (
-    <section aria-label={t`Tài khoản`} className="relative isolate flex h-full min-h-0 flex-col bg-ground">
+    <section
+      aria-label={t`Tài khoản`}
+      className="relative isolate flex h-full min-h-0 flex-col bg-ground"
+    >
       <h1 className="sr-only">{t`Tài khoản`}</h1>
       <div
         aria-hidden
@@ -127,6 +146,7 @@ export const AccountPage: React.FC = () => {
                 minCows={minCows}
                 cows={cows}
                 onCows={setHerd}
+                onSeeCurrent={() => setTab('overview')}
                 onChoose={openChange}
               />
             ) : (
@@ -157,6 +177,7 @@ export const AccountPage: React.FC = () => {
           minCows={minCows}
           initialPlanId={change.planId}
           initialCows={change.cows}
+          initialPeriodMonths={change.periodMonths}
           onClose={() => setChange(null)}
         />
       )}

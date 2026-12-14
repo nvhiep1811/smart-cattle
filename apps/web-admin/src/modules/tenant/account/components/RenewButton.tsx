@@ -3,7 +3,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import React, { useRef, useState } from 'react';
 import { ApiError, newIdempotencyKey } from '@/api/http';
 import type { AccountOverview } from '@/api/tenant/account';
-import { prepareSubscriptionOrder, type ServicePlan, type SubscriptionOrder } from '@/api/tenant/subscription';
+import {
+  prepareSubscriptionOrder,
+  type ServicePlan,
+  type SubscriptionOrder,
+} from '@/api/tenant/subscription';
 import { Button } from '@/components/ui/Button';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { accountKeys, usePlanQuote } from '@/hooks/queries/tenant/useAccount';
@@ -11,12 +15,12 @@ import { useRefreshBilling } from '@/hooks/queries/tenant/useFarmsBilling';
 import { useFarmSession } from '@/hooks/useFarmSession';
 import { CheckoutDialog } from '@/modules/tenant/billing/components/CheckoutDialog';
 import { formatDate, formatVnd } from '@/utils/format';
+import { periodPriceOf, renewalInput, type BillingPeriodMonths } from '../accountModel';
 
 /**
- * Gia hạn 1 năm: another year of the current plan and herd (or of the cheaper choice booked for the renewal), priced
- * by today's formula. The new year starts where the current one ends; the owner pays through the usual checkout. The
- * button stays shut before the renewal window opens and once the next year is already paid. Problems are told through
- * `onNote` so the footer can show them in place of the expiry line.
+ * Gia hạn gói: supports both legacy annual per-cow renewals and fixed-period 1-month / 12-month renewals.
+ * The new period starts where the current one ends; the button stays shut before the renewal window opens
+ * and once the next period is already paid.
  */
 export const RenewButton: React.FC<{
   farmId: string | null;
@@ -26,29 +30,60 @@ export const RenewButton: React.FC<{
 }> = ({ farmId, data, plans, onNote }) => {
   const { t } = useLingui();
   const { plan } = data;
-  const quote = usePlanQuote(farmId, plan.id, plan.cows);
-  const q = quote.data?.operation === 'RENEW' ? quote.data : null;
-  // A booked downgrade makes the renewal quote answer for the booked plan and herd, so the order follows the quote.
-  const renewPlanId = q?.plan.id ?? plan.id;
-  const renewCows = q?.quote.cows ?? plan.cows;
-  const planVersion = plans.find((p) => p.id === renewPlanId)?.version ?? null;
-  // The page is short-lived; reading the clock once when it opens is enough to tell whether the window has opened.
+  const currentOffer = plans.find((offer) => offer.id === plan.id);
+  const selection = renewalInput(plan, data.scheduledChange ?? null, currentOffer);
+  const initialPeriod = selection.billingPeriodMonths ?? null;
+  const fixed = initialPeriod != null;
+  const quote = usePlanQuote(farmId, selection.planId, selection.cows ?? null, initialPeriod);
+  const q =
+    !quote.isPlaceholderData &&
+    quote.data?.operation === 'RENEW' &&
+    quote.data.plan.id === selection.planId &&
+    (quote.data.billingPeriodMonths ?? null) === initialPeriod
+      ? quote.data
+      : null;
+  const renewPlanId = selection.planId;
+  const renewCows = q?.quote.cows ?? selection.cows;
+  const renewPeriod: BillingPeriodMonths | null = fixed
+    ? ((q?.billingPeriodMonths ?? initialPeriod ?? 1) as BillingPeriodMonths)
+    : null;
+  const targetCatalog = plans.find((p) => p.id === renewPlanId);
+  const planVersion = targetCatalog?.version ?? null;
+  const priceRevision =
+    fixed && renewPeriod != null
+      ? (q?.priceRevision ?? periodPriceOf(targetCatalog, renewPeriod)?.priceRevision ?? null)
+      : null;
   const [openedAt] = useState(() => Date.now());
-  const opensAt = q?.renewalOpensAt && Date.parse(q.renewalOpensAt) > openedAt ? q.renewalOpensAt : null;
+  const opensAt =
+    q?.renewalOpensAt && Date.parse(q.renewalOpensAt) > openedAt ? q.renewalOpensAt : null;
   const { currentFarm } = useFarmSession();
   const client = useQueryClient();
   const refresh = useRefreshBilling();
   const [order, setOrder] = useState<SubscriptionOrder | null>(null);
-  // One key per intent, so a retry after a network error cannot prepare a second order.
   const keys = useRef(new Map<string, string>());
 
   const prepare = useMutation({
     mutationFn: () => {
-      const intent = `${renewPlanId}:${planVersion}:${renewCows}`;
+      const intent = fixed
+        ? `${renewPlanId}:${planVersion}:P${renewPeriod}:${priceRevision}`
+        : `${renewPlanId}:${planVersion}:${renewCows}`;
       if (!keys.current.has(intent)) keys.current.set(intent, newIdempotencyKey());
       return prepareSubscriptionOrder(
         farmId!,
-        { planId: renewPlanId, expectedPlanVersion: planVersion!, operation: 'RENEW', herdSize: renewCows },
+        fixed
+          ? {
+              planId: renewPlanId,
+              expectedPlanVersion: planVersion!,
+              operation: 'RENEW',
+              billingPeriodMonths: renewPeriod!,
+              expectedPriceRevision: priceRevision,
+            }
+          : {
+              planId: renewPlanId,
+              expectedPlanVersion: planVersion!,
+              operation: 'RENEW',
+              herdSize: renewCows!,
+            },
         keys.current.get(intent)!,
       );
     },
@@ -61,11 +96,17 @@ export const RenewButton: React.FC<{
     },
   });
 
-  const price = formatVnd(q?.payableVnd ?? plan.priceVnd);
-  const label = prepare.isPending ? t`Đang tạo đơn…` : t`Gia hạn 1 năm · ${price}`;
+  const price = q ? formatVnd(q.payableVnd) : '—';
+  const label = prepare.isPending
+    ? t`Đang tạo đơn…`
+    : renewPeriod === 1
+      ? t`Gia hạn 1 tháng · ${price}`
+      : t`Gia hạn 1 năm · ${price}`;
   const opensText = formatDate(opensAt);
   const reason = data.nextTerm
-    ? t`Năm sau đã được thanh toán`
+    ? renewPeriod === 1
+      ? t`Kỳ tiếp theo đã được thanh toán`
+      : t`Năm sau đã được thanh toán`
     : planVersion == null
       ? t`Gói này không còn bán, chọn gói khác`
       : quote.isError

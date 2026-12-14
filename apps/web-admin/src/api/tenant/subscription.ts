@@ -31,8 +31,12 @@ export const prepareSubscriptionOrder = (
     planId: string;
     expectedPlanVersion: number;
     operation: OrderOperation;
-    /** Owner-account purchase (Free to a paid plan): the herd size the plan is bought for. */
-    herdSize?: number;
+    /** Legacy v3 owner-account purchase: the herd size the plan is bought for. */
+    herdSize?: number | null;
+    /** Fixed-period v4 purchase/renew/upgrade: 1 (monthly) or 12 (yearly). */
+    billingPeriodMonths?: 1 | 12 | null;
+    /** Optimistic lock on the selected fixed period price revision. */
+    expectedPriceRevision?: number | null;
   },
   idempotencyKey: string,
 ) =>

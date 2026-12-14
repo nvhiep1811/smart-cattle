@@ -15,6 +15,8 @@ export interface CardLimits {
   workerSeats: number | null;
   aiAgentMonthly: number;
   aiVisionMonthly: number;
+  /** Present on fixed-period v4 plans (e.g. 5 for 5-hour quota window). */
+  aiWindowHours?: number | null;
 }
 
 /** One plan as a price card, whichever API it comes from. */
@@ -36,6 +38,7 @@ export interface PriceItem {
 /** The call to action of the centre card; without one the button is only a preview. */
 export interface CardAction {
   label: string;
+  informational?: boolean;
   onClick?: () => void;
   disabled?: boolean;
 }
@@ -62,13 +65,15 @@ export const PriceCard: React.FC<{
   const free = item.price <= 0;
   const lit = hot && !item.muted;
   const months = item.billingPeriodMonths;
-  const per =
-    !months || months === 1 ? t`/tháng` : months === 12 ? t`/ năm` : t`/${months} tháng`;
+  const per = !months || months === 1 ? t`/tháng` : months === 12 ? t`/ năm` : t`/${months} tháng`;
+  const winHours = l?.aiWindowHours;
+  const agentLabel = winHours ? t`trợ lý AI / ${winHours} giờ` : t`trợ lý AI / tháng`;
+  const visionLabel = winHours ? t`quét bệnh / ${winHours} giờ` : t`quét bệnh / tháng`;
   const cells: [string, string][] = [
     [l ? limitText(l.activeCattle) : '', t`bò đang nuôi`],
     [l ? limitText(l.workerSeats) : '', t`nhân viên`],
-    [l ? formatNumber(l.aiAgentMonthly) : '', t`trợ lý AI / tháng`],
-    [l ? formatNumber(l.aiVisionMonthly) : '', t`quét bệnh / tháng`],
+    [l ? formatNumber(l.aiAgentMonthly) : '', agentLabel],
+    [l ? formatNumber(l.aiVisionMonthly) : '', visionLabel],
   ];
   const live = hot && !!action.onClick;
   const ctaClass = `flex h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-full border-0 text-[13px] font-bold ${
@@ -146,7 +151,11 @@ export const PriceCard: React.FC<{
         </dl>
 
         <span className="min-h-4 flex-1" />
-        {live ? (
+        {action.informational ? (
+          <span className="flex h-11 shrink-0 items-center justify-center text-sm font-semibold text-ink-muted">
+            {action.label}
+          </span>
+        ) : live ? (
           <button
             type="button"
             disabled={action.disabled}
