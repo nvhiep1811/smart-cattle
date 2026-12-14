@@ -69,8 +69,12 @@ public class PaymentSettlementRepository {
                   AND (o.provider_link IS NULL OR o.provider_link->>'paymentLinkId'=e.payment_link_id)
                   AND length(btrim(e.provider_reference))>0 AND s.applied_at IS NULL AND o.settlement_applied_at IS NULL
                   AND o.status IN ('CREATING','PENDING','RECONCILIATION_REQUIRED')
-                  AND o.operation IN ('PURCHASE','RENEW','CHANGE') AND o.owner_user_id=o.actor_id AND o.herd_size IS NOT NULL
-                  AND o.entitlement_policy_snapshot->>'schemaVersion'='3' AND f.status='ACTIVE'
+                  AND o.operation IN ('PURCHASE','RENEW','CHANGE') AND o.owner_user_id=o.actor_id
+                  AND (
+                      (o.herd_size IS NOT NULL AND o.entitlement_policy_snapshot->>'schemaVersion'='3')
+                      OR (o.herd_size IS NULL AND o.billing_period_months IN (1, 12)
+                          AND o.entitlement_policy_snapshot->>'schemaVersion'='4')
+                  ) AND f.status='ACTIVE'
                   AND s.status IN ('VERIFIED_PENDING_APPLY','RETRYABLE','REQUIRES_RECONCILIATION')
                   AND NOT EXISTS(SELECT 1 FROM subscription_payment_event_resolution_actions a WHERE a.payment_event_id=e.id)
                   AND NOT EXISTS(SELECT 1 FROM subscription_payment_resolutions p WHERE p.payment_event_id=e.id)
@@ -145,9 +149,12 @@ public class PaymentSettlementRepository {
                        e.payment_link_id,e.provider_reference,o.plan_id,o.offer::text AS offer,
                        CASE WHEN o.operation IN ('PURCHASE','RENEW','CHANGE') THEN o.operation END AS operation,
                        o.basis_expires_at,o.entitlement_policy_origin,
-                       CASE WHEN o.owner_user_id=o.actor_id AND o.herd_size IS NOT NULL
-                           AND o.entitlement_policy_snapshot->>'schemaVersion'='3'
-                           THEN o.entitlement_policy_snapshot END AS entitlement_policy_snapshot,
+                       CASE WHEN o.owner_user_id=o.actor_id AND (
+                              (o.herd_size IS NOT NULL AND o.entitlement_policy_snapshot->>'schemaVersion'='3')
+                              OR (o.herd_size IS NULL AND o.billing_period_months IN (1, 12)
+                                  AND o.entitlement_policy_snapshot->>'schemaVersion'='4')
+                          )
+                          THEN o.entitlement_policy_snapshot END AS entitlement_policy_snapshot,
                        o.entitlement_policy_revision,f.status='ACTIVE' AS farm_active
                 FROM subscription_payment_settlements s
                 JOIN subscription_payment_events e ON e.id=s.payment_event_id
@@ -158,14 +165,16 @@ public class PaymentSettlementRepository {
                 """, (rs, row) -> pending(rs), eventId, farm.get()).stream().findFirst();
     }
 
-    public record OwnerPurchase(UUID owner, int herdSize) {}
+    public record OwnerPurchase(UUID owner, Integer herdSize, Integer billingPeriodMonths) {}
 
     /** Reads metadata from the order already locked by lockForApply. */
     public Optional<OwnerPurchase> lockedOwnerPurchase(UUID farm, UUID order) {
         return jdbc.query("""
-                SELECT owner_user_id,herd_size FROM subscription_orders
-                WHERE farm_id=? AND id=? AND owner_user_id=actor_id AND herd_size IS NOT NULL
-                """, (rs, row) -> new OwnerPurchase(rs.getObject(1, UUID.class), rs.getInt(2)), farm, order)
+                SELECT owner_user_id,herd_size,billing_period_months FROM subscription_orders
+                WHERE farm_id=? AND id=? AND owner_user_id=actor_id
+                  AND (herd_size IS NOT NULL OR billing_period_months IN (1, 12))
+                """, (rs, row) -> new OwnerPurchase(rs.getObject(1, UUID.class),
+                        rs.getObject(2, Integer.class), rs.getObject(3, Integer.class)), farm, order)
                 .stream().findFirst();
     }
 

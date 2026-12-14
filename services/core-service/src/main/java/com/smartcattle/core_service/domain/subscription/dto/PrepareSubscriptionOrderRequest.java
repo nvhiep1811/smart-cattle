@@ -9,9 +9,15 @@ public record PrepareSubscriptionOrderRequest(
         @NotNull UUID planId,
         @NotNull @PositiveOrZero Long expectedPlanVersion,
         @NotNull Operation operation,
-        @Positive Integer herdSize) {
+        @Positive Integer herdSize,
+        @Positive Integer billingPeriodMonths,
+        @PositiveOrZero Long expectedPriceRevision) {
     public PrepareSubscriptionOrderRequest(UUID planId, Long expectedPlanVersion, Operation operation) {
-        this(planId, expectedPlanVersion, operation, null);
+        this(planId, expectedPlanVersion, operation, null, null, null);
+    }
+
+    public PrepareSubscriptionOrderRequest(UUID planId, Long expectedPlanVersion, Operation operation, Integer herdSize) {
+        this(planId, expectedPlanVersion, operation, herdSize, null, null);
     }
 
     public enum Operation { PURCHASE, RENEW, CHANGE }

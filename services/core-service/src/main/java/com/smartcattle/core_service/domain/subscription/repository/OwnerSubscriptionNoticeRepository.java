@@ -19,7 +19,11 @@ public class OwnerSubscriptionNoticeRepository implements NotificationResourceAu
     private final JdbcTemplate jdbc;
 
     public record Recipient(UUID farm, UUID membership) {}
-    public record Term(UUID id, UUID plan, String name, int cows, Instant end) {}
+    public record Term(UUID id, UUID plan, String name, Integer cows, Instant end, int billingPeriodMonths, int schemaVersion) {
+        public Term(UUID id, UUID plan, String name, int cows, Instant end) {
+            this(id, plan, name, cows, end, 12, 3);
+        }
+    }
 
     public List<UUID> due(Instant now, Instant horizon, UUID after, int limit) {
         return jdbc.query("""
@@ -38,13 +42,15 @@ public class OwnerSubscriptionNoticeRepository implements NotificationResourceAu
 
     public Optional<Term> latestPaid(UUID owner, Instant now) {
         return jdbc.query("""
-                SELECT t.id,t.service_plan_id,p.name,t.herd_size,t.expires_at
+                SELECT t.id,t.service_plan_id,p.name,t.herd_size,t.expires_at,
+                       t.billing_period_months,(t.policy_snapshot->>'schemaVersion')::int AS schema_version
                 FROM owner_plan_terms t JOIN service_plans p ON p.id=t.service_plan_id
                 WHERE t.owner_user_id=? AND t.price_vnd>0 AND t.effective_at<=? AND t.expires_at IS NOT NULL
                   AND (t.converted_at IS NULL OR t.converted_at>=t.expires_at)
                 ORDER BY t.effective_at DESC LIMIT 1
                 """, (row, index) -> new Term(row.getObject(1, UUID.class), row.getObject(2, UUID.class),
-                        row.getString(3), row.getInt(4), row.getTimestamp(5).toInstant()), owner, Timestamp.from(now))
+                        row.getString(3), row.getObject(4, Integer.class), row.getTimestamp(5).toInstant(),
+                        row.getInt(6), row.getInt(7)), owner, Timestamp.from(now))
                 .stream().findFirst();
     }
 

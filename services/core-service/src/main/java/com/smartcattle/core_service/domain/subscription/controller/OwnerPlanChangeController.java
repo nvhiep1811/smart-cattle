@@ -29,7 +29,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class OwnerPlanChangeController {
     private final OwnerPlanChangeService changes;
 
-    public record Request(@NotNull UUID planId, @NotNull @Positive @Max(1000) Integer cows) {}
+    public record Request(@NotNull UUID planId, @Positive @Max(1000) Integer cows, @Positive Integer billingPeriodMonths) {
+        public Request(UUID planId, Integer cows) { this(planId, cows, null); }
+    }
 
     @GetMapping
     @RateLimit(limit = 60, durationSeconds = 60, keyPrefix = "owner_scheduled_change:get", actorScoped = true)
@@ -40,7 +42,8 @@ public class OwnerPlanChangeController {
     @PutMapping
     @RateLimit(limit = 20, durationSeconds = 60, keyPrefix = "owner_scheduled_change:put", actorScoped = true)
     public ApiResponse<ScheduledChange> schedule(@RequestHeader("X-Farm-Id") UUID farm, @Valid @RequestBody Request request) {
-        return ApiResponse.success("Plan change scheduled", changes.schedule(farm, request.planId(), request.cows()));
+        return ApiResponse.success("Plan change scheduled",
+                changes.schedule(farm, request.planId(), request.cows(), request.billingPeriodMonths()));
     }
 
     @DeleteMapping

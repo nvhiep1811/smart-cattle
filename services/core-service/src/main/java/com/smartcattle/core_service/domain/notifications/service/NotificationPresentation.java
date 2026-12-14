@@ -75,13 +75,19 @@ public class NotificationPresentation {
                 }
                 case "SUBSCRIPTION_UPGRADED", "SUBSCRIPTION_DOWNGRADE_SCHEDULED" -> {
                     title = text(key + ".title", locale);
-                    content = text(key + ".content", locale, required(params, "planName"), params.get("cows"));
+                    Object cows = params.get("cows");
+                    content = cows != null
+                            ? text(key + ".content", locale, required(params, "planName"), cows)
+                            : text(key + ".fixed.content", locale, required(params, "planName"));
                 }
                 case "SUBSCRIPTION_EXPIRY_REMINDER" -> {
                     title = text(key + ".title", locale);
                     content = text(key + ".content", locale, required(params, "planName"), params.get("days"));
                     if (params.get("nextPlanName") instanceof String name && params.get("nextPriceVnd") instanceof Number price) {
-                        content += " " + text(key + ".scheduled", locale, name, params.get("nextCows"), price);
+                        Object nextCows = params.get("nextCows");
+                        content += " " + (nextCows != null
+                                ? text(key + ".scheduled", locale, name, nextCows, price)
+                                : text(key + ".scheduled.fixed", locale, name, price));
                     }
                 }
                 default -> { return value; }

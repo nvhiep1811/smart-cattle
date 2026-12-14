@@ -113,7 +113,8 @@ public class PaymentSettlementService {
             return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "REQUIRES_RECONCILIATION");
         }
         if (pending.operation() == null || pending.policySnapshot() == null
-                || pending.policySnapshot().policy().schemaVersion() != 3) {
+                || (pending.policySnapshot().policy().schemaVersion() != 3
+                    && pending.policySnapshot().policy().schemaVersion() != 4)) {
             payments.requireReconciliation(pending, "Verified payment for a retired farm plan requires operator reconciliation");
             needsReview(pending);
             return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "REQUIRES_RECONCILIATION");

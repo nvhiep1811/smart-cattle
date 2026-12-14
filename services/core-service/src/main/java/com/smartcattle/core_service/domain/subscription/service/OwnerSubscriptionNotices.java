@@ -68,6 +68,10 @@ public class OwnerSubscriptionNotices {
         if (at.isBefore(term.end())) {
             int days = !at.isBefore(term.end().minus(1, ChronoUnit.DAYS)) ? 1
                     : !at.isBefore(term.end().minus(7, ChronoUnit.DAYS)) ? 7 : 30;
+            // T13: monthly terms remind ONLY at 7 and 1 days (never 30, even for 28-day February terms).
+            if (term.billingPeriodMonths() == 1 && days == 30) {
+                return;
+            }
             reminder(owner, recipient, term, days);
             return;
         }
@@ -80,36 +84,55 @@ public class OwnerSubscriptionNotices {
         var coverage = terms.accessAt(owner, at).orElse(null);
         if (coverage == null || coverage.phase() != Phase.RETURNED_FREE) return;
         publish(owner, recipient, term.id(), Code.SUBSCRIPTION_RETURNED_TO_FREE, "free", Map.of());
-        if (usage.countForOwner(owner, at, null).exceeds(coverage.term().snapshot().policy().limits())) {
+        if (coverage.term().snapshot().policy().schemaVersion() < 4
+                && usage.countForOwner(owner, at, null).exceeds(coverage.term().snapshot().policy().limits())) {
             publish(owner, recipient, term.id(), Code.SUBSCRIPTION_OVER_LIMIT, "over-limit", Map.of());
         }
     }
 
     private void reminder(UUID owner, Recipient recipient, Term term, int days) {
-        Map<String, Object> params = new HashMap<>(Map.of("planName", term.name(), "cows", term.cows(),
-                "endsAt", term.end().toString(), "days", days));
+        Map<String, Object> params = new HashMap<>();
+        params.put("planName", term.name());
+        if (term.cows() != null) params.put("cows", term.cows());
+        params.put("billingPeriodMonths", term.billingPeriodMonths());
+        params.put("endsAt", term.end().toString());
+        params.put("days", days);
         changes.pending(owner, term.id()).ifPresent(next -> {
             params.put("nextPlanName", next.planName());
-            params.put("nextCows", next.cows());
-            try {
-                purchases.pricing(next.planId()).map(p -> p.formula().quote(next.cows()).priceVnd())
-                        .filter(price -> price > 0).ifPresent(price -> params.put("nextPriceVnd", price));
-            } catch (AppException | ArithmeticException ignored) {
-                // A changed formula can make the selection unavailable. The renewal endpoint decides the final price.
+            if (next.cows() != null) {
+                params.put("nextCows", next.cows());
+                try {
+                    purchases.pricing(next.planId()).map(p -> p.formula().quote(next.cows()).priceVnd())
+                            .filter(price -> price > 0).ifPresent(price -> params.put("nextPriceVnd", price));
+                } catch (AppException | ArithmeticException ignored) {
+                    // A changed formula can make the selection unavailable. The renewal endpoint decides the final price.
+                }
+            } else if (next.billingPeriodMonths() != null) {
+                params.put("nextBillingPeriodMonths", next.billingPeriodMonths());
+                purchases.fixedPeriodOffer(next.planId(), next.billingPeriodMonths())
+                        .filter(o -> !o.defaultPlan() && o.priceVnd() > 0)
+                        .ifPresent(o -> params.put("nextPriceVnd", o.priceVnd()));
             }
         });
         publish(owner, recipient, term.id(), Code.SUBSCRIPTION_EXPIRY_REMINDER, "P" + days + "D", params);
     }
 
     public void upgraded(UUID farm, OwnerTerm term, String name) {
+        Map<String, Object> params = new java.util.LinkedHashMap<>();
+        params.put("planName", name);
+        if (term.herdSize() != null) params.put("cows", term.herdSize());
         repository.recipient(term.owner(), farm).ifPresent(recipient -> publish(term.owner(), recipient, term.id(),
-                Code.SUBSCRIPTION_UPGRADED, "upgraded", Map.of("planName", name, "cows", term.herdSize())));
+                Code.SUBSCRIPTION_UPGRADED, "upgraded", params));
     }
 
     public void scheduled(UUID farm, UUID owner, UUID basis, ScheduledChange choice, Instant now) {
+        Map<String, Object> params = new java.util.LinkedHashMap<>();
+        params.put("planName", choice.planName());
+        if (choice.cows() != null) params.put("cows", choice.cows());
+        if (choice.billingPeriodMonths() != null) params.put("billingPeriodMonths", choice.billingPeriodMonths());
+        params.put("appliesAt", choice.appliesAt().toString());
         repository.recipient(owner, farm).ifPresent(recipient -> publish(owner, recipient, basis,
-                Code.SUBSCRIPTION_DOWNGRADE_SCHEDULED, choice.id() + ":" + now,
-                Map.of("planName", choice.planName(), "cows", choice.cows(), "appliesAt", choice.appliesAt().toString())));
+                Code.SUBSCRIPTION_DOWNGRADE_SCHEDULED, choice.id() + ":" + now, params));
     }
 
     public void cancelled(UUID farm, UUID owner, UUID basis, ScheduledChange choice) {

@@ -32,8 +32,16 @@ public class SubscriptionOrderService {
     @Transactional
     public SubscriptionOrderDto prepare(UUID farm, String key, PrepareSubscriptionOrderRequest request) {
         UUID actor = access.lock(farm);
-        if (request.herdSize() == null ? request.operation() != Operation.RENEW : request.herdSize() < 1) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "A positive herd size is required for an owner plan purchase or upgrade");
+        boolean fixedRequest = request.billingPeriodMonths() != null;
+        if (fixedRequest) {
+            if (request.herdSize() != null) {
+                throw new AppException(ErrorCode.INVALID_INPUT, "Fixed-period orders do not accept herdSize");
+            }
+            if (request.billingPeriodMonths() != 1 && request.billingPeriodMonths() != 12) {
+                throw new AppException(ErrorCode.INVALID_INPUT, "billingPeriodMonths: Must be 1 or 12");
+            }
+        } else if (request.herdSize() == null ? request.operation() != Operation.RENEW : request.herdSize() < 1) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "A positive herd size or billingPeriodMonths is required");
         }
         if (key == null || !key.matches("[A-Za-z0-9._:-]{1,128}")) throw new AppException(ErrorCode.INVALID_INPUT);
         if (preparationMinutes < 1 || preparationMinutes > 60) throw new IllegalStateException("Invalid order preparation lifetime");
@@ -42,10 +50,14 @@ public class SubscriptionOrderService {
         var existing = orders.findByKey(farm, actor, key, now);
         if (existing.isPresent()) {
             var order = existing.get();
-            boolean usesCurrentHerd = order.operation() == Operation.RENEW && request.herdSize() == null;
+            boolean usesCurrentHerd = order.operation() == Operation.RENEW && request.herdSize() == null && request.billingPeriodMonths() == null;
+            boolean periodMismatch = order.billingPeriodMonths() != null || request.billingPeriodMonths() != null
+                    ? (!usesCurrentHerd && !Objects.equals(order.billingPeriodMonths(), request.billingPeriodMonths()))
+                    : false;
             if (!order.offer().id().equals(request.planId()) || order.planVersion() != request.expectedPlanVersion()
                     || order.operation() != request.operation()
-                    || (!usesCurrentHerd && !Objects.equals(order.herdSize(), request.herdSize()))) {
+                    || (!usesCurrentHerd && !Objects.equals(order.herdSize(), request.herdSize()))
+                    || periodMismatch) {
                 throw conflict("Idempotency key belongs to a different request");
             }
             return order;

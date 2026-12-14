@@ -48,7 +48,7 @@ public class PlatformOverviewRepository {
                   (SELECT count(*) FROM customer_roles WHERE NOT enabled) AS disabled_customer_accounts,
                   (SELECT count(DISTINCT s.farm_id) FROM farm_current_owner_plan s
                      WHERE s.price_vnd > 0 AND s.expires_at > now()) AS paying_farms,
-                  (SELECT coalesce(round(sum(s.price_vnd / 12)), 0)
+                  (SELECT coalesce(round(sum(s.price_vnd::numeric / s.billing_period_months)), 0)
                      FROM owner_current_plan s WHERE s.price_vnd > 0 AND s.expires_at > now()) AS mrr_vnd,
                   (SELECT count(*) FROM subscription_orders
                      WHERE status IN ('CREATING', 'PENDING') AND settlement_applied_at IS NULL) AS pending_orders,
