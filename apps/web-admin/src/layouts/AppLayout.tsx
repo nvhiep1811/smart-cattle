@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { ThemeProvider } from '../contexts/ThemeContext';
 import { clearSessionSwitched, hasSessionSwitched } from '../contexts/sessionNotice';
+import { GuideProvider } from '../modules/tenant/guide/GuideProvider';
 import { TenantHeader } from './tenant/TenantHeader';
 import { NAV_FOLD_EASING, NAV_FOLD_MS, readNavCollapsed, saveNavCollapsed } from './tenant/navFold';
 import { TenantSidebar } from './tenant/TenantSidebar';
@@ -86,71 +87,73 @@ export const AppLayout: React.FC = () => {
 
   return (
     <ThemeProvider>
-      {/*
+      <GuideProvider>
+        {/*
         overflow-clip, not hidden: a hidden box is still a scroll container that focus, scrollIntoView or a dialog can
         shift, sliding two-panel boards under their sticky toolbar. Clip makes the frame impossible to scroll; only the
         panels' own scrollers move.
       */}
-      <div className="flex h-dvh overflow-clip bg-ground font-sans text-ink">
-        {/* The slot snaps narrower when folding (the page slides instead) and eases wider when unfolding. */}
-        <div
-          className={`hidden shrink-0 md:flex ${navFolded ? 'w-[76px]' : `w-64 transition-[width] duration-[260ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none`}`}
-        >
-          <TenantSidebar collapsed={navFolded} onToggle={toggleNav} />
-        </div>
-
-        {menuOpen && (
+        <div className="flex h-dvh overflow-clip bg-ground font-sans text-ink">
+          {/* The slot snaps narrower when folding (the page slides instead) and eases wider when unfolding. */}
           <div
-            className="fixed inset-0 z-50 flex md:hidden"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menu"
+            className={`hidden shrink-0 md:flex ${navFolded ? 'w-[76px]' : `w-64 transition-[width] duration-[260ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none`}`}
           >
-            <TenantSidebar onNavigate={() => setMenuOpen(false)} />
-            <button
-              type="button"
-              aria-label={t`Đóng menu`}
-              className="flex-1 bg-black/40"
-              onClick={() => setMenuOpen(false)}
-            />
+            <TenantSidebar collapsed={navFolded} onToggle={toggleNav} />
           </div>
-        )}
 
-        <div ref={page} className="grid min-w-0 flex-1 grid-rows-[56px_minmax(0,1fr)]">
-          <TenantHeader onOpenMenu={() => setMenuOpen(true)} overPhoto={overview} />
-          <main
-            className={`relative min-h-0 overflow-clip ${overview ? 'col-start-1 row-span-2 row-start-1' : ''}`}
-          >
-            {tokenPage ? (
-              <Outlet />
-            ) : (
-              <div className="h-full overflow-y-auto bg-[#090d0b] p-3 text-zinc-100 sm:p-6 lg:p-8">
-                <div className="mx-auto w-full max-w-[1600px]">
-                  <Outlet />
-                </div>
-              </div>
-            )}
-          </main>
-        </div>
-
-        {sessionNotice && (
-          <div
-            role="status"
-            className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-2xl border border-line bg-surface px-4 py-3 text-sm font-semibold text-ink shadow-xl"
-          >
-            <span className="h-2 w-2 shrink-0 rounded-full bg-brand" aria-hidden />
-            <span>{t`Phiên đã chuyển sang tài khoản khác`}</span>
-            <button
-              type="button"
-              onClick={() => setSessionNotice(false)}
-              aria-label={t`Đóng thông báo`}
-              className="ml-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-ink-muted hover:bg-surface-sunken hover:text-ink"
+          {menuOpen && (
+            <div
+              className="fixed inset-0 z-50 flex md:hidden"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menu"
             >
-              <X className="h-3.5 w-3.5" aria-hidden />
-            </button>
+              <TenantSidebar onNavigate={() => setMenuOpen(false)} />
+              <button
+                type="button"
+                aria-label={t`Đóng menu`}
+                className="flex-1 bg-black/40"
+                onClick={() => setMenuOpen(false)}
+              />
+            </div>
+          )}
+
+          <div ref={page} className="grid min-w-0 flex-1 grid-rows-[56px_minmax(0,1fr)]">
+            <TenantHeader onOpenMenu={() => setMenuOpen(true)} overPhoto={overview} />
+            <main
+              className={`relative min-h-0 overflow-clip ${overview ? 'col-start-1 row-span-2 row-start-1' : ''}`}
+            >
+              {tokenPage ? (
+                <Outlet />
+              ) : (
+                <div className="h-full overflow-y-auto bg-[#090d0b] p-3 text-zinc-100 sm:p-6 lg:p-8">
+                  <div className="mx-auto w-full max-w-[1600px]">
+                    <Outlet />
+                  </div>
+                </div>
+              )}
+            </main>
           </div>
-        )}
-      </div>
+
+          {sessionNotice && (
+            <div
+              role="status"
+              className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-2xl border border-line bg-surface px-4 py-3 text-sm font-semibold text-ink shadow-xl"
+            >
+              <span className="h-2 w-2 shrink-0 rounded-full bg-brand" aria-hidden />
+              <span>{t`Phiên đã chuyển sang tài khoản khác`}</span>
+              <button
+                type="button"
+                onClick={() => setSessionNotice(false)}
+                aria-label={t`Đóng thông báo`}
+                className="ml-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-ink-muted hover:bg-surface-sunken hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </div>
+          )}
+        </div>
+      </GuideProvider>
     </ThemeProvider>
   );
 };
