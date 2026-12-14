@@ -210,6 +210,13 @@ public class TaskTargetService {
             var values = list.stream().flatMap(t -> t.results().stream()).filter(s -> s.index() == index).map(Submitted::value).toList();
             if (!values.isEmpty()) next.add(new Submitted(index, values));
         }
+        // The cows on the list are named already: an ear-tag item nobody typed is the tags of the cows given their value.
+        var tags = list.stream().filter(t -> !t.results().isEmpty()).map(Target::code).toList();
+        for (int i = 0; i < spec.evidence().size(); i++) {
+            int index = i;
+            if (!tags.isEmpty() && "tag".equals(spec.evidence().get(i).kind()) && next.stream().noneMatch(s -> s.index() == index))
+                next.add(new Submitted(index, tags));
+        }
         next.sort((a, b) -> a.index() - b.index());
         return next;
     }
