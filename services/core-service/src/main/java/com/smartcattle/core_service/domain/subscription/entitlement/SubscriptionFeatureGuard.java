@@ -7,10 +7,11 @@ import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementD
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EffectivePolicy;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyState;
+import com.smartcattle.core_service.domain.subscription.repository.SubscriptionSharedCapsRepository;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -18,24 +19,51 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Commercial checks do not grant tenant access. Authorize first; never hold a farm lock across AI I/O. */
 @Service
-@RequiredArgsConstructor
 public class SubscriptionFeatureGuard {
     private final SubscriptionPolicyProperties properties;
     private final EntitlementResolver resolver;
     private final EntitlementUsageRepository usage;
     private final JdbcTemplate jdbc;
     private final MeterRegistry metrics;
+    private final SubscriptionSharedCapsRepository sharedCaps;
+
+    @Autowired
+    public SubscriptionFeatureGuard(
+            SubscriptionPolicyProperties properties,
+            EntitlementResolver resolver,
+            EntitlementUsageRepository usage,
+            JdbcTemplate jdbc,
+            MeterRegistry metrics,
+            SubscriptionSharedCapsRepository sharedCaps) {
+        this.properties = properties;
+        this.resolver = resolver;
+        this.usage = usage;
+        this.jdbc = jdbc;
+        this.metrics = metrics;
+        this.sharedCaps = sharedCaps;
+    }
+
+    public SubscriptionFeatureGuard(
+            SubscriptionPolicyProperties properties,
+            EntitlementResolver resolver,
+            EntitlementUsageRepository usage,
+            JdbcTemplate jdbc,
+            MeterRegistry metrics) {
+        this(properties, resolver, usage, jdbc, metrics, null);
+    }
 
     public void requireCapability(UUID farm, Capability capability) {
         if (farm == null || capability == null) throw new AppException(ErrorCode.INVALID_INPUT);
         if (properties.mode() == EnforcementMode.OFF) return;
         EffectivePolicy effective = policy(farm, Instant.now(), capability.name());
         if (effective == null) return;
-        if (!effective.snapshot().policy().capabilities().contains(capability)) {
+        var entitlementPolicy = effective.snapshot().policy();
+        if (!entitlementPolicy.capabilities().contains(capability)) {
             deny(ErrorCode.FEATURE_NOT_INCLUDED, capability.name());
-        } else if ((capability == Capability.FCR_REPORT || capability == Capability.LOT_PROFIT)
+        } else if (entitlementPolicy.schemaVersion() < 4
+                && (capability == Capability.FCR_REPORT || capability == Capability.LOT_PROFIT)
                 && effective.expiresAt() == null && usage.countForOwner(resolver.ownerOf(farm), Instant.now(), null)
-                        .exceeds(effective.snapshot().policy().limits())) {
+                        .exceeds(entitlementPolicy.limits())) {
             deny(ErrorCode.FEATURE_NOT_INCLUDED, capability.name());
         }
     }
@@ -58,16 +86,33 @@ public class SubscriptionFeatureGuard {
         at = Instant.now();
         effective = policy(farm, at, capacity.name());
         if (effective == null) return;
-        var limits = effective.snapshot().policy().limits();
-        Long limit = switch (capacity) {
-            case ACTIVE_CATTLE -> limits.activeCattle();
-            case WORKER_SEATS -> limits.workerSeats();
-            case FARMS -> limits.farms();
-        };
+        var entitlementPolicy = effective.snapshot().policy();
+        var limits = entitlementPolicy.limits();
+        boolean isFixedV4 = entitlementPolicy.schemaVersion() == 4;
+        Long limit;
+        if (isFixedV4) {
+            if (sharedCaps == null) {
+                deny(ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE, capacity.name());
+                return;
+            }
+            var caps = sharedCaps.getCurrent();
+            limit = switch (capacity) {
+                case ACTIVE_CATTLE -> (long) caps.activeCattleCap();
+                case WORKER_SEATS -> (long) caps.workerSeatsCap();
+                case FARMS -> (long) caps.farmsCap();
+            };
+        } else {
+            limit = switch (capacity) {
+                case ACTIVE_CATTLE -> limits.activeCattle();
+                case WORKER_SEATS -> limits.workerSeats();
+                case FARMS -> limits.farms();
+            };
+        }
         if (limit == null) return; // Explicit unlimited, never missing-policy fallback.
         var current = usage.countForOwner(owner, at, worker);
         if (capacity == Capacity.WORKER_SEATS && current.workerCounted()) return;
-        if (effective.expiresAt() == null && current.exceeds(limits)) {
+        // Decoupled v4 caps never cross-lock other resources when one resource is over cap.
+        if (!isFixedV4 && effective.expiresAt() == null && current.exceeds(limits)) {
             deny(ErrorCode.SUBSCRIPTION_LIMIT_EXCEEDED, capacity.name());
             return;
         }

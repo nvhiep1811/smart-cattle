@@ -28,7 +28,9 @@ public class EntitlementResolver {
     }
 
     public static boolean usesOwnerTerm(EffectivePolicy policy) {
-        return policy.snapshot() != null && policy.snapshot().policy().schemaVersion() == 3;
+        if (policy.snapshot() == null) return false;
+        int v = policy.snapshot().policy().schemaVersion();
+        return v == 3 || v == 4;
     }
 
     // This read-only assessment may be handled nonblockingly in OBSERVE. The enforcing writer
