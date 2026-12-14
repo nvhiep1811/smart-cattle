@@ -52,4 +52,16 @@ public class RefreshToken {
     @Builder.Default
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
+
+    /** Browser of the request that issued this row (SessionDevice), shown in the session list. */
+    @Column(name = "user_agent", length = 160)
+    private String userAgent;
+
+    /** Coarse network prefix only (IPv4 /24, IPv6 /48); never the full address. */
+    @Column(name = "ip_prefix", length = 64)
+    private String ipPrefix;
+
+    /** When the session (family) first signed in; carried across rotation. Null on rows from before V266. */
+    @Column(name = "signed_in_at")
+    private Instant signedInAt;
 }

@@ -32,12 +32,13 @@ class AuthHardeningTest {
     @Mock AuthEmailNotices emailNotices;
     @Mock EntityManager entities;
     @Mock MailboxProofRepository mailboxProofs;
+    @Spy SessionDeviceReader sessionDevices = new SessionDeviceReader(null);
     @InjectMocks AuthService service;
 
     @Test void resetRejectsOverlongUtf8PasswordBeforeConsumingTokenOrAccessingRepositories() {
         var realPasswords = new PasswordService();
         var resetService = new AuthService(users, credentials, refreshTokens, resetTokens,
-                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities, mailboxProofs, null);
+                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities, mailboxProofs, null, new SessionDeviceReader(null));
         var request = new ResetPasswordRequest();
         request.setResetToken("reset-token");
         request.setNewPassword("ắ".repeat(30));
@@ -52,7 +53,7 @@ class AuthHardeningTest {
     @Test void resetAcceptsUtf8PasswordAtByteLimitAndRevokesExistingSessions() {
         var realPasswords = new PasswordService();
         var resetService = new AuthService(users, credentials, refreshTokens, resetTokens,
-                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities, mailboxProofs, null);
+                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities, mailboxProofs, null, new SessionDeviceReader(null));
         var user = User.builder().id(UUID.randomUUID()).enabled(true)
                 .password("old-hash").tokenVersion(4).build();
         when(resetTokens.getUserIdByResetToken("reset-token")).thenReturn(Optional.of(user.getId()));
