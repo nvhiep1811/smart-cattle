@@ -78,7 +78,16 @@ paths:
                   type: [integer, 'null']
                   minimum: 1
                   maximum: 1000
-                  description: Required with PURCHASE and CHANGE. With RENEW, omit or send the current or scheduled herd size.
+                  description: Required with legacy formula PURCHASE and CHANGE. Omit for fixed-period plans.
+                billingPeriodMonths:
+                  type: [integer, 'null']
+                  enum: [1, 12, null]
+                  description: Required (1 or 12) for fixed-period PURCHASE and CHANGE; optional on RENEW.
+                expectedPriceRevision:
+                  type: [integer, 'null']
+                  format: int64
+                  minimum: 0
+                  description: Optional optimistic lock revision from the catalog period offer.
       responses:
         '200': {$ref: '#/components/responses/Order'}
         '400': {description: Invalid request or mismatched farm selector}
@@ -244,7 +253,9 @@ components:
         id: {type: string, format: uuid}
         farmId: {type: string, format: uuid}
         ownerUserId: {type: string, format: uuid, description: Owner account for an account purchase.}
-        herdSize: {type: integer, minimum: 1, maximum: 1000, description: Quoted herd size for the owner plan.}
+        herdSize: {type: [integer, 'null'], minimum: 1, maximum: 1000, description: Quoted herd size for legacy formula plans; null for fixed-period plans.}
+        billingPeriodMonths: {type: [integer, 'null'], enum: [1, 12, null], description: Billing period in calendar months for fixed-period orders.}
+        quotedPriceRevision: {type: [integer, 'null'], format: int64, minimum: 0, description: Quoted price revision for fixed-period orders.}
         planVersion: {type: integer, format: int64, minimum: 0}
         policyState: {$ref: './openapi-subscription-entitlements-v1.yaml#/components/schemas/PolicyState'}
         policySnapshot:

@@ -336,6 +336,10 @@ components:
               reserved: {type: integer, format: int64, minimum: 0, description: Admitted unresolved work, including UNCERTAIN}
               remaining: {type: [integer, 'null'], format: int64, minimum: 0, description: max(0, limit-used-reserved); null when no numeric monthly policy}
               purchasedCoverageEnd: {type: [string, 'null'], format: date-time, description: Exclusive paid coverage boundary; finite for legacy unmetered}
+              windowStartsAt: {type: string, format: date-time, description: Present on v4 fixed-window plans when a window is active}
+              windowResetsAt: {type: string, format: date-time, description: Present on v4 fixed-window plans when a window is active}
+              windowHours: {type: integer, format: int32, minimum: 1, description: Fixed window duration in hours on v4 plans (default 5)}
+              addonBalance: {type: integer, format: int64, minimum: 0, description: Separate available add-on credits (VISION only)}
     AiOperationView:
       type: object
       additionalProperties: false

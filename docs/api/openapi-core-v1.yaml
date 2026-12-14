@@ -141,6 +141,7 @@ paths:
                         properties:
                           fcrReport: {type: boolean}
                           lotProfit: {type: boolean}
+                          supportPriority: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '503': {$ref: '#/components/responses/ExternalUnavailable'}
@@ -183,6 +184,155 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Resolve the owner's open order before cancelling its pending choice.}
+  /admin/ai-addon-skus:
+    get:
+      tags: [Admin Service Plans]
+      operationId: listAdminAiAddonSkus
+      summary: List all Vision-only AI add-on SKUs for Super Admin
+      responses:
+        '200':
+          description: List of AI add-on SKUs
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: array
+                        items: {$ref: '#/components/schemas/AiAddonSku'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [Admin Service Plans]
+      operationId: createAdminAiAddonSku
+      summary: Create a Vision-only AI add-on SKU
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateAiAddonSkuRequest'}
+      responses:
+        '200':
+          description: Created AI add-on SKU
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/AiAddonSku'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Duplicate SKU code}
+  /admin/ai-addon-skus/{skuId}:
+    put:
+      tags: [Admin Service Plans]
+      operationId: updateAdminAiAddonSku
+      summary: Update a Vision-only AI add-on SKU with optimistic revision check
+      parameters:
+        - name: skuId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateAiAddonSkuRequest'}
+      responses:
+        '200':
+          description: Updated AI add-on SKU
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/AiAddonSku'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Revision conflict}
+  /ai-addon-skus:
+    get:
+      tags: [Subscription]
+      operationId: listAiAddonSkus
+      summary: List active Vision AI add-on SKUs (empty when feature flag is off)
+      responses:
+        '200':
+          description: Active AI add-on SKUs
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: array
+                        items: {$ref: '#/components/schemas/AiAddonSku'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /farms/{farmId}/ai-addon-orders:
+    post:
+      tags: [Subscription]
+      operationId: prepareAiAddonOrder
+      summary: Prepare a standalone Vision AI add-on order (separate from subscription orders)
+      parameters:
+        - name: farmId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PrepareAiAddonOrderRequest'}
+      responses:
+        '200':
+          description: Prepared AI add-on order
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/AiAddonOrder'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Revision or idempotency conflict}
+  /account/ai-addons/lots:
+    get:
+      tags: [Subscription]
+      operationId: listOwnerAiAddonLots
+      summary: List active unexpired Vision AI add-on credit lots for the owner
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+      responses:
+        '200':
+          description: Owner AI add-on lots overview
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/AiAddonLotsOverview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /farms/{farmId}/setup:
     $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1farms~1{farmId}~1setup'
   /farms/{farmId}/worker-invitations:
@@ -461,6 +611,123 @@ paths:
         '400': {$ref: '#/components/responses/PlanFieldValidationError'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/service-plans/{id}/fixed-pricing:
+    put:
+      tags: [Platform Administration]
+      operationId: updateServicePlanFixedPricing
+      summary: Update fixed monthly/yearly pricing and v4 AI window policy for a service plan
+      description: Requires SUPER_ADMIN. Updates supplied monthly/yearly period prices independently and bumps fixedPolicyRevision.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateFixedPricingRequest'}
+      responses:
+        '200':
+          description: Updated plan with current fixed pricing configuration
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/AdminPlanWithFormula'}
+        '400': {$ref: '#/components/responses/PlanFieldValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The expected fixedPolicyRevision is stale.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /admin/service-plans/fixed-pricing/preview:
+    post:
+      tags: [Platform Administration]
+      operationId: previewServicePlanFixedPricing
+      summary: Preview fixed monthly/yearly savings and v4 policy validation without saving
+      description: Requires SUPER_ADMIN. Computes exact VND yearly savings, monthly equivalent, and warnings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PreviewFixedPricingRequest'}
+      responses:
+        '200':
+          description: Calculated savings and warnings
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/PreviewFixedPricingResponse'}
+        '400': {$ref: '#/components/responses/PlanFieldValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/subscription-shared-caps:
+    get:
+      tags: [Platform Administration]
+      operationId: getSubscriptionSharedCaps
+      summary: Read global owner operational caps
+      description: Requires SUPER_ADMIN. Returns the shared active cattle, farms, worker seats caps and AI window duration.
+      responses:
+        '200':
+          description: Current shared operational caps
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/SharedCaps'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [Platform Administration]
+      operationId: updateSubscriptionSharedCaps
+      summary: Update global owner operational caps with optimistic concurrency and audit logging
+      description: Requires SUPER_ADMIN and expectedRevision.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateSharedCapsRequest'}
+      responses:
+        '200':
+          description: Updated shared operational caps
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/SharedCaps'}
+        '400':
+          description: Invalid shared caps payload.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: The expected revision is stale.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
   /admin/subscription/observation:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1subscription~1observation'
   /admin/operations/health:
@@ -2668,6 +2935,135 @@ components:
                 - $ref: '#/components/schemas/PlanFormula'
                 - type: 'null'
             formulaRevision: {type: integer, format: int64, minimum: 0}
+            fixedConfig:
+              anyOf:
+                - $ref: '#/components/schemas/FixedPlanConfig'
+                - type: 'null'
+    FixedPlanPolicy:
+      type: object
+      required: [scanOn, aiVisionWindowLimit, botOn, aiAgentWindowLimit, aiWindowHours, fcrReport, lotProfit, prioritySupport]
+      properties:
+        scanOn: {type: boolean}
+        aiVisionWindowLimit: {type: integer, format: int64, minimum: 0}
+        botOn: {type: boolean}
+        aiAgentWindowLimit: {type: integer, format: int64, minimum: 0}
+        aiWindowHours: {type: integer, minimum: 1, maximum: 168}
+        fcrReport: {type: boolean}
+        lotProfit: {type: boolean}
+        prioritySupport: {type: boolean}
+    PeriodPrice:
+      type: object
+      required: [billingPeriodMonths, priceVnd, currency, status, priceRevision]
+      properties:
+        billingPeriodMonths: {type: integer, enum: [1, 12]}
+        priceVnd: {type: integer, format: int64, minimum: 0, maximum: 999999999999}
+        currency: {type: string, const: VND}
+        status: {type: string, enum: [DRAFT, ACTIVE, DISABLED]}
+        priceRevision: {type: integer, format: int64, minimum: 0}
+    PeriodOffer:
+      type: object
+      required: [billingPeriodMonths, priceVnd, currency, priceRevision]
+      properties:
+        billingPeriodMonths: {type: integer, enum: [1, 12]}
+        priceVnd: {type: integer, format: int64, minimum: 0, maximum: 999999999999}
+        currency: {type: string, const: VND}
+        priceRevision: {type: integer, format: int64, minimum: 0}
+    PeriodSavings:
+      type: object
+      required: [monthlyPriceVnd, yearlyPriceVnd, twelveMonthRetailVnd, monthlyEquivalentRoundedVnd, yearlySavingsVnd, monthlySavingsRoundedVnd, hasSavings, payTenMonths, warnNoSavings]
+      properties:
+        monthlyPriceVnd: {type: integer, format: int64, minimum: 0}
+        yearlyPriceVnd: {type: integer, format: int64, minimum: 0}
+        twelveMonthRetailVnd: {type: integer, format: int64, minimum: 0}
+        monthlyEquivalentRoundedVnd: {type: integer, format: int64, minimum: 0}
+        yearlySavingsVnd: {type: integer, format: int64, minimum: 0}
+        monthlySavingsRoundedVnd: {type: integer, format: int64, minimum: 0}
+        savingsPercentRounded: {type: [number, 'null']}
+        hasSavings: {type: boolean}
+        payTenMonths: {type: boolean}
+        warnNoSavings: {type: boolean}
+    FixedPlanConfig:
+      type: object
+      required: [pricingModel, fixedPolicyRevision]
+      properties:
+        pricingModel: {type: string, enum: [LEGACY_FORMULA, FIXED_PERIOD]}
+        tierRank: {type: [integer, 'null'], minimum: 0}
+        fixedPolicy:
+          anyOf:
+            - $ref: '#/components/schemas/FixedPlanPolicy'
+            - type: 'null'
+        fixedPolicyRevision: {type: integer, format: int64, minimum: 0}
+        monthly:
+          anyOf:
+            - $ref: '#/components/schemas/PeriodPrice'
+            - type: 'null'
+        yearly:
+          anyOf:
+            - $ref: '#/components/schemas/PeriodPrice'
+            - type: 'null'
+        savings:
+          anyOf:
+            - $ref: '#/components/schemas/PeriodSavings'
+            - type: 'null'
+    PeriodInput:
+      type: object
+      required: [priceVnd, status]
+      properties:
+        priceVnd: {type: integer, format: int64, minimum: 0, maximum: 999999999999}
+        status: {type: string, enum: [DRAFT, ACTIVE, DISABLED]}
+    UpdateFixedPricingRequest:
+      type: object
+      required: [expectedRevision, policy]
+      properties:
+        expectedRevision: {type: integer, format: int64, minimum: 0}
+        tierRank: {type: [integer, 'null'], minimum: 0, maximum: 32767}
+        switchToFixedModel: {type: [boolean, 'null']}
+        monthly:
+          anyOf:
+            - $ref: '#/components/schemas/PeriodInput'
+            - type: 'null'
+        yearly:
+          anyOf:
+            - $ref: '#/components/schemas/PeriodInput'
+            - type: 'null'
+        policy: {$ref: '#/components/schemas/FixedPlanPolicy'}
+    PreviewFixedPricingRequest:
+      type: object
+      required: [policy]
+      properties:
+        monthlyPriceVnd: {type: [integer, 'null'], format: int64, minimum: 0, maximum: 999999999999}
+        yearlyPriceVnd: {type: [integer, 'null'], format: int64, minimum: 0, maximum: 999999999999}
+        policy: {$ref: '#/components/schemas/FixedPlanPolicy'}
+    PreviewFixedPricingResponse:
+      type: object
+      required: [policy, warnings]
+      properties:
+        savings:
+          anyOf:
+            - $ref: '#/components/schemas/PeriodSavings'
+            - type: 'null'
+        policy: {$ref: '#/components/schemas/FixedPlanPolicy'}
+        warnings:
+          type: array
+          items: {type: string}
+    SharedCaps:
+      type: object
+      required: [activeCattleCap, farmsCap, workerSeatsCap, aiWindowHours, revision]
+      properties:
+        activeCattleCap: {type: integer, minimum: 1, maximum: 1000000}
+        farmsCap: {type: integer, minimum: 1, maximum: 10000}
+        workerSeatsCap: {type: integer, minimum: 1, maximum: 100000}
+        aiWindowHours: {type: integer, minimum: 1, maximum: 168}
+        revision: {type: integer, format: int64, minimum: 1}
+    UpdateSharedCapsRequest:
+      type: object
+      required: [expectedRevision, activeCattleCap, farmsCap, workerSeatsCap, aiWindowHours]
+      properties:
+        expectedRevision: {type: integer, format: int64, minimum: 1}
+        activeCattleCap: {type: integer, minimum: 1, maximum: 1000000}
+        farmsCap: {type: integer, minimum: 1, maximum: 10000}
+        workerSeatsCap: {type: integer, minimum: 1, maximum: 100000}
+        aiWindowHours: {type: integer, minimum: 1, maximum: 168}
     UpdatePlanFormulaRequest:
       type: object
       required: [expectedRevision, formula]
@@ -2694,10 +3090,11 @@ components:
         lotProfit: {type: boolean}
     OwnerSubscriptionQuoteRequest:
       type: object
-      required: [planId, cows]
+      required: [planId]
       properties:
         planId: {type: string, format: uuid, description: The requested plan must cover current staff and farm usage.}
-        cows: {type: integer, minimum: 1, maximum: 1000, description: Must cover the current herd size rounded up to the plan's purchase step.}
+        cows: {type: [integer, 'null'], minimum: 1, maximum: 1000, description: Legacy formula herd size; omit for fixed-period plans.}
+        billingPeriodMonths: {type: [integer, 'null'], enum: [1, 12, null], description: Billing period (1 or 12 months) for fixed-period plans.}
     OwnerSubscriptionQuote:
       type: object
       required: [plan, quote, operation, payableVnd, appliesAt, endsAt, daysLeft]
@@ -2717,13 +3114,15 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: Amount payable in VND. An upgrade prorates the annual difference and applies the configured minimum. Scheduling a downgrade costs zero.
+          description: Amount payable in VND. An upgrade prorates the difference on the exact remaining interval. Scheduling a downgrade costs zero.
         appliesAt: {type: [string, 'null'], format: date-time, description: Renewal instant for a paid scheduled change or renewal. Null for immediate application or an informational free selection.}
         endsAt: {type: string, format: date-time, description: Plan end instant. An upgrade keeps the current end instant.}
         daysLeft: {type: integer}
         renewalOpensAt: {type: string, format: date-time, description: Opening instant for a RENEW quote with a configured window.}
         nextTerm: {$ref: '#/components/schemas/OwnerNextPaidTerm'}
         returnsToFreeOnExpiry: {type: boolean, const: true, description: The zero-price selection is informational and cannot be scheduled.}
+        billingPeriodMonths: {type: [integer, 'null'], enum: [1, 12, null]}
+        priceRevision: {type: [integer, 'null'], format: int64, minimum: 0}
     OwnerAccountOverview:
       type: object
       required: [profile, isFree, plan, meters, farms]
@@ -2772,7 +3171,7 @@ components:
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
-        cows: {type: integer, minimum: 1}
+        cows: {type: [integer, 'null'], minimum: 1, description: Null on fixed-period v4 plans.}
         priceVnd: {type: integer, format: int64, minimum: 0}
         startedAt: {type: string, format: date-time}
         endsAt: {type: [string, 'null'], format: date-time, description: Null on the free plan.}
@@ -2780,7 +3179,11 @@ components:
         state:
           type: string
           enum: [OK, NEAR_EXPIRY, GRACE, OVER_LIMIT]
-          description: NEAR_EXPIRY starts 30 days before expiry. GRACE lasts seven days after expiry.
+          description: NEAR_EXPIRY starts 30 days before expiry for yearly/legacy plans and 7 days for monthly plans. GRACE lasts seven days after expiry.
+        billingPeriodMonths:
+          type: integer
+          enum: [1, 12]
+          description: Present on paid fixed-period v4 plans (1 = monthly, 12 = yearly).
     OwnerAccountMeter:
       type: object
       required: [key, used, limit]
@@ -2788,7 +3191,93 @@ components:
         key: {type: string, enum: [cows, staff, scan, bot, farms]}
         used: {type: integer, format: int64, minimum: 0}
         limit: {type: [integer, 'null'], format: int64, minimum: 0, description: Null means unlimited.}
-        resets: {type: string, const: MONTHLY, description: Present on the scan and bot meters.}
+        resets: {type: string, description: MONTHLY on legacy plans or WINDOW_<N>H on fixed-period v4 plans.}
+        resetsAt: {type: string, format: date-time, description: End of active AI quota window on v4 plans.}
+        addonRemaining: {type: integer, format: int64, minimum: 0, description: Separate remaining Vision add-on credits.}
+    AiAddonSku:
+      type: object
+      required: [id, code, name, meter, credits, priceVnd, currency, validityDays, status, revision]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        name: {type: string}
+        meter: {type: string, enum: [VISION]}
+        credits: {type: integer, format: int64, minimum: 1}
+        priceVnd: {type: integer, format: int64, minimum: 1}
+        currency: {type: string, const: VND}
+        validityDays: {type: integer, minimum: 1, maximum: 3650}
+        status: {type: string, enum: [DRAFT, ACTIVE, DISABLED]}
+        revision: {type: integer, format: int64, minimum: 1}
+    CreateAiAddonSkuRequest:
+      type: object
+      required: [code, name, meter, credits, priceVnd, validityDays, status]
+      properties:
+        code: {type: string, maxLength: 50}
+        name: {type: string, maxLength: 120}
+        meter: {type: string, enum: [VISION]}
+        credits: {type: integer, format: int64, minimum: 1}
+        priceVnd: {type: integer, format: int64, minimum: 1, maximum: 999999999999}
+        validityDays: {type: integer, minimum: 1, maximum: 3650}
+        status: {type: string, enum: [DRAFT, ACTIVE, DISABLED]}
+    UpdateAiAddonSkuRequest:
+      type: object
+      required: [name, meter, credits, priceVnd, validityDays, status, expectedRevision]
+      properties:
+        name: {type: string, maxLength: 120}
+        meter: {type: string, enum: [VISION]}
+        credits: {type: integer, format: int64, minimum: 1}
+        priceVnd: {type: integer, format: int64, minimum: 1, maximum: 999999999999}
+        validityDays: {type: integer, minimum: 1, maximum: 3650}
+        status: {type: string, enum: [DRAFT, ACTIVE, DISABLED]}
+        expectedRevision: {type: integer, format: int64, minimum: 1}
+    PrepareAiAddonOrderRequest:
+      type: object
+      required: [skuId, expectedRevision, idempotencyKey]
+      properties:
+        skuId: {type: string, format: uuid}
+        expectedRevision: {type: integer, format: int64, minimum: 1}
+        idempotencyKey: {type: string, maxLength: 120}
+    AiAddonOrder:
+      type: object
+      required: [id, farmId, ownerUserId, skuId, skuCode, skuRevision, meter, credits, amountVnd, currency, validityDays, status, createdAt, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        ownerUserId: {type: string, format: uuid}
+        skuId: {type: string, format: uuid}
+        skuCode: {type: string}
+        skuRevision: {type: integer, format: int64, minimum: 1}
+        meter: {type: string, enum: [VISION]}
+        credits: {type: integer, format: int64, minimum: 1}
+        amountVnd: {type: integer, format: int64, minimum: 1}
+        currency: {type: string, const: VND}
+        validityDays: {type: integer, minimum: 1}
+        status: {type: string, enum: [PREPARED, PENDING, PAID, EXPIRED, CANCELLED]}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        settledAt: {type: [string, 'null'], format: date-time}
+    AiAddonLot:
+      type: object
+      required: [id, sourceOrderId, meter, initialCredits, remainingCredits, reservedCredits, availableCredits, grantedAt, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        sourceOrderId: {type: string, format: uuid}
+        meter: {type: string, enum: [VISION]}
+        initialCredits: {type: integer, format: int64, minimum: 1}
+        remainingCredits: {type: integer, format: int64, minimum: 0}
+        reservedCredits: {type: integer, format: int64, minimum: 0}
+        availableCredits: {type: integer, format: int64, minimum: 0}
+        grantedAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+    AiAddonLotsOverview:
+      type: object
+      required: [enabled, totalAvailableVisionCredits, lots]
+      properties:
+        enabled: {type: boolean}
+        totalAvailableVisionCredits: {type: integer, format: int64, minimum: 0}
+        lots:
+          type: array
+          items: {$ref: '#/components/schemas/AiAddonLot'}
     OwnerAccountFarmUsage:
       type: object
       required: [id, name, cows, staff, scan, bot]

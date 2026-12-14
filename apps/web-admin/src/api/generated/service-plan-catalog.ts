@@ -39,18 +39,25 @@ export interface components {
       version: number;
       code: string;
       name: string;
-      /** @description Annual VND price at minCows. */
+      /** @description Representative VND price (active monthly or yearly price for fixed plans; annual price at minCows for formula plans). */
       price: number;
       /** @constant */
       currency: 'VND';
       /** @description Calendar months for a paid plan; null for the non-expiring free default. */
       billingPeriodMonths: number | null;
       defaultPlan: boolean;
-      /** @description Catalog eligibility for a paid order. The order still validates the herd size and account. */
+      /** @description Catalog eligibility for a paid order. Always false for the free default on fixed-period pricing. */
       purchasable: boolean;
-      formula: components['schemas']['PlanFormula'];
-      /** @description Smallest valid herd size in the formula and the basis for the annual catalog price. */
+      formula: components['schemas']['PlanFormula'] | null;
+      /** @description Smallest valid herd size in legacy formula plans; 0 for fixed-period plans. */
       minCows: number;
+      /** @enum {string} */
+      pricingModel?: 'LEGACY_FORMULA' | 'FIXED_PERIOD';
+      tierRank?: number | null;
+      fixedPolicy?: components['schemas']['FixedPlanPolicy'] | null;
+      /** @description Active purchasable period offers (1 and/or 12 months). Draft and disabled periods are omitted. */
+      billingPeriods?: components['schemas']['PeriodOffer'][];
+      savings?: components['schemas']['PeriodSavings'] | null;
       /** @description Configured descriptive metadata; an empty array means no feature metadata was supplied. */
       features: unknown[];
     };
@@ -77,6 +84,46 @@ export interface components {
       fcrReport: boolean;
       lotProfit: boolean;
       stepCows: number;
+    };
+    FixedPlanPolicy: {
+      scanOn: boolean;
+      /** Format: int64 */
+      aiVisionWindowLimit: number;
+      botOn: boolean;
+      /** Format: int64 */
+      aiAgentWindowLimit: number;
+      aiWindowHours: number;
+      fcrReport: boolean;
+      lotProfit: boolean;
+      prioritySupport: boolean;
+    };
+    PeriodOffer: {
+      /** @enum {integer} */
+      billingPeriodMonths: 1 | 12;
+      /** Format: int64 */
+      priceVnd: number;
+      /** @constant */
+      currency: 'VND';
+      /** Format: int64 */
+      priceRevision: number;
+    };
+    PeriodSavings: {
+      /** Format: int64 */
+      monthlyPriceVnd: number;
+      /** Format: int64 */
+      yearlyPriceVnd: number;
+      /** Format: int64 */
+      twelveMonthRetailVnd: number;
+      /** Format: int64 */
+      monthlyEquivalentRoundedVnd: number;
+      /** Format: int64 */
+      yearlySavingsVnd: number;
+      /** Format: int64 */
+      monthlySavingsRoundedVnd: number;
+      savingsPercentRounded?: number | null;
+      hasSavings: boolean;
+      payTenMonths: boolean;
+      warnNoSavings: boolean;
     };
   };
   responses: never;

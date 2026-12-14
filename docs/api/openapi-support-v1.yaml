@@ -832,6 +832,7 @@ components:
         acceptedAt: {type: [string, 'null'], format: date-time, description: When support first moved the ticket from OPEN to IN_PROGRESS.}
         reopenCount: {type: integer, minimum: 0, description: How many times the creator sent the ticket back with "Chưa ổn".}
         lastReopenedAt: {type: [string, 'null'], format: date-time}
+        planPriority: {type: boolean, description: Server-derived priority support flag from the farm owner's effective subscription.}
     TicketDetail:
       allOf:
         - $ref: '#/components/schemas/TicketSummary'

@@ -290,6 +290,26 @@ export interface components {
          * @description Exclusive paid coverage boundary; finite for legacy unmetered
          */
         purchasedCoverageEnd: string | null;
+        /**
+         * Format: date-time
+         * @description Present on v4 fixed-window plans when a window is active
+         */
+        windowStartsAt?: string;
+        /**
+         * Format: date-time
+         * @description Present on v4 fixed-window plans when a window is active
+         */
+        windowResetsAt?: string;
+        /**
+         * Format: int32
+         * @description Fixed window duration in hours on v4 plans (default 5)
+         */
+        windowHours?: number;
+        /**
+         * Format: int64
+         * @description Separate available add-on credits (VISION only)
+         */
+        addonBalance?: number;
       }[];
     };
     AiOperationView: {

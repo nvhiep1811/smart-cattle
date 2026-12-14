@@ -230,6 +230,92 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/ai-addon-skus': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List all Vision-only AI add-on SKUs for Super Admin */
+    get: operations['listAdminAiAddonSkus'];
+    put?: never;
+    /** Create a Vision-only AI add-on SKU */
+    post: operations['createAdminAiAddonSku'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/ai-addon-skus/{skuId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Update a Vision-only AI add-on SKU with optimistic revision check */
+    put: operations['updateAdminAiAddonSku'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/ai-addon-skus': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List active Vision AI add-on SKUs (empty when feature flag is off) */
+    get: operations['listAiAddonSkus'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/ai-addon-orders': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Prepare a standalone Vision AI add-on order (separate from subscription orders) */
+    post: operations['prepareAiAddonOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/account/ai-addons/lots': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List active unexpired Vision AI add-on credit lots for the owner */
+    get: operations['listOwnerAiAddonLots'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/farms/{farmId}/setup': {
     parameters: {
       query?: never;
@@ -2237,6 +2323,70 @@ export interface paths {
      * @description Requires SUPER_ADMIN. Evaluates the supplied formula without saving it.
      */
     post: operations['previewServicePlanFormula'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/service-plans/{id}/fixed-pricing': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Update fixed monthly/yearly pricing and v4 AI window policy for a service plan
+     * @description Requires SUPER_ADMIN. Updates supplied monthly/yearly period prices independently and bumps fixedPolicyRevision.
+     */
+    put: operations['updateServicePlanFixedPricing'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/service-plans/fixed-pricing/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Preview fixed monthly/yearly savings and v4 policy validation without saving
+     * @description Requires SUPER_ADMIN. Computes exact VND yearly savings, monthly equivalent, and warnings.
+     */
+    post: operations['previewServicePlanFixedPricing'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/subscription-shared-caps': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read global owner operational caps
+     * @description Requires SUPER_ADMIN. Returns the shared active cattle, farms, worker seats caps and AI window duration.
+     */
+    get: operations['getSubscriptionSharedCaps'];
+    /**
+     * Update global owner operational caps with optimistic concurrency and audit logging
+     * @description Requires SUPER_ADMIN and expectedRevision.
+     */
+    put: operations['updateSubscriptionSharedCaps'];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -6729,6 +6879,113 @@ export interface components {
       formula: components['schemas']['PlanFormula'] | null;
       /** Format: int64 */
       formulaRevision: number;
+      fixedConfig?: components['schemas']['FixedPlanConfig'] | null;
+    };
+    FixedPlanPolicy: {
+      scanOn: boolean;
+      /** Format: int64 */
+      aiVisionWindowLimit: number;
+      botOn: boolean;
+      /** Format: int64 */
+      aiAgentWindowLimit: number;
+      aiWindowHours: number;
+      fcrReport: boolean;
+      lotProfit: boolean;
+      prioritySupport: boolean;
+    };
+    PeriodPrice: {
+      /** @enum {integer} */
+      billingPeriodMonths: 1 | 12;
+      /** Format: int64 */
+      priceVnd: number;
+      /** @constant */
+      currency: 'VND';
+      /** @enum {string} */
+      status: 'DRAFT' | 'ACTIVE' | 'DISABLED';
+      /** Format: int64 */
+      priceRevision: number;
+    };
+    PeriodOffer: {
+      /** @enum {integer} */
+      billingPeriodMonths: 1 | 12;
+      /** Format: int64 */
+      priceVnd: number;
+      /** @constant */
+      currency: 'VND';
+      /** Format: int64 */
+      priceRevision: number;
+    };
+    PeriodSavings: {
+      /** Format: int64 */
+      monthlyPriceVnd: number;
+      /** Format: int64 */
+      yearlyPriceVnd: number;
+      /** Format: int64 */
+      twelveMonthRetailVnd: number;
+      /** Format: int64 */
+      monthlyEquivalentRoundedVnd: number;
+      /** Format: int64 */
+      yearlySavingsVnd: number;
+      /** Format: int64 */
+      monthlySavingsRoundedVnd: number;
+      savingsPercentRounded?: number | null;
+      hasSavings: boolean;
+      payTenMonths: boolean;
+      warnNoSavings: boolean;
+    };
+    FixedPlanConfig: {
+      /** @enum {string} */
+      pricingModel: 'LEGACY_FORMULA' | 'FIXED_PERIOD';
+      tierRank?: number | null;
+      fixedPolicy?: components['schemas']['FixedPlanPolicy'] | null;
+      /** Format: int64 */
+      fixedPolicyRevision: number;
+      monthly?: components['schemas']['PeriodPrice'] | null;
+      yearly?: components['schemas']['PeriodPrice'] | null;
+      savings?: components['schemas']['PeriodSavings'] | null;
+    };
+    PeriodInput: {
+      /** Format: int64 */
+      priceVnd: number;
+      /** @enum {string} */
+      status: 'DRAFT' | 'ACTIVE' | 'DISABLED';
+    };
+    UpdateFixedPricingRequest: {
+      /** Format: int64 */
+      expectedRevision: number;
+      tierRank?: number | null;
+      switchToFixedModel?: boolean | null;
+      monthly?: components['schemas']['PeriodInput'] | null;
+      yearly?: components['schemas']['PeriodInput'] | null;
+      policy: components['schemas']['FixedPlanPolicy'];
+    };
+    PreviewFixedPricingRequest: {
+      /** Format: int64 */
+      monthlyPriceVnd?: number | null;
+      /** Format: int64 */
+      yearlyPriceVnd?: number | null;
+      policy: components['schemas']['FixedPlanPolicy'];
+    };
+    PreviewFixedPricingResponse: {
+      savings?: components['schemas']['PeriodSavings'] | null;
+      policy: components['schemas']['FixedPlanPolicy'];
+      warnings: string[];
+    };
+    SharedCaps: {
+      activeCattleCap: number;
+      farmsCap: number;
+      workerSeatsCap: number;
+      aiWindowHours: number;
+      /** Format: int64 */
+      revision: number;
+    };
+    UpdateSharedCapsRequest: {
+      /** Format: int64 */
+      expectedRevision: number;
+      activeCattleCap: number;
+      farmsCap: number;
+      workerSeatsCap: number;
+      aiWindowHours: number;
     };
     UpdatePlanFormulaRequest: {
       /** Format: int64 */
@@ -6767,8 +7024,13 @@ export interface components {
        * @description The requested plan must cover current staff and farm usage.
        */
       planId: string;
-      /** @description Must cover the current herd size rounded up to the plan's purchase step. */
-      cows: number;
+      /** @description Legacy formula herd size; omit for fixed-period plans. */
+      cows?: number | null;
+      /**
+       * @description Billing period (1 or 12 months) for fixed-period plans.
+       * @enum {integer|null}
+       */
+      billingPeriodMonths?: 1 | 12 | null;
     };
     OwnerSubscriptionQuote: {
       plan: {
@@ -6784,7 +7046,7 @@ export interface components {
       operation: 'NEW' | 'UPGRADE' | 'DOWNGRADE' | 'RENEW';
       /**
        * Format: int64
-       * @description Amount payable in VND. An upgrade prorates the annual difference and applies the configured minimum. Scheduling a downgrade costs zero.
+       * @description Amount payable in VND. An upgrade prorates the difference on the exact remaining interval. Scheduling a downgrade costs zero.
        */
       payableVnd: number;
       /**
@@ -6809,6 +7071,10 @@ export interface components {
        * @constant
        */
       returnsToFreeOnExpiry?: true;
+      /** @enum {integer|null} */
+      billingPeriodMonths?: 1 | 12 | null;
+      /** Format: int64 */
+      priceRevision?: number | null;
     };
     OwnerAccountOverview: {
       profile: {
@@ -6856,7 +7122,8 @@ export interface components {
       /** Format: uuid */
       id: string;
       name: string;
-      cows: number;
+      /** @description Null on fixed-period v4 plans. */
+      cows: number | null;
       /** Format: int64 */
       priceVnd: number;
       /** Format: date-time */
@@ -6869,10 +7136,15 @@ export interface components {
       /** @description Null on the free plan. */
       daysLeft: number | null;
       /**
-       * @description NEAR_EXPIRY starts 30 days before expiry. GRACE lasts seven days after expiry.
+       * @description NEAR_EXPIRY starts 30 days before expiry for yearly/legacy plans and 7 days for monthly plans. GRACE lasts seven days after expiry.
        * @enum {string}
        */
       state: 'OK' | 'NEAR_EXPIRY' | 'GRACE' | 'OVER_LIMIT';
+      /**
+       * @description Present on paid fixed-period v4 plans (1 = monthly, 12 = yearly).
+       * @enum {integer}
+       */
+      billingPeriodMonths?: 1 | 12;
     };
     OwnerAccountMeter: {
       /** @enum {string} */
@@ -6884,11 +7156,127 @@ export interface components {
        * @description Null means unlimited.
        */
       limit: number | null;
+      /** @description MONTHLY on legacy plans or WINDOW_<N>H on fixed-period v4 plans. */
+      resets?: string;
       /**
-       * @description Present on the scan and bot meters.
-       * @constant
+       * Format: date-time
+       * @description End of active AI quota window on v4 plans.
        */
-      resets?: 'MONTHLY';
+      resetsAt?: string;
+      /**
+       * Format: int64
+       * @description Separate remaining Vision add-on credits.
+       */
+      addonRemaining?: number;
+    };
+    AiAddonSku: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+      /** @enum {string} */
+      meter: 'VISION';
+      /** Format: int64 */
+      credits: number;
+      /** Format: int64 */
+      priceVnd: number;
+      /** @constant */
+      currency: 'VND';
+      validityDays: number;
+      /** @enum {string} */
+      status: 'DRAFT' | 'ACTIVE' | 'DISABLED';
+      /** Format: int64 */
+      revision: number;
+    };
+    CreateAiAddonSkuRequest: {
+      code: string;
+      name: string;
+      /** @enum {string} */
+      meter: 'VISION';
+      /** Format: int64 */
+      credits: number;
+      /** Format: int64 */
+      priceVnd: number;
+      validityDays: number;
+      /** @enum {string} */
+      status: 'DRAFT' | 'ACTIVE' | 'DISABLED';
+    };
+    UpdateAiAddonSkuRequest: {
+      name: string;
+      /** @enum {string} */
+      meter: 'VISION';
+      /** Format: int64 */
+      credits: number;
+      /** Format: int64 */
+      priceVnd: number;
+      validityDays: number;
+      /** @enum {string} */
+      status: 'DRAFT' | 'ACTIVE' | 'DISABLED';
+      /** Format: int64 */
+      expectedRevision: number;
+    };
+    PrepareAiAddonOrderRequest: {
+      /** Format: uuid */
+      skuId: string;
+      /** Format: int64 */
+      expectedRevision: number;
+      idempotencyKey: string;
+    };
+    AiAddonOrder: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      farmId: string;
+      /** Format: uuid */
+      ownerUserId: string;
+      /** Format: uuid */
+      skuId: string;
+      skuCode: string;
+      /** Format: int64 */
+      skuRevision: number;
+      /** @enum {string} */
+      meter: 'VISION';
+      /** Format: int64 */
+      credits: number;
+      /** Format: int64 */
+      amountVnd: number;
+      /** @constant */
+      currency: 'VND';
+      validityDays: number;
+      /** @enum {string} */
+      status: 'PREPARED' | 'PENDING' | 'PAID' | 'EXPIRED' | 'CANCELLED';
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      expiresAt: string;
+      /** Format: date-time */
+      settledAt?: string | null;
+    };
+    AiAddonLot: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      sourceOrderId: string;
+      /** @enum {string} */
+      meter: 'VISION';
+      /** Format: int64 */
+      initialCredits: number;
+      /** Format: int64 */
+      remainingCredits: number;
+      /** Format: int64 */
+      reservedCredits: number;
+      /** Format: int64 */
+      availableCredits: number;
+      /** Format: date-time */
+      grantedAt: string;
+      /** Format: date-time */
+      expiresAt: string;
+    };
+    AiAddonLotsOverview: {
+      enabled: boolean;
+      /** Format: int64 */
+      totalAvailableVisionCredits: number;
+      lots: components['schemas']['AiAddonLot'][];
     };
     OwnerAccountFarmUsage: {
       /** Format: uuid */
@@ -9757,8 +10145,18 @@ export interface components {
        * @description Owner account for an account purchase.
        */
       ownerUserId: string;
-      /** @description Quoted herd size for the owner plan. */
-      herdSize: number;
+      /** @description Quoted herd size for legacy formula plans; null for fixed-period plans. */
+      herdSize: number | null;
+      /**
+       * @description Billing period in calendar months for fixed-period orders.
+       * @enum {integer|null}
+       */
+      billingPeriodMonths?: 1 | 12 | null;
+      /**
+       * Format: int64
+       * @description Quoted price revision for fixed-period orders.
+       */
+      quotedPriceRevision?: number | null;
       /** Format: int64 */
       planVersion: number;
       policyState: components['schemas']['PolicyState'];
@@ -9998,6 +10396,7 @@ export interface components {
       formula: components['schemas']['PlanFormula'] | null;
       /** Format: int64 */
       formulaRevision: number;
+      fixedConfig?: components['schemas']['FixedPlanConfig'] | null;
     };
     CreateFormulaDraft: {
       code: string;
@@ -10122,6 +10521,26 @@ export interface components {
          * @description Exclusive paid coverage boundary; finite for legacy unmetered
          */
         purchasedCoverageEnd: string | null;
+        /**
+         * Format: date-time
+         * @description Present on v4 fixed-window plans when a window is active
+         */
+        windowStartsAt?: string;
+        /**
+         * Format: date-time
+         * @description Present on v4 fixed-window plans when a window is active
+         */
+        windowResetsAt?: string;
+        /**
+         * Format: int32
+         * @description Fixed window duration in hours on v4 plans (default 5)
+         */
+        windowHours?: number;
+        /**
+         * Format: int64
+         * @description Separate available add-on credits (VISION only)
+         */
+        addonBalance?: number;
       }[];
     };
     EntitlementView: {
@@ -10196,18 +10615,25 @@ export interface components {
       version: number;
       code: string;
       name: string;
-      /** @description Annual VND price at minCows. */
+      /** @description Representative VND price (active monthly or yearly price for fixed plans; annual price at minCows for formula plans). */
       price: number;
       /** @constant */
       currency: 'VND';
       /** @description Calendar months for a paid plan; null for the non-expiring free default. */
       billingPeriodMonths: number | null;
       defaultPlan: boolean;
-      /** @description Catalog eligibility for a paid order. The order still validates the herd size and account. */
+      /** @description Catalog eligibility for a paid order. Always false for the free default on fixed-period pricing. */
       purchasable: boolean;
-      formula: components['schemas']['PlanFormula'];
-      /** @description Smallest valid herd size in the formula and the basis for the annual catalog price. */
+      formula: components['schemas']['PlanFormula'] | null;
+      /** @description Smallest valid herd size in legacy formula plans; 0 for fixed-period plans. */
       minCows: number;
+      /** @enum {string} */
+      pricingModel?: 'LEGACY_FORMULA' | 'FIXED_PERIOD';
+      tierRank?: number | null;
+      fixedPolicy?: components['schemas']['FixedPlanPolicy'] | null;
+      /** @description Active purchasable period offers (1 and/or 12 months). Draft and disabled periods are omitted. */
+      billingPeriods?: components['schemas']['PeriodOffer'][];
+      savings?: components['schemas']['PeriodSavings'] | null;
       /** @description Configured descriptive metadata; an empty array means no feature metadata was supplied. */
       features: unknown[];
     };
@@ -10962,6 +11388,8 @@ export interface components {
       reopenCount: number;
       /** Format: date-time */
       lastReopenedAt: string | null;
+      /** @description Server-derived priority support flag from the farm owner's effective subscription. */
+      planPriority?: boolean;
     };
     TicketSummaryPageEnvelope: components['schemas']['ApiResponse'] & {
       data?: {
@@ -15165,6 +15593,7 @@ export interface operations {
             data: {
               fcrReport: boolean;
               lotProfit: boolean;
+              supportPriority?: boolean;
             };
           };
         };
@@ -15250,6 +15679,192 @@ export interface operations {
         };
         content?: never;
       };
+    };
+  };
+  listAdminAiAddonSkus: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description List of AI add-on SKUs */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['AiAddonSku'][];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+    };
+  };
+  createAdminAiAddonSku: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateAiAddonSkuRequest'];
+      };
+    };
+    responses: {
+      /** @description Created AI add-on SKU */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['AiAddonSku'];
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      /** @description Duplicate SKU code */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  updateAdminAiAddonSku: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        skuId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateAiAddonSkuRequest'];
+      };
+    };
+    responses: {
+      /** @description Updated AI add-on SKU */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['AiAddonSku'];
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      /** @description Revision conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listAiAddonSkus: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Active AI add-on SKUs */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['AiAddonSku'][];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+    };
+  };
+  prepareAiAddonOrder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        farmId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PrepareAiAddonOrderRequest'];
+      };
+    };
+    responses: {
+      /** @description Prepared AI add-on order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['AiAddonOrder'];
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      /** @description Revision or idempotency conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listOwnerAiAddonLots: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Owner AI add-on lots overview */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['AiAddonLotsOverview'];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
     };
   };
   getOwnFarmSetup: {
@@ -18441,8 +19056,18 @@ export interface operations {
           expectedPlanVersion: number;
           /** @enum {string} */
           operation: 'PURCHASE' | 'RENEW' | 'CHANGE';
-          /** @description Required with PURCHASE and CHANGE. With RENEW, omit or send the current or scheduled herd size. */
+          /** @description Required with legacy formula PURCHASE and CHANGE. Omit for fixed-period plans. */
           herdSize?: number | null;
+          /**
+           * @description Required (1 or 12) for fixed-period PURCHASE and CHANGE; optional on RENEW.
+           * @enum {integer|null}
+           */
+          billingPeriodMonths?: 1 | 12 | null;
+          /**
+           * Format: int64
+           * @description Optional optimistic lock revision from the catalog period offer.
+           */
+          expectedPriceRevision?: number | null;
         };
       };
     };
@@ -19421,6 +20046,146 @@ export interface operations {
       400: components['responses']['PlanFieldValidationError'];
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
+    };
+  };
+  updateServicePlanFixedPricing: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateFixedPricingRequest'];
+      };
+    };
+    responses: {
+      /** @description Updated plan with current fixed pricing configuration */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['AdminPlanWithFormula'];
+          };
+        };
+      };
+      400: components['responses']['PlanFieldValidationError'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description The expected fixedPolicyRevision is stale. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  previewServicePlanFixedPricing: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PreviewFixedPricingRequest'];
+      };
+    };
+    responses: {
+      /** @description Calculated savings and warnings */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['PreviewFixedPricingResponse'];
+          };
+        };
+      };
+      400: components['responses']['PlanFieldValidationError'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+    };
+  };
+  getSubscriptionSharedCaps: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Current shared operational caps */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['SharedCaps'];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+    };
+  };
+  updateSubscriptionSharedCaps: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateSharedCapsRequest'];
+      };
+    };
+    responses: {
+      /** @description Updated shared operational caps */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['SharedCaps'];
+          };
+        };
+      };
+      /** @description Invalid shared caps payload. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      /** @description The expected revision is stale. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
     };
   };
   getAdminSubscriptionObservation: {

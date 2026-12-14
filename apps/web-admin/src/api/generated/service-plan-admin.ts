@@ -255,10 +255,64 @@ export interface components {
       lotProfit: boolean;
       stepCows: number;
     };
+    FixedPlanPolicy: {
+      scanOn: boolean;
+      /** Format: int64 */
+      aiVisionWindowLimit: number;
+      botOn: boolean;
+      /** Format: int64 */
+      aiAgentWindowLimit: number;
+      aiWindowHours: number;
+      fcrReport: boolean;
+      lotProfit: boolean;
+      prioritySupport: boolean;
+    };
+    PeriodPrice: {
+      /** @enum {integer} */
+      billingPeriodMonths: 1 | 12;
+      /** Format: int64 */
+      priceVnd: number;
+      /** @constant */
+      currency: 'VND';
+      /** @enum {string} */
+      status: 'DRAFT' | 'ACTIVE' | 'DISABLED';
+      /** Format: int64 */
+      priceRevision: number;
+    };
+    PeriodSavings: {
+      /** Format: int64 */
+      monthlyPriceVnd: number;
+      /** Format: int64 */
+      yearlyPriceVnd: number;
+      /** Format: int64 */
+      twelveMonthRetailVnd: number;
+      /** Format: int64 */
+      monthlyEquivalentRoundedVnd: number;
+      /** Format: int64 */
+      yearlySavingsVnd: number;
+      /** Format: int64 */
+      monthlySavingsRoundedVnd: number;
+      savingsPercentRounded?: number | null;
+      hasSavings: boolean;
+      payTenMonths: boolean;
+      warnNoSavings: boolean;
+    };
+    FixedPlanConfig: {
+      /** @enum {string} */
+      pricingModel: 'LEGACY_FORMULA' | 'FIXED_PERIOD';
+      tierRank?: number | null;
+      fixedPolicy?: components['schemas']['FixedPlanPolicy'] | null;
+      /** Format: int64 */
+      fixedPolicyRevision: number;
+      monthly?: components['schemas']['PeriodPrice'] | null;
+      yearly?: components['schemas']['PeriodPrice'] | null;
+      savings?: components['schemas']['PeriodSavings'] | null;
+    };
     AdminPlanWithFormula: components['schemas']['schemas-AdminPlan'] & {
       formula: components['schemas']['PlanFormula'] | null;
       /** Format: int64 */
       formulaRevision: number;
+      fixedConfig?: components['schemas']['FixedPlanConfig'] | null;
     };
   };
   responses: never;

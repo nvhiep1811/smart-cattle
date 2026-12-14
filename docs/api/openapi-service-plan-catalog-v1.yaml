@@ -48,7 +48,7 @@ components:
           type: number
           minimum: 0
           multipleOf: 1
-          description: Annual VND price at minCows.
+          description: Representative VND price (active monthly or yearly price for fixed plans; annual price at minCows for formula plans).
         currency: {type: string, const: VND}
         billingPeriodMonths:
           type: [integer, 'null']
@@ -57,13 +57,33 @@ components:
         defaultPlan: {type: boolean}
         purchasable:
           type: boolean
-          description: Catalog eligibility for a paid order. The order still validates the herd size and account.
+          description: Catalog eligibility for a paid order. Always false for the free default on fixed-period pricing.
         formula:
-          $ref: './openapi-core-v1.yaml#/components/schemas/PlanFormula'
+          anyOf:
+            - $ref: './openapi-core-v1.yaml#/components/schemas/PlanFormula'
+            - type: 'null'
         minCows:
           type: integer
-          minimum: 1
-          description: Smallest valid herd size in the formula and the basis for the annual catalog price.
+          minimum: 0
+          description: Smallest valid herd size in legacy formula plans; 0 for fixed-period plans.
+        pricingModel:
+          type: string
+          enum: [LEGACY_FORMULA, FIXED_PERIOD]
+        tierRank:
+          type: [integer, 'null']
+          minimum: 0
+        fixedPolicy:
+          anyOf:
+            - $ref: './openapi-core-v1.yaml#/components/schemas/FixedPlanPolicy'
+            - type: 'null'
+        billingPeriods:
+          type: array
+          items: {$ref: './openapi-core-v1.yaml#/components/schemas/PeriodOffer'}
+          description: Active purchasable period offers (1 and/or 12 months). Draft and disabled periods are omitted.
+        savings:
+          anyOf:
+            - $ref: './openapi-core-v1.yaml#/components/schemas/PeriodSavings'
+            - type: 'null'
         features:
           type: array
           items: {}
