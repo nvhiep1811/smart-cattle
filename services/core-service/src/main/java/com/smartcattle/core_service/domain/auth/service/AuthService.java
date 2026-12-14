@@ -304,7 +304,11 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
             Instant expiresAt = Instant.now().plusSeconds(RESET_TOKEN_TTL_MINUTES * 60);
             passwordResetRedisService.saveResetToken(token, user.getId(), user.getPassword(), RESET_TOKEN_TTL_MINUTES);
             try {
-                CompletableFuture<Void> delivery = resetDelivery.send(user.getEmail(), token, expiresAt);
+                // A Super Admin's link opens the admin console; everyone else keeps the owner-portal link.
+                CompletableFuture<Void> delivery = user.getPlatformRole()
+                        == com.smartcattle.core_service.domain.auth.entity.PlatformRole.SUPER_ADMIN
+                        ? resetDelivery.sendToPlatformAdministrator(user.getEmail(), token, expiresAt)
+                        : resetDelivery.send(user.getEmail(), token, expiresAt);
                 if (delivery == null) {
                     invalidateResetToken(token, new IllegalStateException("Password reset delivery returned no completion signal"));
                 } else {

@@ -57,6 +57,48 @@ class SmtpPasswordResetDeliveryTest {
     }
 
     @Test
+    void superAdminLinkOpensTheAdminConsole() {
+        when(sender.available()).thenReturn(true);
+        var delivery = new SmtpPasswordResetDelivery(sender, new EmailTemplateRenderer(Locale.ENGLISH),
+                new EmailProperties("smtp", "noreply@smartcattle.test", "help@smartcattle.test", null, "en", null),
+                "https://app.smartcattle.test/reset-password", "https://admin.smartcattle.test/reset-password");
+
+        assertThat(delivery.sendToPlatformAdministrator("admin@example.test", "token",
+                Instant.parse("2030-03-08T10:00:00Z"))).isCompletedWithValue(null);
+
+        verify(sender).send(argThat((EmailMessage message) ->
+                message.body().contains("https://admin.smartcattle.test/reset-password#token=token")
+                        && !message.body().contains("https://app.smartcattle.test")));
+    }
+
+    @Test
+    void ownerLinkStaysOnTheOwnerPortalWhenAnAdminUrlIsConfigured() {
+        when(sender.available()).thenReturn(true);
+        var delivery = new SmtpPasswordResetDelivery(sender, new EmailTemplateRenderer(Locale.ENGLISH),
+                new EmailProperties("smtp", "noreply@smartcattle.test", "help@smartcattle.test", null, "en", null),
+                "https://app.smartcattle.test/reset-password", "https://admin.smartcattle.test/reset-password");
+
+        assertThat(delivery.send("owner@example.test", "token", Instant.parse("2030-03-08T10:00:00Z")))
+                .isCompletedWithValue(null);
+
+        verify(sender).send(argThat((EmailMessage message) ->
+                message.body().contains("https://app.smartcattle.test/reset-password#token=token")
+                        && !message.body().contains("https://admin.smartcattle.test")));
+    }
+
+    @Test
+    void superAdminFallsBackToTheAccountLinkWhenNoAdminUrlIsConfigured() {
+        when(sender.available()).thenReturn(true);
+        var delivery = delivery("https://smartcattle.test/reset");
+
+        assertThat(delivery.sendToPlatformAdministrator("admin@example.test", "token",
+                Instant.parse("2030-03-08T10:00:00Z"))).isCompletedWithValue(null);
+
+        verify(sender).send(argThat((EmailMessage message) ->
+                message.body().contains("https://smartcattle.test/reset#token=token")));
+    }
+
+    @Test
     void sendReturnsFailedFutureWhenSmtpRejectsMessage() {
         when(sender.available()).thenReturn(true);
         doThrow(new IllegalStateException("smtp unavailable"))

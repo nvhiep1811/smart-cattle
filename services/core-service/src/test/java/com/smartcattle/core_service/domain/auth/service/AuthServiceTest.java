@@ -192,6 +192,25 @@ class AuthServiceTest {
     }
 
     @Test
+    void forgotPasswordForSuperAdminSendsTheAdminConsoleLink() {
+        ForgotPasswordRequest request = new ForgotPasswordRequest();
+        request.setEmailOrUsername("testuser");
+        sampleUser.setPlatformRole(com.smartcattle.core_service.domain.auth.entity.PlatformRole.SUPER_ADMIN);
+
+        when(resetDelivery.available()).thenReturn(true);
+        when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
+        when(resetDelivery.sendToPlatformAdministrator(eq("test@smartcattle.com"), anyString(), any(Instant.class)))
+                .thenReturn(CompletableFuture.completedFuture(null));
+
+        authService.forgotPassword(request);
+
+        verify(resetDelivery, times(1))
+                .sendToPlatformAdministrator(eq("test@smartcattle.com"), anyString(), any(Instant.class));
+        verify(resetDelivery, never()).send(anyString(), anyString(), any(Instant.class));
+    }
+
+    @Test
     void forgotPasswordPassesCreationDeadlineToDeliveryWithoutExtendingTheTtl() {
         AtomicReference<Instant> deadline = new AtomicReference<>();
         PasswordResetDelivery capturing = new PasswordResetDelivery() {

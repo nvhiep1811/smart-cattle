@@ -174,8 +174,8 @@ Because `apps/web-admin/Dockerfile` defaults `VITE_API_URL=/api/v1` and `/docker
 2. Generate a Cloudflare Origin CA certificate for `<new-domain>` and `*.<new-domain>` into `/etc/smartcattle/certs/{fullchain,privkey}.pem`.
 3. Update these variables in `/opt/smartcattle/.env.prod`:
    - `GATEWAY_WEB_DOMAIN`, `GATEWAY_APP_DOMAIN`, `GATEWAY_ADMIN_DOMAIN`, `GATEWAY_API_DOMAIN`
-   - `APP_PUBLIC_WEB_ORIGIN`, `CORS_ALLOWED_ORIGINS`, `PASSWORD_RESET_URL`
-   - `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_ORIGIN` *(Note: changing `WEBAUTHN_RP_ID` invalidates existing Passkeys on the old domain; users register new Passkeys on the new domain.)*
+   - `APP_PUBLIC_WEB_ORIGIN`, `CORS_ALLOWED_ORIGINS`, `PASSWORD_RESET_URL`, `ADMIN_PASSWORD_RESET_URL` (Super Admin reset links, e.g. `https://admin.<domain>/reset-password`; HTTPS when set, blank keeps them on `PASSWORD_RESET_URL`)
+   - `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_ORIGIN` — list both portals comma-separated, e.g. `https://app.<domain>,https://admin.<domain>`, with `WEBAUTHN_RP_ID=<domain>` so Passkeys work on the owner portal and the Super Admin console *(Note: changing `WEBAUTHN_RP_ID` invalidates existing Passkeys on the old domain; users register new Passkeys on the new domain.)*
 4. Update both production origin variables, then redeploy the active verified SHA via `operation=rollback` and `release_tag=<active SHA>` to apply the new operator settings without a rebuild. The persisted release bundle owns the manifests; `.env.prod` and certificates are protected operator-owned inputs. Treat their changes as a separate change with a known rollback.
 
 ---

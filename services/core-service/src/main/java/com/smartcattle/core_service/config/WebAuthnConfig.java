@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.config;
 
+import com.smartcattle.core_service.config.properties.WebAuthnProperties;
 import com.smartcattle.core_service.domain.auth.service.WebAuthnCredentialAdapter;
 import com.yubico.webauthn.RelyingParty;
 import com.yubico.webauthn.data.RelyingPartyIdentity;
@@ -31,7 +32,13 @@ public class WebAuthnConfig {
         return RelyingParty.builder()
                 .identity(identity)
                 .credentialRepository(credentialRepository)
-                .origins(Set.of(rpOrigin))
+                .origins(origins())
                 .build();
+    }
+
+    private Set<String> origins() {
+        Set<String> origins = WebAuthnProperties.parseOrigins(rpOrigin);
+        if (origins.isEmpty()) throw new IllegalStateException("webauthn.rp.origin must list at least one origin");
+        return origins;
     }
 }

@@ -209,6 +209,8 @@ app:
       scan-delay: ${SUPPORT_AUTO_CLOSE_SCAN_DELAY:PT5M}
   password-reset:
     url: ${PASSWORD_RESET_URL:http://localhost:5173/reset-password}
+    # Super Admin reset links open the admin console; blank keeps them on the url above.
+    admin-url: ${ADMIN_PASSWORD_RESET_URL:}
   r2:
     endpoint: ${R2_ENDPOINT_URL:}
     access-key: ${R2_ACCESS_KEY_ID:}

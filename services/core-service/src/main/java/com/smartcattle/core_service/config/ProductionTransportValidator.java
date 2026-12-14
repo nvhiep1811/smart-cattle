@@ -25,6 +25,8 @@ public class ProductionTransportValidator implements InitializingBean {
     private final String mailPassword;
     private final boolean startTlsEnabled;
     private final boolean startTlsRequired;
+    /** Optional: where a Super Admin's reset link opens; when set it must be HTTPS like the owner link. */
+    private String adminPasswordResetUrl = "";
 
     public ProductionTransportValidator(
             AppProperties appProperties,
@@ -47,12 +49,20 @@ public class ProductionTransportValidator implements InitializingBean {
         this.startTlsRequired = startTlsRequired;
     }
 
+    @Value("${app.password-reset.admin-url:}")
+    void setAdminPasswordResetUrl(String adminPasswordResetUrl) {
+        this.adminPasswordResetUrl = adminPasswordResetUrl == null ? "" : adminPasswordResetUrl;
+    }
+
     @Override
     public void afterPropertiesSet() {
+        if (!adminPasswordResetUrl.isBlank()) requireHttps("app.password-reset.admin-url", adminPasswordResetUrl);
         requireHttps("app.password-reset.url", appProperties == null || appProperties.passwordReset() == null
                 ? null : appProperties.passwordReset().url());
-        requireHttps("webauthn.rp.origin", webAuthnProperties == null || webAuthnProperties.rp() == null
-                ? null : webAuthnProperties.rp().origin());
+        var webAuthnOrigins = webAuthnProperties == null || webAuthnProperties.rp() == null
+                ? java.util.Set.<String>of() : webAuthnProperties.rp().origins();
+        if (webAuthnOrigins.isEmpty()) requireHttps("webauthn.rp.origin", null);
+        webAuthnOrigins.forEach(origin -> requireHttps("webauthn.rp.origin", origin));
         if (emailProperties == null || !"smtp".equals(emailProperties.provider())) {
             throw new IllegalStateException("app.email.provider must select a supported provider in production");
         }
