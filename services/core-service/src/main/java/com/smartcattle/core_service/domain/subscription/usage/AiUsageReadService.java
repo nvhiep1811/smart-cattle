@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -27,13 +27,32 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** SQL-only public projections. REQUIRED joins the entitlement reader's repeatable-read snapshot. */
 @Service
-@RequiredArgsConstructor
 public class AiUsageReadService {
     private final TenantAccessPolicy access;
     private final AiQuotaResolver quotas;
     private final AiUsageRepository repository;
+    private final OwnerAiWindowRepository windows;
+    private final AiAddonFallbackAllocator addonAllocator;
     private final Clock aiUsageClock;
     private final PlatformTransactionManager transactions;
+
+    @Autowired
+    public AiUsageReadService(
+            TenantAccessPolicy access,
+            AiQuotaResolver quotas,
+            AiUsageRepository repository,
+            OwnerAiWindowRepository windows,
+            @Autowired(required = false) AiAddonFallbackAllocator addonAllocator,
+            Clock aiUsageClock,
+            PlatformTransactionManager transactions) {
+        this.access = access;
+        this.quotas = quotas;
+        this.repository = repository;
+        this.windows = windows;
+        this.addonAllocator = addonAllocator;
+        this.aiUsageClock = aiUsageClock;
+        this.transactions = transactions;
+    }
 
     public AiUsageView get(UUID farmId, Instant at) {
         if (farmId == null || at == null) throw new AppException(ErrorCode.INVALID_INPUT);
@@ -49,11 +68,27 @@ public class AiUsageReadService {
                     if (failure.getErrorCode() != ErrorCode.SERVICE_UNAVAILABLE) throw failure;
                     throw new AppException(ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE);
                 }
-                var bucket = AiQuotaResolver.usesOwnerTerm(quota)
-                        ? repository.readOwnerBucket(quotas.ownerOf(farmId), meter, period)
-                        : repository.readBucket(farmId, meter, period);
-                meters.add(new AiMeterUsage(meter, quota.state(), quota.limit(), bucket.used(), bucket.reserved(),
-                        AiUsageDtos.remaining(quota.limit(), bucket.used(), bucket.reserved()), quota.purchasedCoverageEnd()));
+                if (AiQuotaResolver.isWindowQuota(quota)) {
+                    UUID owner = quotas.ownerOf(farmId);
+                    var activeWin = windows.findActiveWindow(owner, meter, at, false).orElse(null);
+                    long used = activeWin == null ? 0L : activeWin.used();
+                    long reserved = activeWin == null ? 0L : activeWin.reserved();
+                    Long addonBal = addonAllocator == null ? null : addonAllocator.remainingBalance(owner, meter, at);
+                    meters.add(new AiMeterUsage(
+                            meter, quota.state(), quota.limit(), used, reserved,
+                            AiUsageDtos.remaining(quota.limit(), used, reserved),
+                            quota.purchasedCoverageEnd(),
+                            activeWin == null ? null : activeWin.start(),
+                            activeWin == null ? null : activeWin.end(),
+                            AiQuotaResolver.windowHours(quota),
+                            addonBal));
+                } else {
+                    var bucket = AiQuotaResolver.usesOwnerTerm(quota)
+                            ? repository.readOwnerBucket(quotas.ownerOf(farmId), meter, period)
+                            : repository.readBucket(farmId, meter, period);
+                    meters.add(new AiMeterUsage(meter, quota.state(), quota.limit(), bucket.used(), bucket.reserved(),
+                            AiUsageDtos.remaining(quota.limit(), bucket.used(), bucket.reserved()), quota.purchasedCoverageEnd()));
+                }
             }
             return new AiUsageView(period, List.copyOf(meters));
         });

@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import type { ConversationSummary, Proposal, ProposalSummary } from '@/api/tenant/agent';
 import { useAiSettings } from '@/hooks/queries/tenant/useAgent';
-import { useEntitlements } from '@/hooks/queries/tenant/useWorkers';
+import type { AssistantQuota } from '../useAssistantQuota';
 import {
   dayGroups,
   MODE_LABEL,
@@ -61,7 +61,7 @@ const TABS: { id: Tab; label: string; icon: LucideIcon; owner?: boolean }[] = [
   {
     id: 'usage',
     get label() {
-      return t`Hạn mức tháng này`;
+      return t`Hạn mức đang dùng`;
     },
     icon: Gauge,
   },
@@ -151,9 +151,10 @@ const TONE = {
 
 /**
  * "Trợ lý AI" (design Assistant, right): the mascot and whether the assistant is on, then three views — what it
- * did (proposals and questions by day, each opening its conversation), its safety rules, and this month's use.
+ * did (proposals and questions by day, each opening its conversation), its safety rules, and the current allowance.
  */
 export const AssistantPanel: React.FC<{
+  quota: AssistantQuota;
   conversations: ConversationSummary[];
   proposals: ProposalSummary[];
   names: Names;
@@ -161,12 +162,13 @@ export const AssistantPanel: React.FC<{
   tab: PanelTab;
   onTab: (tab: PanelTab) => void;
   onOpen: (conversationId: string) => void;
-}> = ({ conversations, proposals, names, owner, tab, onTab: setTab, onOpen }) => {
+}> = ({ quota, conversations, proposals, names, owner, tab, onTab: setTab, onOpen }) => {
   const { t } = useLingui();
-  const entitlements = useEntitlements();
+  const { agent, unit, resetLabel, on, isLoading } = quota;
   const ai = useAiSettings(owner);
+  const botCount = agent?.remaining;
+  const modeLabel = ai.data && MODE_LABEL[ai.data.mode];
   const tabs = TABS.filter((t) => owner || !t.owner);
-  const agent = entitlements.data?.aiUsage.meters.find((m) => m.meter === 'AGENT');
   const now = useNow(proposals.some((p) => p.proposal.confirmationStatus === 'PENDING'));
 
   const activity = useMemo(() => {
@@ -221,7 +223,6 @@ export const AssistantPanel: React.FC<{
       rows: activity.filter((a) => dayGroup(a.at) === g),
     }))
     .filter((x) => x.rows.length);
-  const on = !!entitlements.data && !entitlements.isError;
 
   return (
     <aside
@@ -240,12 +241,12 @@ export const AssistantPanel: React.FC<{
             className={`h-2 w-2 rounded-full ${on ? 'bg-[#34c759]' : 'bg-line-strong'}`}
             aria-hidden
           />
-          {entitlements.isLoading
+          {isLoading
             ? t`Đang kiểm tra…`
             : !on
               ? t`Chưa sẵn sàng`
-              : ai.data
-                ? t`${MODE_LABEL[ai.data.mode]} · Đang bật`
+              : modeLabel
+                ? `${modeLabel} · ${t`Đang bật`}`
                 : t`Đang bật`}
         </span>
       </div>
@@ -421,7 +422,9 @@ export const AssistantPanel: React.FC<{
                     {agent.used}
                   </strong>
                   <span className="text-[14px] text-ink-muted">
-                    {agent.limit != null ? t`/ ${agent.limit} lượt` : t`lượt tháng này`}
+                    {agent.limit == null
+                      ? t`Không giới hạn`
+                      : `/ ${agent.limit} ${unit ?? t`trợ lý AI / tháng`}`}
                   </span>
                 </span>
                 {agent.limit != null && (
@@ -442,29 +445,22 @@ export const AssistantPanel: React.FC<{
                     <Trans>Còn lại</Trans>
                   </dt>
                   <dd className="m-0 font-semibold text-ink tabular-nums">
-                    {agent.remaining != null ? t`${agent.remaining} lượt` : t`Không giới hạn`}
+                    {botCount != null ? t`${botCount} câu` : t`Không giới hạn`}
                   </dd>
                   <dt className="text-ink-muted">
                     <Trans>Đang xử lý</Trans>
                   </dt>
                   <dd className="m-0 font-semibold text-ink tabular-nums">{agent.reserved}</dd>
-                  <dt className="text-ink-muted">
-                    <Trans>Làm mới</Trans>
-                  </dt>
-                  <dd className="m-0 font-semibold text-ink tabular-nums">
-                    {new Date(entitlements.data!.aiUsage.period.end).toLocaleDateString('vi-VN')}
-                  </dd>
                 </dl>
-                <p className="m-0 text-[12.5px] leading-5 text-ink-muted">
-                  <Trans>
-                    Mỗi câu hỏi hoặc đề xuất tính một lượt cho cả trại. Hỏi lại cùng câu khi mạng
-                    lỗi không tính thêm.
-                  </Trans>
-                </p>
+                {resetLabel && (
+                  <p className="m-0 text-[13.5px] font-semibold tabular-nums text-brand-ink">
+                    {resetLabel}
+                  </p>
+                )}
               </>
             ) : (
               <p className="m-0 text-[13.5px] text-ink-muted">
-                {entitlements.isLoading ? t`Đang tải…` : t`Chưa đọc được hạn mức.`}
+                {isLoading ? t`Đang tải…` : t`Chưa đọc được hạn mức.`}
               </p>
             )}
           </div>

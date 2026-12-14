@@ -40,7 +40,14 @@ public class SupportTicketRepository {
             // Lifecycle times live in the audit log (detail carries fromStatus/toStatus since V31).
             + "(SELECT min(a.created_at) FROM support_ticket_audit_logs a WHERE a.ticket_id=t.id AND a.action='CHANGE_STATUS'"
             + " AND a.detail->>'fromStatus'='OPEN' AND a.detail->>'toStatus'='IN_PROGRESS') AS accepted_at,"
-            + "reopen.reopen_count,reopen.last_reopened_at";
+            + "reopen.reopen_count,reopen.last_reopened_at,"
+            + "EXISTS(SELECT 1 FROM farm_memberships fm JOIN owner_plan_terms opt ON opt.owner_user_id=fm.user_id"
+            + " WHERE fm.farm_id=t.farm_id AND fm.farm_role='FARM_OWNER' AND fm.status='ACTIVE'"
+            + " AND (tstzrange(opt.effective_at, LEAST(opt.expires_at, opt.converted_at), '[)') @> CURRENT_TIMESTAMP"
+            + " OR (opt.price_vnd>0 AND opt.expires_at<=CURRENT_TIMESTAMP"
+            + " AND (opt.converted_at IS NULL OR opt.converted_at>=opt.expires_at)"
+            + " AND CURRENT_TIMESTAMP < opt.expires_at + interval '7 days'))"
+            + " AND opt.policy_snapshot->'capabilities' @> '[\"SUPPORT_PRIORITY\"]'::jsonb) AS plan_priority";
     private static final String TICKET_FROM = " FROM support_tickets t JOIN farms f ON f.id=t.farm_id LEFT JOIN LATERAL ("
             + "SELECT CASE WHEN sender_user_id=t.created_by THEN 'MEMBER' ELSE 'ADMIN' END AS last_message_by,"
             + " created_at AS last_message_at FROM support_ticket_messages WHERE ticket_id=t.id"
@@ -84,7 +91,7 @@ public class SupportTicketRepository {
     }
 
     public List<Summary> listMine(UUID farm, UUID creator, Status status, int size, long offset) {
-        return list(filters(farm, creator, status), size, offset);
+        return list(filters(farm, creator, status), " ORDER BY t.updated_at DESC,t.id DESC LIMIT ? OFFSET ?", size, offset);
     }
 
     public long countMine(UUID farm, UUID creator, Status status) {
@@ -92,7 +99,17 @@ public class SupportTicketRepository {
     }
 
     public List<Summary> listAdmin(AdminFilter filter, int size, long offset) {
-        return list(adminFilters(filter), size, offset);
+        return list(adminFilters(filter),
+                " ORDER BY CASE WHEN t.status IN ('OPEN','IN_PROGRESS') AND ("
+                + "EXISTS(SELECT 1 FROM farm_memberships fm JOIN owner_plan_terms opt ON opt.owner_user_id=fm.user_id"
+                + " WHERE fm.farm_id=t.farm_id AND fm.farm_role='FARM_OWNER' AND fm.status='ACTIVE'"
+                + " AND (tstzrange(opt.effective_at, LEAST(opt.expires_at, opt.converted_at), '[)') @> CURRENT_TIMESTAMP"
+                + " OR (opt.price_vnd>0 AND opt.expires_at<=CURRENT_TIMESTAMP"
+                + " AND (opt.converted_at IS NULL OR opt.converted_at>=opt.expires_at)"
+                + " AND CURRENT_TIMESTAMP < opt.expires_at + interval '7 days'))"
+                + " AND opt.policy_snapshot->'capabilities' @> '[\"SUPPORT_PRIORITY\"]'::jsonb)"
+                + ") THEN 1 ELSE 0 END DESC, t.updated_at DESC,t.id DESC LIMIT ? OFFSET ?",
+                size, offset);
     }
 
     public long countAdmin(AdminFilter filter) {
@@ -130,12 +147,12 @@ public class SupportTicketRepository {
         return new Filter(sql.toString(), parameters);
     }
 
-    private List<Summary> list(Filter filter, int size, long offset) {
+    private List<Summary> list(Filter filter, String orderClause, int size, long offset) {
         List<Object> parameters = new ArrayList<>(filter.parameters());
         parameters.add(size);
         parameters.add(offset);
-        return jdbc.query("SELECT " + SUMMARY_COLUMNS + TICKET_FROM + filter.sql()
-                + " ORDER BY t.updated_at DESC,t.id DESC LIMIT ? OFFSET ?", this::summary, parameters.toArray());
+        return jdbc.query("SELECT " + SUMMARY_COLUMNS + TICKET_FROM + filter.sql() + orderClause,
+                this::summary, parameters.toArray());
     }
 
     private long count(Filter filter) {
@@ -157,7 +174,8 @@ public class SupportTicketRepository {
                 row.getString("created_by_name"),
                 row.getString("created_by_role") == null ? null : MemberRole.valueOf(row.getString("created_by_role")),
                 row.getObject("rating", Integer.class), instant(row, "accepted_at"),
-                row.getInt("reopen_count"), instant(row, "last_reopened_at"));
+                row.getInt("reopen_count"), instant(row, "last_reopened_at"),
+                row.getBoolean("plan_priority"));
     }
 
     private Detail detail(ResultSet row, int number) throws SQLException {
@@ -168,7 +186,7 @@ public class SupportTicketRepository {
                 summary.resolvedAt(), summary.autoCloseAt(), summary.closedAt(), summary.closeReason(),
                 summary.rating(), row.getString("rating_comment"),
                 summary.createdByName(), summary.createdByRole(),
-                summary.acceptedAt(), summary.reopenCount(), summary.lastReopenedAt());
+                summary.acceptedAt(), summary.reopenCount(), summary.lastReopenedAt(), List.of(), summary.planPriority());
     }
 
     /** Closed tickets, optionally for one farm and a closed-at window [from, to). */

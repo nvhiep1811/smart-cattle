@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro';
-import type { PlanQuoteResult } from '@/api/tenant/account';
+import type { AccountMeter, PlanQuoteResult } from '@/api/tenant/account';
 import type { ServicePlan } from '@/api/tenant/subscription';
 import type { PriceItem } from '@/components/domain/PriceCard';
 import {
@@ -8,14 +8,62 @@ import {
   type PlanQuote as FormulaQuote,
 } from '@/modules/platform/plans/planFormulaModel';
 import { formatNumber } from '@/utils/format';
+import {
+  formatSavingsPercent,
+  isFixedPlan,
+  periodPriceOf,
+  type BillingPeriodMonths,
+} from '../accountModel';
 
-/** A plan's card for the herd size in `quote`: price and limits come from the server's quote, never from the page. */
+/** A plan's card for either a fixed billing period (v4) or a legacy herd size (v3). */
 export const itemOf = (
   plan: ServicePlan,
   quote: PlanQuoteResult | undefined,
   currentId: string | undefined,
   failed = false,
+  periodMonths: BillingPeriodMonths = 12,
+  meters: AccountMeter[] = [],
 ): PriceItem => {
+  if (isFixedPlan(plan)) {
+    const pp = periodPriceOf(plan, periodMonths);
+    const policy = plan.fixedPolicy;
+    const priceVnd = quote?.quote.priceVnd ?? pp?.priceVnd ?? 0;
+    const savings = periodMonths === 12 ? plan.savings : null;
+    const pct = savings?.hasSavings ? formatSavingsPercent(savings.savingsPercentRounded) : null;
+    const payTen = Boolean(savings?.payTenMonths);
+    const fixedSub =
+      priceVnd <= 0
+        ? t`Gói mặc định khi tạo tài khoản`
+        : pct && payTen
+          ? t`Tiết kiệm ${pct} · Trả tiền 10 tháng`
+          : pct
+            ? t`Tiết kiệm ${pct} so với trả theo tháng`
+            : t`Giá cố định · dùng chung mọi trại`;
+    return {
+      id: plan.id,
+      name: plan.name,
+      sub: fixedSub,
+      price: priceVnd,
+      billingPeriodMonths: periodMonths,
+      limits: policy
+        ? {
+            activeCattle: quote?.quote.cows ?? meters.find((m) => m.key === 'cows')?.limit ?? 1000,
+            workerSeats:
+              quote?.quote.staffSeats ?? meters.find((m) => m.key === 'staff')?.limit ?? 100,
+            aiAgentMonthly: policy.aiAgentWindowLimit,
+            aiVisionMonthly: policy.aiVisionWindowLimit,
+            aiWindowHours: policy.aiWindowHours,
+          }
+        : null,
+      chip:
+        plan.id === currentId
+          ? t`Đang dùng`
+          : plan.defaultPlan || priceVnd <= 0
+            ? t`Miễn phí`
+            : undefined,
+      muted: failed || (!policy && !quote),
+    };
+  }
   const q = quote?.quote;
   const cows = q ? formatNumber(q.cows) : '';
   if (failed)
@@ -35,7 +83,7 @@ export const itemOf = (
     name: plan.name,
     sub: q ? t`Cho ${cows} con` : '',
     price: q?.priceVnd ?? 0,
-    // Every plan is bought once for 12 months, so the card reads "/ năm".
+    // Legacy formula plans are bought once for 12 months, so the card reads "/ năm".
     billingPeriodMonths: 12,
     limits: q && {
       activeCattle: q.cows,

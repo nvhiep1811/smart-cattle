@@ -3,57 +3,32 @@ import { useMutation } from '@tanstack/react-query';
 import React, { useMemo } from 'react';
 import { Pencil, Wand2 } from 'lucide-react';
 import { ApiError } from '@/api/http';
-import { createPlanDraft, updatePlanFormula, type AdminPlan } from '@/api/admin/servicePlans';
+import { createPlanDraft, type AdminPlan } from '@/api/admin/servicePlans';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { Select } from '@/components/ui/Select';
 import { TextField } from '@/components/ui/TextField';
 import { controlClass } from '@/components/ui/classes';
 import { closeDialog } from '@/components/ui/dialogActions';
-import { formatVnd } from '@/utils/format';
 import { cleanCode, codeFromName, codeProblem } from '../planModel';
 import { useDialogDraft } from '@/hooks/useDialogDraft';
 
-// Design: "SmartCattle Super Admin" · A4 Tạo gói — a name, a code that follows the name until the admin edits it
-// (locked once the plan exists), and optionally the formula of a plan to start from. The price lives in the formula
-// and the term is always 12 months, so neither is asked here. The plan is created as a draft: no farm sees it until
-// it is published.
-
-const NONE = '';
-
 export const CreatePlanDialog: React.FC<{
   plans: AdminPlan[];
-  /** "Đổi giá": start from this plan's name and formula. */
-  from?: AdminPlan;
   onClose: () => void;
   onCreated: (plan: AdminPlan) => void;
-}> = ({ plans, from, onClose, onCreated }) => {
-  const draft = useDialogDraft(`create-plan:${from?.plan.id ?? 'new'}`);
+}> = ({ plans, onClose, onCreated }) => {
+  const draft = useDialogDraft('create-plan:new');
   const { t } = useLingui();
   const taken = useMemo(() => new Set(plans.map((p) => p.plan.code)), [plans]);
-  const [name, setName] = draft.useField('name', from?.plan.name ?? '');
-  const [typed, setTyped] = draft.useField<string | null>('typed', () => {
-    if (!from) return null;
-    const baseCode = codeFromName(from.plan.name);
-    const conflict = codeProblem(baseCode, new Set(plans.map((p) => p.plan.code)));
-    return conflict?.suggestion ?? null;
-  });
-  const [base, setBase] = draft.useField('base', from?.plan.id ?? NONE);
-
+  const [name, setName] = draft.useField('name', '');
+  const [typed, setTyped] = draft.useField<string | null>('typed', null);
   const code = typed ?? codeFromName(name);
   const problem = codeProblem(code, taken);
   const suggestion = problem?.suggestion;
-  const withFormula = plans.filter((p) => p.formula);
-  const copied = withFormula.find((p) => p.plan.id === base)?.formula ?? null;
   const valid = name.trim() !== '' && !problem;
 
   const create = useMutation({
-    mutationFn: async () => {
-      // A formula draft needs no price: the server prices it from the formula when it is published.
-      const draft = await createPlanDraft({ code, name: name.trim() });
-      if (!copied) return draft;
-      return updatePlanFormula(draft.plan.id, draft.formulaRevision, copied);
-    },
+    mutationFn: () => createPlanDraft({ code, name: name.trim() }),
     onSuccess: (...args: Parameters<typeof onCreated>) => {
       draft.clear();
       onCreated(...args);
@@ -154,7 +129,10 @@ export const CreatePlanDialog: React.FC<{
             </div>
           )}
           {problem && code && (
-            <span role="alert" className="flex items-center gap-2 text-[13px] font-semibold text-danger">
+            <span
+              role="alert"
+              className="flex items-center gap-2 text-[13px] font-semibold text-danger"
+            >
               {problem.error}
               {suggestion && (
                 <button
@@ -165,31 +143,6 @@ export const CreatePlanDialog: React.FC<{
                   {t`Dùng ${suggestion}`}
                 </button>
               )}
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="plan-base" className="text-xs font-bold leading-4">
-            {t`Sao chép công thức từ`}
-          </label>
-          <Select
-            id="plan-base"
-            value={base}
-            onChange={setBase}
-            options={[
-              { value: NONE, label: t`Bắt đầu trống` },
-              ...withFormula.map((p) => ({
-                value: p.plan.id,
-                label: p.plan.name,
-                description: p.plan.code,
-              })),
-            ]}
-          />
-          {copied && (
-            <span className="mt-1 flex items-center justify-between gap-3 rounded-xl bg-surface-sunken px-3.5 py-2.5 text-[13px] ring-1 ring-inset ring-line dark:bg-white/8 dark:ring-white/12">
-              <span className="text-ink-muted">{t`Phí chung + tiền mỗi con`}</span>
-              <b className="tabular-nums">{`${formatVnd(copied.baseFeeVnd)} + ${formatVnd(copied.perCowVnd)}`}</b>
             </span>
           )}
         </div>

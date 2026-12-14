@@ -592,6 +592,8 @@ export interface components {
       reopenCount: number;
       /** Format: date-time */
       lastReopenedAt: string | null;
+      /** @description Server-derived priority support flag from the farm owner's effective subscription. */
+      planPriority?: boolean;
     };
     TicketDetail: components['schemas']['TicketSummary'] & {
       content: string;

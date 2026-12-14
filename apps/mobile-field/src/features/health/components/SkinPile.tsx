@@ -33,7 +33,7 @@ export const aiTaken = (shots: Shot[]) => shots.filter((s) => s.ai && !s.out).le
 export function unreadable(status: number, code: string | undefined): string | null {
   if (code === 'IMAGE_OUT_OF_SCOPE') return 'Không phải da bò';
   if (status === 422) return 'Chưa rõ da bò';
-  if (status === 403 || code === 'AI_USAGE_LIMIT_EXCEEDED') return 'Hết lượt AI';
+  if (status === 403) return 'Không có quyền quét ảnh';
   return null;
 }
 

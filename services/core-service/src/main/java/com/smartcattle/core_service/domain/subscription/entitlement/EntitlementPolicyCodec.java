@@ -24,6 +24,7 @@ public class EntitlementPolicyCodec {
     private static final Set<String> V1_LIMIT_KEYS = Set.of("activeCattle", "workerSeats");
     private static final Set<String> V2_LIMIT_KEYS = Set.of("activeCattle", "workerSeats", "aiAgentMonthly", "aiVisionMonthly");
     private static final Set<String> V3_LIMIT_KEYS = Set.of("activeCattle", "workerSeats", "aiAgentMonthly", "aiVisionMonthly", "farms");
+    private static final Set<String> V4_LIMIT_KEYS = Set.of("aiAgentWindowLimit", "aiVisionWindowLimit", "aiWindowHours");
     private final JsonMapper json = JsonMapper.builder(JsonFactory.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build())
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
@@ -37,7 +38,7 @@ public class EntitlementPolicyCodec {
             if (!version.isIntegralNumber() || !version.canConvertToLong() || version.longValue() < 0) throw invalid();
             EntitlementPolicy policy = decode(root.get("policy").toString());
             // Existing farm catalog and settlement snapshots still use the legacy policy schemas.
-            if (policy.schemaVersion() == 3) throw invalid();
+            if (policy.schemaVersion() >= 3) throw invalid();
             return new PolicyUpdate(version.longValue(), policy);
         } catch (AppException exception) {
             throw exception;
@@ -53,7 +54,7 @@ public class EntitlementPolicyCodec {
             fields(root, ROOT_KEYS);
             JsonNode schema = root.get("schemaVersion");
             if (!schema.isIntegralNumber() || !schema.canConvertToInt()
-                    || (schema.intValue() != 1 && schema.intValue() != 2 && schema.intValue() != 3)) throw invalid();
+                    || (schema.intValue() < 1 || schema.intValue() > 4)) throw invalid();
             int schemaVersion = schema.intValue();
             JsonNode capabilityList = root.get("capabilities");
             if (!capabilityList.isArray()) throw invalid();
@@ -66,13 +67,19 @@ public class EntitlementPolicyCodec {
                 case 1 -> V1_LIMIT_KEYS;
                 case 2 -> V2_LIMIT_KEYS;
                 case 3 -> V3_LIMIT_KEYS;
+                case 4 -> V4_LIMIT_KEYS;
                 default -> throw invalid();
             });
-            var policy = new EntitlementPolicy(schemaVersion, capabilities,
-                    new PolicyLimits(limit(limits.get("activeCattle")), limit(limits.get("workerSeats")),
+            PolicyLimits parsedLimits = schemaVersion == 4
+                    ? PolicyLimits.windowLimits(
+                            requiredNonNegativeLong(limits.get("aiAgentWindowLimit")),
+                            requiredNonNegativeLong(limits.get("aiVisionWindowLimit")),
+                            requiredWindowHours(limits.get("aiWindowHours")))
+                    : new PolicyLimits(limit(limits.get("activeCattle")), limit(limits.get("workerSeats")),
                             schemaVersion == 1 ? null : monthlyLimit(limits.get("aiAgentMonthly")),
                             schemaVersion == 1 ? null : monthlyLimit(limits.get("aiVisionMonthly")),
-                            schemaVersion == 3 ? limit(limits.get("farms")) : null));
+                            schemaVersion == 3 ? limit(limits.get("farms")) : null);
+            var policy = new EntitlementPolicy(schemaVersion, capabilities, parsedLimits);
             validate(policy);
             return policy;
         } catch (AppException exception) {
@@ -92,31 +99,57 @@ public class EntitlementPolicyCodec {
             if (policy.capabilities().contains(capability)) capabilities.add(capability.name());
         }
         var limits = root.putObject("limits");
-        if (policy.limits().activeCattle() == null) limits.putNull("activeCattle");
-        else limits.put("activeCattle", policy.limits().activeCattle());
-        if (policy.limits().workerSeats() == null) limits.putNull("workerSeats");
-        else limits.put("workerSeats", policy.limits().workerSeats());
-        if (policy.schemaVersion() >= 2) {
-            limits.put("aiAgentMonthly", policy.limits().aiAgentMonthly());
-            limits.put("aiVisionMonthly", policy.limits().aiVisionMonthly());
-        }
-        if (policy.schemaVersion() == 3) {
-            if (policy.limits().farms() == null) limits.putNull("farms");
-            else limits.put("farms", policy.limits().farms());
+        if (policy.schemaVersion() == 4) {
+            limits.put("aiAgentWindowLimit", policy.limits().aiAgentWindowLimit());
+            limits.put("aiVisionWindowLimit", policy.limits().aiVisionWindowLimit());
+            limits.put("aiWindowHours", policy.limits().aiWindowHours());
+        } else {
+            if (policy.limits().activeCattle() == null) limits.putNull("activeCattle");
+            else limits.put("activeCattle", policy.limits().activeCattle());
+            if (policy.limits().workerSeats() == null) limits.putNull("workerSeats");
+            else limits.put("workerSeats", policy.limits().workerSeats());
+            if (policy.schemaVersion() >= 2) {
+                limits.put("aiAgentMonthly", policy.limits().aiAgentMonthly());
+                limits.put("aiVisionMonthly", policy.limits().aiVisionMonthly());
+            }
+            if (policy.schemaVersion() == 3) {
+                if (policy.limits().farms() == null) limits.putNull("farms");
+                else limits.put("farms", policy.limits().farms());
+            }
         }
         return json.writeValueAsString(root);
     }
 
     public void validate(EntitlementPolicy policy) {
-        if (policy == null || (policy.schemaVersion() < 1 || policy.schemaVersion() > 3) || policy.capabilities() == null
+        if (policy == null || (policy.schemaVersion() < 1 || policy.schemaVersion() > 4) || policy.capabilities() == null
                 || policy.capabilities().stream().anyMatch(capability -> capability == null)
-                || policy.limits() == null || negative(policy.limits().activeCattle())
-                || negative(policy.limits().workerSeats())) throw invalid();
+                || policy.limits() == null) throw invalid();
         PolicyLimits limits = policy.limits();
+        if (policy.schemaVersion() == 4) {
+            if (limits.activeCattle() != null || limits.workerSeats() != null || limits.farms() != null
+                    || limits.aiAgentMonthly() != null || limits.aiVisionMonthly() != null) {
+                throw invalid();
+            }
+            if (limits.aiAgentWindowLimit() == null || limits.aiVisionWindowLimit() == null
+                    || limits.aiWindowHours() == null
+                    || negative(limits.aiAgentWindowLimit()) || negative(limits.aiVisionWindowLimit())
+                    || limits.aiWindowHours() < 1 || limits.aiWindowHours() > 168
+                    || (!policy.capabilities().contains(Capability.AI_AGENT) && limits.aiAgentWindowLimit() != 0)
+                    || (!policy.capabilities().contains(Capability.AI_VISION) && limits.aiVisionWindowLimit() != 0)) {
+                throw invalid();
+            }
+            return;
+        }
+        if (limits.aiAgentWindowLimit() != null || limits.aiVisionWindowLimit() != null
+                || limits.aiWindowHours() != null) {
+            throw invalid();
+        }
+        if (negative(limits.activeCattle()) || negative(limits.workerSeats())) throw invalid();
         if (policy.schemaVersion() == 3) {
             if (negative(limits.farms())) throw invalid();
         } else if (limits.farms() != null || policy.capabilities().contains(Capability.FCR_REPORT)
-                || policy.capabilities().contains(Capability.LOT_PROFIT)) {
+                || policy.capabilities().contains(Capability.LOT_PROFIT)
+                || policy.capabilities().contains(Capability.SUPPORT_PRIORITY)) {
             throw invalid();
         }
         if (policy.schemaVersion() == 1) {
@@ -127,6 +160,18 @@ public class EntitlementPolicyCodec {
                 || (!policy.capabilities().contains(Capability.AI_VISION) && limits.aiVisionMonthly() != 0)) {
             throw invalid();
         }
+    }
+
+    private long requiredNonNegativeLong(JsonNode value) {
+        if (value == null || value.isNull()) throw invalid();
+        return limit(value);
+    }
+
+    private int requiredWindowHours(JsonNode value) {
+        if (value == null || value.isNull() || !value.isIntegralNumber() || !value.canConvertToInt()) throw invalid();
+        int hours = value.intValue();
+        if (hours < 1 || hours > 168) throw invalid();
+        return hours;
     }
 
     private boolean negative(Long value) {

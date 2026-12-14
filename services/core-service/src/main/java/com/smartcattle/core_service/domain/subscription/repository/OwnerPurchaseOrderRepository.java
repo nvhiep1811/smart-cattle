@@ -4,7 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.OwnerPlanTermRepository;
+import com.smartcattle.core_service.domain.subscription.pricing.FixedPlanPolicy;
 import com.smartcattle.core_service.domain.subscription.pricing.PlanFormula;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -23,9 +25,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class OwnerPurchaseOrderRepository {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final EntitlementPolicyCodec policyCodec;
 
     public record Pricing(PlanFormula formula, long revision) {}
-    public record RenewalBasis(UUID id, UUID planId, int herdSize, Instant endsAt) {}
+    public record FixedPeriodOffer(UUID planId, String code, String name, boolean defaultPlan, Integer tierRank,
+            FixedPlanPolicy policy, long policyRevision, int billingPeriodMonths, long priceVnd, long priceRevision) {}
+    public record RenewalBasis(UUID id, UUID planId, Integer herdSize, Instant endsAt,
+            int billingPeriodMonths, long fullPeriodPriceVnd, Instant startsAt, int schemaVersion) {
+        public RenewalBasis(UUID id, UUID planId, int herdSize, Instant endsAt) {
+            this(id, planId, herdSize, endsAt, 12, 0L, null, 3);
+        }
+    }
 
     /** Both preparation and settlement acquire this after locking the selected farm. */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -46,6 +56,39 @@ public class OwnerPurchaseOrderRepository {
                 SELECT count(*)=1 AND COALESCE(bool_or(user_id=?),false)
                 FROM farm_memberships WHERE farm_id=? AND farm_role='FARM_OWNER' AND status='ACTIVE'
                 """, Boolean.class, owner, farm));
+    }
+
+    public boolean isFixedPeriodPlan(UUID planId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM service_plans WHERE id=? AND pricing_model='FIXED_PERIOD')
+                """, Boolean.class, planId));
+    }
+
+    public Optional<FixedPeriodOffer> fixedPeriodOffer(UUID planId, int billingPeriodMonths) {
+        return jdbc.query("""
+                SELECT p.id, p.code, p.name, p.is_default, p.tier_rank, p.fixed_policy::text, p.fixed_policy_revision,
+                       pp.billing_period_months, pp.price_vnd, pp.price_revision
+                FROM service_plans p
+                JOIN service_plan_period_prices pp ON pp.service_plan_id = p.id
+                WHERE p.id = ?
+                  AND p.status = 'ACTIVE'
+                  AND p.currency = 'VND'
+                  AND p.pricing_model = 'FIXED_PERIOD'
+                  AND p.fixed_policy IS NOT NULL
+                  AND p.fixed_policy_revision > 0
+                  AND pp.billing_period_months = ?
+                  AND pp.status = 'ACTIVE'
+                """, (rs, row) -> new FixedPeriodOffer(
+                rs.getObject("id", UUID.class),
+                rs.getString("code"),
+                rs.getString("name"),
+                rs.getBoolean("is_default"),
+                rs.getObject("tier_rank", Integer.class),
+                FixedPlanPolicy.fromEntitlementPolicy(policyCodec.decode(rs.getString("fixed_policy"))),
+                rs.getLong("fixed_policy_revision"),
+                rs.getInt("billing_period_months"),
+                rs.getLong("price_vnd"),
+                rs.getLong("price_revision")), planId, billingPeriodMonths).stream().findFirst();
     }
 
     public Optional<Pricing> pricing(UUID plan) {
@@ -90,7 +133,9 @@ public class OwnerPurchaseOrderRepository {
 
     public Optional<RenewalBasis> renewalBasis(UUID owner, Instant at) {
         return jdbc.query("""
-                SELECT id,service_plan_id,herd_size,LEAST(expires_at,converted_at) AS ends_at
+                SELECT id,service_plan_id,herd_size,LEAST(expires_at,converted_at) AS ends_at,
+                       billing_period_months,COALESCE(full_period_price_vnd,price_vnd::bigint) AS full_period_price_vnd,
+                       effective_at,(policy_snapshot->>'schemaVersion')::int AS schema_version
                 FROM owner_plan_terms
                 WHERE owner_user_id=? AND price_vnd>0 AND expires_at IS NOT NULL
                   AND tstzrange(effective_at,LEAST(expires_at,converted_at),'[)') @> ?::timestamptz
@@ -99,7 +144,9 @@ public class OwnerPurchaseOrderRepository {
 
     public Optional<RenewalBasis> renewalBasisIncludingGrace(UUID owner, Instant at) {
         return renewalBasis(owner, at).or(() -> jdbc.query("""
-                SELECT t.id,t.service_plan_id,t.herd_size,t.expires_at AS ends_at
+                SELECT t.id,t.service_plan_id,t.herd_size,t.expires_at AS ends_at,
+                       t.billing_period_months,COALESCE(t.full_period_price_vnd,t.price_vnd::bigint) AS full_period_price_vnd,
+                       t.effective_at,(t.policy_snapshot->>'schemaVersion')::int AS schema_version
                 FROM owner_plan_terms t
                 WHERE t.owner_user_id=? AND t.price_vnd>0 AND t.expires_at>? AND t.expires_at<=?
                   AND (t.converted_at IS NULL OR t.converted_at>=t.expires_at)
@@ -121,7 +168,10 @@ public class OwnerPurchaseOrderRepository {
                 WHERE o.farm_id=? AND o.owner_user_id=? AND o.id=? AND o.operation='RENEW'
                   AND c.id IS NOT DISTINCT FROM ?::uuid
                   AND COALESCE(c.target_plan_id,t.service_plan_id)=o.plan_id
-                  AND COALESCE(c.herd_size,t.herd_size)=o.herd_size
+                  AND (
+                      (o.herd_size IS NOT NULL AND COALESCE(c.herd_size,t.herd_size)=o.herd_size)
+                      OR (o.herd_size IS NULL AND COALESCE(c.target_billing_period_months,t.billing_period_months)=o.billing_period_months)
+                  )
                   AND t.price_vnd>0 AND t.expires_at IS NOT NULL
                   AND t.effective_at<=o.created_at AND LEAST(t.expires_at,t.converted_at)=o.basis_expires_at
                 """, basis, farm, owner, order, scheduledChange);
@@ -132,7 +182,9 @@ public class OwnerPurchaseOrderRepository {
 
     public Optional<RenewalBasis> lockedRenewalBasis(UUID farm, UUID owner, UUID order) {
         return jdbc.query("""
-                SELECT t.id,t.service_plan_id,t.herd_size,o.basis_expires_at AS ends_at
+                SELECT t.id,t.service_plan_id,t.herd_size,o.basis_expires_at AS ends_at,
+                       t.billing_period_months,COALESCE(t.full_period_price_vnd,t.price_vnd::bigint) AS full_period_price_vnd,
+                       t.effective_at,(t.policy_snapshot->>'schemaVersion')::int AS schema_version
                 FROM subscription_orders o JOIN owner_term_renewal_orders r ON r.subscription_order_id=o.id
                 JOIN owner_plan_terms t ON t.id=r.basis_term_id AND t.owner_user_id=o.owner_user_id
                 LEFT JOIN owner_plan_scheduled_changes c ON c.basis_term_id=t.id
@@ -143,7 +195,10 @@ public class OwnerPurchaseOrderRepository {
                   AND LEAST(t.expires_at,t.converted_at)=o.basis_expires_at
                   AND c.id IS NOT DISTINCT FROM r.scheduled_change_id
                   AND COALESCE(c.target_plan_id,t.service_plan_id)=o.plan_id
-                  AND COALESCE(c.herd_size,t.herd_size)=o.herd_size
+                  AND (
+                      (o.herd_size IS NOT NULL AND COALESCE(c.herd_size,t.herd_size)=o.herd_size)
+                      OR (o.herd_size IS NULL AND COALESCE(c.target_billing_period_months,t.billing_period_months)=o.billing_period_months)
+                  )
                 FOR UPDATE OF t
                 """, this::renewalBasis, farm, owner, order).stream().findFirst();
     }
@@ -160,7 +215,14 @@ public class OwnerPurchaseOrderRepository {
     }
 
     private RenewalBasis renewalBasis(ResultSet row, int index) throws SQLException {
-        return new RenewalBasis(row.getObject("id", UUID.class), row.getObject("service_plan_id", UUID.class),
-                row.getInt("herd_size"), row.getTimestamp("ends_at").toInstant());
+        return new RenewalBasis(
+                row.getObject("id", UUID.class),
+                row.getObject("service_plan_id", UUID.class),
+                row.getObject("herd_size", Integer.class),
+                row.getTimestamp("ends_at").toInstant(),
+                row.getInt("billing_period_months"),
+                row.getLong("full_period_price_vnd"),
+                row.getTimestamp("effective_at").toInstant(),
+                row.getInt("schema_version"));
     }
 }

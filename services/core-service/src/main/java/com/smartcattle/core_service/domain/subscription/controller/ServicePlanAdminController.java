@@ -8,9 +8,13 @@ import com.smartcattle.core_service.domain.subscription.dto.PlanFormulaRequests;
 import com.smartcattle.core_service.domain.subscription.dto.ChangeServicePlanStatusRequest;
 import com.smartcattle.core_service.domain.subscription.dto.RenameServicePlanRequest;
 import com.smartcattle.core_service.domain.subscription.dto.CreateServicePlanRequest;
+import com.smartcattle.core_service.domain.subscription.dto.FixedPlanDtos.PreviewFixedPricingRequest;
+import com.smartcattle.core_service.domain.subscription.dto.FixedPlanDtos.PreviewFixedPricingResponse;
+import com.smartcattle.core_service.domain.subscription.dto.FixedPlanDtos.UpdateFixedPricingRequest;
 import com.smartcattle.core_service.domain.subscription.dto.InvalidPlanFields;
 import com.smartcattle.core_service.domain.subscription.dto.UpdateServicePlanRequest;
 import com.smartcattle.core_service.domain.subscription.service.ServicePlanAdminService;
+import com.smartcattle.core_service.domain.subscription.service.ServicePlanFixedAdminService;
 import com.smartcattle.core_service.domain.subscription.pricing.PlanQuote;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -36,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasRole('SUPER_ADMIN')")
 public class ServicePlanAdminController {
     private final ServicePlanAdminService service;
+    private final ServicePlanFixedAdminService fixedService;
 
     @ExceptionHandler(InvalidPlanFields.class)
     public ResponseEntity<ApiResponse<Map<String, String>>> invalidPlan(InvalidPlanFields ex) {
@@ -58,6 +63,18 @@ public class ServicePlanAdminController {
     @PostMapping("/formula/preview")
     public ApiResponse<PlanQuote> previewFormula(@Valid @RequestBody PlanFormulaRequests.Preview request) {
         return ApiResponse.success("Service plan formula calculated", service.previewFormula(request));
+    }
+
+    @PutMapping("/{id}/fixed-pricing")
+    public ApiResponse<AdminServicePlanWithFormulaDto> updateFixedPricing(
+            @PathVariable UUID id, @Valid @RequestBody UpdateFixedPricingRequest request) {
+        return ApiResponse.success("Service plan fixed pricing updated", fixedService.updateFixedPricing(id, request));
+    }
+
+    @PostMapping("/fixed-pricing/preview")
+    public ApiResponse<PreviewFixedPricingResponse> previewFixedPricing(
+            @Valid @RequestBody PreviewFixedPricingRequest request) {
+        return ApiResponse.success("Service plan fixed pricing calculated", fixedService.previewFixedPricing(request));
     }
 
     @PostMapping

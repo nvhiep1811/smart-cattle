@@ -10,8 +10,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.function.Supplier;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -22,7 +22,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Bounded local reconciliation. Admission proofs are discovered from SQL, never from HTTP. */
 @Service
 @Slf4j
-@RequiredArgsConstructor
 public class AiUsageRecoveryService {
     private static final Duration TOMBSTONE_RETENTION = Duration.ofDays(90);
     private final AiUsageRepository repository;
@@ -31,6 +30,38 @@ public class AiUsageRecoveryService {
     private final Clock aiUsageClock;
     private final MeterRegistry metrics;
     private final PlatformTransactionManager transactions;
+    private final OwnerAiWindowRepository windows;
+    private final AiAddonFallbackAllocator addonAllocator;
+
+    @Autowired
+    public AiUsageRecoveryService(
+            AiUsageRepository repository,
+            AiResultEvidenceReader evidence,
+            AiUsageProperties properties,
+            Clock aiUsageClock,
+            MeterRegistry metrics,
+            PlatformTransactionManager transactions,
+            OwnerAiWindowRepository windows,
+            @Autowired(required = false) AiAddonFallbackAllocator addonAllocator) {
+        this.repository = repository;
+        this.evidence = evidence;
+        this.properties = properties;
+        this.aiUsageClock = aiUsageClock;
+        this.metrics = metrics;
+        this.transactions = transactions;
+        this.windows = windows;
+        this.addonAllocator = addonAllocator;
+    }
+
+    public AiUsageRecoveryService(
+            AiUsageRepository repository,
+            AiResultEvidenceReader evidence,
+            AiUsageProperties properties,
+            Clock aiUsageClock,
+            MeterRegistry metrics,
+            PlatformTransactionManager transactions) {
+        this(repository, evidence, properties, aiUsageClock, metrics, transactions, null, null);
+    }
 
     public int reconcile(Instant now, int limit) {
         validate(now, limit);
@@ -86,13 +117,24 @@ public class AiUsageRecoveryService {
         if (stored.state() != AiOperationState.RESERVED) {
             var result = evidence.find(stored, aiUsageClock);
             if (result.isPresent()) {
-                repository.reconcileSuccess(stored, result.orElseThrow(), aiUsageClock.instant());
+                Instant reconciledAt = aiUsageClock.instant();
+                repository.reconcileSuccess(stored, result.orElseThrow(), reconciledAt);
+                boolean committedWindow = windows != null && windows.commitAllocation(stored.id(), reconciledAt).isPresent();
+                if (!committedWindow && addonAllocator != null) {
+                    addonAllocator.commitIfAddon(stored.id(), reconciledAt);
+                }
                 return "SUCCEEDED";
             }
         }
         Instant now = aiUsageClock.instant(); // Fresh after all lock waits; client retries never extend it.
         if (now.isBefore(stored.deadline())) return null;
         repository.expire(stored, now);
+        if (windows != null) {
+            windows.releaseAllocation(stored.id(), now);
+        }
+        if (addonAllocator != null) {
+            addonAllocator.releaseIfAddon(stored.id(), now);
+        }
         return stored.state() == AiOperationState.RESERVED ? "FAILED" : "ABANDONED";
     }
 

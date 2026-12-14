@@ -25,9 +25,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import java.util.function.Supplier;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -38,7 +39,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Owns short durable boundaries only. Suppliers must perform local SQL, never external I/O. */
 @Service
-@RequiredArgsConstructor
 public class AiUsageService {
     private final AiUsageRepository repository;
     private final AiQuotaResolver quotas;
@@ -48,6 +48,45 @@ public class AiUsageService {
     private final MeterRegistry metrics;
     private final PlatformTransactionManager transactions;
     private final MembershipSessionAccess membershipSessions;
+    private final OwnerAiWindowRepository windows;
+    private final AiAddonFallbackAllocator addonAllocator;
+
+    @Autowired
+    public AiUsageService(
+            AiUsageRepository repository,
+            AiQuotaResolver quotas,
+            SubscriptionPolicyProperties policyProperties,
+            AiUsageProperties properties,
+            Clock aiUsageClock,
+            MeterRegistry metrics,
+            PlatformTransactionManager transactions,
+            MembershipSessionAccess membershipSessions,
+            OwnerAiWindowRepository windows,
+            @Autowired(required = false) AiAddonFallbackAllocator addonAllocator) {
+        this.repository = repository;
+        this.quotas = quotas;
+        this.policyProperties = policyProperties;
+        this.properties = properties;
+        this.aiUsageClock = aiUsageClock;
+        this.metrics = metrics;
+        this.transactions = transactions;
+        this.membershipSessions = membershipSessions;
+        this.windows = windows;
+        this.addonAllocator = addonAllocator;
+    }
+
+    public AiUsageService(
+            AiUsageRepository repository,
+            AiQuotaResolver quotas,
+            SubscriptionPolicyProperties policyProperties,
+            AiUsageProperties properties,
+            Clock aiUsageClock,
+            MeterRegistry metrics,
+            PlatformTransactionManager transactions,
+            MembershipSessionAccess membershipSessions) {
+        this(repository, quotas, policyProperties, properties, aiUsageClock, metrics, transactions,
+                membershipSessions, null, null);
+    }
 
     public AiAdmission admit(AiRequest request) {
         if (request == null || request.farmId() == null || request.actorId() == null || request.kind() == null
@@ -81,7 +120,22 @@ public class AiUsageService {
             now = aiUsageClock.instant();
             if (!key.month().equals(YearMonth.from(now.atOffset(ZoneOffset.UTC)))) throw new AppException(ErrorCode.CONFLICT);
             AiQuota quota = resolve(request, now);
-            if (AiQuotaResolver.usesOwnerTerm(quota)) {
+            boolean useWindow = AiQuotaResolver.isWindowQuota(quota);
+            UUID lockedOwner = null;
+            if (useWindow) {
+                if (windows == null) throw new IllegalStateException("OwnerAiWindowRepository required for v4 window quota");
+                lockedOwner = quotas.ownerOf(request.farmId());
+                windows.lockOwnerMeter(lockedOwner, request.kind().meter());
+                now = aiUsageClock.instant();
+                if (!key.month().equals(YearMonth.from(now.atOffset(ZoneOffset.UTC)))) {
+                    throw new AppException(ErrorCode.CONFLICT);
+                }
+                quota = resolve(request, now);
+                // A term can change while waiting. Never admit against a different, unlocked meter.
+                if (!AiQuotaResolver.isWindowQuota(quota) || !lockedOwner.equals(quotas.ownerOf(request.farmId()))) {
+                    throw new AppException(ErrorCode.CONFLICT);
+                }
+            } else if (AiQuotaResolver.usesOwnerTerm(quota)) {
                 UUID owner = quotas.ownerOf(request.farmId());
                 repository.lockOwnerBucket(owner, request.kind().meter(), period);
                 now = aiUsageClock.instant();
@@ -89,6 +143,7 @@ public class AiUsageService {
                     throw new AppException(ErrorCode.CONFLICT);
                 }
                 quota = resolve(request, now);
+                if (AiQuotaResolver.isWindowQuota(quota)) throw new AppException(ErrorCode.CONFLICT);
                 if (AiQuotaResolver.usesOwnerTerm(quota)) {
                     if (!owner.equals(quotas.ownerOf(request.farmId()))) throw new AppException(ErrorCode.CONFLICT);
                     bucket = repository.readOwnerBucket(owner, request.kind().meter(), period);
@@ -98,6 +153,33 @@ public class AiUsageService {
             if (quota.snapshot() != null) {
                 Capability capability = request.kind().meter() == AiUsageDtos.AiMeter.AGENT ? Capability.AI_AGENT : Capability.AI_VISION;
                 if (!quota.snapshot().policy().capabilities().contains(capability)) deny(ErrorCode.FEATURE_NOT_INCLUDED, request);
+            }
+            if (useWindow) {
+                var activeWindow = windows.findActiveWindow(lockedOwner, request.kind().meter(), now, true).orElse(null);
+                long used = activeWindow == null ? 0L : activeWindow.used();
+                long reserved = activeWindow == null ? 0L : activeWindow.reserved();
+                long remaining = quota.limit() == null ? Long.MAX_VALUE : AiUsageDtos.remaining(quota.limit(), used, reserved);
+                boolean useAddon = false;
+                if (remaining == 0L) {
+                    if (addonAllocator != null && addonAllocator.remainingBalance(lockedOwner, request.kind().meter(), now) > 0L) {
+                        useAddon = policyProperties.mode() == EnforcementMode.ENFORCE;
+                    } else {
+                        deny(ErrorCode.AI_USAGE_LIMIT_EXCEEDED, request);
+                    }
+                }
+                Operation op = repository.reserve(request, key, period, AiQuotaResolver.ledgerQuota(quota),
+                        now, now.plus(properties.deadline()));
+                if (useAddon) {
+                    if (addonAllocator.tryReserveOne(op.id(), lockedOwner, request.kind().meter(), now).isEmpty()) {
+                        throw new AppException(ErrorCode.AI_USAGE_LIMIT_EXCEEDED);
+                    }
+                } else if (remaining > 0L && (quota.limit() == null || quota.limit() > 0L)) {
+                    var targetWin = activeWindow != null ? activeWindow
+                            : windows.openWindow(lockedOwner, request.kind().meter(), now,
+                                    now.plus(AiQuotaResolver.windowHours(quota), ChronoUnit.HOURS));
+                    windows.reservePlanWindowSlot(op.id(), lockedOwner, request.kind().meter(), targetWin.id());
+                }
+                return new Accepted(op.handle());
             }
             if (quota.limit() != null && AiUsageDtos.remaining(quota.limit(), bucket.used(), bucket.reserved()) == 0L) {
                 deny(ErrorCode.AI_USAGE_LIMIT_EXCEEDED, request);
@@ -140,6 +222,7 @@ public class AiUsageService {
             now = aiUsageClock.instant();
             if (!now.isBefore(stored.deadline())) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
             repository.succeed(stored, completion.result(), now);
+            commitQuotaAllocation(stored, now);
             return completion.response();
         });
     }
@@ -151,7 +234,11 @@ public class AiUsageService {
         transaction(() -> {
             var stored = lock(handle);
             if (terminal(stored.state())) return null;
-            repository.fail(stored, evidence == AiFailureEvidence.UNKNOWN, code, aiUsageClock.instant());
+            Instant now = aiUsageClock.instant();
+            repository.fail(stored, evidence == AiFailureEvidence.UNKNOWN, code, now);
+            if (evidence != AiFailureEvidence.UNKNOWN) {
+                releaseQuotaAllocation(stored, now);
+            }
             return null;
         });
     }
@@ -172,8 +259,46 @@ public class AiUsageService {
             now = aiUsageClock.instant();
             if (!now.isBefore(stored.deadline())) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
             repository.fail(stored, evidence == AiFailureEvidence.UNKNOWN, code, now);
+            if (evidence != AiFailureEvidence.UNKNOWN) {
+                releaseQuotaAllocation(stored, now);
+            }
             return true;
         });
+    }
+
+    private void commitQuotaAllocation(Operation stored, Instant now) {
+        var committed = windows == null ? java.util.Optional.<OwnerAiWindowRepository.WindowState>empty()
+                : windows.commitAllocation(stored.id(), now);
+        if (committed.isPresent()) {
+            var win = committed.get();
+            try {
+                var currentQuota = quotas.resolve(stored.farm(), stored.meter(), now);
+                if (currentQuota.limit() != null && currentQuota.limit() > 0L) {
+                    long rem = AiUsageDtos.remaining(currentQuota.limit(), win.used(), win.reserved());
+                    long limit = currentQuota.limit();
+                    for (int pct : new int[] {20, 10, 0}) {
+                        boolean crossed = pct == 0 ? rem == 0L : rem * 100L <= limit * pct;
+                        if (crossed && windows.recordAlertIfFirst(win.ownerId(), win.id(), stored.meter(), pct)) {
+                            metrics.counter("smartcattle.ai.window.threshold_crossed",
+                                    "meter", stored.meter().name(), "threshold", String.valueOf(pct)).increment();
+                        }
+                    }
+                }
+            } catch (AppException ignored) {
+                // Alert check is best-effort; never fail an already-succeeded AI completion.
+            }
+        } else if (addonAllocator != null) {
+            addonAllocator.commitIfAddon(stored.id(), now);
+        }
+    }
+
+    private void releaseQuotaAllocation(Operation stored, Instant now) {
+        if (windows != null) {
+            windows.releaseAllocation(stored.id(), now);
+        }
+        if (addonAllocator != null) {
+            addonAllocator.releaseIfAddon(stored.id(), now);
+        }
     }
 
     private void authorize(UUID farm, UUID actor, boolean lock) {

@@ -13,20 +13,33 @@ import java.util.UUID;
 public final class EntitlementDtos {
     private EntitlementDtos() {}
 
-    public enum Capability { AI_AGENT, AI_VISION, FCR_REPORT, LOT_PROFIT }
+    public enum Capability { AI_AGENT, AI_VISION, FCR_REPORT, LOT_PROFIT, SUPPORT_PRIORITY }
     public enum Capacity { ACTIVE_CATTLE, WORKER_SEATS, FARMS }
     public enum PolicyState { EXPLICIT, LEGACY_COMPAT, UNCONFIGURED }
     public enum EnforcementMode { OFF, OBSERVE, ENFORCE }
-    public record PolicyLimits(Long activeCattle, Long workerSeats,
+    public record PolicyLimits(
+            Long activeCattle,
+            Long workerSeats,
             @JsonInclude(JsonInclude.Include.NON_NULL) Long aiAgentMonthly,
             @JsonInclude(JsonInclude.Include.NON_NULL) Long aiVisionMonthly,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Long farms) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long farms,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long aiAgentWindowLimit,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long aiVisionWindowLimit,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer aiWindowHours) {
+        public PolicyLimits(Long activeCattle, Long workerSeats, Long aiAgentMonthly, Long aiVisionMonthly, Long farms) {
+            this(activeCattle, workerSeats, aiAgentMonthly, aiVisionMonthly, farms, null, null, null);
+        }
+
         public PolicyLimits(Long activeCattle, Long workerSeats, Long aiAgentMonthly, Long aiVisionMonthly) {
-            this(activeCattle, workerSeats, aiAgentMonthly, aiVisionMonthly, null);
+            this(activeCattle, workerSeats, aiAgentMonthly, aiVisionMonthly, null, null, null, null);
         }
 
         public PolicyLimits(Long activeCattle, Long workerSeats) {
-            this(activeCattle, workerSeats, null, null);
+            this(activeCattle, workerSeats, null, null, null, null, null, null);
+        }
+
+        public static PolicyLimits windowLimits(long aiAgentWindowLimit, long aiVisionWindowLimit, int aiWindowHours) {
+            return new PolicyLimits(null, null, null, null, null, aiAgentWindowLimit, aiVisionWindowLimit, aiWindowHours);
         }
     }
     public record EntitlementPolicy(int schemaVersion, Set<Capability> capabilities, PolicyLimits limits) {

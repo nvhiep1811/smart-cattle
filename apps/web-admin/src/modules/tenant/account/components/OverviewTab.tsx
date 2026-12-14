@@ -63,15 +63,17 @@ export const OverviewTab: React.FC<{
 }) => {
   const { t } = useLingui();
   const { plan, profile, isFree } = data;
-  const cows = formatNumber(plan.cows);
   const planName = plan.name;
-  const title = t`${planName} · ${cows} con`;
+  const cows = plan.cows != null ? formatNumber(plan.cows) : null;
+  const title = cows ? t`${planName} · ${cows} con` : planName;
   const startedAt = formatDate(plan.startedAt);
   const endsAt = formatDate(plan.endsAt);
   const price = formatVnd(plan.priceVnd);
   const sub = isFree
     ? t`Dùng ngay khi tạo tài khoản, không hết hạn`
-    : t`${price} / năm · Kỳ ${startedAt} – ${endsAt}`;
+    : plan.billingPeriodMonths === 1
+      ? t`${price} / tháng · Kỳ ${startedAt} – ${endsAt}`
+      : t`${price} / năm · Kỳ ${startedAt} – ${endsAt}`;
   const days = plan.daysLeft ?? 0;
   // After the grace week an unrenewed account reads as Free; OVER_LIMIT says it still uses more than Free allows.
   const chip =
@@ -99,8 +101,9 @@ export const OverviewTab: React.FC<{
   const [note, setNote] = useState<{ text: string; done: boolean }>({ text: '', done: false });
   const nextEnds = formatDate(data.nextTerm?.endsAt);
   const bookedName = data.scheduledChange?.planName ?? '';
-  const bookedCows = formatNumber(data.scheduledChange?.cows ?? 0);
-  // The footer line: a paid next year first, then a booked downgrade, else the expiry.
+  const bookedCows =
+    data.scheduledChange?.cows != null ? formatNumber(data.scheduledChange.cows) : null;
+  // The footer line: a paid next period first, then a booked downgrade, else the expiry.
   const footLine =
     plan.state === 'OVER_LIMIT'
       ? t`Đang dùng quá gói ${planName}: chưa thêm được bò, nhân viên, trại`
@@ -111,7 +114,9 @@ export const OverviewTab: React.FC<{
           : data.nextTerm
             ? t`Đã gia hạn đến ${nextEnds}`
             : data.scheduledChange
-              ? t`Hạn ${endsAt} · lần gia hạn tới: ${bookedName} · ${bookedCows} con`
+              ? bookedCows
+                ? t`Hạn ${endsAt} · lần gia hạn tới: ${bookedName} · ${bookedCows} con`
+                : t`Hạn ${endsAt} · lần gia hạn tới: ${bookedName}`
               : t`Hạn ${endsAt}`;
 
   return (

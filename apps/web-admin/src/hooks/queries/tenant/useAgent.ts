@@ -16,6 +16,8 @@ import {
   listProposals,
   rejectProposal,
 } from '@/api/tenant/agent';
+import { workerKeys } from './useWorkers';
+import { accountKeys } from './useAccount';
 import { useFarmSession } from '@/hooks/useFarmSession';
 
 // Keys start with 'tenant' so switching farm drops them (FarmSessionContext.selectFarm).
@@ -88,6 +90,8 @@ export const useSendToAgent = () => {
     },
     onSettled: (_data, _error, { conversationId }) =>
       Promise.all([
+        client.invalidateQueries({ queryKey: workerKeys.entitlements(farmId) }),
+        client.invalidateQueries({ queryKey: accountKeys.overview(farmId) }),
         client.invalidateQueries({ queryKey: agentKeys.conversation(farmId, conversationId) }),
         client.invalidateQueries({ queryKey: agentKeys.conversations(farmId) }),
         client.invalidateQueries({ queryKey: agentKeys.proposals(farmId) }),

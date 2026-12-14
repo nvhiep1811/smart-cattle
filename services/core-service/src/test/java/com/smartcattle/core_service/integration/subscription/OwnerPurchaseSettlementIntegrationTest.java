@@ -356,7 +356,8 @@ class OwnerPurchaseSettlementIntegrationTest extends MultiFarmTestFixture {
         assertThat(paid.priceVnd()).isEqualByComparingTo(BigDecimal.valueOf(ANNUAL_PRICE));
         assertThat(paid.snapshot().policyRevision()).isEqualTo(1);
         assertThat(paid.snapshot().policy().limits()).isEqualTo(new PolicyLimits(200L, 7L, 200L, 300L, 3L));
-        assertThat(paid.snapshot().policy().capabilities()).containsExactlyInAnyOrder(Capability.values());
+        assertThat(paid.snapshot().policy().capabilities()).containsExactlyInAnyOrder(
+                Capability.AI_AGENT, Capability.AI_VISION, Capability.FCR_REPORT, Capability.LOT_PROFIT);
         return paid;
     }
 }

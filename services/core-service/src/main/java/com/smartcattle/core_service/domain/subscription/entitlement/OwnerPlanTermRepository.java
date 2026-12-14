@@ -11,19 +11,41 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
-@RequiredArgsConstructor
 public class OwnerPlanTermRepository {
     public static final Duration GRACE = Duration.ofDays(7);
     private final JdbcTemplate jdbc;
     private final EntitlementPolicyCodec codec;
+    private final boolean fixedFreeCutoverEnabled;
 
-    public record OwnerTerm(UUID id, UUID owner, UUID planId, int herdSize, BigDecimal priceVnd,
-            Instant effectiveAt, Instant expiresAt, PolicySnapshot snapshot) {}
+    @Autowired
+    public OwnerPlanTermRepository(
+            JdbcTemplate jdbc,
+            EntitlementPolicyCodec codec,
+            @Value("${app.subscription.fixed-free-cutover.enabled:false}") boolean fixedFreeCutoverEnabled) {
+        this.jdbc = jdbc;
+        this.codec = codec;
+        this.fixedFreeCutoverEnabled = fixedFreeCutoverEnabled;
+    }
+
+    public OwnerPlanTermRepository(JdbcTemplate jdbc, EntitlementPolicyCodec codec) {
+        this(jdbc, codec, false);
+    }
+
+    public record OwnerTerm(UUID id, UUID owner, UUID planId, Integer herdSize, BigDecimal priceVnd,
+            Instant effectiveAt, Instant expiresAt, PolicySnapshot snapshot,
+            int billingPeriodMonths, long fullPeriodPriceVnd) {
+        public OwnerTerm(UUID id, UUID owner, UUID planId, Integer herdSize, BigDecimal priceVnd,
+                Instant effectiveAt, Instant expiresAt, PolicySnapshot snapshot) {
+            this(id, owner, planId, herdSize, priceVnd, effectiveAt, expiresAt, snapshot,
+                    12, priceVnd == null ? 0L : priceVnd.longValue());
+        }
+    }
     public enum Phase { CURRENT, GRACE, RETURNED_FREE, DEFAULT_FREE }
     public record Access(OwnerTerm term, Phase phase) {}
 
@@ -33,7 +55,7 @@ public class OwnerPlanTermRepository {
         return jdbc.query("""
                 SELECT id,service_plan_id,herd_size,price_vnd,effective_at,
                        CASE WHEN expires_at IS NOT NULL THEN LEAST(expires_at,converted_at) END AS expires_at,
-                       policy_snapshot,policy_revision
+                       policy_snapshot,policy_revision,billing_period_months,full_period_price_vnd
                 FROM owner_plan_terms
                 WHERE owner_user_id=? AND tstzrange(effective_at, LEAST(expires_at, converted_at), '[)') @> ?::timestamptz
                 """, (rs, row) -> term(rs, owner), owner, Timestamp.from(at)).stream().findFirst();
@@ -41,9 +63,18 @@ public class OwnerPlanTermRepository {
 
     public Optional<Access> accessAt(UUID owner, Instant at) {
         var current = effectiveAt(owner, at);
-        if (current.isPresent()) return current.map(term -> new Access(term, Phase.CURRENT));
+        if (current.isPresent()) {
+            OwnerTerm active = current.get();
+            // High 01: transparently cut over legacy v3 Free owners to v4 fixed Free when cutover is active.
+            if (active.priceVnd().signum() == 0 && active.expiresAt() == null
+                    && active.snapshot().policy().schemaVersion() == 3 && usesFixedFreeModel()) {
+                return Optional.of(new Access(fixedFree(owner, active.effectiveAt()), Phase.CURRENT));
+            }
+            return Optional.of(new Access(active, Phase.CURRENT));
+        }
         var previous = jdbc.query("""
-                SELECT id,service_plan_id,herd_size,price_vnd,effective_at,expires_at,policy_snapshot,policy_revision
+                SELECT id,service_plan_id,herd_size,price_vnd,effective_at,expires_at,policy_snapshot,policy_revision,
+                       billing_period_months,full_period_price_vnd
                 FROM owner_plan_terms
                 WHERE owner_user_id=? AND price_vnd>0 AND expires_at<=?
                   AND (converted_at IS NULL OR converted_at>=expires_at)
@@ -57,7 +88,20 @@ public class OwnerPlanTermRepository {
         return Optional.of(new Access(free(owner, graceEnd), Phase.RETURNED_FREE));
     }
 
+    public boolean usesFixedFreeModel() {
+        if (fixedFreeCutoverEnabled) return true;
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(
+                    SELECT 1 FROM service_plans
+                    WHERE is_default AND status = 'ACTIVE' AND pricing_model = 'FIXED_PERIOD'
+                )
+                """, Boolean.class));
+    }
+
     private OwnerTerm free(UUID owner, Instant at) {
+        if (usesFixedFreeModel()) {
+            return fixedFree(owner, at);
+        }
         return jdbc.query("""
                 SELECT plan_id,cows,revision,policy FROM owner_free_offer
                 """, (row, index) -> {
@@ -68,13 +112,29 @@ public class OwnerPlanTermRepository {
                 new AppException(ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE, "The active default plan requires a valid free formula"));
     }
 
+    private OwnerTerm fixedFree(UUID owner, Instant at) {
+        return jdbc.query("""
+                SELECT plan_id,revision,policy FROM owner_free_fixed_offer
+                """, (row, index) -> {
+                    UUID plan = row.getObject("plan_id", UUID.class);
+                    var snapshot = new PolicySnapshot(plan, row.getLong("revision"), codec.decode(row.getString("policy")));
+                    return new OwnerTerm(null, owner, plan, null, BigDecimal.ZERO, at, null, snapshot);
+                }).stream().findFirst().orElseThrow(() ->
+                new AppException(ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE, "The active default plan requires a valid fixed free policy"));
+    }
+
     private OwnerTerm term(ResultSet row, UUID owner) throws SQLException {
         UUID plan = row.getObject("service_plan_id", UUID.class);
         Timestamp expires = row.getTimestamp("expires_at");
         var snapshot = new PolicySnapshot(plan, row.getLong("policy_revision"), codec.decode(row.getString("policy_snapshot")));
-        return new OwnerTerm(row.getObject("id", UUID.class), owner, plan, row.getInt("herd_size"),
-                row.getBigDecimal("price_vnd"), row.getTimestamp("effective_at").toInstant(),
-                expires == null ? null : expires.toInstant(), snapshot);
+        BigDecimal price = row.getBigDecimal("price_vnd");
+        Long fullPrice = row.getObject("full_period_price_vnd", Long.class);
+        int periodMonths = row.getInt("billing_period_months");
+        return new OwnerTerm(row.getObject("id", UUID.class), owner, plan, row.getObject("herd_size", Integer.class),
+                price, row.getTimestamp("effective_at").toInstant(),
+                expires == null ? null : expires.toInstant(), snapshot,
+                periodMonths == 0 ? 12 : periodMonths,
+                fullPrice != null ? fullPrice : price.longValue());
     }
 
     public void insert(OwnerTerm term) {
@@ -94,11 +154,13 @@ public class OwnerPlanTermRepository {
         }
         jdbc.update("""
                 INSERT INTO owner_plan_terms(id,owner_user_id,service_plan_id,herd_size,price_vnd,
-                    effective_at,expires_at,policy_snapshot,policy_revision,source_order_id)
-                VALUES (?,?,?,?,?,?,?,?::jsonb,?,?)
+                    effective_at,expires_at,policy_snapshot,policy_revision,source_order_id,
+                    billing_period_months,full_period_price_vnd)
+                VALUES (?,?,?,?,?,?,?,?::jsonb,?,?,?,?)
                 """, term.id(), term.owner(), term.planId(), term.herdSize(), term.priceVnd(),
                 Timestamp.from(term.effectiveAt()), term.expiresAt() == null ? null : Timestamp.from(term.expiresAt()),
-                codec.encode(term.snapshot().policy()), term.snapshot().policyRevision(), order);
+                codec.encode(term.snapshot().policy()), term.snapshot().policyRevision(), order,
+                term.billingPeriodMonths(), term.fullPeriodPriceVnd());
     }
 
     public void convertFree(UUID owner, UUID term, Instant at) {

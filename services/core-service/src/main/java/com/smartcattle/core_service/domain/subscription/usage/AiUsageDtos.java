@@ -43,7 +43,16 @@ public final class AiUsageDtos {
             String safeDraftMessage, UUID proposalId) {}
     public record AiCompletion<T>(T response, AiResultRef result) {}
     public record AiMeterUsage(AiMeter meter, AiUsagePolicyState state, Long limit, long used,
-            long reserved, Long remaining, Instant purchasedCoverageEnd) {}
+            long reserved, Long remaining, Instant purchasedCoverageEnd,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Instant windowStartsAt,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Instant windowResetsAt,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Integer windowHours,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Long addonBalance) {
+        public AiMeterUsage(AiMeter meter, AiUsagePolicyState state, Long limit, long used,
+                long reserved, Long remaining, Instant purchasedCoverageEnd) {
+            this(meter, state, limit, used, reserved, remaining, purchasedCoverageEnd, null, null, null, null);
+        }
+    }
     public record AiUsageView(AiPeriod period, List<AiMeterUsage> meters) {}
     /** Public reference only: deliberately excludes generated draft text and internal dispatch proof. */
     public record AiOperationResultRef(AiOperationKind kind, UUID resourceId, String draftKind, UUID proposalId) {}

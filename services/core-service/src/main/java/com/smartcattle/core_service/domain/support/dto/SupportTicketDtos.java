@@ -47,7 +47,20 @@ public final class SupportTicketDtos {
             SenderRole lastMessageBy, Instant lastMessageAt,
             Instant resolvedAt, Instant autoCloseAt, Instant closedAt, CloseReason closeReason,
             String createdByName, MemberRole createdByRole, Integer rating,
-            Instant acceptedAt, int reopenCount, Instant lastReopenedAt) { }
+            Instant acceptedAt, int reopenCount, Instant lastReopenedAt, boolean planPriority) {
+        public Summary(UUID id, UUID farmId, UUID createdBy, String title,
+                Category category, Priority priority, Status status, UUID assignedAdminId,
+                Instant createdAt, Instant updatedAt, long version,
+                SenderRole lastMessageBy, Instant lastMessageAt,
+                Instant resolvedAt, Instant autoCloseAt, Instant closedAt, CloseReason closeReason,
+                String createdByName, MemberRole createdByRole, Integer rating,
+                Instant acceptedAt, int reopenCount, Instant lastReopenedAt) {
+            this(id, farmId, createdBy, title, category, priority, status, assignedAdminId,
+                    createdAt, updatedAt, version, lastMessageBy, lastMessageAt, resolvedAt,
+                    autoCloseAt, closedAt, closeReason, createdByName, createdByRole, rating,
+                    acceptedAt, reopenCount, lastReopenedAt, false);
+        }
+    }
 
     public record Detail(UUID id, UUID farmId, UUID createdBy, String title, String content,
             Category category, Priority priority, Status status, UUID assignedAdminId,
@@ -57,9 +70,22 @@ public final class SupportTicketDtos {
             Integer rating, String ratingComment,
             String createdByName, MemberRole createdByRole,
             Instant acceptedAt, int reopenCount, Instant lastReopenedAt,
-            List<FileSummary> attachments) {
+            List<FileSummary> attachments, boolean planPriority) {
         public Detail { attachments=attachments==null?List.of():List.copyOf(attachments); }
-        /** Without attachments; SupportTicketAttachmentService adds the opening message's files. */
+        /** Backward-compatible constructor with attachments and default planPriority=false. */
+        public Detail(UUID id, UUID farmId, UUID createdBy, String title, String content,
+                Category category, Priority priority, Status status, UUID assignedAdminId,
+                Instant createdAt, Instant updatedAt, long version,
+                SenderRole lastMessageBy, Instant lastMessageAt,
+                Instant resolvedAt, Instant autoCloseAt, Instant closedAt, CloseReason closeReason,
+                Integer rating, String ratingComment,
+                String createdByName, MemberRole createdByRole,
+                Instant acceptedAt, int reopenCount, Instant lastReopenedAt,
+                List<FileSummary> attachments) {
+            this(id,farmId,createdBy,title,content,category,priority,status,assignedAdminId,createdAt,updatedAt,version,
+                    lastMessageBy,lastMessageAt,resolvedAt,autoCloseAt,closedAt,closeReason,rating,ratingComment,
+                    createdByName,createdByRole,acceptedAt,reopenCount,lastReopenedAt,attachments,false);
+        }
         public Detail(UUID id, UUID farmId, UUID createdBy, String title, String content,
                 Category category, Priority priority, Status status, UUID assignedAdminId,
                 Instant createdAt, Instant updatedAt, long version,
@@ -70,12 +96,12 @@ public final class SupportTicketDtos {
                 Instant acceptedAt, int reopenCount, Instant lastReopenedAt) {
             this(id,farmId,createdBy,title,content,category,priority,status,assignedAdminId,createdAt,updatedAt,version,
                     lastMessageBy,lastMessageAt,resolvedAt,autoCloseAt,closedAt,closeReason,rating,ratingComment,
-                    createdByName,createdByRole,acceptedAt,reopenCount,lastReopenedAt,List.of());
+                    createdByName,createdByRole,acceptedAt,reopenCount,lastReopenedAt,List.of(),false);
         }
         public Detail withAttachments(List<FileSummary> files) {
             return new Detail(id,farmId,createdBy,title,content,category,priority,status,assignedAdminId,createdAt,updatedAt,version,
                     lastMessageBy,lastMessageAt,resolvedAt,autoCloseAt,closedAt,closeReason,rating,ratingComment,
-                    createdByName,createdByRole,acceptedAt,reopenCount,lastReopenedAt,files);
+                    createdByName,createdByRole,acceptedAt,reopenCount,lastReopenedAt,files,planPriority);
         }
     }
 

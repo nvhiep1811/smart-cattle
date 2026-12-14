@@ -9,10 +9,14 @@ import com.smartcattle.core_service.domain.subscription.dto.AdminServicePlanDto;
 import com.smartcattle.core_service.domain.subscription.dto.AdminServicePlanWithFormulaDto;
 import com.smartcattle.core_service.domain.subscription.dto.ChangeServicePlanStatusRequest;
 import com.smartcattle.core_service.domain.subscription.dto.CreateServicePlanRequest;
+import com.smartcattle.core_service.domain.subscription.dto.FixedPlanDtos.FixedPlanConfigDto;
+import com.smartcattle.core_service.domain.subscription.dto.FixedPlanDtos.PeriodPriceDto;
 import com.smartcattle.core_service.domain.subscription.dto.InvalidPlanFields;
 import com.smartcattle.core_service.domain.subscription.dto.PlanFormulaRequests;
 import com.smartcattle.core_service.domain.subscription.dto.ServicePlanDto;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
+import com.smartcattle.core_service.domain.subscription.pricing.FixedPlanPolicy;
+import com.smartcattle.core_service.domain.subscription.pricing.FixedPlanPricing;
 import com.smartcattle.core_service.domain.subscription.pricing.PlanFormula;
 import jakarta.validation.Validator;
 import java.math.BigDecimal;
@@ -36,6 +40,7 @@ public class ServicePlanAdminRepository {
             SELECT p.id, p.code, p.name, p.price, p.currency, p.billing_period_months,
                    p.is_default, p.features, p.limits, p.status, p.version,
                    p.entitlement_policy, p.entitlement_policy_revision, p.formula, p.formula_revision,
+                   p.pricing_model, p.tier_rank, p.fixed_policy, p.fixed_policy_revision,
                    (EXISTS(SELECT 1 FROM owner_plan_terms fs WHERE fs.service_plan_id = p.id)
                      OR EXISTS(SELECT 1 FROM subscription_orders so WHERE so.plan_id = p.id)) AS has_subscription_history
             FROM service_plans p
@@ -52,7 +57,13 @@ public class ServicePlanAdminRepository {
     }
 
     public List<AdminServicePlanWithFormulaDto> findAll() {
-        return jdbc.query(ADMIN_PLANS + "ORDER BY p.is_default DESC, p.code", this::mapPlanWithFormula);
+        Map<UUID, List<PeriodPriceDto>> periodsByPlan = loadAllPeriodPrices();
+        return jdbc.query(ADMIN_PLANS + "ORDER BY p.is_default DESC, COALESCE(p.tier_rank, 999) ASC, p.code ASC",
+                (rs, row) -> mapPlanWithFormula(rs, periodsByPlan));
+    }
+
+    public AdminServicePlanWithFormulaDto findById(UUID id) {
+        return findPlanWithFormula(id);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -73,24 +84,84 @@ public class ServicePlanAdminRepository {
     }
 
     private AdminServicePlanWithFormulaDto findPlanWithFormula(UUID id) {
-        return jdbc.query(ADMIN_PLANS + "WHERE p.id=?", this::mapPlanWithFormula, id).stream().findFirst()
+        Map<UUID, List<PeriodPriceDto>> periodsByPlan = Map.of(id, loadPeriodPricesForPlan(id));
+        return jdbc.query(ADMIN_PLANS + "WHERE p.id=?", (rs, row) -> mapPlanWithFormula(rs, periodsByPlan), id)
+                .stream().findFirst()
                 .orElseThrow(() -> new AppException(ErrorCode.SERVICE_PLAN_NOT_FOUND));
     }
 
-    private AdminServicePlanWithFormulaDto mapPlanWithFormula(ResultSet rs, int row) throws SQLException {
-        var plan = mapAdminPlan(rs.getObject("id", UUID.class), rs.getString("code"),
+    private Map<UUID, List<PeriodPriceDto>> loadAllPeriodPrices() {
+        Map<UUID, List<PeriodPriceDto>> result = new LinkedHashMap<>();
+        jdbc.query("""
+                SELECT service_plan_id, billing_period_months, price_vnd, currency, status, price_revision
+                FROM service_plan_period_prices
+                ORDER BY service_plan_id, billing_period_months ASC
+                """, rs -> {
+            UUID planId = rs.getObject("service_plan_id", UUID.class);
+            result.computeIfAbsent(planId, k -> new ArrayList<>()).add(new PeriodPriceDto(
+                    rs.getInt("billing_period_months"),
+                    rs.getLong("price_vnd"),
+                    rs.getString("currency"),
+                    rs.getString("status"),
+                    rs.getLong("price_revision")));
+        });
+        return result;
+    }
+
+    private List<PeriodPriceDto> loadPeriodPricesForPlan(UUID planId) {
+        return jdbc.query("""
+                SELECT billing_period_months, price_vnd, currency, status, price_revision
+                FROM service_plan_period_prices
+                WHERE service_plan_id = ?
+                ORDER BY billing_period_months ASC
+                """, (rs, row) -> new PeriodPriceDto(
+                rs.getInt("billing_period_months"),
+                rs.getLong("price_vnd"),
+                rs.getString("currency"),
+                rs.getString("status"),
+                rs.getLong("price_revision")), planId);
+    }
+
+    private AdminServicePlanWithFormulaDto mapPlanWithFormula(ResultSet rs,
+                                                              Map<UUID, List<PeriodPriceDto>> periodsByPlan)
+            throws SQLException {
+        UUID planId = rs.getObject("id", UUID.class);
+        var plan = mapAdminPlan(planId, rs.getString("code"),
                 rs.getString("name"), rs.getBigDecimal("price"), rs.getString("currency"),
                 rs.getObject("billing_period_months", Integer.class), rs.getBoolean("is_default"),
                 rs.getString("features"), rs.getString("limits"), rs.getString("status"),
                 rs.getLong("version"), rs.getString("entitlement_policy"), rs.getLong("entitlement_policy_revision"),
                 rs.getBoolean("has_subscription_history"));
         String rawFormula = rs.getString("formula");
+        FixedPlanConfigDto fixedConfig = buildFixedConfig(
+                rs.getString("pricing_model"),
+                rs.getObject("tier_rank", Integer.class),
+                rs.getString("fixed_policy"),
+                rs.getLong("fixed_policy_revision"),
+                periodsByPlan.getOrDefault(planId, List.of()));
         try {
             PlanFormula formula = rawFormula == null ? null : json.readValue(rawFormula, PlanFormula.class);
-            return new AdminServicePlanWithFormulaDto(plan, formula, rs.getLong("formula_revision"));
+            return new AdminServicePlanWithFormulaDto(plan, formula, rs.getLong("formula_revision"), fixedConfig);
         } catch (JsonProcessingException exception) {
             throw new SQLException("Invalid service plan formula", exception);
         }
+    }
+
+    private FixedPlanConfigDto buildFixedConfig(String pricingModel, Integer tierRank, String rawFixedPolicy,
+                                                long fixedPolicyRevision, List<PeriodPriceDto> periods) {
+        FixedPlanPolicy fixedPolicy = rawFixedPolicy == null ? null
+                : FixedPlanPolicy.fromEntitlementPolicy(policyCodec.decode(rawFixedPolicy));
+        PeriodPriceDto monthly = null;
+        PeriodPriceDto yearly = null;
+        for (PeriodPriceDto p : periods) {
+            if (p.billingPeriodMonths() == FixedPlanPricing.MONTHLY_PERIOD) monthly = p;
+            if (p.billingPeriodMonths() == FixedPlanPricing.YEARLY_PERIOD) yearly = p;
+        }
+        FixedPlanPricing.PeriodSavings savings = (monthly != null && yearly != null)
+                ? FixedPlanPricing.savings(monthly.priceVnd(), yearly.priceVnd())
+                : null;
+        return new FixedPlanConfigDto(pricingModel, tierRank, fixedPolicy, fixedPolicyRevision,
+                monthly, yearly, savings);
     }
 
     public AdminServicePlanDto createDraft(CreateServicePlanRequest request, UUID actor) {
@@ -150,16 +221,24 @@ public class ServicePlanAdminRepository {
             throw new AppException(ErrorCode.CONFLICT, "The default service plan is protected");
         }
         if (before.status().equals(request.status())) return before.toDto(json, policyCodec, hasSubscriptionHistory(id));
-        BigDecimal annualPrice = null;
+        BigDecimal catalogPrice = null;
+        Integer catalogPeriod = null;
         if ("ACTIVE".equals(request.status())) {
-            annualPrice = formulaCatalogPrice(before, formulaForPublication(id));
+            if ("FIXED_PERIOD".equals(before.pricingModel())) {
+                PeriodPriceDto summary = fixedCatalogSummaryForPublication(before);
+                catalogPrice = BigDecimal.valueOf(summary.priceVnd());
+                catalogPeriod = summary.billingPeriodMonths();
+            } else {
+                catalogPrice = formulaCatalogPrice(before, formulaForPublication(id));
+                catalogPeriod = 12;
+            }
         }
 
         int updated = jdbc.update("""
                 UPDATE service_plans SET status=?, price=COALESCE(?,price),
                     billing_period_months=COALESCE(?,billing_period_months), version=version+1
                 WHERE id=? AND version=?
-                """, request.status(), annualPrice, annualPrice == null ? null : 12, id, expectedVersion);
+                """, request.status(), catalogPrice, catalogPeriod, id, expectedVersion);
         if (updated != 1) throw new AppException(ErrorCode.CONFLICT, "Service plan was changed by another administrator");
         PlanState after = lock(id);
         writeAudit(id, actor, "CHANGE_STATUS", auditDetail(before, after));
@@ -194,16 +273,43 @@ public class ServicePlanAdminRepository {
         throw new InvalidPlanFields("formula.perCowVnd", "The price exceeds the supported range");
     }
 
+    private PeriodPriceDto fixedCatalogSummaryForPublication(PlanState plan) {
+        if (!"VND".equals(plan.currency())) {
+            throw new AppException(ErrorCode.CONFLICT, "Fixed period plans require VND currency");
+        }
+        if (plan.fixedPolicy() == null || plan.fixedPolicyRevision() <= 0) {
+            throw new InvalidPlanFields("policy", "Save a valid fixed plan policy before publishing");
+        }
+        FixedPlanPolicy.fromEntitlementPolicy(policyCodec.decode(plan.fixedPolicy())).validate();
+        List<PeriodPriceDto> periods = loadPeriodPricesForPlan(plan.id());
+        PeriodPriceDto monthly = null;
+        PeriodPriceDto yearly = null;
+        for (PeriodPriceDto p : periods) {
+            if (!"ACTIVE".equals(p.status())) continue;
+            if (p.priceVnd() <= 0L) {
+                throw new InvalidPlanFields("priceVnd", "Active paid period price must be greater than 0 VND");
+            }
+            if (p.billingPeriodMonths() == FixedPlanPricing.MONTHLY_PERIOD) monthly = p;
+            if (p.billingPeriodMonths() == FixedPlanPricing.YEARLY_PERIOD) yearly = p;
+        }
+        if (monthly != null) return monthly;
+        if (yearly != null) return yearly;
+        throw new InvalidPlanFields("monthly", "Activate at least one paid billing period before publishing");
+    }
+
     private PlanState lock(UUID id) {
         return jdbc.query("""
                 SELECT id, code, name, price, currency, billing_period_months,
-                       is_default, features, limits, status, version, entitlement_policy, entitlement_policy_revision
+                       is_default, features, limits, status, version, entitlement_policy, entitlement_policy_revision,
+                       pricing_model, fixed_policy, fixed_policy_revision
                 FROM service_plans WHERE id=? FOR UPDATE
                 """, (rs, row) -> new PlanState(rs.getObject("id", UUID.class), rs.getString("code"),
                 rs.getString("name"), rs.getBigDecimal("price"), rs.getString("currency"),
                 rs.getObject("billing_period_months", Integer.class), rs.getBoolean("is_default"),
                 rs.getString("features"), rs.getString("limits"), rs.getString("status"),
-                rs.getLong("version"), rs.getString("entitlement_policy"), rs.getLong("entitlement_policy_revision")), id).stream().findFirst()
+                rs.getLong("version"), rs.getString("entitlement_policy"), rs.getLong("entitlement_policy_revision"),
+                rs.getString("pricing_model"), rs.getString("fixed_policy"), rs.getLong("fixed_policy_revision")), id)
+                .stream().findFirst()
                 .orElseThrow(() -> new AppException(ErrorCode.SERVICE_PLAN_NOT_FOUND));
     }
 
@@ -288,7 +394,8 @@ public class ServicePlanAdminRepository {
 
     private record PlanState(UUID id, String code, String name, BigDecimal price, String currency,
                              Integer billingPeriodMonths, boolean defaultPlan, String features, String limits,
-                             String status, long version, String policy, long revision) {
+                             String status, long version, String policy, long revision,
+                             String pricingModel, String fixedPolicy, long fixedPolicyRevision) {
         AdminServicePlanDto toDto(ObjectMapper mapper, EntitlementPolicyCodec codec, boolean hasHistory) {
             try {
                 return new AdminServicePlanDto(new ServicePlanDto(id, code, name, price, currency,

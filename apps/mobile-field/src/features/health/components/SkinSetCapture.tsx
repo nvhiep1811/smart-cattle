@@ -4,6 +4,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { Camera, Image as ImageIcon, MapPin, RotateCw, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Keyboard, Platform } from 'react-native';
+import { AiQuotaNotice } from '@/components/AiQuotaNotice';
+import { isQuotaError } from '@/utils/aiQuota';
 import { ApiError } from '@/api/errors';
 import type { Photo } from '@/api/scan.api';
 import { preparePhoto } from '@/features/scan';
@@ -95,6 +97,27 @@ export function SkinSetCapture({
   /** True when pins are client-side until submit (ReadingsScreen): retaking a side unpins close-ups instead of blocking. */
   allowRetakePinnedSide?: boolean;
 }) {
+  const [limitedKey, setLimitedKey] = useState<string | null>(null);
+  const limited = set.closeUps.find((shot) => shot.key === limitedKey && shot.state === 'error');
+
+  const failClose = (key: string, error: unknown) => {
+    if (isQuotaError(error)) {
+      setLimitedKey(key);
+      onChange((d) =>
+        updateCloseUp(d, key, {
+          state: 'error',
+          out: null,
+          id: null,
+          label: null,
+          confidence: null,
+        }),
+      );
+      return;
+    }
+    setLimitedKey((previous) => (previous === key ? null : previous));
+    const out = error instanceof ApiError ? unreadable(error.status, error.code) : null;
+    onChange((d) => updateCloseUp(d, key, { state: out ? 'done' : 'error', out }));
+  };
   const [asked, setAsked] = useState<Asked>(null);
   const [viewing, setViewing] = useState<Viewing>(null);
   // Placing a close-up the AI suspects: just read, or placed again.
@@ -135,7 +158,9 @@ export function SkinSetCapture({
     });
     const photo = await readableSide(raw);
     if (!photo) {
-      onChange((d) => (before ? putSide(d, before) : { ...d, sides: d.sides.filter((s) => s.side !== side) }));
+      onChange((d) =>
+        before ? putSide(d, before) : { ...d, sides: d.sides.filter((s) => s.side !== side) },
+      );
       return;
     }
     if (photo.uri !== raw.uri) {
@@ -211,8 +236,7 @@ export function SkinSetCapture({
       // The AI suspects it: where on the cow is asked at once.
       if (read.label === 'LSD') setPinning({ key, start: null, photo });
     } catch (e) {
-      const out = e instanceof ApiError ? unreadable(e.status, e.code) : null;
-      onChange((d) => updateCloseUp(d, key, { state: out ? 'done' : 'error', out }));
+      failClose(key, e);
     }
   };
 
@@ -245,8 +269,7 @@ export function SkinSetCapture({
         setPinning({ key: shot.key, start: null, photo });
       }
     } catch (e) {
-      const out = e instanceof ApiError ? unreadable(e.status, e.code) : null;
-      onChange((d) => updateCloseUp(d, shot.key, { state: out ? 'done' : 'error', out }));
+      failClose(shot.key, e);
     }
   };
 
@@ -424,6 +447,13 @@ export function SkinSetCapture({
         actions={actions}
         onClose={() => setViewing(null)}
       />
+      {limited && !disabled && (
+        <AiQuotaNotice
+          meter="VISION"
+          onDismiss={() => setLimitedKey(null)}
+          onRetry={() => void retryClose(limited)}
+        />
+      )}
       <SkinSetGroup
         set={set}
         uriOf={uriOf}

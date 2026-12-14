@@ -24,13 +24,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class PlanPurchaseQuoteController {
     private final PlanPurchaseQuoteService quotes;
 
-    public record Request(@NotNull UUID planId, @NotNull @Positive Integer cows) {}
+    public record Request(@NotNull UUID planId, @Positive Integer cows, @Positive Integer billingPeriodMonths) {
+        public Request(UUID planId, Integer cows) { this(planId, cows, null); }
+    }
 
     @PostMapping({"/subscription/quote", "/account/quote"})
     @RateLimit(limit = 60, durationSeconds = 60, keyPrefix = "subscription_purchase_quote:", actorScoped = true)
     public ApiResponse<PurchaseQuote> quote(@RequestHeader("X-Farm-Id") UUID farmId,
             @Valid @RequestBody Request request) {
-        return ApiResponse.success("Subscription quote calculated", quotes.quote(farmId, request.planId(), request.cows()));
+        return ApiResponse.success("Subscription quote calculated",
+                quotes.quote(farmId, request.planId(), request.cows(), request.billingPeriodMonths()));
     }
 
     @ExceptionHandler(FieldError.class)

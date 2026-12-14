@@ -4,6 +4,7 @@ import type { AgentMessage, Proposal } from '../api/agent.api.ts';
 import {
   classifyAgentFailure,
   countdown,
+  formatAiWindowReset,
   pairProposals,
   pickMode,
   proposalFields,
@@ -271,6 +272,23 @@ describe("the worker's assistant", () => {
     assert.equal(failure.kind, 'sensitive_input');
     assert.equal(failure.retryable, false);
     assert.equal(failure.suggestNewConversation, false);
+  });
+
+  it('T28: distinguishes 429 rate-limit from 5h quota exhaustion and formats window reset countdown', () => {
+    const rateLimited = classifyAgentFailure({ status: 429, code: 'TOO_MANY_REQUESTS' });
+    assert.equal(rateLimited.kind, 'rate_limited');
+    assert.equal(rateLimited.retryable, true);
+
+    const quotaExhausted = classifyAgentFailure({ status: 429, code: 'AI_USAGE_LIMIT_EXCEEDED' });
+    assert.equal(quotaExhausted.kind, 'usage_limit_exceeded');
+    assert.equal(quotaExhausted.retryable, false);
+
+    const now = Date.parse('2026-10-15T10:00:00Z');
+    assert.equal(formatAiWindowReset('2026-10-15T14:25:00Z', now), '4g 25p');
+    assert.equal(formatAiWindowReset('2026-10-15T10:15:00Z', now), '15 phút');
+    assert.equal(formatAiWindowReset('2026-10-15T10:00:10Z', now), '1 phút');
+    assert.equal(formatAiWindowReset('2026-10-15T09:59:59Z', now), null);
+    assert.equal(formatAiWindowReset(null, now), null);
   });
 
   it('keeps the same request key on an uncertain retry and rotates only after a terminal replay', () => {

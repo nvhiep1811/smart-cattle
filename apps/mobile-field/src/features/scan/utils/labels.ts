@@ -1,5 +1,6 @@
 import { translate } from '@smartcattle/i18n';
 import { ApiError } from '../../../api/errors.ts';
+import { isQuotaError } from '../../../utils/aiQuota.ts';
 import { invariant } from '../../../utils/invariants.ts';
 import type { VisionResult } from '../../../api/scan.api.ts';
 
@@ -44,6 +45,8 @@ export function requiresNewScanPhoto(err: unknown): boolean {
 
 export function scanError(err: unknown): string {
   if (err instanceof ApiError) {
+    if (isQuotaError(err))
+      return translate(/*i18n*/ { id: 'scan.error.quota', message: 'Đã hết lượt quét da AI.' });
     if (err.status === 400)
       return translate(
         /*i18n*/ {

@@ -51,6 +51,8 @@ import {
   type DraftFollowup,
   type SuggestionSpec,
 } from '../assistantFeedback';
+import { QuotaNotice } from '../components/QuotaNotice';
+import { useAssistantQuota } from '../useAssistantQuota';
 import { AssistantPanel, type PanelTab } from '../components/AssistantPanel';
 import { glassBackdropClass, glassCardClass } from '@/components/ui/classes';
 import { Composer, type Person, type Suggestion } from '../components/Composer';
@@ -117,10 +119,7 @@ const failureCopy = (failure: AgentFailure): { label: string; text: string } => 
         text: tr`Gói hiện tại của tài khoản chưa có Trợ lý AI.`,
       };
     case 'usage_limit_exceeded':
-      return {
-        label: tr`Hết lượt tháng này`,
-        text: tr`Trại đã dùng hết lượt Trợ lý AI trong tháng này. Nâng gói hoặc chờ sang tháng sau.`,
-      };
+      return { label: tr`Hạn mức đang dùng`, text: tr`Đã hết` };
     case 'request_too_large':
       return {
         label: tr`Câu hỏi quá dài`,
@@ -284,6 +283,7 @@ const AssistantPage: React.FC = () => {
       mentions: [...draft.mentions.filter((x) => x.name !== p.name), p],
     }));
 
+  const quota = useAssistantQuota();
   const conversations = useConversations();
   const conversation = useConversation(current);
   const proposals = useProposals();
@@ -453,6 +453,11 @@ const AssistantPage: React.FC = () => {
     updateDraft((draft) => ({ ...draft, text: forReader(p.content, names.people) }));
     setPending(null);
     setFocusKey((k) => k + 1);
+  };
+
+  const deferQuestion = (p: Pending) => {
+    if (text.trim()) setPending(null);
+    else editFailed(p);
   };
 
   const submit = async (content: string, asked: SendMode, followup?: DraftFollowup) => {
@@ -864,6 +869,15 @@ const AssistantPage: React.FC = () => {
                 !pendingInFarm.conversationId &&
                 pendingInFarm.failure &&
                 (() => {
+                  if (pendingInFarm.failure.kind === 'usage_limit_exceeded') {
+                    return (
+                      <QuotaNotice
+                        quota={quota}
+                        owner={owner}
+                        onDismiss={() => deferQuestion(pendingInFarm)}
+                      />
+                    );
+                  }
                   const copy = failureCopy(pendingInFarm.failure);
                   return (
                     <div
@@ -982,6 +996,17 @@ const AssistantPage: React.FC = () => {
                     {pendingHere.failure ? (
                       (() => {
                         const copy = failureCopy(pendingHere.failure);
+                        if (pendingHere.failure.kind === 'usage_limit_exceeded') {
+                          return (
+                            <AssistantTurn label={copy.label} icon={TriangleAlert}>
+                              <QuotaNotice
+                                quota={quota}
+                                owner={owner}
+                                onDismiss={() => deferQuestion(pendingHere)}
+                              />
+                            </AssistantTurn>
+                          );
+                        }
                         const primaryEdit =
                           !pendingHere.failure.retryable &&
                           !pendingHere.failure.suggestNewConversation;
@@ -1067,6 +1092,7 @@ const AssistantPage: React.FC = () => {
 
       <div className="hidden min-h-0 xl:flex xl:flex-col">
         <AssistantPanel
+          quota={quota}
           conversations={list.map((c) => ({
             ...c,
             title: c.title ? forReader(c.title, names.people) : c.title,

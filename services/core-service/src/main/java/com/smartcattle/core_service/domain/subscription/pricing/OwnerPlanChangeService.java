@@ -41,10 +41,48 @@ public class OwnerPlanChangeService {
 
     @Transactional
     public ScheduledChange schedule(UUID farm, UUID plan, int cows) {
+        return schedule(farm, plan, cows, null);
+    }
+
+    @Transactional
+    public ScheduledChange schedule(UUID farm, UUID plan, Integer cows, Integer billingPeriodMonths) {
         UUID owner = lockOwner(farm);
         Instant now = Instant.now();
         var basis = purchases.renewalBasisIncludingGrace(owner, now)
                 .orElseThrow(() -> changed("A paid owner term within its renewal period is required"));
+        if (billingPeriodMonths != null || purchases.isFixedPeriodPlan(plan)) {
+            if (cows != null) {
+                throw new FieldError("cows", "Fixed-period plans do not accept herd size");
+            }
+            if (billingPeriodMonths == null || (billingPeriodMonths != 1 && billingPeriodMonths != 12)) {
+                throw new FieldError("billingPeriodMonths", "Select 1 or 12 months");
+            }
+            var offer = purchases.fixedPeriodOffer(plan, billingPeriodMonths)
+                    .filter(o -> !o.defaultPlan() && o.priceVnd() > 0)
+                    .orElseThrow(() -> new FieldError("planId", "Select an active paid fixed-period plan and billing period"));
+            if (basis.planId().equals(plan) && basis.billingPeriodMonths() == billingPeriodMonths) {
+                throw changed("The requested change must change the plan or billing period");
+            }
+            if (basis.schemaVersion() == 4 && basis.billingPeriodMonths() == billingPeriodMonths
+                    && offer.priceVnd() > basis.fullPeriodPriceVnd()) {
+                throw changed("Use an immediate mid-term upgrade for a higher tier on the same billing period");
+            }
+            if (changes.nextPaidRenewal(owner, basis.endsAt()).isPresent()) {
+                throw changed("A paid renewal is already scheduled");
+            }
+            var prior = changes.pending(owner, basis.id());
+            if (prior.isPresent() && prior.get().planId().equals(plan)
+                    && java.util.Objects.equals(prior.get().billingPeriodMonths(), billingPeriodMonths)) {
+                return prior.get();
+            }
+            changes.scheduleFixed(owner, basis.id(), plan, billingPeriodMonths, now);
+            var choice = changes.pending(owner, basis.id()).orElseThrow(() -> changed("The owner term changed"));
+            notices.scheduled(farm, owner, basis.id(), choice, now);
+            return choice;
+        }
+        if (cows == null || cows < 1) {
+            throw new FieldError("cows", "Select a positive herd size");
+        }
         var current = terms.accessAt(owner, now).map(OwnerPlanTermRepository.Access::term)
                 .orElseThrow(() -> changed("The owner term changed"));
         var target = catalog.published(plan).orElseThrow(() -> new FieldError("planId", "Select an active plan with a pricing formula"));
@@ -59,7 +97,7 @@ public class OwnerPlanChangeService {
         if (quote.priceVnd() <= 0) {
             throw new FieldError("planId", "A scheduled downgrade requires a positive renewal price");
         }
-        if ((current.planId().equals(plan) && current.herdSize() == cows)
+        if ((current.planId().equals(plan) && java.util.Objects.equals(current.herdSize(), cows))
                 || quote.priceVnd() > current.priceVnd().longValueExact()) {
             throw changed("The requested change must cost no more than the current term and change its plan or herd size");
         }
@@ -72,7 +110,7 @@ public class OwnerPlanChangeService {
             throw changed("A paid renewal is already scheduled");
         }
         var prior = changes.pending(owner, basis.id());
-        if (prior.isPresent() && prior.get().planId().equals(plan) && prior.get().cows() == cows) return prior.get();
+        if (prior.isPresent() && prior.get().planId().equals(plan) && java.util.Objects.equals(prior.get().cows(), cows)) return prior.get();
         changes.schedule(owner, basis.id(), plan, cows, now);
         var choice = changes.pending(owner, basis.id()).orElseThrow(() -> changed("The owner term changed"));
         notices.scheduled(farm, owner, basis.id(), choice, now);

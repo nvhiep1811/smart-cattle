@@ -22,6 +22,15 @@ export type AdminPlan = S['AdminPlanWithFormula'];
 export type PlanFormula = S['PlanFormula'];
 export type PlanQuote = Core['schemas']['PlanQuote'];
 export type PlanStatus = AdminPlan['status'];
+export type FixedPlanConfig = Core['schemas']['FixedPlanConfig'];
+export type FixedPlanPolicy = Core['schemas']['FixedPlanPolicy'];
+export type PeriodPrice = Core['schemas']['PeriodPrice'];
+export type PeriodSavings = Core['schemas']['PeriodSavings'];
+export type UpdateFixedPricingRequest = Core['schemas']['UpdateFixedPricingRequest'];
+export type PreviewFixedPricingRequest = Core['schemas']['PreviewFixedPricingRequest'];
+export type PreviewFixedPricingResponse = Core['schemas']['PreviewFixedPricingResponse'];
+export type SharedCaps = Core['schemas']['SharedCaps'];
+export type UpdateSharedCapsRequest = Core['schemas']['UpdateSharedCapsRequest'];
 
 export const listAdminPlans = () => apiRequest<AdminPlan[]>('/admin/service-plans');
 
@@ -53,4 +62,24 @@ export const previewPlanFormula = (formula: PlanFormula, cows: number) =>
   apiRequest<PlanQuote>('/admin/service-plans/formula/preview', {
     method: 'POST',
     body: { formula, cows },
+  });
+
+export const updateFixedPricing = (id: string, body: UpdateFixedPricingRequest) =>
+  apiRequest<AdminPlan>(`/admin/service-plans/${id}/fixed-pricing`, {
+    method: 'PUT',
+    body,
+  });
+
+export const previewFixedPricing = (body: PreviewFixedPricingRequest) =>
+  apiRequest<PreviewFixedPricingResponse>('/admin/service-plans/fixed-pricing/preview', {
+    method: 'POST',
+    body,
+  });
+
+export const getSharedCaps = () => apiRequest<SharedCaps>('/admin/subscription-shared-caps');
+
+export const updateSharedCaps = (body: UpdateSharedCapsRequest) =>
+  apiRequest<SharedCaps>('/admin/subscription-shared-caps', {
+    method: 'PUT',
+    body,
   });

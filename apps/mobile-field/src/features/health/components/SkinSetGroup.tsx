@@ -8,6 +8,7 @@ import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import {
   CLOSE_UPS,
   SIDES,
+  countedCloseUps,
   canCloseUp,
   suspected,
   type CloseShot,
@@ -48,7 +49,7 @@ export function SkinSetGroup({
   };
   const gap = u(8);
   const sides = set.sides.length;
-  const closeUps = set.closeUps.filter((c) => !c.out).length;
+  const closeUps = countedCloseUps(set);
 
   const status = (state: 'wait' | 'done' | 'error') =>
     state === 'done' ? null : (

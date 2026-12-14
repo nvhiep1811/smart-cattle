@@ -5,6 +5,8 @@ import { ArrowRight, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import cowHead from '@/assets/linocut-cow-head.svg';
 import { appLink, appOrigin } from '@/config/hosts';
+import { BillingPeriodToggle } from '@/components/domain/BillingPeriodToggle';
+import { isFixedPlan, periodPriceOf } from '@/modules/tenant/account/accountModel';
 import { PriceShelf } from '@/components/domain/PriceShelf';
 import type { CardAction, PriceItem } from '@/components/domain/PriceCard';
 import { listServicePlans } from '@/api/tenant/subscription';
@@ -25,18 +27,52 @@ const COW_MASK: React.CSSProperties = {
   mask: `url(${cowHead}) center/100% 100% no-repeat`,
 };
 
-/**
- * The plans on sale, read from the public catalog (GET /service-plans): name, starting yearly price and what each
- * allows, worked out from its published formula. Nothing is written here; a new plan shows up on its own.
- */
 export const MarketingPricingCarousel: React.FC<{ isDark: boolean }> = ({ isDark }) => {
   const { t } = useLingui();
   const catalog = useQuery({ queryKey: ['public', 'service-plans'], queryFn: listServicePlans });
   const [picked, setPicked] = useState<string | null>(null);
+  const [months, setMonths] = useState<1 | 12>(1);
+  const fixed = catalog.data?.some(isFixedPlan);
   const plans: LandingPlan[] = (catalog.data ?? [])
     .filter((plan) => plan.defaultPlan || plan.purchasable)
     .sort((a, b) => Number(b.defaultPlan) - Number(a.defaultPlan) || a.price - b.price)
-    .flatMap((plan) => {
+    .flatMap<LandingPlan>((plan) => {
+      if (isFixedPlan(plan)) {
+        const offer = periodPriceOf(plan, months);
+        const policy = plan.fixedPolicy;
+        if (!policy || (!plan.defaultPlan && !offer)) return [];
+        const winHours = policy.aiWindowHours;
+        return [
+          {
+            id: plan.id,
+            name: plan.name,
+            sub: plan.defaultPlan
+              ? t`Gói mặc định khi tạo tài khoản`
+              : t`Giá cố định · dùng chung mọi trại`,
+            price: offer?.priceVnd ?? 0,
+            billingPeriodMonths: months,
+            limits: null,
+            priceLabel: plan.defaultPlan ? t`Miễn phí` : undefined,
+            features: [
+              ...(policy.scanOn
+                ? [
+                    `${t`Quét da AI / ${winHours} giờ`} · ${policy.aiVisionWindowLimit.toLocaleString('vi-VN')}`,
+                  ]
+                : []),
+              ...(policy.botOn
+                ? [
+                    `${t`Trợ lý AI / ${winHours} giờ`} · ${policy.aiAgentWindowLimit.toLocaleString('vi-VN')}`,
+                  ]
+                : []),
+              ...(policy.fcrReport ? [t`Báo cáo FCR`] : []),
+              ...(policy.lotProfit ? [t`Lãi lỗ theo lô`] : []),
+              ...(policy.prioritySupport ? [t`Hỗ trợ ưu tiên`] : []),
+            ],
+            actionLabel: plan.defaultPlan ? t`Bắt đầu miễn phí` : t`Đăng ký`,
+            href: '/register',
+          },
+        ];
+      }
       const quote = formulaQuote(plan);
       if (!quote) return [];
       const { cows } = quote;
@@ -61,7 +97,11 @@ export const MarketingPricingCarousel: React.FC<{ isDark: boolean }> = ({ isDark
         },
       ];
     });
-  const selectedId = picked ?? plans.find((p) => p.price > 0)?.id ?? plans[0]?.id ?? '';
+  const selectedId =
+    plans.find((p) => p.id === picked)?.id ??
+    plans.find((p) => p.price > 0)?.id ??
+    plans[0]?.id ??
+    '';
 
   if (!plans.length) {
     return (
@@ -87,6 +127,11 @@ export const MarketingPricingCarousel: React.FC<{ isDark: boolean }> = ({ isDark
 
   return (
     <div className={`flex h-[740px] w-full flex-col ${isDark ? 'dark' : ''}`}>
+      {fixed && (
+        <div className="flex justify-center">
+          <BillingPeriodToggle months={months} onChange={setMonths} />
+        </div>
+      )}
       <PriceShelf<LandingPlan>
         items={plans}
         selectedId={selectedId}

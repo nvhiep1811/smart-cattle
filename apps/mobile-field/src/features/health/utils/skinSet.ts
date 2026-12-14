@@ -150,6 +150,10 @@ export const dropCloseUp = (d: SkinSetDraft, key: string): SkinSetDraft => ({
   closeUps: d.closeUps.filter((c) => c.key !== key),
 });
 
+// Pending photos occupy a slot, but a failed scan must be retried before it can count.
+export const countedCloseUps = (set: SkinSetDraft) =>
+  set.closeUps.filter((shot) => !shot.out && shot.state !== 'error').length;
+
 /** What the set still lacks, in the worker's words: each side not photographed, the close-ups short, a suspect unplaced. */
 export function skinMissing(
   d: SkinSetDraft,
@@ -160,7 +164,7 @@ export function skinMissing(
   },
 ): string[] {
   const sides = SIDES.filter((s) => !d.sides.some((x) => x.side === s)).map(labels.side);
-  const short = CLOSE_UPS - d.closeUps.filter((c) => !c.out).length;
+  const short = CLOSE_UPS - countedCloseUps(d);
   const unplaced = d.closeUps.some((c) => suspected(c) && c.pin == null);
   return [
     ...sides,

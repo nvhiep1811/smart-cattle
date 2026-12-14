@@ -191,8 +191,18 @@ export interface components {
        * @description Owner account for an account purchase.
        */
       ownerUserId: string;
-      /** @description Quoted herd size for the owner plan. */
-      herdSize: number;
+      /** @description Quoted herd size for legacy formula plans; null for fixed-period plans. */
+      herdSize: number | null;
+      /**
+       * @description Billing period in calendar months for fixed-period orders.
+       * @enum {integer|null}
+       */
+      billingPeriodMonths?: 1 | 12 | null;
+      /**
+       * Format: int64
+       * @description Quoted price revision for fixed-period orders.
+       */
+      quotedPriceRevision?: number | null;
       /** Format: int64 */
       planVersion: number;
       policyState: components['schemas']['PolicyState'];
@@ -506,8 +516,18 @@ export interface operations {
           expectedPlanVersion: number;
           /** @enum {string} */
           operation: 'PURCHASE' | 'RENEW' | 'CHANGE';
-          /** @description Required with PURCHASE and CHANGE. With RENEW, omit or send the current or scheduled herd size. */
+          /** @description Required with legacy formula PURCHASE and CHANGE. Omit for fixed-period plans. */
           herdSize?: number | null;
+          /**
+           * @description Required (1 or 12) for fixed-period PURCHASE and CHANGE; optional on RENEW.
+           * @enum {integer|null}
+           */
+          billingPeriodMonths?: 1 | 12 | null;
+          /**
+           * Format: int64
+           * @description Optional optimistic lock revision from the catalog period offer.
+           */
+          expectedPriceRevision?: number | null;
         };
       };
     };

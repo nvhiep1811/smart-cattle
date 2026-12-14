@@ -169,7 +169,7 @@ msgstr "Sent · awaiting pickup"
 #. js-lingui-explicit-id
 #: src/errors.ts:138
 msgid "error.AI_USAGE_LIMIT_EXCEEDED"
-msgstr "This month's AI uses are used up. Upgrade or wait for next month."
+msgstr "AI quota for the current window is used up. Wait for the next window or upgrade."
 
 #. js-lingui-explicit-id
 #: ../task-core/src/index.ts:118
