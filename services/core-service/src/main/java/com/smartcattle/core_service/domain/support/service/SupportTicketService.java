@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.support.service;
 
+import com.smartcattle.core_service.domain.support.spi.SupportNotices;
 import com.smartcattle.core_service.domain.support.SupportTicketPolicy;
 import com.smartcattle.core_service.domain.support.exception.SupportTicketNotFoundException;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketRepository;
@@ -39,6 +40,7 @@ public class SupportTicketService {
     private final SupportTicketWorkflowRepository workflow;
     private final AttachmentBindings bindings;
     private final SupportTicketAttachmentService attachmentDetails;
+    private final SupportNotices platformNotices;
 
     @Transactional
     public Detail create(UUID farm, String key, CreateRequest request) {
@@ -72,6 +74,7 @@ public class SupportTicketService {
                         created=created.withAttachments(files);
                     }
                     emails.created(created.id());
+                    platformNotices.ticketCreated(created.id(), farm, normalized.title());
                     return created;
                 });
         return attachmentDetails.detail(result,caller);

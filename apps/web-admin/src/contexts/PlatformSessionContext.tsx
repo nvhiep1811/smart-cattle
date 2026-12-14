@@ -8,9 +8,10 @@ import {
   TOKEN_KEY,
 } from '../api/apiClient';
 import { fetchCurrentUser, loginWithPassword, logoutSession } from '../api/authApi';
+import { loginWithPasskey } from '../api/passkeyApi';
 import { queryClient } from '../api/queryClient';
 import { isCookieTransport } from '../config/runtime';
-import type { ApiUser } from '../types/api';
+import type { ApiUser, AuthResponse } from '../types/api';
 import {
   NotPlatformAdminError,
   PlatformSessionContext,
@@ -77,24 +78,40 @@ export const PlatformSessionProvider: React.FC<{ children: React.ReactNode }> = 
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
+  // Both sign-in kinds end here: keep the session, then refuse it again unless the account is SUPER_ADMIN.
+  const establish = useCallback(async (auth: AuthResponse, remember: boolean) => {
+    if (isCookieTransport()) {
+      setSessionHint(auth.user.id, remember);
+    } else {
+      setAuthSession(auth.token ?? '', auth.refreshToken ?? undefined, remember);
+    }
+    if (!isPlatformAdmin(auth.user)) {
+      await logoutSession();
+      clearAuthSession();
+      throw new NotPlatformAdminError();
+    }
+    setUser(auth.user);
+    setStatus('authenticated');
+  }, []);
+
   const signIn = useCallback(
     async (usernameOrEmail: string, password: string, remember: boolean) => {
-      const auth = await loginWithPassword(usernameOrEmail, password, remember);
-      if (isCookieTransport()) {
-        setSessionHint(auth.user.id, remember);
-      } else {
-        setAuthSession(auth.token ?? '', auth.refreshToken ?? undefined, remember);
-      }
-      if (!isPlatformAdmin(auth.user)) {
-        await logoutSession();
-        clearAuthSession();
-        throw new NotPlatformAdminError();
-      }
-      setUser(auth.user);
-      setStatus('authenticated');
+      await establish(await loginWithPassword(usernameOrEmail, password, remember), remember);
     },
-    [],
+    [establish],
   );
+
+  const signInWithPasskey = useCallback(
+    async (usernameOrEmail: string | undefined, remember: boolean) => {
+      await establish(await loginWithPasskey(usernameOrEmail, remember), remember);
+    },
+    [establish],
+  );
+
+  const reloadUser = useCallback(async () => {
+    const me = await fetchCurrentUser();
+    if (isPlatformAdmin(me)) setUser(me);
+  }, []);
 
   const signOut = useCallback(async () => {
     await logoutSession();
@@ -104,7 +121,26 @@ export const PlatformSessionProvider: React.FC<{ children: React.ReactNode }> = 
     setStatus('anonymous');
   }, []);
 
-  const value = useMemo(() => ({ status, user, signIn, signOut }), [status, user, signIn, signOut]);
+  const completePasswordChange = useCallback(async () => {
+    await queryClient.cancelQueries();
+    clearAuthSession();
+    queryClient.clear();
+    setUser(null);
+    setStatus('anonymous');
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      status,
+      user,
+      signIn,
+      signInWithPasskey,
+      reloadUser,
+      signOut,
+      completePasswordChange,
+    }),
+    [status, user, signIn, signInWithPasskey, reloadUser, signOut, completePasswordChange],
+  );
 
   return (
     <PlatformSessionContext.Provider value={value}>{children}</PlatformSessionContext.Provider>

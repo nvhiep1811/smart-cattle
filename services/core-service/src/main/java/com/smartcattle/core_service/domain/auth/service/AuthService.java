@@ -52,6 +52,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
     private final EntityManager entities;
     private final MailboxProofRepository mailboxProofs;
     private final AuthWorkerPasswordResets.Authorization workerResets;
+    private final SessionDeviceReader sessionDevices;
 
     public record RefreshedSession(AuthResponse response, boolean persistent) {}
 
@@ -127,7 +128,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
         long generation = Math.incrementExact(currentUser.getAuthenticationGeneration());
         currentUser.setAuthenticationGeneration(generation);
         String accessToken = jwtService.generateToken(currentUser, generation);
-        String refreshToken = createRefreshToken(currentUser, UUID.randomUUID(), generation, persistent);
+        String refreshToken = createRefreshToken(currentUser, UUID.randomUUID(), generation, persistent, Instant.now());
 
         return AuthResponse.builder()
                 .token(accessToken)
@@ -155,11 +156,12 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
 
     @Transactional
     public String createRefreshToken(User user) {
-        return createRefreshToken(user, UUID.randomUUID(), 0, true);
+        return createRefreshToken(user, UUID.randomUUID(), 0, true, Instant.now());
     }
 
-    private String createRefreshToken(User user, UUID familyId, long generation, boolean persistent) {
+    private String createRefreshToken(User user, UUID familyId, long generation, boolean persistent, Instant signedInAt) {
         String raw = jwtService.generateRefreshTokenString();
+        SessionDevice device = sessionDevices.current();
         RefreshToken refreshToken = RefreshToken.builder()
                 .user(user)
                 .token(AccountVerificationTokens.hash("app-refresh", raw))
@@ -169,6 +171,9 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
                 .familyId(familyId)
                 .revoked(false)
                 .persistent(persistent)
+                .signedInAt(signedInAt)
+                .userAgent(device.userAgent())
+                .ipPrefix(device.ipPrefix())
                 .build();
 
         refreshTokenRepository.save(refreshToken);
@@ -218,7 +223,8 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
         refreshToken.setRevoked(true);
         refreshTokenRepository.save(refreshToken);
         String newRefreshToken = createRefreshToken(
-                user, refreshToken.getFamilyId(), refreshToken.getAuthenticationGeneration(), persistent);
+                user, refreshToken.getFamilyId(), refreshToken.getAuthenticationGeneration(), persistent,
+                refreshToken.getSignedInAt() != null ? refreshToken.getSignedInAt() : refreshToken.getCreatedAt());
 
         AuthResponse response = AuthResponse.builder()
                 .token(newToken)
@@ -298,7 +304,11 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
             Instant expiresAt = Instant.now().plusSeconds(RESET_TOKEN_TTL_MINUTES * 60);
             passwordResetRedisService.saveResetToken(token, user.getId(), user.getPassword(), RESET_TOKEN_TTL_MINUTES);
             try {
-                CompletableFuture<Void> delivery = resetDelivery.send(user.getEmail(), token, expiresAt);
+                // A Super Admin's link opens the admin console; everyone else keeps the owner-portal link.
+                CompletableFuture<Void> delivery = user.getPlatformRole()
+                        == com.smartcattle.core_service.domain.auth.entity.PlatformRole.SUPER_ADMIN
+                        ? resetDelivery.sendToPlatformAdministrator(user.getEmail(), token, expiresAt)
+                        : resetDelivery.send(user.getEmail(), token, expiresAt);
                 if (delivery == null) {
                     invalidateResetToken(token, new IllegalStateException("Password reset delivery returned no completion signal"));
                 } else {

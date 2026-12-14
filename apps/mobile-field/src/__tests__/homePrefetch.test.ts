@@ -25,4 +25,10 @@ describe('homePrefetch keys and farm-local date formatting', () => {
       '2026-11-30',
     ]);
   });
+
+  it('keeps the server-translated task catalogue apart per language', () => {
+    // Fetched in the phone's language at launch, it must not stand in for the account's language later.
+    assert.deepEqual(workTaskKeys.types('farm-1', 'vi'), ['task-types', 'farm-1', 'vi']);
+    assert.notDeepEqual(workTaskKeys.types('farm-1', 'en'), workTaskKeys.types('farm-1', 'vi'));
+  });
 });

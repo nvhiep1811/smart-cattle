@@ -479,6 +479,29 @@ test('noticeLink opens the task, the ticket or the request list a notice is abou
   assert.equal(noticeKind(null, 'NORMAL'), 'other');
 });
 
+test('a dose step reads its unit from the label and shows the dose the protocol asks for, not a weight', async () => {
+  const { runStep, planDose } = await import('../features/tasks/utils/cowRun.ts');
+  assert.deepEqual(
+    runStep([
+      { kind: 'tag', label: 'Thẻ tai' },
+      { kind: 'num', label: 'Liều đã tiêm (ml)' },
+    ]),
+    {
+      index: 1,
+      kind: 'num',
+      label: 'Liều đã tiêm',
+      unit: 'ml',
+    },
+  );
+  assert.equal(
+    planDose('Viêm móng, què · 7 ngày · ngày 1/7 · 30 ml Oxytetracycline 20% LA'),
+    '30 ml Oxytetracycline 20% LA',
+  );
+  assert.equal(planDose('Chuồng B · 2,5 liều Vắc-xin LMLM'), '2,5 liều Vắc-xin LMLM');
+  assert.equal(planDose('Chuồng A · Bò tơ · 25 con · 30 phút'), null);
+  assert.equal(planDose(null), null);
+});
+
 test('runStep picks the per-cow evidence item and readValue keeps the server ranges', async () => {
   const { runStep, readValue, runState } = await import('../features/tasks/utils/cowRun.ts');
   assert.deepEqual(

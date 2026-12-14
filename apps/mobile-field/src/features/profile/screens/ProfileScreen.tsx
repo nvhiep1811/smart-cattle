@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { LogOut } from 'lucide-react-native';
+import { GuideTarget } from '@/components';
 import { colors, iosText, MAX_SCALE, useDesign } from '@/theme';
 import { useSafeRefresh } from '@/hooks';
 import { subscribeTabScrollToTop } from '@/utils/tabScrollToTop';
@@ -69,13 +70,17 @@ export function ProfileScreen() {
         <ProfileHeaderCard profile={profile} initials={initials} />
 
         {/* My points this month, from the owner's decisions on my work. */}
-        <ProfilePoints />
+        <GuideTarget name="me.points">
+          <ProfilePoints />
+        </GuideTarget>
 
-        <ProfileSettingsMenu
-          locale={locale}
-          onToggleLocale={toggleLocale}
-          onEditDisplayName={() => setEditingName(true)}
-        />
+        <GuideTarget name="me.settings">
+          <ProfileSettingsMenu
+            locale={locale}
+            onToggleLocale={toggleLocale}
+            onEditDisplayName={() => setEditingName(true)}
+          />
+        </GuideTarget>
       </ScrollView>
 
       <View

@@ -1,3 +1,5 @@
+import { useReadNoticeSubject } from '@/hooks/queries/admin/usePlatformNotices';
+import { subjectToRead } from '@/layouts/platform/noticeLinks';
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t as tr } from '@lingui/core/macro';
 import React, { useState } from 'react';
@@ -119,10 +121,11 @@ const tailFor = (ticket: Ticket, now: number) => {
 export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
   const { t: tr } = useLingui();
   const { user } = usePlatformSession();
-  const { search } = useLocation();
+  const { search, pathname } = useLocation();
   const ticket = useTicket(id);
   const farm = useFarm(ticket.data?.farmId);
   const thread = useTicketMessages(id);
+  useReadNoticeSubject(ticket.isSuccess && thread.isSuccess ? subjectToRead(pathname) : null);
   const events = useTicketEvents(id, ticket.data?.version);
   const actions = useTicketActions(id);
   const now = useNow(60_000);

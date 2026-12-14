@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -73,6 +74,9 @@ class AuthServiceTest {
 
     @Mock
     private MailboxProofRepository mailboxProofs;
+
+    @Spy
+    private SessionDeviceReader sessionDevices = new SessionDeviceReader(null);
 
     @InjectMocks
     private AuthService authService;
@@ -188,6 +192,25 @@ class AuthServiceTest {
     }
 
     @Test
+    void forgotPasswordForSuperAdminSendsTheAdminConsoleLink() {
+        ForgotPasswordRequest request = new ForgotPasswordRequest();
+        request.setEmailOrUsername("testuser");
+        sampleUser.setPlatformRole(com.smartcattle.core_service.domain.auth.entity.PlatformRole.SUPER_ADMIN);
+
+        when(resetDelivery.available()).thenReturn(true);
+        when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
+        when(resetDelivery.sendToPlatformAdministrator(eq("test@smartcattle.com"), anyString(), any(Instant.class)))
+                .thenReturn(CompletableFuture.completedFuture(null));
+
+        authService.forgotPassword(request);
+
+        verify(resetDelivery, times(1))
+                .sendToPlatformAdministrator(eq("test@smartcattle.com"), anyString(), any(Instant.class));
+        verify(resetDelivery, never()).send(anyString(), anyString(), any(Instant.class));
+    }
+
+    @Test
     void forgotPasswordPassesCreationDeadlineToDeliveryWithoutExtendingTheTtl() {
         AtomicReference<Instant> deadline = new AtomicReference<>();
         PasswordResetDelivery capturing = new PasswordResetDelivery() {
@@ -264,5 +287,51 @@ class AuthServiceTest {
 
         assertThrows(AppException.class, () -> authService.passwordLogin(request));
         verifyNoInteractions(jwtService);
+    }
+
+    @Test
+    void loginRecordsTheDeviceAndWhenTheSessionStarted() {
+        PasswordLoginRequest request = new PasswordLoginRequest();
+        request.setUsernameOrEmail("testuser");
+        request.setPassword("password123");
+        when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
+        when(passwordService.matches("password123", "encodedPassword")).thenReturn(true);
+        when(jwtService.generateRefreshTokenString()).thenReturn("refresh_token_string");
+        doReturn(new SessionDevice("Mozilla/5.0 (Macintosh)", "203.113.45.x")).when(sessionDevices).current();
+        Instant before = Instant.now();
+
+        authService.passwordLogin(request);
+
+        var issued = ArgumentCaptor.forClass(RefreshToken.class);
+        verify(refreshTokenRepository).save(issued.capture());
+        assertEquals("Mozilla/5.0 (Macintosh)", issued.getValue().getUserAgent());
+        assertEquals("203.113.45.x", issued.getValue().getIpPrefix());
+        assertFalse(issued.getValue().getSignedInAt().isBefore(before));
+    }
+
+    @Test
+    void refreshKeepsWhenTheSessionStartedAndRecordsWhereItIsUsedNow() {
+        Instant signedIn = Instant.parse("2026-12-01T07:00:00Z");
+        UUID family = UUID.randomUUID();
+        RefreshToken old = RefreshToken.builder().user(sampleUser).token("old").familyId(family)
+                .authenticationGeneration(4).tokenVersion(sampleUser.getTokenVersion())
+                .expiryDate(Instant.now().plusSeconds(3600)).signedInAt(signedIn)
+                .userAgent("Old browser").ipPrefix("10.0.0.x").build();
+        when(refreshTokenRepository.findUserIdByToken(anyString())).thenReturn(Optional.of(userId));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
+        when(refreshTokenRepository.findByToken(anyString())).thenReturn(Optional.of(old));
+        when(jwtService.generateRefreshTokenString()).thenReturn("next_refresh");
+        doReturn(new SessionDevice("Mozilla/5.0 (iPhone)", "203.113.45.x")).when(sessionDevices).current();
+
+        authService.refreshSession("current_refresh");
+
+        var saved = ArgumentCaptor.forClass(RefreshToken.class);
+        verify(refreshTokenRepository, times(2)).save(saved.capture());
+        RefreshToken next = saved.getAllValues().get(1);
+        assertEquals(family, next.getFamilyId());
+        assertEquals(signedIn, next.getSignedInAt());
+        assertEquals("Mozilla/5.0 (iPhone)", next.getUserAgent());
+        assertEquals("203.113.45.x", next.getIpPrefix());
     }
 }

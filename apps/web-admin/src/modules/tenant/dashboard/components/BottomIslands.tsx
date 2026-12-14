@@ -18,12 +18,8 @@ export const WeekIsland: React.FC<{
   const scale = BAR_MAX / max;
 
   return (
-    <section
-      className="ov-island flex flex-col"
-      style={{ padding: '16px 22px 14px' }}
-      aria-label={t`Việc 7 ngày`}
-    >
-      <div className="flex items-baseline gap-2.5">
+    <section className="ov-island ov-week flex flex-col" aria-label={t`Việc 7 ngày`}>
+      <div className="ov-title flex items-baseline gap-2.5">
         <h2 className="ov-h">{t`Việc 7 ngày`}</h2>
         {week && (
           <span className="ov-k ov-n" style={{ color: day ? 'var(--ov-ink)' : undefined }}>
@@ -38,7 +34,7 @@ export const WeekIsland: React.FC<{
       ) : (
         <Link
           to="/app/tasks"
-          className="grid flex-1 items-end gap-2.5 pt-2"
+          className="ov-bars grid flex-1 items-end pt-2"
           style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}
           aria-label={t`Mở việc hôm nay`}
         >
@@ -54,7 +50,7 @@ export const WeekIsland: React.FC<{
                 onMouseLeave={() => setOn(null)}
                 onFocus={() => setOn(i)}
                 onBlur={() => setOn(null)}
-                className="flex flex-col items-center gap-1.5"
+                className="flex min-w-0 flex-col items-center gap-1.5 text-center"
               >
                 <span
                   className="flex w-full max-w-[26px] flex-col-reverse overflow-hidden rounded-lg"
@@ -87,7 +83,7 @@ export const WeekIsland: React.FC<{
       )}
       {week && (
         <span
-          className="mt-2.5 flex items-center gap-3 text-[12px]"
+          className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]"
           style={{ color: 'var(--ov-muted)' }}
         >
           <span
@@ -159,19 +155,15 @@ export const HealthIsland: React.FC<{ health: Health | null }> = ({ health }) =>
     : [];
 
   return (
-    <section
-      className="ov-island flex flex-col"
-      style={{ padding: '16px 22px 14px' }}
-      aria-label={t`Sức khoẻ đàn`}
-    >
-      <div className="flex items-baseline gap-2.5">
+    <section className="ov-island ov-health flex flex-col" aria-label={t`Sức khoẻ đàn`}>
+      <div className="ov-title flex items-baseline gap-2.5">
         <h2 className="ov-h">{t`Sức khoẻ đàn`}</h2>
         <span className="ov-k">{t`30 ngày`}</span>
       </div>
       {!health ? (
         <span className="ov-k flex-1 pt-2">{t`Đang tải…`}</span>
       ) : (
-        <Link to="/app/health" className="flex flex-1 items-center gap-6">
+        <Link to="/app/health" className="ov-scan flex flex-1 items-center">
           <span className="relative h-[104px] w-[104px] shrink-0">
             <svg
               role="img"
@@ -199,7 +191,9 @@ export const HealthIsland: React.FC<{ health: Health | null }> = ({ health }) =>
                   strokeLinecap="round"
                   strokeDasharray={`${okLen} ${C}`}
                   transform={`rotate(${-90 + ((lsdLen + gap) / C) * 360} 56 56)`}
-                  style={{ filter: 'drop-shadow(0 0 6px rgba(163,230,53,.45))' }}
+                  style={{
+                    filter: 'drop-shadow(0 0 6px rgba(163,230,53,.45))',
+                  }}
                 />
               )}
               {lsdLen > 0 && (
@@ -233,7 +227,9 @@ export const HealthIsland: React.FC<{ health: Health | null }> = ({ health }) =>
                 <span className="h-[7px] w-[7px] rounded-full" style={{ background: r.dot }} />
                 <span
                   className="flex-1 text-[13px]"
-                  style={{ color: r.muted ? 'var(--ov-muted)' : 'var(--ov-ink)' }}
+                  style={{
+                    color: r.muted ? 'var(--ov-muted)' : 'var(--ov-ink)',
+                  }}
                 >
                   {r.label}
                 </span>
@@ -283,15 +279,11 @@ export const HerdIsland: React.FC<{ herd: Herd | null }> = ({ herd }) => {
     : '';
 
   return (
-    <section
-      className="ov-island flex flex-col"
-      style={{ padding: '16px 22px 14px' }}
-      aria-label={t`Đàn trong 30 ngày`}
-    >
-      <div className="flex items-baseline gap-2.5">
+    <section className="ov-island ov-herd flex flex-col" aria-label={t`Đàn trong 30 ngày`}>
+      <div className="ov-title flex items-baseline gap-2.5">
         <h2 className="ov-h shrink-0">{t`Đàn trong 30 ngày`}</h2>
         <span
-          className="ov-k ov-n ov-ellipsis flex-1"
+          className="ov-herd-summary ov-k ov-n ov-ellipsis flex-1"
           style={{ color: ev ? 'var(--ov-ink)' : undefined }}
         >
           {!herd
@@ -312,7 +304,7 @@ export const HerdIsland: React.FC<{ herd: Herd | null }> = ({ herd }) => {
       {!herd ? (
         <span className="ov-k flex-1 pt-2">{t`Đang tải…`}</span>
       ) : (
-        <div className="relative ml-[22px] mt-[22px] flex-1">
+        <div className="ov-herd-chart relative flex-1">
           <span
             aria-hidden
             className="absolute inset-x-0 top-0"

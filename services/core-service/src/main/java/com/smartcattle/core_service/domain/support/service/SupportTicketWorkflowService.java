@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.support.service;
 
+import com.smartcattle.core_service.domain.support.spi.SupportNotices;
 import com.smartcattle.core_service.domain.support.SupportTicketPolicy;
 import com.smartcattle.core_service.domain.support.exception.SupportTicketNotFoundException;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketRepository;
@@ -51,6 +52,7 @@ public class SupportTicketWorkflowService {
     private final SupportTicketPolicy policy;
     private final AttachmentBindings bindings;
     private final SupportTicketAttachmentService attachmentDetails;
+    private final SupportNotices platformNotices;
 
     @Transactional
     public Message replyMember(UUID farm, UUID id, String key, Reply request) {
@@ -81,6 +83,7 @@ public class SupportTicketWorkflowService {
         requireResolved(before);
         workflow.updateAndAudit(before, actor, "CHANGE_STATUS", Status.CLOSED, before.assignee(),
                 CloseReason.MEMBER_ACCEPTED, request.rating(), comment);
+        platformNotices.ticketAccepted(before.id(), before.farmId(), request.rating());
         return attachmentDetails.detail(tickets.findMine(farm, actor, id).orElseThrow(SupportTicketNotFoundException::new),new Caller(actor,farm,AccessChannel.TENANT));
     }
 
@@ -103,6 +106,7 @@ public class SupportTicketWorkflowService {
         if (reason.indexOf('\0') >= 0) throw new AppException(ErrorCode.INVALID_INPUT);
         workflow.insertMessage(before, actor, SupportTicketWorkflowRepository.REOPEN_KEY_PREFIX + UUID.randomUUID(), reason);
         workflow.updateAndAudit(before, actor, "CHANGE_STATUS", Status.IN_PROGRESS, before.assignee());
+        platformNotices.ticketReopened(before.id(), before.farmId(), reason);
         return attachmentDetails.detail(tickets.findMine(farm, actor, id).orElseThrow(SupportTicketNotFoundException::new),new Caller(actor,farm,AccessChannel.TENANT));
     }
 
@@ -135,6 +139,8 @@ public class SupportTicketWorkflowService {
         workflow.updateAndAudit(before, actor, "REPLY", before.status(), before.assignee());
         if (adminReply) {
             notifications.changed(before.id(), actor, Event.REPLY);
+        } else {
+            platformNotices.ticketReplied(before.id(), before.farmId(), content);
         }
         return message;
     }

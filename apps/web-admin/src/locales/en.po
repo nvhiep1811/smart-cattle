@@ -175,11 +175,11 @@ msgstr ", the customer hasn't replied."
 msgid ", quá hạn yêu cầu tự đóng."
 msgstr ", the request closed itself after the deadline."
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:229
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:226
 msgid ", và chưa có thu chi tháng này."
 msgstr ", and no income or expenses recorded this month yet."
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:232
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:229
 msgid ", và tháng này đang"
 msgstr ", and this month is"
 
@@ -251,7 +251,7 @@ msgstr "· measured"
 msgid "· dùng được trong 24 giờ"
 msgstr "· valid for 24 hours"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:199
+#: src/modules/platform/tickets/components/TicketDetail.tsx:202
 #: src/modules/tenant/support/components/TicketDetailPane.tsx:88
 msgid "· gửi"
 msgstr "· sent"
@@ -275,6 +275,15 @@ msgstr "· before"
 #: src/modules/platform/tickets/components/TicketList.tsx:232
 msgid "” trong mọi trạng thái ·"
 msgstr "” in every status ·"
+
+#: src/components/domain/SessionsDialog.tsx:139
+msgid "\"{endingName}\" sẽ phải đăng nhập lại."
+msgstr "\"{endingName}\" will have to sign in again."
+
+#. placeholder {0}: sessions.data?.length ?? 0
+#: src/modules/platform/settings/pages/SettingsPage.tsx:35
+msgid "{0, plural, other {# thiết bị}}"
+msgstr "{0, plural, one {# device} other {# devices}}"
 
 #. placeholder {0}: barn.name
 #. placeholder {1}: barn.occupancy
@@ -370,7 +379,7 @@ msgstr "{0} {unit}{times} × {1} head = {2} {stockUnit}"
 #. placeholder {0}: week.done
 #. placeholder {1}: week.total
 #. placeholder {2}: week.cancelled
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:32
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:28
 msgid "{0} / {1} xong · {2} huỷ"
 msgstr "{0} / {1} done · {2} cancelled"
 
@@ -457,8 +466,8 @@ msgstr "moved by {0} · ordered for {1}"
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:214
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:331
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:350
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:300
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:221
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:292
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:218
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:686
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:707
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:220
@@ -597,7 +606,7 @@ msgstr "{0} health records · {1} vaccinations"
 
 #. placeholder {0}: lots.rows.length
 #. placeholder {1}: lots.cows
-#: src/modules/tenant/dashboard/components/LotsIsland.tsx:33
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:26
 msgid "{0} lô · {1} con"
 msgstr "{0} lots · {1} head"
 
@@ -733,7 +742,7 @@ msgid "{0} việc theo lịch chưa có người"
 msgstr "{0} scheduled tasks without anyone"
 
 #. placeholder {0}: week.late
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:97
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:93
 msgid "{0} việc trễ"
 msgstr "{0} tasks late"
 
@@ -759,7 +768,7 @@ msgstr "{0}–{1} · {2} people"
 #. placeholder {1}: e.change
 #. placeholder {2}: e.count
 #. placeholder {3}: e.what
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:379
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:371
 msgid "{0}: {1} con, còn {2}. {3}"
 msgstr "{0}: {1} head, {2} left. {3}"
 
@@ -773,7 +782,7 @@ msgstr "{0}: {1} farms"
 #. placeholder {1}: d.done
 #. placeholder {2}: d.total
 #. placeholder {3}: d.cancelled
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:52
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:48
 msgid "{0}: {1} xong trên {2} việc, {3} huỷ"
 msgstr "{0}: {1} done of {2} tasks, {3} cancelled"
 
@@ -795,7 +804,7 @@ msgstr "{0}{1} kg since intake"
 #. placeholder {2}: day.done
 #. placeholder {3}: day.total
 #. placeholder {4}: day.cancelled
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:31
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:27
 msgid "{0}/{1} · {2} xong / {3} · {4} huỷ"
 msgstr "{0}/{1} · {2} done / {3} · {4} cancelled"
 
@@ -980,6 +989,10 @@ msgstr "{code} · Readings"
 #: src/components/domain/WorkPhotoSet.tsx:66
 msgid "{code} · Nhập trại"
 msgstr "{code} · Intake"
+
+#: src/modules/platform/settings/pages/SettingsPage.tsx:44
+msgid "{count, plural, other {# Passkey}}"
+msgstr "{count, plural, one {# passkey} other {# passkeys}}"
 
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:158
 msgid "{count} con"
@@ -1204,7 +1217,7 @@ msgstr "{label}: active {hours} h · {channel}"
 msgid "{label}: không hoạt động"
 msgstr "{label}: no activity"
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:210
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:207
 msgid "{late} việc trễ"
 msgstr "{late} tasks late"
 
@@ -1414,7 +1427,7 @@ msgstr "{perDay} kg/day"
 msgid "{pickTotal} điểm"
 msgstr "{pickTotal} pts"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:133
+#: src/modules/tenant/account/components/OverviewTab.tsx:68
 msgid "{planName} · {cows} con"
 msgstr "{planName} · {cows} cows"
 
@@ -1446,7 +1459,7 @@ msgstr "{pName} · in use"
 msgid "{price} / năm"
 msgstr "{price} / year"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:139
+#: src/modules/tenant/account/components/OverviewTab.tsx:74
 msgid "{price} / năm · Kỳ {startedAt} – {endsAt}"
 msgstr "{price} / year · Term {startedAt} – {endsAt}"
 
@@ -1535,7 +1548,7 @@ msgstr "{staffSeats} staff accounts"
 msgid "{staffTotalText} người"
 msgstr "{staffTotalText} people"
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:269
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:270
 msgid "{stockLeft} ngày"
 msgstr "{stockLeft} days"
 
@@ -1577,11 +1590,11 @@ msgstr "{total} results"
 
 #. placeholder {0}: health.healthy
 #. placeholder {1}: health.lsd
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:178
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:170
 msgid "{total} lượt quét da: {0} HEALTHY, {1} LSD"
 msgstr "{total} skin scans: {0} HEALTHY, {1} LSD"
 
-#: src/modules/tenant/dashboard/components/TodayIsland.tsx:62
+#: src/modules/tenant/dashboard/components/TodayIsland.tsx:79
 msgid "{total} mục"
 msgstr "{total} items"
 
@@ -1713,7 +1726,7 @@ msgstr "© 2026 SmartCattle. All rights reserved."
 
 #. placeholder {0}: herd.intake
 #. placeholder {1}: herd.sold
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:301
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:293
 msgid "+{0} nhập · −{1} bán"
 msgstr "+{0} in · −{1} sold"
 
@@ -1775,7 +1788,7 @@ msgstr "≈ {perKgText} VND/kg"
 msgid "≈ {roundedPerKg} đ/kg"
 msgstr "≈ {roundedPerKg} VND/kg"
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:268
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:269
 msgid "0 ngày"
 msgstr "0 days"
 
@@ -1827,7 +1840,7 @@ msgstr "3. Farm created"
 msgid "30 · 7 · 1 ngày"
 msgstr "30 · 7 · 1 days"
 
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:169
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:161
 msgid "30 ngày"
 msgstr "30 days"
 
@@ -1892,6 +1905,10 @@ msgstr "AI not sure"
 msgid "Ai cũng đã thuộc một trại"
 msgstr "Everyone belongs to a farm"
 
+#: src/modules/tenant/guide/guideSteps.ts:189
+msgid "Ai ghi gì, lúc nào: nhật ký của cả đàn."
+msgstr "Who recorded what, and when: the herd's log."
+
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:220
 msgid "AI hơi nghi viêm da {v}%"
 msgstr "AI slightly suspects lumpy skin {v}%"
@@ -1914,7 +1931,7 @@ msgid "AI quét da, hologram hiện chấm đúng chỗ"
 msgstr "AI skin scan, the hologram marks the exact spot"
 
 #. placeholder {0}: millions(format, -diff)
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:238
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:237
 msgid "âm {0} triệu"
 msgstr "down {0} million"
 
@@ -1934,19 +1951,19 @@ msgstr "Hide upgrade suggestion"
 msgid "Ân hạn"
 msgstr "Grace period"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:163
+#: src/modules/auth/pages/ResetPasswordPage.tsx:175
 #: src/modules/auth/pages/VerifyEmailPage.tsx:204
 #: src/modules/auth/pages/VerifyEmailPage.tsx:240
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:304
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:124
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:179
 msgid "Ẩn mật khẩu"
 msgstr "Hide password"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:192
+#: src/components/domain/ChangePasswordDialog.tsx:198
 msgid "Ẩn mật khẩu hiện tại"
 msgstr "Hide current password"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:229
+#: src/components/domain/ChangePasswordDialog.tsx:235
 msgid "Ẩn mật khẩu mới"
 msgstr "Hide new password"
 
@@ -1954,7 +1971,7 @@ msgstr "Hide new password"
 msgid "Ẩn thiết bị cũ ({revokedCount})"
 msgstr "Hide signed-out devices ({revokedCount})"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:280
+#: src/components/domain/ChangePasswordDialog.tsx:286
 msgid "An toàn"
 msgstr "Strong"
 
@@ -2052,7 +2069,7 @@ msgstr "Field photos"
 msgid "Ảnh hiện trường · {0}"
 msgstr "Field photos · {0}"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:211
+#: src/modules/platform/tickets/components/TicketDetail.tsx:214
 msgid "Ảnh hưởng"
 msgstr "Impact"
 
@@ -2198,6 +2215,10 @@ msgstr "Click to view update history"
 msgid "Bấm một ngày để xem việc của ngày đó · ô viền xanh là hôm nay."
 msgstr "Click a day to see its tasks · the green-outlined cell is today."
 
+#: src/modules/tenant/guide/guideSteps.ts:47
+msgid "Bấm trên một chuồng trống. Lô nuôi tự mở khi bò vào chuồng."
+msgstr "Click it on an empty barn. A lot opens by itself when cattle move in."
+
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:93
 msgid "Bấm vào chuồng để chọn tạm ngưng"
 msgstr "Tap barns to pick which to pause"
@@ -2205,6 +2226,10 @@ msgstr "Tap barns to pick which to pause"
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:92
 msgid "Bấm vào chuồng để chọn xoá"
 msgstr "Tap barns to pick which to delete"
+
+#: src/modules/tenant/guide/guideSteps.ts:100
+msgid "Bấm vào đây để dạo lại, hoặc xem hướng dẫn của trang đang mở."
+msgstr "Click here to take the tour again, or to see the guide for the page you are on."
 
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:513
 msgid "Bán"
@@ -2214,7 +2239,7 @@ msgstr "Sell"
 #: src/components/domain/TicketStepper.tsx:58
 #: src/components/domain/TicketTimeline.tsx:83
 #: src/components/domain/TicketTimeline.tsx:104
-#: src/modules/platform/tickets/components/TicketDetail.tsx:281
+#: src/modules/platform/tickets/components/TicketDetail.tsx:284
 msgid "Bạn"
 msgstr "You"
 
@@ -2357,7 +2382,7 @@ msgstr "You work at <0>{farmName}</0>. Username: <1>{username}</1>. Set a passwo
 msgid "Bản nháp đã dừng"
 msgstr "Draft cancelled"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:115
+#: src/components/domain/ChangePasswordDialog.tsx:121
 msgid "Bạn nhập sai quá nhiều lần. Vui lòng đợi 15 phút hoặc chọn Quên mật khẩu."
 msgstr "Too many failed attempts. Wait 15 minutes or use Forgot password."
 
@@ -2381,11 +2406,11 @@ msgstr "You'll be notified when support replies"
 msgid "Bạn sẽ nhận thông báo khi hỗ trợ phản hồi · còn"
 msgstr "You'll be notified when support replies ·"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:62
+#: src/modules/auth/pages/ResetPasswordPage.tsx:74
 msgid "Bạn thử quá nhiều lần. Đợi 15 phút rồi thử lại."
 msgstr "Too many tries. Wait 15 minutes and try again."
 
-#: src/layouts/tenant/PasskeyDialog.tsx:75
+#: src/components/domain/PasskeyDialog.tsx:80
 msgid "Bạn thử quá nhiều lần. Đợi một phút rồi thử lại."
 msgstr "Too many tries. Wait a minute and try again."
 
@@ -2462,6 +2487,8 @@ msgid "Báo cáo"
 msgstr "Reports"
 
 #: src/layouts/tenantNav.ts:44
+#: src/modules/tenant/guide/guideSteps.ts:87
+#: src/modules/tenant/guide/guideSteps.ts:88
 msgid "Báo cáo & tăng trọng"
 msgstr "Reports & weight gain"
 
@@ -2499,7 +2526,8 @@ msgstr "Urgent report confirmed"
 msgid "Báo mất"
 msgstr "Write off"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:296
+#: src/modules/platform/settings/pages/SettingsPage.tsx:64
+#: src/modules/tenant/account/components/OverviewTab.tsx:231
 msgid "Bảo mật"
 msgstr "Security"
 
@@ -2552,6 +2580,10 @@ msgstr "Start with a letter"
 msgid "Bắt đầu dự kiến"
 msgstr "Scheduled start"
 
+#: src/modules/tenant/guide/GuideProvider.tsx:362
+msgid "Bắt đầu dùng"
+msgstr "Get started"
+
 #: src/modules/tenant/assistant/agentLabels.ts:779
 msgid "Bắt đầu kỳ"
 msgstr "Period start"
@@ -2573,6 +2605,10 @@ msgstr "Starts after {0} days."
 #: src/modules/platform/plans/components/CreatePlanDialog.tsx:181
 msgid "Bắt đầu trống"
 msgstr "Start empty"
+
+#: src/modules/tenant/guide/guideSteps.ts:34
+msgid "Bắt đầu từ chuồng"
+msgstr "Start with barns"
 
 #: src/modules/marketing/pages/LandingPage.tsx:1158
 msgid "Bắt đầu với SmartCattle"
@@ -2666,7 +2702,7 @@ msgstr "cattle"
 msgid "Bò"
 msgstr "Cattle"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:212
+#: src/modules/tenant/account/components/OverviewTab.tsx:147
 msgid "BÒ"
 msgstr "COWS"
 
@@ -2966,6 +3002,10 @@ msgstr "Belly"
 msgid "Bước {0}"
 msgstr "Step {0}"
 
+#: src/modules/tenant/guide/GuideProvider.tsx:323
+msgid "Bước {stepNo} trên {total}"
+msgstr "Step {stepNo} of {total}"
+
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:30
 msgid "Buộc cố định"
 msgstr "Tethered"
@@ -2997,15 +3037,23 @@ msgstr "Cases from worker reports and AI, with temperature, weight and photos."
 msgid "Cả chuồng"
 msgstr "Whole barn"
 
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:152
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:148
 msgid "Ca đã đóng"
 msgstr "Cases closed"
+
+#: src/modules/tenant/guide/guideSteps.ts:211
+msgid "Ca đã khỏi hoặc đã kết thúc."
+msgstr "Cases that recovered or have ended."
 
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:515
 msgid "Cả dải đã có trong kho"
 msgstr "Whole range already in stock"
 
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:145
+#: src/modules/tenant/guide/guideSteps.ts:206
+msgid "Ca đang điều trị theo phác đồ và thời gian ngưng thuốc."
+msgstr "Cases under treatment, with protocol and withdrawal time."
+
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:141
 msgid "Ca đang mở"
 msgstr "Open cases"
 
@@ -3030,6 +3078,10 @@ msgstr "Whole lot ·"
 #: src/modules/marketing/IPadStory.tsx:196
 msgid "Cả lô theo một phương pháp 40 ngày, từng việc từng giờ."
 msgstr "The whole lot on one 40-day method, every task at its hour."
+
+#: src/modules/tenant/guide/guideSteps.ts:201
+msgid "Ca mới cần bạn chọn: theo dõi, điều trị hay cách ly."
+msgstr "New cases waiting for your call: watch, treat or isolate."
 
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:701
 msgid "Cá nhân"
@@ -3083,7 +3135,7 @@ msgstr "Closed requests, for review only. Click one to open the whole conversati
 #: src/modules/tenant/account/components/PlansTab.tsx:42
 #: src/modules/tenant/account/components/PlansTab.tsx:47
 #: src/modules/tenant/account/components/PlansTab.tsx:64
-#: src/modules/tenant/account/pages/AccountPage.tsx:72
+#: src/modules/tenant/account/pages/AccountPage.tsx:74
 msgid "Các gói"
 msgstr "Plans"
 
@@ -3119,8 +3171,8 @@ msgstr "Finished lots are at a loss"
 msgid "Các lô đã xong hoà vốn"
 msgstr "Finished lots broke even"
 
-#: src/modules/tenant/dashboard/components/LotsIsland.tsx:29
-#: src/modules/tenant/dashboard/components/LotsIsland.tsx:32
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:22
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:25
 msgid "Các lô đang nuôi"
 msgstr "Running lots"
 
@@ -3137,6 +3189,10 @@ msgstr "Changes to “{0}” will be lost if you switch to another type."
 #: src/modules/tenant/lots/pages/CareMethodsPage.tsx:216
 msgid "Các sửa đổi của “{0}” sẽ mất nếu chuyển sang phương pháp khác."
 msgstr "Changes to “{0}” will be lost if you switch to another method."
+
+#: src/components/domain/SessionsDialog.tsx:59
+msgid "Các thiết bị đang đăng nhập tài khoản này."
+msgstr "Devices signed in to this account."
 
 #: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:191
 msgid "Cách điền bảng tính hoặc file CSV"
@@ -3162,7 +3218,7 @@ msgstr "How to activate"
 #: src/modules/tenant/assistant/agentLabels.ts:428
 #: src/modules/tenant/assistant/agentLabels.ts:623
 #: src/modules/tenant/barns/barnLabels.ts:45
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:382
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:383
 msgid "Cách ly"
 msgstr "Isolation"
 
@@ -3184,6 +3240,10 @@ msgstr "Isolate {codes}"
 msgid "Cách ly tại chỗ"
 msgstr "Isolated in place"
 
+#: src/modules/tenant/guide/guideSteps.ts:228
+msgid "Cách nuôi và phác đồ điều trị trại tự soạn và lưu lại."
+msgstr "Care methods and treatment protocols your farm writes and keeps."
+
 #: src/modules/tenant/health/components/SeverityRow.tsx:57
 msgid "Cách tính"
 msgstr "How it is counted"
@@ -3202,13 +3262,13 @@ msgstr "View"
 msgid "Cái"
 msgstr "Female"
 
-#: src/layouts/platform/PlatformHeader.tsx:63
-#: src/layouts/platform/PlatformHeader.tsx:63
+#: src/layouts/platform/PlatformHeader.tsx:64
+#: src/layouts/platform/PlatformHeader.tsx:64
 #: src/layouts/platformNav.ts:34
-#: src/layouts/tenant/TenantHeader.tsx:72
-#: src/layouts/tenant/TenantHeader.tsx:72
-#: src/modules/platform/settings/pages/SettingsPage.tsx:13
-#: src/modules/platform/settings/pages/SettingsPage.tsx:16
+#: src/layouts/tenant/TenantHeader.tsx:73
+#: src/layouts/tenant/TenantHeader.tsx:73
+#: src/modules/platform/settings/pages/SettingsPage.tsx:47
+#: src/modules/platform/settings/pages/SettingsPage.tsx:49
 msgid "Cài đặt"
 msgstr "Settings"
 
@@ -3256,8 +3316,8 @@ msgstr "Weigh & load handed in"
 msgid "cân & giao từng con"
 msgstr "weigh & load head by head"
 
-#: src/modules/tenant/dashboard/components/TodayIsland.tsx:58
-#: src/modules/tenant/dashboard/components/TodayIsland.tsx:61
+#: src/modules/tenant/dashboard/components/TodayIsland.tsx:75
+#: src/modules/tenant/dashboard/components/TodayIsland.tsx:78
 msgid "Cần bạn hôm nay"
 msgstr "Needs you today"
 
@@ -3300,7 +3360,7 @@ msgstr "Current weight"
 msgid "Cần ít nhất 2 ký tự"
 msgstr "At least 2 characters"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:285
+#: src/components/domain/ChangePasswordDialog.tsx:291
 msgid "Cần ít nhất 8 ký tự."
 msgstr "Must be at least 8 characters."
 
@@ -3309,6 +3369,7 @@ msgid "Cân kg"
 msgstr "Weight kg"
 
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:408
+#: src/modules/tenant/guide/guideSteps.ts:165
 msgid "Cần làm lại"
 msgstr "Needs redoing"
 
@@ -3371,7 +3432,7 @@ msgstr "To hand in when done"
 msgid "Cân TB"
 msgstr "Avg weight"
 
-#: src/modules/tenant/dashboard/components/LotsIsland.tsx:106
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:104
 msgid "CÂN TB"
 msgstr "AVG WEIGHT"
 
@@ -3400,7 +3461,7 @@ msgstr "To watch"
 msgid "Cần tiêm bù sớm"
 msgstr "Catch-up vaccination due soon"
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:223
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:220
 msgid "cần xem"
 msgstr "to check"
 
@@ -3411,6 +3472,10 @@ msgstr "Needs action"
 #: src/modules/tenant/tasks/components/WorkActions.tsx:444
 msgid "Cấp cứu"
 msgstr "Emergency"
+
+#: src/modules/tenant/guide/guideSteps.ts:343
+msgid "Cấp mã để nhân viên tự đặt lại mật khẩu trên điện thoại."
+msgstr "Issue a code so the worker can reset their password on the phone."
 
 #: src/modules/platform/messages/components/ConversationInfo.tsx:112
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:37
@@ -3428,7 +3493,7 @@ msgstr "Updated {0}"
 msgid "Cập nhật lần cuối: {lastTime}"
 msgstr "Last updated: {lastTime}"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:137
+#: src/components/domain/ChangePasswordDialog.tsx:143
 msgid "Cập nhật mật khẩu đăng nhập cho tài khoản của bạn."
 msgstr "Update the sign-in password for your account."
 
@@ -3473,7 +3538,7 @@ msgstr "Invalid question"
 msgid "Câu hỏi quá dài"
 msgstr "Message too long"
 
-#: src/modules/platform/messages/pages/MessagesPage.tsx:170
+#: src/modules/platform/messages/pages/MessagesPage.tsx:173
 msgid "Câu hỏi, góp ý và khiếu nại từ chủ trại, nhân viên sẽ mở ở đây."
 msgstr "Questions, feedback and complaints from owners and workers open here."
 
@@ -3551,6 +3616,10 @@ msgstr "Good afternoon"
 msgid "Chào buổi trưa, {name}."
 msgstr "Good noon, {name}."
 
+#: src/modules/tenant/guide/guideSteps.ts:28
+msgid "Chào mừng đến Smart Cattle"
+msgstr "Welcome to Smart Cattle"
+
 #: src/modules/auth/components/LoginForm.tsx:99
 msgid "Chào Mừng!"
 msgstr "Welcome Back!"
@@ -3563,7 +3632,7 @@ msgstr "Mode"
 msgid "Chế độ xem"
 msgstr "View"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:125
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:132
 msgid "Chênh lệch"
 msgstr "Difference"
 
@@ -3594,7 +3663,7 @@ msgstr "Died, culled"
 msgid "Chết, loại, chuyển lô"
 msgstr "Deaths, culls, lot transfers"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:116
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:123
 msgid "Chi"
 msgstr "Out"
 
@@ -3695,7 +3764,7 @@ msgstr "Only the owner can view herd records"
 msgid "Chỉ chủ trại xem phiếu xuất bán"
 msgstr "Only the farm owner sees sale tickets"
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:152
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:227
 msgid "Chỉ dành cho tài khoản Quản trị nền tảng. Mọi lần đăng nhập đều được ghi nhật ký."
 msgstr "For Platform Admin accounts only. Every sign-in is logged."
 
@@ -3754,7 +3823,7 @@ msgstr "Details"
 msgid "Chi tiết ca bệnh"
 msgstr "Case details"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:165
+#: src/modules/platform/tickets/components/TicketDetail.tsx:168
 msgid "Chi tiết đơn hỗ trợ"
 msgstr "Support request details"
 
@@ -3782,6 +3851,14 @@ msgstr "The breakdown by barn or batch is incomplete."
 #: src/modules/tenant/support/components/TicketDetailPane.tsx:70
 msgid "Chi tiết yêu cầu"
 msgstr "Request details"
+
+#: src/modules/tenant/guide/guideSteps.ts:255
+msgid "Chỉ xem các chuồng của một lô."
+msgstr "Show only the barns of one lot."
+
+#: src/modules/tenant/guide/guideSteps.ts:162
+msgid "Chỉ xem chăm sóc, thú y, đo đếm hay kho."
+msgstr "Show only care, veterinary, measuring or stock work."
 
 #: src/modules/tenant/barns/components/DeleteBarnsDialog.tsx:18
 msgid "Chỉ xoá được chuồng chưa từng dùng. Chuồng đã có bò hay lịch sử sẽ được giữ lại để tạm ngưng."
@@ -3857,7 +3934,11 @@ msgstr "Feeding {taskDay} {mealWord} · {who}"
 msgid "Cho ăn một lần"
 msgstr "Feed once"
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:262
+#: src/modules/tenant/guide/guideSteps.ts:59
+msgid "Cho ăn, dọn chuồng, đo thông số: chọn giờ và người làm."
+msgstr "Feeding, cleaning, readings: pick the time and who does it."
+
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:263
 msgid "chờ bạn"
 msgstr "waiting on you"
 
@@ -3865,7 +3946,7 @@ msgstr "waiting on you"
 msgid "chờ bạn duyệt"
 msgstr "waiting for your review"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:100
+#: src/modules/platform/tickets/components/TicketDetail.tsx:102
 msgid "Chờ bạn phản hồi"
 msgstr "Waiting for your reply"
 
@@ -3897,7 +3978,7 @@ msgstr "to review"
 msgid "Chờ đánh giá"
 msgstr "Awaiting assessment"
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:255
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:254
 msgid "chỗ dùng"
 msgstr "places used"
 
@@ -3907,6 +3988,8 @@ msgstr "awaiting review"
 
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:34
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:37
+#: src/modules/tenant/guide/guideSteps.ts:155
+#: src/modules/tenant/guide/guideSteps.ts:156
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:494
 #: src/modules/tenant/tasks/components/CarryRow.tsx:49
 #: src/modules/tenant/tasks/components/OffPlanRow.tsx:35
@@ -3927,7 +4010,7 @@ msgstr "Awaiting review · {signsSeen}"
 msgid "Chờ duyệt giao"
 msgstr "Delivery awaiting review"
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:377
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:378
 msgid "Chờ duyệt phiếu"
 msgstr "Awaiting review"
 
@@ -3943,7 +4026,7 @@ msgstr "Tell support what isn't fixed at the end of the conversation. Once sent,
 msgid "chờ khách xác nhận"
 msgstr "waiting for the customer to confirm"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:107
+#: src/modules/platform/tickets/components/TicketDetail.tsx:109
 msgid "Chờ khách xác nhận"
 msgstr "Waiting for the customer to confirm"
 
@@ -3974,6 +4057,8 @@ msgstr "Waiting for the worker to redo"
 msgid "Chờ nhập bò"
 msgstr "Intake on the way"
 
+#: src/modules/tenant/guide/guideSteps.ts:199
+#: src/modules/tenant/guide/guideSteps.ts:200
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:41
 msgid "Chờ quyết"
 msgstr "Awaiting decision"
@@ -3994,7 +4079,7 @@ msgstr "Water"
 msgid "chỗ vượt định mức diện tích ("
 msgstr "places over the space standard ("
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:38
+#: src/modules/platform/tickets/components/TicketDetail.tsx:40
 #: src/modules/platform/tickets/filters.ts:34
 msgid "Chờ xác nhận"
 msgstr "Awaiting confirmation"
@@ -4085,6 +4170,10 @@ msgstr "Choose a lot"
 msgid "Chọn loại vấn đề."
 msgstr "Choose a problem type."
 
+#: src/modules/tenant/guide/guideSteps.ts:130
+msgid "Chọn loại việc, giờ làm và người làm."
+msgstr "Pick the task type, the time and who does it."
+
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:336
 msgid "Chọn một ca"
 msgstr "Choose a case"
@@ -4097,7 +4186,7 @@ msgstr "Choose a support request"
 msgid "Chọn một gói"
 msgstr "Pick a plan"
 
-#: src/modules/platform/messages/pages/MessagesPage.tsx:169
+#: src/modules/platform/messages/pages/MessagesPage.tsx:172
 msgid "Chọn một hội thoại"
 msgstr "Choose a conversation"
 
@@ -4298,7 +4387,7 @@ msgstr "Sunday"
 msgid "Chủ trại"
 msgstr "Farm owner"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:151
+#: src/modules/tenant/account/components/OverviewTab.tsx:86
 msgid "Chủ trại · {farmCount} trại"
 msgstr "Farm owner · {farmCount} farms"
 
@@ -4385,6 +4474,10 @@ msgstr "Not on sale"
 msgid "Chưa bắt đầu: {0}"
 msgstr "Not started: {0}"
 
+#: src/modules/tenant/guide/guideSteps.ts:316
+msgid "Chưa biết hỏi gì thì chọn một câu mẫu."
+msgstr "Not sure what to ask? Pick a sample request."
+
 #: src/modules/tenant/health/components/CasePanel.tsx:109
 msgid "Chưa cách ly"
 msgstr "Not isolated"
@@ -4462,6 +4555,7 @@ msgstr "None"
 msgid "Chưa chọn được"
 msgstr "Can't choose yet"
 
+#: src/modules/platform/settings/pages/SettingsPage.tsx:43
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:268
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:319
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:477
@@ -4634,7 +4728,7 @@ msgstr "No lot sold out yet"
 msgid "Chưa có lô nào đang nuôi"
 msgstr "No lots being raised yet"
 
-#: src/modules/tenant/dashboard/components/LotsIsland.tsx:57
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:53
 msgid "Chưa có lô nào đang nuôi."
 msgstr "No lot is running."
 
@@ -4683,11 +4777,11 @@ msgstr "No staff yet."
 msgid "Chưa có nhân viên. <0>Thêm nhân viên</0>"
 msgstr "No staff yet. <0>Add staff</0>"
 
-#: src/layouts/tenant/PasskeyDialog.tsx:139
+#: src/components/domain/PasskeyDialog.tsx:144
 msgid "Chưa có Passkey nào."
 msgstr "No passkeys yet."
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:88
+#: src/modules/platform/tickets/components/TicketDetail.tsx:90
 msgid "Chưa có phản hồi"
 msgstr "No reply yet"
 
@@ -4749,6 +4843,7 @@ msgstr "No papers"
 msgid "Chưa có thẻ"
 msgstr "No tags"
 
+#: src/layouts/platform/PlatformNoticeBell.tsx:164
 #: src/layouts/tenant/NotificationBell.tsx:323
 msgid "Chưa có thông báo nào."
 msgstr "No notifications yet."
@@ -4831,6 +4926,10 @@ msgstr "no sale date set"
 msgid "Chưa đặt sức chứa"
 msgstr "No capacity set"
 
+#: src/modules/tenant/guide/guideSteps.ts:167
+msgid "Chưa đạt thì trả lại kèm ghi chú để nhân viên làm lại."
+msgstr "Not good enough? Send it back with a note so the worker redoes it."
+
 #: src/modules/tenant/barns/components/CowPanel.tsx:276
 msgid "Chưa đo"
 msgstr "Not measured"
@@ -4852,6 +4951,7 @@ msgstr "Not yet measured: temp {noTemp} · skin scan {noSkin}"
 msgid "Chưa đo: quét da {noSkin}"
 msgstr "Not yet measured: skin scan {noSkin}"
 
+#: src/layouts/platform/PlatformNoticeBell.tsx:88
 #: src/layouts/tenant/NotificationBell.tsx:237
 #: src/layouts/tenant/NotificationBell.tsx:283
 msgid "Chưa đọc"
@@ -4991,6 +5091,10 @@ msgstr "Not delivered: a cow is still in withdrawal, or the ticket just changed.
 msgid "Chưa giao được. Thử lại."
 msgstr "Couldn't assign. Try again."
 
+#: src/modules/tenant/guide/guideSteps.ts:140
+msgid "Chưa giao, đã giao nhưng chưa xong, hay đã xong."
+msgstr "Not assigned, assigned but not done, or done."
+
 #: src/components/domain/ChatComposer.tsx:172
 #: src/components/domain/ChatComposer.tsx:240
 msgid "Chưa gửi được:"
@@ -5004,8 +5108,8 @@ msgstr "no sale date"
 msgid "Chưa hoạt động"
 msgstr "Not active yet"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:122
-#: src/modules/auth/pages/ResetPasswordPage.tsx:64
+#: src/components/domain/ChangePasswordDialog.tsx:128
+#: src/modules/auth/pages/ResetPasswordPage.tsx:76
 msgid "Chưa kết nối được. Kiểm tra lại mạng rồi thử lại nhé."
 msgstr "Could not connect. Check your internet connection and try again."
 
@@ -5174,6 +5278,10 @@ msgstr "Could not create the renewal order, try again later"
 msgid "Chưa tạo được. Thử lại sau ít phút."
 msgstr "Couldn't create it. Try again in a few minutes."
 
+#: src/layouts/platform/PlatformNoticeBell.tsx:155
+msgid "Chưa thể đánh dấu đã đọc. Vui lòng thử lại."
+msgstr "Could not mark as read. Please try again."
+
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:616
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:493
 msgid "Chưa thêm được. Thử lại."
@@ -5244,7 +5352,7 @@ msgstr "Not checked"
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:146
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:153
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:219
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:407
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:408
 #: src/modules/tenant/tasks/treatmentRows.ts:61
 msgid "Chưa xếp chuồng"
 msgstr "No barn yet"
@@ -5438,6 +5546,7 @@ msgstr "Extra barn"
 #: src/layouts/tenantNav.ts:42
 #: src/modules/tenant/barns/pages/BarnsPage.tsx:185
 #: src/modules/tenant/barns/pages/BarnsPage.tsx:187
+#: src/modules/tenant/guide/guideSteps.ts:33
 msgid "Chuồng trại"
 msgstr "Barns"
 
@@ -5453,6 +5562,10 @@ msgstr "Empty barns"
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1884
 msgid "Chuồng trống · lô mới “{newLotName}” · còn {0} chỗ"
 msgstr "Empty barn · new lot “{newLotName}” · {0} places left"
+
+#: src/modules/tenant/guide/guideSteps.ts:250
+msgid "Chuồng trống nhận bò mới. Lô nuôi tự mở từ đây."
+msgstr "An empty barn takes in new cattle. A lot opens from here."
 
 #: src/modules/tenant/assistant/agentLabels.ts:320
 msgid "Chuồng trong trại"
@@ -5566,6 +5679,10 @@ msgstr "Move to"
 msgid "Chuyển đổi trả phí"
 msgstr "Paid conversion"
 
+#: src/modules/tenant/guide/guideSteps.ts:184
+msgid "Chuyển giữa các lô đang nuôi và các lô đã xuất bán."
+msgstr "Switch between lots being raised and lots already sold."
+
 #: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:433
 msgid "Chuyển sang {isoName}"
 msgstr "Move to {isoName}"
@@ -5609,6 +5726,10 @@ msgstr "Move to pen {slot}"
 #: src/modules/tenant/health/healthLabels.ts:232
 msgid "Chuyển sang xử lý"
 msgstr "Move to In progress"
+
+#: src/modules/tenant/guide/guideSteps.ts:113
+msgid "Chuyển tháng để xem thu chi và lãi từng ngày."
+msgstr "Change the month to see income, costs and daily profit."
 
 #: src/modules/tenant/assistant/agentLabels.ts:458
 msgid "Chuyển tới"
@@ -5804,7 +5925,8 @@ msgstr "Has signs"
 #: src/modules/tenant/barns/components/MoveCattleDialog.tsx:276
 #: src/modules/tenant/barns/pages/BarnDetailPage.tsx:152
 #: src/modules/tenant/cattle/twin/OverviewPanels.tsx:242
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:307
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:299
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:165
 #: src/modules/tenant/inventory/inventoryLabels.ts:99
 #: src/modules/tenant/lots/components/LotCard.tsx:183
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:822
@@ -5824,7 +5946,7 @@ msgstr "Has signs"
 msgid "con"
 msgstr "head"
 
-#: src/modules/tenant/dashboard/components/LotsIsland.tsx:105
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:103
 msgid "CON"
 msgstr "HEAD"
 
@@ -5878,7 +6000,7 @@ msgstr "Cow {cowCode}"
 msgid "còn {days} ngày"
 msgstr "{days} days left"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:149
+#: src/modules/tenant/account/components/OverviewTab.tsx:84
 msgid "Còn {days} ngày"
 msgstr "{days} days left"
 
@@ -5943,6 +6065,10 @@ msgstr "Some feed tasks in this period are not yet completed or approved."
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1670
 msgid "Con chưa biết số"
 msgstr "Cows without a known number"
+
+#: src/modules/tenant/guide/guideSteps.ts:71
+msgid "Con có dấu hiệu bệnh tự vào đây. Bạn quyết cách xử lý theo phác đồ."
+msgstr "Cattle showing signs of illness land here. You decide how to handle them by protocol."
 
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:484
 msgid "con đang ở. Chuyển bớt bò trước khi lưu."
@@ -6031,7 +6157,7 @@ msgstr "head."
 msgid "con). Nên giảm sức chứa hoặc nới chuồng."
 msgstr "head). Lower the capacity or enlarge the barn."
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:227
+#: src/modules/tenant/account/components/OverviewTab.tsx:162
 msgid "Cộng"
 msgstr "Total"
 
@@ -6163,7 +6289,7 @@ msgstr "Let's build sustainable, profitable beef farms together."
 msgid "Cuộn để khám phá"
 msgstr "Scroll to explore"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:259
+#: src/modules/platform/tickets/components/TicketDetail.tsx:262
 #: src/modules/tenant/support/components/TicketDetailPane.tsx:128
 msgid "Cuộn lên để xem tin cũ"
 msgstr "Scroll up for older messages"
@@ -6213,7 +6339,7 @@ msgstr "sold"
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:221
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:459
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:603
-#: src/modules/tenant/dashboard/components/LotsIsland.tsx:42
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:38
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:49
 #: src/modules/tenant/lots/pages/LotsPage.tsx:146
 msgid "Đã bán"
@@ -6256,7 +6382,7 @@ msgstr "Raising costs"
 msgid "Đã cho"
 msgstr "Given"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:101
+#: src/modules/platform/tickets/components/TicketDetail.tsx:103
 msgid "Đã chờ {waited}. Khách nhận thông báo ngay khi bạn gửi."
 msgstr "Waited {waited}. The customer is notified as soon as you send."
 
@@ -6318,7 +6444,7 @@ msgstr "Signed out"
 msgid "Đã đăng xuất {name} khỏi điện thoại."
 msgstr "Signed {name} out of their phone."
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:104
+#: src/modules/auth/pages/ResetPasswordPage.tsx:116
 msgid "Đã đặt mật khẩu mới"
 msgstr "New password set"
 
@@ -6340,6 +6466,10 @@ msgstr "Full"
 msgid "Đã đọc hết, không còn gì mới."
 msgstr "All caught up."
 
+#: src/layouts/platform/PlatformNoticeBell.tsx:31
+msgid "Đã đổi gói dịch vụ"
+msgstr "Plan changed"
+
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:570
 msgid "Đã đổi nhiều lần, thử lại sau 15 phút."
 msgstr "Changed too many times, try again in 15 minutes."
@@ -6348,6 +6478,8 @@ msgstr "Changed too many times, try again in 15 minutes."
 #: src/components/domain/TicketStepper.tsx:41
 #: src/modules/platform/tickets/components/TicketList.tsx:99
 #: src/modules/platform/users/labels.ts:12
+#: src/modules/tenant/guide/guideSteps.ts:209
+#: src/modules/tenant/guide/guideSteps.ts:210
 #: src/modules/tenant/health/healthLabels.ts:67
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:53
 #: src/modules/tenant/support/components/TicketListPane.tsx:171
@@ -6376,6 +6508,8 @@ msgstr "accepted"
 
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:52
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:55
+#: src/modules/tenant/guide/guideSteps.ts:170
+#: src/modules/tenant/guide/guideSteps.ts:171
 msgid "Đã duyệt"
 msgstr "Approved"
 
@@ -6396,13 +6530,17 @@ msgstr "Transfer recorded, but Support needs to reconcile it before activating t
 msgid "Đã ghi thông số cho {code}"
 msgstr "Recorded readings for {code}"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:177
+#: src/modules/tenant/account/components/OverviewTab.tsx:112
 msgid "Đã gia hạn đến {nextEnds}"
 msgstr "Renewed until {nextEnds}"
 
 #: src/modules/tenant/account/components/RenewButton.tsx:111
 msgid "Đã gia hạn đến {until}"
 msgstr "Renewed until {until}"
+
+#: src/layouts/platform/PlatformNoticeBell.tsx:30
+msgid "Đã gia hạn gói dịch vụ"
+msgstr "Plan renewed"
 
 #: src/components/domain/TicketStepper.tsx:29
 #: src/components/domain/TicketTimeline.tsx:137
@@ -6562,6 +6700,10 @@ msgstr "Saved {name}'s details."
 msgid "Đã mở khoá {name}."
 msgstr "Unlocked {name}."
 
+#: src/layouts/platform/PlatformNoticeBell.tsx:29
+msgid "Đã mua gói dịch vụ"
+msgstr "Plan purchased"
+
 #: src/modules/platform/users/labels.ts:24
 msgid "đã nghỉ"
 msgstr "left"
@@ -6609,7 +6751,7 @@ msgstr "Stock received, but the costing price was not changed. Press again to re
 msgid "Đã nộp"
 msgstr "Submitted"
 
-#: src/modules/tenant/dashboard/components/LotsIsland.tsx:38
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:34
 msgid "Đã nuôi"
 msgstr "Raised"
 
@@ -6621,7 +6763,7 @@ msgstr "Fixed, close the request"
 msgid "Đã phân công riêng · giữ nguyên"
 msgstr "Assigned separately · unchanged"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:146
+#: src/modules/tenant/account/components/OverviewTab.tsx:81
 msgid "Đã quá hạn, đang ân hạn"
 msgstr "Expired, in grace period"
 
@@ -6712,7 +6854,7 @@ msgstr "Added {0} tags."
 msgid "Đã thêm {0}. Đưa mã kích hoạt để họ vào app."
 msgstr "Added {0}. Give them the activation code to get into the app."
 
-#: src/layouts/tenant/PasskeyDialog.tsx:115
+#: src/components/domain/PasskeyDialog.tsx:120
 msgid "Đã thêm Passkey."
 msgstr "Passkey added."
 
@@ -6802,8 +6944,8 @@ msgstr "Cattle on a pasture at sunrise, a farmer scanning their health with a ta
 msgid "Đàn bò, tăng trọng"
 msgstr "Herd, weight gain"
 
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:289
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:292
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:282
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:284
 msgid "Đàn trong 30 ngày"
 msgstr "Herd over 30 days"
 
@@ -6845,7 +6987,7 @@ msgstr "Weighing & loading"
 msgid "Đang cấp"
 msgstr "Being issued"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:166
+#: src/components/domain/ChangePasswordDialog.tsx:172
 #: src/modules/tenant/reports/components/FeedLogsSection.tsx:70
 #: src/modules/tenant/reports/components/RepriceFeedLogsDialog.tsx:108
 msgid "Đang cập nhật…"
@@ -6896,9 +7038,13 @@ msgstr "With a lot"
 msgid "Đang đăng nhập..."
 msgstr "Signing in..."
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:145
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:208
 msgid "Đang đăng nhập…"
 msgstr "Signing in…"
+
+#: src/components/domain/SessionsDialog.tsx:78
+msgid "Đang đăng xuất…"
+msgstr "Signing out…"
 
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:64
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:165
@@ -6935,7 +7081,7 @@ msgstr "In use"
 msgid "Đang dùng · {0}"
 msgstr "In use · {0}"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:171
+#: src/modules/tenant/account/components/OverviewTab.tsx:106
 msgid "Đang dùng quá gói {planName}: chưa thêm được bò, nhân viên, trại"
 msgstr "Using more than {planName} allows: cattle, staff and farms cannot be added"
 
@@ -7060,7 +7206,7 @@ msgid "đang làm"
 msgstr "in progress"
 
 #: src/modules/tenant/assistant/agentLabels.ts:639
-#: src/modules/tenant/dashboard/components/TodayIsland.tsx:48
+#: src/modules/tenant/dashboard/components/TodayIsland.tsx:65
 #: src/modules/tenant/health/components/CasePlanSection.tsx:33
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:162
 #: src/modules/tenant/tasks/components/BandMenus.tsx:149
@@ -7078,6 +7224,10 @@ msgstr "Half done"
 msgid "Đang làm việc"
 msgstr "Working"
 
+#: src/modules/tenant/guide/guideSteps.ts:333
+msgid "Đang làm, chờ kích hoạt, tạm khoá hay đã nghỉ."
+msgstr "Active, awaiting activation, suspended or left."
+
 #. placeholder {0}: started.title ?? t`việc theo lịch`
 #: src/modules/tenant/tasks/dayModel.ts:115
 msgid "Đang làm: {0}"
@@ -7088,9 +7238,9 @@ msgstr "Working on: {0}"
 msgid "Đang lấy mã từ PayOS…"
 msgstr "Getting the code from PayOS…"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:201
+#: src/components/domain/DisplayNameRow.tsx:92
+#: src/modules/auth/pages/ResetPasswordPage.tsx:213
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:308
-#: src/modules/tenant/account/components/OverviewTab.tsx:107
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:317
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:903
 #: src/modules/tenant/cattle/twin/OwnerReadingDialog.tsx:233
@@ -7100,6 +7250,7 @@ msgstr "Getting the code from PayOS…"
 msgid "Đang lưu…"
 msgstr "Saving…"
 
+#: src/modules/tenant/guide/guideSteps.ts:353
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:184
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:377
 #: src/modules/tenant/support/components/TicketListPane.tsx:171
@@ -7110,11 +7261,11 @@ msgstr "Open"
 msgid "Đang nhận…"
 msgstr "Taking…"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:131
+#: src/modules/auth/pages/ResetPasswordPage.tsx:143
 #: src/modules/marketing/pages/LandingPage.tsx:618
 #: src/modules/marketing/pages/LandingPage.tsx:680
 #: src/modules/marketing/pages/LandingPage.tsx:1203
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:145
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:208
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:324
 #: src/routes/documentTitle.ts:16
 msgid "Đăng nhập"
@@ -7135,6 +7286,7 @@ msgid "Đăng nhập bằng email đã nhận thư mời này."
 msgstr "Sign in with the email this invitation was sent to."
 
 #: src/modules/auth/components/LoginForm.tsx:223
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:219
 msgid "Đăng nhập bằng Passkey"
 msgstr "Sign in with a passkey"
 
@@ -7142,11 +7294,11 @@ msgstr "Sign in with a passkey"
 msgid "Đăng nhập bằng tên đăng nhập {username}."
 msgstr "Sign in with the username {username}."
 
-#: src/layouts/tenant/PasskeyDialog.tsx:97
+#: src/components/domain/PasskeyDialog.tsx:102
 msgid "Đăng nhập bằng vân tay, khuôn mặt hoặc mã máy thay cho mật khẩu."
 msgstr "Sign in with your fingerprint, face or device PIN instead of a password."
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:80
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:119
 msgid "Đăng nhập cổng quản trị"
 msgstr "Sign in to the admin portal"
 
@@ -7154,7 +7306,7 @@ msgstr "Sign in to the admin portal"
 msgid "Đăng nhập ngay"
 msgstr "Sign in now"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:116
+#: src/modules/auth/pages/ResetPasswordPage.tsx:128
 msgid "Đăng nhập tài khoản vừa đổi"
 msgstr "Sign in to the updated account"
 
@@ -7177,6 +7329,7 @@ msgstr "in use"
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:40
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:125
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:179
+#: src/modules/tenant/guide/guideSteps.ts:182
 #: src/modules/tenant/lots/components/LotKpis.tsx:102
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:46
 #: src/modules/tenant/lots/pages/LotsPage.tsx:145
@@ -7198,6 +7351,10 @@ msgstr "Currently in the herd"
 #: src/modules/tenant/barns/components/BarnKpis.tsx:63
 msgid "Đang nuôi ổn định ({fillPct}%)"
 msgstr "Normal occupancy ({fillPct}%)"
+
+#: src/modules/tenant/guide/guideSteps.ts:183
+msgid "Đang nuôi và đã bán"
+msgstr "Raising and sold"
 
 #: src/modules/tenant/barns/components/MoveCattleDialog.tsx:178
 msgid "Đang ở"
@@ -7291,7 +7448,7 @@ msgstr "Loading staff…"
 msgid "Đang tải thông tin phiên làm việc..."
 msgstr "Loading session..."
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:205
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:202
 msgid "Đang tải tình hình trại…"
 msgstr "Loading the farm's day…"
 
@@ -7300,22 +7457,23 @@ msgid "Đang tải trang trại…"
 msgstr "Loading farm…"
 
 #: src/components/domain/ChatThread.tsx:99
+#: src/components/domain/PasskeyDialog.tsx:140
+#: src/components/domain/SessionsDialog.tsx:85
 #: src/layouts/tenant/FarmSwitcher.tsx:123
 #: src/layouts/tenant/NotificationBell.tsx:316
-#: src/layouts/tenant/PasskeyDialog.tsx:135
 #: src/modules/platform/messages/components/ConversationList.tsx:172
-#: src/modules/platform/tickets/components/TicketDetail.tsx:255
+#: src/modules/platform/tickets/components/TicketDetail.tsx:258
 #: src/modules/platform/tickets/components/TicketList.tsx:309
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:467
 #: src/modules/tenant/assistant/components/ModelSettings.tsx:32
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:768
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:37
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:172
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:313
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:143
-#: src/modules/tenant/dashboard/components/LotsIsland.tsx:55
-#: src/modules/tenant/dashboard/components/TodayIsland.tsx:65
-#: src/modules/tenant/dashboard/components/TodayIsland.tsx:113
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:33
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:164
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:305
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:150
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:51
+#: src/modules/tenant/dashboard/components/TodayIsland.tsx:82
+#: src/modules/tenant/dashboard/components/TodayIsland.tsx:130
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:320
 #: src/modules/tenant/lots/components/LotPapers.tsx:200
 #: src/modules/tenant/staff/components/PerformanceTab.tsx:167
@@ -7334,7 +7492,7 @@ msgstr "Creating order…"
 msgid "Đang tạo…"
 msgstr "Creating…"
 
-#: src/layouts/tenant/PasskeyDialog.tsx:126
+#: src/components/domain/PasskeyDialog.tsx:131
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:510
 msgid "Đang thêm…"
 msgstr "Adding…"
@@ -7416,6 +7574,8 @@ msgstr "Deleting…"
 #: src/modules/platform/tickets/components/TicketActionBanner.tsx:130
 #: src/modules/platform/tickets/filters.ts:28
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:448
+#: src/modules/tenant/guide/guideSteps.ts:204
+#: src/modules/tenant/guide/guideSteps.ts:205
 #: src/modules/tenant/health/healthLabels.ts:53
 #: src/modules/tenant/health/healthLabels.ts:60
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:47
@@ -7430,15 +7590,21 @@ msgstr "Previous turn in progress"
 msgid "Đang xử lý…"
 msgstr "Working…"
 
-#: src/layouts/platform/PlatformSidebar.tsx:194
-#: src/layouts/platform/PlatformSidebar.tsx:195
-#: src/layouts/platform/PlatformSidebar.tsx:286
-#: src/layouts/platform/PlatformSidebar.tsx:287
+#: src/components/domain/SessionsDialog.tsx:140
+#: src/components/domain/SessionsDialog.tsx:151
+#: src/layouts/platform/PlatformSidebar.tsx:192
+#: src/layouts/platform/PlatformSidebar.tsx:193
+#: src/layouts/platform/PlatformSidebar.tsx:281
+#: src/layouts/platform/PlatformSidebar.tsx:282
 #: src/layouts/tenant/UserMenu.tsx:125
-#: src/modules/tenant/account/components/OverviewTab.tsx:320
+#: src/modules/tenant/account/components/OverviewTab.tsx:261
 #: src/modules/tenant/staff/components/useWorkerActions.tsx:175
 msgid "Đăng xuất"
 msgstr "Sign out"
+
+#: src/components/domain/SessionsDialog.tsx:120
+msgid "Đăng xuất {name}"
+msgstr "Sign out {name}"
 
 #: src/modules/tenant/staff/components/OffboardDialog.tsx:68
 #: src/modules/tenant/staff/components/SyncHistoryDialog.tsx:142
@@ -7455,11 +7621,16 @@ msgstr "Sign out of the phone"
 msgid "Đăng xuất khỏi điện thoại?"
 msgstr "Sign out of the phone?"
 
-#: src/modules/auth/pages/VerifyEmailPage.tsx:94
-#~ msgid "Đăng xuất và tiếp tục"
-#~ msgstr "Sign out and continue"
+#: src/components/domain/SessionsDialog.tsx:138
+msgid "Đăng xuất thiết bị"
+msgstr "Sign out device"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:316
+#: src/components/domain/SessionsDialog.tsx:78
+#: src/components/domain/SessionsDialog.tsx:149
+msgid "Đăng xuất thiết bị khác"
+msgstr "Sign out other devices"
+
+#: src/modules/platform/tickets/components/TicketDetail.tsx:319
 msgid "Đánh dấu đã giải quyết khi gửi"
 msgstr "Mark resolved when sending"
 
@@ -7472,6 +7643,10 @@ msgstr "Rating"
 #: src/modules/platform/tickets/components/TicketList.tsx:102
 msgid "Đánh giá {0}/5"
 msgstr "Rated {0}/5"
+
+#: src/layouts/platform/PlatformNoticeBell.tsx:47
+msgid "Đánh giá {rating}/5"
+msgstr "Rating {rating}/5"
 
 #: src/modules/tenant/support/components/RateTicketDialog.tsx:46
 msgid "Đánh giá hỗ trợ"
@@ -7511,7 +7686,7 @@ msgstr "Case list"
 msgid "Danh sách chuồng"
 msgstr "Barn list"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:175
+#: src/modules/platform/tickets/components/TicketDetail.tsx:178
 msgid "Danh sách đơn"
 msgstr "Request list"
 
@@ -7519,6 +7694,8 @@ msgstr "Request list"
 msgid "Danh sách đơn hỗ trợ"
 msgstr "Support request list"
 
+#: src/modules/tenant/guide/guideSteps.ts:216
+#: src/modules/tenant/guide/guideSteps.ts:217
 #: src/modules/tenant/lots/components/LotTabs.tsx:10
 #: src/modules/tenant/lots/pages/LotsPage.tsx:115
 msgid "Danh sách lô"
@@ -7540,6 +7717,10 @@ msgstr "Per-animal list from seller sheet"
 msgid "Danh sách yêu cầu"
 msgstr "Request list"
 
+#: src/modules/tenant/guide/GuideMenu.tsx:18
+msgid "Dạo một vòng"
+msgstr "Take the tour"
+
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:67
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:196
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:431
@@ -7560,13 +7741,13 @@ msgstr "Pass · bring in {head} head"
 msgid "Đặt lại mật khẩu"
 msgstr "Reset password"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:201
+#: src/modules/auth/pages/ResetPasswordPage.tsx:213
 #: src/modules/tenant/staff/components/ActivationPanel.tsx:26
 #: src/modules/tenant/staff/components/ActivationPanel.tsx:45
 msgid "Đặt mật khẩu"
 msgstr "Set password"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:143
+#: src/modules/auth/pages/ResetPasswordPage.tsx:155
 msgid "Đặt mật khẩu mới"
 msgstr "Set a new password"
 
@@ -7677,9 +7858,13 @@ msgstr "Before date"
 msgid "Đều khoẻ"
 msgstr "All healthy"
 
-#: src/modules/tenant/dashboard/components/LotsIsland.tsx:211
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:213
 msgid "Di chuột vào một lô để xem lịch sử lô · cân TB là cân gần nhất, chưa cân lại thì là cân lúc nhập"
 msgstr "Hover a lot for its history · average weight is the latest weighing, or the intake weight if not weighed since"
+
+#: src/modules/tenant/guide/guideSteps.ts:29
+msgid "Đi một vòng khoảng một phút để biết nên bắt đầu từ đâu."
+msgstr "A one-minute tour to show you where to start."
 
 #: src/modules/platform/messages/components/ConversationInfo.tsx:138
 #: src/modules/platform/tickets/components/TicketInfoMenu.tsx:67
@@ -7695,7 +7880,7 @@ msgstr "There is no page at {pathname}. It may have moved, or the address was mi
 msgid "Địa chỉ chi tiết"
 msgstr "Street address"
 
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:110
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:106
 msgid "điểm"
 msgstr "points"
 
@@ -7752,16 +7937,16 @@ msgstr "What still isn't fixed?<0>Required</0>"
 msgid "Điều hành mọi trang trại trên SmartCattle từ một nơi"
 msgstr "Run every farm on SmartCattle from one place"
 
-#: src/layouts/platform/PlatformSidebar.tsx:231
+#: src/layouts/platform/PlatformSidebar.tsx:229
 #: src/layouts/tenant/TenantSidebar.tsx:125
 #: src/modules/marketing/pages/LandingPage.tsx:201
 #: src/modules/marketing/pages/LandingPage.tsx:669
 msgid "Điều hướng"
 msgstr "Navigation"
 
-#: src/layouts/platform/PlatformSidebar.tsx:138
-#: src/layouts/platform/PlatformSidebar.tsx:166
-#: src/layouts/platform/PlatformSidebar.tsx:248
+#: src/layouts/platform/PlatformSidebar.tsx:141
+#: src/layouts/platform/PlatformSidebar.tsx:169
+#: src/layouts/platform/PlatformSidebar.tsx:246
 msgid "Điều hướng quản trị"
 msgstr "Admin navigation"
 
@@ -7797,14 +7982,6 @@ msgstr "Treatment: {0}{1}"
 #: src/components/domain/useSupportFiles.tsx:132
 msgid "Đính kèm"
 msgstr "Attached"
-
-#: src/components/domain/ChatComposer.tsx:120
-#~ msgid "Đính kèm · sắp có"
-#~ msgstr "Attachments · coming soon"
-
-#: src/components/domain/ChatComposer.tsx:119
-#~ msgid "Đính kèm tệp, sắp có"
-#~ msgstr "File attachments, coming soon"
 
 #: src/modules/platform/dashboard/pages/DashboardPage.tsx:176
 msgid "Định kỳ / tháng (MRR)"
@@ -7859,6 +8036,10 @@ msgstr "Mark all read"
 msgid "Đọc số khi nhận"
 msgstr "Read on arrival"
 
+#: src/layouts/platform/PlatformNoticeBell.tsx:147
+msgid "Đọc tất cả"
+msgstr "Mark all as read"
+
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:414
 #: src/modules/tenant/tasks/components/WorkActions.tsx:305
 msgid "Dời"
@@ -7880,7 +8061,7 @@ msgstr "Reschedule"
 
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:170
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:173
-#: src/modules/tenant/account/components/OverviewTab.tsx:255
+#: src/modules/tenant/account/components/OverviewTab.tsx:190
 msgid "Đổi gói"
 msgstr "Change plan"
 
@@ -7892,13 +8073,15 @@ msgstr "Changing plan mid-term"
 msgid "Đổi lên {plan}"
 msgstr "Upgrade to {plan}"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:136
-#: src/layouts/tenant/ChangePasswordDialog.tsx:166
-#: src/modules/tenant/account/components/OverviewTab.tsx:306
+#: src/components/domain/ChangePasswordDialog.tsx:142
+#: src/components/domain/ChangePasswordDialog.tsx:172
+#: src/modules/platform/settings/pages/SettingsPage.tsx:82
+#: src/modules/tenant/account/components/OverviewTab.tsx:241
 msgid "Đổi mật khẩu"
 msgstr "Change password"
 
 #: src/modules/auth/components/LoginForm.tsx:119
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:136
 msgid "Đổi mật khẩu thành công. Đăng nhập lại bằng mật khẩu mới để tiếp tục."
 msgstr "Password changed successfully. Sign in with your new password to continue."
 
@@ -8022,6 +8205,10 @@ msgstr "Farm support requests"
 msgid "Đơn hỗ trợ của trang trại"
 msgstr "Farm support requests"
 
+#: src/layouts/platform/PlatformNoticeBell.tsx:24
+msgid "Đơn hỗ trợ mới"
+msgstr "New support ticket"
+
 #: src/modules/platform/tickets/components/TicketList.tsx:230
 msgid "đơn khớp “"
 msgstr "requests matching “"
@@ -8109,13 +8296,17 @@ msgstr "Case closed: not sick"
 msgid "Đóng ca: tiêu huỷ"
 msgstr "Case closed: culled"
 
+#: src/modules/tenant/guide/GuideProvider.tsx:337
+msgid "Đóng hướng dẫn"
+msgstr "Close guide"
+
 #: src/modules/platform/tickets/components/TicketHistory.tsx:63
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:277
 #: src/modules/tenant/support/components/TicketActionBar.tsx:130
 msgid "Đóng lúc"
 msgstr "Closed at"
 
-#: src/layouts/AppLayout.tsx:112
+#: src/layouts/AppLayout.tsx:114
 #: src/layouts/PlatformLayout.tsx:56
 #: src/modules/marketing/pages/LandingPage.tsx:649
 msgid "Đóng menu"
@@ -8125,7 +8316,7 @@ msgstr "Close menu"
 msgid "Đóng nhật ký"
 msgstr "Close log"
 
-#: src/layouts/AppLayout.tsx:146
+#: src/layouts/AppLayout.tsx:148
 #: src/modules/tenant/barns/pages/BarnsPage.tsx:268
 msgid "Đóng thông báo"
 msgstr "Close notice"
@@ -8299,7 +8490,7 @@ msgstr "Used daily"
 msgid "Dùng một lần, hết hạn lúc {0}."
 msgstr "Single use, expires at {0}."
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:138
+#: src/modules/tenant/account/components/OverviewTab.tsx:73
 msgid "Dùng ngay khi tạo tài khoản, không hết hạn"
 msgstr "Available as soon as you sign up, never expires"
 
@@ -8324,7 +8515,7 @@ msgid "Dưới mục tiêu {target} kg/ngày"
 msgstr "Below target {target} kg/day"
 
 #. placeholder {0}: millions(format, diff)
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:239
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:238
 msgid "dương {0} triệu"
 msgstr "up {0} million"
 
@@ -8341,6 +8532,9 @@ msgstr "Review"
 #: src/layouts/tenantNav.ts:38
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:209
 #: src/modules/tenant/dashboard/utils/overview.ts:533
+#: src/modules/tenant/guide/guideSteps.ts:63
+#: src/modules/tenant/guide/guideSteps.ts:64
+#: src/modules/tenant/guide/guideSteps.ts:116
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:396
 msgid "Duyệt kết quả"
 msgstr "Review results"
@@ -8354,8 +8548,9 @@ msgid "Duyệt xong mới ghi bò rời đàn"
 msgstr "The cow leaves the herd only once you approve"
 
 #: src/modules/auth/components/RegisterFarmForm.tsx:388
+#: src/modules/platform/settings/pages/SettingsPage.tsx:60
 #: src/modules/platform/users/components/Details.tsx:101
-#: src/modules/tenant/account/components/OverviewTab.tsx:291
+#: src/modules/tenant/account/components/OverviewTab.tsx:226
 msgid "Email"
 msgstr "Email"
 
@@ -8369,7 +8564,7 @@ msgstr "Sign-up email"
 
 #: src/modules/auth/components/LoginForm.tsx:128
 #: src/modules/auth/pages/ForgotPasswordPage.tsx:75
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:103
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:157
 msgid "Email hoặc tên đăng nhập"
 msgstr "Email or username"
 
@@ -8389,7 +8584,7 @@ msgstr "Emails in this period"
 msgid "Email, họ tên, số điện thoại (nếu bạn nhập), tỉnh/thành và quy mô đàn của trang trại; dữ liệu đàn bò, công việc và ảnh bạn tải lên."
 msgstr "Email, name, phone number (if you enter one), the farm's province and herd size; herd data, tasks and photos you upload."
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:25
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:35
 msgid "Email, tên đăng nhập hoặc mật khẩu không đúng. Kiểm tra lại rồi thử lần nữa."
 msgstr "Wrong email, username or password. Check and try again."
 
@@ -8447,6 +8642,10 @@ msgstr "high"
 #: src/modules/tenant/assistant/agentLabels.ts:287
 msgid "Gấp"
 msgstr "High"
+
+#: src/modules/tenant/guide/guideSteps.ts:350
+msgid "Gặp lỗi hay cần hỏi thì gửi ở đây, kèm ảnh nếu có."
+msgstr "Found a problem or have a question? Send it here, with photos if you have them."
 
 #: src/modules/tenant/support/components/TicketListPane.tsx:203
 msgid "Gặp vấn đề? Bấm “Tạo yêu cầu” để gửi cho bộ phận hỗ trợ."
@@ -8520,6 +8719,14 @@ msgstr "Record {count} cows moved"
 msgid "Ghi đã chuyển sang {0}"
 msgstr "Record moved to {0}"
 
+#: src/modules/tenant/guide/guideSteps.ts:267
+msgid "Ghi hàng mới về, kèm giá để tính chi phí."
+msgstr "Record new stock with its price so costs add up."
+
+#: src/modules/tenant/guide/guideSteps.ts:272
+msgid "Ghi lượng đã dùng hoặc hư hỏng."
+msgstr "Record what was used or spoiled."
+
 #. placeholder {0}: today.iso
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:661
 msgid "Ghi nhận cân bò {cow} lúc {0} 07:00 khối lượng 320 kg"
@@ -8542,7 +8749,7 @@ msgstr "Recorded on {from}. The new plan and limits are now active."
 msgid "Ghi nhớ"
 msgstr "Remember me"
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:133
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:189
 msgid "Ghi nhớ trên thiết bị này"
 msgstr "Remember on this device"
 
@@ -8592,6 +8799,8 @@ msgstr "Logged directly"
 msgid "Ghi trước khi có sổ bệnh"
 msgstr "Recorded before the sick log existed"
 
+#: src/modules/tenant/guide/guideSteps.ts:270
+#: src/modules/tenant/guide/guideSteps.ts:271
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:273
 #: src/modules/tenant/inventory/pages/InventoryPage.tsx:152
 msgid "Ghi xuất, hao hụt"
@@ -8690,6 +8899,10 @@ msgstr "Purchase price"
 #: src/modules/tenant/inventory/components/MedicationDialog.tsx:154
 msgid "Giá tham khảo"
 msgstr "Reference price"
+
+#: src/modules/tenant/guide/guideSteps.ts:277
+msgid "Giá thức ăn và thuốc dùng để tính chi phí và hệ số chuyển hoá thức ăn."
+msgstr "Feed and drug prices drive cost and feed conversion ratio."
 
 #: src/modules/tenant/reports/components/FeedLogsSection.tsx:377
 msgid "Giá thuốc"
@@ -8807,6 +9020,8 @@ msgstr "Hand out weigh & load · {atLabel}"
 msgid "Giao cân & giao {n} con"
 msgstr "Hand out weigh & load · {n} head"
 
+#: src/modules/tenant/guide/guideSteps.ts:292
+#: src/modules/tenant/guide/guideSteps.ts:293
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:847
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:906
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1082
@@ -8844,8 +9059,8 @@ msgid "Giao diện sáng"
 msgstr "Light mode"
 
 #: src/modules/platform/settings/pages/SettingsPage.tsx:22
-msgid "Giao diện sẽ được hoàn thiện theo bản thiết kế đã duyệt."
-msgstr "The interface will be finished according to the approved design."
+#~ msgid "Giao diện sẽ được hoàn thiện theo bản thiết kế đã duyệt."
+#~ msgstr "The interface will be finished according to the approved design."
 
 #: src/components/ui/ThemeToggle.tsx:31
 msgid "Giao diện tối"
@@ -8864,6 +9079,10 @@ msgstr "Assign returning {0} to the barn at {time}"
 msgid "Giao đưa về chuồng"
 msgstr "Assign return to barn"
 
+#: src/modules/tenant/guide/guideSteps.ts:133
+msgid "Giao hết theo gợi ý"
+msgstr "Assign all as suggested"
+
 #. placeholder {0}: ready.length
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:880
 msgid "Giao hết theo gợi ý · {0}"
@@ -8873,6 +9092,10 @@ msgstr "Assign all as suggested · {0}"
 msgid "Giao lại"
 msgstr "Reassign"
 
+#: src/modules/tenant/guide/guideSteps.ts:135
+msgid "Giao một lần các việc lịch lô gợi ý cho hôm nay."
+msgstr "Assign every task the lot schedule suggests for today in one go."
+
 #: src/modules/tenant/tasks/components/WorkActions.tsx:191
 msgid "Giao người khác"
 msgstr "Give to someone else"
@@ -8881,13 +9104,25 @@ msgstr "Give to someone else"
 msgid "Giao nhân viên"
 msgstr "Assign a worker"
 
+#: src/modules/tenant/guide/guideSteps.ts:294
+msgid "Giao nhân viên cân lại cả lô để số liệu luôn mới."
+msgstr "Have a worker reweigh the whole lot to keep figures fresh."
+
 #: src/modules/tenant/barns/components/MoveCattleDialog.tsx:218
 msgid "Giao nhân viên chuyển"
 msgstr "Assign a worker"
 
+#: src/modules/tenant/guide/guideSteps.ts:338
+msgid "Giao nhanh một việc cho nhân viên đang xem."
+msgstr "Quickly assign a task to the worker you are viewing."
+
 #: src/modules/tenant/cattle/twin/OverviewPanels.tsx:318
 msgid "Giao quét da"
 msgstr "Assign skin scan"
+
+#: src/modules/tenant/guide/guideSteps.ts:134
+msgid "Giao theo gợi ý"
+msgstr "Assign as suggested"
 
 #: src/modules/tenant/health/components/CasePanel.tsx:390
 #: src/modules/tenant/health/healthLabels.ts:362
@@ -8913,6 +9148,10 @@ msgstr "Assign a task to {0}"
 msgid "Giao việc cho con này"
 msgstr "Assign a task for this cow"
 
+#: src/modules/tenant/guide/guideSteps.ts:337
+msgid "Giao việc cho người này"
+msgstr "Assign to this person"
+
 #: src/modules/tenant/lots/components/MoveCowsDialog.tsx:120
 msgid "Giao việc chuyển {count} con"
 msgstr "Assign moving {count} cows"
@@ -8925,6 +9164,11 @@ msgstr "Assign the remaining tasks to"
 msgid "Giao việc dọn máng ăn"
 msgstr "Assign trough cleaning"
 
+#: src/modules/tenant/guide/guideSteps.ts:58
+msgid "Giao việc hằng ngày"
+msgstr "Assign daily work"
+
+#: src/modules/tenant/guide/guideSteps.ts:336
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:726
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:364
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:755
@@ -8936,6 +9180,9 @@ msgstr "Assign today's tasks"
 msgid "Giao việc lúc {time}"
 msgstr "Assign at {time}"
 
+#: src/modules/tenant/guide/guideSteps.ts:57
+#: src/modules/tenant/guide/guideSteps.ts:128
+#: src/modules/tenant/guide/guideSteps.ts:129
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:871
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1050
 msgid "Giao việc mới"
@@ -9164,7 +9411,7 @@ msgid "Gói đang chọn"
 msgstr "Selected plan"
 
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:272
-#: src/modules/tenant/account/components/OverviewTab.tsx:185
+#: src/modules/tenant/account/components/OverviewTab.tsx:120
 msgid "Gói đang dùng"
 msgstr "Current plan"
 
@@ -9177,8 +9424,8 @@ msgid "Gói dịch vụ"
 msgstr "Plans"
 
 #: src/modules/platform/settings/pages/SettingsPage.tsx:17
-msgid "Gói dịch vụ, nhật ký nền tảng và tài khoản quản trị."
-msgstr "Plans, platform log and admin accounts."
+#~ msgid "Gói dịch vụ, nhật ký nền tảng và tài khoản quản trị."
+#~ msgstr "Plans, platform log and admin accounts."
 
 #: src/modules/tenant/support/components/NewTicketPane.tsx:58
 msgid "Gói dịch vụ, PayOS, hoá đơn"
@@ -9204,7 +9451,7 @@ msgstr "Default plan for a new farm"
 msgid "Gói miễn phí"
 msgstr "Free plan"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:175
+#: src/modules/tenant/account/components/OverviewTab.tsx:110
 msgid "Gói miễn phí không hết hạn"
 msgstr "The free plan never expires"
 
@@ -9306,7 +9553,7 @@ msgstr "Received"
 msgid "Gửi liên kết"
 msgstr "Send link"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:85
+#: src/modules/auth/pages/ResetPasswordPage.tsx:97
 #: src/modules/auth/pages/VerifyEmailPage.tsx:349
 msgid "Gửi liên kết mới"
 msgstr "Send a new link"
@@ -9325,7 +9572,7 @@ msgstr "Sent at"
 msgid "Gửi quá nhanh, đợi một lát rồi thử lại."
 msgstr "Sending too fast, wait a moment and try again."
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:304
+#: src/modules/platform/tickets/components/TicketDetail.tsx:307
 msgid "Gửi tin đầu tiên cũng nhận xử lý yêu cầu"
 msgstr "Sending the first message also takes the request"
 
@@ -9342,7 +9589,11 @@ msgstr "Send and reopen"
 msgid "Gửi yêu cầu"
 msgstr "Send request"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:189
+#: src/modules/tenant/guide/guideSteps.ts:349
+msgid "Gửi yêu cầu hỗ trợ"
+msgstr "Send a support request"
+
+#: src/modules/auth/pages/ResetPasswordPage.tsx:201
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:327
 msgid "Hai lần nhập giống nhau"
 msgstr "Both entries match"
@@ -9364,11 +9615,11 @@ msgstr "Due"
 msgid "Hạn {0} · {1}"
 msgstr "Due {0} · {1}"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:180
+#: src/modules/tenant/account/components/OverviewTab.tsx:115
 msgid "Hạn {endsAt}"
 msgstr "Ends {endsAt}"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:179
+#: src/modules/tenant/account/components/OverviewTab.tsx:114
 msgid "Hạn {endsAt} · lần gia hạn tới: {bookedName} · {bookedCows} con"
 msgstr "Ends {endsAt} · next renewal: {bookedName} · {bookedCows} head"
 
@@ -9385,7 +9636,7 @@ msgstr "Redo by today (optional)"
 msgid "Hạn mức AI đã hết"
 msgstr "AI quota used up"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:201
+#: src/modules/tenant/account/components/OverviewTab.tsx:136
 msgid "Hạn mức đang dùng"
 msgstr "Usage against limits"
 
@@ -9453,7 +9704,7 @@ msgstr "Reading verified status from the server rather than trusting redirect pa
 msgid "Hệ thống ghi nhận giao dịch cho tài khoản nhưng số tiền chưa khớp đơn hàng. Vui lòng liên hệ Hỗ trợ để xử lý."
 msgstr "A transfer was recorded for the account but the amount does not match the order. Please contact Support."
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:37
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:47
 msgid "Hệ thống tạm khóa đăng nhập từ máy này. Đợi một phút rồi thử lại."
 msgstr "Sign-in from this device is temporarily locked. Wait a minute and try again."
 
@@ -9500,7 +9751,7 @@ msgstr "Expiry"
 msgid "Hết hạn {0}"
 msgstr "Expires {0}"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:173
+#: src/modules/tenant/account/components/OverviewTab.tsx:108
 msgid "Hết hạn {endsAt} · gia hạn trong 7 ngày để giữ gói"
 msgstr "Expired {endsAt} · renew within 7 days to keep the plan"
 
@@ -9549,19 +9800,19 @@ msgstr "Show conversation list"
 msgid "Hiện không có điện thoại nào đang kết nối."
 msgstr "No phone is currently connected."
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:163
+#: src/modules/auth/pages/ResetPasswordPage.tsx:175
 #: src/modules/auth/pages/VerifyEmailPage.tsx:204
 #: src/modules/auth/pages/VerifyEmailPage.tsx:240
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:304
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:124
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:179
 msgid "Hiện mật khẩu"
 msgstr "Show password"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:192
+#: src/components/domain/ChangePasswordDialog.tsx:198
 msgid "Hiện mật khẩu hiện tại"
 msgstr "Show current password"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:229
+#: src/components/domain/ChangePasswordDialog.tsx:235
 msgid "Hiện mật khẩu mới"
 msgstr "Show new password"
 
@@ -9634,6 +9885,10 @@ msgstr "Cattle records of {0}"
 msgid "Hồ sơ đàn bò của lô"
 msgstr "The lot's cattle records"
 
+#: src/modules/tenant/guide/guideSteps.ts:179
+msgid "Hồ sơ đàn xếp theo lô. Gõ tên lô để tìm nhanh."
+msgstr "Herd records grouped by lot. Type a lot name to find it fast."
+
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:167
 msgid "Hồ sơ đầy đủ"
 msgstr "Full profile"
@@ -9660,10 +9915,10 @@ msgstr "One animal's record: temperature, weight, gain and the AI skin scan resu
 msgid "Hồ sơ nhân viên"
 msgstr "Staff profile"
 
+#: src/components/domain/DisplayNameRow.tsx:32
+#: src/components/domain/DisplayNameRow.tsx:63
 #: src/modules/platform/messages/components/ConversationInfo.tsx:154
 #: src/modules/platform/tickets/components/TicketInfoMenu.tsx:80
-#: src/modules/tenant/account/components/OverviewTab.tsx:47
-#: src/modules/tenant/account/components/OverviewTab.tsx:78
 msgid "Họ tên"
 msgstr "Full name"
 
@@ -9749,6 +10004,8 @@ msgstr "Activity in the last 30 days"
 
 #: src/modules/tenant/assistant/components/Composer.tsx:43
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:921
+#: src/modules/tenant/guide/guideSteps.ts:304
+#: src/modules/tenant/guide/guideSteps.ts:305
 msgid "Hỏi"
 msgstr "Ask"
 
@@ -9774,7 +10031,7 @@ msgstr "Conversation"
 msgid "Hội thoại đã đầy"
 msgstr "Conversation full"
 
-#: src/modules/platform/messages/pages/MessagesPage.tsx:57
+#: src/modules/platform/messages/pages/MessagesPage.tsx:60
 msgid "Hội thoại hỗ trợ"
 msgstr "Support conversation"
 
@@ -9785,6 +10042,8 @@ msgstr "Support conversation"
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:837
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:957
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:1014
+#: src/modules/tenant/guide/guideSteps.ts:319
+#: src/modules/tenant/guide/guideSteps.ts:320
 msgid "Hội thoại mới"
 msgstr "New conversation"
 
@@ -9804,6 +10063,14 @@ msgstr "Empty conversation"
 msgid "Hỏi trợ lý"
 msgstr "Assistant questions"
 
+#: src/modules/tenant/guide/guideSteps.ts:306
+msgid "Hỏi về bò, chuồng, sức khoẻ đàn. Trợ lý đọc dữ liệu của trại."
+msgstr "Ask about cattle, barns or herd health. The assistant reads your farm's data."
+
+#: src/modules/tenant/guide/guideSteps.ts:95
+msgid "Hỏi về trại hoặc nhờ soạn việc. Chỉ làm khi bạn xác nhận."
+msgstr "Ask about the farm or have it draft tasks. It acts only after you confirm."
+
 #. placeholder {0}: twin.code
 #. placeholder {1}: onSide.length
 #: src/modules/tenant/cattle/twin/LesionsTab.tsx:96
@@ -9818,7 +10085,7 @@ msgstr "Hologram of cow {0}, left side, {1} lesion spots"
 
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:44
 #: src/modules/tenant/barns/barnLabels.ts:141
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:307
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:316
 msgid "hôm nay"
 msgstr "today"
 
@@ -9844,7 +10111,7 @@ msgstr "Today"
 msgid "Hôm nay · {0}"
 msgstr "Today · {0}"
 
-#: src/modules/tenant/dashboard/components/TodayIsland.tsx:115
+#: src/modules/tenant/dashboard/components/TodayIsland.tsx:132
 msgid "Hôm nay chưa có việc nào."
 msgstr "No work today yet."
 
@@ -9860,7 +10127,7 @@ msgstr "Today is day {day}."
 msgid "Hôm nay muốn xem gì ở"
 msgstr "What would you like to see today at"
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:192
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:190
 msgid "Hôm nay ở trại"
 msgstr "Today at the farm"
 
@@ -9902,15 +10169,23 @@ msgstr "Matches symptoms"
 msgid "Hướng dẫn CSV"
 msgstr "CSV guide"
 
+#: src/modules/tenant/guide/guideSteps.ts:22
+msgid "Hướng dẫn sử dụng"
+msgstr "User guide"
+
+#: src/modules/tenant/guide/GuideMenu.tsx:21
+msgid "Hướng dẫn trang này"
+msgstr "Guide for this page"
+
+#: src/components/domain/ChangePasswordDialog.tsx:163
+#: src/components/domain/DisplayNameRow.tsx:89
 #: src/components/domain/PaperList.tsx:120
 #: src/components/ui/ConfirmDialog.tsx:30
-#: src/layouts/tenant/ChangePasswordDialog.tsx:157
 #: src/modules/platform/plans/components/CreatePlanDialog.tsx:89
 #: src/modules/platform/plans/components/FormulaPanel.tsx:194
 #: src/modules/platform/plans/components/RenamePlanDialog.tsx:57
 #: src/modules/platform/users/components/ReasonDialog.tsx:54
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:295
-#: src/modules/tenant/account/components/OverviewTab.tsx:104
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:314
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:101
 #: src/modules/tenant/barns/components/ChangeSlotDialog.tsx:68
@@ -9999,8 +10274,8 @@ msgstr "Cancel, back to unassigned"
 msgid "In phiếu"
 msgstr "Print slip"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:300
-#: src/modules/auth/pages/ResetPasswordPage.tsx:187
+#: src/components/domain/ChangePasswordDialog.tsx:306
+#: src/modules/auth/pages/ResetPasswordPage.tsx:199
 msgid "Ít nhất {PASSWORD_MIN_LENGTH} ký tự"
 msgstr "At least {PASSWORD_MIN_LENGTH} characters"
 
@@ -10039,7 +10314,7 @@ msgstr "Result"
 msgid "Kết quả AI"
 msgstr "AI results"
 
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:249
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:245
 msgid "Kết quả AI hỗ trợ sàng lọc, không thay thế chẩn đoán thú y."
 msgstr "AI results support screening; they do not replace a vet's diagnosis."
 
@@ -10051,13 +10326,25 @@ msgstr "Results you submit show in the field app."
 msgid "Kết quả cho “{q}” · <0>Bỏ lọc</0>"
 msgstr "Results for “{q}” · <0>Clear filter</0>"
 
+#: src/modules/tenant/guide/guideSteps.ts:118
+msgid "Kết quả chờ duyệt, ca bệnh cần quyết và kho sắp hết nằm ở đây."
+msgstr "Results to review, cases to decide and low stock show up here."
+
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:201
 msgid "Kết quả kiểm tra lại"
 msgstr "Re-check result"
 
+#: src/modules/tenant/guide/guideSteps.ts:65
+msgid "Kết quả nhân viên gửi lên chờ bạn duyệt rồi mới vào hồ sơ bò."
+msgstr "Results workers send wait for your approval before entering cattle records."
+
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:439
 msgid "Kết quả nhân viên nộp và nút duyệt hiện ở đây."
 msgstr "Results workers submit and the review buttons show here."
+
+#: src/modules/tenant/guide/guideSteps.ts:157
+msgid "Kết quả nhân viên vừa gửi, kèm ảnh và số đo."
+msgstr "Results workers just sent, with photos and readings."
 
 #: src/modules/auth/pages/LegalPage.tsx:31
 msgid "Kết quả soi da và gợi ý của trợ lý chỉ để tham khảo, không thay cho chẩn đoán của bác sĩ thú y."
@@ -10115,7 +10402,7 @@ msgstr "kg/head/day"
 msgid "kg/ngày"
 msgstr "kg/day"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:279
+#: src/components/domain/ChangePasswordDialog.tsx:285
 msgid "Khá tốt"
 msgstr "Good"
 
@@ -10130,7 +10417,7 @@ msgstr "Good"
 msgid "Khác"
 msgstr "Other"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:302
+#: src/components/domain/ChangePasswordDialog.tsx:308
 msgid "Khác mật khẩu hiện tại"
 msgstr "Different from current password"
 
@@ -10143,13 +10430,13 @@ msgstr "Other: “{o}”"
 msgid "Khác: “{x}”"
 msgstr "Other: “{x}”"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:303
-#: src/modules/platform/tickets/components/TicketDetail.tsx:314
-#: src/modules/platform/tickets/components/TicketDetail.tsx:333
+#: src/modules/platform/tickets/components/TicketDetail.tsx:306
+#: src/modules/platform/tickets/components/TicketDetail.tsx:317
+#: src/modules/platform/tickets/components/TicketDetail.tsx:336
 msgid "khách"
 msgstr "customer"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:222
+#: src/modules/platform/tickets/components/TicketDetail.tsx:225
 #: src/modules/tenant/approvals/components/SaleReview.tsx:72
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:247
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:251
@@ -10164,7 +10451,7 @@ msgstr "Customer says it's not fixed"
 msgid "Khách báo chưa ổn, yêu cầu mở lại"
 msgstr "Customer says it's not fixed, request reopened"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:108
+#: src/modules/platform/tickets/components/TicketDetail.tsx:110
 msgid "Khách chỉ nhắn lại được sau khi chọn “Chưa ổn”."
 msgstr "The customer can only write again after choosing “Not fixed”."
 
@@ -10176,7 +10463,15 @@ msgstr "Buyer did not come"
 msgid "Khách chưa tới · {name}"
 msgstr "Buyer did not come · {name}"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:89
+#: src/layouts/platform/PlatformNoticeBell.tsx:26
+msgid "Khách đã mở lại đơn hỗ trợ"
+msgstr "Customer reopened a ticket"
+
+#: src/layouts/platform/PlatformNoticeBell.tsx:25
+msgid "Khách đã trả lời đơn hỗ trợ"
+msgstr "Customer replied to a ticket"
+
+#: src/modules/platform/tickets/components/TicketDetail.tsx:91
 msgid "Khách đang chờ bộ phận hỗ trợ tiếp nhận."
 msgstr "The customer is waiting for support to take the request."
 
@@ -10184,7 +10479,7 @@ msgstr "The customer is waiting for support to take the request."
 msgid "Khách gửi"
 msgstr "Sent by"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:335
+#: src/modules/platform/tickets/components/TicketDetail.tsx:338
 msgid "Khách vẫn nhận thông báo khi bạn gửi thêm"
 msgstr "The customer is still notified when you send more"
 
@@ -10200,6 +10495,10 @@ msgstr "The customer just replied, waiting for you"
 #: src/modules/platform/tickets/filters.ts:49
 msgid "Khách xác nhận"
 msgstr "Customer confirmed"
+
+#: src/layouts/platform/PlatformNoticeBell.tsx:27
+msgid "Khách xác nhận đã giải quyết"
+msgstr "Customer confirmed resolution"
 
 #: src/modules/platform/tickets/components/TicketActionBanner.tsx:189
 msgid "Khách xác nhận lúc"
@@ -10276,6 +10575,7 @@ msgid "Khi nhân viên nộp kết quả, việc hiện ở đây và trên chu�
 msgstr "When a worker submits a result, the task shows here and on the bell."
 
 #: src/layouts/tenantNav.ts:43
+#: src/modules/tenant/guide/guideSteps.ts:82
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:555
 #: src/modules/tenant/reports/reportModel.ts:63
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:582
@@ -10308,7 +10608,7 @@ msgstr "The store has no items yet."
 msgid "Kho chưa có thẻ tai"
 msgstr "No ear tags in stock yet"
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:271
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:272
 msgid "kho còn"
 msgstr "stock lasts"
 
@@ -10358,6 +10658,10 @@ msgstr "No free tags left after this intake"
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1559
 msgid "Kho hết thẻ trống. Thêm thẻ ở Kho → Mã tai."
 msgstr "No free tags left. Add tags under Stock → Ear tags."
+
+#: src/modules/tenant/guide/guideSteps.ts:282
+msgid "Kho mã tai để gắn cho bò mới nhập."
+msgstr "Ear tag stock for newly arrived cattle."
 
 #: src/modules/tenant/dashboard/utils/overview.ts:577
 msgid "Kho sắp hết"
@@ -10531,7 +10835,7 @@ msgstr "No data matches."
 msgid "Không có email lỗi"
 msgstr "No failed emails"
 
-#: src/modules/tenant/dashboard/components/TodayIsland.tsx:67
+#: src/modules/tenant/dashboard/components/TodayIsland.tsx:84
 msgid "Không có gì chờ bạn."
 msgstr "Nothing is waiting on you."
 
@@ -10606,7 +10910,7 @@ msgstr "No tasks match in this lot."
 msgid "Không có việc nào trong 14 ngày gần đây."
 msgstr "No tasks in the last 14 days."
 
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:97
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:93
 msgid "Không có việc trễ"
 msgstr "No late work"
 
@@ -10627,7 +10931,7 @@ msgstr "No barn of this lot or empty barn left"
 msgid "Không còn chuồng phụ trách"
 msgstr "No barns in charge anymore"
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:226
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:223
 msgid "không con nào cần xem"
 msgstr "no cattle to check"
 
@@ -10649,7 +10953,7 @@ msgstr "No unfinished tasks"
 msgid "Không còn yêu cầu nào chờ"
 msgstr "No requests waiting"
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:24
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:34
 msgid "Không đăng nhập được"
 msgstr "Couldn't sign in"
 
@@ -10657,6 +10961,10 @@ msgstr "Couldn't sign in"
 #: src/modules/auth/components/LoginForm.tsx:85
 msgid "Không đăng nhập được, vui lòng thử lại."
 msgstr "Could not sign in, please try again."
+
+#: src/components/domain/SessionsDialog.tsx:38
+msgid "Không đăng xuất được. Thử lại sau."
+msgstr "Couldn't sign out. Try again later."
 
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:406
 msgid "Không đạt"
@@ -10749,7 +11057,7 @@ msgid "Không gửi sai"
 msgstr "Held wrongly"
 
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:135
-#: src/modules/tenant/account/components/OverviewTab.tsx:148
+#: src/modules/tenant/account/components/OverviewTab.tsx:83
 msgid "Không hạn"
 msgstr "No expiry"
 
@@ -10757,7 +11065,7 @@ msgstr "No expiry"
 msgid "Không huỷ được bản ghi."
 msgstr "Could not void record."
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:42
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:52
 msgid "Không kết nối được máy chủ"
 msgstr "Can't reach the server"
 
@@ -10797,8 +11105,8 @@ msgstr "No signal? No problem — automatic sync"
 msgid "Không lô nào có việc theo lịch"
 msgstr "No lot has scheduled tasks"
 
+#: src/components/domain/DisplayNameRow.tsx:79
 #: src/modules/platform/plans/components/FormulaPanel.tsx:117
-#: src/modules/tenant/account/components/OverviewTab.tsx:94
 msgid "Không lưu được, thử lại."
 msgstr "Could not save, try again."
 
@@ -10820,7 +11128,7 @@ msgstr "Couldn't save. Try again later."
 msgid "Không mở được tệp."
 msgstr "Couldn't open the file."
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:287
+#: src/components/domain/ChangePasswordDialog.tsx:293
 msgid "Không nên dùng trùng số điện thoại hoặc tên đăng nhập."
 msgstr "Avoid using your phone number or username in your password."
 
@@ -10833,8 +11141,8 @@ msgstr "No lumps"
 msgid "Không nốt {pct}%"
 msgstr "No nodules {pct}%"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:342
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:385
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:351
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:394
 msgid "không phát sinh"
 msgstr "nothing recorded"
 
@@ -10846,9 +11154,18 @@ msgstr "Could not reprice logs. Check your connection and try again."
 msgid "Không sửa được giá. Thử lại sau."
 msgstr "Could not reprice logs. Try again later."
 
+#: src/modules/platform/settings/pages/SettingsPage.tsx:34
+#: src/modules/platform/settings/pages/SettingsPage.tsx:41
+msgid "Không tải được"
+msgstr "Couldn't load"
+
 #: src/modules/tenant/cattle/twin/PhotosTab.tsx:76
 msgid "Không tải được ảnh"
 msgstr "Couldn't load the photo"
+
+#: src/components/domain/SessionsDialog.tsx:89
+msgid "Không tải được danh sách thiết bị."
+msgstr "Couldn't load the device list."
 
 #: src/modules/platform/messages/components/ConversationInfo.tsx:51
 msgid "Không tải được đơn hỗ trợ của trại."
@@ -10915,7 +11232,7 @@ msgstr "No lumps seen"
 msgid "Không thấy nốt sần kiểu viêm da nổi cục. Ảnh rõ, đủ sáng."
 msgstr "No lumpy-skin-disease nodules seen. The photo is clear and well lit."
 
-#: src/layouts/tenant/PasskeyDialog.tsx:78
+#: src/components/domain/PasskeyDialog.tsx:83
 msgid "Không thêm được Passkey. Thử lại sau."
 msgstr "Could not add the passkey. Try again later."
 
@@ -10970,7 +11287,7 @@ msgstr "Page not found"
 msgid "Không tự làm: mọi việc là đề xuất, bạn bấm Xác nhận mới tạo."
 msgstr "Never acts alone: everything is a proposal, nothing is created until you click Confirm."
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:214
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:211
 msgid "Không việc nào trễ"
 msgstr "No work late"
 
@@ -11025,7 +11342,7 @@ msgstr "Check your email"
 msgid "Kiểm tra file quá lâu, thử tải lại"
 msgstr "File verification timed out — try uploading again"
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:43
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:53
 msgid "Kiểm tra kết nối mạng hoặc trạng thái Core API rồi thử lại."
 msgstr "Check your network connection or the Core API status and try again."
 
@@ -11254,6 +11571,10 @@ msgstr "Make a plan"
 msgid "Lập ngày"
 msgstr "Set up on"
 
+#: src/modules/tenant/guide/guideSteps.ts:238
+msgid "Lập phiếu bán, nhân viên cân từng con khi xuất."
+msgstr "Make a sale order; workers weigh each head at dispatch."
+
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:112
 msgid "Lập phiếu ở Việc hôm nay › Giao việc › Xuất bán"
 msgstr "Make one in Today › Assign › Sale"
@@ -11272,7 +11593,7 @@ msgstr "Set up a farm"
 msgid "Lật xem"
 msgstr "Flip through"
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:387
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:388
 msgid "Lây"
 msgstr "Contagious"
 
@@ -11305,6 +11626,8 @@ msgstr "Calendar"
 
 #: src/modules/marketing/IPadStory.tsx:195
 #: src/modules/tenant/assistant/agentLabels.ts:180
+#: src/modules/tenant/guide/guideSteps.ts:221
+#: src/modules/tenant/guide/guideSteps.ts:222
 #: src/modules/tenant/lots/components/LotCard.tsx:135
 #: src/modules/tenant/lots/components/LotTabs.tsx:38
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:671
@@ -11321,6 +11644,10 @@ msgstr "Care schedule of {0}"
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:642
 msgid "Lịch chăm sóc theo từng lô của trang trại."
 msgstr "Care schedules for each of the farm's lots."
+
+#: src/modules/tenant/guide/guideSteps.ts:77
+msgid "Lịch chăm sóc, mô phỏng lãi và xuất bán của từng lô."
+msgstr "Each lot's care schedule, profit simulation and sale."
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:95
 msgid "Lịch chăm sóc, tiêm, ăn"
@@ -11355,7 +11682,7 @@ msgstr "The lot schedule uses no stock items"
 msgid "Lịch của người này chưa rõ giờ. Chọn người khác."
 msgstr "This person's schedule has no hours yet. Pick someone else."
 
-#: src/modules/tenant/dashboard/components/TodayIsland.tsx:108
+#: src/modules/tenant/dashboard/components/TodayIsland.tsx:125
 msgid "Lịch hôm nay"
 msgstr "Today's schedule"
 
@@ -11376,6 +11703,8 @@ msgstr "This schedule is over."
 #: src/modules/platform/tickets/components/TicketList.tsx:225
 #: src/modules/tenant/barns/components/CowHistorySheet.tsx:47
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:397
+#: src/modules/tenant/guide/guideSteps.ts:187
+#: src/modules/tenant/guide/guideSteps.ts:188
 msgid "Lịch sử"
 msgstr "History"
 
@@ -11391,6 +11720,8 @@ msgstr "{code} history"
 msgid "Lịch sử cập nhật · {name}"
 msgstr "Update history · {name}"
 
+#: src/modules/tenant/guide/guideSteps.ts:297
+#: src/modules/tenant/guide/guideSteps.ts:298
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1055
 msgid "Lịch sử cho ăn"
 msgstr "Feeding history"
@@ -11418,7 +11749,7 @@ msgstr "Lot history"
 
 #: src/modules/tenant/account/components/HistoryTab.tsx:44
 #: src/modules/tenant/account/components/HistoryTab.tsx:49
-#: src/modules/tenant/account/pages/AccountPage.tsx:73
+#: src/modules/tenant/account/pages/AccountPage.tsx:75
 msgid "Lịch sử thanh toán"
 msgstr "Payment history"
 
@@ -11454,11 +11785,11 @@ msgstr "Contact"
 msgid "Liên hệ Hỗ trợ"
 msgstr "Contact Support"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:79
+#: src/modules/auth/pages/ResetPasswordPage.tsx:91
 msgid "Liên kết đặt lại mật khẩu chỉ dùng được một lần và hết hạn sau 15 phút. Yêu cầu một liên kết mới."
 msgstr "A reset link works once and expires after 15 minutes. Ask for a new link."
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:77
+#: src/modules/auth/pages/ResetPasswordPage.tsx:89
 #: src/modules/auth/pages/VerifyEmailPage.tsx:322
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:151
 msgid "Liên kết không còn dùng được"
@@ -11532,7 +11863,7 @@ msgstr "LOT"
 msgid "lọ"
 msgstr "vial"
 
-#: src/modules/tenant/dashboard/components/LotsIsland.tsx:87
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:83
 msgid "LÔ · CHUỒNG"
 msgstr "LOT · BARN"
 
@@ -11639,6 +11970,8 @@ msgid "Lỡ ngày {missedOn}"
 msgstr "Missed on {missedOn}"
 
 #: src/layouts/tenantNav.ts:41
+#: src/modules/tenant/guide/guideSteps.ts:75
+#: src/modules/tenant/guide/guideSteps.ts:76
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:131
 #: src/modules/tenant/lots/pages/LotsPage.tsx:88
 #: src/modules/tenant/lots/pages/LotsPage.tsx:90
@@ -11684,7 +12017,7 @@ msgstr "A lot opens on its own when you bring cattle into a barn."
 msgid "lọ, liều, ml…"
 msgstr "vial, dose, ml…"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:204
+#: src/modules/platform/tickets/components/TicketDetail.tsx:207
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:498
 #: src/modules/tenant/lots/pages/CareMethodsPage.tsx:419
 msgid "Loại"
@@ -11759,6 +12092,7 @@ msgid "Lọc nhật ký"
 msgstr "Filter log"
 
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:223
+#: src/modules/tenant/guide/guideSteps.ts:160
 msgid "Lọc nhóm việc"
 msgstr "Filter task groups"
 
@@ -11775,6 +12109,8 @@ msgid "Lọc theo chuồng"
 msgstr "Filter by barn"
 
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:75
+#: src/modules/tenant/guide/guideSteps.ts:253
+#: src/modules/tenant/guide/guideSteps.ts:254
 msgid "Lọc theo lô"
 msgstr "Filter by lot"
 
@@ -11782,10 +12118,16 @@ msgstr "Filter by lot"
 msgid "Lọc theo một người"
 msgstr "Filter by one person"
 
+#: src/modules/tenant/guide/guideSteps.ts:161
+msgid "Lọc theo nhóm"
+msgstr "Filter by group"
+
 #: src/modules/platform/plans/pages/PlansPage.tsx:106
+#: src/modules/tenant/guide/guideSteps.ts:139
 msgid "Lọc theo trạng thái"
 msgstr "Filter by status"
 
+#: src/modules/tenant/guide/guideSteps.ts:331
 #: src/modules/tenant/staff/pages/StaffManagementPage.tsx:266
 msgid "Lọc trạng thái"
 msgstr "Filter status"
@@ -11854,6 +12196,10 @@ msgstr "At intake"
 msgid "Lúc nhập và bây giờ"
 msgstr "At intake and now"
 
+#: src/modules/tenant/guide/guideSteps.ts:150
+msgid "Lùi hoặc tiến một ngày để xem và giao trước."
+msgstr "Go back or forward a day to review or assign ahead."
+
 #: src/modules/tenant/cattle/twin/twinLabels.ts:14
 msgid "Lưng"
 msgstr "Back"
@@ -11862,11 +12208,15 @@ msgstr "Back"
 msgid "Luôn cần bạn"
 msgstr "Always needs you"
 
+#: src/modules/tenant/guide/guideSteps.ts:299
+msgid "Lượng thức ăn đã cho, dùng để tính hệ số chuyển hoá thức ăn."
+msgstr "Feed given, used to compute the feed conversion ratio."
+
 #: src/modules/platform/plans/components/FormulaFields.tsx:203
 msgid "Lượt AI mỗi tháng"
 msgstr "AI uses each month"
 
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:222
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:216
 msgid "lượt quét da"
 msgstr "skin scans"
 
@@ -11878,7 +12228,7 @@ msgstr "created today"
 msgid "lượt tháng này"
 msgstr "uses this month"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:107
+#: src/components/domain/DisplayNameRow.tsx:92
 #: src/modules/tenant/cattle/twin/RecordDialogs.tsx:78
 #: src/modules/tenant/cattle/twin/RecordDialogs.tsx:198
 #: src/modules/tenant/inventory/components/FeedTypeDialog.tsx:124
@@ -11949,12 +12299,12 @@ msgstr "Save task"
 msgid "Lưu, áp dụng khi gia hạn"
 msgstr "Save, applies at renewal"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:342
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:452
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:351
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:461
 msgid "lũy kế"
 msgstr "running total"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:101
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:109
 msgid "Lũy kế theo ngày · di chuột để xem từng ngày"
 msgstr "Running total by day · hover to see each day"
 
@@ -12003,7 +12353,7 @@ msgid "Lý do khác"
 msgstr "Other reason"
 
 #: src/modules/platform/plans/components/FormulaPanel.tsx:168
-#: src/modules/platform/tickets/components/TicketDetail.tsx:183
+#: src/modules/platform/tickets/components/TicketDetail.tsx:186
 #: src/modules/platform/tickets/components/TicketHistory.tsx:58
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:37
 #: src/modules/tenant/assistant/agentLabels.ts:473
@@ -12040,6 +12390,7 @@ msgstr "The cattle code matches multiple records. Enter the exact letter case an
 msgid "Mã đã huỷ hoặc hết hạn. Đóng lại và tạo đơn mới."
 msgstr "The code was cancelled or expired. Close and create a new order."
 
+#: src/modules/tenant/guide/guideSteps.ts:341
 #: src/modules/tenant/staff/components/useWorkerActions.tsx:59
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:408
 msgid "Mã đặt lại mật khẩu"
@@ -12131,6 +12482,8 @@ msgstr "The QR code will stop working and you can pick another plan. If you alre
 msgid "Mã QR trên app"
 msgstr "QR code in the app"
 
+#: src/modules/tenant/guide/guideSteps.ts:280
+#: src/modules/tenant/guide/guideSteps.ts:281
 #: src/modules/tenant/inventory/components/InventoryTabs.tsx:17
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:174
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:178
@@ -12169,8 +12522,8 @@ msgid "Mặc định"
 msgstr "Default"
 
 #: src/modules/platform/settings/pages/SettingsPage.tsx:21
-msgid "Màn hình đang được xây dựng"
-msgstr "Screen under construction"
+#~ msgid "Màn hình đang được xây dựng"
+#~ msgstr "Screen under construction"
 
 #: src/modules/tenant/health-ai/pages/HealthAiScanPage.tsx:27
 msgid "Màn xem kết quả quét trên web đang được xây dựng"
@@ -12242,7 +12595,7 @@ msgstr "Connection lost"
 
 #: src/modules/auth/components/LoginForm.tsx:150
 #: src/modules/auth/pages/VerifyEmailPage.tsx:186
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:113
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:167
 msgid "Mật khẩu"
 msgstr "Password"
 
@@ -12250,51 +12603,51 @@ msgstr "Password"
 msgid "Mật khẩu cần ít nhất 8 ký tự (không chỉ gồm khoảng trắng)."
 msgstr "Password must be at least 8 characters and not just spaces."
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:293
+#: src/components/domain/ChangePasswordDialog.tsx:299
 msgid "Mật khẩu dễ nhớ và đủ an toàn."
 msgstr "Easy to remember and strong enough."
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:176
-#: src/layouts/tenant/PasskeyDialog.tsx:182
+#: src/components/domain/ChangePasswordDialog.tsx:182
+#: src/components/domain/PasskeyDialog.tsx:187
 msgid "Mật khẩu hiện tại"
 msgstr "Current password"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:104
+#: src/components/domain/ChangePasswordDialog.tsx:108
 msgid "Mật khẩu hiện tại chưa đúng. Vui lòng kiểm tra lại."
 msgstr "Current password is incorrect. Please check and try again."
 
-#: src/layouts/tenant/PasskeyDialog.tsx:73
+#: src/components/domain/PasskeyDialog.tsx:78
 msgid "Mật khẩu không đúng."
 msgstr "Wrong password."
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:209
-#: src/modules/auth/pages/ResetPasswordPage.tsx:146
+#: src/components/domain/ChangePasswordDialog.tsx:215
+#: src/modules/auth/pages/ResetPasswordPage.tsx:158
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:288
 msgid "Mật khẩu mới"
 msgstr "New password"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:58
+#: src/modules/auth/pages/ResetPasswordPage.tsx:70
 msgid "Mật khẩu mới cần ít nhất 8 ký tự và không quá dài."
 msgstr "New password must be at least 8 characters and not too long."
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:119
+#: src/components/domain/ChangePasswordDialog.tsx:125
 msgid "Mật khẩu mới cần ít nhất 8 ký tự, không quá dài và khác mật khẩu đang dùng."
 msgstr "New password must be at least 8 characters, not too long, and different from your current password."
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:218
+#: src/components/domain/ChangePasswordDialog.tsx:224
 msgid "Mật khẩu mới cần khác mật khẩu đang dùng."
 msgstr "New password must be different from your current password."
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:289
+#: src/components/domain/ChangePasswordDialog.tsx:295
 msgid "Mật khẩu này dễ đoán, nên đổi sang cụm từ dễ nhớ hơn."
 msgstr "This password is easy to guess. Try a longer phrase you can remember."
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:241
+#: src/components/domain/ChangePasswordDialog.tsx:247
 #: src/modules/auth/pages/VerifyEmailPage.tsx:251
 msgid "Mật khẩu nhập lại chưa khớp."
 msgstr "Passwords do not match."
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:305
+#: src/components/domain/ChangePasswordDialog.tsx:311
 msgid "Mật khẩu nhập lại khớp"
 msgstr "Passwords match"
 
@@ -12302,14 +12655,14 @@ msgstr "Passwords match"
 msgid "Mật khẩu quá dài, hãy rút ngắn lại"
 msgstr "Password is too long; please shorten it"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:216
-#: src/layouts/tenant/ChangePasswordDialog.tsx:309
-#: src/modules/auth/pages/ResetPasswordPage.tsx:188
+#: src/components/domain/ChangePasswordDialog.tsx:222
+#: src/components/domain/ChangePasswordDialog.tsx:315
+#: src/modules/auth/pages/ResetPasswordPage.tsx:200
 #: src/modules/auth/pages/VerifyEmailPage.tsx:216
 msgid "Mật khẩu quá dài, vui lòng rút ngắn bớt."
 msgstr "Password is too long. Please shorten it a bit."
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:294
+#: src/components/domain/ChangePasswordDialog.tsx:300
 msgid "Mật khẩu rất an toàn."
 msgstr "Very strong password."
 
@@ -12351,11 +12704,11 @@ msgstr "Server error"
 msgid "Máy chủ kiểm tra"
 msgstr "Server checks"
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:30
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:40
 msgid "Máy chủ từ chối yêu cầu"
 msgstr "The server rejected the request"
 
-#: src/layouts/tenant/PasskeyDialog.tsx:77
+#: src/components/domain/PasskeyDialog.tsx:82
 msgid "Máy này đã có Passkey của tài khoản."
 msgstr "This device already has a passkey for this account."
 
@@ -12435,6 +12788,10 @@ msgstr "Open the case in the Health book · {0}"
 msgid "Mở Chuồng trại"
 msgstr "Open Barns"
 
+#: src/modules/tenant/guide/guideSteps.ts:321
+msgid "Mở cuộc trò chuyện mới, các cuộc cũ vẫn được giữ."
+msgstr "Start a new conversation; older ones are kept."
+
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:172
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:237
 msgid "Mở danh sách lô"
@@ -12443,6 +12800,10 @@ msgstr "Open lots"
 #: src/modules/tenant/inventory/components/ItemCombobox.tsx:308
 msgid "Mở danh sách mặt hàng"
 msgstr "Open item list"
+
+#: src/modules/tenant/guide/guideSteps.ts:123
+msgid "Mở danh sách việc đã giao trong ngày."
+msgstr "Open the list of tasks assigned today."
 
 #: src/layouts/tenant/NotificationBell.tsx:337
 msgid "Mở hàng chờ duyệt"
@@ -12533,8 +12894,8 @@ msgstr "Opened at"
 msgid "Mở máy là thấy trại hôm nay: thu chi, các lô đang nuôi, việc chờ bạn."
 msgstr "Open it and see the farm today: money in and out, active lots, work waiting for you."
 
-#: src/layouts/platform/PlatformHeader.tsx:41
-#: src/layouts/tenant/TenantHeader.tsx:60
+#: src/layouts/platform/PlatformHeader.tsx:42
+#: src/layouts/tenant/TenantHeader.tsx:61
 #: src/modules/marketing/pages/LandingPage.tsx:649
 msgid "Mở menu"
 msgstr "Open menu"
@@ -12543,6 +12904,8 @@ msgstr "Open menu"
 msgid "Mở một lô ở “Danh sách lô” rồi áp phương pháp cho lô."
 msgstr "Open a lot in “Lot list”, then apply a method to it."
 
+#: src/modules/tenant/guide/guideSteps.ts:231
+#: src/modules/tenant/guide/guideSteps.ts:232
 #: src/modules/tenant/lots/components/LotTabs.tsx:17
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:136
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:158
@@ -12554,8 +12917,8 @@ msgstr "Profit simulator"
 msgid "Mô phỏng lãi theo lô"
 msgstr "Profit simulation by lot"
 
-#: src/layouts/platform/PlatformSidebar.tsx:154
-#: src/layouts/platform/PlatformSidebar.tsx:155
+#: src/layouts/platform/PlatformSidebar.tsx:157
+#: src/layouts/platform/PlatformSidebar.tsx:158
 #: src/layouts/tenant/TenantSidebar.tsx:88
 msgid "Mở rộng thanh bên"
 msgstr "Expand sidebar"
@@ -12616,7 +12979,8 @@ msgstr "Open task ›"
 msgid "Mở việc cho ăn"
 msgstr "Open feed task"
 
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:43
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:39
+#: src/modules/tenant/guide/guideSteps.ts:121
 msgid "Mở việc hôm nay"
 msgstr "Open today's work"
 
@@ -12643,7 +13007,7 @@ msgid "mới"
 msgstr "new"
 
 #: src/layouts/tenant/NotificationBell.tsx:327
-#: src/modules/platform/tickets/components/TicketDetail.tsx:40
+#: src/modules/platform/tickets/components/TicketDetail.tsx:42
 #: src/modules/platform/tickets/filters.ts:22
 msgid "Mới"
 msgstr "New"
@@ -12668,6 +13032,10 @@ msgstr "Each question or proposal counts as one use for the whole farm. Asking a
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:215
 msgid "Mọi chuồng"
 msgstr "All barns"
+
+#: src/modules/tenant/guide/guideSteps.ts:35
+msgid "Mỗi chuồng nuôi một lô bò. Mọi việc khác đều gắn với chuồng."
+msgstr "Each barn raises one lot. Everything else hangs off the barn."
 
 #: src/modules/platform/plans/components/FormulaFields.tsx:137
 msgid "mỗi con"
@@ -12718,6 +13086,10 @@ msgstr "All feedings for lot {lotName} from {confirmFromText} through {confirmTo
 msgid "Mỗi lô một phiếu đang mở; lô cần còn bò"
 msgstr "One open ticket per lot; the lot needs cattle"
 
+#: src/modules/tenant/guide/guideSteps.ts:218
+msgid "Mỗi lô từ ngày nhập đến ngày xuất bán."
+msgstr "Each lot from arrival to sale."
+
 #: src/modules/tenant/inventory/components/StockInbox.tsx:65
 msgid "Mọi mặt hàng đủ cho lịch các lô và lịch cho ăn hằng ngày."
 msgstr "Every item covers the lot schedules and the daily feeding schedule."
@@ -12734,10 +13106,15 @@ msgstr "All groups"
 msgid "Mỗi tài khoản được"
 msgstr "Per account"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:106
+#: src/modules/auth/pages/ResetPasswordPage.tsx:118
 msgid "Mọi thiết bị đang đăng nhập đã bị đăng xuất. Đăng nhập lại bằng mật khẩu mới."
 msgstr "Every signed-in device has been signed out. Sign in again with the new password."
 
+#: src/components/domain/SessionsDialog.tsx:150
+msgid "Mọi thiết bị khác sẽ phải đăng nhập lại. Thiết bị này vẫn giữ đăng nhập."
+msgstr "Every other device will have to sign in again. This device stays signed in."
+
+#: src/modules/tenant/guide/guideSteps.ts:138
 #: src/modules/tenant/lots/pages/CareMethodsPage.tsx:544
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:774
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:781
@@ -12916,7 +13293,7 @@ msgstr "Weight per {unitName}"
 msgid "Nâng cấp ngay"
 msgstr "Upgrade now"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:250
+#: src/modules/tenant/account/components/OverviewTab.tsx:185
 #: src/modules/tenant/account/components/RequirePlanFeature.tsx:40
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:472
 msgid "Nâng gói"
@@ -12930,7 +13307,7 @@ msgstr "Upgrade to see these numbers. Your data is still fully kept."
 msgid "Nên chụp thêm một ảnh khác góc."
 msgstr "Take one more from another angle."
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:291
+#: src/components/domain/ChangePasswordDialog.tsx:297
 msgid "Nên dùng từ 12 ký tự hoặc thêm chữ số để an toàn hơn."
 msgstr "Use 12+ characters or add numbers for better security."
 
@@ -13149,6 +13526,7 @@ msgstr "End date"
 msgid "Ngày kết thúc lịch hằng ngày"
 msgstr "End date for daily feeding"
 
+#: src/modules/tenant/guide/guideSteps.ts:149
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:279
 msgid "Ngày khác"
 msgstr "Another day"
@@ -13196,6 +13574,7 @@ msgstr "Lot intake date: {0} · No new weigh-in yet"
 msgid "Ngày nuôi TB"
 msgstr "Avg days on feed"
 
+#: src/modules/tenant/guide/guideSteps.ts:148
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:848
 msgid "Ngày sau"
 msgstr "Next day"
@@ -13302,7 +13681,7 @@ msgstr "Pause"
 msgid "Ngừng dùng"
 msgstr "Out of use"
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:402
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:403
 msgid "Ngưng thuốc {hold}"
 msgstr "Withdrawal {hold}"
 
@@ -13507,6 +13886,7 @@ msgstr "workers"
 #: src/modules/tenant/account/components/MeterRows.tsx:32
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:126
 #: src/modules/tenant/approvals/components/TaskInfoRows.tsx:39
+#: src/modules/tenant/guide/guideSteps.ts:52
 #: src/modules/tenant/staff/pages/StaffManagementPage.tsx:176
 #: src/modules/tenant/staff/pages/StaffManagementPage.tsx:180
 #: src/modules/tenant/staff/pages/StaffManagementPage.tsx:284
@@ -13515,7 +13895,7 @@ msgstr "workers"
 msgid "Nhân viên"
 msgstr "Staff"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:213
+#: src/modules/tenant/account/components/OverviewTab.tsx:148
 msgid "NHÂN VIÊN"
 msgstr "STAFF"
 
@@ -13671,10 +14051,20 @@ msgstr "Intake · {day}"
 msgid "Nhập bò cần một chuồng trống"
 msgstr "Bringing in cattle needs an empty barn"
 
+#: src/modules/tenant/guide/guideSteps.ts:45
+#: src/modules/tenant/guide/guideSteps.ts:248
+msgid "Nhập bò vào"
+msgstr "Intake cattle into"
+
 #: src/modules/tenant/barns/components/BarnCard.tsx:147
 #: src/modules/tenant/barns/components/BarnCard.tsx:153
 msgid "Nhập bò vào {barnName}"
 msgstr "Intake cattle into {barnName}"
+
+#: src/modules/tenant/guide/guideSteps.ts:46
+#: src/modules/tenant/guide/guideSteps.ts:249
+msgid "Nhập bò vào chuồng"
+msgstr "Bring cattle into a barn"
 
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:440
 msgid "Nhập cả chiều dài và chiều rộng, hoặc để trống cả hai."
@@ -13746,7 +14136,7 @@ msgstr "Enter email"
 
 #: src/modules/auth/components/LoginForm.tsx:136
 #: src/modules/auth/pages/ForgotPasswordPage.tsx:83
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:105
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:159
 msgid "Nhập email hoặc tên đăng nhập"
 msgstr "Enter email or username"
 
@@ -13768,6 +14158,10 @@ msgstr "Enter a note"
 #: src/modules/tenant/reports/components/RepriceFeedLogsDialog.tsx:58
 msgid "Nhập giá"
 msgstr "Enter price"
+
+#: src/modules/tenant/guide/guideSteps.ts:233
+msgid "Nhập giá bán dự kiến để xem lãi của lô."
+msgstr "Enter an expected sale price to see the lot's profit."
 
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:726
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:973
@@ -13814,6 +14208,9 @@ msgstr "Enter at least one reading (weight, temperature, or condition)."
 msgid "Nhập kết quả kiểm tra"
 msgstr "Enter check result"
 
+#: src/modules/tenant/guide/guideSteps.ts:81
+#: src/modules/tenant/guide/guideSteps.ts:265
+#: src/modules/tenant/guide/guideSteps.ts:266
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:268
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:273
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:274
@@ -13827,16 +14224,16 @@ msgstr "Stock in"
 msgid "Nhập kho {0}"
 msgstr "Stock in {0}"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:174
-#: src/modules/auth/pages/ResetPasswordPage.tsx:182
+#: src/modules/auth/pages/ResetPasswordPage.tsx:186
+#: src/modules/auth/pages/ResetPasswordPage.tsx:194
 #: src/modules/auth/pages/VerifyEmailPage.tsx:220
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:313
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:320
 msgid "Nhập lại mật khẩu"
 msgstr "Repeat password"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:236
-#: src/layouts/tenant/ChangePasswordDialog.tsx:237
+#: src/components/domain/ChangePasswordDialog.tsx:242
+#: src/components/domain/ChangePasswordDialog.tsx:243
 msgid "Nhập lại mật khẩu mới"
 msgstr "Confirm new password"
 
@@ -13877,17 +14274,17 @@ msgid "Nhập mặt hàng đầu tiên để theo dõi tồn kho thức ăn, thu
 msgstr "Add your first item to track feed, medicine, and vaccine stock."
 
 #: src/modules/auth/components/LoginForm.tsx:160
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:116
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:170
 msgid "Nhập mật khẩu"
 msgstr "Enter password"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:177
-#: src/layouts/tenant/PasskeyDialog.tsx:183
+#: src/components/domain/ChangePasswordDialog.tsx:183
+#: src/components/domain/PasskeyDialog.tsx:188
 msgid "Nhập mật khẩu hiện tại"
 msgstr "Enter current password"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:210
-#: src/modules/auth/pages/ResetPasswordPage.tsx:156
+#: src/components/domain/ChangePasswordDialog.tsx:216
+#: src/modules/auth/pages/ResetPasswordPage.tsx:168
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:298
 msgid "Nhập mật khẩu mới"
 msgstr "Enter new password"
@@ -14020,7 +14417,7 @@ msgstr "Type a new item name to add it to inventory."
 msgid "Nhập tên mục"
 msgstr "Enter item name"
 
-#: src/layouts/tenant/PasskeyDialog.tsx:175
+#: src/components/domain/PasskeyDialog.tsx:180
 msgid "Nhập tên passkey"
 msgstr "Enter passkey name"
 
@@ -14073,7 +14470,7 @@ msgstr "Enter a title."
 
 #: src/components/domain/ChatComposer.tsx:122
 #: src/components/domain/ChatComposer.tsx:209
-#: src/modules/platform/tickets/components/TicketDetail.tsx:334
+#: src/modules/platform/tickets/components/TicketDetail.tsx:337
 msgid "Nhập tin nhắn"
 msgstr "Enter a message"
 
@@ -14209,6 +14606,8 @@ msgstr "Ask the owner to add or re-invite the staff account."
 
 #: src/modules/tenant/assistant/components/Composer.tsx:53
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:921
+#: src/modules/tenant/guide/guideSteps.ts:309
+#: src/modules/tenant/guide/guideSteps.ts:310
 msgid "Nhờ làm"
 msgstr "Ask to do"
 
@@ -14229,6 +14628,10 @@ msgstr "missed on {0}"
 msgid "Nhớ ra mật khẩu? Đăng nhập"
 msgstr "Remembered it? Sign in"
 
+#: src/modules/tenant/guide/guideSteps.ts:311
+msgid "Nhờ soạn việc. Chỉ khi bạn xác nhận thì việc mới được tạo."
+msgstr "Have it draft tasks. Nothing is created until you confirm."
+
 #: src/modules/tenant/reports/components/FeedLogsSection.tsx:387
 msgid "Nhóm lịch sử"
 msgstr "History category"
@@ -14240,6 +14643,10 @@ msgstr "Item category"
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:21
 msgid "Nhốt chung"
 msgstr "Group pen"
+
+#: src/modules/tenant/guide/guideSteps.ts:172
+msgid "Những gì bạn đã duyệt, để xem lại khi cần."
+msgstr "What you have approved, to look back on when needed."
 
 #: src/modules/tenant/approvals/components/TaskInfoRows.tsx:62
 #: src/modules/tenant/assistant/agentLabels.ts:871
@@ -14349,15 +14756,24 @@ msgstr "Fine"
 msgid "Ổn định"
 msgstr "Stable"
 
-#: src/layouts/tenant/PasskeyDialog.tsx:96
-#: src/layouts/tenant/PasskeyDialog.tsx:155
-#: src/modules/tenant/account/components/OverviewTab.tsx:300
+#: src/components/domain/PasskeyDialog.tsx:101
+#: src/components/domain/PasskeyDialog.tsx:160
+#: src/modules/platform/settings/pages/SettingsPage.tsx:68
+#: src/modules/tenant/account/components/OverviewTab.tsx:235
 msgid "Passkey"
 msgstr "Passkey"
 
-#: src/layouts/tenant/PasskeyDialog.tsx:132
+#: src/components/domain/PasskeyDialog.tsx:137
 msgid "Passkey đã lưu"
 msgstr "Saved passkeys"
+
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:61
+msgid "Passkey không dùng được"
+msgstr "Passkey didn't work"
+
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:62
+msgid "Passkey này không đăng nhập được vào cổng quản trị. Hãy đăng nhập bằng mật khẩu."
+msgstr "This passkey can't sign in to the admin console. Sign in with your password."
 
 #: src/modules/auth/components/LoginForm.tsx:84
 msgid "Passkey này không đăng nhập được. Hãy đăng nhập bằng mật khẩu."
@@ -14472,9 +14888,15 @@ msgstr "Version {0}"
 msgid "Phiên bản {version}"
 msgstr "Version {version}"
 
-#: src/layouts/AppLayout.tsx:142
+#: src/layouts/AppLayout.tsx:144
 msgid "Phiên đã chuyển sang tài khoản khác"
 msgstr "Session switched to another account"
+
+#: src/components/domain/SessionsDialog.tsx:58
+#: src/modules/platform/settings/pages/SettingsPage.tsx:89
+#: src/modules/tenant/account/components/OverviewTab.tsx:247
+msgid "Phiên đăng nhập"
+msgstr "Signed-in devices"
 
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:112
 msgid "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục."
@@ -14552,6 +14974,8 @@ msgstr "method"
 msgid "Phương pháp"
 msgstr "Method"
 
+#: src/modules/tenant/guide/guideSteps.ts:226
+#: src/modules/tenant/guide/guideSteps.ts:227
 #: src/modules/tenant/lots/components/LotTabs.tsx:45
 #: src/modules/tenant/lots/components/MethodPicker.tsx:31
 #: src/modules/tenant/lots/pages/CareMethodsPage.tsx:392
@@ -14652,7 +15076,7 @@ msgstr "Beef cattle farm management"
 msgid "Quản lý trại bò thịt: web cho chủ trại, app hiện trường cho nhân viên, AI sàng lọc viêm da nổi cục."
 msgstr "Beef farm management: web for owners, a field app for workers, AI screening for lumpy skin disease."
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:83
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:122
 msgid "Quản lý trang trại khách hàng, gói dịch vụ và hỗ trợ trên toàn nền tảng."
 msgstr "Manage customer farms, plans and support across the whole platform."
 
@@ -14673,6 +15097,7 @@ msgstr "Other admins"
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:180
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:373
 #: src/modules/tenant/approvals/components/SaleReview.tsx:273
+#: src/modules/tenant/guide/GuideProvider.tsx:358
 #: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:188
 #: src/modules/tenant/reports/components/FeedLogsSection.tsx:67
 #: src/modules/tenant/reports/components/FeedLogsSection.tsx:531
@@ -14695,12 +15120,14 @@ msgstr "Back to Home"
 
 #: src/modules/auth/pages/ForgotPasswordPage.tsx:69
 #: src/modules/marketing/pages/LandingPage.tsx:1204
+#: src/modules/tenant/guide/guideSteps.ts:342
 #: src/routes/documentTitle.ts:18
 msgid "Quên mật khẩu"
 msgstr "Forgot password"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:202
+#: src/components/domain/ChangePasswordDialog.tsx:208
 #: src/modules/auth/components/LoginForm.tsx:191
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:197
 msgid "Quên mật khẩu?"
 msgstr "Forgot password?"
 
@@ -14727,7 +15154,7 @@ msgstr "Skin scan"
 msgid "Quét da AI"
 msgstr "AI skin scan"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:214
+#: src/modules/tenant/account/components/OverviewTab.tsx:149
 msgid "QUÉT DA AI"
 msgstr "AI SKIN SCAN"
 
@@ -14861,7 +15288,7 @@ msgid "Sắp thiếu"
 msgstr "Running low"
 
 #: src/modules/tenant/cattle/twin/OverviewPanels.tsx:446
-#: src/modules/tenant/dashboard/components/TodayIsland.tsx:49
+#: src/modules/tenant/dashboard/components/TodayIsland.tsx:66
 msgid "Sắp tới"
 msgstr "Upcoming"
 
@@ -14898,7 +15325,7 @@ msgstr "After closing"
 msgid "Sau khi đổi"
 msgstr "After the change"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:317
+#: src/components/domain/ChangePasswordDialog.tsx:323
 msgid "Sau khi đổi, tất cả thiết bị đang đăng nhập sẽ tự động đăng xuất để bạn đăng nhập lại bằng mật khẩu mới."
 msgstr "After changing your password, all signed-in devices will be signed out so you can sign in again with your new password."
 
@@ -14943,13 +15370,15 @@ msgstr "SmartCattle Community"
 msgid "SmartCattle đang tạo trang trại của bạn."
 msgstr "SmartCattle is creating your farm."
 
-#: src/layouts/platform/PlatformSidebar.tsx:143
-#: src/layouts/platform/PlatformSidebar.tsx:210
+#: src/layouts/platform/PlatformSidebar.tsx:146
+#: src/layouts/platform/PlatformSidebar.tsx:208
 msgid "SmartCattle Super Admin, về Dashboard"
 msgstr "SmartCattle Super Admin, back to Dashboard"
 
 #: src/layouts/tenantNav.ts:40
 #: src/modules/marketing/IPadStory.tsx:219
+#: src/modules/tenant/guide/guideSteps.ts:69
+#: src/modules/tenant/guide/guideSteps.ts:70
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:197
 msgid "Sổ bệnh"
 msgstr "Health book"
@@ -15004,7 +15433,7 @@ msgid "Số di động 10 số, đầu 03, 05, 07, 08 hoặc 09"
 msgstr "A 10-digit mobile starting 03, 05, 07, 08 or 09"
 
 #: src/modules/auth/components/RegisterFarmForm.tsx:323
-#: src/modules/tenant/account/components/OverviewTab.tsx:294
+#: src/modules/tenant/account/components/OverviewTab.tsx:229
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:142
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:715
 msgid "Số điện thoại"
@@ -15217,7 +15646,7 @@ msgstr "Acceptable use"
 msgid "Sử dụng tháng này"
 msgstr "Use this month"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:59
+#: src/components/domain/DisplayNameRow.tsx:44
 #: src/modules/tenant/lots/components/CareDayPanel.tsx:234
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:433
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:639
@@ -15233,6 +15662,8 @@ msgstr "Edit message"
 msgid "Sửa chuồng"
 msgstr "Edit barn"
 
+#: src/modules/tenant/guide/guideSteps.ts:275
+#: src/modules/tenant/guide/guideSteps.ts:276
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:198
 #: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:211
 #: src/modules/tenant/reports/components/FeedLogsSection.tsx:471
@@ -15317,8 +15748,8 @@ msgstr "HEALTH"
 msgid "Sức khỏe"
 msgstr "Health"
 
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:165
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:168
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:158
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:160
 msgid "Sức khoẻ đàn"
 msgstr "Herd health"
 
@@ -15415,7 +15846,7 @@ msgstr "Separation"
 msgid "Tách ngay khỏi đàn"
 msgstr "Separate from the herd now"
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:392
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:393
 msgid "Tách tại chỗ"
 msgstr "Isolate in place"
 
@@ -15427,13 +15858,14 @@ msgstr "Isolate in place ·"
 #: src/layouts/tenant/UserMenu.tsx:107
 #: src/modules/auth/pages/LegalPage.tsx:22
 #: src/modules/marketing/pages/LandingPage.tsx:1200
+#: src/modules/platform/settings/pages/SettingsPage.tsx:51
 #: src/modules/platform/users/components/Details.tsx:99
 #: src/modules/platform/users/components/LogBoard.tsx:74
 #: src/modules/platform/users/components/LogBoard.tsx:171
-#: src/modules/tenant/account/components/OverviewTab.tsx:269
-#: src/modules/tenant/account/pages/AccountPage.tsx:77
-#: src/modules/tenant/account/pages/AccountPage.tsx:78
-#: src/modules/tenant/account/pages/AccountPage.tsx:85
+#: src/modules/tenant/account/components/OverviewTab.tsx:204
+#: src/modules/tenant/account/pages/AccountPage.tsx:79
+#: src/modules/tenant/account/pages/AccountPage.tsx:80
+#: src/modules/tenant/account/pages/AccountPage.tsx:87
 #: src/modules/tenant/billing/components/CheckoutDialog.tsx:405
 #: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:330
 #: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:358
@@ -15453,7 +15885,7 @@ msgstr "Account"
 msgid "Tài khoản chưa thuộc trang trại nào"
 msgstr "This account doesn't belong to any farm yet"
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:31
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:41
 msgid "Tài khoản có thể đã bị khóa, hoặc địa chỉ trang này chưa được Core API cho phép."
 msgstr "The account may be locked, or this page's address isn't allowed by the Core API."
 
@@ -15477,7 +15909,7 @@ msgstr "Your account is now on {planName}. Recorded on {appliedOn}."
 msgid "TÀI KHOẢN KHÁCH"
 msgstr "CUSTOMER ACCOUNTS"
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:17
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:27
 msgid "Tài khoản không có quyền quản trị"
 msgstr "The account has no admin rights"
 
@@ -15485,13 +15917,17 @@ msgstr "The account has no admin rights"
 msgid "Tài khoản mới"
 msgstr "New accounts"
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:18
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:28
 msgid "Tài khoản này không phải Super Admin. Chủ trại và nhân viên đăng nhập tại cổng trang trại."
 msgstr "This account isn't a Super Admin. Owners and workers sign in at the farm portal."
 
 #: src/modules/auth/components/LoginForm.tsx:67
 msgid "Tài khoản nhân viên không đăng nhập ở web. Hãy dùng app SmartCattle trên điện thoại; web chỉ dành cho chủ trại."
 msgstr "Worker accounts do not sign in on the web. Use the SmartCattle app on your phone; the web is for farm owners only."
+
+#: src/modules/platform/settings/pages/SettingsPage.tsx:49
+msgid "Tài khoản quản trị và bảo mật đăng nhập."
+msgstr "Admin account and sign-in security."
 
 #: src/routes/AssistantRouteFailure.tsx:19
 msgid "Tải lại trang"
@@ -15506,7 +15942,7 @@ msgid "Tải lên thất bại"
 msgstr "Upload failed"
 
 #: src/modules/tenant/health/components/CasePanel.tsx:287
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:397
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:398
 msgid "Tái phát"
 msgstr "Relapse"
 
@@ -15551,6 +15987,10 @@ msgstr "Pause"
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:135
 msgid "Tạm ngưng chuồng…"
 msgstr "Pause barns…"
+
+#: src/modules/tenant/guide/guideSteps.ts:260
+msgid "Tạm ngưng hoặc xoá chuồng khi không dùng nữa."
+msgstr "Pause or delete a barn you no longer use."
 
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:482
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:488
@@ -15617,6 +16057,8 @@ msgid "Tăng trọng"
 msgstr "Weight gain"
 
 #: src/modules/marketing/IPadStory.tsx:235
+#: src/modules/tenant/guide/guideSteps.ts:287
+#: src/modules/tenant/guide/guideSteps.ts:288
 #: src/modules/tenant/lots/components/LotTabs.tsx:24
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:604
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:223
@@ -15634,6 +16076,10 @@ msgstr "30-day weight gain"
 msgid "Tăng trọng của chính con này"
 msgstr "This animal's own weight gain"
 
+#: src/modules/tenant/guide/guideSteps.ts:289
+msgid "Tăng trọng mỗi ngày của lô và từng con so với mục tiêu."
+msgstr "Daily gain of the lot and each head against target."
+
 #: src/modules/tenant/lots/components/LotKpis.tsx:110
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:611
 msgid "Tăng trọng TB"
@@ -15642,6 +16088,10 @@ msgstr "Avg weight gain"
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:304
 msgid "Tăng trọng từng con"
 msgstr "Gain per head"
+
+#: src/modules/tenant/guide/guideSteps.ts:89
+msgid "Tăng trọng từng con, hệ số chuyển hoá thức ăn và chi phí."
+msgstr "Gain per head, feed conversion ratio and costs."
 
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:415
 msgid "Tăng từ lúc nhập"
@@ -15663,12 +16113,20 @@ msgstr "GAIN/DAY"
 msgid "Tạo bản sao"
 msgstr "Make a copy"
 
+#: src/modules/tenant/guide/guideSteps.ts:41
+msgid "Tạo chuồng đầu tiên và ghi sức chứa."
+msgstr "Create your first barn and set its capacity."
+
 #: src/modules/tenant/barns/selfIntake/BarnShortage.tsx:141
 #: src/modules/tenant/barns/selfIntake/BarnShortage.tsx:148
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1874
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1891
 msgid "Tạo chuồng mới"
 msgstr "Create new barn"
+
+#: src/modules/tenant/guide/guideSteps.ts:245
+msgid "Tạo chuồng mới và ghi sức chứa."
+msgstr "Create a new barn and set its capacity."
 
 #: src/modules/platform/plans/components/CreatePlanDialog.tsx:71
 #: src/modules/platform/plans/pages/PlansPage.tsx:129
@@ -15723,6 +16181,10 @@ msgstr "Create draft"
 msgid "Tạo phác đồ mới"
 msgstr "Create a new protocol"
 
+#: src/modules/tenant/guide/guideSteps.ts:328
+msgid "Tạo tài khoản bằng mã kích hoạt và phân chuồng phụ trách."
+msgstr "Create an account with an activation code and assign the barns they keep."
+
 #: src/modules/tenant/account/components/AddFarmDialog.tsx:129
 msgid "Tạo trại"
 msgstr "Create farm"
@@ -15752,6 +16214,7 @@ msgstr "Create New Farm"
 msgid "Tạo trong danh mục và nhập kho ngay"
 msgstr "Add to catalog and receive stock now"
 
+#: src/modules/tenant/guide/guideSteps.ts:348
 #: src/modules/tenant/support/components/NewTicketPane.tsx:115
 #: src/modules/tenant/support/components/TicketListPane.tsx:142
 #: src/modules/tenant/support/components/TicketListPane.tsx:151
@@ -15842,6 +16305,7 @@ msgstr "Barn name"
 msgid "Tên chuồng mới"
 msgstr "New barn name"
 
+#: src/modules/platform/settings/pages/SettingsPage.tsx:59
 #: src/modules/platform/users/components/Details.tsx:100
 msgid "Tên đăng nhập"
 msgstr "Username"
@@ -15856,6 +16320,10 @@ msgstr "Phase name {0}"
 #: src/modules/platform/plans/components/RenamePlanDialog.tsx:72
 msgid "Tên gói"
 msgstr "Plan name"
+
+#: src/modules/platform/settings/pages/SettingsPage.tsx:48
+#~ msgid "Tên hiển thị"
+#~ msgstr "Display name"
 
 #: src/modules/tenant/assistant/agentLabels.ts:765
 msgid "Tên lô"
@@ -15878,7 +16346,7 @@ msgstr "That name is taken. Pick another."
 msgid "Tên người thân"
 msgstr "Relative's name"
 
-#: src/layouts/tenant/PasskeyDialog.tsx:174
+#: src/components/domain/PasskeyDialog.tsx:179
 msgid "Tên Passkey"
 msgstr "Passkey name"
 
@@ -15957,7 +16425,7 @@ msgstr "{monthNo}/{year}"
 msgid "Tháng này"
 msgstr "This month"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:143
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:150
 msgid "Tháng này chưa có thu chi."
 msgstr "No money recorded this month."
 
@@ -15965,12 +16433,13 @@ msgstr "No money recorded this month."
 msgid "Tháng này chưa có ticket nào"
 msgstr "No tickets this month"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:93
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:101
 #: src/modules/tenant/staff/components/PerformanceTab.tsx:100
 msgid "Tháng sau"
 msgstr "Next month"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:85
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:93
+#: src/modules/tenant/guide/guideSteps.ts:111
 #: src/modules/tenant/staff/components/PerformanceTab.tsx:89
 msgid "Tháng trước"
 msgstr "Previous month"
@@ -15997,6 +16466,10 @@ msgstr "Payment"
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:299
 msgid "Thanh toán {pay}"
 msgstr "Pay {pay}"
+
+#: src/layouts/platform/PlatformNoticeBell.tsx:32
+msgid "Thanh toán cần đối soát"
+msgstr "Payment needs review"
 
 #: src/modules/platform/users/eventModel.ts:22
 #: src/modules/tenant/billing/components/CheckoutDialog.tsx:314
@@ -16159,6 +16632,10 @@ msgstr "Added for each cow"
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:317
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:128
 #: src/modules/tenant/barns/pages/BarnsPage.tsx:207
+#: src/modules/tenant/guide/guideSteps.ts:39
+#: src/modules/tenant/guide/guideSteps.ts:40
+#: src/modules/tenant/guide/guideSteps.ts:243
+#: src/modules/tenant/guide/guideSteps.ts:244
 msgid "Thêm chuồng"
 msgstr "Add barn"
 
@@ -16212,6 +16689,13 @@ msgstr "One more cow"
 msgid "Thêm một ngày"
 msgstr "One day more"
 
+#: src/modules/tenant/guide/guideSteps.ts:53
+msgid "Thêm người làm. Họ nhận việc và ghi kết quả trên điện thoại."
+msgstr "Add your workers. They get tasks and record results on their phones."
+
+#: src/modules/tenant/guide/guideSteps.ts:51
+#: src/modules/tenant/guide/guideSteps.ts:326
+#: src/modules/tenant/guide/guideSteps.ts:327
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:594
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:653
 #: src/modules/tenant/staff/pages/StaffManagementPage.tsx:220
@@ -16228,7 +16712,7 @@ msgstr "Extra staff for every {STAFF_STEP_COWS} cows"
 msgid "Thêm nhân viên, đưa mã QR để họ tự đặt mật khẩu trên app."
 msgstr "Add staff, give them the QR code so they set their own password in the app."
 
-#: src/layouts/tenant/PasskeyDialog.tsx:126
+#: src/components/domain/PasskeyDialog.tsx:131
 msgid "Thêm Passkey"
 msgstr "Add passkey"
 
@@ -16294,6 +16778,10 @@ msgstr "watching"
 msgid "Theo dõi"
 msgstr "Watch"
 
+#: src/modules/tenant/guide/guideSteps.ts:354
+msgid "Theo dõi phản hồi"
+msgstr "Follow replies"
+
 #: src/modules/tenant/support/pages/SupportPage.tsx:47
 msgid "Theo dõi tiến trình, trao đổi với bộ phận hỗ trợ và xác nhận khi vấn đề đã được giải quyết."
 msgstr "Follow progress, talk with support and confirm when the problem is solved."
@@ -16311,6 +16799,7 @@ msgstr "By lot schedule"
 msgid "Theo mã bò"
 msgstr "By cattle code"
 
+#: src/modules/tenant/guide/guideSteps.ts:143
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:807
 msgid "Theo người"
 msgstr "By person"
@@ -16328,7 +16817,7 @@ msgstr "by amount spent"
 msgid "Theo tên"
 msgstr "From name"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:206
+#: src/modules/tenant/account/components/OverviewTab.tsx:141
 msgid "Theo trại"
 msgstr "By farm"
 
@@ -16336,7 +16825,7 @@ msgstr "By farm"
 msgid "Thị giác máy tính AI"
 msgstr "AI computer vision"
 
-#: src/layouts/tenant/PasskeyDialog.tsx:200
+#: src/components/domain/PasskeyDialog.tsx:205
 msgid "Thiết bị \"{removingName}\" sẽ không đăng nhập bằng Passkey được nữa."
 msgstr "The device \"{removingName}\" will no longer sign in with a passkey."
 
@@ -16356,6 +16845,14 @@ msgstr "Devices in use"
 msgid "Thiết bị hỏng"
 msgstr "Broken equipment"
 
+#: src/components/domain/SessionsDialog.tsx:51
+msgid "Thiết bị khác"
+msgstr "Other device"
+
+#: src/components/domain/SessionsDialog.tsx:110
+msgid "Thiết bị này"
+msgstr "This device"
+
 #: src/modules/marketing/pages/LandingPage.tsx:1002
 msgid "Thiết kế chuyên biệt cho người trực tiếp chăm sóc: Cầm điện thoại rà soát từng con bò, sàng lọc sớm dấu hiệu viêm da nổi cục và ghi nhật ký chăm sóc, kể cả khi mất mạng."
 msgstr "Built for the people who care for the cattle: go cow by cow with a phone, screen early for lumpy skin disease and log care, even without a connection."
@@ -16369,6 +16866,8 @@ msgstr "Set up {0}"
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:285
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:122
 #: src/modules/tenant/barns/pages/BarnDetailPage.tsx:160
+#: src/modules/tenant/guide/guideSteps.ts:258
+#: src/modules/tenant/guide/guideSteps.ts:259
 msgid "Thiết lập chuồng"
 msgstr "Set up barn"
 
@@ -16482,20 +16981,18 @@ msgstr "{0} days left in the season"
 msgid "Thời vụ đến"
 msgstr "Season until"
 
+#: src/layouts/platform/PlatformNoticeBell.tsx:69
+#: src/layouts/platform/PlatformNoticeBell.tsx:116
+#: src/layouts/platform/PlatformNoticeBell.tsx:117
+#: src/layouts/platform/PlatformNoticeBell.tsx:134
+#: src/layouts/platform/PlatformNoticeBell.tsx:138
 #: src/layouts/tenant/NotificationBell.tsx:256
 #: src/layouts/tenant/NotificationBell.tsx:275
 #: src/layouts/tenant/NotificationBell.tsx:279
 msgid "Thông báo"
 msgstr "Notifications"
 
-#: src/layouts/platform/PlatformHeader.tsx:71
-msgid "Thông báo · sắp có"
-msgstr "Notifications · coming soon"
-
-#: src/layouts/platform/PlatformHeader.tsx:70
-msgid "Thông báo (sắp có)"
-msgstr "Notifications (coming soon)"
-
+#: src/layouts/platform/PlatformNoticeBell.tsx:116
 #: src/layouts/tenant/NotificationBell.tsx:256
 msgid "Thông báo, {count} chưa đọc"
 msgstr "Notifications, {count} unread"
@@ -16512,7 +17009,7 @@ msgstr "Readings · {hour} {day} · {decided}"
 msgid "Thông số {code}"
 msgstr "Readings of {code}"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:289
+#: src/modules/tenant/account/components/OverviewTab.tsx:224
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:212
 #: src/modules/tenant/barns/components/CowPanel.tsx:217
 #: src/modules/tenant/health/components/CasePanel.tsx:58
@@ -16526,10 +17023,6 @@ msgstr "Details"
 msgid "Thông tin bạn vừa nhập trong khung này chưa được lưu."
 msgstr "The details you entered in this form have not been saved."
 
-#: src/modules/auth/components/RegisterFarmForm.tsx:149
-#~ msgid "Thông tin chưa hợp lệ: kiểm tra số điện thoại, mật khẩu cần ít nhất 8 ký tự."
-#~ msgstr "Please check the details: the phone number, and a password of at least 8 characters."
-
 #: src/modules/tenant/cattle/twin/RecordDialogs.tsx:27
 msgid "Thông tin chưa hợp lệ."
 msgstr "Invalid details."
@@ -16539,8 +17032,8 @@ msgstr "Invalid details."
 msgid "Thông tin chung"
 msgstr "General"
 
-#: src/modules/platform/messages/pages/MessagesPage.tsx:64
-#: src/modules/platform/messages/pages/MessagesPage.tsx:114
+#: src/modules/platform/messages/pages/MessagesPage.tsx:67
+#: src/modules/platform/messages/pages/MessagesPage.tsx:117
 msgid "Thông tin hội thoại"
 msgstr "Conversation details"
 
@@ -16589,7 +17082,7 @@ msgstr "Sale details"
 msgid "Thông tin yêu cầu"
 msgstr "Request details"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:107
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:114
 msgid "Thu"
 msgstr "In"
 
@@ -16626,13 +17119,17 @@ msgstr "Friday"
 msgid "Thứ 7"
 msgstr "Saturday"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:76
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:85
 msgid "Thu chi tháng {monthNo}"
 msgstr "Money in month {monthNo}"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:81
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:89
 msgid "Thu chi tháng {monthNo}/{year}"
 msgstr "Money in {monthNo}/{year}"
+
+#: src/modules/tenant/guide/guideSteps.ts:112
+msgid "Thu chi trong tháng"
+msgstr "This month's income and costs"
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:113
 msgid "Thu chi, bán bò"
@@ -16642,8 +17139,8 @@ msgstr "Income and costs, cattle sales"
 msgid "Thử ghi phiếu nhập"
 msgstr "Retry receipt"
 
-#: src/layouts/platform/PlatformSidebar.tsx:237
-#: src/layouts/platform/PlatformSidebar.tsx:238
+#: src/layouts/platform/PlatformSidebar.tsx:235
+#: src/layouts/platform/PlatformSidebar.tsx:236
 #: src/layouts/tenant/TenantSidebar.tsx:88
 msgid "Thu gọn thanh bên"
 msgstr "Collapse sidebar"
@@ -16669,7 +17166,7 @@ msgstr "Try another code, or clear the filter."
 msgid "Thu nhỏ"
 msgstr "Zoom out"
 
-#: src/modules/platform/auth/components/AdminLoginForm.tsx:36
+#: src/modules/platform/auth/components/AdminLoginForm.tsx:46
 msgid "Thử quá nhiều lần"
 msgstr "Too many attempts"
 
@@ -16746,6 +17243,10 @@ msgstr "Feed recorded"
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:442
 msgid "Thức ăn trong kho"
 msgstr "Feed in the store"
+
+#: src/modules/tenant/guide/guideSteps.ts:83
+msgid "Thức ăn, thuốc và vắc-xin. Kho báo trước khi sắp hết."
+msgstr "Feed, drugs and vaccines. Stock warns you before it runs low."
 
 #: src/modules/tenant/assistant/agentLabels.ts:566
 msgid "Thực tế"
@@ -16878,6 +17379,10 @@ msgstr "Prefix of 1–20 characters: capitals, digits or dashes, starting with a
 msgid "Tiến trình yêu cầu"
 msgstr "Request progress"
 
+#: src/modules/tenant/guide/GuideProvider.tsx:362
+msgid "Tiếp"
+msgstr "Next"
+
 #. placeholder {0}: hhmm(today.next.scheduledAt)
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:238
 msgid "Tiếp theo {0}"
@@ -16892,10 +17397,6 @@ msgstr "Continue"
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:918
 msgid "Tiếp tục nhập"
 msgstr "Continue editing"
-
-#: src/modules/auth/pages/VerifyEmailPage.tsx:86
-#~ msgid "Tiếp tục sẽ đăng xuất tài khoản này và vào tài khoản mới."
-#~ msgstr "Continuing will sign out of this account and sign in to the new one."
 
 #: src/layouts/tenant/UpgradeCard.tsx:101
 #: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:494
@@ -16923,11 +17424,15 @@ msgstr "Culling {0}"
 msgid "Tìm bò"
 msgstr "Find cattle"
 
+#: src/modules/tenant/guide/guideSteps.ts:195
+msgid "Tìm ca bệnh"
+msgstr "Find a case"
+
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:68
 msgid "Tìm chuồng hoặc mã bò"
 msgstr "Find a barn or cow ID"
 
-#: src/layouts/platform/PlatformHeader.tsx:50
+#: src/layouts/platform/PlatformHeader.tsx:51
 msgid "Tìm đơn hỗ trợ"
 msgstr "Search support tickets"
 
@@ -16941,6 +17446,8 @@ msgid "Tìm hội thoại"
 msgstr "Find conversations"
 
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:113
+#: src/modules/tenant/guide/guideSteps.ts:177
+#: src/modules/tenant/guide/guideSteps.ts:178
 #: src/modules/tenant/tasks/components/BandMenus.tsx:85
 msgid "Tìm lô"
 msgstr "Search lots"
@@ -16960,11 +17467,12 @@ msgstr "Search {0} lots"
 msgid "Tìm mã bò"
 msgstr "Find cow ID"
 
+#: src/modules/tenant/guide/guideSteps.ts:194
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:203
 msgid "Tìm mã bò, triệu chứng, chẩn đoán"
 msgstr "Find cow ID, symptoms, diagnosis"
 
-#: src/layouts/platform/PlatformHeader.tsx:55
+#: src/layouts/platform/PlatformHeader.tsx:56
 msgid "Tìm mã phiếu, tiêu đề, trang trại"
 msgstr "Search ticket ID, title, farm"
 
@@ -16998,6 +17506,10 @@ msgstr "Find name, code or phone number"
 #: src/modules/platform/users/components/Lists.tsx:64
 msgid "Tìm tên, tên đăng nhập, email"
 msgstr "Search name, username, email"
+
+#: src/modules/tenant/guide/guideSteps.ts:196
+msgid "Tìm theo mã bò, triệu chứng hoặc chẩn đoán."
+msgstr "Search by cattle code, symptom or diagnosis."
 
 #: src/modules/platform/messages/components/ConversationList.tsx:78
 msgid "Tìm theo tên trang trại"
@@ -17037,9 +17549,13 @@ msgstr "messages"
 #: src/layouts/platformNav.ts:27
 #: src/modules/platform/messages/components/ConversationInfo.tsx:89
 #: src/modules/platform/messages/components/ConversationInfo.tsx:110
-#: src/modules/platform/messages/pages/MessagesPage.tsx:135
+#: src/modules/platform/messages/pages/MessagesPage.tsx:138
 msgid "Tin nhắn"
 msgstr "Messages"
+
+#: src/layouts/platform/PlatformNoticeBell.tsx:28
+msgid "Tin nhắn mới"
+msgstr "New message"
 
 #: src/components/domain/ChatThread.tsx:94
 msgid "Tin nhắn với {customerName}"
@@ -17114,7 +17630,7 @@ msgid "Tình trạng"
 msgstr "Status"
 
 #: src/modules/tenant/barns/components/BarnCattleSheet.tsx:179
-#: src/modules/tenant/dashboard/components/LotsIsland.tsx:107
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:105
 msgid "TÌNH TRẠNG"
 msgstr "STATUS"
 
@@ -17231,7 +17747,7 @@ msgstr "Total staff"
 
 #: src/layouts/platformNav.ts:25
 #: src/modules/platform/dashboard/pages/DashboardPage.tsx:120
-#: src/modules/tenant/account/pages/AccountPage.tsx:71
+#: src/modules/tenant/account/pages/AccountPage.tsx:73
 #: src/modules/tenant/cattle/pages/CowTwinPage.tsx:208
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:584
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:705
@@ -17261,14 +17777,14 @@ msgid "Tốt"
 msgstr "Good"
 
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:104
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:112
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:121
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:342
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:452
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:119
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:128
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:351
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:461
 msgid "tr"
 msgstr "M"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:132
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:139
 msgid "tr ₫"
 msgstr "M ₫"
 
@@ -17297,6 +17813,7 @@ msgid "Trả hôm nay"
 msgstr "Pay today"
 
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:81
+#: src/modules/tenant/guide/guideSteps.ts:166
 msgid "Trả lại"
 msgstr "Send back"
 
@@ -17346,7 +17863,7 @@ msgstr "farm"
 msgid "Trại"
 msgstr "Farm"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:211
+#: src/modules/tenant/account/components/OverviewTab.tsx:146
 msgid "TRẠI"
 msgstr "FARM"
 
@@ -17412,6 +17929,7 @@ msgstr "Next page"
 #: src/modules/tenant/approvals/components/FieldRequestBoard.tsx:81
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:82
 #: src/modules/tenant/assistant/agentLabels.ts:485
+#: src/modules/tenant/guide/guideSteps.ts:332
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:259
 #: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:105
 #: src/modules/tenant/staff/pages/StaffManagementPage.tsx:293
@@ -17430,8 +17948,8 @@ msgstr "Payment status is synced from the server"
 #: src/modules/platform/dashboard/pages/DashboardPage.tsx:192
 #: src/modules/platform/messages/components/ConversationInfo.tsx:131
 #: src/modules/platform/messages/components/ConversationList.tsx:94
-#: src/modules/platform/messages/pages/MessagesPage.tsx:40
-#: src/modules/platform/tickets/components/TicketDetail.tsx:196
+#: src/modules/platform/messages/pages/MessagesPage.tsx:43
+#: src/modules/platform/tickets/components/TicketDetail.tsx:199
 #: src/modules/platform/tickets/components/TicketHistory.tsx:247
 #: src/modules/platform/tickets/components/TicketInfoMenu.tsx:62
 #: src/modules/platform/tickets/components/TicketList.tsx:143
@@ -17491,7 +18009,7 @@ msgstr "This farm has no conversations yet"
 msgid "Trang trước"
 msgstr "Previous page"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:245
+#: src/modules/platform/tickets/components/TicketDetail.tsx:248
 #: src/modules/tenant/support/components/TicketDetailPane.tsx:124
 msgid "Trao đổi và cập nhật"
 msgstr "Messages and updates"
@@ -17500,7 +18018,7 @@ msgstr "Messages and updates"
 msgid "Trao đổi với khách, tiến trình và thông tin trại sẽ mở ở đây."
 msgstr "Messages with the customer, progress and farm details open here."
 
-#: src/modules/tenant/dashboard/components/TodayIsland.tsx:47
+#: src/modules/tenant/dashboard/components/TodayIsland.tsx:64
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:495
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:522
 msgid "Trễ"
@@ -17562,7 +18080,7 @@ msgstr "Symptoms"
 msgid "Triệu chứng gần nhất"
 msgstr "Latest symptoms"
 
-#: src/layouts/tenant/PasskeyDialog.tsx:192
+#: src/components/domain/PasskeyDialog.tsx:197
 msgid "Trình duyệt này không dùng được Passkey."
 msgstr "This browser cannot use passkeys."
 
@@ -17583,10 +18101,12 @@ msgstr "Assistant"
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:236
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:728
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:736
+#: src/modules/tenant/guide/guideSteps.ts:93
+#: src/modules/tenant/guide/guideSteps.ts:94
 msgid "Trợ lý AI"
 msgstr "AI assistant"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:215
+#: src/modules/tenant/account/components/OverviewTab.tsx:150
 msgid "TRỢ LÝ AI"
 msgstr "AI ASSISTANT"
 
@@ -17650,7 +18170,7 @@ msgstr "lot keeper"
 msgid "Trong nước"
 msgstr "Domestic"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:277
+#: src/components/domain/ChangePasswordDialog.tsx:283
 msgid "Trung bình"
 msgstr "Fair"
 
@@ -17913,6 +18433,10 @@ msgstr "Excellent"
 msgid "tỷ"
 msgstr "B"
 
+#: src/components/domain/SessionsDialog.tsx:51
+msgid "Ứng dụng hiện trường"
+msgstr "Field app"
+
 #: src/modules/tenant/assistant/agentLabels.ts:378
 #: src/modules/tenant/assistant/agentLabels.ts:539
 msgid "Ưu tiên"
@@ -18046,7 +18570,7 @@ msgstr "Back to barn"
 msgid "Về hôm nay"
 msgstr "Back to today"
 
-#: src/modules/platform/messages/pages/MessagesPage.tsx:49
+#: src/modules/platform/messages/pages/MessagesPage.tsx:52
 msgid "Về hộp thư"
 msgstr "Back to inbox"
 
@@ -18066,7 +18590,7 @@ msgstr "Sanitise, disinfect"
 msgid "Về Tài khoản"
 msgstr "Back to Account"
 
-#: src/modules/auth/pages/ResetPasswordPage.tsx:123
+#: src/modules/auth/pages/ResetPasswordPage.tsx:135
 msgid "Về tài khoản đang dùng"
 msgstr "Back to current account"
 
@@ -18178,10 +18702,14 @@ msgstr "tasks"
 msgid "Việc"
 msgstr "Task"
 
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:24
-#: src/modules/tenant/dashboard/components/BottomIslands.tsx:27
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:21
+#: src/modules/tenant/dashboard/components/BottomIslands.tsx:23
 msgid "Việc 7 ngày"
 msgstr "Work, 7 days"
+
+#: src/modules/tenant/guide/guideSteps.ts:117
+msgid "Việc cần bạn"
+msgstr "Needs you"
 
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:375
 msgid "Việc cân đã huỷ"
@@ -18222,6 +18750,7 @@ msgstr "Daily lot tasks (Care schedule) and treatment tasks (protocols in the He
 #: src/layouts/tenantNav.ts:37
 #: src/modules/marketing/IPadStory.tsx:203
 #: src/modules/tenant/barns/components/BarnCard.tsx:242
+#: src/modules/tenant/guide/guideSteps.ts:122
 #: src/modules/tenant/reports/reportModel.ts:59
 msgid "Việc hôm nay"
 msgstr "Today's tasks"
@@ -18299,6 +18828,10 @@ msgstr "Lot schedule and protocol tasks all have someone"
 msgid "Việc theo người"
 msgstr "Tasks by person"
 
+#: src/modules/tenant/guide/guideSteps.ts:223
+msgid "Việc theo từng ngày nuôi của lô, tự đổ sang giao việc."
+msgstr "Tasks for each day of the lot, flowing into daily assignments."
+
 #: src/modules/marketing/pages/LandingPage.tsx:1067
 #: src/modules/marketing/pages/LandingPage.tsx:1084
 msgid "Việc trong ngày của nhân viên trên cung giờ, việc đang làm và việc tiếp theo"
@@ -18316,7 +18849,7 @@ msgstr "Earlier work ran long"
 msgid "Việc vừa thay đổi. Đã tải lại, thử lại."
 msgstr "The task just changed. Reloaded, try again."
 
-#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:260
+#: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:261
 msgid "việc xong"
 msgstr "tasks done"
 
@@ -18366,7 +18899,7 @@ msgstr "Please check your registration details."
 msgid "Vượt chỗ trống của chuồng · chọn thêm hoặc tạo chuồng mới"
 msgstr "Exceeds barn space · add or create a barn"
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:144
+#: src/modules/tenant/account/components/OverviewTab.tsx:79
 msgid "Vượt hạn mức"
 msgstr "Over the limit"
 
@@ -18508,7 +19041,7 @@ msgid "Xem các chuồng của lô"
 msgstr "See the lot's barns"
 
 #: src/modules/tenant/account/components/AddFarmDialog.tsx:218
-#: src/modules/tenant/account/components/OverviewTab.tsx:248
+#: src/modules/tenant/account/components/OverviewTab.tsx:183
 msgid "Xem các gói"
 msgstr "See plans"
 
@@ -18577,6 +19110,10 @@ msgstr "See stock"
 msgid "Xem khoản chi"
 msgstr "View expense"
 
+#: src/modules/tenant/guide/guideSteps.ts:99
+msgid "Xem lại bất cứ lúc nào"
+msgstr "Come back any time"
+
 #: src/modules/tenant/assistant/agentLabels.ts:59
 #: src/modules/tenant/assistant/agentLabels.ts:62
 msgid "Xem lịch chăm sóc"
@@ -18615,6 +19152,10 @@ msgstr "View lot"
 #: src/modules/platform/users/components/network/FarmsBoard.tsx:231
 msgid "Xem mạng lưới tới tháng"
 msgstr "Show the network up to month"
+
+#: src/modules/tenant/guide/guideSteps.ts:145
+msgid "Xem mỗi nhân viên đang có những việc gì."
+msgstr "See what each worker has on their plate."
 
 #: src/modules/platform/users/components/Details.tsx:173
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:450
@@ -18655,11 +19196,15 @@ msgstr "View all of the farm's requests"
 msgid "Xem thêm"
 msgstr "See more"
 
+#: src/modules/tenant/guide/guideSteps.ts:144
+msgid "Xem theo người"
+msgstr "View by person"
+
 #: src/modules/tenant/assistant/agentLabels.ts:135
 msgid "Xem thông báo"
 msgstr "View notifications"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:255
+#: src/modules/platform/tickets/components/TicketDetail.tsx:258
 msgid "Xem tin cũ hơn"
 msgstr "See older messages"
 
@@ -18721,7 +19266,7 @@ msgstr "Request {qty} {unit} {item}"
 msgid "Xin vật tư"
 msgstr "Supply request"
 
-#: src/layouts/tenant/PasskeyDialog.tsx:201
+#: src/components/domain/PasskeyDialog.tsx:206
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:116
 #: src/modules/tenant/barns/components/DeleteBarnsDialog.tsx:35
 msgid "Xoá"
@@ -18732,7 +19277,7 @@ msgstr "Delete"
 msgid "Xoá {0} chuồng?"
 msgstr "Delete {0} barns?"
 
-#: src/layouts/tenant/PasskeyDialog.tsx:161
+#: src/components/domain/PasskeyDialog.tsx:166
 msgid "Xoá {keyName}"
 msgstr "Delete {keyName}"
 
@@ -18774,7 +19319,7 @@ msgstr "Delete lot {lotName}"
 msgid "Xoá lô {lotName}?"
 msgstr "Delete lot {lotName}?"
 
-#: src/layouts/tenant/PasskeyDialog.tsx:199
+#: src/components/domain/PasskeyDialog.tsx:204
 msgid "Xoá Passkey"
 msgstr "Delete passkey"
 
@@ -18795,7 +19340,8 @@ msgid "Xoá việc"
 msgstr "Delete task"
 
 #: src/modules/tenant/billing/components/CheckoutDialog.tsx:289
-#: src/modules/tenant/dashboard/components/TodayIsland.tsx:50
+#: src/modules/tenant/dashboard/components/TodayIsland.tsx:67
+#: src/modules/tenant/guide/GuideProvider.tsx:362
 #: src/modules/tenant/lots/components/CareDayPanel.tsx:195
 #: src/modules/tenant/lots/components/LotKeepers.tsx:190
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:186
@@ -18831,6 +19377,8 @@ msgid "xuất {0}"
 msgstr "sale {0}"
 
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:349
+#: src/modules/tenant/guide/guideSteps.ts:236
+#: src/modules/tenant/guide/guideSteps.ts:237
 #: src/modules/tenant/lots/components/LotTabs.tsx:31
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:339
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:98
@@ -18848,7 +19396,7 @@ msgstr "Sale · {name}"
 msgid "Xuất bán {lotName}"
 msgstr "Sale {lotName}"
 
-#: src/modules/tenant/dashboard/components/LotsIsland.tsx:49
+#: src/modules/tenant/dashboard/components/LotsIsland.tsx:45
 msgid "Xuất dự kiến"
 msgstr "Planned sale"
 
@@ -18887,7 +19435,7 @@ msgstr "Sell 5 days earlier"
 msgid "Xuống gói"
 msgstr "Downgrade"
 
-#: src/layouts/tenant/ChangePasswordDialog.tsx:275
+#: src/components/domain/ChangePasswordDialog.tsx:281
 msgid "Yếu"
 msgstr "Weak"
 
@@ -18922,7 +19470,7 @@ msgstr "closed requests"
 msgid "Yêu cầu đã đóng"
 msgstr "Closed requests"
 
-#: src/modules/platform/tickets/components/TicketDetail.tsx:294
+#: src/modules/platform/tickets/components/TicketDetail.tsx:297
 msgid "Yêu cầu đã đóng, chỉ để xem lại. Nếu vấn đề quay lại, khách sẽ tạo yêu cầu tiếp theo."
 msgstr "Closed requests, for review only. If the problem comes back, the customer will open a follow-up request."
 
@@ -18938,6 +19486,10 @@ msgstr "Request sent, waiting for support to take it"
 msgid "Yêu cầu đã hết hạn"
 msgstr "Request expired"
 
+#: src/modules/tenant/guide/guideSteps.ts:355
+msgid "Yêu cầu đang mở và câu trả lời của đội hỗ trợ."
+msgstr "Open requests and the support team's replies."
+
 #: src/modules/tenant/dashboard/utils/overview.ts:552
 msgid "Yêu cầu hiện trường"
 msgstr "Field requests"
@@ -18952,6 +19504,8 @@ msgstr "Password requirements"
 
 #: src/modules/tenant/assistant/components/Composer.tsx:149
 #: src/modules/tenant/assistant/components/Composer.tsx:150
+#: src/modules/tenant/guide/guideSteps.ts:314
+#: src/modules/tenant/guide/guideSteps.ts:315
 msgid "Yêu cầu mẫu"
 msgstr "Sample request"
 

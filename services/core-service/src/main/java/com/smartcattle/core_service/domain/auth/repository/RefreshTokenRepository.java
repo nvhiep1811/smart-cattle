@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,6 +23,11 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
 
     @Modifying
     void deleteByUser(User user);
+
+    /** The caller's live sessions: one live row per family after rotation. */
+    List<RefreshToken> findTop50ByUser_IdAndRevokedFalseAndExpiryDateAfterOrderByCreatedAtDesc(UUID userId, Instant now);
+
+    boolean existsByUser_IdAndFamilyIdAndRevokedFalseAndExpiryDateAfter(UUID userId, UUID familyId, Instant now);
 
     @Modifying
     void deleteByToken(String token);

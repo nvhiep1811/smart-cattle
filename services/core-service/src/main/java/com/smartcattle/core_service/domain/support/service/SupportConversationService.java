@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.support.service;
 
+import com.smartcattle.core_service.domain.support.spi.SupportNotices;
 import com.smartcattle.core_service.domain.support.exception.SupportConversationNotFoundException;
 import com.smartcattle.core_service.domain.support.repository.SupportConversationRepository;
 import com.smartcattle.core_service.domain.support.repository.SupportAdminRepository;
@@ -40,6 +41,7 @@ public class SupportConversationService {
     private final Validator validator;
     private final AttachmentBindings attachments;
     private final AttachmentIntentAccess attachmentAuthorizer;
+    private final SupportNotices platformNotices;
 
     @Transactional
     public Conversation create(UUID farm, String key, Content request) {
@@ -64,6 +66,7 @@ public class SupportConversationService {
         Conversation result = guard.executeSupport(farm, "/support-conversations", commandKey, canonical,
                 Conversation.class, () -> {
                     Conversation created = conversations.create(farm, opener, commandKey, new Content(normalized.content()));
+                    platformNotices.conversationMessage(created.id(), farm, normalized.content());
                     if (!normalized.attachmentIds().isEmpty()) {
                         Message opening = conversations.replay(created.id(), opener, "CREATE", commandKey).orElseThrow();
                         attachments.bindDraft(caller, new BindingTarget(farm, Purpose.SUPPORT_CONVERSATION_MESSAGE,
@@ -139,6 +142,9 @@ public class SupportConversationService {
             return previous;
         }
         Message message = conversations.insertMessage(before, sender, "MESSAGE", key, content.content());
+        if (channel == AccessChannel.TENANT) {
+            platformNotices.conversationMessage(before.id(), before.farmId(), content.content());
+        }
         if (content.attachmentIds().isEmpty()) return message;
         return message.withAttachments(attachments.bind(caller, new BindingTarget(before.farmId(),
                 Purpose.SUPPORT_CONVERSATION_MESSAGE, before.id(), message.id()), content.attachmentIds()));

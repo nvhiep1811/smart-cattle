@@ -4,7 +4,8 @@
  */
 export const workTaskKeys = {
   all: (farmId: string) => ['work-tasks', farmId] as const,
-  types: (farmId: string) => ['task-types', farmId] as const,
+  /** Names and labels come translated by the server: one catalogue per language, never one standing in for another. */
+  types: (farmId: string, locale: string) => ['task-types', farmId, locale] as const,
   daySpecs: (farmId: string, dayKey: string) =>
     ['work-tasks', farmId, 'day-specs', dayKey] as const,
   carrySpecs: (farmId: string, memberId?: string, dayKey?: string) =>

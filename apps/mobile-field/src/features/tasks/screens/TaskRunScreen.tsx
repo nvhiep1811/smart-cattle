@@ -13,15 +13,8 @@ import {
   Tag,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import type { TaskReview } from '@/api/acceptance.api';
 import {
   EmptyState,
@@ -88,7 +81,18 @@ export function TaskRunScreen({ id }: { id: string }) {
   const [blocking, setBlocking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [openedAt] = useState(() => Date.now());
+  // The clock the start button reads: it runs while the screen is open, and is read again when another task is shown on
+  // the same screen (a task that opens while it is on screen gets its button without leaving).
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0);
+    const timer = setInterval(tick, 15_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [id]);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
   if (isLoading) {
@@ -156,7 +160,7 @@ export function TaskRunScreen({ id }: { id: string }) {
   const time = formatClock(task.scheduledAt);
   const due = task.dueAt ? formatClock(task.dueAt) : undefined;
   const opensAt = new Date(task.scheduledAt).getTime() - EARLY_START_MIN * 60_000;
-  const canStart = openedAt >= opensAt;
+  const canStart = now >= opensAt;
   const { place, facts } = taskFacts(
     task.description,
     task.title,

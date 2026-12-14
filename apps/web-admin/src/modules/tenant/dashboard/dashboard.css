@@ -1,8 +1,25 @@
-/* Tổng quan: glass islands over the farm photo. Always dark, whatever the app theme: the photo is the ground. */
+/* Keep one stationary photo below the transparent toolbar and the scrolling cards.
+   This avoids compositing a separate backdrop for each card while resizing. */
+.ov-scene {
+  position: relative;
+  height: 100%;
+  padding-top: 56px;
+  isolation: isolate;
+  overflow: clip;
+  background: #050a07 center 32% / cover no-repeat;
+}
+.ov-scene::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  z-index: -1;
+  background: inherit;
+  filter: blur(9px) saturate(115%);
+}
 .ov {
   --ov-ink: #f4f7f5;
-  --ov-muted: rgba(232, 240, 235, 0.68);
-  --ov-faint: rgba(232, 240, 235, 0.46);
+  --ov-muted: rgba(232, 240, 235, 0.85);
+  --ov-faint: rgba(232, 240, 235, 0.76);
   --ov-line: rgba(255, 255, 255, 0.08);
   --ov-line2: rgba(255, 255, 255, 0.14);
   --ov-lime: #a3e635;
@@ -13,16 +30,13 @@
   overflow-y: auto;
   scrollbar-width: none;
   box-sizing: border-box;
-  /* The clear top bar (56px) lies over the photo. */
-  padding: 72px 20px 20px;
+  container: overview / inline-size;
+  --ov-gap: 14px;
+  padding: 16px clamp(10px, 2vw, 20px) 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--ov-gap);
   color: var(--ov-ink);
-  background-color: #050a07;
-  background-position: center 32%;
-  background-size: cover;
-  background-repeat: no-repeat;
   font-size: 13.5px;
   line-height: 20px;
 }
@@ -60,10 +74,8 @@
   position: relative;
   box-sizing: border-box;
   min-width: 0;
-  /* A lighter blur with a deeper tint: about the same frosted look for half the GPU sampling. */
-  background: rgba(14, 22, 18, 0.56);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  backdrop-filter: blur(14px) saturate(140%);
+  padding: 16px clamp(14px, 2cqi, 22px);
+  background: linear-gradient(140deg, rgb(23 35 30 / 79%), rgb(9 18 15 / 73%));
   border-radius: 20px;
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.09),
@@ -72,12 +84,13 @@
 }
 /* By day the photo is bright, so the glass takes a deeper tint to keep its white type readable. */
 .ov-day .ov-island {
-  background: rgba(12, 20, 16, 0.64);
+  background: linear-gradient(140deg, rgb(14 32 28 / 78%), rgb(10 20 17 / 76%));
 }
 /* The hovered day's capsule, next to its point: solid glass (no backdrop blur, so it costs nothing to move). */
 .ov-cap {
   z-index: 2;
-  max-width: 340px;
+  max-width: min(340px, 56%);
+  overflow-wrap: anywhere;
   padding: 6px 10px;
   border-radius: 12px;
   font-size: 12px;
@@ -116,13 +129,6 @@
 .ov-row:hover {
   background: rgba(255, 255, 255, 0.06);
 }
-.ov-scroll {
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-.ov-scroll::-webkit-scrollbar {
-  display: none;
-}
 .ov-ellipsis {
   min-width: 0;
   white-space: nowrap;
@@ -130,66 +136,255 @@
   text-overflow: ellipsis;
 }
 
+/* 24 columns, measured inside the open or folded navigation. */
 .ov-r1,
 .ov-r2,
 .ov-r3 {
-  display: flex;
-  gap: 14px;
-  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: var(--ov-gap) min(1.5cqi, var(--ov-gap));
+  flex: none;
 }
-.ov-r1 {
-  height: 244px;
+.ov-island {
+  grid-column: span 24;
 }
-.ov-r2 {
-  flex: 1 1 0;
-  min-height: 300px;
+.ov-r3 > .ov-island {
+  min-height: 214px;
 }
-.ov-r3 {
-  height: 214px;
-}
-.ov-r3 > * {
-  flex: 1;
-}
-/* Rows and islands never grow past the page; long lines wrap or truncate inside. */
-.ov > *,
-.ov-r1 > *,
-.ov-r2 > *,
-.ov-r3 > * {
-  min-width: 0;
+.ov-r2 > .ov-island {
+  max-height: 620px;
 }
 .ov-side {
-  flex: 0 0 400px;
+  padding-block: 20px;
+  overflow-wrap: anywhere;
 }
-.ov-aside {
-  flex: 0 0 372px;
+.ov-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.ov-grow {
-  flex: 1;
+.ov-title {
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
-
-@media (max-width: 1279px) {
-  .ov-r1,
-  .ov-r2,
-  .ov-r3 {
-    flex-direction: column;
-    height: auto;
+.ov-title h2 {
+  flex-shrink: 0;
+}
+.ov-scan {
+  gap: clamp(12px, 3cqi, 24px);
+  padding-top: 8px;
+}
+.ov-scan > span:last-child {
+  min-width: 0;
+}
+.ov-scan > span:last-child > span {
+  height: auto;
+  min-height: 28px;
+  gap: 6px;
+}
+.ov-bars {
+  column-gap: clamp(3px, 1cqi, 10px);
+}
+.ov-herd-chart {
+  margin: 22px 6px 0 30px;
+  min-height: 116px;
+}
+.ov-herd-summary {
+  flex-basis: 90px;
+}
+.ov-cash-head,
+.ov-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ov-amounts {
+  align-items: end;
+  flex: 1 1 290px;
+  max-width: 100%;
+  gap: 8px;
+}
+.ov-cash {
+  container: cash / inline-size;
+}
+@container cash (min-width: 620px) {
+  .ov-amounts {
+    flex: none;
+    margin-left: auto;
+    gap: 26px;
   }
-  .ov-r2,
+}
+.ov-amounts b {
+  font-size: clamp(15px, 4.6cqi, 18px);
+  white-space: nowrap;
+}
+.ov-amounts > :last-child b {
+  font-size: clamp(19px, 6cqi, 28px);
+}
+.ov-cash-chart {
+  margin: 14px 4px 0 38px;
+}
+.ov-cash .ov-btn {
+  height: 30px;
+  width: 30px;
+  flex: none;
+}
+.ov-lots {
+  padding-bottom: 0;
+  container: lots / inline-size;
+}
+.ov-lot-list {
+  --name: clamp(150px, 23cqi, 200px);
+  --count: 72px;
+  --weight: 88px;
+  --status: 100px;
+  --gutter: 12px;
+}
+.ov-lot-axis {
+  left: calc(var(--name) + var(--gutter));
+  right: calc(var(--count) + var(--weight) + var(--status) + 3 * var(--gutter));
+  bottom: 38px;
+}
+.ov-lot-head,
+.ov-lot {
+  grid-template-columns:
+    var(--name) minmax(0, 1fr) var(--count) var(--weight)
+    var(--status);
+  column-gap: var(--gutter);
+}
+.ov-lot-unit {
+  display: none;
+}
+.ov-scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ov-line2) transparent;
+}
+.ov-scroll::-webkit-scrollbar {
+  display: block;
+  width: 5px;
+}
+.ov-scroll::-webkit-scrollbar-thumb {
+  background: var(--ov-line2);
+  border-radius: 6px;
+}
+@container lots (max-width: 669px) {
+  .ov-lot-head,
+  .ov-lot-axis,
+  .ov-lot-note {
+    display: none;
+  }
+  .ov-legend {
+    flex-basis: 100%;
+  }
+  .ov-lot {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'name flag' 'count weight' 'track track';
+    gap: 6px 10px;
+    flex: none;
+    padding: 10px 4px;
+    border-radius: 0;
+  }
+  .ov-lot-name {
+    grid-area: name;
+  }
+  .ov-lot-flag {
+    grid-area: flag;
+    justify-self: end;
+  }
+  .ov-lot-track {
+    grid-area: track;
+    margin-inline: 2px;
+  }
+  .ov-lot-count {
+    grid-area: count;
+    text-align: left;
+  }
+  .ov-lot-weight {
+    grid-area: weight;
+    justify-content: end;
+  }
+  .ov-lot-unit {
+    display: inline;
+  }
+  .ov-lot-count,
+  .ov-lot-weight {
+    flex-flow: row wrap;
+    gap: 0 6px;
+    align-items: baseline;
+  }
+}
+@container overview (min-width: 380px) {
+  .ov-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(86px, 1fr);
+  }
+}
+@container overview (max-width: 379px) {
+  .ov-side h1 {
+    font-size: 25px;
+    line-height: 1.2;
+  }
+  .ov-amounts > :first-child {
+    align-items: start;
+  }
+  .ov-herd-summary {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .ov-herd .ov-title b {
+    margin-left: auto;
+  }
+  .ov-bars {
+    font-variant-numeric: tabular-nums;
+  }
+  .ov-cash-chart {
+    margin-left: 30px;
+  }
+  .ov-bars > span > span:last-child {
+    font-size: 10px;
+    line-height: 14px;
+  }
+}
+@container overview (min-width: 688px) {
+  .ov-r3 > .ov-week,
+  .ov-r3 > .ov-health {
+    grid-column: span 12;
+  }
+}
+@container overview (min-width: 880px) {
+  .ov-side {
+    grid-column: span 10;
+  }
+  .ov-cash {
+    grid-column: span 14;
+  }
+  .ov-r2 {
+    min-height: 0;
+    flex: 1 0 308px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .ov-r2 > .ov-island {
+    max-height: none;
+  }
+  .ov-lots {
+    grid-column: span 15;
+  }
+  .ov-aside {
+    grid-column: span 9;
+  }
+}
+@container overview (min-width: 1020px) {
+  .ov-r3 > .ov-island {
+    grid-column: span 8;
+  }
+}
+@container overview (min-width: 1100px) {
   .ov-side,
   .ov-aside {
-    flex: none;
+    grid-column: span 8;
   }
-  .ov-aside {
-    max-height: 520px;
-  }
-  .ov-r1 > *,
-  .ov-r3 > * {
-    min-height: 220px;
-  }
-}
-@media (max-width: 640px) {
-  .ov {
-    padding: 68px 16px 16px;
+  .ov-cash,
+  .ov-lots {
+    grid-column: span 16;
   }
 }
 @media (prefers-reduced-motion: reduce) {

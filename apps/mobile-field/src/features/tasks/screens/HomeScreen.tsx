@@ -12,6 +12,7 @@ import { Mascot } from '@/features/assistant/components/Turns';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
+import { GuideTarget, useGuideRef } from '@/components';
 import { useProfile } from '@/features/auth';
 import { useI18n } from '@/i18n';
 import { setTodayTasksContext } from '@/lib/assistantContext';
@@ -21,7 +22,6 @@ import { probeNow, requestFarmSync } from '@/sync';
 import { colors, useDesign } from '@/theme';
 import { subscribeTabScrollToTop } from '@/utils/tabScrollToTop';
 import { SolarShiftArc } from '../components/SolarShiftArc';
-import { HomeGuideBanner } from '../components/HomeGuideBanner';
 import { WeekCalendarStrip } from '../components/WeekCalendarStrip';
 import { UpcomingTaskList } from '../components/UpcomingTaskList';
 import type { WorkStatusView } from '../components/WorkStatusPill';
@@ -50,6 +50,7 @@ export function HomeScreen() {
   const { u, width } = useDesign();
   const { format, locale } = useI18n();
   const { t } = useLingui();
+  const guideRef = useGuideRef();
   const { farmId } = useProfile();
   const queryClient = useQueryClient();
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -344,53 +345,59 @@ export function HomeScreen() {
         }
       >
         {/* 2. Week Calendar Strip (Dynamic based on current week) */}
-        <WeekCalendarStrip
-          monthTitle={monthTitle}
-          workedDays={tasks.filter((t) => t.status === 'COMPLETED').length}
-          totalDays={tasks.length}
-          workedDaysLabel={t`${workedCount}/${totalCount} việc hôm nay`}
-          allMonthLabel={t`Lịch tháng`}
-          weekOffset={weekOffset}
-          weekDays={weekDays}
-          onWeekChange={handleWeekChange}
-          onSelectDay={handleSelectDay}
-          onViewMonth={openMonth}
-          onOtherWork={openOtherWork}
-          otherWorkLabel={t`Việc khác`}
-        />
+        <GuideTarget name="home.week">
+          <WeekCalendarStrip
+            monthTitle={monthTitle}
+            workedDays={tasks.filter((t) => t.status === 'COMPLETED').length}
+            totalDays={tasks.length}
+            workedDaysLabel={t`${workedCount}/${totalCount} việc hôm nay`}
+            allMonthLabel={t`Lịch tháng`}
+            weekOffset={weekOffset}
+            weekDays={weekDays}
+            onWeekChange={handleWeekChange}
+            onSelectDay={handleSelectDay}
+            onViewMonth={openMonth}
+            onOtherWork={openOtherWork}
+            otherWorkLabel={t`Việc khác`}
+          />
+        </GuideTarget>
 
         {/* 3. Hero Dashboard: Solar Shift Arc & Realtime Celestial Movement */}
-        <SolarShiftArc
-          remainingTasksCount={remainingTasksCount}
-          remainingLabel={t`còn lại`}
-          allDoneLabel={t`xong hết`}
-          activeTask={activeTask}
-          items={timelineItems}
-          isLoading={isInitialLoading}
-          currentTimeStr="realtime"
-          shiftStartStr="6:00"
-          shiftEndStr="18:00"
-          onPressActiveTask={handlePressActiveTask}
-          workStatus={workStatus}
-          sun={sun}
-        />
+        <GuideTarget name="home.arc">
+          <SolarShiftArc
+            remainingTasksCount={remainingTasksCount}
+            remainingLabel={t`còn lại`}
+            allDoneLabel={t`xong hết`}
+            activeTask={activeTask}
+            items={timelineItems}
+            isLoading={isInitialLoading}
+            currentTimeStr="realtime"
+            shiftStartStr="6:00"
+            shiftEndStr="18:00"
+            onPressActiveTask={handlePressActiveTask}
+            workStatus={workStatus}
+            sun={sun}
+          />
+        </GuideTarget>
 
         {/* 4. Upcoming Task Schedule List with Action Icons & Barn Badges */}
-        <UpcomingTaskList
-          tasks={upcomingDailyTasks}
-          title={t`Tiếp theo`}
-          historyLabel={t`Lịch sử`}
-          emptyText={
-            isInitialLoading
-              ? t`Đang tải…`
-              : isError && tasks.length === 0
-                ? t`Chưa tải được lịch hôm nay.`
-                : undefined
-          }
-          onRetry={isError && tasks.length === 0 ? () => void handleRefresh() : undefined}
-          onSelectTask={handleSelectUpcomingTask}
-          onViewHistory={() => router.push('/history')}
-        />
+        <GuideTarget name="home.next">
+          <UpcomingTaskList
+            tasks={upcomingDailyTasks}
+            title={t`Tiếp theo`}
+            historyLabel={t`Lịch sử`}
+            emptyText={
+              isInitialLoading
+                ? t`Đang tải…`
+                : isError && tasks.length === 0
+                  ? t`Chưa tải được lịch hôm nay.`
+                  : undefined
+            }
+            onRetry={isError && tasks.length === 0 ? () => void handleRefresh() : undefined}
+            onSelectTask={handleSelectUpcomingTask}
+            onViewHistory={() => router.push('/history')}
+          />
+        </GuideTarget>
 
         {/* 5. The day's work taken up and still open: being done, or waiting for the owner. Done work is in Lịch sử. */}
         <UpcomingTaskList
@@ -403,6 +410,7 @@ export function HomeScreen() {
 
       {openAssistant ? (
         <Pressable
+          ref={guideRef('home.assistant')}
           cssInterop={false}
           accessibilityRole="button"
           accessibilityLabel={t`Mở Trợ lý AI`}
@@ -417,9 +425,6 @@ export function HomeScreen() {
           <Mascot size={launcherSize} />
         </Pressable>
       ) : null}
-
-      {/* First-run guide panel anchored flush beneath AppTopBar so it glides down without shifting content */}
-      <HomeGuideBanner maxWidth={containerMaxWidth} />
     </View>
   );
 }

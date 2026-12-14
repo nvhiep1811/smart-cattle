@@ -8,10 +8,12 @@ import { colors } from '@/theme/colors';
 import { useDesign } from '@/theme';
 import {
   EmptyState,
+  GuideTarget,
   IconCircleButton,
   ScreenHeader,
   Segmented,
   SkeletonListCard,
+  useGuideRef,
 } from '@/components/ui';
 import { InlineRetryButton } from '@/components/ui/InlineRetryButton';
 import { useSafeRefresh } from '@/hooks/useSafeRefresh';
@@ -31,6 +33,7 @@ type Tab = 'all' | 'working' | 'confirm';
 export function SupportListScreen() {
   const { t } = useLingui();
   const { u, contentMaxWidth } = useDesign();
+  const guideRef = useGuideRef();
   const tickets = useTickets();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const { refreshing, refresh } = useSafeRefresh(() => tickets.refetch(), {
@@ -76,22 +79,26 @@ export function SupportListScreen() {
         title={t`Hỗ trợ`}
         actions={
           <>
-            <IconCircleButton
-              icon={RotateCcw}
-              label={t`Lịch sử hỗ trợ`}
-              onPress={() => router.push('/support/history')}
-            />
-            <IconCircleButton
-              icon={Plus}
-              variant="primary"
-              label={t`Gửi yêu cầu mới`}
-              onPress={() => router.push('/support/new')}
-            />
+            <GuideTarget name="support.history">
+              <IconCircleButton
+                icon={RotateCcw}
+                label={t`Lịch sử hỗ trợ`}
+                onPress={() => router.push('/support/history')}
+              />
+            </GuideTarget>
+            <GuideTarget name="support.new">
+              <IconCircleButton
+                icon={Plus}
+                variant="primary"
+                label={t`Gửi yêu cầu mới`}
+                onPress={() => router.push('/support/new')}
+              />
+            </GuideTarget>
           </>
         }
       />
 
-      <View style={{ marginHorizontal: u(16), marginTop: u(4) }}>
+      <View ref={guideRef('support.filter')} style={{ marginHorizontal: u(16), marginTop: u(4) }}>
         <Segmented<Tab>
           label={t`Lọc yêu cầu`}
           countLabel={(count) => t`${count} phiếu`}

@@ -8,7 +8,6 @@ import { ApiError } from '@/api/http';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { TextField } from '@/components/ui/TextField';
-import { useAuth } from '@/hooks/useAuth';
 import {
   evaluatePasswordChange,
   evaluatePasswordStrength,
@@ -57,13 +56,18 @@ const EyeButton: React.FC<{ shown: boolean; onToggle: () => void; label: string 
 );
 
 /**
- * Self-service password change for the signed-in user. The server verifies the current password, rotates
- * `tokenVersion`, deletes every refresh token and clears session cookies; on success we clear local state
- * without calling `/auth/logout` and send the user cleanly to `/login` to verify the new password.
+ * Self-service password change for the signed-in user (owner portal and Super Admin console). The server verifies
+ * the current password, rotates `tokenVersion`, deletes every refresh token and clears session cookies; on success
+ * the surface clears its local state (`onChanged`, no `/auth/logout`) and we go to `/login` for the new password.
  */
-export const ChangePasswordDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+export const ChangePasswordDialog: React.FC<{
+  onClose: () => void;
+  /** Who is signed in: prefills the login form and keeps the name out of the new password. */
+  account: { username?: string | null; email?: string | null } | null;
+  /** Clears this surface's session after the server ended it. */
+  onChanged: () => Promise<void>;
+}> = ({ onClose, account, onChanged }) => {
   const { t } = useLingui();
-  const { apiUser, completePasswordChange } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -77,7 +81,7 @@ export const ChangePasswordDialog: React.FC<{ onClose: () => void }> = ({ onClos
 
   const checks = evaluatePasswordChange(currentPassword, newPassword, confirmPassword);
   const strength = newPassword
-    ? evaluatePasswordStrength(newPassword, { username: apiUser?.username })
+    ? evaluatePasswordStrength(newPassword, { username: account?.username })
     : null;
   const overBytes = !checks.withinByteLimit;
   const sameAsCurrent = newPassword !== '' && !checks.differsFromCurrent;
@@ -86,9 +90,9 @@ export const ChangePasswordDialog: React.FC<{ onClose: () => void }> = ({ onClos
   const submit = useMutation({
     mutationFn: () => changePassword(currentPassword, newPassword),
     onSuccess: async () => {
-      const prefillIdentifier = apiUser?.email || apiUser?.username || '';
+      const prefillIdentifier = account?.email || account?.username || '';
       const from = { pathname: location.pathname, search: location.search };
-      await completePasswordChange();
+      await onChanged();
       onClose();
       navigate('/login', {
         replace: true,
@@ -105,7 +109,9 @@ export const ChangePasswordDialog: React.FC<{ onClose: () => void }> = ({ onClos
         setCurrentError(msg);
         setError(msg);
         requestAnimationFrame(() => {
-          const input = document.getElementById('change-password-current') as HTMLInputElement | null;
+          const input = document.getElementById(
+            'change-password-current',
+          ) as HTMLInputElement | null;
           input?.focus();
           input?.select();
         });

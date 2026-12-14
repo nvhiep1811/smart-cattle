@@ -127,6 +127,9 @@ public class WorkTimeRepository {
                   -- Work handed in (a worker's own readings, a report) waits for review only: its time is behind it.
                   and not exists (select 1 from work_task_specs s where s.farm_id=t.farm_id and s.work_task_id=t.id
                                   and s.review_state in ('SUBMITTED','ACCEPTED'))
+                  -- A worker's own report of work done holds no time either, handed in yet or not (a by-cow type waits for its cows).
+                  and not exists (select 1 from work_task_review_events e where e.farm_id=t.farm_id and e.work_task_id=t.id
+                                  and e.event='SELF_REPORT')
                   union all
                   select 'FEEDING',f.id,f.start_date,case when p.first_date is not null then least(coalesce(f.end_date,p.effective_from-1),p.effective_from-1)
                     when f.frequency='DAILY' then f.end_date else f.start_date end
@@ -176,6 +179,9 @@ public class WorkTimeRepository {
                   -- Work handed in (a worker's own readings, a report) waits for review only: its time is behind it.
                   and not exists (select 1 from work_task_specs s where s.farm_id=t.farm_id and s.work_task_id=t.id
                                   and s.review_state in ('SUBMITTED','ACCEPTED'))
+                  -- A worker's own report of work done holds no time either, handed in yet or not (a by-cow type waits for its cows).
+                  and not exists (select 1 from work_task_review_events e where e.farm_id=t.farm_id and e.work_task_id=t.id
+                                  and e.event='SELF_REPORT')
                   union all
                   select f.assigned_membership_id,'FEEDING',f.id,f.start_date,case when p.first_date is not null then least(coalesce(f.end_date,p.effective_from-1),p.effective_from-1)
                     when f.frequency='DAILY' then f.end_date else f.start_date end

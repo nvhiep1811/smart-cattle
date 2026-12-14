@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { i18n, matchLocale } from '@smartcattle/i18n';
 import { getTaskTypes, listTaskSpecs, listWorkLinks, type TaskSpec } from '@/api/acceptance.api';
 import { getFarm, getWorkSchedule } from '@/api/farm.api';
 import { getTaskPhases, listWorkTasks, type WorkTask } from '@/api/tasks.api';
@@ -170,7 +171,8 @@ export async function prefetchHomeData(
       staleTime: 60 * 60_000,
     }),
     queryClient.prefetchQuery({
-      queryKey: workTaskKeys.types(farmId),
+      // The language its request is sent in (the API client's Accept-Language).
+      queryKey: workTaskKeys.types(farmId, matchLocale(i18n.locale) ?? 'vi'),
       queryFn: () => getTaskTypes(farmId),
       staleTime: Infinity,
     }),

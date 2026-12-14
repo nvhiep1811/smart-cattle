@@ -31,6 +31,42 @@ class ProductionTransportValidatorTest {
     }
 
     @Test
+    void rejectsHttpAdminOriginInWebAuthnOriginList() {
+        var validator = validator("https://app.example.test/reset-password",
+                "https://app.example.test,http://admin.example.test");
+
+        assertThatThrownBy(validator::afterPropertiesSet)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("webauthn.rp.origin");
+    }
+
+    @Test
+    void acceptsHttpsOwnerAndAdminWebAuthnOrigins() {
+        var validator = validator("https://app.example.test/reset-password",
+                "https://app.example.test,https://admin.example.test");
+
+        assertThatCode(validator::afterPropertiesSet).doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsHttpAdminPasswordResetUrlInProduction() {
+        var validator = validator("https://app.example.test/reset-password", "https://app.example.test");
+        validator.setAdminPasswordResetUrl("http://admin.example.test/reset-password");
+
+        assertThatThrownBy(validator::afterPropertiesSet)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("app.password-reset.admin-url");
+    }
+
+    @Test
+    void blankAdminPasswordResetUrlIsAllowed() {
+        var validator = validator("https://app.example.test/reset-password", "https://app.example.test");
+        validator.setAdminPasswordResetUrl("");
+
+        assertThatCode(validator::afterPropertiesSet).doesNotThrowAnyException();
+    }
+
+    @Test
     void rejectsMissingProductionTransportValues() {
         var validator = validator("", "https://app.example.test");
 

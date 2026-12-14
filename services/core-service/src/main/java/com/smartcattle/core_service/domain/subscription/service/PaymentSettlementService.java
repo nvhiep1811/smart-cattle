@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.subscription.service;
 
+import com.smartcattle.core_service.domain.subscription.spi.PaymentNotices;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentSettlementDto;
@@ -20,6 +21,7 @@ public class PaymentSettlementService {
     private final PaymentSettlementRepository payments;
     private final PaymentReceiptEmailPublisher receipts;
     private final OwnerPurchaseService ownerPurchases;
+    private final PaymentNotices platformNotices;
 
     @Transactional
     public PaymentSettlementDto accept(String channel, VerifiedPaymentEvent event) {
@@ -73,7 +75,11 @@ public class PaymentSettlementService {
             if (settlementId == null) {
                 payments.additionalFunds(eventId);
                 state = "REQUIRES_RECONCILIATION";
+                platformNotices.paymentNeedsReview(eventId, binding.get().farmId(), event.amount(), event.currency());
             }
+        } else if ("UNMATCHED".equals(state)) {
+            // Money arrived for no known order: only an operator can place it.
+            platformNotices.paymentNeedsReview(eventId, null, event.amount(), event.currency());
         }
         return new PaymentSettlementDto(eventId, settlementId, orderId, state);
     }
@@ -103,21 +109,30 @@ public class PaymentSettlementService {
         }
         if (!pending.farmActive()) {
             payments.requireReconciliation(pending);
+            needsReview(pending);
             return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "REQUIRES_RECONCILIATION");
         }
         if (pending.operation() == null || pending.policySnapshot() == null
                 || pending.policySnapshot().policy().schemaVersion() != 3) {
             payments.requireReconciliation(pending, "Verified payment for a retired farm plan requires operator reconciliation");
+            needsReview(pending);
             return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "REQUIRES_RECONCILIATION");
         }
         Optional<Instant> application = ownerPurchases.apply(pending);
         if (application.isEmpty()) {
             payments.requireReconciliation(pending, "Owner purchase evidence or coverage requires operator reconciliation");
+            needsReview(pending);
             return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "REQUIRES_RECONCILIATION");
         }
         payments.markApplied(pending, application.orElseThrow());
         receipts.publish(pending);
+        platformNotices.planApplied(pending.operation(), pending.settlementId(), pending.farmId(),
+                pending.offer() == null ? null : pending.offer().name(), pending.paidAmount(), pending.currency());
         return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "APPLIED");
+    }
+
+    private void needsReview(PaymentSettlementRepository.PendingSettlement pending) {
+        platformNotices.paymentNeedsReview(pending.eventId(), pending.farmId(), pending.paidAmount(), pending.currency());
     }
 
     @Transactional(readOnly = true)

@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccountDisplayName, useProfile } from '@/features/auth';
 import { useUnreadCount } from '@/features/notifications';
+import { useFieldGuide } from '@/features/onboarding';
 import { useI18n } from '@/i18n';
 import { useOnline, useOutbox } from '@/sync';
 import { colors, MAX_SCALE, useDesign } from '@/theme';
@@ -29,6 +30,7 @@ export function AppTopBar() {
   const { u, width } = useDesign();
   const { locale, toggleLocale } = useI18n();
   const unread = useUnreadCount();
+  const { openHelp } = useFieldGuide();
   const profile = useProfile();
   const queue = useOutbox(profile?.farmId);
   const pendingCount = queue.items.length;
@@ -66,6 +68,7 @@ export function AppTopBar() {
           pending={pendingCount}
           pendingFailed={queue.failed > 0}
           onPending={() => setQueueOpen(true)}
+          onHelp={openHelp}
         />
         {!online ? (
           <Pressable

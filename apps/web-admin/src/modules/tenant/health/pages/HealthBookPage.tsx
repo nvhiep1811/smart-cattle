@@ -370,8 +370,9 @@ const CaseRow: React.FC<{ c: CaseSummary; now: string; today: string }> = ({ c, 
           <look.icon className="h-[18px] w-[18px]" aria-hidden />
         </span>
         <span className="flex min-w-0 flex-col">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-[15px] font-bold text-ink">{c.cattleCode}</span>
+          {/* The ear tag always reads in full; tags that do not fit are cut at the edge instead. */}
+          <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+            <span className="shrink-0 text-[15px] font-bold text-ink">{c.cattleCode}</span>
             {c.awaiting && (
               <Tag tone="bg-danger/10 text-danger">
                 <Trans>Chờ duyệt phiếu</Trans>

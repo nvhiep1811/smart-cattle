@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Menu, Settings } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useTheme } from '@/hooks/useTheme';
+import { GuideMenu } from '../../modules/tenant/guide/GuideMenu';
 import { FarmSwitcher } from './FarmSwitcher';
 import { NotificationBell } from './NotificationBell';
 import { UserMenu } from './UserMenu';
@@ -72,6 +73,7 @@ export const TenantHeader = ({
         <Link to="/app/account" aria-label={t`Cài đặt`} title={t`Cài đặt`} className={iconButton}>
           <Settings className="h-[17px] w-[17px]" aria-hidden />
         </Link>
+        <GuideMenu triggerClassName={iconButton} />
         <LanguageSwitcher variant="app" />
         <NotificationBell className={iconButton} />
         <UserMenu />

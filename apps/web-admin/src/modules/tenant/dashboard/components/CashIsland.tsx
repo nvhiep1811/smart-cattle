@@ -45,7 +45,19 @@ const buildChart = (cash: Cash | null) => {
     left: i === all.length - 1 ? '100%' : `${((day - 1) / n) * 100}%`,
     shift: i === 0 ? '0%' : i === all.length - 1 ? '-100%' : '-50%',
   }));
-  return { days, n, y, pct, line, area, grid, zero, last, ticks, negative: last.balance < 0 };
+  return {
+    days,
+    n,
+    y,
+    pct,
+    line,
+    area,
+    grid,
+    zero,
+    last,
+    ticks,
+    negative: last.balance < 0,
+  };
 };
 type Chart = NonNullable<ReturnType<typeof buildChart>>;
 
@@ -70,12 +82,8 @@ export const CashIsland: React.FC<{
   const diff = summary?.periodDifference;
 
   return (
-    <section
-      className="ov-island ov-grow flex flex-col"
-      style={{ padding: '20px 24px 14px' }}
-      aria-label={t`Thu chi tháng ${monthNo}`}
-    >
-      <div className="flex flex-wrap items-start gap-x-5 gap-y-2">
+    <section className="ov-island ov-cash flex flex-col" aria-label={t`Thu chi tháng ${monthNo}`}>
+      <div className="ov-cash-head">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex items-center gap-1.5">
             <h2 className="ov-h">{t`Thu chi tháng ${monthNo}/${year}`}</h2>
@@ -101,8 +109,7 @@ export const CashIsland: React.FC<{
             {t`Lũy kế theo ngày · di chuột để xem từng ngày`}
           </span>
         </div>
-        <span className="flex-1" />
-        <div className="flex shrink-0 items-end gap-[26px]">
+        <div className="ov-amounts">
           <span className="flex flex-col items-end">
             <span className="ov-k">{t`Thu`}</span>
             <b
@@ -136,7 +143,7 @@ export const CashIsland: React.FC<{
         </div>
       </div>
 
-      <div className="relative mt-2.5 flex-1" style={{ marginLeft: 38, minHeight: H + 22 }}>
+      <div className="ov-cash-chart relative mt-2.5 flex-1" style={{ minHeight: H + 22 }}>
         {chart ? (
           <CashChart chart={chart} todayDay={cash?.todayDay ?? null} month={month} />
         ) : (
@@ -151,11 +158,11 @@ export const CashIsland: React.FC<{
  * The chart under the pointer: the static drawing and the day zones are memoised, so moving across days redraws only
  * the hover marks (the day's line and dot, its bars lit, the floating capsule).
  */
-const CashChart: React.FC<{ chart: Chart; todayDay: number | null; month: string }> = ({
-  chart,
-  todayDay,
-  month,
-}) => {
+const CashChart: React.FC<{
+  chart: Chart;
+  todayDay: number | null;
+  month: string;
+}> = ({ chart, todayDay, month }) => {
   const [on, setOn] = useState<number | null>(null);
   const hovered = on != null ? chart.days[on] : null;
   return (
@@ -299,7 +306,9 @@ const ChartStatic = React.memo(function ChartStatic({
           <span
             className="absolute text-[10.5px] font-semibold"
             style={{
-              left: `calc(${(todayDay / chart.n) * 100}% + 8px)`,
+              ...(todayDay / chart.n > 0.65
+                ? { right: `calc(${(1 - todayDay / chart.n) * 100}% + 6px)` }
+                : { left: `calc(${(todayDay / chart.n) * 100}% + 6px)` }),
               top: -8,
               color: 'var(--ov-faint)',
             }}
@@ -371,11 +380,11 @@ const ChartHits = React.memo(function ChartHits({
 });
 
 /** The hovered day: its line and dot, its bars lit, and a capsule with what happened, next to the point. */
-const HoverMarks: React.FC<{ chart: Chart; day: Chart['days'][number]; month: string }> = ({
-  chart,
-  day,
-  month,
-}) => {
+const HoverMarks: React.FC<{
+  chart: Chart;
+  day: Chart['days'][number];
+  month: string;
+}> = ({ chart, day, month }) => {
   const { t } = useLingui();
   const { format } = useLanguage();
   const hovered = day;
@@ -448,7 +457,7 @@ const HoverMarks: React.FC<{ chart: Chart; day: Chart['days'][number]; month: st
           transform: `translate(${shift}, -100%)`,
         }}
       >
-        <span className="block whitespace-nowrap">
+        <span className="block">
           <b>{date}</b> · {t`lũy kế`} {balance} {t`tr`}
         </span>
         <span className="ov-cap-what">{what}</span>

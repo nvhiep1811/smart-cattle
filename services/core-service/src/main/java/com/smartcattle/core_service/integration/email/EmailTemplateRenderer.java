@@ -271,6 +271,7 @@ public class EmailTemplateRenderer {
             case SUBSCRIPTION_EXPIRY_REMINDER -> new TemplateSpec(Set.of("planName", "expiryAt", "days"), Set.of("renewalPrice", "downgradeAt", "nextAccessState"), Set.of(), Set.of());
             case SUPPORT_TICKET_RECEIPT, SUPPORT_TICKET_PLATFORM_NOTICE -> new TemplateSpec(Set.of("ticketId", "ticketUrl"), Set.of(), Set.of(), Set.of());
             case SUPPORT_TICKET_UPDATE -> new TemplateSpec(Set.of("ticketId", "status", "ticketUrl"), Set.of(), Set.of(), Set.of());
+            case PLATFORM_PAYMENT_REVIEW -> new TemplateSpec(Set.of("amount", "currency", "actionUrl"), Set.of(), Set.of(), Set.of());
         };
     }
 

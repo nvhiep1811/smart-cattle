@@ -5,6 +5,7 @@ import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useProfile } from '@/features/auth';
+import { useI18n } from '@/i18n';
 import {
   completeWorkTask,
   getWorkTask,
@@ -130,8 +131,9 @@ function getSourceTitle(sourceType: WorkTask['sourceType']): string {
 /** The shared task taxonomy (GET /task-types); it only changes with a server release. */
 export function useTaskTypes() {
   const { farmId } = useProfile();
+  const { locale } = useI18n();
   return useQuery({
-    queryKey: keys.types(farmId),
+    queryKey: keys.types(farmId, locale),
     queryFn: () => getTaskTypes(farmId),
     staleTime: Infinity,
   });

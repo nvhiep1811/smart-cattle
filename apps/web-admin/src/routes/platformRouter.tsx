@@ -25,6 +25,20 @@ const tabs: Record<string, React.LazyExoticComponent<React.FC>> = {
   settings: lazy(() => import('@/modules/platform/settings/pages/SettingsPage')),
 };
 
+// Forgot / reset password on the console itself: a Super Admin's reset email (ADMIN_PASSWORD_RESET_URL) opens here.
+const recovery = {
+  ForgotPasswordPage: lazy(() =>
+    import('@/modules/auth/pages/ForgotPasswordPage').then((m) => ({
+      default: m.ForgotPasswordPage,
+    })),
+  ),
+  ResetPasswordPage: lazy(() =>
+    import('@/modules/auth/pages/ResetPasswordPage').then((m) => ({
+      default: m.PlatformResetPasswordPage,
+    })),
+  ),
+};
+
 // Super Admin console, served on admin.* (see config/surface.ts).
 export const createPlatformRouter = () =>
   createBrowserRouter([
@@ -34,6 +48,25 @@ export const createPlatformRouter = () =>
         <PlatformGuestRoute>
           <AdminLoginPage />
         </PlatformGuestRoute>
+      ),
+    },
+    {
+      path: '/forgot-password',
+      element: (
+        <PlatformGuestRoute>
+          <Suspense fallback={null}>
+            <recovery.ForgotPasswordPage />
+          </Suspense>
+        </PlatformGuestRoute>
+      ),
+    },
+    {
+      // Not guest-only: the link may be opened while another console session is open.
+      path: '/reset-password',
+      element: (
+        <Suspense fallback={null}>
+          <recovery.ResetPasswordPage />
+        </Suspense>
       ),
     },
     {
