@@ -42,7 +42,7 @@ msgstr ""
 msgid " · còn {0}"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:186
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:188
 msgid " · còn {left}"
 msgstr ""
 
@@ -309,9 +309,9 @@ msgid "{0} · đã xong"
 msgstr ""
 
 #. placeholder {0}: MODE_LABEL[ai.data.mode]
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:248
-msgid "{0} · Đang bật"
-msgstr ""
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:247
+#~ msgid "{0} · Đang bật"
+#~ msgstr ""
 
 #. placeholder {0}: clock.text
 #. placeholder {1}: whenOf(c.openedAt, today)
@@ -616,9 +616,9 @@ msgid "{0} lô đang dùng"
 msgstr ""
 
 #. placeholder {0}: agent.remaining
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:445
-msgid "{0} lượt"
-msgstr ""
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:448
+#~ msgid "{0} lượt"
+#~ msgstr ""
 
 #. placeholder {0}: Math.floor(minutes / 1440)
 #. placeholder {0}: Math.round(k.daysOnFeed)
@@ -901,13 +901,13 @@ msgstr ""
 msgid "{ageMonths} tháng"
 msgstr ""
 
-#: src/modules/tenant/account/components/planItems.ts:91
-#: src/modules/tenant/account/components/planItems.ts:112
+#: src/modules/tenant/account/components/planItems.ts:139
+#: src/modules/tenant/account/components/planItems.ts:160
 msgid "{aiAgentMonthly} lượt hỏi trợ lý AI / tháng"
 msgstr ""
 
-#: src/modules/tenant/account/components/planItems.ts:90
-#: src/modules/tenant/account/components/planItems.ts:109
+#: src/modules/tenant/account/components/planItems.ts:138
+#: src/modules/tenant/account/components/planItems.ts:157
 msgid "{aiVisionMonthly} lượt quét da AI / tháng"
 msgstr ""
 
@@ -938,7 +938,7 @@ msgstr ""
 msgid "{badge} mới"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:588
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:593
 msgid "{barn} đang nuôi bao nhiêu con?"
 msgstr ""
 
@@ -962,11 +962,13 @@ msgstr ""
 msgid "{blocked} chặn"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:181
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:263
 msgid "{bookedName} · {bookedCows} con"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:132
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:193
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:448
+#: src/modules/tenant/assistant/components/QuotaNotice.tsx:42
 msgid "{botCount} câu"
 msgstr ""
 
@@ -994,7 +996,7 @@ msgstr ""
 msgid "{count, plural, other {# Passkey}}"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:158
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:229
 msgid "{count} con"
 msgstr ""
 
@@ -1016,11 +1018,10 @@ msgstr ""
 msgid "{cowCount} con"
 msgstr ""
 
-#: src/modules/marketing/MarketingPricingCarousel.tsx:56
+#: src/modules/marketing/MarketingPricingCarousel.tsx:92
 msgid "{cows} con bò, thêm {perCow} mỗi con"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:169
 #: src/modules/tenant/account/components/HerdStepper.tsx:31
 msgid "{cowsText} con"
 msgstr ""
@@ -1072,7 +1073,7 @@ msgstr ""
 msgid "{dose} × {0} con"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:136
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:198
 msgid "{endsAt} (còn {days} ngày)"
 msgstr ""
 
@@ -1089,8 +1090,8 @@ msgid "{farm} thanh toán {plan}"
 msgstr ""
 
 #: src/modules/platform/dashboard/pages/DashboardPage.tsx:55
-#: src/modules/tenant/account/components/planItems.ts:89
-#: src/modules/tenant/account/components/planItems.ts:106
+#: src/modules/tenant/account/components/planItems.ts:137
+#: src/modules/tenant/account/components/planItems.ts:154
 msgid "{farms} trại"
 msgstr ""
 
@@ -1378,8 +1379,12 @@ msgstr ""
 msgid "{name}: trợ lý {agentUsed}, quét da {visionUsed}"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:165
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:241
 msgid "{nextName} · {nextCows} con (đã trả)"
+msgstr ""
+
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:241
+msgid "{nextName} (đã trả)"
 msgstr ""
 
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:605
@@ -1451,16 +1456,25 @@ msgstr ""
 msgid "{planned} theo lịch lô"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:209
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:301
 msgid "{pName} · đang dùng"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:159
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:221
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:230
 msgid "{price} / năm"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:74
+#: src/modules/tenant/account/components/OverviewTab.tsx:76
 msgid "{price} / năm · Kỳ {startedAt} – {endsAt}"
+msgstr ""
+
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:221
+msgid "{price} / tháng"
+msgstr ""
+
+#: src/modules/tenant/account/components/OverviewTab.tsx:75
+msgid "{price} / tháng · Kỳ {startedAt} – {endsAt}"
 msgstr ""
 
 #: src/modules/platform/users/components/network/FarmMap.tsx:446
@@ -1507,11 +1521,11 @@ msgstr ""
 msgid "{s} ngày qua"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:131
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:192
 msgid "{scanCount} ảnh"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:202
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:294
 msgid "{seats} người · {farmCap} trại · {scans} ảnh quét da"
 msgstr ""
 
@@ -1535,12 +1549,12 @@ msgstr ""
 msgid "{span} ngày"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:160
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:231
 msgid "{staff} người · {farms} trại"
 msgstr ""
 
-#: src/modules/tenant/account/components/planItems.ts:88
-#: src/modules/tenant/account/components/planItems.ts:107
+#: src/modules/tenant/account/components/planItems.ts:136
+#: src/modules/tenant/account/components/planItems.ts:155
 msgid "{staffSeats} tài khoản nhân viên"
 msgstr ""
 
@@ -1646,6 +1660,10 @@ msgstr ""
 msgid "{value} kg/ngày"
 msgstr ""
 
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:291
+msgid "{vLim} ảnh · {aLim} câu / {pWin} giờ"
+msgstr ""
+
 #: src/layouts/tenant/TenantSidebar.tsx:54
 msgid "{waiting} ca chờ quyết"
 msgstr ""
@@ -1687,27 +1705,27 @@ msgid "{ytdPaidCountText} giao dịch"
 msgstr ""
 
 #. placeholder {0}: agent.limit
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:424
-msgid "/ {0} lượt"
-msgstr ""
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:427
+#~ msgid "/ {0} lượt"
+#~ msgstr ""
 
-#: src/components/domain/PriceCard.tsx:66
+#: src/components/domain/PriceCard.tsx:68
 #: src/modules/platform/plans/components/FormulaFields.tsx:232
 msgid "/ năm"
 msgstr ""
 
-#: src/components/domain/PriceCard.tsx:66
-#: src/modules/marketing/MarketingPricingCarousel.tsx:82
+#: src/components/domain/PriceCard.tsx:68
+#: src/modules/marketing/MarketingPricingCarousel.tsx:122
 msgid "/{months} tháng"
 msgstr ""
 
 #: src/layouts/tenant/UpgradeCard.tsx:83
-#: src/modules/marketing/MarketingPricingCarousel.tsx:82
+#: src/modules/marketing/MarketingPricingCarousel.tsx:122
 msgid "/năm"
 msgstr ""
 
-#: src/components/domain/PriceCard.tsx:66
-#: src/modules/marketing/MarketingPricingCarousel.tsx:82
+#: src/components/domain/PriceCard.tsx:68
+#: src/modules/marketing/MarketingPricingCarousel.tsx:122
 msgid "/tháng"
 msgstr ""
 
@@ -1737,6 +1755,10 @@ msgstr ""
 
 #: src/modules/platform/users/components/TrafficBoard.tsx:152
 msgid "+{added} tải lên trong kỳ, còn lưu"
+msgstr ""
+
+#: src/modules/tenant/account/components/MeterRows.tsx:140
+msgid "+{addonCount} lượt bổ sung"
 msgstr ""
 
 #: src/modules/tenant/lots/components/CareCalendar.tsx:226
@@ -1808,6 +1830,16 @@ msgstr ""
 msgid "1 gói"
 msgstr ""
 
+#: src/components/domain/BillingPeriodToggle.tsx:28
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:220
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:351
+msgid "1 tháng"
+msgstr ""
+
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:194
+msgid "1 tháng kể từ hôm nay"
+msgstr ""
+
 #: src/modules/platform/users/components/TrafficBoard.tsx:374
 msgid "1. Tự đăng ký"
 msgstr ""
@@ -1820,7 +1852,21 @@ msgstr ""
 msgid "100 ca đóng gần nhất"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:138
+#: src/components/domain/BillingPeriodToggle.tsx:31
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:220
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:364
+msgid "12 tháng"
+msgstr ""
+
+#: src/components/domain/BillingPeriodToggle.tsx:30
+msgid "12 tháng · -{bestSavingsPct}"
+msgstr ""
+
+#: src/components/domain/BillingPeriodToggle.tsx:27
+#~ msgid "12 tháng · -{savings}"
+#~ msgstr ""
+
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:194
 msgid "12 tháng kể từ hôm nay"
 msgstr ""
 
@@ -1939,7 +1985,7 @@ msgstr ""
 msgid "Ẩn"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:825
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:830
 msgid "Ẩn danh sách hội thoại"
 msgstr ""
 
@@ -2001,6 +2047,10 @@ msgstr ""
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:428
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:445
 msgid "ảnh {0} · {1}"
+msgstr ""
+
+#: src/modules/tenant/account/components/MeterRows.tsx:75
+msgid "ảnh / {hours} giờ"
 msgstr ""
 
 #: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:138
@@ -2090,7 +2140,7 @@ msgstr ""
 msgid "Ảnh mỗi lần quét"
 msgstr ""
 
-#: src/modules/tenant/account/components/MeterRows.tsx:44
+#: src/modules/tenant/account/components/MeterRows.tsx:77
 msgid "ảnh mỗi tháng"
 msgstr ""
 
@@ -2144,7 +2194,7 @@ msgstr ""
 msgid "ảnh/con"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:163
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:235
 msgid "Áp dụng"
 msgstr ""
 
@@ -2273,6 +2323,10 @@ msgstr ""
 msgid "Bán {lots}"
 msgstr ""
 
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:94
+msgid "Bản {revisionText}"
+msgstr ""
+
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:175
 msgid "Bạn báo bò bất thường trong app hiện trường; chủ trại theo dõi và quyết ở đây."
 msgstr ""
@@ -2313,7 +2367,7 @@ msgstr ""
 msgid "bạn đã trả lại"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:201
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:203
 #: src/modules/tenant/assistant/components/ProposalCard.tsx:30
 msgid "Bạn đã từ chối"
 msgstr ""
@@ -2370,7 +2424,7 @@ msgstr ""
 msgid "Bạn không có quyền tạo việc này."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:107
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:109
 msgid "Bạn không có quyền xem dữ liệu hoặc thực hiện yêu cầu này ở trang trại hiện tại."
 msgstr ""
 
@@ -2456,11 +2510,11 @@ msgstr ""
 msgid "Bảng giá"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:153
+#: src/modules/platform/plans/pages/PlansPage.tsx:144
 msgid "Bảng giá công khai"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:148
+#: src/modules/platform/plans/pages/PlansPage.tsx:139
 msgid "Bảng giá đang bán"
 msgstr ""
 
@@ -2492,11 +2546,14 @@ msgstr ""
 msgid "Báo cáo & tăng trọng"
 msgstr ""
 
-#: src/modules/tenant/account/components/planItems.ts:78
+#: src/modules/marketing/MarketingPricingCarousel.tsx:67
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:314
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:319
+#: src/modules/tenant/account/components/planItems.ts:126
 msgid "Báo cáo FCR"
 msgstr ""
 
-#: src/modules/tenant/account/components/planItems.ts:76
+#: src/modules/tenant/account/components/planItems.ts:124
 msgid "Báo cáo FCR và lời lỗ theo lô"
 msgstr ""
 
@@ -2527,7 +2584,7 @@ msgid "Báo mất"
 msgstr ""
 
 #: src/modules/platform/settings/pages/SettingsPage.tsx:64
-#: src/modules/tenant/account/components/OverviewTab.tsx:231
+#: src/modules/tenant/account/components/OverviewTab.tsx:236
 msgid "Bảo mật"
 msgstr ""
 
@@ -2552,6 +2609,16 @@ msgstr ""
 
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:941
 msgid "bao/con"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:267
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:272
+msgid "Bật AI Chẩn đoán da"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:289
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:294
+msgid "Bật AI Trợ lý"
 msgstr ""
 
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:264
@@ -2592,7 +2659,8 @@ msgstr ""
 msgid "Bắt đầu kỳ thu–chi"
 msgstr ""
 
-#: src/modules/marketing/MarketingPricingCarousel.tsx:59
+#: src/modules/marketing/MarketingPricingCarousel.tsx:71
+#: src/modules/marketing/MarketingPricingCarousel.tsx:95
 #: src/modules/platform/plans/planModel.ts:75
 msgid "Bắt đầu miễn phí"
 msgstr ""
@@ -2603,8 +2671,8 @@ msgid "Bắt đầu sau {0} ngày."
 msgstr ""
 
 #: src/modules/platform/plans/components/CreatePlanDialog.tsx:181
-msgid "Bắt đầu trống"
-msgstr ""
+#~ msgid "Bắt đầu trống"
+#~ msgstr ""
 
 #: src/modules/tenant/guide/guideSteps.ts:34
 msgid "Bắt đầu từ chuồng"
@@ -2686,7 +2754,7 @@ msgstr ""
 msgid "bò"
 msgstr ""
 
-#: src/modules/tenant/account/components/MeterRows.tsx:30
+#: src/modules/tenant/account/components/MeterRows.tsx:61
 #: src/modules/tenant/assistant/agentLabels.ts:319
 #: src/modules/tenant/assistant/agentLabels.ts:419
 #: src/modules/tenant/health/components/CaseCullSection.tsx:28
@@ -2702,7 +2770,7 @@ msgstr ""
 msgid "Bò"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:147
+#: src/modules/tenant/account/components/OverviewTab.tsx:152
 msgid "BÒ"
 msgstr ""
 
@@ -2739,7 +2807,7 @@ msgstr ""
 msgid "Bỏ {barnName} khỏi lô"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:575
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:580
 msgid "Bò {cow} đang thế nào?"
 msgstr ""
 
@@ -2821,8 +2889,16 @@ msgstr ""
 msgid "Bò đã tiêm · 7 ngày"
 msgstr ""
 
-#: src/components/domain/PriceCard.tsx:68
+#: src/components/domain/PriceCard.tsx:73
 msgid "bò đang nuôi"
+msgstr ""
+
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:119
+msgid "Bò đang nuôi tối đa"
+msgstr ""
+
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:115
+msgid "Bò đang nuôi tối đa / chủ trại"
 msgstr ""
 
 #: src/components/domain/ConditionPicker.tsx:281
@@ -2955,14 +3031,14 @@ msgstr ""
 msgid "Bớt {label}"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:244
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:377
 #: src/modules/tenant/account/components/HerdStepper.tsx:24
 msgid "Bớt {step} con"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:162
-msgid "Bớt {stepOf} con"
-msgstr ""
+#: src/modules/platform/plans/pages/PlansPage.tsx:170
+#~ msgid "Bớt {stepOf} con"
+#~ msgstr ""
 
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1470
 msgid "Bớt một con"
@@ -3124,7 +3200,7 @@ msgstr ""
 msgid "Các bước kích hoạt"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:596
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:601
 msgid "Các chuồng hiện đang nuôi bao nhiêu con?"
 msgstr ""
 
@@ -3132,14 +3208,14 @@ msgstr ""
 msgid "Các đơn đã đóng, chỉ để xem lại. Bấm một đơn để mở toàn bộ trao đổi."
 msgstr ""
 
-#: src/modules/tenant/account/components/PlansTab.tsx:42
-#: src/modules/tenant/account/components/PlansTab.tsx:47
-#: src/modules/tenant/account/components/PlansTab.tsx:64
-#: src/modules/tenant/account/pages/AccountPage.tsx:74
+#: src/modules/tenant/account/components/PlansTab.tsx:108
+#: src/modules/tenant/account/components/PlansTab.tsx:113
+#: src/modules/tenant/account/components/PlansTab.tsx:151
+#: src/modules/tenant/account/pages/AccountPage.tsx:90
 msgid "Các gói"
 msgstr ""
 
-#: src/modules/marketing/MarketingPricingCarousel.tsx:99
+#: src/modules/marketing/MarketingPricingCarousel.tsx:144
 msgid "Các gói dịch vụ"
 msgstr ""
 
@@ -3522,6 +3598,11 @@ msgstr ""
 msgid "câu"
 msgstr ""
 
+#: src/modules/tenant/account/components/MeterRows.tsx:75
+#: src/modules/tenant/assistant/useAssistantQuota.ts:39
+msgid "câu / {hours} giờ"
+msgstr ""
+
 #: src/modules/platform/plans/components/FormulaFields.tsx:206
 msgid "câu hỏi"
 msgstr ""
@@ -3530,11 +3611,11 @@ msgstr ""
 msgid "Câu hỏi cho trợ lý"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:131
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:130
 msgid "Câu hỏi chưa hợp lệ"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:126
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:125
 msgid "Câu hỏi quá dài"
 msgstr ""
 
@@ -3542,7 +3623,7 @@ msgstr ""
 msgid "Câu hỏi, góp ý và khiếu nại từ chủ trại, nhân viên sẽ mở ở đây."
 msgstr ""
 
-#: src/modules/tenant/account/components/MeterRows.tsx:46
+#: src/modules/tenant/account/components/MeterRows.tsx:77
 msgid "câu mỗi tháng"
 msgstr ""
 
@@ -3584,7 +3665,7 @@ msgstr ""
 msgid "Chào {displayName}"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:189
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:188
 msgid "Chào buổi chiều"
 msgstr ""
 
@@ -3592,7 +3673,7 @@ msgstr ""
 msgid "Chào buổi chiều, {name}."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:185
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:184
 msgid "Chào buổi sáng"
 msgstr ""
 
@@ -3600,7 +3681,7 @@ msgstr ""
 msgid "Chào buổi sáng, {name}."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:190
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:189
 msgid "Chào buổi tối"
 msgstr ""
 
@@ -3608,7 +3689,7 @@ msgstr ""
 msgid "Chào buổi tối, {name}."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:187
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:186
 msgid "Chào buổi trưa"
 msgstr ""
 
@@ -3768,7 +3849,7 @@ msgstr ""
 msgid "Chỉ dành cho tài khoản Quản trị nền tảng. Mọi lần đăng nhập đều được ghi nhật ký."
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:392
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:393
 msgid "Chỉ đọc dữ liệu bạn được xem trong trại này."
 msgstr ""
 
@@ -3914,7 +3995,7 @@ msgstr ""
 msgid "Chờ"
 msgstr ""
 
-#: src/modules/tenant/account/components/planItems.ts:36
+#: src/modules/tenant/account/components/planItems.ts:84
 msgid "Cho {cows} con"
 msgstr ""
 
@@ -3955,7 +4036,7 @@ msgstr ""
 msgid "Chờ bạn quyết"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:185
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:187
 msgid "Chờ bạn tạo"
 msgstr ""
 
@@ -3963,7 +4044,7 @@ msgstr ""
 msgid "chờ bạn xác nhận"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:185
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:187
 #: src/modules/tenant/support/components/TicketDetailPane.tsx:101
 #: src/modules/tenant/support/components/TicketListPane.tsx:44
 msgid "Chờ bạn xác nhận"
@@ -4137,7 +4218,7 @@ msgstr ""
 msgid "Chọn giống"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:317
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:464
 msgid "Chọn gói khác để đổi"
 msgstr ""
 
@@ -4145,11 +4226,15 @@ msgstr ""
 msgid "Chọn gói lại"
 msgstr ""
 
-#: src/modules/tenant/account/components/PlansTab.tsx:59
+#: src/modules/tenant/account/components/PlansTab.tsx:146
 msgid "Chọn gói này"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:174
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:254
+msgid "Chọn gói và chu kỳ, xem số phải trả"
+msgstr ""
+
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:254
 msgid "Chọn gói và số bò, xem số phải trả"
 msgstr ""
 
@@ -4182,7 +4267,7 @@ msgstr ""
 msgid "Chọn một đơn hỗ trợ"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:227
+#: src/modules/platform/plans/pages/PlansPage.tsx:192
 msgid "Chọn một gói"
 msgstr ""
 
@@ -4374,6 +4459,27 @@ msgstr ""
 msgid "Chủ động làm mới dữ liệu trên máy"
 msgstr ""
 
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:220
+msgid "Chu kỳ"
+msgstr ""
+
+#: src/modules/tenant/account/components/PlansTab.tsx:95
+msgid "Chu kỳ 1 tháng · dùng chung mọi trại"
+msgstr ""
+
+#: src/modules/tenant/account/components/PlansTab.tsx:94
+msgid "Chu kỳ 12 tháng · dùng chung mọi trại"
+msgstr ""
+
+#: src/modules/tenant/account/components/PlansTab.tsx:93
+msgid "Chu kỳ 12 tháng · Tiết kiệm {bestSavingsPct} · dùng chung mọi trại"
+msgstr ""
+
+#: src/components/domain/BillingPeriodToggle.tsx:16
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:339
+msgid "Chu kỳ thanh toán"
+msgstr ""
+
 #: src/modules/tenant/lots/components/CareCalendar.tsx:31
 msgid "Chủ nhật"
 msgstr ""
@@ -4387,7 +4493,7 @@ msgstr ""
 msgid "Chủ trại"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:86
+#: src/modules/tenant/account/components/OverviewTab.tsx:88
 msgid "Chủ trại · {farmCount} trại"
 msgstr ""
 
@@ -4424,7 +4530,7 @@ msgstr ""
 msgid "Chủ trại tạo tài khoản cho {user}"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:154
+#: src/modules/platform/plans/pages/PlansPage.tsx:145
 msgid "Chủ trại thấy đúng thứ tự này"
 msgstr ""
 
@@ -4551,7 +4657,7 @@ msgstr ""
 msgid "Chưa chọn"
 msgstr ""
 
-#: src/modules/tenant/account/components/PlansTab.tsx:59
+#: src/modules/tenant/account/components/PlansTab.tsx:143
 msgid "Chưa chọn được"
 msgstr ""
 
@@ -4640,15 +4746,15 @@ msgstr ""
 msgid "Chưa có gói"
 msgstr ""
 
-#: src/modules/marketing/MarketingPricingCarousel.tsx:75
+#: src/modules/marketing/MarketingPricingCarousel.tsx:115
 msgid "Chưa có gói nào đang bán."
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:197
+#: src/modules/platform/plans/pages/PlansPage.tsx:164
 msgid "Chưa có gói nào ở đây"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:78
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:80
 msgid "Chưa có hồ sơ bò"
 msgstr ""
 
@@ -4656,11 +4762,11 @@ msgstr ""
 msgid "Chưa có hoạt động cập nhật nào trong 30 ngày qua."
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:290
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:291
 msgid "Chưa có hoạt động nào."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:773
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:778
 msgid "Chưa có hội thoại nào."
 msgstr ""
 
@@ -4905,7 +5011,7 @@ msgstr ""
 msgid "Chưa đăng nhập app"
 msgstr ""
 
-#: src/components/domain/PriceCard.tsx:141
+#: src/components/domain/PriceCard.tsx:146
 #: src/modules/platform/plans/components/PlanRulesDialog.tsx:19
 msgid "Chưa đặt"
 msgstr ""
@@ -4961,7 +5067,7 @@ msgstr ""
 msgid "Chưa đọc được cài đặt AI."
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:467
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:463
 msgid "Chưa đọc được hạn mức."
 msgstr ""
 
@@ -4969,7 +5075,7 @@ msgstr ""
 msgid "Chưa đọc được số của lô. Thử tải lại trang."
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:318
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:465
 msgid "Chưa đổi được"
 msgstr ""
 
@@ -5005,8 +5111,8 @@ msgstr ""
 msgid "Chưa đủ cân · {name}"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:206
-#: src/modules/tenant/account/components/planItems.ts:26
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:298
+#: src/modules/tenant/account/components/planItems.ts:74
 msgid "Chưa đủ chỗ cho trại hoặc nhân viên đang có"
 msgstr ""
 
@@ -5186,7 +5292,7 @@ msgstr ""
 msgid "Chưa mở được Trợ lý AI"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:116
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:118
 msgid "Chưa mở tính năng"
 msgstr ""
 
@@ -5229,7 +5335,7 @@ msgstr ""
 msgid "Chưa rõ người"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:246
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:247
 msgid "Chưa sẵn sàng"
 msgstr ""
 
@@ -5238,7 +5344,7 @@ msgstr ""
 msgid "Chưa tách"
 msgstr ""
 
-#: src/modules/marketing/MarketingPricingCarousel.tsx:74
+#: src/modules/marketing/MarketingPricingCarousel.tsx:114
 msgid "Chưa tải được bảng giá. Thử lại sau."
 msgstr ""
 
@@ -5270,7 +5376,7 @@ msgstr ""
 msgid "Chưa tải lên được. Thử lại."
 msgstr ""
 
-#: src/modules/tenant/account/components/RenewButton.tsx:58
+#: src/modules/tenant/account/components/RenewButton.tsx:93
 msgid "Chưa tạo được đơn gia hạn, thử lại sau"
 msgstr ""
 
@@ -5301,7 +5407,7 @@ msgstr ""
 msgid "Chưa tính được"
 msgstr ""
 
-#: src/modules/tenant/account/components/RenewButton.tsx:72
+#: src/modules/tenant/account/components/RenewButton.tsx:113
 msgid "Chưa tính được giá gia hạn"
 msgstr ""
 
@@ -5313,7 +5419,7 @@ msgstr ""
 msgid "Chưa tốt"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:352
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:353
 msgid "Chưa tra được"
 msgstr ""
 
@@ -5321,7 +5427,7 @@ msgstr ""
 msgid "Chưa trại nào dùng AI trong kỳ"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:154
+#: src/modules/platform/plans/pages/PlansPage.tsx:145
 msgid "Chưa trại nào thấy"
 msgstr ""
 
@@ -5801,7 +5907,7 @@ msgstr ""
 msgid "Có dấu hiệu dễ lây · chuyển sang chuồng cách ly?"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:805
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:810
 msgid "Có đề xuất chờ bạn xác nhận"
 msgstr ""
 
@@ -5847,7 +5953,7 @@ msgstr ""
 msgid "Có mặt trong kỳ"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:691
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:696
 msgid "Có nhiều nhân viên trùng tên. Gõ @ rồi chọn đúng mã nhân viên."
 msgstr "POT-Creation-Date: 2026-11-08 16:42+0700\n"
 "MIME-Version: 1.0\n"
@@ -5900,7 +6006,7 @@ msgstr ""
 msgid "Có thẻ trong nháp không còn trống, đã chọn lại thẻ."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:136
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:135
 msgid "Có thông tin nhạy cảm"
 msgstr ""
 
@@ -5916,8 +6022,8 @@ msgstr ""
 #: src/modules/auth/components/RegisterFarmForm.tsx:378
 #: src/modules/platform/plans/components/FormulaFields.tsx:174
 #: src/modules/platform/plans/components/FormulaFields.tsx:178
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:252
-#: src/modules/tenant/account/components/MeterRows.tsx:40
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:385
+#: src/modules/tenant/account/components/MeterRows.tsx:70
 #: src/modules/tenant/barns/components/BarnCard.tsx:212
 #: src/modules/tenant/barns/components/BarnCattleSheet.tsx:297
 #: src/modules/tenant/barns/components/BarnCattleSheet.tsx:303
@@ -6006,8 +6112,12 @@ msgstr ""
 msgid "còn {days} ngày"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:84
+#: src/modules/tenant/account/components/OverviewTab.tsx:86
 msgid "Còn {days} ngày"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:346
+msgid "Còn {errorCount} chỗ cần sửa"
 msgstr ""
 
 #: src/modules/tenant/barns/components/BarnCattleSheet.tsx:299
@@ -6084,7 +6194,8 @@ msgstr ""
 msgid "Con lãi"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:442
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:445
+#: src/modules/tenant/assistant/components/QuotaNotice.tsx:42
 msgid "Còn lại"
 msgstr ""
 
@@ -6163,7 +6274,7 @@ msgstr ""
 msgid "con). Nên giảm sức chứa hoặc nới chuồng."
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:162
+#: src/modules/tenant/account/components/OverviewTab.tsx:167
 msgid "Cộng"
 msgstr ""
 
@@ -6185,7 +6296,7 @@ msgstr ""
 msgid "Công cụ giao việc"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:95
+#: src/modules/platform/plans/pages/PlansPage.tsx:86
 msgid "Công cụ gói dịch vụ"
 msgstr ""
 
@@ -6536,11 +6647,11 @@ msgstr ""
 msgid "Đã ghi thông số cho {code}"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:112
+#: src/modules/tenant/account/components/OverviewTab.tsx:115
 msgid "Đã gia hạn đến {nextEnds}"
 msgstr ""
 
-#: src/modules/tenant/account/components/RenewButton.tsx:111
+#: src/modules/tenant/account/components/RenewButton.tsx:152
 msgid "Đã gia hạn đến {until}"
 msgstr ""
 
@@ -6630,11 +6741,12 @@ msgstr ""
 msgid "Đã gửi yêu cầu"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:179
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:313
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:260
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:462
 msgid "Đã hẹn cho lần gia hạn"
 msgstr ""
 
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:122
 #: src/modules/tenant/health/components/CasePlanSection.tsx:104
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:185
 #: src/modules/tenant/inventory/inventoryLabels.ts:61
@@ -6769,7 +6881,7 @@ msgstr ""
 msgid "Đã phân công riêng · giữ nguyên"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:81
+#: src/modules/tenant/account/components/OverviewTab.tsx:83
 msgid "Đã quá hạn, đang ân hạn"
 msgstr ""
 
@@ -6817,7 +6929,7 @@ msgstr ""
 msgid "Đã tạm ngưng {done} chuồng."
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:194
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:196
 msgid "Đã tạo"
 msgstr ""
 
@@ -6933,7 +7045,7 @@ msgstr ""
 msgid "Đàn bò"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:580
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:585
 msgid "Đàn bò hiện có bao nhiêu con?"
 msgstr ""
 
@@ -6967,11 +7079,14 @@ msgstr ""
 msgid "Đang áp dụng…"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:111
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:203
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:229
+#: src/modules/platform/plans/pages/PlansPage.tsx:102
 msgid "Đang bán"
 msgstr ""
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:249
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:250
 msgid "Đang bật"
 msgstr ""
 
@@ -7073,9 +7188,10 @@ msgstr ""
 msgid "Đang đưa về"
 msgstr ""
 
-#: src/modules/tenant/account/components/planItems.ts:30
-#: src/modules/tenant/account/components/planItems.ts:46
-#: src/modules/tenant/account/components/PlansTab.tsx:59
+#: src/modules/tenant/account/components/planItems.ts:60
+#: src/modules/tenant/account/components/planItems.ts:78
+#: src/modules/tenant/account/components/planItems.ts:94
+#: src/modules/tenant/account/components/PlansTab.tsx:131
 #: src/modules/tenant/assistant/agentLabels.ts:578
 #: src/modules/tenant/assistant/components/ModelSettings.tsx:74
 #: src/modules/tenant/inventory/components/InventoryTable.tsx:51
@@ -7087,7 +7203,7 @@ msgstr ""
 msgid "Đang dùng · {0}"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:106
+#: src/modules/tenant/account/components/OverviewTab.tsx:109
 msgid "Đang dùng quá gói {planName}: chưa thêm được bò, nhân viên, trại"
 msgstr ""
 
@@ -7132,7 +7248,7 @@ msgstr ""
 msgid "Đang gửi…"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:79
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:127
 msgid "Đang hẹn hạ gói, huỷ lịch hạ trước khi nâng"
 msgstr ""
 
@@ -7153,7 +7269,7 @@ msgstr ""
 msgid "Đang hoạt động"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:190
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:273
 #: src/modules/tenant/billing/components/CheckoutDialog.tsx:326
 #: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:486
 #: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:197
@@ -7189,11 +7305,12 @@ msgid "Đang kiểm tra trạng thái đơn hàng…"
 msgstr ""
 
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:257
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:244
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:245
 msgid "Đang kiểm tra…"
 msgstr ""
 
-#: src/modules/marketing/MarketingPricingCarousel.tsx:59
+#: src/modules/marketing/MarketingPricingCarousel.tsx:71
+#: src/modules/marketing/MarketingPricingCarousel.tsx:95
 #: src/modules/marketing/pages/LandingPage.tsx:1202
 #: src/modules/platform/users/eventModel.ts:11
 msgid "Đăng ký"
@@ -7246,7 +7363,9 @@ msgstr ""
 
 #: src/components/domain/DisplayNameRow.tsx:92
 #: src/modules/auth/pages/ResetPasswordPage.tsx:213
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:308
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:375
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:105
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:457
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:317
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:903
 #: src/modules/tenant/cattle/twin/OwnerReadingDialog.tsx:233
@@ -7342,11 +7461,11 @@ msgstr ""
 msgid "Đang nuôi"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:241
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:374
 msgid "Đang nuôi {kept} con"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:71
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:119
 msgid "Đang nuôi {kept} con, cần ít nhất {min} con"
 msgstr ""
 
@@ -7382,6 +7501,7 @@ msgstr ""
 msgid "ĐANG PHÁT HÀNH"
 msgstr ""
 
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:366
 #: src/modules/platform/plans/components/FormulaPanel.tsx:198
 msgid "Đang phát hành…"
 msgstr ""
@@ -7391,7 +7511,7 @@ msgstr ""
 msgid "Đang phụ trách: {0}"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1037
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1062
 msgid "Đang soạn đề xuất"
 msgstr ""
 
@@ -7413,7 +7533,7 @@ msgstr ""
 msgid "Đang tải"
 msgstr ""
 
-#: src/modules/marketing/MarketingPricingCarousel.tsx:72
+#: src/modules/marketing/MarketingPricingCarousel.tsx:112
 msgid "Đang tải các gói…"
 msgstr ""
 
@@ -7438,7 +7558,7 @@ msgstr ""
 msgid "Đang tải file…"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:940
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:954
 msgid "Đang tải hội thoại…"
 msgstr ""
 
@@ -7468,11 +7588,12 @@ msgstr ""
 #: src/layouts/tenant/FarmSwitcher.tsx:123
 #: src/layouts/tenant/NotificationBell.tsx:316
 #: src/modules/platform/messages/components/ConversationList.tsx:172
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:111
 #: src/modules/platform/tickets/components/TicketDetail.tsx:258
 #: src/modules/platform/tickets/components/TicketList.tsx:309
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:467
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:463
 #: src/modules/tenant/assistant/components/ModelSettings.tsx:32
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:768
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:773
 #: src/modules/tenant/dashboard/components/BottomIslands.tsx:33
 #: src/modules/tenant/dashboard/components/BottomIslands.tsx:164
 #: src/modules/tenant/dashboard/components/BottomIslands.tsx:305
@@ -7487,8 +7608,8 @@ msgstr ""
 msgid "Đang tải…"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:299
-#: src/modules/tenant/account/components/RenewButton.tsx:65
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:446
+#: src/modules/tenant/account/components/RenewButton.tsx:101
 msgid "Đang tạo đơn…"
 msgstr ""
 
@@ -7532,7 +7653,7 @@ msgstr ""
 msgid "Đang tính…"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1044
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1069
 msgid "Đang trả lời"
 msgstr ""
 
@@ -7556,7 +7677,7 @@ msgstr ""
 msgid "Đang xem {monthLabel}"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1036
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1061
 msgid "Đang xem dữ liệu trại"
 msgstr ""
 
@@ -7579,7 +7700,7 @@ msgstr ""
 #: src/components/domain/TicketStepper.tsx:28
 #: src/modules/platform/tickets/components/TicketActionBanner.tsx:130
 #: src/modules/platform/tickets/filters.ts:28
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:448
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:451
 #: src/modules/tenant/guide/guideSteps.ts:204
 #: src/modules/tenant/guide/guideSteps.ts:205
 #: src/modules/tenant/health/healthLabels.ts:53
@@ -7588,7 +7709,7 @@ msgstr ""
 msgid "Đang xử lý"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:151
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:150
 msgid "Đang xử lý câu trước"
 msgstr ""
 
@@ -7603,7 +7724,7 @@ msgstr ""
 #: src/layouts/platform/PlatformSidebar.tsx:281
 #: src/layouts/platform/PlatformSidebar.tsx:282
 #: src/layouts/tenant/UserMenu.tsx:125
-#: src/modules/tenant/account/components/OverviewTab.tsx:261
+#: src/modules/tenant/account/components/OverviewTab.tsx:266
 #: src/modules/tenant/staff/components/useWorkerActions.tsx:175
 msgid "Đăng xuất"
 msgstr ""
@@ -7742,6 +7863,10 @@ msgstr ""
 msgid "Đạt · nhập {head} con"
 msgstr ""
 
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:357
+msgid "Đặt lại"
+msgstr ""
+
 #: src/modules/tenant/staff/components/StaffDialogs.tsx:283
 #: src/routes/documentTitle.ts:19
 msgid "Đặt lại mật khẩu"
@@ -7817,6 +7942,7 @@ msgstr ""
 msgid "Dễ lây"
 msgstr ""
 
+#: src/modules/tenant/assistant/components/QuotaNotice.tsx:60
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:580
 #: src/modules/tenant/billing/components/CheckoutDialog.tsx:330
 msgid "Để sau"
@@ -7826,7 +7952,7 @@ msgstr ""
 msgid "Đề xuất đã hết hạn hoặc dữ liệu vừa thay đổi. Nhờ trợ lý soạn lại."
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:391
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:392
 msgid "Đề xuất hết hạn sau 10 phút."
 msgstr ""
 
@@ -8006,6 +8132,19 @@ msgstr ""
 msgid "Đo {0}"
 msgstr ""
 
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:256
+msgid "Độ dài khung (giờ)"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:260
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:155
+msgid "Độ dài khung AI"
+msgstr ""
+
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:151
+msgid "Độ dài khung AI (giờ)"
+msgstr ""
+
 #: src/modules/tenant/health/healthLabels.ts:178
 msgid "Đo nhiệt"
 msgstr ""
@@ -8065,9 +8204,9 @@ msgstr ""
 msgid "Dời giờ"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:170
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:173
-#: src/modules/tenant/account/components/OverviewTab.tsx:190
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:249
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:252
+#: src/modules/tenant/account/components/OverviewTab.tsx:195
 msgid "Đổi gói"
 msgstr ""
 
@@ -8082,7 +8221,7 @@ msgstr ""
 #: src/components/domain/ChangePasswordDialog.tsx:142
 #: src/components/domain/ChangePasswordDialog.tsx:172
 #: src/modules/platform/settings/pages/SettingsPage.tsx:82
-#: src/modules/tenant/account/components/OverviewTab.tsx:241
+#: src/modules/tenant/account/components/OverviewTab.tsx:246
 msgid "Đổi mật khẩu"
 msgstr ""
 
@@ -8133,6 +8272,7 @@ msgstr ""
 msgid "Đổi tên {name}"
 msgstr ""
 
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:160
 #: src/modules/platform/plans/components/FormulaPanel.tsx:160
 #: src/modules/platform/plans/components/RenamePlanDialog.tsx:40
 msgid "Đổi tên gói"
@@ -8262,6 +8402,7 @@ msgstr ""
 #: src/components/ui/SideSheet.tsx:41
 #: src/components/ui/SideSheet.tsx:50
 #: src/modules/platform/plans/components/PlanRulesDialog.tsx:29
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:97
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:46
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:362
 #: src/modules/tenant/approvals/components/StepPhotoStrip.tsx:77
@@ -8441,7 +8582,7 @@ msgstr ""
 msgid "Dùng {0}"
 msgstr ""
 
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:165
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:143
 msgid "Dùng {suggestion}"
 msgstr ""
 
@@ -8470,7 +8611,7 @@ msgstr ""
 msgid "Đúng giờ"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:394
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:395
 msgid "Đừng gõ mật khẩu, số thẻ vào khung chat."
 msgstr ""
 
@@ -8556,7 +8697,7 @@ msgstr ""
 #: src/modules/auth/components/RegisterFarmForm.tsx:388
 #: src/modules/platform/settings/pages/SettingsPage.tsx:60
 #: src/modules/platform/users/components/Details.tsx:101
-#: src/modules/tenant/account/components/OverviewTab.tsx:226
+#: src/modules/tenant/account/components/OverviewTab.tsx:231
 msgid "Email"
 msgstr ""
 
@@ -8734,7 +8875,7 @@ msgid "Ghi lượng đã dùng hoặc hư hỏng."
 msgstr ""
 
 #. placeholder {0}: today.iso
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:661
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:666
 msgid "Ghi nhận cân bò {cow} lúc {0} 07:00 khối lượng 320 kg"
 msgstr ""
 
@@ -8743,7 +8884,7 @@ msgid "Ghi nhận Cân nặng & Lịch Tiêm phòng"
 msgstr ""
 
 #. placeholder {0}: today.iso
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:670
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:675
 msgid "Ghi nhận chăm sóc bò {cow} lúc {0} 07:00 nội dung kiểm tra móng, kết quả bình thường"
 msgstr ""
 
@@ -8825,6 +8966,18 @@ msgstr ""
 msgid "Giá 1 {unitName}"
 msgstr ""
 
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:187
+msgid "Giá 1 tháng (VND)"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:213
+msgid "Giá 12 tháng (VND)"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:239
+msgid "Giá 12 tháng không rẻ hơn 12 × giá tháng — hệ thống sẽ ẩn nhãn tiết kiệm."
+msgstr ""
+
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:512
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:546
 msgid "Giá bán"
@@ -8834,10 +8987,24 @@ msgstr ""
 msgid "Giá bán qua các lô"
 msgstr ""
 
-#: src/modules/tenant/account/components/PlansTab.tsx:48
+#: src/modules/tenant/account/components/PlansTab.tsx:117
 msgid "Giá cho {herd} con · kỳ 12 tháng · dùng chung mọi trại · đang nuôi {kept} con"
 msgstr ""
 
+#: src/modules/marketing/MarketingPricingCarousel.tsx:51
+#: src/modules/tenant/account/components/planItems.ts:41
+msgid "Giá cố định · dùng chung mọi trại"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:181
+msgid "Giá cố định theo kỳ (VND)"
+msgstr ""
+
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:221
+msgid "Giá gói"
+msgstr ""
+
+#: src/modules/tenant/account/components/PlansTab.tsx:138
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:433
 msgid "Gia hạn"
 msgstr ""
@@ -8846,11 +9013,15 @@ msgstr ""
 msgid "Gia hạn {plan}"
 msgstr ""
 
-#: src/modules/tenant/account/components/RenewButton.tsx:65
+#: src/modules/tenant/account/components/RenewButton.tsx:104
 msgid "Gia hạn 1 năm · {price}"
 msgstr ""
 
-#: src/modules/tenant/account/components/RenewButton.tsx:74
+#: src/modules/tenant/account/components/RenewButton.tsx:103
+msgid "Gia hạn 1 tháng · {price}"
+msgstr ""
+
+#: src/modules/tenant/account/components/RenewButton.tsx:115
 msgid "Gia hạn mở từ {opensText}"
 msgstr ""
 
@@ -8886,7 +9057,7 @@ msgstr ""
 msgid "Giá mới lệch hơn 3 lần so với giá đang lưu. Tải lại rồi xác nhận nếu đúng."
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:159
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:230
 msgid "Giá mỗi năm"
 msgstr ""
 
@@ -8922,7 +9093,7 @@ msgstr ""
 msgid "Giá trị chưa hợp lệ"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:228
+#: src/modules/platform/plans/pages/PlansPage.tsx:193
 msgid "Giá, hạn mức và bước tiếp theo của gói hiện ở đây."
 msgstr ""
 
@@ -9166,7 +9337,7 @@ msgstr ""
 msgid "Giao việc còn lại cho"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:650
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:655
 msgid "Giao việc dọn máng ăn"
 msgstr ""
 
@@ -9305,6 +9476,19 @@ msgstr ""
 msgid "Giờ trong nháp đã qua, đã đặt lại giờ."
 msgstr ""
 
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:88
+#: src/modules/platform/plans/pages/PlansPage.tsx:127
+msgid "Giới hạn chung hệ thống"
+msgstr ""
+
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:76
+msgid "Giới hạn chung vừa đổi ở nơi khác. Đã tải lại, kiểm tra rồi thử lại."
+msgstr ""
+
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:114
+msgid "Giới hạn vận hành áp dụng cho mọi gói"
+msgstr ""
+
 #: src/modules/tenant/assistant/agentLabels.ts:482
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:679
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:144
@@ -9334,7 +9518,7 @@ msgstr ""
 msgid "Giống ca cũ"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:140
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:202
 msgid "Giữ {endsAt} (còn {days} ngày)"
 msgstr ""
 
@@ -9384,7 +9568,7 @@ msgstr ""
 #: src/modules/platform/plans/components/FormulaPanel.tsx:153
 #: src/modules/platform/users/components/LogBoard.tsx:188
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:396
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:157
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:217
 #: src/modules/tenant/billing/components/CheckoutDialog.tsx:406
 #: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:331
 #: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:359
@@ -9398,8 +9582,16 @@ msgstr ""
 msgid "Gọi"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:148
-#: src/modules/platform/plans/pages/PlansPage.tsx:191
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:182
+msgid "Gói 1 tháng"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:208
+msgid "Gói 12 tháng"
+msgstr ""
+
+#: src/modules/platform/plans/pages/PlansPage.tsx:139
+#: src/modules/platform/plans/pages/PlansPage.tsx:158
 msgid "Gói chưa bán"
 msgstr ""
 
@@ -9408,16 +9600,16 @@ msgstr ""
 msgid "Gói đã hết chỗ nhân viên."
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:191
+#: src/modules/platform/plans/pages/PlansPage.tsx:158
 msgid "Gói đang bán"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:210
+#: src/modules/platform/plans/pages/PlansPage.tsx:177
 msgid "Gói đang chọn"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:272
-#: src/modules/tenant/account/components/OverviewTab.tsx:120
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:407
+#: src/modules/tenant/account/components/OverviewTab.tsx:125
 msgid "Gói đang dùng"
 msgstr ""
 
@@ -9425,7 +9617,7 @@ msgstr ""
 #: src/layouts/tenant/FarmSwitcher.tsx:238
 #: src/modules/auth/pages/LegalPage.tsx:26
 #: src/modules/platform/auth/pages/AdminLoginPage.tsx:24
-#: src/modules/platform/plans/pages/PlansPage.tsx:92
+#: src/modules/platform/plans/pages/PlansPage.tsx:83
 msgid "Gói dịch vụ"
 msgstr ""
 
@@ -9437,7 +9629,7 @@ msgstr ""
 msgid "Gói dịch vụ, PayOS, hoá đơn"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:117
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:119
 msgid "Gói hiện tại của tài khoản chưa có Trợ lý AI."
 msgstr ""
 
@@ -9449,7 +9641,16 @@ msgstr ""
 msgid "Gói lên bảng giá, chủ trại thấy và mua được ngay."
 msgstr ""
 
-#: src/modules/marketing/MarketingPricingCarousel.tsx:49
+#: src/modules/tenant/account/components/PlansTab.tsx:131
+msgid "Gói mặc định"
+msgstr ""
+
+#: src/modules/marketing/MarketingPricingCarousel.tsx:50
+#: src/modules/tenant/account/components/planItems.ts:36
+msgid "Gói mặc định khi tạo tài khoản"
+msgstr ""
+
+#: src/modules/marketing/MarketingPricingCarousel.tsx:85
 msgid "Gói mặc định khi tạo trại"
 msgstr ""
 
@@ -9457,34 +9658,48 @@ msgstr ""
 msgid "Gói miễn phí"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:110
+#: src/modules/tenant/account/components/OverviewTab.tsx:113
 msgid "Gói miễn phí không hết hạn"
 msgstr ""
 
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:72
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:47
 msgid "Gói mới là nháp, chưa trại nào thấy cho tới khi phát hành."
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:203
+#: src/modules/platform/plans/pages/PlansPage.tsx:170
 msgid "Gói mới tạo và gói đã ngừng bán hiện ở đây."
 msgstr ""
 
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:80
-msgid "Gói này chưa đủ chỗ cho nhân viên hoặc số trại đang có"
+#~ msgid "Gói này chưa đủ chỗ cho nhân viên hoặc số trại đang có"
+#~ msgstr ""
+
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:128
+msgid "Gói này chưa khả dụng cho tài khoản hiện tại"
 msgstr ""
 
-#: src/modules/tenant/account/components/RenewButton.tsx:70
+#: src/modules/tenant/account/components/RenewButton.tsx:111
 msgid "Gói này không còn bán, chọn gói khác"
 msgstr ""
 
 #: src/components/domain/PriceShelf.tsx:315
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:141
 #: src/modules/platform/plans/components/FormulaPanel.tsx:141
 msgid "Gói sau"
 msgstr ""
 
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:93
+msgid "Gói sẽ xuất hiện trên bảng giá công khai với các kỳ đang bật."
+msgstr ""
+
 #: src/components/domain/PriceShelf.tsx:305
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:131
 #: src/modules/platform/plans/components/FormulaPanel.tsx:131
 msgid "Gói trước"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:103
+msgid "Gói vừa đổi ở nơi khác. Đã tải lại, kiểm tra rồi thử lại."
 msgstr ""
 
 #: src/modules/platform/plans/components/FormulaPanel.tsx:113
@@ -9542,7 +9757,7 @@ msgstr ""
 msgid "Gửi email"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:161
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:160
 msgid "Gửi hơi nhanh"
 msgstr ""
 
@@ -9608,7 +9823,7 @@ msgstr ""
 msgid "hạn"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:164
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:236
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:302
 #: src/modules/tenant/assistant/agentLabels.ts:374
 #: src/modules/tenant/assistant/agentLabels.ts:536
@@ -9621,11 +9836,15 @@ msgstr ""
 msgid "Hạn {0} · {1}"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:115
+#: src/modules/tenant/account/components/OverviewTab.tsx:120
 msgid "Hạn {endsAt}"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:114
+#: src/modules/tenant/account/components/OverviewTab.tsx:119
+msgid "Hạn {endsAt} · lần gia hạn tới: {bookedName}"
+msgstr ""
+
+#: src/modules/tenant/account/components/OverviewTab.tsx:118
 msgid "Hạn {endsAt} · lần gia hạn tới: {bookedName} · {bookedCows} con"
 msgstr ""
 
@@ -9642,13 +9861,15 @@ msgstr ""
 msgid "Hạn mức AI đã hết"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:136
+#: src/modules/tenant/account/components/OverviewTab.tsx:141
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:64
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:122
 msgid "Hạn mức đang dùng"
 msgstr ""
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:64
-msgid "Hạn mức tháng này"
-msgstr ""
+#~ msgid "Hạn mức tháng này"
+#~ msgstr ""
 
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:956
 msgid "hạn nộp"
@@ -9686,15 +9907,15 @@ msgstr ""
 msgid "Hao hụt (chết, loại)"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:137
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:136
 msgid "Hãy bỏ thông tin đăng nhập hoặc thanh toán khỏi câu trước khi gửi lại."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:132
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:131
 msgid "Hãy kiểm tra lại nội dung rồi sửa câu trước khi gửi lại."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:142
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:141
 msgid "Hãy xem lại hội thoại và kiểm tra yêu cầu trước khi gửi lại."
 msgstr ""
 
@@ -9757,7 +9978,7 @@ msgstr ""
 msgid "Hết hạn {0}"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:108
+#: src/modules/tenant/account/components/OverviewTab.tsx:111
 msgid "Hết hạn {endsAt} · gia hạn trong 7 ngày để giữ gói"
 msgstr ""
 
@@ -9770,7 +9991,7 @@ msgstr ""
 msgid "Hết hạn, chưa tạo gì"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:201
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:203
 msgid "Hết hạn, quá 10 phút chưa xác nhận"
 msgstr ""
 
@@ -9778,19 +9999,19 @@ msgstr ""
 msgid "Hết hợp đồng"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:145
-msgid "Hết kỳ {endsAt} không gia hạn sẽ về Miễn phí"
-msgstr ""
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:208
+#~ msgid "Hết kỳ {endsAt} không gia hạn sẽ về Miễn phí"
+#~ msgstr ""
 
 #: src/modules/tenant/support/components/TicketListPane.tsx:109
 msgid "Hết lượt tạo hôm nay"
 msgstr ""
 
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:121
-msgid "Hết lượt tháng này"
-msgstr ""
+#~ msgid "Hết lượt tháng này"
+#~ msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:111
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:113
 msgid "Hết phiên đăng nhập"
 msgstr ""
 
@@ -9798,7 +10019,7 @@ msgstr ""
 msgid "Hết thời vụ"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:825
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:830
 msgid "Hiện danh sách hội thoại"
 msgstr ""
 
@@ -9936,6 +10157,7 @@ msgstr ""
 #: src/components/domain/TicketTimeline.tsx:229
 #: src/layouts/tenantNav.ts:51
 #: src/modules/platform/auth/pages/AdminLoginPage.tsx:33
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:225
 msgid "Hỗ trợ"
 msgstr ""
 
@@ -9954,6 +10176,13 @@ msgstr ""
 
 #: src/modules/tenant/support/pages/SupportPage.tsx:26
 msgid "Hỗ trợ theo từng trang trại. Nhờ chủ trại mời bạn vào trang trại, hoặc đăng ký trang trại mới."
+msgstr ""
+
+#: src/modules/marketing/MarketingPricingCarousel.tsx:69
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:332
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:337
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:225
+msgid "Hỗ trợ ưu tiên"
 msgstr ""
 
 #: src/layouts/AuthLayout.tsx:116
@@ -10009,7 +10238,7 @@ msgid "Hoạt động trong 30 ngày qua"
 msgstr ""
 
 #: src/modules/tenant/assistant/components/Composer.tsx:43
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:921
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:935
 #: src/modules/tenant/guide/guideSteps.ts:304
 #: src/modules/tenant/guide/guideSteps.ts:305
 msgid "Hỏi"
@@ -10019,21 +10248,21 @@ msgstr ""
 msgid "Hỏi còn việc gì hôm nay, nhờ ghi cân, ghi cho ăn, ghi tiêm; mọi thao tác ghi đều chờ bạn xác nhận."
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:333
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:334
 msgid "Hỏi được"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:162
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:161
 msgid "Hỏi hơi nhanh, đợi một chút rồi thử lại."
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:213
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:215
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:356
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:741
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:746
 msgid "Hội thoại"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:146
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:145
 msgid "Hội thoại đã đầy"
 msgstr ""
 
@@ -10042,26 +10271,26 @@ msgid "Hội thoại hỗ trợ"
 msgstr ""
 
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:356
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:758
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:759
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:836
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:837
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:957
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1014
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:763
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:764
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:841
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:842
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:971
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1039
 #: src/modules/tenant/guide/guideSteps.ts:319
 #: src/modules/tenant/guide/guideSteps.ts:320
 msgid "Hội thoại mới"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:147
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:146
 msgid "Hội thoại này đã đạt giới hạn. Mở hội thoại mới để tiếp tục."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:95
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:97
 msgid "Hội thoại này không còn tồn tại ở trang trại hiện tại. Mở hội thoại mới để tiếp tục."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:800
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:805
 msgid "Hội thoại trống"
 msgstr ""
 
@@ -10121,7 +10350,7 @@ msgstr ""
 msgid "Hôm nay chưa có việc nào."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:610
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:615
 msgid "Hôm nay có việc gì cần làm?"
 msgstr ""
 
@@ -10129,7 +10358,7 @@ msgstr ""
 msgid "Hôm nay là ngày {day}."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:860
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:865
 msgid "Hôm nay muốn xem gì ở"
 msgstr ""
 
@@ -10187,11 +10416,11 @@ msgstr ""
 #: src/components/domain/DisplayNameRow.tsx:89
 #: src/components/domain/PaperList.tsx:120
 #: src/components/ui/ConfirmDialog.tsx:30
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:89
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:64
 #: src/modules/platform/plans/components/FormulaPanel.tsx:194
 #: src/modules/platform/plans/components/RenamePlanDialog.tsx:57
 #: src/modules/platform/users/components/ReasonDialog.tsx:54
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:295
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:437
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:314
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:101
 #: src/modules/tenant/barns/components/ChangeSlotDialog.tsx:68
@@ -10248,11 +10477,11 @@ msgstr ""
 msgid "Huỷ đơn thanh toán?"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:190
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:273
 msgid "Huỷ lịch hạ"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:205
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:297
 msgid "Huỷ lịch hạ để nâng lên gói này"
 msgstr ""
 
@@ -10561,7 +10790,7 @@ msgstr ""
 msgid "Khi gia hạn"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:146
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:204
 msgid "Khi gia hạn {appliesAt}"
 msgstr ""
 
@@ -10626,7 +10855,7 @@ msgstr ""
 msgid "kho còn {tagsLeft} trống"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:617
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:622
 msgid "Kho còn bao nhiêu thức ăn?"
 msgstr ""
 
@@ -10765,7 +10994,7 @@ msgstr ""
 msgid "Không chạm"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:393
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:394
 msgid "Không chẩn đoán, không kê thuốc."
 msgstr ""
 
@@ -10787,8 +11016,8 @@ msgid "Không chuyển được. Thử lại sau."
 msgstr ""
 
 #: src/modules/platform/tickets/components/TicketHistory.tsx:263
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:131
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:132
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:192
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:193
 #: src/modules/tenant/barns/components/CowPanel.tsx:247
 msgid "Không có"
 msgstr ""
@@ -10845,11 +11074,11 @@ msgstr ""
 msgid "Không có gì chờ bạn."
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:197
+#: src/modules/platform/plans/pages/PlansPage.tsx:164
 msgid "Không có gói nào khớp"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:773
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:778
 msgid "Không có hội thoại khớp."
 msgstr ""
 
@@ -10879,7 +11108,7 @@ msgstr ""
 msgid "Không có nhân viên phù hợp."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:106
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:108
 msgid "Không có quyền"
 msgstr ""
 
@@ -10988,7 +11217,7 @@ msgstr ""
 msgid "Không đổi được ô. Thử lại sau."
 msgstr ""
 
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:116
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:91
 msgid "Không đổi được sau khi tạo"
 msgstr ""
 
@@ -11040,11 +11269,12 @@ msgstr ""
 msgid "Không giao được. Thử lại sau."
 msgstr ""
 
-#: src/modules/tenant/account/components/MeterRows.tsx:88
+#: src/modules/tenant/account/components/MeterRows.tsx:134
 msgid "không giới hạn"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:445
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:426
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:448
 msgid "Không giới hạn"
 msgstr ""
 
@@ -11062,8 +11292,8 @@ msgstr ""
 msgid "Không gửi sai"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:135
-#: src/modules/tenant/account/components/OverviewTab.tsx:83
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:197
+#: src/modules/tenant/account/components/OverviewTab.tsx:85
 msgid "Không hạn"
 msgstr ""
 
@@ -11083,7 +11313,7 @@ msgstr ""
 #: src/modules/auth/pages/ForgotPasswordPage.tsx:39
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:35
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:132
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:177
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:176
 msgid "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại."
 msgstr ""
 
@@ -11109,6 +11339,14 @@ msgstr ""
 
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:969
 msgid "Không lô nào có việc theo lịch"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:105
+msgid "Không lưu được cấu hình gói, kiểm tra giá và quyền lợi rồi thử lại."
+msgstr ""
+
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:78
+msgid "Không lưu được giới hạn chung, thử lại."
 msgstr ""
 
 #: src/components/domain/DisplayNameRow.tsx:79
@@ -11264,23 +11502,23 @@ msgstr ""
 msgid "Không tìm thấy “{0}”."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:85
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:87
 msgid "Không tìm thấy dữ liệu"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:94
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:96
 msgid "Không tìm thấy hội thoại"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:88
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:90
 msgid "Không tìm thấy mã bò {missingList} trong trang trại hiện tại (đang nuôi: {sampleList}). Kiểm tra lại mã bò rồi sửa câu hỏi."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:89
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:91
 msgid "Không tìm thấy mã bò {missingList} trong trang trại hiện tại. Kiểm tra lại mã bò rồi sửa câu hỏi."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:90
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:92
 msgid "Không tìm thấy mã bò hoặc dữ liệu bạn hỏi trong trang trại hiện tại. Kiểm tra lại mã bò rồi sửa câu hỏi."
 msgstr ""
 
@@ -11289,7 +11527,7 @@ msgstr ""
 msgid "Không tìm thấy trang này"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:389
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:390
 msgid "Không tự làm: mọi việc là đề xuất, bạn bấm Xác nhận mới tạo."
 msgstr ""
 
@@ -11300,6 +11538,10 @@ msgstr ""
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:2297
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:2306
 msgid "Khu vực"
+msgstr ""
+
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:150
+msgid "Khung lượt AI dùng chung"
 msgstr ""
 
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:150
@@ -11415,12 +11657,24 @@ msgstr ""
 msgid "Kỳ mua"
 msgstr ""
 
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:240
+msgid "Kỳ sau"
+msgstr ""
+
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:203
+msgid "Kỳ sau tính giá mới"
+msgstr ""
+
 #: src/modules/marketing/pages/LandingPage.tsx:713
 msgid "Kỹ sư nông nghiệp quản lý trang trại bò thịt ban ngày"
 msgstr ""
 
 #: src/modules/tenant/support/components/NewTicketPane.tsx:35
 msgid "Kỹ thuật"
+msgstr ""
+
+#: src/modules/tenant/account/components/RenewButton.tsx:108
+msgid "Kỳ tiếp theo đã được thanh toán"
 msgstr ""
 
 #: src/modules/platform/plans/components/PlanRulesDialog.tsx:35
@@ -11441,6 +11695,12 @@ msgstr ""
 
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:213
 msgid "Lãi lô = cộng lãi từng con"
+msgstr ""
+
+#: src/modules/marketing/MarketingPricingCarousel.tsx:68
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:323
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:328
+msgid "Lãi lỗ theo lô"
 msgstr ""
 
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:587
@@ -11482,7 +11742,17 @@ msgid "Làm lại"
 msgstr ""
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:452
-msgid "Làm mới"
+#~ msgid "Làm mới"
+#~ msgstr ""
+
+#: src/modules/tenant/account/components/MeterRows.tsx:84
+#: src/modules/tenant/assistant/useAssistantQuota.ts:37
+msgid "Làm mới sau {h}g {min}p"
+msgstr ""
+
+#: src/modules/tenant/account/components/MeterRows.tsx:84
+#: src/modules/tenant/assistant/useAssistantQuota.ts:38
+msgid "Làm mới sau {min} phút"
 msgstr ""
 
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:186
@@ -11551,7 +11821,7 @@ msgstr ""
 msgid "lần đo trước:"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:272
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:407
 msgid "Lần gia hạn tới"
 msgstr ""
 
@@ -11612,12 +11882,12 @@ msgid "Lên gói"
 msgstr ""
 
 #. placeholder {0}: next.vi
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:641
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:646
 msgid "Lên lịch cho {barn} ăn 2,5 kg {feed} một lần lúc 08:00 ngày {0}, trong 30 phút"
 msgstr ""
 
 #. placeholder {0}: next.vi
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:632
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:637
 msgid "Lên lịch vệ sinh chuồng cho {cow} ngày {0} lúc 08:30 trong 30 phút"
 msgstr ""
 
@@ -11755,7 +12025,7 @@ msgstr ""
 
 #: src/modules/tenant/account/components/HistoryTab.tsx:44
 #: src/modules/tenant/account/components/HistoryTab.tsx:49
-#: src/modules/tenant/account/pages/AccountPage.tsx:75
+#: src/modules/tenant/account/pages/AccountPage.tsx:91
 msgid "Lịch sử thanh toán"
 msgstr ""
 
@@ -11779,7 +12049,7 @@ msgstr ""
 msgid "Lịch tiêm phòng"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:624
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:629
 msgid "Lịch tiêm tuần này"
 msgstr ""
 
@@ -11824,6 +12094,10 @@ msgstr ""
 
 #: src/modules/marketing/pages/LandingPage.tsx:1116
 msgid "Linh hoạt cho Mọi Quy mô Trang trại"
+msgstr ""
+
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:352
+msgid "Linh hoạt từng tháng"
 msgstr ""
 
 #: src/modules/tenant/lots/components/LotKpis.tsx:107
@@ -12042,7 +12316,7 @@ msgstr ""
 msgid "Loại chứng từ"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:194
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:277
 msgid "Loại gói"
 msgstr ""
 
@@ -12120,7 +12394,7 @@ msgstr ""
 msgid "Lọc theo lô"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:355
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:356
 msgid "Lọc theo một người"
 msgstr ""
 
@@ -12128,7 +12402,7 @@ msgstr ""
 msgid "Lọc theo nhóm"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:106
+#: src/modules/platform/plans/pages/PlansPage.tsx:97
 #: src/modules/tenant/guide/guideSteps.ts:139
 msgid "Lọc theo trạng thái"
 msgstr ""
@@ -12147,7 +12421,7 @@ msgid "Lọc yêu cầu"
 msgstr ""
 
 #: src/modules/platform/plans/components/FormulaFields.tsx:199
-#: src/modules/tenant/account/components/planItems.ts:80
+#: src/modules/tenant/account/components/planItems.ts:128
 msgid "Lời lỗ theo lô"
 msgstr ""
 
@@ -12169,7 +12443,6 @@ msgid "Lỗi ứng dụng, đồng bộ, ảnh sàng lọc da AI"
 msgstr ""
 
 #: src/modules/platform/plans/components/PlanRulesDialog.tsx:22
-#: src/modules/platform/plans/pages/PlansPage.tsx:136
 msgid "Luật chung của gói"
 msgstr ""
 
@@ -12210,12 +12483,24 @@ msgstr ""
 msgid "Lưng"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:383
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:384
 msgid "Luôn cần bạn"
 msgstr ""
 
 #: src/modules/tenant/guide/guideSteps.ts:299
 msgid "Lượng thức ăn đã cho, dùng để tính hệ số chuyển hoá thức ăn."
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:299
+msgid "Lượt Agent / khung"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:303
+msgid "Lượt Agent mỗi khung"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:255
+msgid "Lượt AI dùng chung theo khung giờ"
 msgstr ""
 
 #: src/modules/platform/plans/components/FormulaFields.tsx:203
@@ -12231,7 +12516,15 @@ msgid "lượt tạo hôm nay"
 msgstr ""
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:424
-msgid "lượt tháng này"
+#~ msgid "lượt tháng này"
+#~ msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:277
+msgid "Lượt Vision / khung"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:281
+msgid "Lượt Vision mỗi khung"
 msgstr ""
 
 #: src/components/domain/DisplayNameRow.tsx:92
@@ -12256,6 +12549,10 @@ msgstr ""
 msgid "Lưu giai đoạn"
 msgstr ""
 
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:105
+msgid "Lưu giới hạn"
+msgstr ""
+
 #: src/modules/platform/users/pages/UsersPage.tsx:68
 msgid "Lưu lượng"
 msgstr ""
@@ -12265,6 +12562,7 @@ msgstr ""
 msgid "Lưu tên"
 msgstr ""
 
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:375
 #: src/modules/platform/plans/components/FormulaPanel.tsx:207
 msgid "Lưu thành Bản {nextRevision}"
 msgstr ""
@@ -12301,7 +12599,7 @@ msgstr ""
 msgid "Lưu việc"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:308
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:457
 msgid "Lưu, áp dụng khi gia hạn"
 msgstr ""
 
@@ -12367,7 +12665,7 @@ msgstr ""
 msgid "Mã"
 msgstr ""
 
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:65
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:40
 msgid "Mã {code} vừa được dùng. Chọn mã khác."
 msgstr ""
 
@@ -12380,15 +12678,15 @@ msgstr ""
 msgid "MÃ BÒ"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:101
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:103
 msgid "Mã bò {missingList} khớp nhiều bản ghi khác nhau. Nhập chính xác hoa thường mã bò rồi sửa câu hỏi."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:99
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:101
 msgid "Mã bò bị trùng"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:102
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:104
 msgid "Mã bò khớp nhiều bản ghi khác nhau. Nhập chính xác hoa thường mã bò rồi sửa câu hỏi."
 msgstr ""
 
@@ -12410,8 +12708,8 @@ msgstr ""
 msgid "Mã đơn"
 msgstr ""
 
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:115
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:139
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:90
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:114
 msgid "Mã gói"
 msgstr ""
 
@@ -12595,7 +12893,7 @@ msgstr ""
 msgid "Mặt hàng mới"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:176
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:175
 msgid "Mất kết nối"
 msgstr ""
 
@@ -12698,11 +12996,11 @@ msgstr ""
 msgid "Máy chủ chưa nhận thông tin này. Kiểm tra lại rồi lưu lại."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:172
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:171
 msgid "Máy chủ đang gặp sự cố khi xử lý yêu cầu. Thử lại sau ít phút."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:171
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:170
 msgid "Máy chủ gặp lỗi"
 msgstr ""
 
@@ -12730,16 +13028,17 @@ msgstr ""
 msgid "Miền Nam"
 msgstr ""
 
-#: src/components/domain/PriceCard.tsx:118
+#: src/components/domain/PriceCard.tsx:123
 #: src/components/domain/PriceShelf.tsx:354
-#: src/modules/marketing/MarketingPricingCarousel.tsx:53
+#: src/modules/marketing/MarketingPricingCarousel.tsx:55
+#: src/modules/marketing/MarketingPricingCarousel.tsx:89
 #: src/modules/platform/dashboard/pages/DashboardPage.tsx:213
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:159
-#: src/modules/tenant/account/components/planItems.ts:46
+#: src/modules/tenant/account/components/planItems.ts:62
+#: src/modules/tenant/account/components/planItems.ts:94
 msgid "Miễn phí"
 msgstr ""
 
-#: src/modules/marketing/MarketingPricingCarousel.tsx:56
+#: src/modules/marketing/MarketingPricingCarousel.tsx:92
 msgid "Miễn phí đến {cows} con bò"
 msgstr ""
 
@@ -13031,8 +13330,8 @@ msgid "Mới cập nhật trước"
 msgstr ""
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:459
-msgid "Mỗi câu hỏi hoặc đề xuất tính một lượt cho cả trại. Hỏi lại cùng câu khi mạng lỗi không tính thêm."
-msgstr ""
+#~ msgid "Mỗi câu hỏi hoặc đề xuất tính một lượt cho cả trại. Hỏi lại cùng câu khi mạng lỗi không tính thêm."
+#~ msgstr ""
 
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:80
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:215
@@ -13270,16 +13569,16 @@ msgid "Năm {0}"
 msgstr ""
 
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:165
-msgid "Năm sau"
-msgstr ""
+#~ msgid "Năm sau"
+#~ msgstr ""
 
-#: src/modules/tenant/account/components/RenewButton.tsx:68
+#: src/modules/tenant/account/components/RenewButton.tsx:109
 msgid "Năm sau đã được thanh toán"
 msgstr ""
 
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:141
-msgid "Năm sau tính giá mới"
-msgstr ""
+#~ msgid "Năm sau tính giá mới"
+#~ msgstr ""
 
 #: src/modules/tenant/assistant/agentLabels.ts:617
 #: src/modules/tenant/cattle/pages/CowTwinPage.tsx:124
@@ -13299,8 +13598,10 @@ msgstr ""
 msgid "Nâng cấp ngay"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:185
+#: src/modules/tenant/account/components/OverviewTab.tsx:190
+#: src/modules/tenant/account/components/PlansTab.tsx:145
 #: src/modules/tenant/account/components/RequirePlanFeature.tsx:40
+#: src/modules/tenant/assistant/components/QuotaNotice.tsx:17
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:472
 msgid "Nâng gói"
 msgstr ""
@@ -13519,7 +13820,7 @@ msgstr ""
 msgid "Ngày giờ kết thúc dự kiến"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:143
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:204
 msgid "Ngay hôm nay"
 msgstr ""
 
@@ -13697,7 +13998,7 @@ msgstr ""
 
 #: src/modules/platform/plans/components/FormulaFields.tsx:188
 #: src/modules/platform/plans/components/FormulaFields.tsx:192
-#: src/modules/tenant/account/components/MeterRows.tsx:42
+#: src/modules/tenant/account/components/MeterRows.tsx:71
 msgid "người"
 msgstr ""
 
@@ -13878,7 +14179,7 @@ msgstr ""
 msgid "Nhắn thêm vào yêu cầu đang mở sẽ được xử lý nhanh hơn tạo yêu cầu mới."
 msgstr ""
 
-#: src/components/domain/PriceCard.tsx:69
+#: src/components/domain/PriceCard.tsx:74
 msgid "nhân viên"
 msgstr ""
 
@@ -13889,7 +14190,7 @@ msgstr ""
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:317
 #: src/modules/platform/users/components/TrafficBoard.tsx:215
 #: src/modules/platform/users/labels.ts:20
-#: src/modules/tenant/account/components/MeterRows.tsx:32
+#: src/modules/tenant/account/components/MeterRows.tsx:63
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:126
 #: src/modules/tenant/approvals/components/TaskInfoRows.tsx:39
 #: src/modules/tenant/guide/guideSteps.ts:52
@@ -13901,11 +14202,11 @@ msgstr ""
 msgid "Nhân viên"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:148
+#: src/modules/tenant/account/components/OverviewTab.tsx:153
 msgid "NHÂN VIÊN"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:160
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:231
 msgid "Nhân viên · trại"
 msgstr ""
 
@@ -13954,6 +14255,14 @@ msgstr ""
 msgid "Nhân viên đánh dấu thế nào"
 msgstr ""
 
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:141
+msgid "Nhân viên duy nhất tối đa"
+msgstr ""
+
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:137
+msgid "Nhân viên duy nhất tối đa / chủ trại"
+msgstr ""
+
 #: src/modules/marketing/pages/LandingPage.tsx:916
 msgid "Nhân viên ghi nhiệt, cân và chụp da ngay tại chuồng; chủ trại thấy liền trên web, AI sàng lọc sớm viêm da nổi cục. Kết quả hỗ trợ, không thay chẩn đoán thú y."
 msgstr ""
@@ -13989,6 +14298,11 @@ msgstr ""
 
 #: src/modules/platform/tickets/components/TicketActionBanner.tsx:86
 msgid "Nhận xử lý"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:202
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:228
+msgid "Nháp"
 msgstr ""
 
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:28
@@ -14032,8 +14346,8 @@ msgstr ""
 msgid "nhập {startDay}"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:114
-#: src/modules/platform/plans/pages/PlansPage.tsx:153
+#: src/modules/platform/plans/pages/PlansPage.tsx:105
+#: src/modules/platform/plans/pages/PlansPage.tsx:144
 msgid "Nháp & đã ngừng"
 msgstr ""
 
@@ -14263,7 +14577,7 @@ msgstr ""
 msgid "Nhập lý do huỷ"
 msgstr ""
 
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:140
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:115
 msgid "Nhập mã gói"
 msgstr ""
 
@@ -14402,7 +14716,7 @@ msgstr ""
 msgid "Nhập tên giống bò"
 msgstr ""
 
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:106
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:81
 #: src/modules/platform/plans/components/RenamePlanDialog.tsx:73
 msgid "Nhập tên gói"
 msgstr ""
@@ -14602,7 +14916,7 @@ msgstr ""
 #. placeholder {1}: next.vi
 #. placeholder {2}: next.vi
 #. placeholder {3}: next.vi
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:651
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:656
 msgid "Nhờ @{0} dọn máng ăn, bắt đầu {1} lúc 07:00, hạn {2} lúc 08:00, bận đến {3} lúc 07:45."
 msgstr ""
 
@@ -14611,13 +14925,13 @@ msgid "Nhờ chủ trại thêm hoặc mời lại tài khoản nhân viên."
 msgstr ""
 
 #: src/modules/tenant/assistant/components/Composer.tsx:53
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:921
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:935
 #: src/modules/tenant/guide/guideSteps.ts:309
 #: src/modules/tenant/guide/guideSteps.ts:310
 msgid "Nhờ làm"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:367
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:368
 msgid "Nhờ làm được"
 msgstr ""
 
@@ -14659,7 +14973,7 @@ msgstr ""
 msgid "Nội dung"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:127
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:126
 msgid "Nội dung quá dài (tối đa 2.000 ký tự). Rút gọn lại rồi gửi lại."
 msgstr ""
 
@@ -14765,7 +15079,7 @@ msgstr ""
 #: src/components/domain/PasskeyDialog.tsx:101
 #: src/components/domain/PasskeyDialog.tsx:160
 #: src/modules/platform/settings/pages/SettingsPage.tsx:68
-#: src/modules/tenant/account/components/OverviewTab.tsx:235
+#: src/modules/tenant/account/components/OverviewTab.tsx:240
 msgid "Passkey"
 msgstr ""
 
@@ -14854,16 +15168,19 @@ msgstr ""
 msgid "Pháp lý"
 msgstr ""
 
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:94
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:366
 #: src/modules/platform/plans/components/FormulaPanel.tsx:98
 #: src/modules/platform/plans/components/FormulaPanel.tsx:198
 msgid "Phát hành"
 msgstr ""
 
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:92
 #: src/modules/platform/plans/components/FormulaPanel.tsx:96
 msgid "Phát hành {name}?"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:202
+#: src/modules/platform/plans/pages/PlansPage.tsx:169
 msgid "Phát hành một gói để chủ trại thấy."
 msgstr ""
 
@@ -14876,8 +15193,8 @@ msgid "Phát sinh lỗi mới"
 msgstr ""
 
 #: src/modules/platform/plans/components/CreatePlanDialog.tsx:191
-msgid "Phí chung + tiền mỗi con"
-msgstr ""
+#~ msgid "Phí chung + tiền mỗi con"
+#~ msgstr ""
 
 #: src/modules/platform/plans/components/FormulaFields.tsx:163
 #: src/modules/platform/plans/components/FormulaFields.tsx:163
@@ -14900,11 +15217,11 @@ msgstr ""
 
 #: src/components/domain/SessionsDialog.tsx:58
 #: src/modules/platform/settings/pages/SettingsPage.tsx:89
-#: src/modules/tenant/account/components/OverviewTab.tsx:247
+#: src/modules/tenant/account/components/OverviewTab.tsx:252
 msgid "Phiên đăng nhập"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:112
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:114
 msgid "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục."
 msgstr ""
 
@@ -15142,6 +15459,10 @@ msgid "Quét"
 msgstr ""
 
 #: src/components/domain/PriceCard.tsx:71
+msgid "quét bệnh / {winHours} giờ"
+msgstr ""
+
+#: src/components/domain/PriceCard.tsx:71
 msgid "quét bệnh / tháng"
 msgstr ""
 
@@ -15155,16 +15476,21 @@ msgid "Quét da"
 msgstr ""
 
 #: src/modules/platform/plans/components/FormulaFields.tsx:205
-#: src/modules/tenant/account/components/MeterRows.tsx:34
+#: src/modules/tenant/account/components/MeterRows.tsx:65
 #: src/modules/tenant/health/healthLabels.ts:175
 msgid "Quét da AI"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:149
+#: src/modules/tenant/account/components/OverviewTab.tsx:154
 msgid "QUÉT DA AI"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:161
+#: src/modules/marketing/MarketingPricingCarousel.tsx:59
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:222
+msgid "Quét da AI / {winHours} giờ"
+msgstr ""
+
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:232
 msgid "Quét da AI / tháng"
 msgstr ""
 
@@ -15204,6 +15530,10 @@ msgstr ""
 
 #: src/modules/auth/pages/LegalPage.tsx:55
 msgid "Quyền của bạn"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:313
+msgid "Quyền lợi theo gói"
 msgstr ""
 
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:100
@@ -15278,8 +15608,8 @@ msgid "Sàng lọc da bằng AI"
 msgstr ""
 
 #: src/modules/platform/plans/components/CreatePlanDialog.tsx:174
-msgid "Sao chép công thức từ"
-msgstr ""
+#~ msgid "Sao chép công thức từ"
+#~ msgstr ""
 
 #: src/modules/platform/tickets/components/TicketInfoMenu.tsx:88
 msgid "Sao chép mã đơn"
@@ -15327,7 +15657,7 @@ msgstr ""
 msgid "Sau khi chốt"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:272
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:407
 msgid "Sau khi đổi"
 msgstr ""
 
@@ -15397,8 +15727,8 @@ msgstr ""
 msgid "Sổ bệnh, sức khoẻ"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:158
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:239
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:229
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:372
 msgid "Số bò"
 msgstr ""
 
@@ -15439,7 +15769,7 @@ msgid "Số di động 10 số, đầu 03, 05, 07, 08 hoặc 09"
 msgstr ""
 
 #: src/modules/auth/components/RegisterFarmForm.tsx:323
-#: src/modules/tenant/account/components/OverviewTab.tsx:229
+#: src/modules/tenant/account/components/OverviewTab.tsx:234
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:142
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:715
 msgid "Số điện thoại"
@@ -15659,8 +15989,9 @@ msgstr ""
 msgid "Sửa"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:894
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1026
+#: src/modules/tenant/assistant/components/QuotaNotice.tsx:60
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:908
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1051
 msgid "Sửa câu"
 msgstr ""
 
@@ -15692,8 +16023,8 @@ msgstr ""
 msgid "Sửa giá thức ăn"
 msgstr ""
 
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:124
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:125
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:99
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:100
 msgid "Sửa mã"
 msgstr ""
 
@@ -15868,10 +16199,10 @@ msgstr ""
 #: src/modules/platform/users/components/Details.tsx:99
 #: src/modules/platform/users/components/LogBoard.tsx:74
 #: src/modules/platform/users/components/LogBoard.tsx:171
-#: src/modules/tenant/account/components/OverviewTab.tsx:204
-#: src/modules/tenant/account/pages/AccountPage.tsx:79
-#: src/modules/tenant/account/pages/AccountPage.tsx:80
-#: src/modules/tenant/account/pages/AccountPage.tsx:87
+#: src/modules/tenant/account/components/OverviewTab.tsx:209
+#: src/modules/tenant/account/pages/AccountPage.tsx:96
+#: src/modules/tenant/account/pages/AccountPage.tsx:99
+#: src/modules/tenant/account/pages/AccountPage.tsx:106
 #: src/modules/tenant/billing/components/CheckoutDialog.tsx:405
 #: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:330
 #: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:358
@@ -16004,6 +16335,11 @@ msgstr ""
 msgid "Tạm ngưng trại"
 msgstr ""
 
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:204
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:230
+msgid "Tạm tắt"
+msgstr ""
+
 #: src/modules/tenant/approvals/components/SaleReview.tsx:85
 #: src/modules/tenant/approvals/components/SaleReview.tsx:197
 msgid "Tạm tính"
@@ -16134,8 +16470,8 @@ msgstr ""
 msgid "Tạo chuồng mới và ghi sức chứa."
 msgstr ""
 
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:71
-#: src/modules/platform/plans/pages/PlansPage.tsx:129
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:46
+#: src/modules/platform/plans/pages/PlansPage.tsx:120
 msgid "Tạo gói"
 msgstr ""
 
@@ -16179,7 +16515,7 @@ msgstr ""
 msgid "Tạo ngày"
 msgstr ""
 
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:97
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:72
 msgid "Tạo nháp"
 msgstr ""
 
@@ -16321,7 +16657,8 @@ msgstr ""
 msgid "Tên giai đoạn {0}"
 msgstr ""
 
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:105
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:80
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:155
 #: src/modules/platform/plans/components/FormulaPanel.tsx:155
 #: src/modules/platform/plans/components/RenamePlanDialog.tsx:72
 msgid "Tên gói"
@@ -16469,7 +16806,7 @@ msgstr ""
 msgid "Thanh toán"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:299
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:446
 msgid "Thanh toán {pay}"
 msgstr ""
 
@@ -16480,6 +16817,10 @@ msgstr ""
 #: src/modules/platform/users/eventModel.ts:22
 #: src/modules/tenant/billing/components/CheckoutDialog.tsx:314
 msgid "Thanh toán gói"
+msgstr ""
+
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:366
+msgid "Thanh toán theo năm"
 msgstr ""
 
 #: src/modules/tenant/assistant/agentLabels.ts:377
@@ -16609,14 +16950,14 @@ msgstr ""
 msgid "Thêm {label}"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:256
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:389
 #: src/modules/tenant/account/components/HerdStepper.tsx:34
 msgid "Thêm {step} con"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:172
-msgid "Thêm {stepOf} con"
-msgstr ""
+#: src/modules/platform/plans/pages/PlansPage.tsx:180
+#~ msgid "Thêm {stepOf} con"
+#~ msgstr ""
 
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:779
 msgid "Thêm bữa"
@@ -16810,7 +17151,7 @@ msgstr ""
 msgid "Theo người"
 msgstr ""
 
-#: src/modules/marketing/MarketingPricingCarousel.tsx:49
+#: src/modules/marketing/MarketingPricingCarousel.tsx:85
 msgid "Theo số bò, thanh toán theo năm"
 msgstr ""
 
@@ -16818,12 +17159,12 @@ msgstr ""
 msgid "theo số đã chi"
 msgstr ""
 
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:121
-#: src/modules/platform/plans/components/CreatePlanDialog.tsx:152
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:96
+#: src/modules/platform/plans/components/CreatePlanDialog.tsx:127
 msgid "Theo tên"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:141
+#: src/modules/tenant/account/components/OverviewTab.tsx:146
 msgid "Theo trại"
 msgstr ""
 
@@ -16877,7 +17218,7 @@ msgstr ""
 msgid "Thiết lập chuồng"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:123
+#: src/modules/platform/plans/pages/PlansPage.tsx:114
 msgid "Thiết lập gói dịch vụ"
 msgstr ""
 
@@ -17015,7 +17356,7 @@ msgstr ""
 msgid "Thông số {code}"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:224
+#: src/modules/tenant/account/components/OverviewTab.tsx:229
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:212
 #: src/modules/tenant/barns/components/CowPanel.tsx:217
 #: src/modules/tenant/health/components/CasePanel.tsx:58
@@ -17038,6 +17379,10 @@ msgstr ""
 msgid "Thông tin chung"
 msgstr ""
 
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:153
+msgid "Thông tin gói"
+msgstr ""
+
 #: src/modules/platform/messages/pages/MessagesPage.tsx:67
 #: src/modules/platform/messages/pages/MessagesPage.tsx:117
 msgid "Thông tin hội thoại"
@@ -17047,7 +17392,7 @@ msgstr ""
 msgid "Thông tin lần cho ăn"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:355
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:356
 msgid "Thông tin nhân viên"
 msgstr ""
 
@@ -17125,6 +17470,14 @@ msgstr ""
 msgid "Thứ 7"
 msgstr ""
 
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:172
+msgid "Thứ bậc gói"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:168
+msgid "Thứ bậc gói (tier)"
+msgstr ""
+
 #: src/modules/tenant/dashboard/components/CashIsland.tsx:85
 msgid "Thu chi tháng {monthNo}"
 msgstr ""
@@ -17153,8 +17506,8 @@ msgstr ""
 
 #: src/components/ui/QueryState.tsx:60
 #: src/modules/auth/pages/VerifyEmailPage.tsx:156
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:886
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1004
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:900
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1029
 msgid "Thử lại"
 msgstr ""
 
@@ -17180,7 +17533,7 @@ msgstr ""
 msgid "Thử tên chuồng hay mã bò khác, hoặc bỏ bộ lọc lô."
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:200
+#: src/modules/platform/plans/pages/PlansPage.tsx:167
 msgid "Thử tên hoặc mã khác."
 msgstr ""
 
@@ -17409,6 +17762,22 @@ msgstr ""
 msgid "Tiếp tục thanh toán"
 msgstr ""
 
+#: src/modules/tenant/account/components/planItems.ts:38
+#~ msgid "Tiết kiệm {pct} · Trả tiền {eqMonths} tháng"
+#~ msgstr ""
+
+#: src/modules/tenant/account/components/planItems.ts:38
+msgid "Tiết kiệm {pct} · Trả tiền 10 tháng"
+msgstr ""
+
+#: src/modules/tenant/account/components/planItems.ts:40
+msgid "Tiết kiệm {pct} so với trả theo tháng"
+msgstr ""
+
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:366
+msgid "Tiết kiệm {yearlySavingsPct}"
+msgstr ""
+
 #: src/modules/tenant/support/components/NewTicketPane.tsx:260
 msgid "Tiêu đề"
 msgstr ""
@@ -17442,12 +17811,12 @@ msgstr ""
 msgid "Tìm đơn hỗ trợ"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:98
+#: src/modules/platform/plans/pages/PlansPage.tsx:89
 msgid "Tìm gói theo tên, mã"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:750
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:751
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:755
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:756
 msgid "Tìm hội thoại"
 msgstr ""
 
@@ -17591,7 +17960,7 @@ msgstr ""
 msgid "tính cho {cowsText} con"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:603
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:608
 msgid "Tình hình sức khoẻ đàn tháng này"
 msgstr ""
 
@@ -17661,7 +18030,7 @@ msgstr ""
 msgid "Toàn bộ bò đã xếp chuồng"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:355
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:356
 msgid "Toàn bộ lịch sử"
 msgstr ""
 
@@ -17753,7 +18122,7 @@ msgstr ""
 
 #: src/layouts/platformNav.ts:25
 #: src/modules/platform/dashboard/pages/DashboardPage.tsx:120
-#: src/modules/tenant/account/pages/AccountPage.tsx:73
+#: src/modules/tenant/account/pages/AccountPage.tsx:89
 #: src/modules/tenant/cattle/pages/CowTwinPage.tsx:208
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:584
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:705
@@ -17814,7 +18183,7 @@ msgstr ""
 msgid "Tra cứu, tạm dừng và mở lại trang trại"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:281
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:420
 msgid "Trả hôm nay"
 msgstr ""
 
@@ -17840,7 +18209,7 @@ msgstr ""
 msgid "Trả phí"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:281
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:420
 msgid "Trả thêm hôm nay"
 msgstr ""
 
@@ -17857,19 +18226,19 @@ msgstr ""
 
 #: src/modules/platform/dashboard/pages/DashboardPage.tsx:326
 #: src/modules/platform/plans/components/FormulaFields.tsx:197
-#: src/modules/tenant/account/components/MeterRows.tsx:47
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:860
+#: src/modules/tenant/account/components/MeterRows.tsx:72
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:865
 msgid "trại"
 msgstr ""
 
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:184
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:394
-#: src/modules/tenant/account/components/MeterRows.tsx:37
+#: src/modules/tenant/account/components/MeterRows.tsx:68
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:265
 msgid "Trại"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:146
+#: src/modules/tenant/account/components/OverviewTab.tsx:151
 msgid "TRẠI"
 msgstr ""
 
@@ -17912,8 +18281,8 @@ msgid "Trại đã có số này: {0}"
 msgstr ""
 
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:122
-msgid "Trại đã dùng hết lượt Trợ lý AI trong tháng này. Nâng gói hoặc chờ sang tháng sau."
-msgstr ""
+#~ msgid "Trại đã dùng hết lượt Trợ lý AI trong tháng này. Nâng gói hoặc chờ sang tháng sau."
+#~ msgstr ""
 
 #: src/modules/platform/users/components/TrafficBoard.tsx:493
 msgid "Trại dùng AI nhiều nhất"
@@ -17944,6 +18313,14 @@ msgstr ""
 
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:157
 msgid "Trạng thái đơn"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:195
+msgid "Trạng thái kỳ 1 tháng"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:221
+msgid "Trạng thái kỳ 12 tháng"
 msgstr ""
 
 #: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:305
@@ -17988,12 +18365,20 @@ msgstr ""
 msgid "Trang trại đã sẵn sàng. Đang mở trang quản lý…"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:81
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:83
 msgid "Trang trại hiện chưa có bò đang nuôi và không tìm thấy dữ liệu khớp yêu cầu. Hãy thêm hồ sơ bò hoặc sửa câu hỏi."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:80
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:82
 msgid "Trang trại hiện chưa có bò đang nuôi và không tìm thấy mã bò {missingList}. Hãy thêm hồ sơ bò hoặc hỏi về tổng quan trang trại."
+msgstr ""
+
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:130
+msgid "Trang trại hoạt động tối đa"
+msgstr ""
+
+#: src/modules/platform/plans/components/SharedCapsDialog.tsx:126
+msgid "Trang trại hoạt động tối đa / chủ trại"
 msgstr ""
 
 #: src/modules/platform/auth/pages/AdminLoginPage.tsx:15
@@ -18102,25 +18487,36 @@ msgstr ""
 #: src/layouts/tenantNav.ts:45
 #: src/modules/marketing/IPadStory.tsx:211
 #: src/modules/platform/plans/components/FormulaFields.tsx:206
-#: src/modules/tenant/account/components/MeterRows.tsx:36
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:228
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:236
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:728
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:736
+#: src/modules/tenant/account/components/MeterRows.tsx:67
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:229
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:237
+#: src/modules/tenant/assistant/components/QuotaNotice.tsx:42
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:733
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:741
 #: src/modules/tenant/guide/guideSteps.ts:93
 #: src/modules/tenant/guide/guideSteps.ts:94
 msgid "Trợ lý AI"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:150
+#: src/modules/tenant/account/components/OverviewTab.tsx:155
 msgid "TRỢ LÝ AI"
 msgstr ""
 
 #: src/components/domain/PriceCard.tsx:70
+msgid "trợ lý AI / {winHours} giờ"
+msgstr ""
+
+#: src/modules/marketing/MarketingPricingCarousel.tsx:64
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:223
+msgid "Trợ lý AI / {winHours} giờ"
+msgstr ""
+
+#: src/components/domain/PriceCard.tsx:70
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:427
 msgid "trợ lý AI / tháng"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:162
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:233
 msgid "Trợ lý AI / tháng"
 msgstr ""
 
@@ -18133,15 +18529,15 @@ msgstr ""
 msgid "Trợ lý AI trong app: việc còn lại hôm nay, ghi cân, ghi cho ăn, ghi tiêm"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:152
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:151
 msgid "Trợ lý còn đang trả lời câu trước. Đợi vài giây rồi thử lại."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:166
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:165
 msgid "Trợ lý tạm gián đoạn"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:167
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:166
 msgid "Trợ lý tạm thời không phản hồi. Thử lại sau ít phút."
 msgstr ""
 
@@ -18226,7 +18622,7 @@ msgstr ""
 msgid "trước. Nhận xử lý để chuyển sang Đang xử lý và báo khách là đã có người tiếp nhận."
 msgstr ""
 
-#: src/modules/marketing/MarketingPricingCarousel.tsx:146
+#: src/modules/marketing/MarketingPricingCarousel.tsx:191
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:862
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:415
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:421
@@ -18238,7 +18634,7 @@ msgstr ""
 msgid "từ {0}:"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:182
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:265
 msgid "từ {bookedAt}"
 msgstr ""
 
@@ -18367,9 +18763,9 @@ msgstr ""
 msgid "Từ số"
 msgstr ""
 
-#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:315
-msgid "Tự về Miễn phí khi hết kỳ"
-msgstr ""
+#: src/modules/tenant/account/components/ChangePlanDrawer.tsx:476
+#~ msgid "Tự về Miễn phí khi hết kỳ"
+#~ msgstr ""
 
 #: src/components/domain/TicketStepper.tsx:32
 msgid "Tự xác nhận"
@@ -18422,6 +18818,10 @@ msgstr ""
 msgid "Tuổi, tháng"
 msgstr ""
 
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:244
+msgid "Tương đương {monthlyEqText} đ/tháng · Tiết kiệm {yearlySavingsText} đ/năm ({savingsPctText}%)"
+msgstr ""
+
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:253
 msgid "tuỳ chọn"
 msgstr ""
@@ -18441,6 +18841,10 @@ msgstr ""
 
 #: src/components/domain/SessionsDialog.tsx:51
 msgid "Ứng dụng hiện trường"
+msgstr ""
+
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:247
+msgid "Ưu đãi chuẩn: trả tiền 10 tháng, dùng 12 tháng"
 msgstr ""
 
 #: src/modules/tenant/assistant/agentLabels.ts:378
@@ -18905,7 +19309,7 @@ msgstr ""
 msgid "Vượt chỗ trống của chuồng · chọn thêm hoặc tạo chuồng mới"
 msgstr ""
 
-#: src/modules/tenant/account/components/OverviewTab.tsx:79
+#: src/modules/tenant/account/components/OverviewTab.tsx:81
 msgid "Vượt hạn mức"
 msgstr ""
 
@@ -19047,7 +19451,7 @@ msgid "Xem các chuồng của lô"
 msgstr ""
 
 #: src/modules/tenant/account/components/AddFarmDialog.tsx:218
-#: src/modules/tenant/account/components/OverviewTab.tsx:183
+#: src/modules/tenant/account/components/OverviewTab.tsx:188
 msgid "Xem các gói"
 msgstr ""
 
@@ -19082,12 +19486,11 @@ msgstr ""
 msgid "Xem ghi tiêm"
 msgstr ""
 
-#: src/modules/platform/plans/pages/PlansPage.tsx:158
 #: src/modules/tenant/account/components/HerdStepper.tsx:20
 msgid "Xem giá cho"
 msgstr ""
 
-#: src/modules/tenant/account/components/MeterRows.tsx:100
+#: src/modules/tenant/account/components/MeterRows.tsx:153
 msgid "Xem gói có mục này"
 msgstr ""
 
@@ -19455,7 +19858,7 @@ msgstr ""
 msgid "Yêu cầu ban đầu"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:141
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:140
 msgid "Yêu cầu bị xung đột"
 msgstr ""
 
@@ -19488,7 +19891,7 @@ msgstr ""
 msgid "Yêu cầu đã gửi, chờ bộ phận hỗ trợ tiếp nhận"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:156
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:155
 msgid "Yêu cầu đã hết hạn"
 msgstr ""
 
@@ -19523,7 +19926,7 @@ msgstr ""
 msgid "Yêu cầu sẽ được đóng. Đánh giá giúp SmartCattle hỗ trợ tốt hơn."
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:157
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:156
 msgid "Yêu cầu trước đã hết thời gian chờ. Bấm Thử lại để gửi lượt mới."
 msgstr ""
 

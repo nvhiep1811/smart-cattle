@@ -137,7 +137,7 @@ const BY_CODE: Record<string, MessageDescriptor> = {
   },
   AI_USAGE_LIMIT_EXCEEDED: /*i18n*/ {
     id: 'error.AI_USAGE_LIMIT_EXCEEDED',
-    message: 'Đã hết lượt AI của tháng này. Nâng gói hoặc chờ sang tháng.',
+    message: 'Đã hết lượt AI trong khung hiện tại. Chờ khung mới hoặc nâng gói.',
   },
   AI_REQUEST_IN_PROGRESS: /*i18n*/ {
     id: 'error.AI_REQUEST_IN_PROGRESS',
