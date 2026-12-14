@@ -8,8 +8,9 @@ import { accountKeys, useAccountOverview } from '@/hooks/queries/tenant/useAccou
 import { useServicePlans } from '@/hooks/queries/tenant/useFarmsBilling';
 import { useAuth } from '@/hooks/useAuth';
 import { useFarmSession } from '@/hooks/useFarmSession';
-import { ChangePasswordDialog } from '@/layouts/tenant/ChangePasswordDialog';
-import { PasskeyDialog } from '@/layouts/tenant/PasskeyDialog';
+import { ChangePasswordDialog } from '@/components/domain/ChangePasswordDialog';
+import { PasskeyDialog } from '@/components/domain/PasskeyDialog';
+import { SessionsDialog } from '@/components/domain/SessionsDialog';
 import { clampCows, minCows as minCowsFor } from '../accountModel';
 import { AddFarmDialog } from '../components/AddFarmDialog';
 import { ChangePlanDrawer } from '../components/ChangePlanDrawer';
@@ -26,7 +27,7 @@ const TABS: Tab[] = ['overview', 'plans', 'history'];
 
 export const AccountPage: React.FC = () => {
   const { t } = useLingui();
-  const { logout, reloadUser } = useAuth();
+  const { logout, reloadUser, apiUser, completePasswordChange } = useAuth();
   const client = useQueryClient();
   const navigate = useNavigate();
   const { currentFarmId } = useFarmSession();
@@ -34,6 +35,7 @@ export const AccountPage: React.FC = () => {
   const overview = useAccountOverview(currentFarmId);
   const catalog = useServicePlans();
   const [passkeys, setPasskeys] = useState(false);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
 
   const asked = params.get('tab');
@@ -135,6 +137,7 @@ export const AccountPage: React.FC = () => {
                 onChange={() => openChange()}
                 onSeePlans={() => setTab('plans')}
                 onPasskeys={() => setPasskeys(true)}
+                onSessions={() => setSessionsOpen(true)}
                 onPassword={() => setChangingPassword(true)}
                 onLogout={async () => {
                   await logout();
@@ -173,8 +176,15 @@ export const AccountPage: React.FC = () => {
       {resumeFarm && resumeOrder && (
         <ResumeCheckout farmId={resumeFarm} orderId={resumeOrder} onDone={clearIntent} />
       )}
-      {passkeys && <PasskeyDialog onClose={() => setPasskeys(false)} />}
-      {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
+      {passkeys && <PasskeyDialog onClose={() => setPasskeys(false)} onChanged={reloadUser} />}
+      {changingPassword && (
+        <ChangePasswordDialog
+          account={apiUser}
+          onChanged={completePasswordChange}
+          onClose={() => setChangingPassword(false)}
+        />
+      )}
+      {sessionsOpen && <SessionsDialog onClose={() => setSessionsOpen(false)} />}
     </section>
   );
 };

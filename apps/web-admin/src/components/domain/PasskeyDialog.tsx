@@ -16,7 +16,6 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog } from '@/components/ui/Dialog';
 import { IconButton } from '@/components/ui/IconButton';
 import { TextField } from '@/components/ui/TextField';
-import { useAuth } from '@/hooks/useAuth';
 
 const KEY = ['account', 'passkeys'] as const;
 
@@ -45,12 +44,18 @@ const deviceName = () => {
 };
 
 /**
- * The owner's Passkeys: the ones saved on the account, and adding one on this device. Adding asks for the password
+ * The signed-in account's Passkeys (owner portal and Super Admin console): the ones saved on the account, and adding one on this device. Adding asks for the password
  * again (the server wants a recent check), then the browser's own Passkey prompt (Touch ID, Windows Hello, phone).
  */
-export const PasskeyDialog = ({ onClose }: { onClose: () => void }) => {
+export const PasskeyDialog = ({
+  onClose,
+  onChanged,
+}: {
+  onClose: () => void;
+  /** Runs after a key is added or removed, e.g. to reload the signed-in user. */
+  onChanged?: () => Promise<unknown> | void;
+}) => {
   const { t, i18n } = useLingui();
-  const { reloadUser } = useAuth();
   const client = useQueryClient();
   const keys = useQuery({ queryKey: KEY, queryFn: listPasskeys });
   const [name, setName] = useState(deviceName);
@@ -64,7 +69,7 @@ export const PasskeyDialog = ({ onClose }: { onClose: () => void }) => {
     onSuccess: async () => {
       setPassword('');
       setAdded(true);
-      await Promise.all([client.invalidateQueries({ queryKey: KEY }), reloadUser()]);
+      await Promise.all([client.invalidateQueries({ queryKey: KEY }), onChanged?.()]);
     },
     onError: (err) => {
       if (passkeyCancelled(err)) return;
@@ -82,7 +87,7 @@ export const PasskeyDialog = ({ onClose }: { onClose: () => void }) => {
   const remove = useMutation({
     mutationFn: (id: string) => deletePasskey(id),
     onSuccess: async () => {
-      await Promise.all([client.invalidateQueries({ queryKey: KEY }), reloadUser()]);
+      await Promise.all([client.invalidateQueries({ queryKey: KEY }), onChanged?.()]);
     },
   });
 

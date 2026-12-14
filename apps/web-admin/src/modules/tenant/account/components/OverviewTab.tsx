@@ -1,8 +1,9 @@
 import { useLingui } from '@lingui/react/macro';
 import React, { useState } from 'react';
-import { CreditCard, Fingerprint, KeyRound, LogOut } from 'lucide-react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { CreditCard, Fingerprint, KeyRound, LogOut, MonitorSmartphone } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { saveMyDisplayName } from '@/api/authApi';
+import { DisplayNameRow } from '@/components/domain/DisplayNameRow';
 import { useAuth } from '@/hooks/useAuth';
 import { accountKeys } from '@/hooks/queries/tenant/useAccount';
 import type { AccountOverview } from '@/api/tenant/account';
@@ -17,98 +18,21 @@ import { MeterRows } from './MeterRows';
 import { RenewButton } from './RenewButton';
 
 function DisplayNameEditor({ name }: { name: string }) {
-  const { t } = useLingui();
   const { reloadUser } = useAuth();
   const client = useQueryClient();
-  const [draft, setDraft] = useState<string | null>(null);
-  const editButton = React.useRef<HTMLButtonElement>(null);
-  const finish = () => {
-    setDraft(null);
-    requestAnimationFrame(() => editButton.current?.focus());
-  };
-  const save = useMutation({
-    mutationFn: saveMyDisplayName,
-    retry: false,
-    onSuccess: async (user) => {
-      // Account data spans farms. Do not leave a stale name behind when switching farms.
-      const queryKey = [...accountKeys.all, 'overview'];
-      await client.cancelQueries({ queryKey });
-      client.setQueriesData<AccountOverview>({ queryKey }, (current) =>
-        current && current.profile.email === user.email && user.displayName
-          ? { ...current, profile: { ...current.profile, displayName: user.displayName } }
-          : current,
-      );
-      finish();
-      await Promise.allSettled([client.invalidateQueries({ queryKey }), reloadUser()]);
-    },
-  });
-  if (draft === null) {
-    return (
-      <IosRow label={t`Họ tên`}>
-        <span className="inline-flex max-w-full items-center gap-2">
-          <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
-          <button
-            ref={editButton}
-            type="button"
-            className="min-h-11 min-w-11 shrink-0 rounded-lg text-sm font-bold text-brand-ink hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-focus"
-            onClick={() => {
-              save.reset();
-              setDraft(name);
-            }}
-          >
-            {t`Sửa`}
-          </button>
-        </span>
-      </IosRow>
+  const save = async (displayName: string) => {
+    const user = await saveMyDisplayName(displayName);
+    // Account data spans farms. Do not leave a stale name behind when switching farms.
+    const queryKey = [...accountKeys.all, 'overview'];
+    await client.cancelQueries({ queryKey });
+    client.setQueriesData<AccountOverview>({ queryKey }, (current) =>
+      current && current.profile.email === user.email && user.displayName
+        ? { ...current, profile: { ...current.profile, displayName: user.displayName } }
+        : current,
     );
-  }
-  const trimmed = draft.trim();
-  const canSave = !!trimmed && trimmed !== name && !/\p{Cc}/u.test(trimmed) && !save.isPending;
-  return (
-    <form
-      className="flex flex-col gap-2 p-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (canSave) save.mutate(trimmed);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !save.isPending) finish();
-      }}
-    >
-      <label htmlFor="account-name" className="text-sm font-semibold">{t`Họ tên`}</label>
-      <input
-        autoFocus
-        autoComplete="name"
-        id="account-name"
-        required
-        maxLength={150}
-        value={draft}
-        disabled={save.isPending}
-        onChange={(event) => {
-          if (save.isError) save.reset();
-          setDraft(event.target.value);
-        }}
-        className="h-11 min-w-0 rounded-xl border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-focus"
-      />
-      {save.isError && (
-        <p role="alert" className="text-sm text-danger">{t`Không lưu được, thử lại.`}</p>
-      )}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          size="compact"
-          disabled={save.isPending}
-          onClick={finish}
-        >
-          {t`Huỷ`}
-        </Button>
-        <Button type="submit" size="compact" disabled={!canSave}>
-          {save.isPending ? t`Đang lưu…` : t`Lưu`}
-        </Button>
-      </div>
-    </form>
-  );
+    void Promise.allSettled([client.invalidateQueries({ queryKey }), reloadUser()]);
+  };
+  return <DisplayNameRow name={name} onSave={save} />;
 }
 
 const HEAD_CHIP =
@@ -123,9 +47,20 @@ export const OverviewTab: React.FC<{
   onChange: () => void;
   onSeePlans: () => void;
   onPasskeys: () => void;
+  onSessions: () => void;
   onPassword: () => void;
   onLogout: () => void;
-}> = ({ farmId, data, plans, onChange, onSeePlans, onPasskeys, onPassword, onLogout }) => {
+}> = ({
+  farmId,
+  data,
+  plans,
+  onChange,
+  onSeePlans,
+  onPasskeys,
+  onSessions,
+  onPassword,
+  onLogout,
+}) => {
   const { t } = useLingui();
   const { plan, profile, isFree } = data;
   const cows = formatNumber(plan.cows);
@@ -304,6 +239,12 @@ export const OverviewTab: React.FC<{
               <span className="flex items-center gap-2.5 text-[14.5px] font-semibold">
                 <KeyRound className="h-[17px] w-[17px]" aria-hidden />
                 {t`Đổi mật khẩu`}
+              </span>
+            </button>
+            <button type="button" onClick={onSessions} className={actionRowClass}>
+              <span className="flex items-center gap-2.5 text-[14.5px] font-semibold">
+                <MonitorSmartphone className="h-[17px] w-[17px]" aria-hidden />
+                {t`Phiên đăng nhập`}
               </span>
             </button>
           </IosSection>
