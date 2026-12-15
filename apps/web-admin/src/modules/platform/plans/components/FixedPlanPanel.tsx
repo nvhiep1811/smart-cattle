@@ -1,21 +1,24 @@
-import { formatNumber } from '@/utils/format';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, ChevronLeft, ChevronRight, CreditCard, Pencil } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CreditCard, Pencil } from 'lucide-react';
 import { ApiError } from '@/api/http';
 import { changePlanStatus, updateFixedPricing, type AdminPlan } from '@/api/admin/servicePlans';
 import { Button } from '@/components/ui/Button';
 import { IosRow, IosSection } from '@/components/ui/IosPanel';
 import { glassGroupClass, glassGroupItemClass, iconButtonClass } from '@/components/ui/classes';
+import { Select } from '@/components/ui/Select';
 import { useConfirm } from '@/components/ui/useConfirm';
 import { CarePanelHeader } from '@/modules/tenant/lots/components/CareDayPanel';
 import {
   computePeriodSavings,
   parseFixedDraft,
+  quoteYearlyPrice,
+  type SavingsTarget,
   type FixedPlanDraft,
   type PeriodStatus,
 } from '../fixedPlanModel';
+import { YearlySavingsEditor } from './YearlySavingsEditor';
 import { RenamePlanDialog } from './RenamePlanDialog';
 
 const initialDraft = (plan: AdminPlan): FixedPlanDraft => {
@@ -50,22 +53,28 @@ export const FixedPlanPanel: React.FC<{
   const p = plan.plan;
   const cfg = plan.fixedConfig;
   const [draft, setDraft] = useState<FixedPlanDraft>(() => initialDraft(plan));
+  const [target, setTarget] = useState<SavingsTarget | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [confirmElement, ask] = useConfirm();
 
-  const parsed = useMemo(() => parseFixedDraft(draft, p.defaultPlan), [draft, p.defaultPlan]);
-  const savings = useMemo(() => {
-    if (parsed.monthlyPriceVnd === null || parsed.yearlyPriceVnd === null) return null;
-    try {
-      return computePeriodSavings(parsed.monthlyPriceVnd, parsed.yearlyPriceVnd);
-    } catch {
-      return null;
-    }
-  }, [parsed.monthlyPriceVnd, parsed.yearlyPriceVnd]);
+  // Keep the manual price intact while previewing a target. Only the final VND price is saved.
+  const quote = target && quoteYearlyPrice(draft.monthlyPriceVnd, target);
+  const pricedDraft = quote ? { ...draft, yearlyPriceVnd: String(quote.priceVnd ?? '') } : draft;
+  const parsed = parseFixedDraft(pricedDraft, p.defaultPlan);
+  const { monthlyPriceVnd, yearlyPriceVnd } = parsed;
+  const validPrices = !parsed.errors.monthlyPriceVnd && !parsed.errors.yearlyPriceVnd;
+  const savings = useMemo(
+    () =>
+      validPrices && monthlyPriceVnd !== null && yearlyPriceVnd !== null
+        ? computePeriodSavings(monthlyPriceVnd, yearlyPriceVnd)
+        : null,
+    [validPrices, monthlyPriceVnd, yearlyPriceVnd],
+  );
 
   const expectedRevision = cfg?.fixedPolicyRevision ?? 0;
   const isFixedAlready = cfg?.pricingModel === 'FIXED_PERIOD';
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initialDraft(plan));
+  const dirty =
+    Boolean(quote?.error) || JSON.stringify(pricedDraft) !== JSON.stringify(initialDraft(plan));
   const isDraftPlan = plan.status !== 'ACTIVE' && !p.defaultPlan;
 
   const save = useMutation({
@@ -106,17 +115,32 @@ export const FixedPlanPanel: React.FC<{
         : '';
 
   const inputClass =
-    'h-9 w-32 rounded-[9px] border-0 bg-surface-sunken px-3 text-right text-[14px] font-bold tabular-nums text-ink shadow-[inset_0_0_0_1px_var(--color-line)] outline-none focus:bg-surface focus:shadow-[inset_0_0_0_1.5px_var(--color-brand)] disabled:opacity-45 aria-invalid:shadow-[inset_0_0_0_1.5px_var(--color-danger)]';
-  const selectClass =
-    'h-9 rounded-[9px] border-0 bg-surface-sunken px-2.5 text-[13px] font-semibold text-ink shadow-[inset_0_0_0_1px_var(--color-line)] outline-none focus:bg-surface focus:shadow-[inset_0_0_0_1.5px_var(--color-brand)]';
+    'h-9 min-w-0 rounded-[9px] border-0 bg-surface-sunken px-3 text-right text-[14px] font-bold tabular-nums text-ink shadow-[inset_0_0_0_1px_var(--color-line)] outline-none focus:bg-surface focus:shadow-[inset_0_0_0_1.5px_var(--color-brand)] disabled:opacity-45 aria-invalid:shadow-[inset_0_0_0_1.5px_var(--color-danger)]';
+  const statusOptions = [
+    { value: 'DRAFT', label: t`Nháp` },
+    { value: 'ACTIVE', label: t`Đang bán` },
+    { value: 'DISABLED', label: t`Tạm tắt` },
+  ] satisfies { value: PeriodStatus; label: string }[];
+  const periods = [
+    {
+      label: t`Gói 1 tháng`,
+      priceLabel: t`Giá 1 tháng (VND)`,
+      statusLabel: t`Trạng thái kỳ 1 tháng`,
+      priceKey: 'monthlyPriceVnd',
+      statusKey: 'monthlyStatus',
+    },
+    {
+      label: t`Gói 12 tháng`,
+      priceLabel: t`Giá 12 tháng (VND)`,
+      statusLabel: t`Trạng thái kỳ 12 tháng`,
+      priceKey: 'yearlyPriceVnd',
+      statusKey: 'yearlyStatus',
+    },
+  ] as const;
   const checkClass =
     'h-[18px] w-[18px] shrink-0 cursor-pointer accent-brand disabled:cursor-default';
 
   const nextRevision = expectedRevision + 1;
-  const monthlyEqText = savings ? formatNumber(savings.monthlyEquivalentRoundedVnd) : '';
-  const yearlySavingsText = savings ? formatNumber(savings.yearlySavingsVnd) : '';
-  const savingsPctText =
-    savings?.savingsPercentRounded != null ? String(savings.savingsPercentRounded) : '';
 
   return (
     <>
@@ -179,76 +203,44 @@ export const FixedPlanPanel: React.FC<{
         </IosSection>
 
         <IosSection title={t`Giá cố định theo kỳ (VND)`}>
-          <IosRow label={t`Gói 1 tháng`}>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                inputMode="numeric"
-                aria-label={t`Giá 1 tháng (VND)`}
-                aria-invalid={Boolean(parsed.errors.monthlyPriceVnd)}
-                disabled={p.defaultPlan}
-                value={draft.monthlyPriceVnd}
-                onChange={(e) => setDraft({ ...draft, monthlyPriceVnd: e.target.value })}
-                className={inputClass}
-              />
-              <select
-                aria-label={t`Trạng thái kỳ 1 tháng`}
-                value={draft.monthlyStatus}
-                onChange={(e) =>
-                  setDraft({ ...draft, monthlyStatus: e.target.value as PeriodStatus })
-                }
-                className={selectClass}
-              >
-                <option value="DRAFT">{t`Nháp`}</option>
-                <option value="ACTIVE">{t`Đang bán`}</option>
-                <option value="DISABLED">{t`Tạm tắt`}</option>
-              </select>
+          {periods.map(({ label, priceKey, priceLabel, statusKey, statusLabel }) => (
+            <div key={priceKey} className="@container px-4 py-2.5">
+              <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-2 @min-[22rem]:grid-cols-[1fr_8rem_7.5rem]">
+                <span className="col-span-full text-[14.5px] text-ink-muted @min-[22rem]:col-span-1">
+                  {label}
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label={priceLabel}
+                  aria-invalid={Boolean(parsed.errors[priceKey])}
+                  disabled={p.defaultPlan}
+                  value={pricedDraft[priceKey]}
+                  onChange={(e) => {
+                    if (priceKey === 'yearlyPriceVnd') setTarget(null);
+                    setDraft({ ...draft, [priceKey]: e.target.value });
+                  }}
+                  className={`${inputClass} w-full`}
+                />
+                <Select<PeriodStatus>
+                  aria-label={statusLabel}
+                  value={draft[statusKey]}
+                  onChange={(status) => setDraft({ ...draft, [statusKey]: status })}
+                  options={statusOptions}
+                  align="end"
+                  size="sm"
+                  className="h-9! w-full"
+                />
+              </div>
             </div>
-          </IosRow>
-          <IosRow label={t`Gói 12 tháng`}>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                inputMode="numeric"
-                aria-label={t`Giá 12 tháng (VND)`}
-                aria-invalid={Boolean(parsed.errors.yearlyPriceVnd)}
-                disabled={p.defaultPlan}
-                value={draft.yearlyPriceVnd}
-                onChange={(e) => setDraft({ ...draft, yearlyPriceVnd: e.target.value })}
-                className={inputClass}
-              />
-              <select
-                aria-label={t`Trạng thái kỳ 12 tháng`}
-                value={draft.yearlyStatus}
-                onChange={(e) =>
-                  setDraft({ ...draft, yearlyStatus: e.target.value as PeriodStatus })
-                }
-                className={selectClass}
-              >
-                <option value="DRAFT">{t`Nháp`}</option>
-                <option value="ACTIVE">{t`Đang bán`}</option>
-                <option value="DISABLED">{t`Tạm tắt`}</option>
-              </select>
-            </div>
-          </IosRow>
-          {savings && !p.defaultPlan && (
-            <div className="px-4 py-3 text-[13px]">
-              {savings.warnNoSavings ? (
-                <div className="flex items-center gap-2 font-semibold text-warning">
-                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
-                  <span>{t`Giá 12 tháng không rẻ hơn 12 × giá tháng — hệ thống sẽ ẩn nhãn tiết kiệm.`}</span>
-                </div>
-              ) : savings.hasSavings ? (
-                <div className="flex flex-col gap-1 text-ink-muted">
-                  <span>
-                    {t`Tương đương ${monthlyEqText} đ/tháng · Tiết kiệm ${yearlySavingsText} đ/năm (${savingsPctText}%)`}
-                  </span>
-                  {savings.payTenMonths && (
-                    <span className="font-semibold text-brand">{t`Ưu đãi chuẩn: trả tiền 10 tháng, dùng 12 tháng`}</span>
-                  )}
-                </div>
-              ) : null}
-            </div>
+          ))}
+          {!p.defaultPlan && (
+            <YearlySavingsEditor
+              target={target}
+              onChange={setTarget}
+              savings={savings}
+              error={quote?.error}
+            />
           )}
         </IosSection>
 
@@ -282,7 +274,7 @@ export const FixedPlanPanel: React.FC<{
                 aria-invalid={Boolean(parsed.errors.aiVisionWindowLimit)}
                 value={draft.aiVisionWindowLimit}
                 onChange={(e) => setDraft({ ...draft, aiVisionWindowLimit: e.target.value })}
-                className={inputClass}
+                className={`${inputClass} w-32`}
               />
             </IosRow>
           )}
@@ -304,7 +296,7 @@ export const FixedPlanPanel: React.FC<{
                 aria-invalid={Boolean(parsed.errors.aiAgentWindowLimit)}
                 value={draft.aiAgentWindowLimit}
                 onChange={(e) => setDraft({ ...draft, aiAgentWindowLimit: e.target.value })}
-                className={inputClass}
+                className={`${inputClass} w-32`}
               />
             </IosRow>
           )}
@@ -352,7 +344,10 @@ export const FixedPlanPanel: React.FC<{
           variant="secondary"
           size="compact"
           disabled={save.isPending}
-          onClick={() => setDraft(initialDraft(plan))}
+          onClick={() => {
+            setTarget(null);
+            setDraft(initialDraft(plan));
+          }}
         >
           {t`Đặt lại`}
         </Button>
