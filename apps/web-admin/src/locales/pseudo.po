@@ -2739,7 +2739,7 @@ msgstr ""
 msgid "Bị tạm ngưng"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:146
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:147
 msgid "Bình quân tháng"
 msgstr ""
 
@@ -8981,7 +8981,7 @@ msgstr ""
 msgid "Giá 12 tháng (VND)"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:160
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:161
 msgid "Giá 12 tháng không rẻ hơn 12 × giá tháng — hệ thống sẽ ẩn nhãn tiết kiệm."
 msgstr ""
 
@@ -8994,7 +8994,7 @@ msgstr ""
 msgid "Giá bán qua các lô"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:142
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:143
 msgid "Giá cả năm"
 msgstr ""
 
@@ -9080,11 +9080,11 @@ msgstr ""
 msgid "Giá mua"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:44
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:45
 msgid "Giá năm phải từ 1 đến 999.999.999.999 đ."
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:131
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:132
 msgid "Giá năm tự cập nhật theo giá tháng. Nhập giá năm để tính thủ công."
 msgstr ""
 
@@ -9182,7 +9182,7 @@ msgstr ""
 msgid "Giảm giá 1.000đ"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:98
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:99
 msgid "Giảm số tháng tặng"
 msgstr ""
 
@@ -13488,7 +13488,7 @@ msgstr ""
 msgid "Mua {plan}"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:138
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:139
 msgid "Mua 12 tháng lẻ"
 msgstr ""
 
@@ -14377,7 +14377,7 @@ msgstr ""
 msgid "Nháp & đã ngừng"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:132
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:133
 msgid "Nhập % hoặc số tháng tặng để tự tính giá năm."
 msgstr ""
 
@@ -14522,7 +14522,7 @@ msgstr ""
 msgid "Nhập giá mua mỗi con (0 nếu tặng)"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:42
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:43
 msgid "Nhập giá tháng lớn hơn 0 để tính giá năm."
 msgstr ""
 
@@ -14702,7 +14702,7 @@ msgstr ""
 msgid "Nhập số tháng"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:38
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:39
 msgid "Nhập số tháng nguyên từ 0 đến 11."
 msgstr ""
 
@@ -14845,7 +14845,7 @@ msgstr ""
 msgid "Nhập triệu chứng"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:40
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:41
 msgid "Nhập từ 0 đến 99,99%, tối đa 2 chữ số thập phân."
 msgstr ""
 
@@ -15929,7 +15929,7 @@ msgstr ""
 msgid "Số sao"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:91
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:92
 msgid "Số tháng tặng"
 msgstr ""
 
@@ -16432,7 +16432,7 @@ msgstr ""
 msgid "Tăng lần cân cuối"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:119
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:120
 msgid "Tăng số tháng tặng"
 msgstr ""
 
@@ -17815,7 +17815,7 @@ msgstr ""
 msgid "Tiếp tục thanh toán"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:151
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:152
 msgid "Tiết kiệm"
 msgstr ""
 
@@ -17835,7 +17835,7 @@ msgstr ""
 msgid "Tiết kiệm {yearlySavingsPct}"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:51
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:52
 msgid "Tiết kiệm khi mua năm"
 msgstr ""
 
@@ -18274,7 +18274,7 @@ msgstr ""
 msgid "Trả thêm hôm nay"
 msgstr ""
 
-#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:129
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:130
 msgid "Trả tiền {paidMonths} tháng, dùng đủ 12 tháng."
 msgstr ""
 

@@ -29,7 +29,8 @@ export function YearlySavingsEditor({ target, onChange, savings, error }: Props)
         ? String(equivalent)
         : '';
   const count = Number(months);
-  const step = (delta: number) => onChange({ freeMonths: String(count + delta) });
+  const step = (delta: number) =>
+    onChange({ freeMonths: String(Math.min(11, Math.max(0, count + delta))) });
   const paidMonths = 12 - count;
   const stepClass =
     'grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg text-brand-ink hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-35';
@@ -96,7 +97,7 @@ export function YearlySavingsEditor({ target, onChange, savings, error }: Props)
             className={stepClass}
             onClick={() => step(-1)}
             aria-label={t`Giảm số tháng tặng`}
-            disabled={error === 'months' || !(count > 0)}
+            disabled={!Number.isInteger(count) || count <= 0}
           >
             <Minus className="h-4 w-4" aria-hidden />
           </button>
@@ -117,7 +118,7 @@ export function YearlySavingsEditor({ target, onChange, savings, error }: Props)
             className={stepClass}
             onClick={() => step(1)}
             aria-label={t`Tăng số tháng tặng`}
-            disabled={error === 'months' || !(count < 11)}
+            disabled={!Number.isInteger(count) || count >= 11}
           >
             <Plus className="h-4 w-4" aria-hidden />
           </button>
