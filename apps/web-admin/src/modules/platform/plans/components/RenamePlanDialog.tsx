@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { TextField } from '@/components/ui/TextField';
 import { closeDialog } from '@/components/ui/dialogActions';
-import { useDialogDraft } from '@/hooks/useDialogDraft';
+import { usePlatformDialogDraft } from '@/hooks/useDialogDraft';
 
 // A plan on sale keeps its price, code and limits; only the name farm owners read changes, at once, on every card.
 // Orders already placed keep the name they were placed with.
@@ -17,7 +17,7 @@ export const RenamePlanDialog: React.FC<{
   onClose: () => void;
   onRenamed: () => void;
 }> = ({ plan, onClose, onRenamed }) => {
-  const draft = useDialogDraft(`rename-plan:${plan.plan.id}`);
+  const draft = usePlatformDialogDraft(`rename-plan:${plan.plan.id}`);
   const { t } = useLingui();
   const [name, setName] = draft.useField('name', plan.plan.name);
   const trimmed = name.trim();

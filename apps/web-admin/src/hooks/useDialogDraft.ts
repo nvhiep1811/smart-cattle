@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useFarmSession } from '@/hooks/useFarmSession';
+import { usePlatformSession } from '@/hooks/usePlatformSession';
 import { clearDraft, readDraft, writeDraft } from '@/utils/drafts';
 
 const VERSION = 1;
@@ -20,6 +21,16 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export const useDialogDraft = (form: string | null) => {
   const userId = useAuth().user?.id ?? '';
   const farmId = useFarmSession().currentFarmId ?? '';
+  return useScopedDialogDraft(form, userId, farmId);
+};
+
+// Platform admins have no farm session. Keep their drafts separate from tenant forms.
+export const usePlatformDialogDraft = (form: string) => {
+  const userId = usePlatformSession().user?.id ?? '';
+  return useScopedDialogDraft(form, userId, 'platform');
+};
+
+const useScopedDialogDraft = (form: string | null, userId: string, farmId: string) => {
   const on = !!form && !!userId;
   const [stored] = useState<Record<string, unknown>>(() =>
     on ? (readDraft<Record<string, unknown>>(form, VERSION, userId, farmId)?.fields ?? {}) : {},
