@@ -10,14 +10,14 @@ import { TextField } from '@/components/ui/TextField';
 import { controlClass } from '@/components/ui/classes';
 import { closeDialog } from '@/components/ui/dialogActions';
 import { cleanCode, codeFromName, codeProblem } from '../planModel';
-import { useDialogDraft } from '@/hooks/useDialogDraft';
+import { usePlatformDialogDraft } from '@/hooks/useDialogDraft';
 
 export const CreatePlanDialog: React.FC<{
   plans: AdminPlan[];
   onClose: () => void;
   onCreated: (plan: AdminPlan) => void;
 }> = ({ plans, onClose, onCreated }) => {
-  const draft = useDialogDraft('create-plan:new');
+  const draft = usePlatformDialogDraft('create-plan:new');
   const { t } = useLingui();
   const taken = useMemo(() => new Set(plans.map((p) => p.plan.code)), [plans]);
   const [name, setName] = draft.useField('name', '');

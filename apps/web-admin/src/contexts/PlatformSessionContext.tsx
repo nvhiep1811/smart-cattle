@@ -12,6 +12,7 @@ import { loginWithPasskey } from '../api/passkeyApi';
 import { queryClient } from '../api/queryClient';
 import { isCookieTransport } from '../config/runtime';
 import type { ApiUser, AuthResponse } from '../types/api';
+import { clearAllDrafts } from '../utils/drafts';
 import {
   NotPlatformAdminError,
   PlatformSessionContext,
@@ -55,6 +56,7 @@ export const PlatformSessionProvider: React.FC<{ children: React.ReactNode }> = 
 
   useEffect(() => {
     const onExpired = () => {
+      clearAllDrafts('platform');
       setUser(null);
       setStatus('anonymous');
     };
@@ -70,6 +72,7 @@ export const PlatformSessionProvider: React.FC<{ children: React.ReactNode }> = 
       if (!localStorage.getItem(syncKey)) {
         clearAuthSession();
         queryClient.clear();
+        clearAllDrafts('platform');
         setUser(null);
         setStatus('anonymous');
       }
@@ -117,6 +120,7 @@ export const PlatformSessionProvider: React.FC<{ children: React.ReactNode }> = 
     await logoutSession();
     clearAuthSession();
     queryClient.clear();
+    clearAllDrafts('platform');
     setUser(null);
     setStatus('anonymous');
   }, []);
@@ -125,6 +129,7 @@ export const PlatformSessionProvider: React.FC<{ children: React.ReactNode }> = 
     await queryClient.cancelQueries();
     clearAuthSession();
     queryClient.clear();
+    clearAllDrafts('platform');
     setUser(null);
     setStatus('anonymous');
   }, []);

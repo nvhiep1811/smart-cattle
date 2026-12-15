@@ -186,3 +186,29 @@ export const parseFixedDraft = (draft: FixedPlanDraft, isDefaultPlan: boolean): 
       : null,
   };
 };
+
+export type SavingsTarget = { percent: string } | { freeMonths: string };
+export type YearlyQuote =
+  | { priceVnd: number; error?: never }
+  | { priceVnd: null; error: 'monthly' | 'percent' | 'months' | 'yearly' };
+
+/** Calculate the full year's price from a monthly amount. Round once, to the nearest đồng. */
+export const quoteYearlyPrice = (monthly: string, target: SavingsTarget): YearlyQuote => {
+  const amount = parseNonNegativeInt(monthly);
+  if (!amount || amount > MAX_PRICE_VND) return { priceVnd: null, error: 'monthly' };
+
+  let priceVnd: number;
+  if ('freeMonths' in target) {
+    if (!/^(?:[0-9]|1[01])$/.test(target.freeMonths)) return { priceVnd: null, error: 'months' };
+    priceVnd = amount * (12 - Number(target.freeMonths));
+  } else {
+    const match = /^(\d{1,2})(?:[.,](\d{1,2}))?$/.exec(target.percent.trim());
+    if (!match) return { priceVnd: null, error: 'percent' };
+    const basisPoints = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+    // The intermediate product can exceed Number.MAX_SAFE_INTEGER at the upper price limit.
+    priceVnd = Number((BigInt(amount * 12) * BigInt(10_000 - basisPoints) + 5_000n) / 10_000n);
+  }
+  return priceVnd > 0 && priceVnd <= MAX_PRICE_VND
+    ? { priceVnd }
+    : { priceVnd: null, error: 'yearly' };
+};

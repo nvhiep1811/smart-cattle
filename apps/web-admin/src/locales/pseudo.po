@@ -2547,8 +2547,8 @@ msgid "Báo cáo & tăng trọng"
 msgstr ""
 
 #: src/modules/marketing/MarketingPricingCarousel.tsx:67
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:314
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:319
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:306
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:311
 #: src/modules/tenant/account/components/planItems.ts:126
 msgid "Báo cáo FCR"
 msgstr ""
@@ -2611,13 +2611,13 @@ msgstr ""
 msgid "bao/con"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:267
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:272
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:259
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:264
 msgid "Bật AI Chẩn đoán da"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:289
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:294
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:281
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:286
 msgid "Bật AI Trợ lý"
 msgstr ""
 
@@ -2737,6 +2737,10 @@ msgstr ""
 
 #: src/modules/platform/dashboard/pages/DashboardPage.tsx:219
 msgid "Bị tạm ngưng"
+msgstr ""
+
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:147
+msgid "Bình quân tháng"
 msgstr ""
 
 #: src/modules/tenant/assistant/agentLabels.ts:283
@@ -4237,6 +4241,10 @@ msgstr ""
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:254
 msgid "Chọn gói và số bò, xem số phải trả"
 msgstr ""
+
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:84
+#~ msgid "Chọn hoặc nhập % để tự tính giá năm từ giá tháng."
+#~ msgstr ""
 
 #: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:111
 msgid "Chọn hoặc nhập mã thẻ"
@@ -6116,7 +6124,7 @@ msgstr ""
 msgid "Còn {days} ngày"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:346
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:338
 msgid "Còn {errorCount} chỗ cần sửa"
 msgstr ""
 
@@ -7079,8 +7087,7 @@ msgstr ""
 msgid "Đang áp dụng…"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:203
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:229
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:121
 #: src/modules/platform/plans/pages/PlansPage.tsx:102
 msgid "Đang bán"
 msgstr ""
@@ -7363,7 +7370,7 @@ msgstr ""
 
 #: src/components/domain/DisplayNameRow.tsx:92
 #: src/modules/auth/pages/ResetPasswordPage.tsx:213
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:375
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:370
 #: src/modules/platform/plans/components/SharedCapsDialog.tsx:105
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:457
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:317
@@ -7501,7 +7508,7 @@ msgstr ""
 msgid "ĐANG PHÁT HÀNH"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:366
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:361
 #: src/modules/platform/plans/components/FormulaPanel.tsx:198
 msgid "Đang phát hành…"
 msgstr ""
@@ -7863,7 +7870,7 @@ msgstr ""
 msgid "Đạt · nhập {head} con"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:357
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:352
 msgid "Đặt lại"
 msgstr ""
 
@@ -8132,11 +8139,11 @@ msgstr ""
 msgid "Đo {0}"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:256
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:248
 msgid "Độ dài khung (giờ)"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:260
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:252
 #: src/modules/platform/plans/components/SharedCapsDialog.tsx:155
 msgid "Độ dài khung AI"
 msgstr ""
@@ -8272,7 +8279,7 @@ msgstr ""
 msgid "Đổi tên {name}"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:160
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:184
 #: src/modules/platform/plans/components/FormulaPanel.tsx:160
 #: src/modules/platform/plans/components/RenamePlanDialog.tsx:40
 msgid "Đổi tên gói"
@@ -8966,15 +8973,15 @@ msgstr ""
 msgid "Giá 1 {unitName}"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:187
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:127
 msgid "Giá 1 tháng (VND)"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:213
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:134
 msgid "Giá 12 tháng (VND)"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:239
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:161
 msgid "Giá 12 tháng không rẻ hơn 12 × giá tháng — hệ thống sẽ ẩn nhãn tiết kiệm."
 msgstr ""
 
@@ -8987,6 +8994,10 @@ msgstr ""
 msgid "Giá bán qua các lô"
 msgstr ""
 
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:143
+msgid "Giá cả năm"
+msgstr ""
+
 #: src/modules/tenant/account/components/PlansTab.tsx:117
 msgid "Giá cho {herd} con · kỳ 12 tháng · dùng chung mọi trại · đang nuôi {kept} con"
 msgstr ""
@@ -8996,7 +9007,7 @@ msgstr ""
 msgid "Giá cố định · dùng chung mọi trại"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:181
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:205
 msgid "Giá cố định theo kỳ (VND)"
 msgstr ""
 
@@ -9067,6 +9078,14 @@ msgstr ""
 
 #: src/modules/tenant/assistant/agentLabels.ts:572
 msgid "Giá mua"
+msgstr ""
+
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:45
+msgid "Giá năm phải từ 1 đến 999.999.999.999 đ."
+msgstr ""
+
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:132
+msgid "Giá năm tự cập nhật theo giá tháng. Nhập giá năm để tính thủ công."
 msgstr ""
 
 #: src/modules/tenant/approvals/components/StockReceiptReview.tsx:41
@@ -9161,6 +9180,10 @@ msgstr ""
 
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:555
 msgid "Giảm giá 1.000đ"
+msgstr ""
+
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:99
+msgid "Giảm số tháng tặng"
 msgstr ""
 
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:564
@@ -9582,11 +9605,11 @@ msgstr ""
 msgid "Gọi"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:182
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:126
 msgid "Gói 1 tháng"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:208
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:133
 msgid "Gói 12 tháng"
 msgstr ""
 
@@ -9683,22 +9706,22 @@ msgid "Gói này không còn bán, chọn gói khác"
 msgstr ""
 
 #: src/components/domain/PriceShelf.tsx:315
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:141
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:165
 #: src/modules/platform/plans/components/FormulaPanel.tsx:141
 msgid "Gói sau"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:93
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:102
 msgid "Gói sẽ xuất hiện trên bảng giá công khai với các kỳ đang bật."
 msgstr ""
 
 #: src/components/domain/PriceShelf.tsx:305
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:131
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:155
 #: src/modules/platform/plans/components/FormulaPanel.tsx:131
 msgid "Gói trước"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:103
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:112
 msgid "Gói vừa đổi ở nơi khác. Đã tải lại, kiểm tra rồi thử lại."
 msgstr ""
 
@@ -10179,8 +10202,8 @@ msgid "Hỗ trợ theo từng trang trại. Nhờ chủ trại mời bạn vào 
 msgstr ""
 
 #: src/modules/marketing/MarketingPricingCarousel.tsx:69
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:332
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:337
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:324
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:329
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:225
 msgid "Hỗ trợ ưu tiên"
 msgstr ""
@@ -11341,7 +11364,7 @@ msgstr ""
 msgid "Không lô nào có việc theo lịch"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:105
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:114
 msgid "Không lưu được cấu hình gói, kiểm tra giá và quyền lợi rồi thử lại."
 msgstr ""
 
@@ -11698,8 +11721,8 @@ msgid "Lãi lô = cộng lãi từng con"
 msgstr ""
 
 #: src/modules/marketing/MarketingPricingCarousel.tsx:68
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:323
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:328
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:315
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:320
 msgid "Lãi lỗ theo lô"
 msgstr ""
 
@@ -12491,15 +12514,15 @@ msgstr ""
 msgid "Lượng thức ăn đã cho, dùng để tính hệ số chuyển hoá thức ăn."
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:299
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:291
 msgid "Lượt Agent / khung"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:303
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:295
 msgid "Lượt Agent mỗi khung"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:255
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:247
 msgid "Lượt AI dùng chung theo khung giờ"
 msgstr ""
 
@@ -12519,11 +12542,11 @@ msgstr ""
 #~ msgid "lượt tháng này"
 #~ msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:277
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:269
 msgid "Lượt Vision / khung"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:281
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:273
 msgid "Lượt Vision mỗi khung"
 msgstr ""
 
@@ -12562,7 +12585,7 @@ msgstr ""
 msgid "Lưu tên"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:375
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:370
 #: src/modules/platform/plans/components/FormulaPanel.tsx:207
 msgid "Lưu thành Bản {nextRevision}"
 msgstr ""
@@ -13465,6 +13488,10 @@ msgstr ""
 msgid "Mua {plan}"
 msgstr ""
 
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:139
+msgid "Mua 12 tháng lẻ"
+msgstr ""
+
 #: src/modules/tenant/tasks/components/WorkActions.tsx:442
 msgid "Mưa bão"
 msgstr ""
@@ -14300,8 +14327,7 @@ msgstr ""
 msgid "Nhận xử lý"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:202
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:228
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:120
 msgid "Nháp"
 msgstr ""
 
@@ -14349,6 +14375,10 @@ msgstr ""
 #: src/modules/platform/plans/pages/PlansPage.tsx:105
 #: src/modules/platform/plans/pages/PlansPage.tsx:144
 msgid "Nháp & đã ngừng"
+msgstr ""
+
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:133
+msgid "Nhập % hoặc số tháng tặng để tự tính giá năm."
 msgstr ""
 
 #: src/modules/tenant/account/components/AddFarmDialog.tsx:93
@@ -14490,6 +14520,10 @@ msgstr ""
 
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:734
 msgid "Nhập giá mua mỗi con (0 nếu tặng)"
+msgstr ""
+
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:43
+msgid "Nhập giá tháng lớn hơn 0 để tính giá năm."
 msgstr ""
 
 #: src/modules/platform/plans/components/FormulaFields.tsx:51
@@ -14668,6 +14702,10 @@ msgstr ""
 msgid "Nhập số tháng"
 msgstr ""
 
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:39
+msgid "Nhập số tháng nguyên từ 0 đến 11."
+msgstr ""
+
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1656
 msgid "Nhập số thẻ, mỗi số một dòng"
 msgstr ""
@@ -14805,6 +14843,10 @@ msgstr ""
 
 #: src/modules/tenant/cattle/twin/RecordDialogs.tsx:213
 msgid "Nhập triệu chứng"
+msgstr ""
+
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:41
+msgid "Nhập từ 0 đến 99,99%, tối đa 2 chữ số thập phân."
 msgstr ""
 
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:971
@@ -15168,14 +15210,14 @@ msgstr ""
 msgid "Pháp lý"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:94
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:366
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:103
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:361
 #: src/modules/platform/plans/components/FormulaPanel.tsx:98
 #: src/modules/platform/plans/components/FormulaPanel.tsx:198
 msgid "Phát hành"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:92
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:101
 #: src/modules/platform/plans/components/FormulaPanel.tsx:96
 msgid "Phát hành {name}?"
 msgstr ""
@@ -15532,7 +15574,7 @@ msgstr ""
 msgid "Quyền của bạn"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:313
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:305
 msgid "Quyền lợi theo gói"
 msgstr ""
 
@@ -15885,6 +15927,10 @@ msgstr ""
 
 #: src/modules/tenant/support/components/RateTicketDialog.tsx:78
 msgid "Số sao"
+msgstr ""
+
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:92
+msgid "Số tháng tặng"
 msgstr ""
 
 #. placeholder {0}: ownBad.slice(0, 3).join(', ')
@@ -16335,8 +16381,7 @@ msgstr ""
 msgid "Tạm ngưng trại"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:204
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:230
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:122
 msgid "Tạm tắt"
 msgstr ""
 
@@ -16375,12 +16420,20 @@ msgstr ""
 msgid "Tăng 1.000đ"
 msgstr ""
 
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:77
+#~ msgid "Tặng 2 tháng"
+#~ msgstr ""
+
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:556
 msgid "Tăng giá 1.000đ"
 msgstr ""
 
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:414
 msgid "Tăng lần cân cuối"
+msgstr ""
+
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:120
+msgid "Tăng số tháng tặng"
 msgstr ""
 
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:565
@@ -16658,7 +16711,7 @@ msgid "Tên giai đoạn {0}"
 msgstr ""
 
 #: src/modules/platform/plans/components/CreatePlanDialog.tsx:80
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:155
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:179
 #: src/modules/platform/plans/components/FormulaPanel.tsx:155
 #: src/modules/platform/plans/components/RenamePlanDialog.tsx:72
 msgid "Tên gói"
@@ -17379,7 +17432,7 @@ msgstr ""
 msgid "Thông tin chung"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:153
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:177
 msgid "Thông tin gói"
 msgstr ""
 
@@ -17470,11 +17523,11 @@ msgstr ""
 msgid "Thứ 7"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:172
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:196
 msgid "Thứ bậc gói"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:168
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:192
 msgid "Thứ bậc gói (tier)"
 msgstr ""
 
@@ -17762,6 +17815,10 @@ msgstr ""
 msgid "Tiếp tục thanh toán"
 msgstr ""
 
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:152
+msgid "Tiết kiệm"
+msgstr ""
+
 #: src/modules/tenant/account/components/planItems.ts:38
 #~ msgid "Tiết kiệm {pct} · Trả tiền {eqMonths} tháng"
 #~ msgstr ""
@@ -17776,6 +17833,10 @@ msgstr ""
 
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:366
 msgid "Tiết kiệm {yearlySavingsPct}"
+msgstr ""
+
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:52
+msgid "Tiết kiệm khi mua năm"
 msgstr ""
 
 #: src/modules/tenant/support/components/NewTicketPane.tsx:260
@@ -18213,6 +18274,10 @@ msgstr ""
 msgid "Trả thêm hôm nay"
 msgstr ""
 
+#: src/modules/platform/plans/components/YearlySavingsEditor.tsx:130
+msgid "Trả tiền {paidMonths} tháng, dùng đủ 12 tháng."
+msgstr ""
+
 #: src/modules/tenant/cattle/twin/LesionsTab.tsx:85
 #: src/modules/tenant/cattle/twin/LesionsTab.tsx:155
 #: src/modules/tenant/cattle/twin/LesionsTab.tsx:156
@@ -18315,11 +18380,11 @@ msgstr ""
 msgid "Trạng thái đơn"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:195
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:128
 msgid "Trạng thái kỳ 1 tháng"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:221
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:135
 msgid "Trạng thái kỳ 12 tháng"
 msgstr ""
 
@@ -18818,9 +18883,9 @@ msgstr ""
 msgid "Tuổi, tháng"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:244
-msgid "Tương đương {monthlyEqText} đ/tháng · Tiết kiệm {yearlySavingsText} đ/năm ({savingsPctText}%)"
-msgstr ""
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:240
+#~ msgid "Tương đương {monthlyEqText} đ/tháng · Tiết kiệm {yearlySavingsText} đ/năm ({savingsPctText}%)"
+#~ msgstr ""
 
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:253
 msgid "tuỳ chọn"
@@ -18843,9 +18908,9 @@ msgstr ""
 msgid "Ứng dụng hiện trường"
 msgstr ""
 
-#: src/modules/platform/plans/components/FixedPlanPanel.tsx:247
-msgid "Ưu đãi chuẩn: trả tiền 10 tháng, dùng 12 tháng"
-msgstr ""
+#: src/modules/platform/plans/components/FixedPlanPanel.tsx:243
+#~ msgid "Ưu đãi chuẩn: trả tiền 10 tháng, dùng 12 tháng"
+#~ msgstr ""
 
 #: src/modules/tenant/assistant/agentLabels.ts:378
 #: src/modules/tenant/assistant/agentLabels.ts:539

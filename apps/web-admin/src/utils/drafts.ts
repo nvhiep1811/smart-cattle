@@ -66,12 +66,14 @@ export const clearDraft = (form: string, user: string, farm: string) => {
   }
 };
 
-/** Every draft of this browser, at sign-out. */
-export const clearAllDrafts = () => {
+/** Clear a single scope at sign-out, or every draft if the scope is omitted. */
+export const clearAllDrafts = (scope?: string) => {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const key = localStorage.key(i);
-      if (key?.startsWith(PREFIX)) localStorage.removeItem(key);
+      if (key?.startsWith(PREFIX) && (scope === undefined || key.endsWith(`:${scope}`))) {
+        localStorage.removeItem(key);
+      }
     }
   } catch {
     // Nothing kept to clear.
