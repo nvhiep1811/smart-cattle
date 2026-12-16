@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Send, ShieldAlert } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
@@ -37,6 +38,7 @@ export function UrgentSheet({
   onHold: (reason: string) => void;
   onClose: () => void;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const [step, setStep] = useState<'choose' | 'send' | 'hold'>(start);
   const [reason, setReason] = useState('');
@@ -62,28 +64,28 @@ export function UrgentSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={step === 'hold' ? 'Không gửi' : 'Khẩn'}
+      title={step === 'hold' ? tr`Không gửi` : tr`Khẩn`}
       description={words}
     >
       {step === 'choose' ? (
         <View style={{ gap: u(10) }}>
-          {cattleId && onSend && button('Gửi', ShieldAlert, 'danger', () => setStep('send'))}
-          {button('Không gửi', Send, 'plain', () => setStep('hold'))}
+          {cattleId && onSend && button(tr`Gửi`, ShieldAlert, 'danger', () => setStep('send'))}
+          {button(tr`Không gửi`, Send, 'plain', () => setStep('hold'))}
         </View>
       ) : step === 'send' && cattleId && onSend ? (
         <SendStep cattleId={cattleId} busy={busy} onSend={onSend} />
       ) : (
         <View style={{ gap: u(12) }}>
           <TextField
-            label="Vì sao không gửi?"
+            label={tr`Vì sao không gửi?`}
             value={reason}
             onChangeText={setReason}
             maxLength={500}
             multiline
-            placeholder="Nhập lý do"
+            placeholder={tr`Nhập lý do`}
           />
           {button(
-            'Gửi lý do cho chủ trại',
+            tr`Gửi lý do cho chủ trại`,
             Send,
             'brand',
             () => onHold(reason.trim()),
@@ -105,6 +107,7 @@ function SendStep({
   busy: boolean;
   onSend: (separation: Separation, proof: Photo) => void;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const barns = useSeparationBarns();
   const cow = useCowLast(cattleId);
@@ -119,7 +122,7 @@ function SendStep({
         <ProofRow proof={proof} onTake={() => void takeProof().then((p) => p && setProof(p))} />
       </View>
       <SheetButton
-        label="Gửi"
+        label={tr`Gửi`}
         icon={ShieldAlert}
         tone="danger"
         busy={busy}

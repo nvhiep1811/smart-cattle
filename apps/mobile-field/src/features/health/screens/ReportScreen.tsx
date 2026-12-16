@@ -1,3 +1,5 @@
+import { t as ui } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -58,17 +60,43 @@ const localNow = () => {
 
 const LEVEL = {
   PULL: {
-    title: 'Kéo ra ngay',
-    sub: 'Chủ trại được báo đỏ, quyết trong 30 phút',
+    get title() {
+      return ui`Kéo ra ngay`;
+    },
+    get sub() {
+      return ui`Chủ trại được báo đỏ, quyết trong 30 phút`;
+    },
     tone: 'danger',
     icon: ShieldAlert,
   },
-  WATCH: { title: 'Theo dõi', sub: 'Chủ trại quyết trong 2 giờ', tone: 'warning', icon: Eye },
-  NOTE: { title: 'Ghi nhận', sub: 'Chủ trại xem trong ngày', tone: 'brand', icon: NotebookPen },
+  WATCH: {
+    get title() {
+      return ui`Theo dõi`;
+    },
+    get sub() {
+      return ui`Chủ trại quyết trong 2 giờ`;
+    },
+    tone: 'warning',
+    icon: Eye,
+  },
+  NOTE: {
+    get title() {
+      return ui`Ghi nhận`;
+    },
+    get sub() {
+      return ui`Chủ trại xem trong ngày`;
+    },
+    tone: 'brand',
+    icon: NotebookPen,
+  },
   // Only a normal temperature: kept as a reading, it opens no case (a recovered cow is not a relapse).
   CHECK: {
-    title: 'Bình thường',
-    sub: 'Chỉ lưu số đo, không mở ca',
+    get title() {
+      return ui`Bình thường`;
+    },
+    get sub() {
+      return ui`Chỉ lưu số đo, không mở ca`;
+    },
     tone: 'brand',
     icon: Thermometer,
   },
@@ -91,6 +119,7 @@ export function ReportScreen({
   code: string;
   barn?: string;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const signs = useHealthSigns();
   const barns = useIsolationBarns();
@@ -129,25 +158,29 @@ export function ReportScreen({
         key: b.id,
         separation: { mode: 'MOVED' as const, toBarnId: b.id },
         label: `Sang ${b.name}`,
-        sub: `còn ${b.capacity - b.occupancy} chỗ`,
+        sub: tr`còn ${b.capacity - b.occupancy} chỗ`,
       })),
       {
         key: 'IN_PLACE',
         separation: { mode: 'IN_PLACE' },
-        label: 'Tách tại chỗ',
-        sub: 'quây góc, buộc riêng',
+        label: tr`Tách tại chỗ`,
+        sub: tr`quây góc, buộc riêng`,
       },
-      { key: 'NONE', separation: null, label: 'Chưa tách được' },
+      { key: 'NONE', separation: null, label: tr`Chưa tách được` },
     ];
-  }, [barns.data]);
+  }, [barns.data, tr]);
   const chosen =
     result.level === 'PULL' ? (choices.find((c) => c.key === choice) ?? choices[0]) : null;
 
   const bad =
-    temp === undefined ? 'Nhiệt từ 35 đến 42 °C' : kg === undefined ? 'Cân phải lớn hơn 0' : null;
+    temp === undefined
+      ? tr`Nhiệt từ 35 đến 42 °C`
+      : kg === undefined
+        ? tr`Cân phải lớn hơn 0`
+        : null;
   const photoStrip = (
     <View>
-      <GroupTitle>{shots.length ? `ẢNH · ${shots.length}` : 'ẢNH'}</GroupTitle>
+      <GroupTitle>{shots.length ? tr`ẢNH · ${shots.length}` : tr`ẢNH`}</GroupTitle>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -155,7 +188,7 @@ export function ReportScreen({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Chụp ảnh"
+          accessibilityLabel={tr`Chụp ảnh`}
           disabled={!!sent}
           onPress={() => setShooting(true)}
           style={{
@@ -173,7 +206,7 @@ export function ReportScreen({
             maxFontSizeMultiplier={MAX_SCALE}
             style={{ fontSize: u(12), fontWeight: '600', color: '#fff' }}
           >
-            Chụp
+            {tr`Chụp`}
           </Text>
         </Pressable>
         {shots.map((s, i) => (
@@ -187,12 +220,12 @@ export function ReportScreen({
                 backgroundColor: colors.fill,
               }}
               contentFit="cover"
-              accessibilityLabel={`Ảnh ${i + 1}`}
+              accessibilityLabel={tr`Ảnh ${i + 1}`}
             />
             {!sent && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Bỏ ảnh ${i + 1}`}
+                accessibilityLabel={tr`Bỏ ảnh ${i + 1}`}
                 hitSlop={8}
                 onPress={() => setShots((now) => now.filter((x) => x.uri !== s.uri))}
                 style={{
@@ -252,8 +285,8 @@ export function ReportScreen({
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         void barns.refetch();
-        setError('Chuồng cách ly vừa đầy. Chọn Tách tại chỗ rồi gửi lại.');
-      } else setError('Chưa gửi được. Kiểm tra mạng rồi thử lại.');
+        setError(tr`Chuồng cách ly vừa đầy. Chọn Tách tại chỗ rồi gửi lại.`);
+      } else setError(tr`Chưa gửi được. Kiểm tra mạng rồi thử lại.`);
       return;
     }
     if (record && shots.length > 0) {
@@ -261,7 +294,7 @@ export function ReportScreen({
       try {
         await sendReportPhotos(farmId, record, shots, setUploaded);
       } catch {
-        setError('Phiếu đã gửi, ảnh chưa lên được. Bấm Gửi ảnh để thử lại.');
+        setError(tr`Phiếu đã gửi, ảnh chưa lên được. Bấm Gửi ảnh để thử lại.`);
         return;
       } finally {
         setUploaded(null);
@@ -282,10 +315,10 @@ export function ReportScreen({
     temperature == null
       ? null
       : temperature >= 40
-        ? 'Sốt cao'
+        ? tr`Sốt cao`
         : temperature >= 39.5
-          ? 'Sốt'
-          : 'Bình thường';
+          ? tr`Sốt`
+          : tr`Bình thường`;
 
   const number = (
     value: string,
@@ -327,7 +360,7 @@ export function ReportScreen({
 
   const symptoms = (
     <View>
-      <GroupTitle>DẤU HIỆU</GroupTitle>
+      <GroupTitle>{tr`DẤU HIỆU`}</GroupTitle>
       {signs.isLoading ? (
         <ActivityIndicator color={colors.brand} />
       ) : (
@@ -338,10 +371,10 @@ export function ReportScreen({
               .map((s) => ({
                 key: s.code,
                 label: s.label,
-                sub: s.contagious ? 'lây' : s.urgent ? 'khẩn' : null,
+                sub: s.contagious ? tr`lây` : s.urgent ? tr`khẩn` : null,
                 own: false,
               })),
-            ...extra.map((e) => ({ key: `x:${e}`, label: e, sub: 'tự thêm', own: true })),
+            ...extra.map((e) => ({ key: `x:${e}`, label: e, sub: tr`tự thêm`, own: true })),
           ].map((s) => (
             <GroupRow
               key={s.key}
@@ -352,7 +385,7 @@ export function ReportScreen({
               right={
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Bỏ ${s.label}`}
+                  accessibilityLabel={tr`Bỏ ${s.label}`}
                   hitSlop={10}
                   onPress={() =>
                     s.own
@@ -367,7 +400,7 @@ export function ReportScreen({
           ))}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Thêm dấu hiệu"
+            accessibilityLabel={tr`Thêm dấu hiệu`}
             onPress={() => setPicking(true)}
             style={{
               flexDirection: 'row',
@@ -382,7 +415,7 @@ export function ReportScreen({
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ fontSize: u(17), fontWeight: '600', color: colors.brandInk }}
             >
-              Thêm dấu hiệu
+              {tr`Thêm dấu hiệu`}
             </Text>
           </Pressable>
         </Group>
@@ -392,12 +425,12 @@ export function ReportScreen({
 
   const measures = (
     <View>
-      <GroupTitle>SỐ ĐO</GroupTitle>
+      <GroupTitle>{tr`SỐ ĐO`}</GroupTitle>
       <Group>
         <GroupRow
           icon={Thermometer}
           tone={tempTone}
-          title="Nhiệt"
+          title={tr`Nhiệt`}
           sub={tempSub}
           subColor={
             tempTone === 'danger'
@@ -410,7 +443,7 @@ export function ReportScreen({
             tempText,
             setTempText,
             '°C',
-            'Nhiệt độ',
+            tr`Nhiệt độ`,
             tempTone === 'danger'
               ? colors.danger
               : tempTone === 'warning'
@@ -420,14 +453,14 @@ export function ReportScreen({
         />
         <GroupRow
           icon={Scale}
-          title="Cân"
-          right={number(kgText, setKgText, 'kg', 'Cân nặng', colors.ink)}
+          title={tr`Cân`}
+          right={number(kgText, setKgText, 'kg', tr`Cân nặng`, colors.ink)}
         />
         <GroupRow
           icon={Camera}
           tone="brand"
-          title="Quét da AI"
-          sub="Chụp vùng da nghi bệnh"
+          title={tr`Quét da AI`}
+          sub={tr`Chụp vùng da nghi bệnh`}
           onPress={() => router.push({ pathname: '/scan', params: { cattleId, code } })}
         />
       </Group>
@@ -437,19 +470,24 @@ export function ReportScreen({
   return (
     <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
-      <ScreenHeader compact title="Báo bất thường" subtitle={barn ? `${code} · ${barn}` : code} back />
+      <ScreenHeader
+        compact
+        title={tr`Báo bất thường`}
+        subtitle={barn ? `${code} · ${barn}` : code}
+        back
+      />
       <KeyboardAwareScrollView contentContainerStyle={{ padding: u(20), gap: u(22) }}>
         {symptoms}
         {photoStrip}
         {measures}
 
         <TextField
-          label="Ghi chú"
+          label={tr`Ghi chú`}
           value={note}
           onChangeText={setNote}
           maxLength={500}
           multiline
-          placeholder="Nhập ghi chú"
+          placeholder={tr`Nhập ghi chú`}
         />
 
         {!empty && !bad && (
@@ -457,7 +495,7 @@ export function ReportScreen({
             <GroupRow
               icon={look.icon}
               tone={look.tone}
-              title={`${look.title}${!checking && result.contagious ? ' · dấu hiệu lây' : ''}`}
+              title={!checking && result.contagious ? tr`${look.title} · dấu hiệu lây` : look.title}
               sub={look.sub}
             />
           </Group>
@@ -465,7 +503,7 @@ export function ReportScreen({
 
         {chosen && (
           <View>
-            <GroupTitle>TÁCH KHỎI ĐÀN NGAY</GroupTitle>
+            <GroupTitle>{tr`TÁCH KHỎI ĐÀN NGAY`}</GroupTitle>
             <Group>
               {choices.map((c) => (
                 <GroupRow
@@ -489,7 +527,9 @@ export function ReportScreen({
 
       <FooterBar
         safeBottom
-        label={sent ? (shots.length > 0 ? 'Gửi ảnh' : 'Gửi lại') : save ? 'Lưu' : 'Gửi ngay'}
+        label={
+          sent ? (shots.length > 0 ? tr`Gửi ảnh` : tr`Gửi lại`) : save ? tr`Lưu` : tr`Gửi ngay`
+        }
         icon={save ? Check : Zap}
         tone={save ? 'brand' : result.level === 'NOTE' ? 'ink' : 'danger'}
         onPress={() => void send()}
@@ -497,16 +537,16 @@ export function ReportScreen({
         loading={busy}
         note={
           uploaded != null
-            ? `Phiếu đã gửi · đang tải và kiểm tra ảnh ${Math.min(uploaded + 1, shots.length)}/${shots.length}`
+            ? tr`Phiếu đã gửi · đang tải và kiểm tra ảnh ${Math.min(uploaded + 1, shots.length)}/${shots.length}`
             : (error ??
               bad ??
-              (orphan ? 'Ảnh đi kèm phiếu báo: thêm dấu hiệu, nhiệt hoặc ghi chú' : null))
+              (orphan ? tr`Ảnh đi kèm phiếu báo: thêm dấu hiệu, nhiệt hoặc ghi chú` : null))
         }
       />
 
       <EvidenceCamera
         open={shooting}
-        title={`Ảnh ${code}`}
+        title={tr`Ảnh ${code}`}
         place={barn ?? ''}
         onShot={(shot) => {
           setShots((now) => [...now, shot].slice(0, 10));

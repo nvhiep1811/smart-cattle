@@ -1,3 +1,4 @@
+import { fieldDecimal } from '@/i18n/fieldNumber';
 import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { Check, House, ShieldAlert, X } from 'lucide-react-native';
@@ -256,12 +257,13 @@ export function CowRow({
   const judged = aiScans(line.scans).find((s) => scanVerdict(s) === worst) ?? null;
   const shown = judged ?? line.scans[0];
   const said = judged ? words(judged) : null;
-  const num = (n: number | null) => (n == null ? '—' : `${n}`.replace('.', ','));
+  const num = (n: number | null) => (n == null ? '—' : fieldDecimal(n));
   const state = line.healthy === false ? t`Có triệu chứng` : t`Khoẻ`;
+  const tag = line.earTagCode ?? t`con chưa có số`;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t`Sửa ${line.earTagCode ?? t`con chưa có số`}`}
+      accessibilityLabel={t`Sửa ${tag}`}
       onPress={onPress}
       style={{
         flexDirection: 'row',
@@ -379,6 +381,7 @@ export function BarnMenu({
         }}
       >
         {barns.map((b, i) => {
+          const { name, free } = b;
           const on = b.id === selected;
           const full = b.isolation && b.free <= 0 && !on;
           return (
@@ -424,13 +427,13 @@ export function BarnMenu({
                     color: b.isolation ? colors.danger : colors.ink,
                   }}
                 >
-                  {b.isolation ? t`Cách ly · ${b.name}` : b.name}
+                  {b.isolation ? t`Cách ly · ${name}` : name}
                 </Text>
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={{ fontSize: u(12), color: colors.inkMuted }}
                 >
-                  {b.isolation ? t`còn ${b.free} chỗ` : (lotName ?? t`lô mới`)}
+                  {b.isolation ? t`còn ${free} chỗ` : (lotName ?? t`lô mới`)}
                 </Text>
               </View>
               {on ? (

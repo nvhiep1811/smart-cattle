@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { RotateCcw } from 'lucide-react-native';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { PhotoPile, Rows, ValueRow } from '@/components/ui';
@@ -73,6 +74,7 @@ export function SummaryRows({
 
 /** The owner's words on work sent back, as one line over Xem lại. */
 export function ReturnedLine({ note }: { note?: string | null }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   return (
     <Rows>
@@ -101,7 +103,7 @@ export function ReturnedLine({ note }: { note?: string | null }) {
           maxFontSizeMultiplier={MAX_SCALE}
           style={[iosText(u, 'subheadline'), { flex: 1, color: colors.ink }]}
         >
-          {note ? `“${note}”` : 'Không đạt · cần làm lại'}
+          {note ? `“${note}”` : tr`Không đạt · cần làm lại`}
         </Text>
       </View>
     </Rows>

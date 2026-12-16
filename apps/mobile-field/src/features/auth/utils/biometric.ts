@@ -1,3 +1,4 @@
+import { t as ui } from '@lingui/core/macro';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
@@ -25,7 +26,10 @@ export interface BiometricInfo {
 }
 
 /** Platform-appropriate label & kind ("Face ID" / "Touch ID" on iOS; "Vân tay" / "Sinh trắc học" on Android). */
-export async function biometricCapability(): Promise<{ label: string; kind: BiometricKind } | null> {
+export async function biometricCapability(): Promise<{
+  label: string;
+  kind: BiometricKind;
+} | null> {
   if (Platform.OS === 'web') return null;
   const [hardware, enrolled] = await Promise.all([
     LocalAuthentication.hasHardwareAsync(),
@@ -40,9 +44,9 @@ export async function biometricCapability(): Promise<{ label: string; kind: Biom
       ? { label: 'Face ID', kind: 'face' }
       : { label: 'Touch ID', kind: 'fingerprint' };
   }
-  if (hasFinger) return { label: 'Vân tay', kind: 'fingerprint' };
-  if (hasFace) return { label: 'Khuôn mặt', kind: 'face' };
-  return { label: 'Sinh trắc học', kind: 'fingerprint' };
+  if (hasFinger) return { label: ui`Vân tay`, kind: 'fingerprint' };
+  if (hasFace) return { label: ui`Khuôn mặt`, kind: 'face' };
+  return { label: ui`Sinh trắc học`, kind: 'fingerprint' };
 }
 
 export async function biometricLabel(): Promise<string | null> {
@@ -59,8 +63,8 @@ export async function saveBiometricLogin(credentials: Credentials): Promise<bool
   if (Platform.OS === 'web') return false;
   try {
     const auth = await LocalAuthentication.authenticateAsync({
-      promptMessage: 'Bật đăng nhập nhanh SmartCattle',
-      cancelLabel: 'Huỷ',
+      promptMessage: ui`Bật đăng nhập nhanh SmartCattle`,
+      cancelLabel: ui`Huỷ`,
       disableDeviceFallback: false,
     });
     if (!auth.success) return false;
@@ -81,8 +85,8 @@ export async function readBiometricLogin(): Promise<Credentials | null> {
   if (Platform.OS === 'web') return null;
   try {
     const auth = await LocalAuthentication.authenticateAsync({
-      promptMessage: 'Đăng nhập SmartCattle',
-      cancelLabel: 'Huỷ',
+      promptMessage: ui`Đăng nhập SmartCattle`,
+      cancelLabel: ui`Huỷ`,
       disableDeviceFallback: false,
     });
     if (!auth.success) return null;

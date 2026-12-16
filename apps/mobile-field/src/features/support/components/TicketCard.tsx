@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import {
   awaitingMember,
   MEMBER_STATUS_TEXT,
@@ -25,6 +26,7 @@ type Props = {
  * "SC" avatar snippet when support has replied.
  */
 export function TicketCard({ ticket: t, onAccept, onReopen }: Props) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const { userId } = useProfile();
   const Icon = CATEGORY_ICON[t.category];
@@ -122,7 +124,7 @@ export function TicketCard({ ticket: t, onAccept, onReopen }: Props) {
         <View style={{ flexDirection: 'row', gap: u(8), marginTop: u(2) }}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Đã ổn"
+            accessibilityLabel={tr`Đã ổn`}
             onPress={() => onAccept(t)}
             style={{
               flex: 1,
@@ -141,13 +143,13 @@ export function TicketCard({ ticket: t, onAccept, onReopen }: Props) {
                 color: '#ffffff',
               }}
             >
-              Đã ổn
+              {tr`Đã ổn`}
             </Text>
           </Pressable>
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Chưa ổn"
+            accessibilityLabel={tr`Chưa ổn`}
             onPress={() => onReopen(t)}
             style={{
               flex: 1,
@@ -166,7 +168,7 @@ export function TicketCard({ ticket: t, onAccept, onReopen }: Props) {
                 color: '#111412',
               }}
             >
-              Chưa ổn
+              {tr`Chưa ổn`}
             </Text>
           </Pressable>
         </View>
@@ -215,7 +217,7 @@ export function TicketCard({ ticket: t, onAccept, onReopen }: Props) {
             }}
           >
             {t.lastMessagePreview ||
-              `Đã nhận, đang kiểm tra hàng chờ của máy bạn (${clock(t.lastMessageAt as string)}).`}
+              tr`Đã nhận, đang kiểm tra hàng chờ của máy bạn (${clock(t.lastMessageAt as string)}).`}
           </Text>
         </Pressable>
       )}

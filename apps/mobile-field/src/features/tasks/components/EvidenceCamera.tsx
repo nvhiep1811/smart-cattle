@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { StatusBar } from 'expo-status-bar';
 import { X, Zap, ZapOff } from 'lucide-react-native';
@@ -29,6 +30,7 @@ export function EvidenceCamera({
   onShot: (shot: { uri: string; width: number; height: number }) => void;
   onClose: () => void;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const insets = useSafeAreaInsets();
   const camera = useRef<CameraView>(null);
@@ -103,8 +105,8 @@ export function EvidenceCamera({
           <CameraPermission
             message={
               canOpenSettings
-                ? 'Quyền camera đang tắt. Mở Cài đặt để cho phép chụp ảnh bằng chứng.'
-                : 'Cần quyền camera để chụp bằng chứng tại chỗ.'
+                ? tr`Quyền camera đang tắt. Mở Cài đặt để cho phép chụp ảnh bằng chứng.`
+                : tr`Cần quyền camera để chụp bằng chứng tại chỗ.`
             }
             canOpenSettings={canOpenSettings}
             onAllow={() => void requestPermission()}
@@ -146,7 +148,7 @@ export function EvidenceCamera({
           {open && permission?.granted && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={torch ? 'Tắt đèn pin' : 'Bật đèn pin'}
+              accessibilityLabel={torch ? tr`Tắt đèn pin` : tr`Bật đèn pin`}
               onPress={() => setTorch((v) => !v)}
               hitSlop={8}
               style={{
@@ -167,7 +169,7 @@ export function EvidenceCamera({
           )}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Đóng camera"
+            accessibilityLabel={tr`Đóng camera`}
             onPress={handleClose}
             hitSlop={10}
             style={{
@@ -215,15 +217,15 @@ export function EvidenceCamera({
         >
           <View style={{ alignItems: 'center', gap: u(2) }}>
             <Text maxFontSizeMultiplier={MAX_SCALE} style={text(15, '700')}>
-              {place} · {pad(now.getHours())}:{pad(now.getMinutes())} · tự đóng dấu
+              {place} · {pad(now.getHours())}:{pad(now.getMinutes())} {tr`· tự đóng dấu`}
             </Text>
             <Text maxFontSizeMultiplier={MAX_SCALE} style={[text(13), { opacity: 0.8 }]}>
-              Chỉ chụp tại chỗ, không chọn ảnh có sẵn
+              {tr`Chỉ chụp tại chỗ, không chọn ảnh có sẵn`}
             </Text>
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Chụp"
+            accessibilityLabel={tr`Chụp`}
             disabled={!permission?.granted || busy}
             onPress={() => void shoot()}
             style={{

@@ -1,3 +1,4 @@
+import { t as ui } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import { Eye, EyeOff } from 'lucide-react-native';
@@ -26,26 +27,26 @@ function changePasswordError(err: unknown): { message: string; isOldPassword: bo
   if (err instanceof ApiError) {
     if (err.code === 'INVALID_OLD_PASSWORD') {
       return {
-        message: 'Mật khẩu hiện tại chưa đúng. Vui lòng kiểm tra lại.',
+        message: ui`Mật khẩu hiện tại chưa đúng. Vui lòng kiểm tra lại.`,
         isOldPassword: true,
       };
     }
     if (err.status === 429) {
       return {
-        message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.',
+        message: ui`Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.`,
         isOldPassword: false,
       };
     }
     if (err.code === 'INVALID_INPUT' || err.status === 400) {
       return {
-        message: 'Mật khẩu mới cần ít nhất 8 ký tự, không quá dài và khác mật khẩu đang dùng.',
+        message: ui`Mật khẩu mới cần ít nhất 8 ký tự, không quá dài và khác mật khẩu đang dùng.`,
         isOldPassword: false,
       };
     }
     return { message: err.message, isOldPassword: false };
   }
   return {
-    message: 'Chưa kết nối được. Kiểm tra lại Wi-Fi hoặc 4G rồi thử lại nhé.',
+    message: ui`Chưa kết nối được. Kiểm tra lại Wi-Fi hoặc 4G rồi thử lại nhé.`,
     isOldPassword: false,
   };
 }
@@ -81,9 +82,9 @@ export function ChangePasswordScreen() {
   const mismatch = confirm.length > 0 && !checks.matchesConfirm;
   const canSubmit = checks.valid && !busy;
   const newPasswordError = overLimit
-    ? 'Mật khẩu quá dài. Hãy rút ngắn bớt.'
+    ? tr`Mật khẩu quá dài. Hãy rút ngắn bớt.`
     : sameAsCurrent
-      ? 'Hãy đặt mật khẩu khác mật khẩu hiện tại.'
+      ? tr`Hãy đặt mật khẩu khác mật khẩu hiện tại.`
       : null;
 
   const submit = async () => {
@@ -109,7 +110,7 @@ export function ChangePasswordScreen() {
 
   const label = [type(u, 14, 19), { fontWeight: '600' as const, color: colors.ink }];
   const group = { gap: u(5) };
-  const minPasswordHint = `Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`;
+  const minPasswordHint = tr`Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`;
   const field = {
     flex: 1,
     minWidth: 0,
@@ -145,7 +146,7 @@ export function ChangePasswordScreen() {
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${visible ? 'Ẩn' : 'Hiện'} ${name}`}
+        accessibilityLabel={visible ? tr`Ẩn ${name}` : tr`Hiện ${name}`}
         onPress={() => setShown((previous) => (previous === key ? null : key))}
         style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
       >
@@ -164,7 +165,7 @@ export function ChangePasswordScreen() {
         alignSelf: 'center',
       }}
     >
-      <ScreenHeader compact title="Đổi mật khẩu" back />
+      <ScreenHeader compact title={tr`Đổi mật khẩu`} back />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{
@@ -183,18 +184,18 @@ export function ChangePasswordScreen() {
           maxFontSizeMultiplier={MAX_SCALE}
           style={[type(u, 15, 21), { color: colors.inkSoft }]}
         >
-          Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên mọi thiết bị.
+          {tr`Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên mọi thiết bị.`}
         </Text>
 
         <View style={{ gap: u(14) }}>
           <View style={group}>
             <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-              Mật khẩu hiện tại
+              {tr`Mật khẩu hiện tại`}
             </Text>
             <View style={[inputRow, focused === 'current' && focusedRow]}>
               <TextInput
                 ref={currentRef}
-                accessibilityLabel="Mật khẩu hiện tại"
+                accessibilityLabel={tr`Mật khẩu hiện tại`}
                 value={current}
                 onChangeText={(v) => {
                   setCurrent(v);
@@ -215,18 +216,18 @@ export function ChangePasswordScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={field}
               />
-              {visibilityButton('current', 'mật khẩu hiện tại')}
+              {visibilityButton('current', tr`mật khẩu hiện tại`)}
             </View>
           </View>
 
           <View style={group}>
             <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-              Mật khẩu mới
+              {tr`Mật khẩu mới`}
             </Text>
             <View style={[inputRow, focused === 'new' && focusedRow]}>
               <TextInput
                 ref={nextRef}
-                accessibilityLabel="Mật khẩu mới"
+                accessibilityLabel={tr`Mật khẩu mới`}
                 accessibilityHint={minPasswordHint}
                 value={nextPass}
                 onChangeText={(v) => {
@@ -248,7 +249,7 @@ export function ChangePasswordScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={field}
               />
-              {visibilityButton('new', 'mật khẩu mới')}
+              {visibilityButton('new', tr`mật khẩu mới`)}
             </View>
             <Text
               accessibilityLiveRegion="polite"
@@ -261,12 +262,12 @@ export function ChangePasswordScreen() {
 
           <View style={group}>
             <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-              Nhập lại mật khẩu mới
+              {tr`Nhập lại mật khẩu mới`}
             </Text>
             <View style={[inputRow, focused === 'confirm' && focusedRow]}>
               <TextInput
                 ref={confirmRef}
-                accessibilityLabel="Nhập lại mật khẩu mới"
+                accessibilityLabel={tr`Nhập lại mật khẩu mới`}
                 value={confirm}
                 onChangeText={(v) => {
                   setConfirm(v);
@@ -283,7 +284,7 @@ export function ChangePasswordScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={field}
               />
-              {visibilityButton('confirm', 'mật khẩu nhập lại')}
+              {visibilityButton('confirm', tr`mật khẩu nhập lại`)}
             </View>
             {mismatch ? (
               <Text
@@ -291,7 +292,7 @@ export function ChangePasswordScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[hint, { color: colors.danger }]}
               >
-                Chưa khớp với mật khẩu mới.
+                {tr`Chưa khớp với mật khẩu mới.`}
               </Text>
             ) : null}
           </View>

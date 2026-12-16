@@ -1,3 +1,4 @@
+import { t as ui } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -20,11 +21,23 @@ const n = (counts: Counts, ...types: EntityType[]) =>
 
 /** The canvas's checklist rows, filled from the farm snapshot as it arrives. */
 const ROWS: { label: string; detail: (c: Counts) => string }[] = [
-  { label: 'Chuồng và bò', detail: (c) => `${n(c, 'BARN')} chuồng · ${n(c, 'CATTLE')} con` },
-  { label: 'Việc hôm nay', detail: (c) => `${c.todayTasks ?? 0} việc` },
   {
-    label: 'Lịch tiêm, bao cám',
-    detail: (c) => `${n(c, 'VACCINATION_SCHEDULE', 'FEEDING_SCHEDULE')} lịch`,
+    get label() {
+      return ui`Chuồng và bò`;
+    },
+    detail: (c) => ui`${n(c, 'BARN')} chuồng · ${n(c, 'CATTLE')} con`,
+  },
+  {
+    get label() {
+      return ui`Việc hôm nay`;
+    },
+    detail: (c) => ui`${c.todayTasks ?? 0} việc`,
+  },
+  {
+    get label() {
+      return ui`Lịch tiêm, bao cám`;
+    },
+    detail: (c) => ui`${n(c, 'VACCINATION_SCHEDULE', 'FEEDING_SCHEDULE')} lịch`,
   },
 ];
 
@@ -84,7 +97,7 @@ export function ReadyScreen() {
           maxFontSizeMultiplier={MAX_SCALE}
           style={[type(u, 44, 48, -0.03), { color: colors.brandInk }]}
         >
-          {done ? 'Sẵn sàng,' : 'Chào,'}
+          {done ? tr`Sẵn sàng,` : tr`Chào,`}
           {'\n'}
           {givenName(profile.displayName)}
         </Text>
@@ -159,8 +172,8 @@ export function ReadyScreen() {
             ]}
           >
             {sync.total
-              ? `Đang tải dữ liệu trại · ${sync.loaded}/${sync.total}`
-              : 'Đang chuẩn bị dữ liệu trại…'}
+              ? tr`Đang tải dữ liệu trại · ${sync.loaded}/${sync.total}`
+              : tr`Đang chuẩn bị dữ liệu trại…`}
           </Text>
         )}
         {sync.phase === 'failed' && (
@@ -181,7 +194,7 @@ export function ReadyScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[type(u, 15, 20), { fontWeight: '400', color: colors.brandDeep }]}
               >
-                Thử tải lại
+                {tr`Thử tải lại`}
               </Text>
             </Pressable>
           </View>

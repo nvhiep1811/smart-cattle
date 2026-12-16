@@ -1,3 +1,4 @@
+import { translate } from '@smartcattle/i18n';
 // What a worker can start from the + button. "now": recorded at once (the owner is told); "review": done on their own,
 // then sent with proof for the owner to accept (it becomes their own task); "ask": a field request the owner approves
 // first (supplies). Moving, selling and medicating cattle stay the owner's call.
@@ -27,24 +28,38 @@ const ALL: (Action & { for: Target })[] = [
     key: 'readings',
     for: 'cow',
     tier: 'review',
-    title: 'Cập nhật thông số',
-    sub: 'Nhiệt, cân, quét da AI',
+    get title() {
+      return translate(/*i18n*/ { id: 'field.actions.readings', message: 'Cập nhật thông số' });
+    },
+    get sub() {
+      return translate(
+        /*i18n*/ { id: 'field.actions.measurements', message: 'Nhiệt, cân, quét da AI' },
+      );
+    },
     words: 'nhiet do can nang kg quet chup anh da lsd',
   },
   {
     key: 'broken',
     for: 'barn',
     tier: 'now',
-    title: 'Báo hỏng chuồng',
-    sub: 'Gửi vé hỗ trợ kèm ảnh',
+    get title() {
+      return translate(/*i18n*/ { id: 'field.actions.broken', message: 'Báo hỏng chuồng' });
+    },
+    get sub() {
+      return translate(/*i18n*/ { id: 'field.actions.ticket', message: 'Gửi vé hỗ trợ kèm ảnh' });
+    },
     words: 'sua hu hong dien',
   },
   {
     key: 'bath',
     for: 'cow',
     tier: 'review',
-    title: 'Đã tắm bò',
-    sub: 'Gửi ảnh để duyệt',
+    get title() {
+      return translate(/*i18n*/ { id: 'field.actions.bath', message: 'Đã tắm bò' });
+    },
+    get sub() {
+      return translate(/*i18n*/ { id: 'field.actions.proof', message: 'Gửi ảnh để duyệt' });
+    },
     words: 'tam chai',
     taskType: 'bath',
   },
@@ -52,8 +67,12 @@ const ALL: (Action & { for: Target })[] = [
     key: 'hoof',
     for: 'cow',
     tier: 'review',
-    title: 'Đã cắt móng',
-    sub: 'Gửi ảnh để duyệt',
+    get title() {
+      return translate(/*i18n*/ { id: 'field.actions.hoof', message: 'Đã cắt móng' });
+    },
+    get sub() {
+      return translate(/*i18n*/ { id: 'field.actions.proof', message: 'Gửi ảnh để duyệt' });
+    },
     words: 'cat mong',
     taskType: 'hoof',
   },
@@ -62,8 +81,14 @@ const ALL: (Action & { for: Target })[] = [
     key: 'clean',
     for: 'barn',
     tier: 'review',
-    title: 'Đã dọn chuồng',
-    sub: 'Ảnh nền chuồng trước, sau',
+    get title() {
+      return translate(/*i18n*/ { id: 'field.actions.clean', message: 'Đã dọn chuồng' });
+    },
+    get sub() {
+      return translate(
+        /*i18n*/ { id: 'field.actions.floor', message: 'Ảnh nền chuồng trước, sau' },
+      );
+    },
     words: 'don phan ve sinh',
     taskType: 'clean',
   },
@@ -71,8 +96,14 @@ const ALL: (Action & { for: Target })[] = [
     key: 'water',
     for: 'barn',
     tier: 'review',
-    title: 'Đã thay nước máng',
-    sub: 'Ảnh máng trước, sau khi châm',
+    get title() {
+      return translate(/*i18n*/ { id: 'field.actions.water', message: 'Đã thay nước máng' });
+    },
+    get sub() {
+      return translate(
+        /*i18n*/ { id: 'field.actions.trough', message: 'Ảnh máng trước, sau khi châm' },
+      );
+    },
     words: 'nuoc mang uong',
     taskType: 'water',
   },
@@ -80,8 +111,12 @@ const ALL: (Action & { for: Target })[] = [
     key: 'sanit',
     for: 'barn',
     tier: 'review',
-    title: 'Đã khử trùng',
-    sub: 'Ảnh trước, sau khi phun',
+    get title() {
+      return translate(/*i18n*/ { id: 'field.actions.disinfect', message: 'Đã khử trùng' });
+    },
+    get sub() {
+      return translate(/*i18n*/ { id: 'field.actions.spray', message: 'Ảnh trước, sau khi phun' });
+    },
     words: 'khu trung sat trung phun',
     taskType: 'sanit',
   },
@@ -89,8 +124,12 @@ const ALL: (Action & { for: Target })[] = [
     key: 'other',
     for: 'barn',
     tier: 'review',
-    title: 'Việc khác đã làm',
-    sub: 'Ghi việc, kèm ảnh',
+    get title() {
+      return translate(/*i18n*/ { id: 'field.actions.other', message: 'Việc khác đã làm' });
+    },
+    get sub() {
+      return translate(/*i18n*/ { id: 'field.actions.log', message: 'Ghi việc, kèm ảnh' });
+    },
     words: 'khac',
     taskType: 'other',
   },
@@ -98,11 +137,28 @@ const ALL: (Action & { for: Target })[] = [
     key: 'supply',
     for: 'barn',
     tier: 'ask',
-    title: 'Xin vật tư',
-    sub: 'Cám, thuốc, dụng cụ',
+    get title() {
+      return translate(/*i18n*/ { id: 'field.actions.supply', message: 'Xin vật tư' });
+    },
+    get sub() {
+      return translate(/*i18n*/ { id: 'field.actions.materials', message: 'Cám, thuốc, dụng cụ' });
+    },
     words: 'thuc an cam thuoc het',
   },
 ];
+
+// These task titles become shared farm records, not localized picker labels.
+const REPORT_TITLES = new Map([
+  ['bath', 'Tắm bò'],
+  ['hoof', 'Cắt móng'],
+  ['clean', 'Dọn chuồng'],
+  ['water', 'Thay nước máng'],
+  ['sanit', 'Khử trùng'],
+]);
+
+export function reportTitle(taskType: string) {
+  return REPORT_TITLES.get(taskType);
+}
 
 export function actionsFor(target: Target): Action[] {
   return ALL.filter((a) => a.for === target).map(({ for: _target, ...a }) => a);

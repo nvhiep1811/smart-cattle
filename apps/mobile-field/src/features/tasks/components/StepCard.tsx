@@ -1,3 +1,6 @@
+import { fieldDecimal as comma } from '@/i18n/fieldNumber';
+import { t as ui } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { Camera, Check, Lock, RotateCw, Video } from 'lucide-react-native';
 import { useState } from 'react';
@@ -16,23 +19,22 @@ const clock = (iso: string) => {
   const d = new Date(iso);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
-const comma = (n: number) => String(n).replace('.', ',');
 
 /** Where the photos of a step stand, in one line: none yet, being sent, some not sent, or all with the server. */
 const photoLine = (states: PhotoState[], onServer: number) => {
   const failed = states.filter((s) => s === 'failed').length;
-  if (failed) return `${failed} ảnh chưa gửi được · chạm ảnh để gửi lại`;
+  if (failed) return ui`${failed} ảnh chưa gửi được · chạm ảnh để gửi lại`;
   const sending = states.filter((s) => s === 'sending').length;
-  if (sending) return `Đang gửi ${sending} ảnh`;
+  if (sending) return ui`Đang gửi ${sending} ảnh`;
   const sent = Math.max(onServer, states.length);
-  return sent ? `${sent} ảnh đã gửi` : 'Chụp tại chỗ';
+  return sent ? ui`${sent} ảnh đã gửi` : ui`Chụp tại chỗ`;
 };
 
 /** A value the server has, as the worker reads it. */
 const shown = (step: StepView, value: EvidenceValue) => {
-  if (step.input === 'bags') return `${comma(Number(value))} bao`;
-  if (step.input === 'check') return 'Đã xác nhận';
-  if (step.input === 'trough') return value === 'LEFT' ? 'Còn' : 'Hết';
+  if (step.input === 'bags') return ui`${comma(Number(value))} bao`;
+  if (step.input === 'check') return ui`Đã xác nhận`;
+  if (step.input === 'trough') return value === 'LEFT' ? ui`Còn` : ui`Hết`;
   if (Array.isArray(value)) return value.join(', ');
   return step.kind === 'kg'
     ? `${comma(Number(value))} kg`
@@ -69,6 +71,7 @@ export function StepCard({
   onDropPhoto: (uri: string) => Promise<void> | void;
   onRetryPhoto: (uri: string) => void;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const [editing, setEditing] = useState(false);
   const [viewing, setViewing] = useState<StepPhoto | null>(null);
@@ -96,18 +99,18 @@ export function StepCard({
 
   const sub =
     step.state === 'locked'
-      ? 'Làm xong bước trước'
+      ? tr`Làm xong bước trước`
       : step.input === 'photo'
         ? photoLine(photos.map(stateOf), onServer.length)
         : step.input === 'video'
-          ? 'Quay video · sắp có'
+          ? tr`Quay video · sắp có`
           : step.sent != null
             ? shown(step, step.sent) +
-              (step.ration != null ? ` · định mức ${comma(step.ration)} bao` : '')
+              (step.ration != null ? tr` · định mức ${comma(step.ration)} bao` : '')
             : step.blind
-              ? 'Đếm thực tế, không xem số trên hệ thống'
+              ? tr`Đếm thực tế, không xem số trên hệ thống`
               : step.input === 'bags' && step.ration != null
-                ? `Định mức ${comma(step.ration)} bao`
+                ? tr`Định mức ${comma(step.ration)} bao`
                 : EVIDENCE_LABELS[step.kind];
 
   const mark =
@@ -170,7 +173,7 @@ export function StepCard({
             >
               {step.label}
               {step.optional ? (
-                <Text style={{ fontWeight: '500', color: colors.inkMuted }}> · tuỳ chọn</Text>
+                <Text style={{ fontWeight: '500', color: colors.inkMuted }}> {tr`· tuỳ chọn`}</Text>
               ) : null}
             </Text>
             <Text
@@ -184,7 +187,7 @@ export function StepCard({
                     : colors.inkMuted,
               }}
             >
-              {bad ? 'Giá trị chưa đúng' : sub}
+              {bad ? tr`Giá trị chưa đúng` : sub}
             </Text>
           </View>
           {open &&
@@ -197,7 +200,7 @@ export function StepCard({
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={{ fontSize: u(15), fontWeight: '600', color: colors.brandInk }}
               >
-                Sửa
+                {tr`Sửa`}
               </Text>
             </Pressable>
           ) : null}
@@ -213,7 +216,7 @@ export function StepCard({
                 <Pressable
                   key={p.uri}
                   accessibilityRole="button"
-                  accessibilityLabel={`Xem ảnh lúc ${clock(p.takenAt)}`}
+                  accessibilityLabel={tr`Xem ảnh lúc ${clock(p.takenAt)}`}
                   onPress={() => setViewing(p)}
                   style={{
                     width: u(84),
@@ -285,7 +288,7 @@ export function StepCard({
             {open && active ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Chụp ${step.label}`}
+                accessibilityLabel={tr`Chụp ${step.label}`}
                 onPress={onShoot}
                 style={{
                   width: u(84),
@@ -304,7 +307,7 @@ export function StepCard({
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={{ fontSize: u(11), fontWeight: '600', color: colors.inkMuted }}
                 >
-                  Chụp
+                  {tr`Chụp`}
                 </Text>
               </Pressable>
             ) : null}
@@ -318,7 +321,7 @@ export function StepCard({
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ fontSize: u(13), color: colors.inkMuted }}
             >
-              Chưa quay được trong app, không chặn việc nộp
+              {tr`Chưa quay được trong app, không chặn việc nộp`}
             </Text>
           </View>
         ) : null}
@@ -343,7 +346,7 @@ export function StepCard({
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ flex: 1, fontSize: u(15), fontWeight: '400', color: colors.ink }}
             >
-              Tôi xác nhận: {step.label.toLowerCase()}
+              {tr`Tôi xác nhận:`} {step.label.toLowerCase()}
             </Text>
             {saving ? <ActivityIndicator color={colors.brand} /> : null}
           </Pressable>
@@ -363,9 +366,9 @@ export function StepCard({
               }
               placeholder={
                 step.input === 'tags'
-                  ? 'Nhập mã tai, cách nhau dấu phẩy'
+                  ? tr`Nhập mã tai, cách nhau dấu phẩy`
                   : step.input === 'text'
-                    ? 'Nhập ghi chú'
+                    ? tr`Nhập ghi chú`
                     : step.kind === 'temp'
                       ? '—'
                       : '0'
@@ -434,6 +437,7 @@ function SaveButton({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const { t: tr } = useLingui();
   return (
     <Pressable
       accessibilityRole="button"
@@ -458,7 +462,7 @@ function SaveButton({
             color: disabled ? colors.faint : colors.brandInk,
           }}
         >
-          Xong bước này
+          {tr`Xong bước này`}
         </Text>
       )}
     </Pressable>

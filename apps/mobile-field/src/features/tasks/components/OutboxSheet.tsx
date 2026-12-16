@@ -1,3 +1,4 @@
+import { queuedRequestLabel } from '../../requests/utils/requests';
 import { useLingui } from '@lingui/react/macro';
 import { CircleAlert, CloudUpload } from 'lucide-react-native';
 import { useState } from 'react';
@@ -56,7 +57,9 @@ export function OutboxSheet({
       <ScrollView style={{ maxHeight: u(360) }} showsVerticalScrollIndicator={false}>
         <Group>
           {items.map((i) => {
-            const label = i.label ? `${what[i.kind]} · ${i.label}` : what[i.kind];
+            const detail =
+              i.kind === 'field-request' ? queuedRequestLabel(i.request.body, i.label) : i.label;
+            const label = detail ? `${what[i.kind]} · ${detail}` : what[i.kind];
             const at = hhmm(i.createdAt);
             const why = i.error ?? '';
             return (

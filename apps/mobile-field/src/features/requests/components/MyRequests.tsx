@@ -8,7 +8,7 @@ import { useProfile } from '@/hooks/useAuth';
 import { listReadState } from '@/lib/listReadState';
 import { useOutbox } from '@/sync';
 import type { useMyRequests } from '../hooks/useRequests';
-import { requestTitle, statusLook, type StatusTone } from '../utils/requests';
+import { queuedRequestLabel, requestTitle, statusLook, type StatusTone } from '../utils/requests';
 
 const TONE: Record<StatusTone, string> = {
   wait: colors.waiting,
@@ -40,17 +40,21 @@ export function MyRequests({ query: q }: { query: ReturnType<typeof useMyRequest
     <View>
       {queued.length || requests.length ? (
         <Group>
-          {queued.map((i) => (
+          {queued.map(({ id, state, request, label, error }) => (
             <GroupRow
-              key={i.id}
+              key={id}
               wrapText
               icon={CloudUpload}
-              tone={i.state === 'failed' ? 'danger' : 'warning'}
-              title={i.label}
+              tone={state === 'failed' ? 'danger' : 'warning'}
+              title={queuedRequestLabel(request.body, label)}
               sub={
-                i.state === 'failed' ? `Không gửi được · ${i.error ?? ''}` : 'Chờ có mạng · tự gửi'
+                state === 'failed'
+                  ? error
+                    ? t`Không gửi được · ${error}`
+                    : t`Không gửi được`
+                  : t`Chờ có mạng · tự gửi`
               }
-              subColor={i.state === 'failed' ? colors.danger : colors.warning}
+              subColor={state === 'failed' ? colors.danger : colors.warning}
             />
           ))}
           {requests.map((r) => {

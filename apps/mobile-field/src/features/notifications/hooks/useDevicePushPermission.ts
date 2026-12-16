@@ -1,11 +1,16 @@
+import { t as ui } from '@lingui/core/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-export const pushProjectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-const supportsPush = Platform.OS !== 'web' && Device.isDevice && !!pushProjectId &&
+export const pushProjectId =
+  Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+const supportsPush =
+  Platform.OS !== 'web' &&
+  Device.isDevice &&
+  !!pushProjectId &&
   Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
 export const devicePushPermissionKey = ['device-push-permission'] as const;
@@ -13,7 +18,7 @@ export const devicePushPermissionKey = ['device-push-permission'] as const;
 export async function ensureDevicePushChannel() {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync('default', {
-    name: 'Thông báo SmartCattle',
+    name: ui`Thông báo SmartCattle`,
     // Android NotificationManager.IMPORTANCE_HIGH (heads-up banner and sound).
     importance: 4,
     vibrationPattern: [0, 250, 150, 250],

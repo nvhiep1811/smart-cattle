@@ -50,7 +50,7 @@ export function TagPanel({
             autoCapitalize="characters"
             autoCorrect={false}
             maxLength={80}
-            placeholder="Nhập số thẻ"
+            placeholder={t`Nhập số thẻ`}
             placeholderTextColor={colors.faint}
             accessibilityLabel={t`Số thẻ`}
             style={{

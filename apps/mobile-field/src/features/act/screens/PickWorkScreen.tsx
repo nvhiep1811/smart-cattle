@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -16,7 +17,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import {
   Group,
@@ -60,10 +61,11 @@ type Props = {
  * barn. "Làm ngay" records at once; "Xin trước" asks the owner, who approves on the web.
  */
 export function PickWorkScreen({ cattleId, code, barnName }: Props) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const [target, setTarget] = useState<Target>(cattleId ? 'cow' : 'barn');
   const [query, setQuery] = useState('');
-  const list = useMemo(() => findActions(actionsFor(target), query), [target, query]);
+  const list = findActions(actionsFor(target), query);
 
   const go = (a: Action) => {
     const cow = { id: cattleId ?? '', code: code ?? '', barn: barnName ?? '' };
@@ -123,7 +125,7 @@ export function PickWorkScreen({ cattleId, code, barnName }: Props) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
-      <ScreenHeader compact title="Làm việc" back />
+      <ScreenHeader compact title={tr`Làm việc`} back />
       <ScrollView
         contentContainerStyle={{ padding: u(20), gap: u(20) }}
         keyboardShouldPersistTaps="handled"
@@ -131,12 +133,12 @@ export function PickWorkScreen({ cattleId, code, barnName }: Props) {
       >
         {cattleId ? (
           <Segmented
-            label="Làm với"
+            label={tr`Làm với`}
             value={target}
             onChange={setTarget}
             options={[
-              { key: 'cow', label: code ?? 'Con này' },
-              { key: 'barn', label: barnName || 'Chuồng' },
+              { key: 'cow', label: code ?? tr`Con này` },
+              { key: 'barn', label: barnName || tr`Chuồng` },
             ]}
           />
         ) : (
@@ -144,7 +146,7 @@ export function PickWorkScreen({ cattleId, code, barnName }: Props) {
             maxFontSizeMultiplier={MAX_SCALE}
             style={{ fontSize: u(22), fontWeight: '700', color: colors.ink }}
           >
-            {barnName || 'Chuồng'}
+            {barnName || tr`Chuồng`}
           </Text>
         )}
         <View
@@ -162,22 +164,22 @@ export function PickWorkScreen({ cattleId, code, barnName }: Props) {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Tìm việc"
+            placeholder={tr`Tìm việc`}
             placeholderTextColor={colors.faint}
-            accessibilityLabel="Tìm việc"
+            accessibilityLabel={tr`Tìm việc`}
             maxFontSizeMultiplier={MAX_SCALE}
             style={{ flex: 1, fontSize: u(17), color: colors.ink, padding: 0 }}
           />
         </View>
-        {section('now', 'BÁO NGAY', Zap)}
-        {section('review', 'TỰ LÀM, GỬI DUYỆT', Send)}
-        {section('ask', 'XIN PHÉP TRƯỚC', Lock)}
+        {section('now', tr`BÁO NGAY`, Zap)}
+        {section('review', tr`TỰ LÀM, GỬI DUYỆT`, Send)}
+        {section('ask', tr`XIN PHÉP TRƯỚC`, Lock)}
         {list.length === 0 && (
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
             style={{ textAlign: 'center', fontSize: u(15), color: colors.inkMuted }}
           >
-            Không có việc khớp “{query}”
+            {tr`Không có việc khớp “${query}”`}
           </Text>
         )}
       </ScrollView>

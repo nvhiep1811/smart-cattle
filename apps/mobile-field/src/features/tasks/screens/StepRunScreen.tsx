@@ -1,14 +1,8 @@
+import { useLingui } from '@lingui/react/macro';
 import { StatusBar } from 'expo-status-bar';
 import { Check, ChevronLeft, MapPin } from 'lucide-react-native';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import {
   FooterBar,
   KEYBOARD_DONE_ID,
@@ -41,6 +35,7 @@ import { runPages, taskSteps } from '../utils/taskSteps';
  * from there — no review screen: ‹ goes back a step before handing in, and work handed in opens here to leaf through.
  */
 export function StepRunScreen({ id }: { id: string }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const { task, spec, look, submit, handIn, sendPhoto, unsendPhoto } = useTaskRun(id);
   const { photos, add, retry, remove } = useStepPhotos(id, sendPhoto, unsendPhoto);
@@ -74,15 +69,18 @@ export function StepRunScreen({ id }: { id: string }) {
       defaultAt,
       stepOfEvidence: (evIdx) =>
         steps.findIndex((s) => s.index === evIdx || choiceOf.get(s.index)?.index === evIdx),
-      stepLabel: (stepIdx) => steps[stepIdx]?.label ?? 'Bước',
+      stepLabel: (stepIdx) => steps[stepIdx]?.label ?? tr`Bước`,
       submit,
       handIn,
     });
 
-  useAndroidBack(() => {
-    leaveOrBack();
-    return true;
-  }, Boolean(task && spec) && at > 0);
+  useAndroidBack(
+    () => {
+      leaveOrBack();
+      return true;
+    },
+    Boolean(task && spec) && at > 0,
+  );
 
   if (!task || !spec) {
     return (
@@ -103,8 +101,8 @@ export function StepRunScreen({ id }: { id: string }) {
   const current = steps[at];
   const last = at === lastAt;
   const { place, facts } = taskFacts(task.description, task.title, spec.taskType);
-  const heads = facts.find((f) => f.label === 'Số con')?.value;
-  const name = (task.title || look?.typeName || 'Công việc').split(' · ')[0];
+  const heads = facts.find((f) => f.label === tr`Số con`)?.value;
+  const name = (task.title || look?.typeName || tr`Công việc`).split(' · ')[0];
   const shots = (index: number) => photos[index] ?? [];
   const sentCount = (index: number) => {
     const sent = steps.find((s) => s.index === index)?.sent;
@@ -176,7 +174,7 @@ export function StepRunScreen({ id }: { id: string }) {
         title={current?.label ?? name}
         at={at + 1}
         total={Math.max(steps.length, 1)}
-        backLabel={at > 0 ? 'Bước trước' : 'Quay lại'}
+        backLabel={at > 0 ? tr`Bước trước` : tr`Quay lại`}
         onBack={leaveOrBack}
         onPick={(i) => {
           if (i !== at && canPick(i)) goTo(i);
@@ -212,7 +210,7 @@ export function StepRunScreen({ id }: { id: string }) {
               <CardHead
                 icon={MapPin}
                 title={place ?? name}
-                side={`ảnh ${shots(current.index).length || (files.data?.get(current.index)?.length ?? 0)}/${MAX_PHOTOS}`}
+                side={tr`ảnh ${shots(current.index).length || (files.data?.get(current.index)?.length ?? 0)}/${MAX_PHOTOS}`}
               />
               <StackedPhotos
                 photos={shots(current.index)}
@@ -224,7 +222,7 @@ export function StepRunScreen({ id }: { id: string }) {
                     ? `${current.label} · ${new Date(shots(current.index).at(-1)!.takenAt).toTimeString().slice(0, 5)}`
                     : undefined
                 }
-                empty={`Chụp ${current.label.toLowerCase()}`}
+                empty={tr`Chụp ${current.label.toLowerCase()}`}
                 onOpen={({ photo, file }) => {
                   const shot = photo && shots(current.index).find((p) => p.uri === photo.uri);
                   if (shot) setViewing({ step: current.index, photo: shot });
@@ -273,7 +271,7 @@ export function StepRunScreen({ id }: { id: string }) {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[iosText(u, 'title3', '700'), { color: checked ? '#fff' : colors.ink }]}
               >
-                Đã làm
+                {tr`Đã làm`}
               </Text>
             </Pressable>
           ) : (
@@ -293,9 +291,9 @@ export function StepRunScreen({ id }: { id: string }) {
               }
               placeholder={
                 current.input === 'tags'
-                  ? 'Nhập thẻ tai, cách nhau dấu phẩy'
+                  ? tr`Nhập thẻ tai, cách nhau dấu phẩy`
                   : current.input === 'text'
-                    ? `Nhập ${current.label.toLowerCase()}`
+                    ? tr`Nhập ${current.label.toLowerCase()}`
                     : '0'
               }
               placeholderTextColor={colors.faint}
@@ -322,7 +320,7 @@ export function StepRunScreen({ id }: { id: string }) {
           at > 0 ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Bước trước"
+              accessibilityLabel={tr`Bước trước`}
               onPress={() => goTo(at - 1)}
               style={{
                 height: Math.max(52, u(52)),
@@ -340,13 +338,21 @@ export function StepRunScreen({ id }: { id: string }) {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[iosText(u, 'subheadline', '600'), { color: colors.ink }]}
               >
-                Trước
+                {tr`Trước`}
               </Text>
             </Pressable>
           ) : undefined
         }
         label={
-          readOnly ? (last ? 'Đóng' : 'Tiếp') : !last ? 'Tiếp' : sending ? 'Đang gửi ảnh…' : 'Nộp'
+          readOnly
+            ? last
+              ? tr`Đóng`
+              : tr`Tiếp`
+            : !last
+              ? tr`Tiếp`
+              : sending
+                ? tr`Đang gửi ảnh…`
+                : tr`Nộp`
         }
         onPress={() => void next()}
         disabled={!readOnly && (!stepReady || (last && (sending || !allDone)))}
@@ -356,7 +362,7 @@ export function StepRunScreen({ id }: { id: string }) {
 
       <PhotoSheet
         uri={viewing?.photo.uri ?? null}
-        title={steps.find((s) => s.index === viewing?.step)?.label ?? 'Ảnh'}
+        title={steps.find((s) => s.index === viewing?.step)?.label ?? tr`Ảnh`}
         onClose={() => setViewing(null)}
         onRetry={
           !readOnly && viewing?.photo.state === 'failed'
@@ -377,7 +383,7 @@ export function StepRunScreen({ id }: { id: string }) {
       <PhotoSheet
         uri={null}
         path={held?.file.downloadPath ?? null}
-        title={steps.find((s) => s.index === held?.step)?.label ?? 'Ảnh'}
+        title={steps.find((s) => s.index === held?.step)?.label ?? tr`Ảnh`}
         onClose={() => setHeld(null)}
         onDelete={!readOnly && held ? () => unsendPhoto(held.file.id) : undefined}
         onRetake={
@@ -391,7 +397,7 @@ export function StepRunScreen({ id }: { id: string }) {
       />
       <EvidenceCamera
         open={shooting != null}
-        title={steps.find((s) => s.index === shooting)?.label ?? 'Chụp ảnh'}
+        title={steps.find((s) => s.index === shooting)?.label ?? tr`Chụp ảnh`}
         place={place}
         onShot={(shot) => {
           if (shooting != null) {
@@ -419,12 +425,12 @@ function Choice({
   readOnly: boolean;
   onPick: (value: 'LEFT' | 'EMPTY') => void;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
-  const what = taskType === 'water' ? ' nước' : taskType === 'feed' ? ' thức ăn' : '';
   return (
     <View
       accessibilityRole="radiogroup"
-      accessibilityLabel="Máng"
+      accessibilityLabel={tr`Máng`}
       style={{ flexDirection: 'row', gap: u(10) }}
     >
       {(['LEFT', 'EMPTY'] as const).map((v) => {
@@ -449,7 +455,17 @@ function Choice({
               maxFontSizeMultiplier={MAX_SCALE}
               style={[iosText(u, 'headline'), { color: on ? '#fff' : colors.ink }]}
             >
-              {(v === 'LEFT' ? 'Còn' : 'Hết') + what}
+              {taskType === 'water'
+                ? v === 'LEFT'
+                  ? tr`Còn nước`
+                  : tr`Hết nước`
+                : taskType === 'feed'
+                  ? v === 'LEFT'
+                    ? tr`Còn thức ăn`
+                    : tr`Hết thức ăn`
+                  : v === 'LEFT'
+                    ? tr`Còn`
+                    : tr`Hết`}
             </Text>
           </Pressable>
         );

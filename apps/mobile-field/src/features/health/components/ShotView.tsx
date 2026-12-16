@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { X, type LucideIcon } from 'lucide-react-native';
@@ -37,6 +38,7 @@ export function ShotView({
   actions: ShotAction[];
   onClose: () => void;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const insets = useSafeAreaInsets();
   return (
@@ -101,7 +103,7 @@ export function ShotView({
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Đóng ảnh"
+            accessibilityLabel={tr`Đóng ảnh`}
             onPress={onClose}
             hitSlop={10}
             style={{

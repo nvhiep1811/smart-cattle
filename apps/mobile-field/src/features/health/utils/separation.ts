@@ -1,3 +1,4 @@
+import { i18n, translate } from '@smartcattle/i18n';
 // Where a cow with urgent readings is taken before they are sent (design: khẩn cấp và điểm nhân viên, mục 2): kept
 // apart where it stands, or moved into an isolation barn with room or an empty barn. Never a barn with a herd in it.
 
@@ -36,8 +37,12 @@ export function separationPlaces(
   const inPlace: Place = {
     key: 'IN_PLACE',
     kind: 'here',
-    name: here ? `Tại chỗ · ${here.name}` : 'Tại chỗ',
-    short: 'Tại chỗ',
+    name: here
+      ? i18n.locale === 'en'
+        ? `In place · ${here.name}`
+        : `Tại chỗ · ${here.name}`
+      : translate(/*i18n*/ { id: 'field.separation.inPlace', message: 'Tại chỗ' }),
+    short: translate(/*i18n*/ { id: 'field.separation.inPlace', message: 'Tại chỗ' }),
     room: null,
     separation: { mode: 'IN_PLACE' },
   };

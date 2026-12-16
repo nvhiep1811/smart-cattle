@@ -44,6 +44,7 @@ export function MonthScreen() {
   const cells = useMemo(() => monthCells(cursor.year, cursor.month), [cursor]);
   const states = useMemo(() => dayStates(tasks, review, plan, today), [tasks, review, plan, today]);
   const stats = useMemo(() => monthStats(tasks, review, plan, today), [tasks, review, plan, today]);
+  const { late, ahead, doneDays } = stats;
   const dayTasks = useMemo(
     () => tasks.filter((x) => x.scheduledAt.slice(0, 10) === picked),
     [tasks, picked],
@@ -64,16 +65,18 @@ export function MonthScreen() {
   const weekday = format.date(pickedDate, 'weekday');
   const dayTitle = `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${format.date(pickedDate, 'dateShort')}`;
   const live = dayTasks.filter((x) => x.status !== 'CANCELLED');
+  const taskCount = live.length;
   const doneCount = live.filter(
     (x) => x.status === 'COMPLETED' || review.get(x.id) === 'SUBMITTED',
   ).length;
   const weekdays = [t`T2`, t`T3`, t`T4`, t`T5`, t`T6`, t`T7`, t`CN`];
 
   const markOf = (x: WorkTask): { mark: Mark; text: string } => {
+    const { cancellationReason } = x;
     if (x.status === 'CANCELLED')
       return {
         mark: 'off',
-        text: x.cancellationReason ? t`Đã huỷ · ${x.cancellationReason}` : t`Đã huỷ`,
+        text: cancellationReason ? t`Đã huỷ · ${cancellationReason}` : t`Đã huỷ`,
       };
     if (x.status === 'COMPLETED') {
       const at = hm(x.completedAt);
@@ -100,9 +103,9 @@ export function MonthScreen() {
 
   const monthName = format.date(new Date(cursor.year, cursor.month, 1), 'month');
   const facts = [
-    stats.late ? { key: 'late', text: t`${stats.late} trễ hạn`, danger: true } : null,
-    stats.ahead ? { key: 'ahead', text: t`${stats.ahead} việc còn lại`, danger: false } : null,
-    stats.doneDays ? { key: 'done', text: t`${stats.doneDays} ngày xong`, danger: false } : null,
+    late ? { key: 'late', text: t`${late} trễ hạn`, danger: true } : null,
+    ahead ? { key: 'ahead', text: t`${ahead} việc còn lại`, danger: false } : null,
+    doneDays ? { key: 'done', text: t`${doneDays} ngày xong`, danger: false } : null,
   ].filter((f): f is { key: string; text: string; danger: boolean } => !!f);
 
   const weeks: (string | null)[][] = [];
@@ -185,7 +188,9 @@ export function MonthScreen() {
                       {f.text}
                     </Text>
                   ))
-                : t`Chưa có việc tháng này`}
+                : tasks.length === 0
+                  ? t`Chưa có việc tháng này`
+                  : null}
             </Text>
 
             {/* The days, week by week under hairlines, as the iOS month view. */}
@@ -258,12 +263,12 @@ export function MonthScreen() {
               >
                 {dayTitle}
               </Text>
-              {live.length ? (
+              {taskCount ? (
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={{ fontSize: u(15), color: colors.inkMuted }}
                 >
-                  {t`${doneCount}/${live.length} xong`}
+                  {t`${doneCount}/${taskCount} xong`}
                 </Text>
               ) : null}
             </View>

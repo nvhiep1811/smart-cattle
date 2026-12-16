@@ -24,6 +24,7 @@ export function PapersCard({ taskId, editable }: { taskId: string; editable: boo
   const [adding, setAdding] = useState(false);
   const [seen, setSeen] = useState<IntakePaper | null>(null);
   const list = papers.data ?? [];
+  const documentCount = list.length;
 
   return (
     <View style={{ borderRadius: u(14), backgroundColor: colors.fill, overflow: 'hidden' }}>
@@ -45,10 +46,10 @@ export function PapersCard({ taskId, editable }: { taskId: string; editable: boo
           </Text>
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
-            style={{ fontSize: u(13), color: list.length ? colors.brandInk : colors.inkMuted }}
+            style={{ fontSize: u(13), color: documentCount ? colors.brandInk : colors.inkMuted }}
           >
-            {list.length
-              ? t`${list.length} tài liệu · vào hồ sơ lô`
+            {documentCount
+              ? t`${documentCount} tài liệu · vào hồ sơ lô`
               : t`Tuỳ chọn · hoá đơn, hợp đồng, kiểm dịch`}
           </Text>
         </View>

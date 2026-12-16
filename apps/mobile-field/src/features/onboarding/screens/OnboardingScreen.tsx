@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowRight } from 'lucide-react-native';
@@ -60,6 +61,7 @@ function Dot({
  * Either way the top-right action goes straight to sign-in.
  */
 export function OnboardingScreen() {
+  const { t: tr } = useLingui();
   const router = useRouter();
   const replay = useLocalSearchParams<{ replay?: string }>().replay === '1';
   const d = useDesign();
@@ -172,7 +174,7 @@ export function OnboardingScreen() {
             maxFontSizeMultiplier={MAX_SCALE}
             style={[{ fontSize: u(15), fontWeight: '400' }, actionColor]}
           >
-            Đăng nhập
+            {tr`Đăng nhập`}
           </Animated.Text>
         </Pressable>
       </Animated.View>
@@ -192,7 +194,7 @@ export function OnboardingScreen() {
       >
         <View
           accessible
-          accessibilityLabel={`Trang ${page + 1} trên ${SLIDES.length}`}
+          accessibilityLabel={tr`Trang ${page + 1} trên ${SLIDES.length}`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: u(6) }}
         >
           {SLIDES.map((_, i) => (
@@ -201,7 +203,7 @@ export function OnboardingScreen() {
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Tiếp"
+          accessibilityLabel={tr`Tiếp`}
           onPress={() => {
             tapFeedback();
             setTouched(true);

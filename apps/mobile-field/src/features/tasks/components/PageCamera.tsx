@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
@@ -32,6 +33,7 @@ export function PageCamera({
   onPage: (page: PagePhoto) => void;
   onClose: () => void;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
@@ -106,8 +108,8 @@ export function PageCamera({
           <CameraPermission
             message={
               canOpenSettings
-                ? 'Quyền camera đang tắt. Mở Cài đặt để cho phép chụp chứng từ.'
-                : 'Cần quyền camera để chụp chứng từ.'
+                ? tr`Quyền camera đang tắt. Mở Cài đặt để cho phép chụp chứng từ.`
+                : tr`Cần quyền camera để chụp chứng từ.`
             }
             canOpenSettings={canOpenSettings}
             onAllow={() => void requestPermission()}
@@ -156,12 +158,12 @@ export function PageCamera({
               numberOfLines={1}
               style={{ color: 'rgba(255,255,255,0.8)', fontSize: u(13) }}
             >
-              Cả trang trong khung, thẳng, đủ sáng
+              {tr`Cả trang trong khung, thẳng, đủ sáng`}
             </Text>
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Đóng camera"
+            accessibilityLabel={tr`Đóng camera`}
             onPress={onClose}
             hitSlop={10}
             style={{
@@ -194,7 +196,7 @@ export function PageCamera({
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Chọn ảnh có sẵn"
+            accessibilityLabel={tr`Chọn ảnh có sẵn`}
             onPress={() => void library()}
             style={{
               width: u(52),
@@ -209,7 +211,7 @@ export function PageCamera({
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Chụp trang"
+            accessibilityLabel={tr`Chụp trang`}
             disabled={!permission?.granted || busy}
             onPress={() => void shoot()}
             style={{

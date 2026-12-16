@@ -1,3 +1,6 @@
+import { readingNumber as num } from '@/i18n/fieldNumber';
+import { t as ui } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowRight, Check, SkipForward } from 'lucide-react-native';
@@ -33,12 +36,25 @@ import { planDose, readValue, runState, runStep, valueOf, type RunTab } from '..
 import { taskFacts } from '../utils/taskFacts';
 
 const SKIP = [
-  { key: 'NOT_FOUND', title: 'Không thấy con này' },
-  { key: 'SICK', title: 'Đang ốm, không làm được' },
-  { key: 'OTHER', title: 'Lý do khác' },
+  {
+    key: 'NOT_FOUND',
+    get title() {
+      return ui`Không thấy con này`;
+    },
+  },
+  {
+    key: 'SICK',
+    get title() {
+      return ui`Đang ốm, không làm được`;
+    },
+  },
+  {
+    key: 'OTHER',
+    get title() {
+      return ui`Lý do khác`;
+    },
+  },
 ] as const;
-
-const num = (n: number) => `${Math.round(n * 10) / 10}`.replace('.', ',');
 
 /**
  * Làm từng con (canvas RunCows): the current cow on top with one big input, one list below switched by a segmented
@@ -46,6 +62,7 @@ const num = (n: number) => `${Math.round(n * 10) / 10}`.replace('.', ',');
  * taken: a weight goes to its growth record.
  */
 export function CowRunScreen({ id }: { id: string }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const { task, spec, start, handIn } = useTaskRun(id);
   const targets = useTargets(id);
@@ -79,8 +96,8 @@ export function CowRunScreen({ id }: { id: string }) {
   const fail = (e: unknown) =>
     setError(
       e instanceof ApiError && e.status === 409
-        ? 'Con này đã ghi, hoặc việc chưa bắt đầu. Kéo lại danh sách.'
-        : 'Chưa lưu được. Kiểm tra mạng rồi thử lại.',
+        ? tr`Con này đã ghi, hoặc việc chưa bắt đầu. Kéo lại danh sách.`
+        : tr`Chưa lưu được. Kiểm tra mạng rồi thử lại.`,
     );
 
   const save = async () => {
@@ -118,7 +135,7 @@ export function CowRunScreen({ id }: { id: string }) {
       if (!photosLeft) await handIn(null);
       router.replace({ pathname: '/task/[id]', params: { id } });
     } catch {
-      setError('Chưa nộp được. Kiểm tra mạng rồi thử lại.');
+      setError(tr`Chưa nộp được. Kiểm tra mạng rồi thử lại.`);
     } finally {
       setBusy(false);
     }
@@ -128,20 +145,20 @@ export function CowRunScreen({ id }: { id: string }) {
   // The cow on the card is not repeated below it: the list starts with the next one.
   const shownList =
     tab === 'left' ? s.left.slice(s.current ? 1 : 0) : tab === 'done' ? s.done : s.flag;
-  const flagLabel = 'Bỏ qua';
+  const flagLabel = tr`Bỏ qua`;
 
   return (
     <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <RunHeader
         caption={[
-          (task?.title ?? 'Làm từng con').split(' · ')[0],
+          (task?.title ?? tr`Làm từng con`).split(' · ')[0],
           formatClock(task?.scheduledAt),
           taskFacts(task?.description, task?.title, spec?.taskType).place,
         ]
           .filter(Boolean)
           .join(' · ')}
-        title={(task?.title ?? 'Làm từng con').split(' · ')[0]}
+        title={(task?.title ?? tr`Làm từng con`).split(' · ')[0]}
         at={1}
         total={1}
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
@@ -164,9 +181,9 @@ export function CowRunScreen({ id }: { id: string }) {
           />
           <Rows tone="white">
             {step.kind === 'kg' ? (
-              <ValueRow label="Lần trước" value={last(s.current) || '—'} tone="muted" />
+              <ValueRow label={tr`Lần trước`} value={last(s.current) || '—'} tone="muted" />
             ) : (
-              <ValueRow label="Theo phác đồ" value={planDose(task?.description) ?? '—'} />
+              <ValueRow label={tr`Theo phác đồ`} value={planDose(task?.description) ?? '—'} />
             )}
           </Rows>
           <View
@@ -217,22 +234,22 @@ export function CowRunScreen({ id }: { id: string }) {
           maxFontSizeMultiplier={MAX_SCALE}
           style={{ margin: u(16), fontSize: u(15), color: colors.inkMuted, textAlign: 'center' }}
         >
-          Việc này chưa có danh sách bò
+          {tr`Việc này chưa có danh sách bò`}
         </Text>
       ) : null}
 
       <View style={{ flex: 1, paddingHorizontal: u(16), paddingTop: u(10), gap: u(10) }}>
         {s.current ? (
           <Segmented
-            label="Danh sách bò"
+            label={tr`Danh sách bò`}
             value={tab}
             onChange={setTab}
             options={[
-              { key: 'left', label: 'Còn', count: s.left.length },
-              { key: 'done', label: 'Xong', count: s.done.length },
+              { key: 'left', label: tr`Còn`, count: s.left.length },
+              { key: 'done', label: tr`Xong`, count: s.done.length },
               {
                 key: 'flag',
-                label: 'Bỏ qua',
+                label: tr`Bỏ qua`,
                 count: s.flag.length,
               },
             ]}
@@ -258,7 +275,7 @@ export function CowRunScreen({ id }: { id: string }) {
                     : v != null
                       ? `${num(v)} ${step?.unit ?? ''}`
                       : item.cattleId === s.next?.cattleId
-                        ? 'Tiếp'
+                        ? tr`Tiếp`
                         : last(item)
                 }
                 tone={
@@ -277,7 +294,7 @@ export function CowRunScreen({ id }: { id: string }) {
       {!started && open ? (
         <FooterBar
           safeBottom={false}
-          label="Bắt đầu làm"
+          label={tr`Bắt đầu làm`}
           onPress={() => task && void start(task)}
           disabled={!task}
           note={error}
@@ -285,13 +302,13 @@ export function CowRunScreen({ id }: { id: string }) {
       ) : s.current && open ? (
         <FooterBar
           safeBottom={false}
-          label="Lưu"
+          label={tr`Lưu`}
           icon={ArrowRight}
           tone="brand"
           onPress={() => void save()}
           disabled={value == null || value === undefined}
           loading={record.isPending}
-          note={error ?? (value === undefined ? `Ngoài khoảng đo được (${step?.unit})` : null)}
+          note={error ?? (value === undefined ? tr`Ngoài khoảng đo được (${step?.unit})` : null)}
           leading={
             <Pressable
               accessibilityRole="button"
@@ -313,7 +330,7 @@ export function CowRunScreen({ id }: { id: string }) {
       ) : (
         <FooterBar
           safeBottom={false}
-          label={open ? 'Nộp' : 'Xem việc'}
+          label={open ? tr`Nộp` : tr`Xem việc`}
           icon={Check}
           onPress={() =>
             open ? void finish() : router.replace({ pathname: '/task/[id]', params: { id } })
@@ -325,7 +342,7 @@ export function CowRunScreen({ id }: { id: string }) {
 
       <PickerSheet
         open={skipping}
-        title={`Bỏ qua ${s.current?.code ?? ''}`}
+        title={tr`Bỏ qua ${s.current?.code ?? ''}`}
         options={SKIP.map((k) => ({ key: k.key, title: k.title }))}
         selected={null}
         onPick={(k) => void skip(k)}

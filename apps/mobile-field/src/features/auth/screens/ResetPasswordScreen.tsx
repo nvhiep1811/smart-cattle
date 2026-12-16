@@ -1,3 +1,4 @@
+import { t as ui } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -36,19 +37,19 @@ const formatCode = (raw: string) =>
 function resetError(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 400)
-      return 'Mã không đúng, đã dùng hoặc đã hết hạn. Nhờ chủ trại cấp mã mới.';
-    if (err.status === 429) return 'Thử quá nhiều lần. Đợi 15 phút rồi thử lại.';
+      return ui`Mã không đúng, đã dùng hoặc đã hết hạn. Nhờ chủ trại cấp mã mới.`;
+    if (err.status === 429) return ui`Thử quá nhiều lần. Đợi 15 phút rồi thử lại.`;
     return err.message;
   }
-  return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+  return ui`Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.`;
 }
 
 function emailError(err: unknown): string {
   if (err instanceof ApiError && err.status === 429)
-    return 'Bạn đã yêu cầu nhiều lần. Đợi 15 phút rồi thử lại.';
+    return ui`Bạn đã yêu cầu nhiều lần. Đợi 15 phút rồi thử lại.`;
   if (err instanceof ApiError && err.status === 503)
-    return 'Máy chủ chưa gửi được email. Thử lại sau.';
-  return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+    return ui`Máy chủ chưa gửi được email. Thử lại sau.`;
+  return ui`Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.`;
 }
 
 /**
@@ -143,18 +144,18 @@ export function ResetPasswordScreen() {
 
   const title =
     done === 'reset'
-      ? 'Đã đặt\nmật khẩu mới'
+      ? tr`Đã đặt\nmật khẩu mới`
       : done === 'mailed'
-        ? 'Kiểm tra\nemail'
-        : 'Quên\nmật khẩu';
+        ? tr`Kiểm tra\nemail`
+        : tr`Quên\nmật khẩu`;
   const lead =
     done === 'reset'
-      ? 'Mọi điện thoại đang đăng nhập đã bị đăng xuất. Đăng nhập lại bằng mật khẩu mới.'
+      ? tr`Mọi điện thoại đang đăng nhập đã bị đăng xuất. Đăng nhập lại bằng mật khẩu mới.`
       : done === 'mailed'
-        ? 'Nếu tài khoản lấy lại được qua email, liên kết đặt lại mật khẩu đã được gửi. Mở email trên điện thoại, đặt mật khẩu mới rồi quay lại đăng nhập.'
+        ? tr`Nếu tài khoản lấy lại được qua email, liên kết đặt lại mật khẩu đã được gửi. Mở email trên điện thoại, đặt mật khẩu mới rồi quay lại đăng nhập.`
         : mode === 'code'
-          ? 'Nhờ chủ trại tạo “Mã đặt lại mật khẩu” trong mục Nhân viên, rồi nhập mã đó cùng mật khẩu mới.'
-          : 'Nhập email hoặc số điện thoại đăng nhập. Liên kết đặt lại được gửi tới email của tài khoản (nếu có).';
+          ? tr`Nhờ chủ trại tạo “Mã đặt lại mật khẩu” trong mục Nhân viên, rồi nhập mã đó cùng mật khẩu mới.`
+          : tr`Nhập email hoặc số điện thoại đăng nhập. Liên kết đặt lại được gửi tới email của tài khoản (nếu có).`;
 
   return (
     <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
@@ -222,10 +223,10 @@ export function ResetPasswordScreen() {
                   <View style={[row, divider]}>
                     <View style={{ flex: 1, minWidth: 0, gap: u(3) }}>
                       <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-                        Mã từ chủ trại
+                        {tr`Mã từ chủ trại`}
                       </Text>
                       <TextInput
-                        accessibilityLabel="Mã đặt lại mật khẩu"
+                        accessibilityLabel={tr`Mã đặt lại mật khẩu`}
                         value={code}
                         onChangeText={(v) => setCode(formatCode(v))}
                         placeholder="XXXX-XXXX-XXXX"
@@ -246,13 +247,13 @@ export function ResetPasswordScreen() {
                   <View style={[row, divider]}>
                     <View style={{ flex: 1, minWidth: 0, gap: u(3) }}>
                       <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-                        Mật khẩu mới
+                        {tr`Mật khẩu mới`}
                       </Text>
                       <TextInput
                         ref={passwordRef}
-                        accessibilityLabel="Mật khẩu mới"
+                        accessibilityLabel={tr`Mật khẩu mới`}
                         value={password}
-                        placeholder="Nhập mật khẩu mới"
+                        placeholder={tr`Nhập mật khẩu mới`}
                         placeholderTextColor="#a1a1aa"
                         onChangeText={setPassword}
                         secureTextEntry={!shown}
@@ -268,7 +269,7 @@ export function ResetPasswordScreen() {
                     </View>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={shown ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      accessibilityLabel={shown ? tr`Ẩn mật khẩu` : tr`Hiện mật khẩu`}
                       onPress={() => setShown((v) => !v)}
                       style={{
                         width: 48,
@@ -287,13 +288,13 @@ export function ResetPasswordScreen() {
                   <View style={row}>
                     <View style={{ flex: 1, minWidth: 0, gap: u(3) }}>
                       <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-                        Nhập lại
+                        {tr`Nhập lại`}
                       </Text>
                       <TextInput
                         ref={confirmRef}
-                        accessibilityLabel="Nhập lại mật khẩu"
+                        accessibilityLabel={tr`Nhập lại mật khẩu`}
                         value={confirm}
-                        placeholder="Nhập lại mật khẩu"
+                        placeholder={tr`Nhập lại mật khẩu`}
                         placeholderTextColor="#a1a1aa"
                         onChangeText={setConfirm}
                         secureTextEntry={!shown}
@@ -312,12 +313,12 @@ export function ResetPasswordScreen() {
                 <View style={row}>
                   <View style={{ flex: 1, minWidth: 0, gap: u(3) }}>
                     <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-                      Email hoặc số điện thoại
+                      {tr`Email hoặc số điện thoại`}
                     </Text>
                     <TextInput
-                      accessibilityLabel="Email hoặc số điện thoại"
+                      accessibilityLabel={tr`Email hoặc số điện thoại`}
                       value={identifier}
-                      placeholder="Nhập email hoặc số điện thoại"
+                      placeholder={tr`Nhập email hoặc số điện thoại`}
                       placeholderTextColor="#a1a1aa"
                       onChangeText={setIdentifier}
                       autoCapitalize="none"
@@ -341,15 +342,15 @@ export function ResetPasswordScreen() {
           <View style={{ marginTop: u(16), marginHorizontal: u(4), gap: u(10) }}>
             <PasswordStrengthMeter d={d} password={password} />
             <View style={{ gap: u(8) }}>
-              <Rule d={d} ok={checks.longEnough} label={`Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`} />
+              <Rule d={d} ok={checks.longEnough} label={tr`Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`} />
               {overLimit && (
-                <Rule d={d} ok={false} warn label="Mật khẩu quá dài, vui lòng rút ngắn bớt." />
+                <Rule d={d} ok={false} warn label={tr`Mật khẩu quá dài, vui lòng rút ngắn bớt.`} />
               )}
               <Rule
                 d={d}
                 ok={checks.matchesConfirm}
                 warn={mismatch}
-                label="Hai lần nhập giống nhau"
+                label={tr`Hai lần nhập giống nhau`}
               />
             </View>
           </View>
@@ -405,8 +406,8 @@ export function ResetPasswordScreen() {
               style={[type(u, 15, 18), { color: colors.brandDeep }]}
             >
               {mode === 'code'
-                ? 'Không có mã? Nhận liên kết qua email'
-                : 'Có mã từ chủ trại? Nhập mã'}
+                ? tr`Không có mã? Nhận liên kết qua email`
+                : tr`Có mã từ chủ trại? Nhập mã`}
             </Text>
           </Pressable>
         )}

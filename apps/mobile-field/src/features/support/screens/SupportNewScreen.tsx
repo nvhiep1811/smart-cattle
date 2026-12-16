@@ -1,3 +1,4 @@
+import { t as ui } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import {
   MEMBER_STATUS_TEXT,
@@ -38,7 +39,8 @@ const IMPACTS: TicketPriority[] = ['LOW', 'NORMAL', 'HIGH'];
 
 /** Appended so support sees the phone and app version without asking. */
 const deviceLine = () =>
-  `\n\n— Gửi từ app hiện trường · ${Platform.OS === 'ios' ? 'iOS' : 'Android'} ${String(Platform.Version)} · bản ${appVersion}`;
+  '\n\n' +
+  ui`— Gửi từ app hiện trường · ${Platform.OS === 'ios' ? 'iOS' : 'Android'} ${String(Platform.Version)} · bản ${appVersion}`;
 
 function Label({ children }: { children: string }) {
   const { u } = useDesign();
@@ -104,7 +106,7 @@ export function SupportNewScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
-      <ScreenHeader compact title="Bạn cần hỗ trợ gì?" back />
+      <ScreenHeader compact title={tr`Bạn cần hỗ trợ gì?`} back />
       <KeyboardAwareView style={{ flex: 1 }}>
         <KeyboardAwareScrollView
           contentContainerStyle={{
@@ -117,7 +119,7 @@ export function SupportNewScreen() {
             maxFontSizeMultiplier={MAX_SCALE}
             style={[type(u, 15, 20), { color: colors.inkMuted }]}
           >
-            Đội SmartCattle trả lời ngay trong app.
+            {tr`Đội SmartCattle trả lời ngay trong app.`}
           </Text>
 
           {openTicket ? (
@@ -125,7 +127,7 @@ export function SupportNewScreen() {
               onPress={() =>
                 router.push({ pathname: '/support/[id]', params: { id: openTicket.id } })
               }
-              accessibilityLabel={`Yêu cầu đang mở: ${openTicket.title}`}
+              accessibilityLabel={tr`Yêu cầu đang mở: ${openTicket.title}`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: u(12) }}
             >
               <View
@@ -145,7 +147,7 @@ export function SupportNewScreen() {
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={[type(u, 11, 15, 0.04), { fontWeight: '500', color: colors.inkMuted }]}
                 >
-                  YÊU CẦU ĐANG MỞ · {ticketCode(openTicket.id)}
+                  {tr`YÊU CẦU ĐANG MỞ ·`} {ticketCode(openTicket.id)}
                 </Text>
                 <Text
                   numberOfLines={1}
@@ -177,7 +179,7 @@ export function SupportNewScreen() {
           ) : null}
 
           <View style={{ gap: u(10) }}>
-            <Label>Vấn đề về</Label>
+            <Label>{tr`Vấn đề về`}</Label>
             <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: u(10) }}>
               {FIELD_CATEGORIES.map((c) => (
                 <ChoiceTile
@@ -198,10 +200,10 @@ export function SupportNewScreen() {
           </View>
 
           <View style={{ gap: u(10) }}>
-            <Label>Mức ảnh hưởng</Label>
+            <Label>{tr`Mức ảnh hưởng`}</Label>
             <Card padding={14}>
               <StepSlider
-                label="Mức ảnh hưởng"
+                label={tr`Mức ảnh hưởng`}
                 value={impact}
                 onChange={setImpact}
                 stops={IMPACTS.map((p) => ({
@@ -216,21 +218,21 @@ export function SupportNewScreen() {
           <Card padding={0} style={{ overflow: 'hidden' }}>
             <TextField
               bare
-              label="Tiêu đề"
+              label={tr`Tiêu đề`}
               maxLength={200}
               value={title}
               onChangeText={setTitle}
-              placeholder="Nhập tiêu đề"
+              placeholder={tr`Nhập tiêu đề`}
             />
             <View style={{ height: 1, marginHorizontal: u(16), backgroundColor: colors.line }} />
             <TextField
               bare
               multiline
-              label="Mô tả"
+              label={tr`Mô tả`}
               maxLength={9800}
               value={content}
               onChangeText={setContent}
-              placeholder="Nhập mô tả"
+              placeholder={tr`Nhập mô tả`}
             />
             <View style={{ paddingHorizontal: u(16), paddingBottom: u(12) }}>
               <TicketPicker uploads={uploads} disabled={create.isPending} />
@@ -262,10 +264,10 @@ export function SupportNewScreen() {
               ]}
             >
               {limit.canCreate
-                ? `Hôm nay còn ${limit.left}/${quota.data?.dailyLimit} lượt · tự gửi kèm thông tin máy`
+                ? tr`Hôm nay còn ${limit.left}/${quota.data?.dailyLimit} lượt · tự gửi kèm thông tin máy`
                 : limit.blockedBy === 'active'
-                  ? 'Bạn đang có đủ 3 yêu cầu mở. Nhắn thêm vào yêu cầu cũ nhé.'
-                  : 'Hôm nay đã hết lượt gửi, mai bạn gửi tiếp nhé.'}
+                  ? tr`Bạn đang có đủ 3 yêu cầu mở. Nhắn thêm vào yêu cầu cũ nhé.`
+                  : tr`Hôm nay đã hết lượt gửi, mai bạn gửi tiếp nhé.`}
             </Text>
           ) : null}
         </KeyboardAwareScrollView>

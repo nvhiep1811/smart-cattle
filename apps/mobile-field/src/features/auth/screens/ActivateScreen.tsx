@@ -1,3 +1,4 @@
+import { t as ui } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -27,11 +28,11 @@ import { setPendingActivation } from '../utils/pendingActivation';
 function previewError(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 400 || err.status === 404 || err.status === 410)
-      return 'Mã không đúng, đã dùng hoặc đã hết hạn. Nhờ chủ trại cấp mã mới.';
-    if (err.status === 429) return 'Thử quá nhiều lần. Đợi một phút rồi thử lại.';
+      return ui`Mã không đúng, đã dùng hoặc đã hết hạn. Nhờ chủ trại cấp mã mới.`;
+    if (err.status === 429) return ui`Thử quá nhiều lần. Đợi một phút rồi thử lại.`;
     return err.message;
   }
-  return 'Không kiểm tra được mã. Thử lại sau.';
+  return ui`Không kiểm tra được mã. Thử lại sau.`;
 }
 
 /** Canvas: a mint bar at y 276 that breathes between 38% and 74% wide. */
@@ -188,7 +189,7 @@ export function ActivateScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[type(u, 14, 18), { color: 'rgba(255,255,255,0.82)' }]}
               >
-                Đang nhập mã kích hoạt 8 ký tự
+                {tr`Đang nhập mã kích hoạt 8 ký tự`}
               </Text>
             </View>
           ) : (
@@ -207,8 +208,8 @@ export function ActivateScreen() {
                 style={[type(u, 15, 20), { color: 'rgba(255,255,255,0.88)', textAlign: 'center' }]}
               >
                 {canOpenSettings
-                  ? 'Quyền camera đang tắt. Mở Cài đặt để bật camera quét mã QR, hoặc nhập mã 8 ký tự bên dưới.'
-                  : 'Cho phép camera để quét mã QR trên phiếu kích hoạt.'}
+                  ? tr`Quyền camera đang tắt. Mở Cài đặt để bật camera quét mã QR, hoặc nhập mã 8 ký tự bên dưới.`
+                  : tr`Cho phép camera để quét mã QR trên phiếu kích hoạt.`}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -236,7 +237,7 @@ export function ActivateScreen() {
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={[type(u, 15, 20), { color: '#fff', fontWeight: '500' }]}
                 >
-                  {canOpenSettings ? 'Mở Cài đặt' : 'Bật camera'}
+                  {canOpenSettings ? tr`Mở Cài đặt` : tr`Bật camera`}
                 </Text>
               </Pressable>
             </View>
@@ -300,9 +301,7 @@ export function ActivateScreen() {
                   },
                 ]}
               />
-              {canScan && (
-                <ScanBar left={u(62)} top={d.safeTop + u(200)} span={d.width - u(124)} />
-              )}
+              {canScan && <ScanBar left={u(62)} top={d.safeTop + u(200)} span={d.width - u(124)} />}
             </>
           )}
         </View>
@@ -322,14 +321,14 @@ export function ActivateScreen() {
             maxFontSizeMultiplier={MAX_SCALE}
             style={[type(u, 36, 42, -0.03), { color: colors.brandInk }]}
           >
-            Kích hoạt
+            {tr`Kích hoạt`}
           </Animated.Text>
           <Animated.Text
             entering={rise(1)}
             maxFontSizeMultiplier={MAX_SCALE}
             style={[type(u, 15, 20), { marginTop: u(6), color: colors.inkMuted }]}
           >
-            Quét mã QR hoặc gõ mã 8 ký tự trên phiếu
+            {tr`Quét mã QR hoặc gõ mã 8 ký tự trên phiếu`}
           </Animated.Text>
           <Animated.View entering={rise(2)}>
             <Animated.View
@@ -344,8 +343,8 @@ export function ActivateScreen() {
               ]}
             >
               <TextInput
-                accessibilityLabel="Mã kích hoạt"
-                accessibilityHint="8 ký tự trên phiếu chủ trại đưa"
+                accessibilityLabel={tr`Mã kích hoạt`}
+                accessibilityHint={tr`8 ký tự trên phiếu chủ trại đưa`}
                 value={formatCode(code)}
                 onChangeText={(text) => {
                   setCode(cleanCode(text));
@@ -407,7 +406,7 @@ export function ActivateScreen() {
       {cameraActive && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={torch ? 'Tắt đèn pin' : 'Bật đèn pin'}
+          accessibilityLabel={torch ? tr`Tắt đèn pin` : tr`Bật đèn pin`}
           onPress={() => setTorch((v) => !v)}
           hitSlop={8}
           style={{

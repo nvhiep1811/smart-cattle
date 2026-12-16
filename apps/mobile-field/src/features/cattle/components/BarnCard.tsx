@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Text, View } from 'react-native';
 import type { SlotCow } from '@/api/farm.api';
 import { colors } from '@/theme/colors';
@@ -15,6 +16,7 @@ export function BarnCard({
   cattle: SlotCow[];
   look: number;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const weighed = cattle.map((c) => c.latestWeightKg).filter((w): w is number => w != null);
   const avg = weighed.length
@@ -35,7 +37,10 @@ export function BarnCard({
           <Text maxFontSizeMultiplier={MAX_SCALE} style={big}>
             {occupancy}
             <Text style={{ color: colors.faint }}>/{capacity}</Text>
-            <Text style={{ fontSize: u(15), fontWeight: '600', color: colors.inkMuted }}> con</Text>
+            <Text style={{ fontSize: u(15), fontWeight: '600', color: colors.inkMuted }}>
+              {' '}
+              {tr`con`}
+            </Text>
           </Text>
         </View>
         {avg != null && (
@@ -43,13 +48,13 @@ export function BarnCard({
             maxFontSizeMultiplier={MAX_SCALE}
             style={{ fontSize: u(15), fontWeight: '600', color: colors.inkMuted }}
           >
-            TB <Text style={{ fontSize: u(20), fontWeight: '700', color: colors.ink }}>{avg}</Text>{' '}
-            kg
+            {tr`TB`}{' '}
+            <Text style={{ fontSize: u(20), fontWeight: '700', color: colors.ink }}>{avg}</Text> kg
           </Text>
         )}
       </View>
       <View
-        accessibilityLabel={`Đầy ${Math.round(fill * 100)} phần trăm`}
+        accessibilityLabel={tr`Đầy ${Math.round(fill * 100)} phần trăm`}
         style={{
           height: u(8),
           borderRadius: u(4),
@@ -70,7 +75,7 @@ export function BarnCard({
           maxFontSizeMultiplier={MAX_SCALE}
           style={{ fontSize: u(15), fontWeight: '600', color: colors.danger }}
         >
-          {look} con cần để ý
+          {tr`${look} con cần để ý`}
         </Text>
       )}
     </View>

@@ -222,7 +222,7 @@ export function HomeScreen() {
   const openOtherWork = useCallback(() => {
     router.push({
       pathname: '/self',
-      params: { taskType: 'other', title: 'Việc khác' },
+      params: { taskType: 'other' },
     });
   }, []);
 

@@ -1,3 +1,4 @@
+import { t as ui } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -52,10 +53,10 @@ const IDLE_MS = 3 * 60 * 1000;
 /** Offers Face ID / fingerprint setup cleanly after landing on Home without blocking the sign-in transition. */
 function scheduleBiometricOffer(label: string, creds: { username: string; password: string }) {
   setTimeout(() => {
-    Alert.alert(`Dùng ${label} cho lần sau?`, 'Đăng nhập nhanh, không phải gõ mật khẩu.', [
-      { text: 'Để sau', style: 'cancel' },
+    Alert.alert(ui`Dùng ${label} cho lần sau?`, ui`Đăng nhập nhanh, không phải gõ mật khẩu.`, [
+      { text: ui`Để sau`, style: 'cancel' },
       {
-        text: 'Bật',
+        text: ui`Bật`,
         onPress: () => {
           void saveBiometricLogin(creds).then((saved) => {
             if (saved) successFeedback();
@@ -123,7 +124,7 @@ export function LoginScreen() {
   const submit = async () => {
     if (busy) return;
     // The button stays solid as drawn; an empty form explains itself instead of greying out.
-    if (!ready) return setError('Nhập tài khoản và mật khẩu.');
+    if (!ready) return setError(tr`Nhập tài khoản và mật khẩu.`);
     Keyboard.dismiss();
     setBusy(true);
     setError(null);
@@ -331,7 +332,7 @@ export function LoginScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[type(u, 13, 16), { fontWeight: '500', color: '#fff' }]}
               >
-                Chủ trại đã đăng xuất máy này
+                {tr`Chủ trại đã đăng xuất máy này`}
               </Text>
             </View>
           )}
@@ -356,7 +357,7 @@ export function LoginScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[type(u, 13, 16), { fontWeight: '500', color: '#fff' }]}
               >
-                Đã đổi mật khẩu · Đăng nhập lại bằng mật khẩu mới
+                {tr`Đã đổi mật khẩu · Đăng nhập lại bằng mật khẩu mới`}
               </Text>
             </View>
           )}
@@ -388,10 +389,10 @@ export function LoginScreen() {
               }}
             >
               <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-                Tài khoản
+                {tr`Tài khoản`}
               </Text>
               <TextInput
-                accessibilityLabel="Tài khoản"
+                accessibilityLabel={tr`Tài khoản`}
                 value={account}
                 onChangeText={(v) => {
                   setAccount(v);
@@ -407,7 +408,7 @@ export function LoginScreen() {
                   passwordRef.current?.focus();
                   scrollToFocused();
                 }}
-                placeholder="Tên đăng nhập / SĐT"
+                placeholder={tr`Tên đăng nhập / SĐT`}
                 placeholderTextColor="#71717a"
                 selectionColor={colors.brand}
                 maxFontSizeMultiplier={MAX_SCALE}
@@ -416,7 +417,7 @@ export function LoginScreen() {
               {account.length > 0 ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Xoá tài khoản"
+                  accessibilityLabel={tr`Xoá tài khoản`}
                   onPress={() => setAccount('')}
                   style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
                 >
@@ -439,13 +440,13 @@ export function LoginScreen() {
               }}
             >
               <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-                Mật khẩu
+                {tr`Mật khẩu`}
               </Text>
               <TextInput
                 ref={passwordRef}
-                accessibilityLabel="Mật khẩu"
+                accessibilityLabel={tr`Mật khẩu`}
                 value={password}
-                placeholder="Nhập mật khẩu"
+                placeholder={tr`Nhập mật khẩu`}
                 placeholderTextColor="#71717a"
                 onChangeText={(v) => {
                   setPassword(v);
@@ -466,7 +467,7 @@ export function LoginScreen() {
               />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={shown ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                accessibilityLabel={shown ? tr`Ẩn mật khẩu` : tr`Hiện mật khẩu`}
                 onPress={() => setShown((v) => !v)}
                 style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
               >
@@ -493,7 +494,7 @@ export function LoginScreen() {
               maxFontSizeMultiplier={MAX_SCALE}
               style={[type(u, 15, 18), { color: colors.brandDeep }]}
             >
-              Quên mật khẩu?
+              {tr`Quên mật khẩu?`}
             </Text>
           </Pressable>
 
@@ -541,7 +542,7 @@ export function LoginScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[type(u, 16, 20), { fontWeight: '600', color: colors.brandDeep }]}
               >
-                Đăng nhập bằng {bio.label}
+                {tr`Đăng nhập bằng ${bio.label}`}
               </Text>
             </Pressable>
           )}
@@ -558,7 +559,7 @@ export function LoginScreen() {
               maxFontSizeMultiplier={MAX_SCALE}
               style={[type(u, 15, 20), { fontWeight: '400', color: colors.brandDeep }]}
             >
-              Lần đầu? Kích hoạt bằng mã
+              {tr`Lần đầu? Kích hoạt bằng mã`}
             </Text>
           </Pressable>
         </View>
@@ -582,7 +583,7 @@ export function LoginScreen() {
           maxFontSizeMultiplier={MAX_SCALE}
           style={[type(u, 15, 20), { fontWeight: '500', color: '#fff' }]}
         >
-          Giới thiệu
+          {tr`Giới thiệu`}
         </Text>
       </Pressable>
     </KeyboardAwareView>

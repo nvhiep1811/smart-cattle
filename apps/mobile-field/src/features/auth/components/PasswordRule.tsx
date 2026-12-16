@@ -1,3 +1,4 @@
+import { t as ui } from '@lingui/core/macro';
 import { AlertCircle, Check } from 'lucide-react-native';
 import { Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -64,19 +65,51 @@ export function Rule({
 }
 
 const LEVEL_META: Record<PasswordStrengthLevel, { label: string; color: string }> = {
-  weak: { label: 'Yếu', color: colors.danger },
-  fair: { label: 'Trung bình', color: colors.amber },
-  good: { label: 'Khá tốt', color: colors.brand },
-  strong: { label: 'An toàn', color: colors.forest },
+  weak: {
+    get label() {
+      return ui`Yếu`;
+    },
+    color: colors.danger,
+  },
+  fair: {
+    get label() {
+      return ui`Trung bình`;
+    },
+    color: colors.amber,
+  },
+  good: {
+    get label() {
+      return ui`Khá tốt`;
+    },
+    color: colors.brand,
+  },
+  strong: {
+    get label() {
+      return ui`An toàn`;
+    },
+    color: colors.forest,
+  },
 };
 
 const HINT_COPY: Record<PasswordStrengthHint, string> = {
-  short: 'Cần ít nhất 8 ký tự.',
-  contains_account: 'Không nên dùng trùng số điện thoại hoặc tên đăng nhập.',
-  common: 'Mật khẩu này dễ đoán, nên đổi sang cụm từ dễ nhớ hơn.',
-  simple: 'Nên dùng từ 12 ký tự hoặc thêm chữ số để an toàn hơn.',
-  good: 'Mật khẩu dễ nhớ và đủ an toàn.',
-  strong: 'Mật khẩu rất an toàn.',
+  get short() {
+    return ui`Cần ít nhất 8 ký tự.`;
+  },
+  get contains_account() {
+    return ui`Không nên dùng trùng số điện thoại hoặc tên đăng nhập.`;
+  },
+  get common() {
+    return ui`Mật khẩu này dễ đoán, nên đổi sang cụm từ dễ nhớ hơn.`;
+  },
+  get simple() {
+    return ui`Nên dùng từ 12 ký tự hoặc thêm chữ số để an toàn hơn.`;
+  },
+  get good() {
+    return ui`Mật khẩu dễ nhớ và đủ an toàn.`;
+  },
+  get strong() {
+    return ui`Mật khẩu rất an toàn.`;
+  },
 };
 
 /** Non-blocking 4-bar strength indicator with plain Vietnamese guidance. */
@@ -108,10 +141,7 @@ export function PasswordStrengthMeter({
         ))}
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
-          style={[
-            type(d.u, 12, 16),
-            { marginLeft: d.u(4), fontWeight: '600', color: meta.color },
-          ]}
+          style={[type(d.u, 12, 16), { marginLeft: d.u(4), fontWeight: '600', color: meta.color }]}
         >
           {meta.label}
         </Text>

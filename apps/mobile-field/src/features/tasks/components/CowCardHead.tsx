@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Tag, type LucideIcon } from 'lucide-react-native';
 import { Text, View } from 'react-native';
 import { IconTile } from '@/components/ui';
@@ -9,7 +10,8 @@ import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
  * the herd ("con 2/5"). The cow's progress lives here, in its card — the bar at the top counts the work's steps.
  */
 export function CowCardHead({ code, nth, total }: { code: string; nth: number; total: number }) {
-  return <CardHead icon={Tag} title={code} side={`con ${nth}/${total}`} />;
+  const { t } = useLingui();
+  return <CardHead icon={Tag} title={code} side={t`con ${nth}/${total}`} />;
 }
 
 /**

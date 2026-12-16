@@ -6,8 +6,8 @@ const i18nRules = require('./i18n-lint.config.js');
 module.exports = defineConfig([
   expoConfig,
   {
-    // Compiled Lingui catalogs (pnpm i18n) are generated code.
-    ignores: ['dist/*', 'src/i18n/locales/*.ts'],
+    // Expo Router declarations and compiled Lingui catalogs are generated code.
+    ignores: ['dist/*', '.expo/types/**', 'src/i18n/locales/*.ts'],
   },
   i18nRules,
 ]);

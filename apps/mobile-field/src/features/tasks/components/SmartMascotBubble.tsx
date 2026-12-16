@@ -423,7 +423,7 @@ export function SmartMascotBubble({
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Gợi ý: ${message}`}
+            accessibilityLabel={t`Gợi ý: ${message}`}
             hitSlop={6}
             onPress={handlePressBubble}
             style={{

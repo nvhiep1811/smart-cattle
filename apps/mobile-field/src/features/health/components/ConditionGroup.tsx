@@ -110,20 +110,18 @@ export function ConditionGroup({
             {value.well ? <Check size={u(13)} color="#fff" strokeWidth={3.2} /> : null}
           </View>
         </Pressable>
-        {ticked.map((s) => (
+        {ticked.map(({ key, label, own }) => (
           <GroupRow
-            key={s.key}
-            title={s.label}
+            key={key}
+            title={label}
             chevron={false}
             right={
               disabled ? undefined : (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={t`Bỏ ${s.label}`}
+                  accessibilityLabel={t`Bỏ ${label}`}
                   hitSlop={10}
-                  onPress={() =>
-                    onChange(s.own ? removeExtra(value, s.label) : toggleSign(value, s.key))
-                  }
+                  onPress={() => onChange(own ? removeExtra(value, label) : toggleSign(value, key))}
                 >
                   <X size={u(18)} strokeWidth={2} color={colors.inkMuted} />
                 </Pressable>

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import { PackagePlus, Wrench } from 'lucide-react-native';
 import { View } from 'react-native';
@@ -20,6 +21,7 @@ export function StartSheet({
   barnName: string;
   onClose: () => void;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const go = (to: () => void) => {
     onClose();
@@ -33,7 +35,7 @@ export function StartSheet({
             go(() =>
               router.push({
                 pathname: '/self',
-                params: { taskType: 'other', title: 'Việc khác', barnName },
+                params: { taskType: 'other', title: tr`Việc khác`, barnName },
               }),
             )
           }
@@ -44,12 +46,12 @@ export function StartSheet({
         <Group>
           <GroupRow
             icon={Wrench}
-            title="Báo hỏng chuồng"
+            title={tr`Báo hỏng chuồng`}
             onPress={() => go(() => router.push('/support/new'))}
           />
           <GroupRow
             icon={PackagePlus}
-            title="Xin vật tư"
+            title={tr`Xin vật tư`}
             onPress={() =>
               go(() =>
                 router.push({

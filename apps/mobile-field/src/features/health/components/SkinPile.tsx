@@ -1,3 +1,5 @@
+import { t as ui } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { Paperclip, RotateCcw, Sparkles } from 'lucide-react-native';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -31,9 +33,9 @@ export const aiTaken = (shots: Shot[]) => shots.filter((s) => s.ai && !s.out).le
 
 /** Why the AI could not read a photo, in a few words; null when it may be tried again. */
 export function unreadable(status: number, code: string | undefined): string | null {
-  if (code === 'IMAGE_OUT_OF_SCOPE') return 'Không phải da bò';
-  if (status === 422) return 'Chưa rõ da bò';
-  if (status === 403) return 'Không có quyền quét ảnh';
+  if (code === 'IMAGE_OUT_OF_SCOPE') return ui`Không phải da bò`;
+  if (status === 422) return ui`Chưa rõ da bò`;
+  if (status === 403) return ui`Không có quyền quét ảnh`;
   return null;
 }
 
@@ -43,12 +45,12 @@ const DARK = 'rgba(17,20,18,0.62)';
 function verdict(shot: Shot) {
   const p = shot.preview;
   // The full reason is on the row and in the camera; the band only says the AI could not tell.
-  if (shot.out) return { color: DARK, text: 'Không rõ' };
+  if (shot.out) return { color: DARK, text: ui`Không rõ` };
   if (!p) return null;
   const bad = p.result.predictedLabel === 'LSD';
   return {
     color: bad ? colors.danger : colors.brandDeep,
-    text: `${bad ? 'LSD' : 'Khoẻ'} ${Math.round(p.result.confidence)}%`,
+    text: `${bad ? 'LSD' : ui`Không thấy nốt`} ${Math.round(p.result.confidence)}%`,
   };
 }
 
@@ -161,6 +163,7 @@ const TONE = { ok: colors.mint, alert: '#f5b45a' } as const;
  * what to do; while it reads, a line; when it could not read the photo, why.
  */
 export function AiVerdict({ shot }: { shot: Shot }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const card = {
     marginHorizontal: u(14),
@@ -185,10 +188,10 @@ export function AiVerdict({ shot }: { shot: Shot }) {
           style={[type(u, 17, 22), { flex: 1, color: '#fff' }]}
         >
           {shot.state === 'wait'
-            ? 'AI đang xem da…'
+            ? tr`AI đang xem da…`
             : shot.out
-              ? `${shot.out}. Chụp gần, rõ vùng da.`
-              : 'AI chưa xem được. Chạm ảnh trong xấp để thử lại.'}
+              ? tr`${shot.out}. Chụp gần, rõ vùng da.`
+              : tr`AI chưa xem được. Chạm ảnh trong xấp để thử lại.`}
         </Text>
       </Animated.View>
     );

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { useEffect, useRef, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
@@ -24,6 +25,7 @@ import { compressPhoto } from '@/utils/compressPhoto';
 import { EVIDENCE_PHOTO_PRESET } from '@/utils/photoCompression';
 
 export function useTicketFiles(ticketId?: string) {
+  const { t: tr } = useLingui();
   const { farmId } = useProfile();
   const active = useRef(true);
   useEffect(() => {
@@ -60,7 +62,7 @@ export function useTicketFiles(ticketId?: string) {
         type = 'application/pdf';
       } else {
         if (source === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
-          setError('Hãy cấp quyền camera để chụp ảnh.');
+          setError(tr`Hãy cấp quyền camera để chụp ảnh.`);
           return;
         }
         const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
@@ -75,12 +77,12 @@ export function useTicketFiles(ticketId?: string) {
       const size = new File(uri).size;
       const file = { name, type, size, source: uri, key: Crypto.randomUUID() };
       if (validateFile(file)) {
-        setError('Kiểm tra tên và dung lượng tệp. Ảnh tối đa 5 MB, PDF tối đa 10 MB.');
+        setError(tr`Kiểm tra tên và dung lượng tệp. Ảnh tối đa 5 MB, PDF tối đa 10 MB.`);
         return;
       }
       setFiles((list) => [...list, file]);
     } catch {
-      setError('Không chọn được tệp. Vui lòng thử lại.');
+      setError(tr`Không chọn được tệp. Vui lòng thử lại.`);
     } finally {
       locked.current = false;
       setBusy(false);
@@ -111,8 +113,8 @@ export function useTicketFiles(ticketId?: string) {
     } catch (e) {
       setError(
         e instanceof Error && e.message === 'REJECTED'
-          ? 'Tệp không qua kiểm tra. Hãy bỏ tệp và chọn lại.'
-          : 'Chưa tải được tệp. Hãy thử lại hoặc bỏ tệp để gửi tin nhắn.',
+          ? tr`Tệp không qua kiểm tra. Hãy bỏ tệp và chọn lại.`
+          : tr`Chưa tải được tệp. Hãy thử lại hoặc bỏ tệp để gửi tin nhắn.`,
       );
       return null;
     } finally {

@@ -78,6 +78,8 @@ export function PaperSheet({
   // One key for this paper, so keeping it again after a lost answer keeps it once.
   const [key, setKey] = useState(() => Crypto.randomUUID());
   const shown = name ?? kindLabel(kind);
+  const pageCount = pages.length;
+  const nextPage = pageCount + 1;
   const ready = pages.length > 0 && pages.every((p) => p.state === 'done') && shown.trim() !== '';
 
   const send = async (pageKey: string, photo: PagePhoto) => {
@@ -222,66 +224,69 @@ export function PaperSheet({
               {t`CÁC TRANG`}
             </GroupTitle>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: u(10) }}>
-              {pages.map((p, i) => (
-                <Pressable
-                  key={p.key}
-                  accessibilityRole="button"
-                  accessibilityLabel={t`Trang ${i + 1}`}
-                  onPress={() =>
-                    p.state === 'error'
-                      ? void send(p.key, p.photo)
-                      : confirmAction(
-                          t`Bỏ trang ${i + 1}?`,
-                          t`Trang này sẽ không vào tài liệu.`,
-                          { keep: t`Giữ`, go: t`Bỏ trang` },
-                          () => drop(p),
-                        )
-                  }
-                  style={{
-                    width: tile,
-                    height: tile * Math.SQRT2,
-                    borderRadius: u(10),
-                    overflow: 'hidden',
-                    backgroundColor: colors.fill,
-                  }}
-                >
-                  <Image source={{ uri: p.photo.uri }} style={{ flex: 1 }} contentFit="cover" />
-                  <View
+              {pages.map((p, i) => {
+                const pageNumber = i + 1;
+                return (
+                  <Pressable
+                    key={p.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={t`Trang ${pageNumber}`}
+                    onPress={() =>
+                      p.state === 'error'
+                        ? void send(p.key, p.photo)
+                        : confirmAction(
+                            t`Bỏ trang ${pageNumber}?`,
+                            t`Trang này sẽ không vào tài liệu.`,
+                            { keep: t`Giữ`, go: t`Bỏ trang` },
+                            () => drop(p),
+                          )
+                    }
                     style={{
-                      position: 'absolute',
-                      left: u(6),
-                      top: u(6),
-                      minWidth: u(22),
-                      height: u(22),
-                      borderRadius: u(11),
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: 'rgba(17,20,18,0.62)',
+                      width: tile,
+                      height: tile * Math.SQRT2,
+                      borderRadius: u(10),
+                      overflow: 'hidden',
+                      backgroundColor: colors.fill,
                     }}
                   >
-                    <Text style={{ color: '#fff', fontSize: u(12), fontWeight: '700' }}>
-                      {i + 1}
-                    </Text>
-                  </View>
-                  {p.state !== 'done' && (
+                    <Image source={{ uri: p.photo.uri }} style={{ flex: 1 }} contentFit="cover" />
                     <View
                       style={{
                         position: 'absolute',
-                        inset: 0,
+                        left: u(6),
+                        top: u(6),
+                        minWidth: u(22),
+                        height: u(22),
+                        borderRadius: u(11),
                         alignItems: 'center',
                         justifyContent: 'center',
-                        backgroundColor: 'rgba(17,20,18,0.35)',
+                        backgroundColor: 'rgba(17,20,18,0.62)',
                       }}
                     >
-                      {p.state === 'wait' ? (
-                        <ActivityIndicator color="#fff" />
-                      ) : (
-                        <RotateCcw size={u(22)} color="#fff" strokeWidth={2.4} />
-                      )}
+                      <Text style={{ color: '#fff', fontSize: u(12), fontWeight: '700' }}>
+                        {pageNumber}
+                      </Text>
                     </View>
-                  )}
-                </Pressable>
-              ))}
+                    {p.state !== 'done' && (
+                      <View
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: 'rgba(17,20,18,0.35)',
+                        }}
+                      >
+                        {p.state === 'wait' ? (
+                          <ActivityIndicator color="#fff" />
+                        ) : (
+                          <RotateCcw size={u(22)} color="#fff" strokeWidth={2.4} />
+                        )}
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
               {pages.length < MAX_PAGES && (
                 <Pressable
                   accessibilityRole="button"
@@ -314,7 +319,7 @@ export function PaperSheet({
         </ScrollView>
         <FooterBar
           safeBottom
-          label={pages.length ? t`Lưu tài liệu · ${pages.length} trang` : t`Lưu tài liệu`}
+          label={pageCount ? t`Lưu tài liệu · ${pageCount} trang` : t`Lưu tài liệu`}
           disabled={!ready}
           loading={keep.isPending}
           onPress={() => void save()}
@@ -322,7 +327,7 @@ export function PaperSheet({
       </View>
       <PageCamera
         open={camera}
-        title={`${shown} · ${t`trang ${pages.length + 1}`}`}
+        title={`${shown} · ${t`trang ${nextPage}`}`}
         onPage={add}
         onClose={() => setCamera(false)}
       />

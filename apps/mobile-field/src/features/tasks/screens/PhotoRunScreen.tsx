@@ -67,11 +67,12 @@ export function PhotoRunScreen({ id, kind }: { id: string; kind: 'bath' | 'hoof'
     }
   };
 
+  const cowCount = cows.total;
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <RunHeader
-        caption={[kindName, formatClock(task.scheduledAt), place, t`${cows.total} con`]
+        caption={[kindName, formatClock(task.scheduledAt), place, t`${cowCount} con`]
           .filter(Boolean)
           .join(' · ')}
         title={kindName}

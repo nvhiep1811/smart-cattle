@@ -38,8 +38,6 @@ import { pouredIndex } from '../utils/taskSteps';
 type Trough = 'LEFT' | 'EMPTY';
 
 const CAMERA = '#1f2421';
-const TITLES = ['Kiểm tra máng', 'Số bao lấy', 'Ảnh bao'];
-const LAST = TITLES.length - 1;
 
 /** "Brahman lai · 14/11 · 3 con · Cám …" → 3. */
 const headsOf = (text?: string | null) =>
@@ -55,6 +53,8 @@ const clockOf = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
  */
 export function FeedRunScreen({ id }: { id: string }) {
   const { t } = useLingui();
+  const TITLES = [t`Kiểm tra máng`, t`Số bao lấy`, t`Ảnh bao`];
+  const LAST = TITLES.length - 1;
   const { u } = useDesign();
   const { task, spec, submit, handIn, sendPhoto, unsendPhoto } = useTaskRun(id);
   const { photos, add, retry, remove } = useStepPhotos(id, sendPhoto, unsendPhoto);
@@ -107,15 +107,18 @@ export function FeedRunScreen({ id }: { id: string }) {
     lastAt: LAST,
     defaultAt,
     stepOfEvidence: (evIdx) => (evIdx === bagsAt ? 1 : evIdx === bagsPhoto ? 2 : 0),
-    stepLabel: (stepIdx) => TITLES[stepIdx] ?? 'Bước',
+    stepLabel: (stepIdx) => TITLES[stepIdx] ?? t`Bước`,
     submit,
     handIn,
   });
 
-  useAndroidBack(() => {
-    leaveOrBack();
-    return true;
-  }, Boolean(task && spec) && at > 0);
+  useAndroidBack(
+    () => {
+      leaveOrBack();
+      return true;
+    },
+    Boolean(task && spec) && at > 0,
+  );
 
   if (!task || !spec) {
     return (
@@ -139,7 +142,7 @@ export function FeedRunScreen({ id }: { id: string }) {
   const rawTrough = merged[troughAt];
   const chosen: Trough | null = rawTrough === 'LEFT' || rawTrough === 'EMPTY' ? rawTrough : null;
   const why = draft?.why ?? '';
-  const place = barnName(task.description) ?? barnName(task.title) ?? 'Tại trại';
+  const place = barnName(task.description) ?? barnName(task.title) ?? t`Tại trại`;
   const heads = headsOf(task.description);
   const off = suggested != null && poured !== suggested;
   const shotsOf = (index: number): StepPhoto[] => photos[index] ?? [];
@@ -147,6 +150,9 @@ export function FeedRunScreen({ id }: { id: string }) {
   const troughReady =
     sent.has(troughPhoto) || troughShot?.state === 'sent' || troughShot?.state === 'queued';
   const bagShots = shotsOf(bagsPhoto);
+  const lastBag = bagShots.at(-1);
+  const troughTime = troughShot && clockOf(troughShot.takenAt);
+  const bagTime = lastBag && clockOf(lastBag.takenAt);
   const bagsReady =
     sent.has(bagsPhoto) || bagShots.some((p) => p.state === 'sent' || p.state === 'queued');
   const returned = spec.review?.state === 'RETURNED';
@@ -225,13 +231,13 @@ export function FeedRunScreen({ id }: { id: string }) {
     <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <RunHeader
-        caption={['Cho ăn', formatClock(task.scheduledAt), place, heads ? `${heads} con` : null]
+        caption={[t`Cho ăn`, formatClock(task.scheduledAt), place, heads ? t`${heads} con` : null]
           .filter(Boolean)
           .join(' · ')}
         title={TITLES[at]}
         at={at + 1}
         total={TITLES.length}
-        backLabel={at > 0 ? 'Bước trước' : 'Quay lại'}
+        backLabel={at > 0 ? t`Bước trước` : t`Quay lại`}
         onBack={leaveOrBack}
         onPick={(i) => {
           if (i !== at && canPick(i)) moveStep(i);
@@ -273,7 +279,7 @@ export function FeedRunScreen({ id }: { id: string }) {
                   {troughShot ? (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Xem ảnh máng"
+                      accessibilityLabel={t`Xem ảnh máng`}
                       onPress={() => setViewing({ step: troughPhoto, photo: troughShot })}
                       style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
                     >
@@ -331,7 +337,7 @@ export function FeedRunScreen({ id }: { id: string }) {
                         troughShot?.state === 'failed'
                           ? retry(troughPhoto, troughShot.uri)
                           : void retake(troughPhoto, troughShot).catch(() =>
-                              setError('Chưa gỡ được ảnh. Kiểm tra mạng rồi thử lại.'),
+                              setError(t`Chưa gỡ được ảnh. Kiểm tra mạng rồi thử lại.`),
                             )
                       }
                       style={{
@@ -355,7 +361,7 @@ export function FeedRunScreen({ id }: { id: string }) {
                           },
                         ]}
                       >
-                        {troughShot?.state === 'failed' ? 'Gửi lại' : 'Chụp lại'}
+                        {troughShot?.state === 'failed' ? t`Gửi lại` : t`Chụp lại`}
                       </Text>
                     </Pressable>
                   )}
@@ -380,7 +386,7 @@ export function FeedRunScreen({ id }: { id: string }) {
                       maxFontSizeMultiplier={MAX_SCALE}
                       style={[iosText(u, 'caption1'), { color: '#fff' }]}
                     >
-                      {troughShot ? `Ảnh máng · ${clockOf(troughShot.takenAt)}` : 'Ảnh máng đã gửi'}
+                      {troughTime ? t`Ảnh máng · ${troughTime}` : t`Ảnh máng đã gửi`}
                     </Text>
                   </View>
                 </>
@@ -393,7 +399,7 @@ export function FeedRunScreen({ id }: { id: string }) {
                       { position: 'absolute', top: u(14), color: 'rgba(255,255,255,0.85)' },
                     ]}
                   >
-                    Đưa cả máng vào khung
+                    {t`Đưa cả máng vào khung`}
                   </Text>
                   <View
                     style={{
@@ -409,7 +415,7 @@ export function FeedRunScreen({ id }: { id: string }) {
                   />
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Chụp máng"
+                    accessibilityLabel={t`Chụp máng`}
                     onPress={() => setShooting(troughPhoto)}
                     style={{
                       position: 'absolute',
@@ -427,7 +433,7 @@ export function FeedRunScreen({ id }: { id: string }) {
             </View>
             <View
               accessibilityRole="radiogroup"
-              accessibilityLabel="Máng"
+              accessibilityLabel={t`Máng`}
               style={{ flexDirection: 'row', gap: u(10) }}
             >
               {(['LEFT', 'EMPTY'] as const).map((v) => {
@@ -452,7 +458,7 @@ export function FeedRunScreen({ id }: { id: string }) {
                       maxFontSizeMultiplier={MAX_SCALE}
                       style={[iosText(u, 'title3', '700'), { color: on ? '#fff' : colors.ink }]}
                     >
-                      {v === 'LEFT' ? 'Còn thức ăn' : 'Hết thức ăn'}
+                      {v === 'LEFT' ? t`Còn thức ăn` : t`Hết thức ăn`}
                     </Text>
                   </Pressable>
                 );
@@ -480,17 +486,17 @@ export function FeedRunScreen({ id }: { id: string }) {
               {[
                 suggested != null
                   ? heads
-                    ? `Khẩu phần ${heads} con = ${suggested} bao`
-                    : `Khẩu phần ${suggested} bao`
+                    ? t`Khẩu phần ${heads} con = ${suggested} bao`
+                    : t`Khẩu phần ${suggested} bao`
                   : null,
-                chosen ? `máng ${chosen === 'EMPTY' ? 'hết' : 'còn'}` : null,
+                chosen ? (chosen === 'EMPTY' ? t`máng hết` : t`máng còn`) : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(24) }}>
               {round(
-                'Bớt 1 bao',
+                t`Bớt 1 bao`,
                 '−',
                 () => setValue(bagsAt, Math.max(0, poured - 1), at),
                 readOnly || poured <= 0,
@@ -512,10 +518,10 @@ export function FeedRunScreen({ id }: { id: string }) {
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={[iosText(u, 'body'), { color: colors.inkMuted }]}
                 >
-                  bao
+                  {t`bao`}
                 </Text>
               </View>
-              {round('Thêm 1 bao', '+', () => setValue(bagsAt, poured + 1, at), readOnly)}
+              {round(t`Thêm 1 bao`, '+', () => setValue(bagsAt, poured + 1, at), readOnly)}
             </View>
             {/* The note's room is kept, so the bags do not jump when it shows. */}
             <View style={{ alignSelf: 'stretch', minHeight: u(48) }}>
@@ -524,11 +530,11 @@ export function FeedRunScreen({ id }: { id: string }) {
                   value={why}
                   onChangeText={(text) => setWhy(text, at)}
                   editable={!readOnly}
-                  placeholder="Nhập lý do"
+                  placeholder={t`Nhập lý do`}
                   placeholderTextColor={colors.inkMuted}
                   returnKeyType="done"
                   maxLength={300}
-                  accessibilityLabel="Ghi chú cho chủ trại"
+                  accessibilityLabel={t`Ghi chú cho chủ trại`}
                   style={{
                     alignSelf: 'stretch',
                     minHeight: u(48),
@@ -556,12 +562,8 @@ export function FeedRunScreen({ id }: { id: string }) {
               photos={bagShots}
               server={files.data?.get(bagsPhoto)}
               readOnly={readOnly}
-              stamp={
-                bagShots.length
-                  ? `Ảnh bao · ${new Date(bagShots.at(-1)!.takenAt).toTimeString().slice(0, 5)}`
-                  : undefined
-              }
-              empty="Chụp bao"
+              stamp={bagTime ? t`Ảnh bao · ${bagTime}` : undefined}
+              empty={t`Chụp bao`}
               onOpen={({ photo, file }) => {
                 const shot = photo && bagShots.find((p) => p.uri === photo.uri);
                 if (shot) setViewing({ step: bagsPhoto, photo: shot });
@@ -579,7 +581,7 @@ export function FeedRunScreen({ id }: { id: string }) {
           at > 0 ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Bước trước"
+              accessibilityLabel={t`Bước trước`}
               onPress={() => moveStep(at - 1)}
               style={{
                 height: Math.max(52, u(52)),
@@ -597,7 +599,7 @@ export function FeedRunScreen({ id }: { id: string }) {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[iosText(u, 'subheadline', '600'), { color: colors.ink }]}
               >
-                Trước
+                {t`Trước`}
               </Text>
             </Pressable>
           ) : undefined
@@ -605,13 +607,13 @@ export function FeedRunScreen({ id }: { id: string }) {
         label={
           readOnly
             ? at < LAST
-              ? 'Tiếp'
-              : 'Đóng'
+              ? t`Tiếp`
+              : t`Đóng`
             : at < LAST
-              ? 'Tiếp'
+              ? t`Tiếp`
               : sending
-                ? 'Đang gửi ảnh…'
-                : 'Nộp'
+                ? t`Đang gửi ảnh…`
+                : t`Nộp`
         }
         onPress={() => void next()}
         disabled={!readOnly && !ready}
@@ -621,7 +623,7 @@ export function FeedRunScreen({ id }: { id: string }) {
 
       <PhotoSheet
         uri={viewing?.photo.uri ?? null}
-        title={viewing?.step === troughPhoto ? 'Ảnh máng' : 'Ảnh bao'}
+        title={viewing?.step === troughPhoto ? t`Ảnh máng` : t`Ảnh bao`}
         onClose={() => setViewing(null)}
         onRetry={
           !readOnly && viewing?.photo.state === 'failed'
@@ -642,7 +644,7 @@ export function FeedRunScreen({ id }: { id: string }) {
       <PhotoSheet
         uri={null}
         path={held?.file.downloadPath ?? null}
-        title={held?.step === troughPhoto ? 'Ảnh máng' : 'Ảnh bao'}
+        title={held?.step === troughPhoto ? t`Ảnh máng` : t`Ảnh bao`}
         onClose={() => setHeld(null)}
         onDelete={!readOnly && held ? () => unsendPhoto(held.file.id) : undefined}
         onRetake={
@@ -656,7 +658,7 @@ export function FeedRunScreen({ id }: { id: string }) {
       />
       <EvidenceCamera
         open={shooting != null}
-        title={shooting === troughPhoto ? 'Đưa cả máng vào khung' : 'Chụp các bao đã đổ'}
+        title={shooting === troughPhoto ? t`Đưa cả máng vào khung` : t`Chụp các bao đã đổ`}
         place={place}
         onShot={(shot) => {
           if (shooting != null) {

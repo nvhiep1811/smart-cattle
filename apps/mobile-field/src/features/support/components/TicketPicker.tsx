@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Image, Pressable, Text, View } from 'react-native';
 import { Camera, ImagePlus, FileText, X } from 'lucide-react-native';
 import { MAX_FILES } from '@smartcattle/support-core';
@@ -13,6 +14,7 @@ export function TicketPicker({
   expanded?: boolean;
   disabled: boolean;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
 
   const { files, busy, error } = uploads;
@@ -25,7 +27,7 @@ export function TicketPicker({
               key={f.key}
               disabled={disabled || busy}
               accessibilityRole="button"
-              accessibilityLabel={'Bỏ tệp ' + f.name}
+              accessibilityLabel={tr`Bỏ tệp ${f.name}`}
               onPress={() => uploads.remove(f)}
               style={{
                 flexDirection: 'row',
@@ -63,9 +65,9 @@ export function TicketPicker({
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: u(8) }}>
           {(
             [
-              ['library', ImagePlus, 'Chọn ảnh'],
-              ['camera', Camera, 'Chụp ảnh'],
-              ['pdf', FileText, 'Chọn PDF'],
+              ['library', ImagePlus, tr`Chọn ảnh`],
+              ['camera', Camera, tr`Chụp ảnh`],
+              ['pdf', FileText, tr`Chọn PDF`],
             ] as const
           ).map(([key, Icon, label]) => (
             <Pressable
@@ -88,13 +90,13 @@ export function TicketPicker({
             </Pressable>
           ))}
           <Text style={{ flex: 1, minWidth: u(86), fontSize: u(12), color: colors.inkMuted }}>
-            Tối đa 5 tệp · Ảnh 5 MB, PDF 10 MB
+            {tr`Tối đa 5 tệp · Ảnh 5 MB, PDF 10 MB`}
           </Text>
         </View>
       )}
       {busy && (
         <Text accessibilityLiveRegion="polite" style={{ color: colors.inkMuted }}>
-          Đang xử lý tệp…
+          {tr`Đang xử lý tệp…`}
         </Text>
       )}
     </View>
