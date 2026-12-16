@@ -102,6 +102,38 @@ const MENTION_LOOKUP_OR_NEGATION =
 const WORK_FINISH_CORRECTION =
   /^(?:(?:à|không|no|actually),\s*)?(?:(?:đổi|sửa)\s+(?:giờ\s+)?kết\s+thúc(?:\s+dự\s+kiến)?\s+(?:sang|thành)|change\s+(?:the\s+)?(?:planned\s+)?(?:end|finish)(?:\s+time)?\s+to)\s+(?:(?:lúc|at)\s+)?(?:[01]?\d|2[0-3])\s*(?:[:h]\s*[0-5]\d|h|giờ)\s*[.!]?$/iu;
 const SHORT_CLOCK = /^(?:(?:lúc|at)\s+)?([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)(?:\s+nhé)?\s*[.!]?$/iu;
+// These are command prefixes parsed by Core, not display labels. Keep the grammar stable across catalog edits.
+/* eslint-disable lingui/no-unlocalized-strings -- bilingual work draft protocol */
+const workEdits = {
+  task: ['Đổi việc sang ', 'Change task to '],
+  start: ['Đổi bắt đầu sang ', 'Change start to '],
+  finish: ['Đổi kết thúc sang ', 'Change finish to '],
+  deadline: ['Đổi hạn sang ', 'Change deadline to '],
+  assignee: ['Đổi người làm sang ', 'Change assignee to '],
+};
+/* eslint-enable lingui/no-unlocalized-strings */
+export type WorkEdit = keyof typeof workEdits;
+export const editCommand = (field: WorkEdit, locale: string) =>
+  workEdits[field][/^en(?:-|$)/i.test(locale) ? 1 : 0];
+
+const EDIT_WORK =
+  /^(?:(?:à|actually),?\s+)?(?:(?:đổi|sửa|thay|chuyển)\s+(?:(?:giờ\s+)?(?:bắt đầu|kết thúc|hạn(?: chót)?|người làm|người thực hiện|công việc|việc|thời lượng)\s+)?(?:sang|thành|bằng)|change\s+(?:the\s+)?(?:start|end|finish|deadline|assignee|task|duration)(?: time)?\s+to|reassign\s+to)\s+\S/iu;
+const OFFSET_REPLY =
+  /^(?:(?:hạn(?: chót)?|deadline|due)\s+)?(?:sau\s+|in\s+)?\d{1,4}\s*(?:phút|minutes?|mins?)(?:\s+(?:tính từ|kể từ|từ|from|after)\s+(?:lúc |khi |the )?(?:bắt đầu|start|kết thúc|xong|finish|end))?[.!]?$/iu;
+
+function clockReply(text: string) {
+  const match =
+    /^(?:(?:lúc|at|by)\s+)?([01]?\d|2[0-3])(?:\s*(?::|h|giờ)\s*([0-5]\d)|\s*(?:h|giờ))\s*(?:([ap])\.?m\.?)?(?:\s+nhé)?[.!]?$/iu.exec(
+      text,
+    );
+  if (!match) return null;
+  let hour = Number(match[1]);
+  if (match[3]) {
+    if (!hour || hour > 12) return null;
+    hour = (hour % 12) + (match[3].toLowerCase() === 'p' ? 12 : 0);
+  }
+  return String(hour).padStart(2, '0') + ':' + (match[2] ?? '00');
+}
 const SHORT_DURATION =
   /^(?:(?:trong|for)\s+)?(?:(\d{1,4})\s*(?:phút|minutes?|mins?)|(nửa\s+(?:tiếng|giờ)|half\s+an\s+hour))(?:\s+nhé)?\s*[.!]?$/iu;
 // Exact standalone phrases also recognized by Core. Don't discard the second half of a mixed request.
@@ -119,6 +151,7 @@ export const resolveAgentSendMode = (
   if (ASSIGNMENT_QUESTION.test(text)) return 'ask';
   if (hasDraftClarification && DRAFT_CANCELLATION.test(text)) return 'act';
   if (LATER_HOLD_OR_LOOKUP.test(text)) return 'ask';
+  if ((hasRevisableProposal || hasDraftClarification) && EDIT_WORK.test(text)) return 'act';
   if ((awaitingDraftFinish || hasRevisableProposal) && WORK_FINISH_CORRECTION.test(text))
     return 'act';
   if (
@@ -156,9 +189,8 @@ export const prepareAgentTurn = (
         return { mode: 'act', content: input };
     }
     if (followup.shortAnswerField === 'finish') {
-      const time = SHORT_CLOCK.exec(input);
-      if (time)
-        return { mode: 'act', content: finishCue + ' ' + time[1].padStart(2, '0') + ':' + time[2] };
+      const time = clockReply(input);
+      if (time) return { mode: 'act', content: finishCue + ' ' + time };
     }
     if (
       followup.shortAnswerField === 'workDate' &&
@@ -170,8 +202,15 @@ export const prepareAgentTurn = (
       const cue = english ? 'deadline ' : 'hạn ';
       const full = shortDateTimeAnswer(input);
       if (full) return { mode: 'act', content: cue + full };
-      const time = SHORT_CLOCK.exec(input);
-      if (time) return { mode: 'act', content: cue + time[1].padStart(2, '0') + ':' + time[2] };
+      const time = clockReply(input);
+      if (time) return { mode: 'act', content: cue + time };
+      if (
+        OFFSET_REPLY.test(input) ||
+        /^(?:hạn )?(?:bằng (?:giờ |lúc )?(?:kết thúc|xong)|same as (?:the )?(?:finish|end)(?: time)?)[.!]?$/iu.test(
+          input,
+        )
+      )
+        return { mode: 'act', content: input };
       if (/^(?:hạn|deadline|due)\s+(?:lúc\s+|at\s+)?\d{1,2}[:h]\d{2}$/iu.test(input))
         return { mode: 'act', content: input };
     }

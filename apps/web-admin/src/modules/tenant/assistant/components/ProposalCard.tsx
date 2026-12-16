@@ -15,6 +15,7 @@ import {
   type Names,
 } from '../agentLabels';
 import { useNow } from '../useNow';
+import type { WorkEdit } from '../assistantFeedback';
 
 const SUB: Record<ReturnType<typeof proposalState>, string> = {
   get pending() {
@@ -76,11 +77,19 @@ const failText = (e: unknown) => {
  * "Lịch tiêm phòng · 3 con / Đề xuất, chưa tạo gì" (design Assistant): the green head with the minutes left to
  * decide, the fields in names, then two steps — Xác nhận, then the record is created — with Từ chối beside.
  */
-export const ProposalCard: React.FC<{ proposal: Proposal; names: Names }> = ({
-  proposal,
-  names,
-}) => {
+export const ProposalCard: React.FC<{
+  proposal: Proposal;
+  names: Names;
+  onEdit?: (field: WorkEdit) => void;
+}> = ({ proposal, names, onEdit }) => {
   const { t } = useLingui();
+  const fields = new Map<string, WorkEdit>([
+    [t`Việc`, 'task'],
+    [t`Bắt đầu`, 'start'],
+    [t`Ngày giờ kết thúc dự kiến`, 'finish'],
+    [t`Hạn`, 'deadline'],
+    [t`Người làm`, 'assignee'],
+  ]);
   const decide = useDecideProposal();
   // Ticks while the server still waits for a decision; the clock then turns it expired on its own.
   const now = useNow(
@@ -133,7 +142,23 @@ export const ProposalCard: React.FC<{ proposal: Proposal; names: Names }> = ({
             key={r.label}
             className="grid grid-cols-[minmax(96px,32%)_1fr] items-center gap-3 border-b border-line px-4 py-3 last:border-b-0"
           >
-            <dt className="text-[13.5px] text-ink-muted">{r.label}</dt>
+            <dt className="text-[13.5px] text-ink-muted">
+              {r.label}
+              {state === 'pending' &&
+                onEdit &&
+                proposal.toolName === 'work_task.create' &&
+                fields.has(r.label) && (
+                  <button
+                    type="button"
+                    disabled={decide.isPending}
+                    aria-label={`${t`Sửa`}: ${r.label}`}
+                    className="ms-1 min-h-9 cursor-pointer rounded-md px-2 font-semibold text-brand-ink hover:bg-surface-sunken focus-visible:outline-2"
+                    onClick={() => onEdit(fields.get(r.label)!)}
+                  >
+                    <Trans>Sửa</Trans>
+                  </button>
+                )}
+            </dt>
             <dd className="m-0 min-w-0 text-[14px] font-semibold text-ink">
               {r.tags ? (
                 <span className="flex flex-wrap gap-1.5">

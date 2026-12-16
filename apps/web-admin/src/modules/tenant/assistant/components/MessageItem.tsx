@@ -27,7 +27,7 @@ import {
   turnLabel,
   type Names,
 } from '../agentLabels';
-import { isCancelledDraft, isDraftClarification } from '../assistantFeedback';
+import { isCancelledDraft, isDraftClarification, type WorkEdit } from '../assistantFeedback';
 import { FEED_ONCE, feedingDailyAnswer, shortAnswerFieldOf } from '../quickAnswers';
 import { ProposalCard } from './ProposalCard';
 
@@ -92,9 +92,10 @@ export const AssistantMessage: React.FC<{
   lastUserText?: string;
   /** The last turn only: quick answers under a question back. */
   onAnswer?: (addition: string) => void;
+  onEdit?: (field: WorkEdit) => void;
   /** Opens "Làm được gì" in the side panel. */
   onAbilities?: () => void;
-}> = ({ message, proposal, names, lastUserText, onAnswer, onAbilities }) => {
+}> = ({ message, proposal, names, lastUserText, onAnswer, onEdit, onAbilities }) => {
   const { t } = useLingui();
   if (isCancelledDraft(message))
     return (
@@ -107,7 +108,7 @@ export const AssistantMessage: React.FC<{
     return (
       <AssistantTurn label={label} icon={WandSparkles}>
         <div className="max-w-[620px]">
-          <ProposalCard proposal={proposal} names={names} />
+          <ProposalCard proposal={proposal} names={names} onEdit={onEdit} />
         </div>
       </AssistantTurn>
     );
@@ -312,6 +313,19 @@ const QuickAnswers: React.FC<{
   const dtPresets = missing === 'datetime' ? datetimeOptions() : [];
   const defaultDateTime = finishPresets[0]?.isoLocal ?? dtPresets[0]?.isoLocal ?? '';
   const [customDateTime, setCustomDateTime] = useState(defaultDateTime);
+
+  if (shortAnswerFieldOf(text) === 'deadline') {
+    const times = [...new Set(text.match(/\b\d{2}:\d{2}\b/g))];
+    return times.length ? (
+      <div className="flex flex-wrap gap-2">
+        {times.map((time) => (
+          <button type="button" className={chip} key={time} onClick={() => onAnswer(time)}>
+            <Trans>Hạn</Trans> {time}
+          </button>
+        ))}
+      </div>
+    ) : null;
+  }
 
   if (!missing) return null;
 

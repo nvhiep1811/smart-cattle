@@ -24,7 +24,12 @@ export const shortAnswerFieldOf = (text: string): ShortAnswerField | null => {
     .trim()
     .normalize('NFC')
     .split(/ (?:Vẫn chưa đúng ý\?|Still not right\?)/u)[0];
-  if (/^(?:Bạn muốn đặt hạn hoàn thành|What deadline do you want)/u.test(prompt)) return 'deadline';
+  if (
+    /^(?:Bạn muốn đặt hạn hoàn thành|What deadline do you want|Bạn muốn tính từ lúc bắt đầu|Should I count from the start|Hạn hoàn thành không thể|The deadline cannot be|Bạn cho biết cả ngày và giờ của hạn|Please give the full date and time for the deadline)/u.test(
+      prompt,
+    )
+  )
+    return 'deadline';
   if (
     /^(?:Bạn muốn giao việc này cho ai|Có nhiều người trùng tên|Who should do this task|More than one person matches)/u.test(
       prompt,
