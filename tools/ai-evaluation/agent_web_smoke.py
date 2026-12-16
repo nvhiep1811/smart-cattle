@@ -84,7 +84,11 @@ class AgentBrowserSmoke(unittest.TestCase):
         self.addCleanup(browser.close)
         context = browser.new_context(locale="vi-VN", timezone_id="Asia/Ho_Chi_Minh")
         self.addCleanup(context.close)
-        context.add_init_script(f'localStorage.setItem("sc_session_hint", "{ACTOR}");')
+        # Model a returning owner so the first-visit tour cannot navigate away mid-conversation.
+        context.add_init_script(f"""
+            localStorage.setItem("sc_session_hint", "{ACTOR}");
+            localStorage.setItem("sc.guide.v1.done:{ACTOR}", "1");
+        """)
         context.route("**/*", self.respond)
         self.page = context.new_page()
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
@@ -344,14 +348,20 @@ class AgentBrowserSmoke(unittest.TestCase):
         self.send("Lúc 6:45.")
         expect(card.get_by_text("Đề xuất, chưa tạo gì")).to_be_visible()
         expect(card.get_by_text("Dọn máng ăn", exact=True)).to_be_visible()
-        for label, value in (("Ngày giờ kết thúc dự kiến", "06:45"), ("Bắt đầu", "05:00"),
-                             ("Hạn", "08:00"), ("Người làm", "Lô Văn A")):
-            expect(card.get_by_text(label, exact=True).locator("..").locator("dd")).to_contain_text(value)
+        # Each term also contains an edit button. Match its accessible name and check only that row.
+        for width, height in ((1280, 800), (390, 844)):
+            self.page.set_viewport_size({"width": width, "height": height})
+            for label, value in (("Ngày giờ kết thúc dự kiến", "06:45"), ("Bắt đầu", "05:00"),
+                                 ("Hạn", "08:00"), ("Người làm", "Lô Văn A")):
+                edit = self.page.get_by_role("button", name=f"Sửa: {label}", exact=True)
+                row = card.locator("dl > div").filter(has=edit)
+                expect(row.locator("dt")).to_be_visible()
+                expect(row.locator("dt")).to_contain_text(label)
+                expect(row.locator("dd")).to_be_visible()
+                expect(row.locator("dd")).to_contain_text(value)
+            if OPTIONS.evidence and width == 1280:
+                self.page.screenshot(path=OPTIONS.evidence / "agent-work-finish-desktop.png")
         self.assertEqual(self.posts, [("action-drafts", FINISH_REQUEST_ON_WIRE), ("action-drafts", FINISH_ON_WIRE)])
-        if OPTIONS.evidence:
-            self.page.screenshot(path=OPTIONS.evidence / "agent-work-finish-desktop.png")
-        self.page.set_viewport_size({"width": 390, "height": 844})
-        expect(card.get_by_text("Ngày giờ kết thúc dự kiến", exact=True)).to_be_visible()
         expect(card.get_by_role("button", name="Xác nhận", exact=True)).to_be_enabled()
         for text in ("Giao việc · Lô Văn A", "Đề xuất, chưa tạo gì"):
             label = card.locator("header").get_by_text(text, exact=True)
