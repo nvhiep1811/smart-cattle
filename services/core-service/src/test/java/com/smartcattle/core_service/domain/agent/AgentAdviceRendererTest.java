@@ -15,6 +15,26 @@ class AgentAdviceRendererTest {
     private final AgentAdviceRenderer renderer = new AgentAdviceRenderer();
 
     @Test
+    void failedGeneralAdviceSuggestsRetryRatherThanClaimingRecordsAreMissing() {
+        var context = new Grounding(ContextStatus.GENERAL, null, null, List.of(), List.of(),
+                false, List.of("REFERENCE_ONLY"), Set.of());
+        assertThat(renderer.fallback(new AdviceRequest("Help", "en", context)).content())
+                .containsIgnoringCase("try again").doesNotContain("no recorded data");
+        assertThat(renderer.fallback(new AdviceRequest("Tư vấn", "vi", context)).content())
+                .contains("thử lại").doesNotContain("chưa có dữ liệu");
+    }
+
+    @Test
+    void wrongLanguageAdviceDoesNotReachTheUserAsGeneratedText() {
+        var context = new Grounding(ContextStatus.GENERAL, null, null, List.of(), List.of(),
+                false, List.of("REFERENCE_ONLY"), Set.of());
+        var result = renderer.generated(new AdviceRequest("Clean the trough", "en", context),
+                new GeneratedAdvice(List.of("Việc giữ máng nước sạch sẽ giúp đàn bò."), List.of(), List.of()));
+        assertThat(result.data().generation()).isEqualTo(Generation.FALLBACK);
+        assertThat(result.content()).doesNotContain("máng nước");
+    }
+
+    @Test
     void rendererReservesFullDisclaimer() {
         SourceRef source = new SourceRef("BARN", UUID.randomUUID());
         var fact = new Fact("F1", "status", "Status", "A".repeat(160), null, source);

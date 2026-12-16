@@ -222,7 +222,8 @@ public class AgentDraftSourcePolicy {
             }
             if (busyText == null) throw invalid();
             LocalDateTime busy = LocalDateTime.parse(busyText);
-            if (!busy.isAfter(start) || Duration.between(start, busy).compareTo(Duration.ofDays(1)) > 0) throw invalid();
+            if (!busy.isAfter(start) || due.isBefore(busy)
+                    || Duration.between(start, busy).compareTo(Duration.ofDays(1)) > 0) throw invalid();
             // A range grounds the planned finish, not permission to also use it as the deadline.
             if (busy.equals(due) && (!WorkDraftChecks.explicitDeadline(timeline, due)
                     || dates.stream().filter(due::equals).count() < 2)) throw invalid();

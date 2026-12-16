@@ -1,3 +1,5 @@
+import { readingNumber as num } from '@/i18n/fieldNumber';
+import { useLingui } from '@lingui/react/macro';
 import { ChevronRight, ShieldPlus } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 import type { CowPending } from '@/api/cattle.api';
@@ -13,8 +15,6 @@ const SCORE = {
   watch: colors.warning,
   bad: colors.danger,
 } as const;
-
-const num = (n: number) => `${Math.round(n * 10) / 10}`.replace('.', ',');
 
 /** One cow of the barn: state dot, ear tag, its state (else weight), last temperature and health score. */
 export function CowRow({
@@ -38,6 +38,7 @@ export function CowRow({
   isolated?: boolean;
   onPress: () => void;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const waiting = pending.length > 0;
   const t = tempTone(temp);
@@ -63,10 +64,10 @@ export function CowRow({
       accessibilityRole="button"
       accessibilityLabel={[
         code,
-        isolated ? 'đang cách ly' : null,
-        waiting ? 'chờ chủ trại duyệt' : null,
+        isolated ? tr`đang cách ly` : null,
+        waiting ? tr`chờ chủ trại duyệt` : null,
         state?.text,
-        temp != null ? `${num(temp)} độ` : null,
+        temp != null ? tr`${num(temp)} độ` : null,
       ]
         .filter(Boolean)
         .join(', ')}

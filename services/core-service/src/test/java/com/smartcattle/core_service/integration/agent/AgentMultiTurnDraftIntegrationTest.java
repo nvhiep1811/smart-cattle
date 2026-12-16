@@ -448,6 +448,38 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
                 String.class, conversation)).isEqualTo("OPEN");
     }
 
+    @Test
+    void deadlineClarificationAndMultiFieldRevisionLeaveOnePendingProposal() throws Exception {
+        var first = worker().membership();
+        var second = worker().membership();
+        var tomorrow = LocalDate.now(VN_ZONE).plusDays(1).toString();
+        var incomplete = new NoAction(Reason.MISSING_DETAILS, MissingField.MULTIPLE);
+        when(drafts.plan(anyString())).thenReturn(incomplete);
+        var initial = providerJson.valueToTree(Map.of(
+                "title", "kiểm tra máng", "assignedMembershipId", first.toString(),
+                "scheduledAt", tomorrow + "T15:00:00", "busyUntil", tomorrow + "T15:30:00",
+                "dueAt", tomorrow + "T15:50:00", "priority", "NORMAL"));
+        when(drafts.plan(any(AiInvocationContext.class), anyString(), any(AgentDraftPromptContext.class)))
+                .thenReturn(incomplete, new ProposeTyped("work_task.create", initial), incomplete);
+        var ask = draft(key(), "Giao thành viên " + first + " kiểm tra máng từ 15 giờ đến 15 giờ 30 " + tomorrow, 201);
+        assertThat(ask.at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        var anchors = draft(key(), "hạn 50 phút", 201);
+        assertThat(anchors.at("/data/message").asString()).contains("15:50", "16:20");
+        var original = draft(key(), "15:50", 201);
+        assertThat(original.at("/data/kind").asString()).isEqualTo("PROPOSAL");
+        var edit = draft(key(), "Đổi người làm sang thành viên " + second
+                + ", bắt đầu 16:00, làm trong 45 phút, hạn 16:10", 201);
+        assertThat(edit.at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        var edited = draft(key(), "deadline 17:30", 201);
+        assertThat(edited.at("/data/kind").asString()).isEqualTo("PROPOSAL");
+        var changes = edited.at("/data/proposal/proposedChanges");
+        assertThat(changes.path("assignedMembershipId").asString()).isEqualTo(second.toString());
+        assertThat(changes.path("busyUntil").asString()).startsWith(tomorrow + "T16:45");
+        assertThat(changes.path("dueAt").asString()).startsWith(tomorrow + "T17:30");
+        assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?",
+                String.class, UUID.fromString(original.at("/data/proposal/proposalId").asString()))).isEqualTo("REJECTED");
+    }
+
     private UUID createCattleWithCode(String code) throws Exception {
         return UUID.fromString(call(as(post("/cattle"), actor).header("Idempotency-Key", UUID.randomUUID()),
                 Map.of("code", code, "breed", "Brahman", "sex", "FEMALE",

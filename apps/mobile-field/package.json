@@ -3,6 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
+    "@formatjs/intl-pluralrules": "7.2.1",
     "@lingui/core": "6.10.0",
     "@lingui/react": "6.10.0",
     "@smartcattle/i18n": "workspace:*",

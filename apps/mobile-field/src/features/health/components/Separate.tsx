@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, Check, House, ShieldPlus, Warehouse } from 'lucide-react-native';
 import { Image, Platform, Pressable, Text } from 'react-native';
@@ -37,6 +38,7 @@ export function PlaceList({
   chosen: string;
   onPick: (key: string) => void;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   return (
     <Group>
@@ -46,10 +48,10 @@ export function PlaceList({
           icon={ICON[p.kind]}
           tone={p.kind === 'isolation' ? 'brand' : 'plain'}
           title={p.name}
-          sub={p.room != null ? `còn ${p.room}` : null}
+          sub={p.room != null ? tr`còn ${p.room}` : null}
           chevron={false}
           onPress={() => onPick(p.key)}
-          accessibilityLabel={p.room != null ? `${p.name}, còn ${p.room} chỗ` : p.name}
+          accessibilityLabel={p.room != null ? tr`${p.name}, còn ${p.room} chỗ` : p.name}
           right={
             chosen === p.key ? (
               <Check size={u(20)} strokeWidth={2.6} color={colors.brand} />
@@ -75,8 +77,9 @@ export function PlaceSheet({
   onPick: (key: string) => void;
   onClose: () => void;
 }) {
+  const { t: tr } = useLingui();
   return (
-    <Sheet open={open} onClose={onClose} title="Tách sang">
+    <Sheet open={open} onClose={onClose} title={tr`Tách sang`}>
       <PlaceList
         places={places}
         chosen={chosen}
@@ -91,14 +94,15 @@ export function PlaceSheet({
 
 /** "Tách sang": the place chosen, opening the list. */
 export function PlaceRow({ place, onPress }: { place: Place; onPress: () => void }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   return (
     <GroupRow
       icon={ICON[place.kind]}
       tone={place.kind === 'here' ? 'plain' : 'brand'}
-      title="Tách sang"
+      title={tr`Tách sang`}
       onPress={onPress}
-      accessibilityLabel={`Tách sang ${place.name}`}
+      accessibilityLabel={tr`Tách sang ${place.name}`}
       right={
         <Text
           numberOfLines={1}
@@ -114,6 +118,7 @@ export function PlaceRow({ place, onPress }: { place: Place; onPress: () => void
 
 /** "Ảnh minh chứng": the photo of the cow where it now stands, or the camera to take it; tapping the photo retakes. */
 export function ProofRow({ proof, onTake }: { proof: Photo | null; onTake: () => void }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   return (
     <GroupRow
@@ -132,15 +137,15 @@ export function ProofRow({ proof, onTake }: { proof: Photo | null; onTake: () =>
       }
       icon={proof ? undefined : Camera}
       tone={proof ? undefined : 'danger'}
-      title="Ảnh minh chứng"
+      title={tr`Ảnh minh chứng`}
       onPress={proof ? onTake : undefined}
-      accessibilityLabel={proof ? 'Chụp lại ảnh minh chứng' : undefined}
+      accessibilityLabel={proof ? tr`Chụp lại ảnh minh chứng` : undefined}
       chevron={false}
       right={
         proof ? undefined : (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Chụp ảnh minh chứng"
+            accessibilityLabel={tr`Chụp ảnh minh chứng`}
             hitSlop={6}
             onPress={onTake}
             style={{
@@ -158,7 +163,7 @@ export function ProofRow({ proof, onTake }: { proof: Photo | null; onTake: () =>
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ fontSize: u(15), fontWeight: '600', color: '#fff' }}
             >
-              Chụp
+              {tr`Chụp`}
             </Text>
           </Pressable>
         )

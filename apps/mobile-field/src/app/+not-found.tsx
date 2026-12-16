@@ -1,15 +1,17 @@
+import { useLingui } from '@lingui/react/macro';
 import { Link, Stack } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/constants/colors';
 
 export default function NotFoundScreen() {
+  const { t: tr } = useLingui();
   return (
     <>
-      <Stack.Screen options={{ title: 'Không tìm thấy trang' }} />
+      <Stack.Screen options={{ title: tr`Không tìm thấy trang` }} />
       <View style={styles.container}>
-        <Text style={styles.title}>Trang không tồn tại.</Text>
+        <Text style={styles.title}>{tr`Trang không tồn tại.`}</Text>
         <Link href="/" style={styles.link}>
-          <Text style={styles.linkText}>Quay lại màn hình chính</Text>
+          <Text style={styles.linkText}>{tr`Quay lại màn hình chính`}</Text>
         </Link>
       </View>
     </>

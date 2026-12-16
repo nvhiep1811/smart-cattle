@@ -1,3 +1,4 @@
+import { readingNumber as one } from '@/i18n/fieldNumber';
 import { router } from 'expo-router';
 import { useLingui } from '@lingui/react/macro';
 import { StatusBar } from 'expo-status-bar';
@@ -62,8 +63,6 @@ type Props = {
   sale?: boolean;
 };
 
-const one = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
-
 /** What the pile says: a photo the AI suspects of LSD (the surest), else the least sure clear one. */
 
 /**
@@ -96,6 +95,7 @@ export function ReadingsPickScreen({ barnId, barn }: { barnId: string; barn?: st
   const cows = useBarnCows(barnId);
   const [cow, setCow] = useState<{ id: string; code: string } | null>(null);
   const [choosing, setChoosing] = useState(true);
+  const cowCode = cow?.code;
   const row = (
     <Group>
       <GroupRow
@@ -103,7 +103,7 @@ export function ReadingsPickScreen({ barnId, barn }: { barnId: string; barn?: st
         tone="brand"
         title={t`Mã bò`}
         onPress={() => setChoosing(true)}
-        accessibilityLabel={cow ? t`Bò ${cow.code}, đổi bò` : t`Chọn bò`}
+        accessibilityLabel={cow ? t`Bò ${cowCode}, đổi bò` : t`Chọn bò`}
         right={
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
@@ -459,9 +459,9 @@ function Form({
       setProof(null);
       setError(null);
     };
-    Alert.alert('Làm mới phiếu này?', 'Xoá toàn bộ ảnh và số đo đang nhập để chụp mới.', [
-      { text: 'Giữ lại', style: 'cancel' },
-      { text: 'Xoá & chụp mới', style: 'destructive', onPress: apply },
+    Alert.alert(t`Làm mới phiếu này?`, t`Xoá toàn bộ ảnh và số đo đang nhập để chụp mới.`, [
+      { text: t`Giữ lại`, style: 'cancel' },
+      { text: t`Xoá & chụp mới`, style: 'destructive', onPress: apply },
     ]);
   };
 
@@ -528,7 +528,7 @@ function Form({
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={{ fontSize: u(17), fontWeight: '600', color: colors.danger }}
               >
-                {recheck ? 'Vẫn bất thường' : 'Khẩn'}
+                {recheck ? t`Vẫn bất thường` : t`Khẩn`}
               </Text>
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
@@ -601,7 +601,7 @@ function Form({
           leading={
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Không gửi"
+              accessibilityLabel={t`Không gửi`}
               disabled={send.isPending || refreshing}
               onPress={() => setHolding((n) => n + 1)}
               cssInterop={false}
@@ -619,7 +619,7 @@ function Form({
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={{ fontSize: u(17), fontWeight: '600', color: colors.ink }}
               >
-                Không gửi
+                {t`Không gửi`}
               </Text>
             </Pressable>
           }

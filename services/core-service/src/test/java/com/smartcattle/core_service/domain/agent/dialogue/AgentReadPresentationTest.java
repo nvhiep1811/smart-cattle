@@ -53,7 +53,7 @@ class AgentReadPresentationTest {
         assertThat(presentation.format(empty, Locale.forLanguageTag("vi")))
                 .isEqualTo("Không tìm thấy dữ liệu công việc được giao phù hợp với yêu cầu.");
         assertThat(presentation.format(empty, Locale.ENGLISH))
-                .isEqualTo("No recorded assigned work tasks items matched this query.");
+                .isEqualTo("No matching results for assigned work tasks.");
     }
 
     @Test void formatsCompositeReportAndMarksTruncation() {

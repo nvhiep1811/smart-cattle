@@ -41,15 +41,16 @@ export function ProfilePoints() {
   const summary = useMemo(() => summarizePoints(lines), [lines]);
   const { status, total } = monthPointsView(mine, isError, fetchStatus);
 
+  const { overdueCount, earned, deducted } = summary;
   const summaryParts: { text: string; tone: 'danger' | 'brand' | 'muted' }[] = [];
-  if (summary.overdueCount > 0) {
-    summaryParts.push({ text: t`${summary.overdueCount} việc quá hạn`, tone: 'danger' });
+  if (overdueCount > 0) {
+    summaryParts.push({ text: t`${overdueCount} việc quá hạn`, tone: 'danger' });
   }
-  if (summary.earned > 0) {
-    summaryParts.push({ text: t`Cộng +${summary.earned}`, tone: 'brand' });
+  if (earned > 0) {
+    summaryParts.push({ text: t`Cộng +${earned}`, tone: 'brand' });
   }
-  if (summary.deducted < 0) {
-    summaryParts.push({ text: t`Trừ ${summary.deducted}`, tone: 'muted' });
+  if (deducted < 0) {
+    summaryParts.push({ text: t`Trừ ${deducted}`, tone: 'muted' });
   }
 
   return (

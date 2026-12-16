@@ -1,3 +1,4 @@
+import { readingNumber } from '../../../i18n/fieldNumber.ts';
 import { CLOSE_UPS, SIDES, type Side, type SkinSetDraft } from '../../health/utils/skinSet.ts';
 
 /**
@@ -138,14 +139,13 @@ export function nextOpen(lines: RunLine[], after?: number): number | null {
 }
 
 export function readNumber(text: string): number | null {
-  if (!text || text.endsWith(',')) return null;
+  if (!text || /[.,]$/.test(text)) return null;
   const n = Number(text.replace(',', '.'));
   return Number.isFinite(n) ? n : null;
 }
 
 /** The value as it is typed back into its row. */
-export const writeNumber = (n: number | null) =>
-  n == null ? '' : `${Math.round(n * 10) / 10}`.replace('.', ',');
+export const writeNumber = (n: number | null) => (n == null ? '' : readingNumber(n));
 
 /** Plausible readings of a cow, as Cập nhật thông số takes them: 20–2000 kg, 35–42 °C. */
 export function inRange(field: Field, n: number | null): boolean {

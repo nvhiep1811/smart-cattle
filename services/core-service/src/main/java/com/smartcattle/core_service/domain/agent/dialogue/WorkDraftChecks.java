@@ -17,7 +17,44 @@ final class WorkDraftChecks {
 
     private WorkDraftChecks() {}
 
+    private static final Pattern OFFSET = Pattern.compile(
+            "(?iu)^(?:(?:hạn(?: chót)?|deadline|due)\\s+)?(?:sau\\s+|in\\s+)?(\\d{1,4})\\s*(?:phút|minutes?|mins?)"
+                    + "(?:\\s+(?:tính từ|kể từ|từ|from|after)\\s+(?:lúc |khi |the )?(bắt đầu|start|kết thúc|xong|finish|end))?[.!]?$");
+    private static final Pattern SAME_FINISH = Pattern.compile(
+            "(?iu)^(?:hạn )?(?:bằng (?:giờ |lúc )?(?:kết thúc|xong)|same as (?:the )?(?:finish|end)(?: time)?)[.!]?$");
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
+
+    static String deadlineReply(AgentDraftContext prior, String reply) {
+        var timeline = prior.resolveWorkTemporalTimeline();
+        var times = timeline.resolvedDateTimes();
+        if (timeline.ambiguousOrContradictory() || times.isEmpty() || times.size() > 2
+                || timeline.distinctDates().size() != 1
+                || timeline.times().stream().anyMatch(t -> DUE.matcher(t.prefixWindow()).find())) return reply;
+        var start = times.getFirst();
+        Integer length = minutes(prior.combinedEvidenceText());
+        var finish = length != null && length > 0 && length <= 1440 ? start.plusMinutes(length)
+                : times.size() == 2 && timeline.isGroundedFinish(times.getLast()) ? times.getLast() : null;
+        if (finish == null || !finish.isAfter(start) || !finish.toLocalDate().equals(start.toLocalDate())) return reply;
+        String text = AgentInputNormalizer.normalize(reply).strip();
+        if (SAME_FINISH.matcher(text).matches()) return "deadline " + finish.format(CLOCK);
+        var offset = OFFSET.matcher(text);
+        if (offset.matches() && offset.group(2) != null) {
+            var base = offset.group(2).matches("(?iu)bắt đầu|start") ? start : finish;
+            var due = base.plusMinutes(Integer.parseInt(offset.group(1)));
+            if (due.toLocalDate().equals(start.toLocalDate())) return "deadline " + due.format(CLOCK);
+        }
+        if (text.matches("(?iu)(?:at |lúc |by )?\\d{1,2}(?::\\d\\d|\\s*(?:giờ|h)\\s*\\d{0,2})(?:\\s*[ap]m)?[.!]?"))
+            return "deadline " + text.replaceFirst("(?iu)^(at|lúc|by) ", "");
+        return reply;
+    }
+
     record Question(String key, Object... args) {}
+
+    static Question deadlineProblem(AgentDraftContext context) {
+        if (context == null || context.activeTurns().stream().noneMatch(t -> isAssignment(t.text()))) return null;
+        var question = nextQuestion(context, true);
+        return question != null && question.key().startsWith("deadline-") ? question : null;
+    }
 
     static Question nextQuestion(AgentDraftContext context, boolean work) {
         if (context == null || !context.owner() || context.delegated()) return null;
@@ -43,11 +80,25 @@ final class WorkDraftChecks {
         if (times.size() == 1 && minutes == null) return new Question("finish");
         boolean hasDue = clocks.stream().skip(1).anyMatch(t -> DUE.matcher(t.prefixWindow()).find());
         if (times.size() > 1 && !times.get(1).isAfter(start)) return new Question("conflict");
+        if (hasDue && times.size() == 3 && timeline.isGroundedFinish(times.get(1))
+                && DUE.matcher(clocks.getLast().prefixWindow()).find() && times.getLast().isBefore(times.get(1)))
+            return new Question("deadline-early", times.get(1).format(CLOCK));
         if (minutes != null && hasDue && times.get(1).isBefore(start.plusMinutes(minutes))) return new Question("conflict");
         if (!hasDue) {
             var finish = minutes == null ? times.get(1) : start.plusMinutes(minutes);
             if (times.size() > 2 || times.size() == 2 && (!times.get(1).equals(finish)
                     || !timeline.isGroundedFinish(finish))) return new Question("conflict");
+            var offset = OFFSET.matcher(context.currentText().strip());
+            if (offset.matches()) {
+                int delta = Integer.parseInt(offset.group(1));
+                var fromStart = start.plusMinutes(delta);
+                var fromFinish = finish.plusMinutes(delta);
+                if (delta > 0 && fromFinish.toLocalDate().equals(start.toLocalDate()) && offset.group(2) == null) {
+                    if (fromStart.isBefore(finish)) return new Question("deadline-early", finish.format(CLOCK));
+                    return new Question("deadline-anchor", fromStart.format(CLOCK), fromFinish.format(CLOCK));
+                }
+                return new Question("deadline-full");
+            }
             return new Question("deadline", finish.format(DateTimeFormatter.ofPattern("HH:mm, dd/MM/yyyy")));
         }
         return null;

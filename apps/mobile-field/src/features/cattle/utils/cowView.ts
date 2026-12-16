@@ -1,3 +1,6 @@
+import { shortDate } from '../../../i18n/fieldDate.ts';
+import { fieldDecimal } from '../../../i18n/fieldNumber.ts';
+import { i18n, translate } from '@smartcattle/i18n';
 // How the barn screen and the cow sheet read a cow: the same thresholds as the server's triage (39.5 °C watch, 40 °C
 // pull) and the health index bands the owner portal colours by.
 
@@ -87,7 +90,7 @@ const local = (iso: string) => {
 /** How the server names the check made at intake ("Khám lúc nhập: khoẻ"). */
 const INTAKE_CHECK = 'Khám lúc nhập: ';
 
-const kg = (n: number) => `${Math.round(n * 10) / 10}`.replace('.', ',');
+const kg = (n: number) => fieldDecimal(Math.round(n * 10) / 10);
 
 /** The cow's record as one log, newest first: reports, plain readings, weigh-ins (with the change), skin scans and vaccines. */
 export function cowLog(twin: TwinLike): LogEntry[] {
@@ -149,7 +152,9 @@ export function cowLog(twin: TwinLike): LogEntry[] {
           kind: 'intake' as const,
           at: atIntake?.observedAt ?? w.measuredAt,
           text: [
-            `Nhập trại · ${kg(w.weightKg)} kg`,
+            i18n.locale === 'en'
+              ? `Intake · ${kg(w.weightKg)} kg`
+              : `Nhập trại · ${kg(w.weightKg)} kg`,
             atIntake?.temperature != null ? `${kg(atIntake.temperature)} °C` : null,
             atIntake ? atIntake.symptoms.slice(INTAKE_CHECK.length) : null,
           ]
@@ -170,7 +175,10 @@ export function cowLog(twin: TwinLike): LogEntry[] {
     ...(twin.scans ?? []).map((sc) => ({
       kind: 'skin' as const,
       at: local(sc.analyzedAt),
-      text: `Da · ${sc.label === 'LSD' ? 'Nghi viêm da nổi cục' : 'Không thấy nốt'} · ${Math.round(sc.confidence)}%`,
+      text:
+        i18n.locale === 'en'
+          ? `Skin · ${sc.label === 'LSD' ? 'Suspected lumpy skin disease' : 'No nodules detected'} · ${Math.round(sc.confidence)}%`
+          : `Da · ${sc.label === 'LSD' ? 'Nghi viêm da nổi cục' : 'Không thấy nốt'} · ${Math.round(sc.confidence)}%`,
       by: sc.recordedBy,
       lsd: sc.label === 'LSD',
       confidence: sc.confidence,
@@ -178,13 +186,17 @@ export function cowLog(twin: TwinLike): LogEntry[] {
     ...(twin.works ?? []).map((w) => ({
       kind: 'work' as const,
       at: w.doneAt,
-      text: w.note ? `Việc khác: ${w.note}` : 'Việc khác',
+      text: w.note
+        ? i18n.locale === 'en'
+          ? `Other work: ${w.note}`
+          : `Việc khác: ${w.note}`
+        : translate(/*i18n*/ { id: 'field.cowView.work', message: 'Việc khác' }),
       by: w.doneBy,
     })),
     ...twin.vaccinations.given.map((v) => ({
       kind: 'vaccine' as const,
       at: v.vaccinatedAt,
-      text: `Tiêm ${v.vaccineName}`,
+      text: i18n.locale === 'en' ? `Vaccinate with ${v.vaccineName}` : `Tiêm ${v.vaccineName}`,
       by: null,
     })),
   ];
@@ -197,9 +209,9 @@ export function shortWhen(at: string, now: Date): string {
   const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(now) - day(d)) / 86_400_000);
-  if (diff === 0) return `${hm} hôm nay`;
-  if (diff === 1) return `${hm} hôm qua`;
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  if (diff === 0) return i18n.locale === 'en' ? `Today ${hm}` : `${hm} hôm nay`;
+  if (diff === 1) return i18n.locale === 'en' ? `Yesterday ${hm}` : `${hm} hôm qua`;
+  return shortDate(pad(d.getDate()), pad(d.getMonth() + 1));
 }
 
 /** One moment of the record: what one person did to the cow in one minute. */
@@ -240,7 +252,13 @@ function partsOf(e: LogEntry): { rank: number; text: string }[] {
       ];
     case 'skin':
       return [
-        { rank: 3, text: `${e.lsd ? 'Nghi viêm da' : 'Da ổn'} ${Math.round(e.confidence ?? 0)}%` },
+        {
+          rank: 3,
+          text:
+            i18n.locale === 'en'
+              ? `${e.lsd ? 'Suspected skin disease' : 'No nodules detected'} ${Math.round(e.confidence ?? 0)}%`
+              : `${e.lsd ? 'Nghi viêm da' : 'Da ổn'} ${Math.round(e.confidence ?? 0)}%`,
+        },
       ];
     default:
       return [{ rank: 4, text: e.text }];
@@ -257,7 +275,7 @@ const isBad = (e: LogEntry) =>
  * form sent with its temperature, weight, signs and scan); a record that names no one (a weigh-in) joins the moment of
  * its minute. Two people in the same minute stay two moments, so it is always clear who measured what.
  */
-export function cowTimeline(log: LogEntry[], now: Date): TimelineDay[] {
+export function cowTimeline(log: LogEntry[], now: Date, locale = i18n.locale): TimelineDay[] {
   const groups: { minute: string; by: string | null; entries: LogEntry[] }[] = [];
   for (const e of log) {
     const minute = e.at.slice(0, 16);
@@ -286,7 +304,8 @@ export function cowTimeline(log: LogEntry[], now: Date): TimelineDay[] {
         ? only.kind === 'weight' || only.kind === 'skin'
           ? partsOf(only)[0].text
           : only.text
-        : (heading ?? 'Cập nhật thông số'),
+        : (heading ??
+          translate(/*i18n*/ { id: 'field.cowView.readings', message: 'Cập nhật thông số' })),
       // Two records of one form can carry the same reading; it is said once.
       detail:
         lone || parts.length === 0 ? null : [...new Set(parts.map((p) => p.text))].join(' · '),
@@ -299,15 +318,19 @@ export function cowTimeline(log: LogEntry[], now: Date): TimelineDay[] {
       continue;
     }
     const [y, mo, d] = key.split('-');
-    const dm = `${d}/${mo}`;
+    const dm = shortDate(d, mo, locale);
     const diff = Math.round(
       (day(now) - day(new Date(Number(y), Number(mo) - 1, Number(d)))) / 86_400_000,
     );
     const label =
       diff === 0
-        ? `Hôm nay · ${dm}`
+        ? locale === 'en'
+          ? `Today · ${dm}`
+          : `Hôm nay · ${dm}`
         : diff === 1
-          ? `Hôm qua · ${dm}`
+          ? locale === 'en'
+            ? `Yesterday · ${dm}`
+            : `Hôm qua · ${dm}`
           : Number(y) === now.getFullYear()
             ? dm
             : `${dm}/${y}`;
@@ -317,7 +340,8 @@ export function cowTimeline(log: LogEntry[], now: Date): TimelineDay[] {
 }
 
 /** "19:07 · 11/11": the time and the day, always both. */
-export function stamp(at: string): string {
+export function stamp(at: string, locale = i18n.locale): string {
   const d = new Date(at);
-  return `${pad(d.getHours())}:${pad(d.getMinutes())} · ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  const date = shortDate(pad(d.getDate()), pad(d.getMonth() + 1), locale);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())} · ${date}`;
 }

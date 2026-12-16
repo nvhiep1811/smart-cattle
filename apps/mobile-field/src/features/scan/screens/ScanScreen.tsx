@@ -84,6 +84,7 @@ function Scan({ opened }: { opened: Opened }) {
   const still = shot ?? waiting;
   const pickerOpen = picking && focused;
 
+  const cowCode = cow?.code;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View
@@ -130,7 +131,7 @@ function Scan({ opened }: { opened: Opened }) {
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={cow ? t`Bò ${cow.code}, đổi bò` : t`Chọn bò`}
+            accessibilityLabel={cow ? t`Bò ${cowCode}, đổi bò` : t`Chọn bò`}
             onPress={() => setPicking(true)}
             style={{
               flexDirection: 'row',

@@ -32,3 +32,30 @@ test('i18n: placeholders survive translation', () => {
   i18n.activate('en');
   assert.equal(i18n._(id, { workedCount: 2, totalCount: 22 }), '2/22 tasks today');
 });
+
+test('i18n: English preserves every field used in Vietnamese messages', () => {
+  const fields = (message: unknown) =>
+    Array.isArray(message)
+      ? [...new Set(message.filter(Array.isArray).map(([field]) => field))].sort()
+      : [];
+  for (const id of Object.keys(vi)) {
+    assert.deepEqual(fields(en[id]), fields(vi[id]), JSON.stringify(vi[id]));
+  }
+});
+
+test('i18n: switching languages keeps the barn action and task counts in sync', () => {
+  const i18n = setupI18n();
+  i18n.load({ vi, en });
+  const action = Object.keys(vi).find((id) => JSON.stringify(vi[id]) === '["Ghi việc"]');
+  const count = Object.keys(vi).find(
+    (id) => JSON.stringify(vi[id]) === '[["overdueCount"]," việc quá hạn"]',
+  );
+  assert.ok(action && count);
+  i18n.activate('en');
+  assert.equal(i18n._(action), 'Log work');
+  assert.equal(i18n._(count, { overdueCount: 1 }), '1 overdue task');
+  assert.equal(i18n._(count, { overdueCount: 3 }), '3 overdue tasks');
+  i18n.activate('vi');
+  assert.equal(i18n._(action), 'Ghi việc');
+  assert.equal(i18n._(count, { overdueCount: 3 }), '3 việc quá hạn');
+});

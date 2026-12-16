@@ -1,3 +1,4 @@
+import { i18n, translate } from '@smartcattle/i18n';
 import { withoutCowList } from './checkRun.ts';
 import { barnName } from './month.ts';
 
@@ -12,13 +13,53 @@ export interface Fact {
 }
 
 /** What the work takes, by task type: its line's label, and the label of how much of it. */
-const ITEM: Record<string, { item: string; amount: string }> = {
-  feed: { item: 'Thức ăn', amount: 'Định mức' },
-  vacc: { item: 'Vắc-xin', amount: 'Liều' },
-  deworm: { item: 'Thuốc', amount: 'Liều' },
-  treat: { item: 'Thuốc', amount: 'Liều' },
+const ITEM: Record<string, { prefix: string; item: string; amount: string }> = {
+  feed: {
+    prefix: 'Thức ăn',
+    get item() {
+      return translate(/*i18n*/ { id: 'field.taskFacts.feed', message: 'Thức ăn' });
+    },
+    get amount() {
+      return translate(/*i18n*/ { id: 'field.taskFacts.ration', message: 'Định mức' });
+    },
+  },
+  vacc: {
+    prefix: 'Vắc-xin',
+    get item() {
+      return translate(/*i18n*/ { id: 'field.taskFacts.vaccine', message: 'Vắc-xin' });
+    },
+    get amount() {
+      return translate(/*i18n*/ { id: 'field.taskFacts.dose', message: 'Liều' });
+    },
+  },
+  deworm: {
+    prefix: 'Thuốc',
+    get item() {
+      return translate(/*i18n*/ { id: 'field.taskFacts.medication', message: 'Thuốc' });
+    },
+    get amount() {
+      return translate(/*i18n*/ { id: 'field.taskFacts.dose', message: 'Liều' });
+    },
+  },
+  treat: {
+    prefix: 'Thuốc',
+    get item() {
+      return translate(/*i18n*/ { id: 'field.taskFacts.medication', message: 'Thuốc' });
+    },
+    get amount() {
+      return translate(/*i18n*/ { id: 'field.taskFacts.dose', message: 'Liều' });
+    },
+  },
 };
-const OTHER = { item: 'Vật tư', amount: 'Lượng' };
+const OTHER = {
+  prefix: 'Vật tư',
+  get item() {
+    return translate(/*i18n*/ { id: 'field.taskFacts.supplies', message: 'Vật tư' });
+  },
+  get amount() {
+    return translate(/*i18n*/ { id: 'field.taskFacts.amount', message: 'Lượng' });
+  },
+};
 
 const HEADS = /^(\d+)\s*con$/i;
 
@@ -44,21 +85,47 @@ export function taskFacts(
     .filter(Boolean);
   // The barns lead a plan task's text ("Chuồng A, Chuồng B"); else the barn named anywhere, else the farm.
   const lead = parts[0] && barnName(parts[0]) ? parts[0] : null;
-  const place = lead ?? barnName(description) ?? barnName(title) ?? 'Tại trại';
+  const place =
+    lead ??
+    barnName(description) ??
+    barnName(title) ??
+    translate(/*i18n*/ { id: 'field.taskFacts.farm', message: 'Tại trại' });
   const rest = parts.filter((x, i) => !(lead && i === 0) && x !== place && barnName(x) !== place);
 
   const at = rest.findIndex((x) => HEADS.test(x));
   if (at < 0)
-    return { place, facts: rest.length ? [{ label: 'Ghi chú', value: rest.join(' · ') }] : [] };
+    return {
+      place,
+      facts: rest.length
+        ? [
+            {
+              label: translate(/*i18n*/ { id: 'field.taskFacts.note', message: 'Ghi chú' }),
+              value: rest.join(' · '),
+            },
+          ]
+        : [],
+    };
 
   const kind = ITEM[taskType ?? ''] ?? OTHER;
   const facts: Fact[] = [];
   const lot = rest.slice(0, at).join(' · ');
-  if (lot) facts.push({ label: 'Lô', value: lot });
-  facts.push({ label: 'Số con', value: `${HEADS.exec(rest[at])![1]} con` });
+  if (lot)
+    facts.push({
+      label: translate(/*i18n*/ { id: 'field.taskFacts.lot', message: 'Lô' }),
+      value: lot,
+    });
+  facts.push({
+    label: translate(/*i18n*/ { id: 'field.taskFacts.heads', message: 'Số con' }),
+    value:
+      i18n.locale === 'en' ? `${HEADS.exec(rest[at])![1]} head` : `${HEADS.exec(rest[at])![1]} con`,
+  });
   const [item, amount, ...more] = rest.slice(at + 1);
-  if (item) facts.push({ label: kind.item, value: lessLabel(item, kind.item) });
+  if (item) facts.push({ label: kind.item, value: lessLabel(item, kind.prefix) });
   if (amount) facts.push({ label: kind.amount, value: amount });
-  if (more.length) facts.push({ label: 'Ghi chú', value: more.join(' · ') });
+  if (more.length)
+    facts.push({
+      label: translate(/*i18n*/ { id: 'field.taskFacts.note', message: 'Ghi chú' }),
+      value: more.join(' · '),
+    });
   return { place, facts };
 }

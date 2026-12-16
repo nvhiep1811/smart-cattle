@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import {
   awaitingMember,
   buildTicketThread,
@@ -75,6 +76,7 @@ type ConversationItem =
     };
 
 function TicketFile({ file }: { file: TicketAttachment }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const url = API_URL + '/attachments/' + encodeURIComponent(file.id) + '/content';
   const headers = useImageHeaders();
@@ -115,7 +117,7 @@ function TicketFile({ file }: { file: TicketAttachment }) {
       onPress={() => void open()}
       disabled={opening || !headers}
       accessibilityRole="button"
-      accessibilityLabel={'Mở ' + file.fileName}
+      accessibilityLabel={tr`Mở ${file.fileName}`}
       style={{ minHeight: 44, justifyContent: 'center' }}
     >
       {image.uri ? (
@@ -126,11 +128,11 @@ function TicketFile({ file }: { file: TicketAttachment }) {
         />
       ) : null}
       <Text style={{ fontSize: u(14), color: colors.brandDeep }}>
-        {opening ? 'Đang tải…' : file.fileName}
+        {opening ? tr`Đang tải…` : file.fileName}
       </Text>
       {error && (
         <Text accessibilityRole="alert" style={{ color: colors.danger }}>
-          Không mở được tệp. Hãy thử lại.
+          {tr`Không mở được tệp. Hãy thử lại.`}
         </Text>
       )}
     </Pressable>
@@ -138,6 +140,7 @@ function TicketFile({ file }: { file: TicketAttachment }) {
 }
 
 export function SupportTicketScreen({ id }: { id: string }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   // A new ticket replaces the form, and a web refresh drops history, so there may be no screen behind.
   const backToList = () => (router.canGoBack() ? router.back() : router.replace('/support'));
@@ -163,36 +166,36 @@ export function SupportTicketScreen({ id }: { id: string }) {
     return [
       {
         key: 'send',
-        label: 'Đã gửi',
+        label: tr`Đã gửi`,
         timestamp: stepStamp(ticket.createdAt),
         icon: Send,
       },
       {
         key: 'processing',
-        label: 'Đang xử lý',
+        label: tr`Đang xử lý`,
         timestamp: stepStamp(ticket.acceptedAt),
         icon: Wrench,
       },
       {
         key: 'resolved',
-        label: 'Giải quyết',
+        label: tr`Giải quyết`,
         timestamp: stepStamp(ticket.resolvedAt),
         icon: Check,
       },
       {
         key: 'confirm',
-        label: 'Xác nhận',
-        timestamp: ticket.autoCloseAt ? `trước ${stepDay(ticket.autoCloseAt)}` : '',
+        label: tr`Xác nhận`,
+        timestamp: ticket.autoCloseAt ? tr`trước ${stepDay(ticket.autoCloseAt)}` : '',
         icon: Hand,
       },
       {
         key: 'closed',
-        label: 'Đã đóng',
+        label: tr`Đã đóng`,
         timestamp: stepStamp(ticket.closedAt),
         icon: Star,
       },
     ];
-  }, [ticket]);
+  }, [ticket, tr]);
 
   // Construct real conversation events from ticket lifecycle + backend messages
   const conversationItems: ConversationItem[] = useMemo(() => {
@@ -203,7 +206,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
       ticket.attachments,
       messagesQuery.data ?? [],
     );
-    const memberName = ticket.createdByName?.trim() || 'Bạn';
+    const memberName = ticket.createdByName?.trim() || tr`Bạn`;
     const memberInitials = calculateInitials(ticket.createdByName?.trim());
     list.push({
       id: `init-${ticket.id}`,
@@ -215,7 +218,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
       timestamp: ticket.createdAt,
       content: ticket.content,
       isInitialRequest: true,
-      title: 'NỘI DUNG YÊU CẦU BAN ĐẦU',
+      title: tr`NỘI DUNG YÊU CẦU BAN ĐẦU`,
     });
 
     // 2. Lifecycle status events
@@ -223,7 +226,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
       list.push({
         id: `event-accepted-${ticket.id}`,
         type: 'event',
-        title: 'Hỗ trợ SmartCattle đã tiếp nhận phiếu',
+        title: tr`Hỗ trợ SmartCattle đã tiếp nhận phiếu`,
         timestamp: ticket.acceptedAt,
         icon: 'wrench',
       });
@@ -235,7 +238,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
         id: msg.id,
         type: 'message',
         senderRole: isUser ? 'user' : 'support',
-        senderName: isUser ? memberName : 'Hỗ trợ SmartCattle',
+        senderName: isUser ? memberName : tr`Hỗ trợ SmartCattle`,
         senderInitials: isUser ? memberInitials : 'SC',
         attachments: msg.attachments,
         timestamp: msg.createdAt,
@@ -248,7 +251,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
       list.push({
         id: `event-resolved-${ticket.id}`,
         type: 'event',
-        title: 'Hỗ trợ SmartCattle đã đánh dấu giải quyết',
+        title: tr`Hỗ trợ SmartCattle đã đánh dấu giải quyết`,
         timestamp: ticket.resolvedAt,
         icon: 'check',
       });
@@ -258,14 +261,14 @@ export function SupportTicketScreen({ id }: { id: string }) {
       list.push({
         id: `event-closed-${ticket.id}`,
         type: 'event',
-        title: ticket.closeReason ? MEMBER_CLOSE_TEXT[ticket.closeReason] : 'Yêu cầu đã đóng',
+        title: ticket.closeReason ? MEMBER_CLOSE_TEXT[ticket.closeReason] : tr`Yêu cầu đã đóng`,
         timestamp: ticket.closedAt,
         icon: 'star',
       });
     }
 
     return list.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
-  }, [ticket, messagesQuery.data]);
+  }, [ticket, messagesQuery.data, tr]);
 
   const handleSendReply = async () => {
     const text = draft.trim();
@@ -306,7 +309,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
     return (
       <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
         <StatusBar style="dark" />
-        {renderHeader('Phiếu hỗ trợ')}
+        {renderHeader(tr`Phiếu hỗ trợ`)}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color={colors.brand} />
         </View>
@@ -319,14 +322,14 @@ export function SupportTicketScreen({ id }: { id: string }) {
     return (
       <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
         <StatusBar style="dark" />
-        {renderHeader('Phiếu hỗ trợ')}
+        {renderHeader(tr`Phiếu hỗ trợ`)}
         <EmptyState
           icon={LifeBuoy}
-          title="Không tìm thấy phiếu hỗ trợ"
+          title={tr`Không tìm thấy phiếu hỗ trợ`}
           body={
             ticketQuery.error
               ? supportErrorText(ticketQuery.error)
-              : 'Phiếu này không tồn tại hoặc bạn không có quyền xem.'
+              : tr`Phiếu này không tồn tại hoặc bạn không có quyền xem.`
           }
         />
       </View>
@@ -351,8 +354,8 @@ export function SupportTicketScreen({ id }: { id: string }) {
         ticket.title,
         [
           ticketCode(ticket.id),
-          TICKET_CATEGORY[ticket.category] || 'Tài khoản',
-          TICKET_IMPACT[ticket.priority]?.label || 'Bị ảnh hưởng',
+          TICKET_CATEGORY[ticket.category] || tr`Tài khoản`,
+          TICKET_IMPACT[ticket.priority]?.label || tr`Bị ảnh hưởng`,
         ].join(' · '),
       )}
 
@@ -409,7 +412,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                     color: reopeningMode ? '#111412' : '#6b716d',
                   }}
                 >
-                  {reopeningMode ? 'SẼ MỞ LẠI PHIẾU' : `BƯỚC ${currentStepIndex + 1}/5`}
+                  {reopeningMode ? tr`SẼ MỞ LẠI PHIẾU` : tr`BƯỚC ${currentStepIndex + 1}/5`}
                 </Text>
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
@@ -422,14 +425,14 @@ export function SupportTicketScreen({ id }: { id: string }) {
                   }}
                 >
                   {reopeningMode
-                    ? 'Quay về Đang xử lý'
+                    ? tr`Quay về Đang xử lý`
                     : isWaiting
-                      ? 'Chờ bạn xác nhận'
+                      ? tr`Chờ bạn xác nhận`
                       : isClosed
-                        ? 'Đã đóng'
+                        ? tr`Đã đóng`
                         : stage.index === 0
-                          ? 'Chờ SmartCattle tiếp nhận'
-                          : 'SmartCattle đang xử lý'}
+                          ? tr`Chờ SmartCattle tiếp nhận`
+                          : tr`SmartCattle đang xử lý`}
                 </Text>
               </View>
 
@@ -481,17 +484,15 @@ export function SupportTicketScreen({ id }: { id: string }) {
                     color: '#2a302b',
                   }}
                 >
-                  Vấn đề đã được giải quyết chưa? Quá{' '}
-                  <Text style={{ fontWeight: '600', color: '#111412' }}>
-                    {ticket.autoCloseAt ? when(ticket.autoCloseAt) : 'thời hạn'}
-                  </Text>{' '}
-                  phiếu tự đóng.
+                  {ticket.autoCloseAt
+                    ? tr`Vấn đề đã được giải quyết chưa? Phiếu sẽ tự đóng lúc ${stepStamp(ticket.autoCloseAt)}.`
+                    : tr`Vấn đề đã được giải quyết chưa? Phiếu sẽ tự đóng khi hết hạn.`}
                 </Text>
 
                 <View style={{ flexDirection: 'row', gap: u(8) }}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Chưa ổn"
+                    accessibilityLabel={tr`Chưa ổn`}
                     onPress={() => setReopeningMode(true)}
                     style={{
                       flex: 1,
@@ -509,13 +510,13 @@ export function SupportTicketScreen({ id }: { id: string }) {
                         color: '#111412',
                       }}
                     >
-                      Chưa ổn
+                      {tr`Chưa ổn`}
                     </Text>
                   </Pressable>
 
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Đã ổn, đóng phiếu"
+                    accessibilityLabel={tr`Đã ổn, đóng phiếu`}
                     onPress={() => setShowRateModal(true)}
                     style={{
                       flex: 1.35,
@@ -533,7 +534,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                         color: '#ffffff',
                       }}
                     >
-                      Đã ổn, đóng phiếu
+                      {tr`Đã ổn, đóng phiếu`}
                     </Text>
                   </Pressable>
                 </View>
@@ -561,12 +562,11 @@ export function SupportTicketScreen({ id }: { id: string }) {
                     color: '#2a302b',
                   }}
                 >
-                  Ghi lý do ở ô bên dưới. Gửi xong, phiếu quay lại{' '}
-                  <Text style={{ fontWeight: '600', color: '#111412' }}>Đang xử lý</Text>.
+                  {tr`Ghi lý do ở ô bên dưới. Gửi xong, phiếu quay lại trạng thái “Đang xử lý”.`}
                 </Text>
                 <Pressable onPress={() => setReopeningMode(false)} style={{ padding: u(4) }}>
                   <Text style={{ fontSize: u(13), fontWeight: '600', color: colors.brand }}>
-                    Huỷ
+                    {tr`Huỷ`}
                   </Text>
                 </Pressable>
               </View>
@@ -593,11 +593,11 @@ export function SupportTicketScreen({ id }: { id: string }) {
                   color: '#6b716d',
                 }}
               >
-                TRAO ĐỔI VÀ CẬP NHẬT
+                {tr`TRAO ĐỔI VÀ CẬP NHẬT`}
               </Text>
               <View style={{ flex: 1, height: 1, backgroundColor: '#e6e8e6' }} />
               <Text style={{ fontSize: u(11), color: '#6b716d' }}>
-                {conversationItems.filter((item) => item.type === 'message').length} tin
+                {tr`${conversationItems.filter((item) => item.type === 'message').length} tin`}
               </Text>
             </View>
 
@@ -739,7 +739,11 @@ export function SupportTicketScreen({ id }: { id: string }) {
                               color: isUser ? '#6b716d' : colors.brand,
                             }}
                           >
-                            {item.isReopenReason ? 'Mở lại phiếu' : isUser ? 'Người gửi' : 'Hỗ trợ'}
+                            {item.isReopenReason
+                              ? tr`Mở lại phiếu`
+                              : isUser
+                                ? tr`Người gửi`
+                                : tr`Hỗ trợ`}
                           </Text>
                         </View>
                         <Text
@@ -825,7 +829,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
         {/* Bottom Input or Resolution Notice Bar */}
         {isClosed ? (
           <Text style={{ padding: u(14), textAlign: 'center', color: colors.inkMuted }}>
-            Yêu cầu đã đóng
+            {tr`Yêu cầu đã đóng`}
           </Text>
         ) : isWaiting && !reopeningMode ? (
           <View
@@ -850,8 +854,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                 color: '#6b716d',
               }}
             >
-              Muốn trao đổi thêm? Chọn{' '}
-              <Text style={{ fontWeight: '600', color: '#111412' }}>Chưa ổn</Text> ở trên.
+              {tr`Muốn trao đổi thêm? Chọn “Chưa ổn” ở trên.`}
             </Text>
           </View>
         ) : (
@@ -877,7 +880,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
               {!reopeningMode && (
                 <Pressable
                   disabled={busy}
-                  accessibilityLabel="Đính kèm"
+                  accessibilityLabel={tr`Đính kèm`}
                   accessibilityRole="button"
                   accessibilityState={{ expanded: showFiles }}
                   onPress={() => setShowFiles(!showFiles)}
@@ -893,8 +896,8 @@ export function SupportTicketScreen({ id }: { id: string }) {
               )}
               <TextInput
                 editable={!busy}
-                accessibilityLabel="Nhắn cho SmartCattle"
-                placeholder={reopeningMode ? 'Nhập lý do' : 'Nhập tin nhắn'}
+                accessibilityLabel={tr`Nhắn cho SmartCattle`}
+                placeholder={reopeningMode ? tr`Nhập lý do` : tr`Nhập tin nhắn`}
                 placeholderTextColor="#71717a"
                 value={draft}
                 onChangeText={setDraft}
@@ -917,7 +920,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
               />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Gửi tin nhắn"
+                accessibilityLabel={tr`Gửi tin nhắn`}
                 disabled={!canSend || busy}
                 onPress={() => void handleSendReply()}
                 style={{

@@ -92,6 +92,8 @@ export function MeasureGroup({
     </View>
   );
 
+  const previousTemp = lastTemp != null ? one(lastTemp) : null;
+  const previousKg = lastKg != null ? one(lastKg) : null;
   return (
     <View>
       <GroupTitle>{t`SỐ ĐO`}</GroupTitle>
@@ -109,8 +111,8 @@ export function MeasureGroup({
                   : temp >= 39.5
                     ? t`Sốt`
                     : t`Bình thường`
-                : lastTemp != null
-                  ? t`Lần trước ${one(lastTemp)}°`
+                : previousTemp != null
+                  ? t`Lần trước ${previousTemp}°`
                   : null
           }
           subColor={
@@ -130,8 +132,8 @@ export function MeasureGroup({
               ? t`Số cân chưa đúng`
               : change != null
                 ? `${change >= 0 ? '+' : '−'}${one(Math.abs(change))} kg`
-                : lastKg != null
-                  ? t`Lần trước ${one(lastKg)} kg`
+                : previousKg != null
+                  ? t`Lần trước ${previousKg} kg`
                   : null
           }
           subColor={

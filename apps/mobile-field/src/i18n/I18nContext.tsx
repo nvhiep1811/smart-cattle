@@ -1,3 +1,4 @@
+import './pluralRules';
 import React, {
   createContext,
   useCallback,

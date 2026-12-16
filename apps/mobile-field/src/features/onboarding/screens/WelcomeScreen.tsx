@@ -44,7 +44,7 @@ export function WelcomeScreen() {
             { fontWeight: '400', color: colors.brandInk, textAlign: 'center' },
           ]}
         >
-          Chào mừng bạn đến với
+          {tr`Chào mừng bạn đến với`}
         </Animated.Text>
         <Animated.Text
           entering={enterRise(400)}
@@ -70,7 +70,7 @@ export function WelcomeScreen() {
               { marginTop: u(16), color: colors.inkMuted, textAlign: 'center' },
             ]}
           >
-            Ứng dụng dành cho nhân viên trại
+            {tr`Ứng dụng dành cho nhân viên trại`}
           </Animated.Text>
         </Animated.View>
       </View>

@@ -4,13 +4,7 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ChevronLeft } from 'lucide-react-native';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import {
   FooterBar,
   KeyboardAwareScrollView,
@@ -74,10 +68,13 @@ export function VaccRunScreen({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
-  useAndroidBack(() => {
-    setStep(0);
-    return true;
-  }, Boolean(task && spec && !cows.isLoading) && step === 1);
+  useAndroidBack(
+    () => {
+      setStep(0);
+      return true;
+    },
+    Boolean(task && spec && !cows.isLoading) && step === 1,
+  );
 
   if (!task || !spec || cows.isLoading) {
     return (
@@ -113,11 +110,12 @@ export function VaccRunScreen({ id }: { id: string }) {
   const opened: 0 | 1 = readOnly || !labelDone || !sent.has(batchAt) ? 0 : 1;
   if (entry === null) setEntry(opened);
   const at: 0 | 1 = step ?? entry ?? opened;
+  const cowCount = cows.total;
   const caption = [
     task.title?.split(' · ')[0] ?? t`Tiêm phòng`,
     formatClock(task.scheduledAt),
     place,
-    t`${cows.total} con`,
+    t`${cowCount} con`,
   ]
     .filter(Boolean)
     .join(' · ');

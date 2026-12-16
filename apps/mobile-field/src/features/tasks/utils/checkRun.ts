@@ -1,3 +1,4 @@
+import { readingNumber as one } from '../../../i18n/fieldNumber.ts';
 // Going through a lot's cows for work done cow by cow with their own readings (Kiểm tra đàn, Cập nhật thông số of
 // some cows or a lot): what became of each cow, which one is on the card, and which a scanned tag names.
 
@@ -86,7 +87,6 @@ export function byTag(
 
 /** "38,5 °C · 301 kg" from what was measured; empty when nothing was. */
 export function measured(temperature: number | null, weightKg: number | null): string {
-  const one = (n: number) => `${Math.round(n * 10) / 10}`.replace('.', ',');
   return [
     temperature != null ? `${one(temperature)} °C` : null,
     weightKg != null ? `${one(weightKg)} kg` : null,

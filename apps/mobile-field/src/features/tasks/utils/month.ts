@@ -65,9 +65,11 @@ export function monthStats(
   let ahead = 0;
   let late = 0;
   for (const t of tasks) {
-    if (!isCarried(t, review.get(t.id), plan.get(t.id))) continue;
-    if (t.scheduledAt.slice(0, 10) >= today) ahead += 1;
-    else late += 1;
+    if (t.scheduledAt.slice(0, 10) >= today) {
+      if (t.status !== 'CANCELLED' && !finished(t, review)) ahead += 1;
+    } else if (isCarried(t, review.get(t.id), plan.get(t.id))) {
+      late += 1;
+    }
   }
   return { doneDays: [...states.values()].filter((s) => s === 'done').length, ahead, late };
 }

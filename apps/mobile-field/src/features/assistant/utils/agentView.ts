@@ -1,3 +1,4 @@
+import { shortDate } from '../../../i18n/fieldDate.ts';
 import { minutesUntilReset } from '../../../utils/aiQuota.ts';
 import type { AgentMessage, Proposal } from '../../../api/agent.api.ts';
 
@@ -32,7 +33,7 @@ export const countdown = (until: string, now: number) => {
 export const whenText = (local: string) => {
   const d = new Date(local.length === 10 ? `${local}T00:00:00` : local);
   if (Number.isNaN(d.getTime())) return local;
-  const day = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  const day = shortDate(pad(d.getDate()), pad(d.getMonth() + 1));
   return local.length === 10 ? day : `${day} · ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 

@@ -84,7 +84,19 @@ const SUPPLY_NAME_REQUEST =
   /^(?:xin|cần|nhập)\s+thêm\s+(?:(?<quantity>-?\d+(?:[.,]\d+)?)\s*(?<unit>bao|kg|ký|tấn|bó|chai|lọ|hộp|liều)\s+)?(?<name>cám(?:\s+(?:viên|hỗn hợp))?|thức ăn|thuốc|vắc[- ]?xin|rơm|cỏ)(?:\s+(?:được không|nhé|ạ))?[.!?]*$/iu;
 
 const READINGS_INTENT =
-  /(ghi\s*(nhận\s*)?cân|cập nhật\s*(cân|thông số|nhiệt)|đã cân|cân bò|đo nhiệt|ghi nhiệt|báo\s*(cân|sốt|nhiệt))/iu;
+  /(ghi\s*(nhận\s*)?cân|cập nhật\s*(cân|thông số|nhiệt)|đã cân|cân bò|đo nhiệt|ghi nhiệt|báo\s*(cân|sốt|nhiệt))|^(?:please\s+)?(?:update|record|log)\s+(?:the\s+)?(?:weight|temperature)\b/iu;
+
+// Explicit tags must agree with the animal on screen. Never infer an ID from the tag.
+function differentAnimal(text: string, current?: string | null) {
+  if (!current) return false;
+  const tags = text.match(
+    /(?<![\p{L}\p{N}])(?:(?=[A-Z0-9_-]*\d)[A-Z][A-Z0-9]*(?:[-_][A-Z0-9]+)*|(?:bò|cow|animal|tag)\s+\d+(?!\s*(?:kg|ký|°|độ|lbs?)\b))(?![\p{L}\p{N}])/giu,
+  );
+  return tags?.some(
+    (tag) =>
+      tag.replace(/^(?:bò|cow|animal|tag)\s+/iu, '').toUpperCase() !== current?.toUpperCase(),
+  );
+}
 
 const WORK_RECORD_INTENT =
   /(ghi\s*(nhận\s*)?(cho ăn|tiêm|chăm sóc|tắm|dọn|vệ sinh)|đã\s+(cho ăn|tiêm|tắm|dọn|vệ sinh|chăm sóc)|tự báo|báo việc)/iu;
@@ -139,12 +151,39 @@ export function planFieldHandoff(
   const text = rawText.trim().normalize('NFC');
   const command = text.toLowerCase();
   if (!text) return null;
+  if (
+    /(?:^|\s)(?:đừng|không cần|không muốn|khỏi|hủy|huỷ|do not|don['’]t|never mind|cancel|no need)(?![\p{L}\p{N}])/iu.test(
+      text,
+    )
+  )
+    return null;
 
   // "Đã ... chưa" asks for status; "Xin ... được không?" still asks to open a workflow.
   if (LOOKUP_PREFIX.test(text) || (QUESTION_ENDING.test(text) && !ACTION_PREFIX.test(text))) {
     return null;
   }
 
+  const isolation =
+    /^(?:please\s+)?(?:request isolation|isolate)\b/iu.test(text) || ISOLATION_INTENT.test(text);
+  const transfer =
+    /^(?:please\s+)?request (?:a )?barn transfer\b/iu.test(text) || MOVE_INTENT.test(text);
+  if (
+    (isolation || transfer || READINGS_INTENT.test(text) || SKIN_SCAN_INTENT.test(text)) &&
+    differentAnimal(text, context?.cattleCode)
+  ) {
+    return {
+      kind:
+        isolation || transfer ? 'FIELD_REQUEST' : READINGS_INTENT.test(text) ? 'READINGS' : 'SCAN',
+      pathname: '/herd',
+      badge: notSubmitted,
+      title: en ? 'Choose the animal' : 'Chọn bò cần thao tác',
+      description: en
+        ? 'Open the requested ear tag in Cattle before continuing.'
+        : 'Mở đúng mã thẻ tai trong danh sách bò rồi tiếp tục.',
+      ctaLabel: en ? 'Choose an animal' : 'Chọn bò',
+      facts: [],
+    };
+  }
   const baseFacts: { label: string; value: string }[] = [];
   if (context?.cattleCode)
     baseFacts.push({ label: en ? 'Cattle' : 'Bò', value: context.cattleCode });
@@ -166,9 +205,6 @@ export function planFieldHandoff(
   }
 
   // 2. Field requests (Isolation / Move / Supply) -> AskScreen (owner approval queue)
-  const isolation =
-    command === fieldShortcuts.isolation.toLowerCase() || ISOLATION_INTENT.test(text);
-  const transfer = command === fieldShortcuts.transfer.toLowerCase() || MOVE_INTENT.test(text);
   if ((isolation || transfer) && !context?.cattleId) {
     return {
       kind: 'FIELD_REQUEST',

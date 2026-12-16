@@ -36,10 +36,20 @@ import { useBarnHerd, useBarnOverview } from '@/hooks/queries/tenant/useBarns';
 import { useInventory } from '@/hooks/queries/tenant/useInventory';
 import { useWorkers } from '@/hooks/queries/tenant/useWorkers';
 import { nameOf } from '@/modules/tenant/staff/staffLabels';
-import { dayGroups, dayGroup, missingOf, withAnswer, type Names } from '../agentLabels';
+import {
+  dayGroups,
+  dayGroup,
+  missingOf,
+  withAnswer,
+  proposalState,
+  type Names,
+} from '../agentLabels';
+import { useNow } from '../useNow';
 import { shortAnswerFieldOf } from '../quickAnswers';
 import {
   buildSuggestionSpecs,
+  editCommand,
+  type WorkEdit,
   bindMentions,
   classifyAgentFailure,
   extractExplicitCattleCodes,
@@ -554,8 +564,14 @@ const AssistantPage: React.FC = () => {
     !paired.has(last.id) &&
     !pendingHere &&
     missingOf(last.content) === 'busyUntil';
-  const hasRevisableProposal =
-    !!last && last.role === 'ASSISTANT' && !pendingHere && paired.has(last.id);
+  const latest = last?.role === 'ASSISTANT' && !pendingHere ? paired.get(last.id) : undefined;
+  const now = useNow(latest?.confirmationStatus === 'PENDING');
+  const hasRevisableProposal = !!latest && proposalState(latest, now) === 'pending';
+  const editField = (field: WorkEdit) => {
+    if (text.trim()) return;
+    updateDraft(() => ({ text: editCommand(field, i18n.locale), mode: 'act', mentions: [] }));
+    setFocusKey((key) => key + 1);
+  };
   const answer =
     last && last.role === 'ASSISTANT' && !cancelled && lastUser && !pendingHere
       ? (addition: string) =>
@@ -983,6 +999,11 @@ const AssistantPage: React.FC = () => {
                       names={names}
                       lastUserText={lastUser?.content}
                       onAnswer={i === messages.length - 1 ? answer : undefined}
+                      onEdit={
+                        m.id === last?.id && hasRevisableProposal && !text.trim()
+                          ? editField
+                          : undefined
+                      }
                       onAbilities={() => setPanelTab('abilities')}
                     />
                   ),

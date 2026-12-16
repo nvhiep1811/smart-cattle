@@ -1,3 +1,4 @@
+import { t as ui } from '@lingui/core/macro';
 import { ApiError } from '@/api/errors';
 import { useLingui } from '@lingui/react/macro';
 import { formatClock } from '@/utils/formatClock';
@@ -118,13 +119,13 @@ function extractBarn(text?: string | null): string | undefined {
 function getSourceTitle(sourceType: WorkTask['sourceType']): string {
   switch (sourceType) {
     case 'FEEDING':
-      return 'Cho ăn theo khẩu phần';
+      return ui`Cho ăn theo khẩu phần`;
     case 'CARE':
-      return 'Chăm sóc & vệ sinh chuồng';
+      return ui`Chăm sóc & vệ sinh chuồng`;
     case 'VACCINATION':
-      return 'Tiêm vắc xin theo lịch';
+      return ui`Tiêm vắc xin theo lịch`;
     default:
-      return 'Công việc hiện trường';
+      return ui`Công việc hiện trường`;
   }
 }
 

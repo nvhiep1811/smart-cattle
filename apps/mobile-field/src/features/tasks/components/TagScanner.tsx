@@ -84,6 +84,7 @@ export function TagScanner({
 
   const canOpenSettings = permission?.status === 'denied' && permission?.canAskAgain === false;
 
+  const queryText = typed.trim();
   return (
     <Modal
       visible={open}
@@ -99,9 +100,7 @@ export function TagScanner({
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <KeyboardAwareView
-        style={{ flex: 1, backgroundColor: '#000', justifyContent: 'flex-end' }}
-      >
+      <KeyboardAwareView style={{ flex: 1, backgroundColor: '#000', justifyContent: 'flex-end' }}>
         <StatusBar style="light" />
         {open && permission?.granted ? (
           <CameraView
@@ -257,7 +256,7 @@ export function TagScanner({
               fontSize: u(17),
             }}
           />
-          {typed.trim() !== '' ? (
+          {queryText !== '' ? (
             loadingCodes && (!codes || codes.length === 0) ? (
               <View
                 style={{
@@ -276,7 +275,7 @@ export function TagScanner({
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={{ fontSize: u(15), fontWeight: '600', color: '#4b5563' }}
                 >
-                  Đang tải danh sách mã thẻ…
+                  {t`Đang tải danh sách mã thẻ…`}
                 </Text>
               </View>
             ) : hits.length > 0 || own ? (
@@ -324,7 +323,12 @@ export function TagScanner({
                           <Text
                             numberOfLines={1}
                             maxFontSizeMultiplier={MAX_SCALE}
-                            style={{ fontSize: u(13), fontWeight: '500', color: '#6b7280', marginTop: 2 }}
+                            style={{
+                              fontSize: u(13),
+                              fontWeight: '500',
+                              color: '#6b7280',
+                              marginTop: 2,
+                            }}
                           >
                             {meta}
                           </Text>
@@ -340,9 +344,7 @@ export function TagScanner({
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[text(13), { color: '#fda4af', textAlign: 'center' }]}
               >
-                {codes
-                  ? t`Không có thẻ nào khớp ${typed.trim()}`
-                  : t`Mã thẻ chỉ gồm chữ, số và dấu -`}
+                {codes ? t`Không có thẻ nào khớp ${queryText}` : t`Mã thẻ chỉ gồm chữ, số và dấu -`}
               </Text>
             )
           ) : null}

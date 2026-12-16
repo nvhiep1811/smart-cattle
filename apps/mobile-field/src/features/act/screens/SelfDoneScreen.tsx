@@ -1,4 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
+import { reportTitle } from '../utils/actions';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Camera, Clock, Hash, Send } from 'lucide-react-native';
@@ -274,7 +275,9 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
       {
         body: {
           taskType,
-          title: [plainTitle(title), code ?? barnName].filter(Boolean).join(' · '),
+          title: [reportTitle(taskType) ?? plainTitle(title), code ?? barnName]
+            .filter(Boolean)
+            .join(' · '),
           note: note.trim() || null,
           doneAt: localAgo(Number(ago)),
           durationMinutes: Number(long),
@@ -313,12 +316,7 @@ function CatalogSelfDoneScreen({ taskType, title, cattleId, code, barnName }: Pr
           <GroupTitle right={<Clock size={u(15)} strokeWidth={2} color={colors.inkMuted} />}>
             {tr`Xong lúc`.toUpperCase()}
           </GroupTitle>
-          <Segmented
-            label={tr`Xong lúc`}
-            value={ago}
-            onChange={setAgo}
-            options={finishedOptions}
-          />
+          <Segmented label={tr`Xong lúc`} value={ago} onChange={setAgo} options={finishedOptions} />
         </View>
         <View style={{ gap: u(10) }}>
           <GroupTitle>{tr`Mất khoảng`.toUpperCase()}</GroupTitle>

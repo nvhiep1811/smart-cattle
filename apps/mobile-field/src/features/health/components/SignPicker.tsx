@@ -95,7 +95,7 @@ export function SignPicker({ open, signs, picked, extra, onToggle, onAdd, onClos
             <GroupRow
               key={s.code}
               title={s.label}
-              sub={s.contagious ? 'lây' : s.urgent ? 'khẩn' : null}
+              sub={s.contagious ? tr`lây` : s.urgent ? tr`khẩn` : null}
               subColor={colors.danger}
               chevron={false}
               onPress={() => onToggle(s.code)}

@@ -58,7 +58,7 @@ export function CattleScreen() {
     const cows = (herd.barn?.cattle ?? []).map((c) => {
       // Walked in by work the owner has not accepted yet: here for the worker, still the old barn on the record.
       const state = herd.arriving.has(c.id)
-        ? { text: 'Mới chuyển vào · chờ chủ trại duyệt', tone: 'blue' as const }
+        ? { text: tr`Mới chuyển vào · chờ chủ trại duyệt`, tone: 'blue' as const }
         : stateLabel(states.data?.get(c.id), day);
       // Readings waiting for the owner are the cow's state until decided.
       const temp =
@@ -75,14 +75,14 @@ export function CattleScreen() {
       return { ...c, state, temp, flagged };
     });
     return herdOrder(cows, (c) => c.flagged);
-  }, [herd.barn, herd.arriving, states.data, day]);
+  }, [herd.barn, herd.arriving, states.data, day, tr]);
   const look = rows.filter((c) => c.flagged).length;
   const q = search.trim().toLowerCase();
   const shown = rows.filter(
     (c) => (filter === 'all' || c.flagged) && (!q || c.code.toLowerCase().includes(q)),
   );
   const barnName =
-    herd.barn?.name ?? herd.barns.find((b) => b.id === herd.barnId)?.name ?? 'Chuồng';
+    herd.barn?.name ?? herd.barns.find((b) => b.id === herd.barnId)?.name ?? tr`Chuồng`;
 
   useEffect(() => {
     setActiveBarnContext(herd.barnId ? { barnId: herd.barnId, barnName } : null);
@@ -128,7 +128,7 @@ export function CattleScreen() {
           <Pressable
             ref={guideRef('herd.barn')}
             accessibilityRole="button"
-            accessibilityLabel={`${barnName}, đổi chuồng`}
+            accessibilityLabel={tr`${barnName}, đổi chuồng`}
             onPress={() => setPicking(true)}
             style={{
               flex: 1,
@@ -158,7 +158,7 @@ export function CattleScreen() {
             <Pressable
               ref={guideRef('herd.log')}
               accessibilityRole="button"
-              accessibilityLabel={`Ghi việc ở ${barnName}`}
+              accessibilityLabel={tr`Ghi việc ở ${barnName}`}
               onPress={() => setStarting(true)}
               style={{
                 flexDirection: 'row',
@@ -175,7 +175,7 @@ export function CattleScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={{ fontSize: u(14), fontWeight: '600', color: '#ffffff' }}
               >
-                Ghi việc
+                {tr`Ghi việc`}
               </Text>
             </Pressable>
           )}
@@ -188,7 +188,7 @@ export function CattleScreen() {
               maxFontSizeMultiplier={MAX_SCALE}
               style={[iosText(u, 'footnote', '600'), { color: colors.danger }]}
             >
-              {`Đang cách ly · ${herd.barn.isolated} con`}
+              {tr`Đang cách ly · ${herd.barn.isolated} con`}
             </Text>
           </View>
         ) : null}
@@ -213,9 +213,9 @@ export function CattleScreen() {
         <TextInput
           value={search}
           onChangeText={setSearch}
-          placeholder="Tìm mã tai"
+          placeholder={tr`Tìm mã tai`}
           placeholderTextColor="#71717a"
-          accessibilityLabel="Tìm theo mã thẻ tai"
+          accessibilityLabel={tr`Tìm theo mã thẻ tai`}
           autoCapitalize="characters"
           returnKeyType="search"
           maxFontSizeMultiplier={MAX_SCALE}
@@ -230,7 +230,7 @@ export function CattleScreen() {
         {search.length > 0 ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Xoá tìm kiếm"
+            accessibilityLabel={tr`Xoá tìm kiếm`}
             hitSlop={8}
             onPress={() => setSearch('')}
             style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}
@@ -274,10 +274,10 @@ export function CattleScreen() {
                   style={{ fontSize: u(15), fontWeight: '400', color: colors.inkMuted }}
                 >
                   {herd.isError
-                    ? 'Chưa tải được danh sách bò.'
+                    ? tr`Chưa tải được danh sách bò.`
                     : q
-                      ? 'Không có con nào khớp'
-                      : 'Chuồng này chưa có bò'}
+                      ? tr`Không có con nào khớp`
+                      : tr`Chuồng này chưa có bò`}
                 </Text>
                 {herd.isError ? (
                   <InlineRetryButton loading={refreshing} onPress={() => void refresh()} />
@@ -296,7 +296,7 @@ export function CattleScreen() {
                     }}
                   >
                     <Text style={{ fontSize: u(14), fontWeight: '600', color: colors.brandDeep }}>
-                      Xoá bộ lọc
+                      {tr`Xoá bộ lọc`}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -320,7 +320,7 @@ export function CattleScreen() {
 
       <PickerSheet
         open={picking}
-        title="Chọn chuồng"
+        title={tr`Chọn chuồng`}
         selected={herd.barnId}
         onPick={(id) => {
           herd.pickBarn(id);
@@ -330,7 +330,10 @@ export function CattleScreen() {
         options={herd.barns.map((b) => ({
           key: b.id,
           title: b.name,
-          sub: `${b.occupancy}/${b.capacity} con${b.layout?.purpose === 'ISOLATION' ? ' · cách ly' : ''}`,
+          sub:
+            b.layout?.purpose === 'ISOLATION'
+              ? tr`${b.occupancy}/${b.capacity} con · cách ly`
+              : tr`${b.occupancy}/${b.capacity} con`,
         }))}
       />
       {herd.barnId && (

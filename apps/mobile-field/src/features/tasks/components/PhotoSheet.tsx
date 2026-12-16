@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { Camera, ChevronLeft, ChevronRight, RotateCw, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
@@ -37,12 +38,16 @@ export function PhotoSheet({
   /** A photo whose sending failed is sent again. */
   onRetry?: () => void;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const insets = useSafeAreaInsets();
   const headers = useImageHeaders();
   const [busy, setBusy] = useState<'retake' | 'delete' | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [cursorState, setCursorState] = useState<{ list: readonly string[] | null | undefined; index: number }>({
+  const [cursorState, setCursorState] = useState<{
+    list: readonly string[] | null | undefined;
+    index: number;
+  }>({
     list: paths,
     index: 0,
   });
@@ -72,7 +77,7 @@ export function PhotoSheet({
       await action();
       onClose();
     } catch {
-      setError('Chưa gỡ được ảnh. Kiểm tra mạng rồi thử lại.');
+      setError(tr`Chưa gỡ được ảnh. Kiểm tra mạng rồi thử lại.`);
     } finally {
       setBusy(null);
     }
@@ -149,11 +154,13 @@ export function PhotoSheet({
             maxFontSizeMultiplier={MAX_SCALE}
             style={[iosText(u, 'headline'), { flex: 1, color: '#fff' }]}
           >
-            {gallery && gallery.length > 1 ? `${title} · ${activeIndex + 1}/${gallery.length}` : title}
+            {gallery && gallery.length > 1
+              ? `${title} · ${activeIndex + 1}/${gallery.length}`
+              : title}
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Đóng"
+            accessibilityLabel={tr`Đóng`}
             hitSlop={10}
             onPress={onClose}
             style={{
@@ -175,14 +182,17 @@ export function PhotoSheet({
             <View style={{ alignItems: 'center', gap: u(12), paddingHorizontal: u(24) }}>
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={[iosText(u, 'subheadline'), { color: 'rgba(255,255,255,0.85)', textAlign: 'center' }]}
+                style={[
+                  iosText(u, 'subheadline'),
+                  { color: 'rgba(255,255,255,0.85)', textAlign: 'center' },
+                ]}
               >
-                Không tải được ảnh. Kiểm tra mạng rồi thử lại.
+                {tr`Không tải được ảnh. Kiểm tra mạng rồi thử lại.`}
               </Text>
               {activeUrl && headers ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Thử lại"
+                  accessibilityLabel={tr`Thử lại`}
                   onPress={() => loadImage(activeUrl, headers)}
                   cssInterop={false}
                   style={({ pressed }) => ({
@@ -197,8 +207,11 @@ export function PhotoSheet({
                   })}
                 >
                   <RotateCw size={u(16)} color="#fff" />
-                  <Text maxFontSizeMultiplier={MAX_SCALE} style={[iosText(u, 'subheadline', '600'), { color: '#fff' }]}>
-                    Thử lại
+                  <Text
+                    maxFontSizeMultiplier={MAX_SCALE}
+                    style={[iosText(u, 'subheadline', '600'), { color: '#fff' }]}
+                  >
+                    {tr`Thử lại`}
                   </Text>
                 </Pressable>
               ) : null}
@@ -220,7 +233,7 @@ export function PhotoSheet({
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Ảnh trước"
+              accessibilityLabel={tr`Ảnh trước`}
               hitSlop={10}
               onPress={() => setCursor(activeIndex - 1)}
               cssInterop={false}
@@ -238,13 +251,16 @@ export function PhotoSheet({
             </Pressable>
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
-              style={[iosText(u, 'subheadline', '600'), { color: '#fff', fontVariant: ['tabular-nums'] }]}
+              style={[
+                iosText(u, 'subheadline', '600'),
+                { color: '#fff', fontVariant: ['tabular-nums'] },
+              ]}
             >
               {activeIndex + 1} / {gallery.length}
             </Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Ảnh tiếp theo"
+              accessibilityLabel={tr`Ảnh tiếp theo`}
               hitSlop={10}
               onPress={() => setCursor(activeIndex + 1)}
               cssInterop={false}
@@ -284,7 +300,7 @@ export function PhotoSheet({
           >
             {onDelete
               ? button(
-                  'Xoá',
+                  tr`Xoá`,
                   Trash2,
                   () => void run('delete', onDelete),
                   'danger',
@@ -293,7 +309,7 @@ export function PhotoSheet({
               : null}
             {onRetry
               ? button(
-                  'Gửi lại',
+                  tr`Gửi lại`,
                   RotateCw,
                   () => {
                     onRetry();
@@ -305,7 +321,7 @@ export function PhotoSheet({
               : null}
             {onRetake && !onRetry
               ? button(
-                  'Chụp lại',
+                  tr`Chụp lại`,
                   Camera,
                   () => void run('retake', onRetake),
                   'light',

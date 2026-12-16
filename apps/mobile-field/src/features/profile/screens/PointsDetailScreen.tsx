@@ -49,6 +49,7 @@ export function PointsDetailScreen() {
   });
   const rawLines = useMemo(() => query.data?.lines ?? [], [query.data?.lines]);
   const summary = useMemo(() => summarizePoints(rawLines), [rawLines]);
+  const { overdueCount } = summary;
   const described = useMemo(
     () => rawLines.map((line) => describePointLine(line, summary.reversedIds, pointsLocale)),
     [rawLines, summary.reversedIds, pointsLocale],
@@ -209,8 +210,8 @@ export function PointsDetailScreen() {
               <View style={{ width: 1, backgroundColor: '#f1f3f1' }} />
               <StatColumn
                 label={t`Quá hạn`}
-                value={t`${summary.overdueCount} việc`}
-                color={summary.overdueCount > 0 ? colors.danger : colors.ink}
+                value={t`${overdueCount} việc`}
+                color={overdueCount > 0 ? colors.danger : colors.ink}
               />
             </View>
           </View>

@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { LOCALE_NAMES, type SupportedLocale } from '@smartcattle/i18n';
 import { useLingui } from '@lingui/react/macro';
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -6,7 +7,7 @@ import { Bell, ChevronRight, Globe, KeyRound, UserPen } from 'lucide-react-nativ
 import { colors, MAX_SCALE, useDesign } from '@/theme';
 
 interface ProfileSettingsMenuProps {
-  locale: string;
+  locale: SupportedLocale;
   onToggleLocale: () => void;
   onEditDisplayName: () => void;
 }
@@ -18,7 +19,7 @@ export const ProfileSettingsMenu = memo(function ProfileSettingsMenu({
 }: ProfileSettingsMenuProps) {
   const { u } = useDesign();
   const { t } = useLingui();
-  const languageLabel = locale === 'vi' ? 'Tiếng Việt' : locale === 'en' ? 'English' : 'Pseudo';
+  const languageLabel = LOCALE_NAMES[locale];
 
   return (
     <View

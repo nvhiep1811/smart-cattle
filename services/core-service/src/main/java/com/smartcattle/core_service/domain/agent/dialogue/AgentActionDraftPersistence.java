@@ -10,6 +10,7 @@ import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts.Kind
 import com.smartcattle.core_service.domain.agent.dialogue.AgentActionDraftService.Admission;
 import com.smartcattle.core_service.domain.agent.dialogue.AgentConversationRepository.DraftHistoryOutcome;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.ProposalResponse;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiCompletion;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiOperationKind;
@@ -139,7 +140,9 @@ public class AgentActionDraftPersistence {
         }
         if (draftContext != null) {
             draftContexts.recordOutcome(draftContext, decision.kind(), 2, proposal == null ? null : proposal.proposalId(),
-                    decision.awaitsWorkFinish());
+                    decision.awaitsWorkFinish(), decision.action() != null
+                            && decision.action().command() instanceof BusinessActionCommand.WorkTask work
+                            ? new WorkRevision(work.payload(), null) : null);
         }
         return new AiCompletion<>(new DraftResponse(decision.kind(), decision.message(), proposal),
                 new AiResultRef(AiOperationKind.AGENT_DRAFT, assistantId, decision.kind().name(),

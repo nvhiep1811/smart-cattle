@@ -1,3 +1,5 @@
+import { useI18n } from '@/i18n';
+import { readingNumber as num } from '@/i18n/fieldNumber';
 import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -25,6 +27,7 @@ import { scanImageUrl } from '@/api/cattle.api';
 import { useProtectedImage } from '@/hooks';
 import { setActiveCowContext } from '@/lib/assistantContext';
 import { AssistantLauncher } from '@/lib/assistantLauncher';
+import { shortDate } from '@/i18n/fieldDate';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { OtherButton } from '../components/WorkButtons';
@@ -38,8 +41,6 @@ import {
   type TimelineDay,
 } from '../utils/cowView';
 
-const num = (n: number) => `${Math.round(n * 10) / 10}`.replace('.', ',');
-
 /**
  * Chạm một con: the cow at a glance, in its five readings. The latest skin photo with what the AI saw, then temperature,
  * weight and health as three equal tiles; colour only where something is wrong. Its record follows as one timeline,
@@ -47,6 +48,7 @@ const num = (n: number) => `${Math.round(n * 10) / 10}`.replace('.', ',');
  */
 export function CowScreen({ id }: { id: string }) {
   const { u } = useDesign();
+  const { locale } = useI18n();
   const { t: translate } = useLingui();
   const openAssistant = useContext(AssistantLauncher);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/herd'));
@@ -57,7 +59,10 @@ export function CowScreen({ id }: { id: string }) {
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const cow = twin.data;
   const state = stateLabel(states.data?.get(id), day);
-  const days = useMemo(() => (cow ? cowTimeline(cowLog(cow).slice(0, 40), new Date()) : []), [cow]);
+  const days = useMemo(
+    () => (cow ? cowTimeline(cowLog(cow).slice(0, 40), new Date(), locale) : []),
+    [cow, locale],
+  );
 
   useEffect(() => {
     if (!cow) return;
@@ -79,7 +84,7 @@ export function CowScreen({ id }: { id: string }) {
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ fontSize: u(15), color: colors.inkMuted }}
             >
-              Chưa tải được con này.
+              {translate`Chưa tải được con này.`}
             </Text>
           ) : (
             <ActivityIndicator color={colors.brand} />
@@ -143,8 +148,8 @@ export function CowScreen({ id }: { id: string }) {
         title={cow.code}
         subtitle={[
           cow.breed,
-          cow.sex === 'FEMALE' ? 'Cái' : cow.sex === 'MALE' ? 'Đực' : null,
-          cow.ageMonths != null ? `${cow.ageMonths} tháng` : null,
+          cow.sex === 'FEMALE' ? translate`Cái` : cow.sex === 'MALE' ? translate`Đực` : null,
+          cow.ageMonths != null ? translate`${cow.ageMonths} tháng` : null,
         ]
           .filter(Boolean)
           .join(' · ')}
@@ -175,7 +180,7 @@ export function CowScreen({ id }: { id: string }) {
               maxFontSizeMultiplier={MAX_SCALE}
               style={[iosText(u, 'footnote', '600'), { color: colors.danger }]}
             >
-              {cow.isolation === 'IN_PLACE' ? 'Cách ly tại chỗ' : 'Đang cách ly'}
+              {cow.isolation === 'IN_PLACE' ? translate`Cách ly tại chỗ` : translate`Đang cách ly`}
             </Text>
           </View>
         ) : null}
@@ -189,7 +194,7 @@ export function CowScreen({ id }: { id: string }) {
             radius={u(18)}
             peek={u(9)}
             dots
-            accessibilityLabel={`${scans.length} ảnh da, chạm để xem ảnh sau`}
+            accessibilityLabel={translate`${scans.length} ảnh da, chạm để xem ảnh sau`}
             renderCard={(sc) => (
               <ScanCard scan={sc} code={cow.code} blink={waits('SKIN') && sc.id === scans[0].id} />
             )}
@@ -210,7 +215,7 @@ export function CowScreen({ id }: { id: string }) {
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ fontSize: u(15), fontWeight: '400', color: colors.faint }}
             >
-              Chưa quét da
+              {translate`Chưa quét da`}
             </Text>
           </View>
         )}
@@ -219,7 +224,7 @@ export function CowScreen({ id }: { id: string }) {
           <Tile
             value={shownTemp != null ? num(shownTemp) : '—'}
             unit={shownTemp != null ? '°' : undefined}
-            label="Nhiệt"
+            label={translate`Nhiệt`}
             color={
               waits('TEMPERATURE')
                 ? colors.danger
@@ -236,10 +241,10 @@ export function CowScreen({ id }: { id: string }) {
             unit={shownKg != null ? ' kg' : undefined}
             label={
               waits('WEIGHT')
-                ? 'Chờ duyệt'
+                ? translate`Chờ duyệt`
                 : gain != null && gain !== 0
-                  ? `Cân ${gain > 0 ? '↑' : '↓'}${num(Math.abs(gain))}`
-                  : 'Cân'
+                  ? translate`Cân ${gain > 0 ? '↑' : '↓'}${num(Math.abs(gain))}`
+                  : translate`Cân`
             }
             labelColor={waits('WEIGHT') || (gain != null && gain < 0) ? colors.danger : undefined}
             color={waits('WEIGHT') ? colors.danger : undefined}
@@ -247,7 +252,7 @@ export function CowScreen({ id }: { id: string }) {
           />
           <Tile
             value={score != null ? String(score) : '—'}
-            label={waits('SIGNS') && w?.signs ? w.signs : (state?.text ?? 'Sức khoẻ')}
+            label={waits('SIGNS') && w?.signs ? w.signs : (state?.text ?? translate`Sức khoẻ`)}
             color={
               waits('SIGNS') || s === 'bad'
                 ? colors.danger
@@ -264,14 +269,14 @@ export function CowScreen({ id }: { id: string }) {
           <Group>
             <GroupRow
               icon={Syringe}
-              title={`Tiêm ${due.vaccineName}`}
+              title={translate`Tiêm ${due.vaccineName}`}
               chevron={false}
               right={
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={{ fontSize: u(15), fontWeight: '600', color: colors.ink }}
                 >
-                  {`${due.scheduledDate.slice(8, 10)}/${due.scheduledDate.slice(5, 7)}`}
+                  {shortDate(due.scheduledDate.slice(8, 10), due.scheduledDate.slice(5, 7), locale)}
                 </Text>
               }
             />
@@ -279,13 +284,13 @@ export function CowScreen({ id }: { id: string }) {
         )}
 
         <View style={{ marginTop: u(10) }}>
-          <GroupTitle>LỊCH SỬ</GroupTitle>
+          <GroupTitle>{translate`LỊCH SỬ`}</GroupTitle>
           {days.length === 0 ? (
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ fontSize: u(15), color: colors.inkMuted }}
             >
-              Chưa có ghi chép
+              {translate`Chưa có ghi chép`}
             </Text>
           ) : (
             <Timeline days={days} />
@@ -311,7 +316,7 @@ export function CowScreen({ id }: { id: string }) {
                 pathname: '/self',
                 params: {
                   taskType: 'other',
-                  title: 'Việc khác',
+                  title: translate`Việc khác`,
                   cattleId: cow.id,
                   code: cow.code,
                   barnName: cow.barn?.name ?? '',
@@ -523,6 +528,7 @@ function ScanCard({
   /** The AI's word on this photo was sent at once and waits for the owner: its dot blinks. */
   blink?: boolean;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   // The 480 thumbnail at once, the whole photo as soon as it is read.
   const url = (edge?: 480) =>
@@ -551,7 +557,7 @@ function ScanCard({
           transition={180}
           contentFit="cover"
           style={StyleSheet.absoluteFill}
-          accessibilityLabel={`Ảnh da ${code}`}
+          accessibilityLabel={tr`Ảnh da ${code}`}
         />
       )}
       <LinearGradient
@@ -574,7 +580,7 @@ function ScanCard({
             maxFontSizeMultiplier={MAX_SCALE}
             style={{ fontSize: u(13), fontWeight: '400', color: 'rgba(255,255,255,0.8)' }}
           >
-            {scan.intake ? `${stamp(scan.analyzedAt)} · lúc nhập` : stamp(scan.analyzedAt)}
+            {scan.intake ? tr`${stamp(scan.analyzedAt)} · lúc nhập` : stamp(scan.analyzedAt)}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(7) }}>
             {bad && (
@@ -594,14 +600,18 @@ function ScanCard({
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ flexShrink: 1, fontSize: u(20), fontWeight: '700', color: '#fff' }}
             >
-              {scan.label == null ? 'Ảnh thường' : bad ? 'Nghi viêm da nổi cục' : 'Không thấy nốt'}
+              {scan.label == null
+                ? tr`Ảnh thường`
+                : bad
+                  ? tr`Nghi viêm da nổi cục`
+                  : tr`Không thấy nốt`}
             </Text>
           </View>
         </View>
         {scan.confidence != null && (
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
-            accessibilityLabel={`AI chắc ${Math.round(scan.confidence)} phần trăm`}
+            accessibilityLabel={tr`AI chắc ${Math.round(scan.confidence)} phần trăm`}
             style={{
               fontSize: u(28),
               fontWeight: '700',

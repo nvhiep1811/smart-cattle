@@ -1,3 +1,4 @@
+import { t as ui } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
@@ -38,11 +39,11 @@ const formatPhone = (u: string) =>
 function acceptError(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 400 || err.status === 404 || err.status === 410)
-      return 'Mã đã hết hạn hoặc đã được dùng. Nhờ chủ trại cấp mã mới.';
-    if (err.status === 429) return 'Thử quá nhiều lần. Đợi một phút rồi thử lại.';
+      return ui`Mã đã hết hạn hoặc đã được dùng. Nhờ chủ trại cấp mã mới.`;
+    if (err.status === 429) return ui`Thử quá nhiều lần. Đợi một phút rồi thử lại.`;
     return err.message;
   }
-  return 'Không đặt được mật khẩu. Thử lại sau.';
+  return ui`Không đặt được mật khẩu. Thử lại sau.`;
 }
 
 /** After a valid code: greet the worker by name, set a password, sign in, then load the farm. */
@@ -198,7 +199,7 @@ export function SetPasswordScreen() {
           maxFontSizeMultiplier={MAX_SCALE}
           style={[type(u, 44, 48, -0.03), { marginTop: u(8), color: colors.brandInk }]}
         >
-          {'Chào\n'}
+          {tr`Chào\n`}
           {displayName || formatPhone(username)}
         </Text>
 
@@ -222,7 +223,7 @@ export function SetPasswordScreen() {
             <View style={[row, divider]}>
               <View style={{ flex: 1, minWidth: 0, gap: u(3) }}>
                 <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-                  Số điện thoại
+                  {tr`Số điện thoại`}
                 </Text>
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
@@ -239,19 +240,19 @@ export function SetPasswordScreen() {
                   size={u(16)}
                   strokeWidth={1.8}
                   color={colors.inkMuted}
-                  accessibilityLabel="Không đổi được"
+                  accessibilityLabel={tr`Không đổi được`}
                 />
               </View>
             </View>
             <View style={[row, divider]}>
               <View style={{ flex: 1, minWidth: 0, gap: u(3) }}>
                 <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-                  Mật khẩu mới
+                  {tr`Mật khẩu mới`}
                 </Text>
                 <TextInput
-                  accessibilityLabel="Mật khẩu mới"
+                  accessibilityLabel={tr`Mật khẩu mới`}
                   value={password}
-                  placeholder="Nhập mật khẩu mới"
+                  placeholder={tr`Nhập mật khẩu mới`}
                   placeholderTextColor="#71717a"
                   onChangeText={setPassword}
                   secureTextEntry={!shown}
@@ -270,7 +271,7 @@ export function SetPasswordScreen() {
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={shown ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                accessibilityLabel={shown ? tr`Ẩn mật khẩu` : tr`Hiện mật khẩu`}
                 onPress={() => setShown((v) => !v)}
                 style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
               >
@@ -284,13 +285,13 @@ export function SetPasswordScreen() {
             <View style={row}>
               <View style={{ flex: 1, minWidth: 0, gap: u(3) }}>
                 <Text maxFontSizeMultiplier={MAX_SCALE} style={label}>
-                  Nhập lại
+                  {tr`Nhập lại`}
                 </Text>
                 <TextInput
                   ref={confirmRef}
-                  accessibilityLabel="Nhập lại mật khẩu"
+                  accessibilityLabel={tr`Nhập lại mật khẩu`}
                   value={confirm}
-                  placeholder="Nhập lại mật khẩu"
+                  placeholder={tr`Nhập lại mật khẩu`}
                   placeholderTextColor="#71717a"
                   onChangeText={setConfirm}
                   secureTextEntry={!shown}
@@ -313,15 +314,15 @@ export function SetPasswordScreen() {
         <View style={{ marginTop: u(16), marginHorizontal: u(4), gap: u(10) }}>
           <PasswordStrengthMeter d={d} password={password} username={username} />
           <View style={{ gap: u(8) }}>
-            <Rule d={d} ok={checks.longEnough} label={`Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`} />
+            <Rule d={d} ok={checks.longEnough} label={tr`Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`} />
             {overLimit && (
-              <Rule d={d} ok={false} warn label="Mật khẩu quá dài, vui lòng rút ngắn bớt." />
+              <Rule d={d} ok={false} warn label={tr`Mật khẩu quá dài, vui lòng rút ngắn bớt.`} />
             )}
             <Rule
               d={d}
               ok={checks.matchesConfirm}
               warn={mismatch}
-              label="Hai lần nhập giống nhau"
+              label={tr`Hai lần nhập giống nhau`}
             />
           </View>
         </View>

@@ -34,15 +34,16 @@ export function WeekCalendarStrip({
   workedDays,
   totalDays,
   workedDaysLabel,
-  allMonthLabel = 'Cả tháng',
+  allMonthLabel,
   weekOffset,
   weekDays,
   onWeekChange,
   onSelectDay,
   onViewMonth,
   onOtherWork,
-  otherWorkLabel = 'Việc khác',
+  otherWorkLabel,
 }: WeekCalendarStripProps) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   // Weeks are pages of a horizontal list as wide as the strip: a swipe pages one week with the platform's own
   // momentum and snap. The page width is known once the strip is laid out.
@@ -116,7 +117,7 @@ export function WeekCalendarStrip({
               },
             ]}
           >
-            · {workedDaysLabel || `${workedDays}/${totalDays} ngày công`}
+            · {workedDaysLabel || tr`${workedDays}/${totalDays} ngày công`}
           </Text>
         </View>
 
@@ -124,7 +125,7 @@ export function WeekCalendarStrip({
           {onOtherWork ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={otherWorkLabel}
+              accessibilityLabel={otherWorkLabel ?? tr`Việc khác`}
               hitSlop={8}
               onPress={onOtherWork}
               cssInterop={false}
@@ -142,7 +143,7 @@ export function WeekCalendarStrip({
           ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={allMonthLabel}
+            accessibilityLabel={allMonthLabel ?? tr`Cả tháng`}
             hitSlop={8}
             onPress={onViewMonth}
             cssInterop={false}

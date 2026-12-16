@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import * as Crypto from 'expo-crypto';
 import { libraryAllowed } from '../utils/livePhotos';
 import * as ImagePicker from 'expo-image-picker';
@@ -97,6 +98,7 @@ export function SkinSetCapture({
   /** True when pins are client-side until submit (ReadingsScreen): retaking a side unpins close-ups instead of blocking. */
   allowRetakePinnedSide?: boolean;
 }) {
+  const { t: tr } = useLingui();
   const [limitedKey, setLimitedKey] = useState<string | null>(null);
   const limited = set.closeUps.find((shot) => shot.key === limitedKey && shot.state === 'error');
 
@@ -132,7 +134,7 @@ export function SkinSetCapture({
     try {
       return await preparePhoto(raw);
     } catch {
-      tell('Không đọc được ảnh này', 'Chọn ảnh JPG hoặc PNG khác, hoặc chụp lại.');
+      tell(tr`Không đọc được ảnh này`, tr`Chọn ảnh JPG hoặc PNG khác, hoặc chụp lại.`);
       return null;
     }
   };
@@ -144,7 +146,7 @@ export function SkinSetCapture({
         ? await compressPhoto(raw, EVIDENCE_PHOTO_PRESET)
         : raw;
     } catch {
-      tell('Không đọc được ảnh này', 'Chọn ảnh JPG hoặc PNG khác, hoặc chụp lại.');
+      tell(tr`Không đọc được ảnh này`, tr`Chọn ảnh JPG hoặc PNG khác, hoặc chụp lại.`);
       return null;
     }
   };
@@ -204,7 +206,7 @@ export function SkinSetCapture({
           throw e;
         });
       } catch {
-        Alert.alert('Chưa bỏ được ảnh cũ', 'Kiểm tra mạng rồi chụp lại.');
+        Alert.alert(tr`Chưa bỏ được ảnh cũ`, tr`Kiểm tra mạng rồi chụp lại.`);
         return;
       }
       onChange((d) => dropCloseUp(d, replace.key));
@@ -290,7 +292,7 @@ export function SkinSetCapture({
     try {
       res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
     } catch {
-      tell('Không đọc được ảnh này', 'Chọn ảnh JPG hoặc PNG khác, hoặc chụp lại.');
+      tell(tr`Không đọc được ảnh này`, tr`Chọn ảnh JPG hoặc PNG khác, hoặc chụp lại.`);
       return;
     }
     const a = res.canceled ? null : res.assets[0];
@@ -304,8 +306,8 @@ export function SkinSetCapture({
     if (allowRetakePinnedSide) return false;
     if (!set.closeUps.some((c) => c.side === side)) return false;
     Alert.alert(
-      `Mặt ${SIDE_LABEL[side].toLowerCase()} đang có ảnh cận`,
-      'Bỏ ảnh cận trên mặt này trước rồi chụp lại.',
+      tr`Mặt ${SIDE_LABEL[side].toLowerCase()} đang có ảnh cận`,
+      tr`Bỏ ảnh cận trên mặt này trước rồi chụp lại.`,
     );
     return true;
   };
@@ -351,11 +353,11 @@ export function SkinSetCapture({
   const seenClose =
     viewing?.kind === 'close' ? (set.closeUps.find((c) => c.key === viewing.key) ?? null) : null;
   const again = (target: Target): ShotAction[] => [
-    { label: 'Chụp lại', icon: Camera, onPress: () => thenClose(() => openCamera(target)) },
+    { label: tr`Chụp lại`, icon: Camera, onPress: () => thenClose(() => openCamera(target)) },
     ...(LIBRARY
       ? [
           {
-            label: 'Chọn ảnh khác',
+            label: tr`Chọn ảnh khác`,
             icon: ImageIcon,
             onPress: () => thenClose(() => void library(target)),
           },
@@ -369,7 +371,7 @@ export function SkinSetCapture({
           ...(seenSide.state === 'error'
             ? [
                 {
-                  label: 'Gửi lại',
+                  label: tr`Gửi lại`,
                   icon: RotateCw,
                   onPress: () => thenClose(() => void retrySide(seenSide)),
                 },
@@ -387,7 +389,7 @@ export function SkinSetCapture({
             ...(seenClose.state === 'error'
               ? [
                   {
-                    label: 'Quét lại',
+                    label: tr`Quét lại`,
                     icon: RotateCw,
                     onPress: () => thenClose(() => void retryClose(seenClose)),
                   },
@@ -397,14 +399,14 @@ export function SkinSetCapture({
             ...(seenClose.state === 'done' && suspected(seenClose)
               ? [
                   {
-                    label: 'Đổi vị trí',
+                    label: tr`Đổi vị trí`,
                     icon: MapPin,
                     onPress: () => thenClose(() => place(seenClose)),
                   },
                 ]
               : []),
             {
-              label: 'Bỏ ảnh',
+              label: tr`Bỏ ảnh`,
               icon: Trash2,
               danger: true,
               onPress: () => thenClose(() => remove(seenClose)),
@@ -420,14 +422,14 @@ export function SkinSetCapture({
         open={viewing != null && (seenSide != null || seenClose != null)}
         title={
           seenSide
-            ? `Mặt ${SIDE_LABEL[seenSide.side].toLowerCase()}`
-            : `Ảnh AI cận da ${closeIndex}`
+            ? tr`Mặt ${SIDE_LABEL[seenSide.side].toLowerCase()}`
+            : tr`Ảnh AI cận da ${closeIndex}`
         }
         uri={seenSide ? uriOf(seenSide) : seenClose ? uriOf(seenClose) : null}
         verdict={
           seenClose?.label
             ? {
-                text: `${seenClose.label === 'LSD' ? 'Nghi LSD' : 'Khoẻ'} ${Math.round(seenClose.confidence ?? 0)}%`,
+                text: `${seenClose.label === 'LSD' ? tr`Nghi LSD` : tr`Không thấy nốt`} ${Math.round(seenClose.confidence ?? 0)}%`,
                 bad: seenClose.label === 'LSD',
               }
             : null
@@ -437,10 +439,10 @@ export function SkinSetCapture({
             ? (seenClose.out ??
               (suspected(seenClose)
                 ? seenClose.side
-                  ? `Ở mặt ${SIDE_LABEL[seenClose.side].toLowerCase()}`
-                  : 'Chưa chọn vị trí'
+                  ? tr`Ở mặt ${SIDE_LABEL[seenClose.side].toLowerCase()}`
+                  : tr`Chưa chọn vị trí`
                 : seenClose.label === 'HEALTHY'
-                  ? 'Tín hiệu khoẻ'
+                  ? tr`Tín hiệu khoẻ`
                   : null))
             : null
         }
@@ -471,7 +473,7 @@ export function SkinSetCapture({
         }}
         start={pinning?.start ?? null}
         closeUp={pinning?.photo.uri ?? null}
-        action="Lưu vị trí"
+        action={tr`Lưu vị trí`}
         onClose={() => setPinning(null)}
         onDone={(side, pin) => {
           const now = pinning;
@@ -481,16 +483,20 @@ export function SkinSetCapture({
           void port
             .place(c, side, pin)
             .then(() => onChange((d) => pinCloseUp(d, c.key, side, pin)))
-            .catch(() => Alert.alert('Chưa lưu được vị trí', 'Kiểm tra mạng rồi chọn lại.'));
+            .catch(() => Alert.alert(tr`Chưa lưu được vị trí`, tr`Kiểm tra mạng rồi chọn lại.`));
         }}
       />
       <SkinSetCamera
         open={asked != null}
         kind={asked?.kind ?? 'side'}
         title={
-          asked?.kind === 'side' ? `Mặt ${SIDE_LABEL[asked.side].toLowerCase()}` : 'Ảnh AI cận da'
+          asked?.kind === 'side'
+            ? tr`Mặt ${SIDE_LABEL[asked.side].toLowerCase()}`
+            : tr`Ảnh AI cận da`
         }
-        hint={asked?.kind === 'side' ? 'Cả con bò trong khung' : 'Chụp gần vùng da cần soi, rõ nét'}
+        hint={
+          asked?.kind === 'side' ? tr`Cả con bò trong khung` : tr`Chụp gần vùng da cần soi, rõ nét`
+        }
         onShot={shot}
         onLibrary={LIBRARY ? () => asked && void library(asked) : undefined}
         onClose={() => setAsked(null)}

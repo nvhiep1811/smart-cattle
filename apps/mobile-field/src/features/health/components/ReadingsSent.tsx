@@ -1,3 +1,5 @@
+import { readingNumber as one } from '@/i18n/fieldNumber';
+import { useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { Scale, ShieldAlert, Thermometer } from 'lucide-react-native';
@@ -15,7 +17,6 @@ import { useHealthSigns } from '../hooks';
 import { ConditionGroup } from './ConditionGroup';
 import { ALL_MAX } from './SkinPile';
 
-const one = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
 const ORIGIN = API_URL.replace(/\/api\/v1$/, '');
 
 /**
@@ -24,6 +25,7 @@ const ORIGIN = API_URL.replace(/\/api\/v1$/, '');
  * the worker chose. A part not given (readings sent before the full check) shows "—".
  */
 export function ReadingsSent({ readings, taskId }: { readings: Readings; taskId: string }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const { farmId } = useProfile();
   const signs = useHealthSigns();
@@ -53,30 +55,30 @@ export function ReadingsSent({ readings, taskId }: { readings: Readings; taskId:
   return (
     <>
       <View>
-        <GroupTitle>SỐ ĐO</GroupTitle>
+        <GroupTitle>{tr`SỐ ĐO`}</GroupTitle>
         <Group>
           <GroupRow
             icon={Thermometer}
             tone={tempTone}
-            title="Nhiệt"
+            title={tr`Nhiệt`}
             sub={
               r.temperature == null
                 ? null
                 : r.temperature >= 40
-                  ? 'Sốt cao'
+                  ? tr`Sốt cao`
                   : r.temperature >= 39.5
-                    ? 'Sốt'
-                    : 'Bình thường'
+                    ? tr`Sốt`
+                    : tr`Bình thường`
             }
             subColor={tempTone === 'danger' ? colors.danger : colors.brandInk}
             right={value(r.temperature == null ? '—' : `${one(r.temperature)} °C`)}
           />
           <GroupRow
             icon={Scale}
-            title="Cân"
+            title={tr`Cân`}
             sub={
               gain != null
-                ? `${gain >= 0 ? '+' : '−'}${one(Math.abs(gain))} kg so với lần trước`
+                ? tr`${gain >= 0 ? '+' : '−'}${one(Math.abs(gain))} kg so với lần trước`
                 : null
             }
             subColor={gain != null && gain < 0 ? colors.danger : colors.brandInk}
@@ -99,7 +101,7 @@ export function ReadingsSent({ readings, taskId }: { readings: Readings; taskId:
             </Text>
           }
         >
-          DA
+          {tr`DA`}
         </GroupTitle>
         {scans.length + plain.length > 0 ? (
           <ScrollView
@@ -116,7 +118,7 @@ export function ReadingsSent({ readings, taskId }: { readings: Readings; taskId:
           </ScrollView>
         ) : (
           <Group>
-            <GroupRow title="Chưa có ảnh" chevron={false} />
+            <GroupRow title={tr`Chưa có ảnh`} chevron={false} />
           </Group>
         )}
       </View>
@@ -132,7 +134,7 @@ export function ReadingsSent({ readings, taskId }: { readings: Readings; taskId:
 
       {r.note ? (
         <View>
-          <GroupTitle>GHI CHÚ</GroupTitle>
+          <GroupTitle>{tr`GHI CHÚ`}</GroupTitle>
           <Group>
             <GroupRow title={r.note} chevron={false} />
           </Group>
@@ -141,16 +143,16 @@ export function ReadingsSent({ readings, taskId }: { readings: Readings; taskId:
 
       {r.choice ? (
         <View>
-          <GroupTitle>KHẨN</GroupTitle>
+          <GroupTitle>{tr`KHẨN`}</GroupTitle>
           <Group>
             <GroupRow
               icon={ShieldAlert}
               tone="danger"
-              title={r.choice === 'SEND' ? 'Đã tách ngay' : 'Không gửi'}
+              title={r.choice === 'SEND' ? tr`Đã tách ngay` : tr`Không gửi`}
               sub={
                 r.choice === 'SEND'
                   ? r.separated?.mode === 'IN_PLACE'
-                    ? 'Tại chỗ'
+                    ? tr`Tại chỗ`
                     : (r.separated?.barnName ?? null)
                   : r.reason
               }

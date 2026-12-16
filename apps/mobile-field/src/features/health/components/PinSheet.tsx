@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -36,6 +37,7 @@ export function PinSheet({
   onDone: (side: Side, pin: Pin) => void;
   onClose: () => void;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const [side, setSide] = useState<Side | null>(start?.side ?? sides[0] ?? null);
   const [pin, setPin] = useState<Pin | null>(start?.pin ?? null);
@@ -60,22 +62,22 @@ export function PinSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title="AI nghi bệnh: chỗ này ở đâu trên con bò?"
-      description="Chọn mặt, chạm đúng chỗ vừa chụp cận"
+      title={tr`AI nghi bệnh: chỗ này ở đâu trên con bò?`}
+      description={tr`Chọn mặt, chạm đúng chỗ vừa chụp cận`}
     >
       <View style={{ gap: u(14) }}>
         {closeUp && (
           <Image
             key={closeUp}
             source={{ uri: closeUp }}
-            accessibilityLabel="Ảnh AI cận da vừa chụp"
+            accessibilityLabel={tr`Ảnh AI cận da vừa chụp`}
             style={{ width: u(64), height: u(64), borderRadius: u(10), alignSelf: 'center' }}
             contentFit="cover"
           />
         )}
         {sides.length > 1 && side && (
           <Segmented
-            label="Mặt của ảnh cận"
+            label={tr`Mặt của ảnh cận`}
             options={sides.map((s) => ({ key: s, label: SIDE_LABEL[s] }))}
             value={side}
             onChange={(s) => {
@@ -87,7 +89,7 @@ export function PinSheet({
         {picture && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Ảnh mặt ${side ? SIDE_LABEL[side].toLowerCase() : ''}, chạm để ghim`}
+            accessibilityLabel={tr`Ảnh mặt ${side ? SIDE_LABEL[side].toLowerCase() : ''}, chạm để ghim`}
             onLayout={(e) =>
               setBox({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })
             }
@@ -143,7 +145,7 @@ export function PinSheet({
             maxFontSizeMultiplier={MAX_SCALE}
             style={{ fontSize: u(13), color: colors.inkMuted, textAlign: 'center' }}
           >
-            Chạm vào ảnh để đánh dấu vị trí
+            {tr`Chạm vào ảnh để đánh dấu vị trí`}
           </Text>
         )}
         <PrimaryButton

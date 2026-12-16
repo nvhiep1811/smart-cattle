@@ -1,3 +1,5 @@
+import { useI18n } from '@/i18n';
+import { intlLocale } from '@smartcattle/i18n';
 import { t } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
@@ -108,6 +110,7 @@ const draftOf = (l: IntakeLine): Draft => ({
  */
 export function IntakeRunScreen({ id }: { id: string }) {
   const { t } = useLingui();
+  const { locale } = useI18n();
   const { u } = useDesign();
   const { task, spec, start, handIn, isLoading, isReadPaused, refetchRunData } = useTaskRun(id);
   const intake = useIntake(id);
@@ -137,12 +140,16 @@ export function IntakeRunScreen({ id }: { id: string }) {
   const order = intake.data;
   const lines = useMemo(() => order?.lines ?? [], [order]);
   const p = progress(lines);
+  const { done, total } = p;
+  const remaining = total - done;
   const state = spec?.review?.state ?? 'OPEN';
   const open = state === 'OPEN' || state === 'RETURNED';
   const started = task?.status === 'IN_PROGRESS';
   const editable = open && started;
   const position = chosen ?? nextOpen(lines);
   const line = position == null ? null : (lines.find((l) => l.position === position) ?? null);
+  const number = line ? line.position + 1 : null;
+  const cowLabel = line?.earTagCode ?? t`con ${number}`;
   const d = line ? (draft?.position === line.position ? draft : draftOf(line)) : null;
   const freeTags = useFreeTags(sheet === 'tag');
   const kg = d ? readNumber(d.kg) : null;
@@ -336,7 +343,7 @@ export function IntakeRunScreen({ id }: { id: string }) {
   const progressRow = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t`Xem ${p.done} con đã nhập`}
+      accessibilityLabel={t`Xem ${done} con đã nhập`}
       onPress={() => setSheet('entered')}
       style={{
         flexDirection: 'row',
@@ -352,8 +359,8 @@ export function IntakeRunScreen({ id }: { id: string }) {
         maxFontSizeMultiplier={MAX_SCALE}
         style={{ fontSize: u(15), fontWeight: '600', color: p.full ? colors.brandInk : colors.ink }}
       >
-        {p.done}
-        <Text style={{ color: colors.faint }}>{`/${p.total}`}</Text>
+        {done}
+        <Text style={{ color: colors.faint }}>{`/${total}`}</Text>
       </Text>
       {p.full ? (
         <View
@@ -514,7 +521,7 @@ export function IntakeRunScreen({ id }: { id: string }) {
                     icon={Tag}
                     tone="brand"
                     title={line.earTagCode ?? t`Chưa có số`}
-                    sub={t`con ${line.position + 1}`}
+                    sub={t`con ${number}`}
                     chevron={false}
                     right={
                       <Pressable
@@ -654,7 +661,7 @@ export function IntakeRunScreen({ id }: { id: string }) {
               >
                 {[
                   [
-                    new Intl.NumberFormat('vi-VN').format(
+                    new Intl.NumberFormat(intlLocale(locale)).format(
                       Math.round(lines.reduce((a, l) => a + (l.weightKg ?? 0), 0)),
                     ),
                     t`kg tổng`,
@@ -714,7 +721,7 @@ export function IntakeRunScreen({ id }: { id: string }) {
         {sheet === 'entered' ? (
           <Panel
             top={panelTop}
-            title={t`Đã nhập ${p.done}/${p.total}`}
+            title={t`Đã nhập ${done}/${total}`}
             onClose={() => setSheet(null)}
             footer={
               line ? (
@@ -743,7 +750,7 @@ export function IntakeRunScreen({ id }: { id: string }) {
                       fontWeight: '600',
                     }}
                   >
-                    {t`Tiếp tục · ${line.earTagCode ?? t`con ${line.position + 1}`}`}
+                    {t`Tiếp tục · ${cowLabel}`}
                   </Text>
                   <ArrowRight size={u(18)} color="#fff" />
                 </Pressable>
@@ -766,7 +773,7 @@ export function IntakeRunScreen({ id }: { id: string }) {
                   />
                 ))}
               </View>
-              {p.total - p.done > 0 ? (
+              {remaining > 0 ? (
                 <View style={{ gap: u(8) }}>
                   <Text
                     maxFontSizeMultiplier={MAX_SCALE}
@@ -777,7 +784,7 @@ export function IntakeRunScreen({ id }: { id: string }) {
                       color: colors.inkMuted,
                     }}
                   >
-                    {t`Còn ${p.total - p.done} thẻ`}
+                    {t`Còn ${remaining} thẻ`}
                   </Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: u(6) }}>
                     {lines
@@ -823,7 +830,7 @@ export function IntakeRunScreen({ id }: { id: string }) {
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={{ fontSize: u(15), color: colors.inkMuted }}
-              >{t`còn ${p.total - p.done} / ${p.total}`}</Text>
+              >{t`còn ${remaining} / ${total}`}</Text>
             }
             footer={
               <Pressable

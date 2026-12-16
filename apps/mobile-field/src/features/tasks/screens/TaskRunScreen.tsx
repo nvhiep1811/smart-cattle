@@ -112,8 +112,8 @@ export function TaskRunScreen({ id }: { id: string }) {
         <View style={{ height: u(16) }} />
         <EmptyState
           icon={ClipboardX}
-          title="Không thấy việc này"
-          body="Việc có thể đã được đổi người hoặc không thuộc hôm nay."
+          title={t`Không thấy việc này`}
+          body={t`Việc có thể đã được đổi người hoặc không thuộc hôm nay.`}
         />
       </View>
     );
@@ -134,7 +134,8 @@ export function TaskRunScreen({ id }: { id: string }) {
   const steps = spec && !isIntake && !readings && !byCow && !feeding ? taskSteps(spec) : null;
   // Counted as the run shows them: a còn / hết choice is on its photo's screen, not a step of its own.
   const pages = steps ? pageCount(steps.steps) : null;
-  const cowRun = !!spec && !!runStep(spec.evidence) && (cows.data?.length ?? 0) > 0;
+  const cowCount = cows.data?.length ?? 0;
+  const cowRun = !!spec && !!runStep(spec.evidence) && cowCount > 0;
   const redo = () =>
     readings &&
     router.push({
@@ -160,6 +161,7 @@ export function TaskRunScreen({ id }: { id: string }) {
   const time = formatClock(task.scheduledAt);
   const due = task.dueAt ? formatClock(task.dueAt) : undefined;
   const opensAt = new Date(task.scheduledAt).getTime() - EARLY_START_MIN * 60_000;
+  const openingTime = new Date(opensAt).toTimeString().slice(0, 5);
   const canStart = now >= opensAt;
   const { place, facts } = taskFacts(
     task.description,
@@ -169,32 +171,32 @@ export function TaskRunScreen({ id }: { id: string }) {
   );
   // An iOS large title stays one line: the work's name leads ("Cân & giao bò"), the rest of its title ("9 con")
   // goes to the small line under it with its type.
-  const [head, ...more] = (task.title || 'Công việc').split(' · ').map((x) => x.trim());
+  const [head, ...more] = (task.title || t`Công việc`).split(' · ').map((x) => x.trim());
 
   // The work as one row: the cows it is done for, or its steps; how many are done.
   const work: { icon: LucideIcon; label: string; value: string; go?: () => void } | null = isIntake
     ? intakeDone
       ? {
           icon: Tag,
-          label: 'Các con',
+          label: t`Các con`,
           value: `${intakeDone.done}/${intakeDone.total}`,
           go: toIntake,
         }
       : null
     : byCow || cowRun
-      ? { icon: Tag, label: 'Các con', value: `${cowsDone}/${cows.data!.length}`, go: toRun }
+      ? { icon: Tag, label: t`Các con`, value: `${cowsDone}/${cowCount}`, go: toRun }
       : feeding
-        ? { icon: ListChecks, label: 'Các bước', value: `${feedDone}/3`, go: toRun }
+        ? { icon: ListChecks, label: t`Các bước`, value: `${feedDone}/3`, go: toRun }
         : steps && steps.totalRequired > 0
           ? {
               icon: ListChecks,
-              label: 'Các bước',
+              label: t`Các bước`,
               value: `${pages!.done}/${pages!.total}`,
               go: toRun,
             }
-          : (cows.data?.length ?? 0) > 0
+          : cowCount > 0
             ? // Nothing to do cow by cow (a catch-up vaccine): the cows it is for.
-              { icon: Tag, label: 'Các con', value: `${cows.data!.length} con` }
+              { icon: Tag, label: t`Các con`, value: t`${cowCount} con` }
             : null;
 
   const act = async () => {
@@ -215,7 +217,7 @@ export function TaskRunScreen({ id }: { id: string }) {
       }
     } catch {
       setError(
-        task.status === 'PLANNED' ? 'Chưa bắt đầu được. Thử lại.' : 'Chưa lưu được. Thử lại.',
+        task.status === 'PLANNED' ? t`Chưa bắt đầu được. Thử lại.` : t`Chưa lưu được. Thử lại.`,
       );
     } finally {
       setBusy(false);
@@ -224,14 +226,14 @@ export function TaskRunScreen({ id }: { id: string }) {
 
   // One button for every kind of work: start it, go on with it, or when it opens.
   const cta = settled
-    ? 'Chờ kiểm tra lại'
+    ? t`Chờ kiểm tra lại`
     : recheck || task.status === 'PLANNED'
       ? canStart || recheck
-        ? 'Bắt đầu làm'
-        : `Mở lúc ${new Date(opensAt).toTimeString().slice(0, 5)}`
+        ? t`Bắt đầu làm`
+        : t`Mở lúc ${openingTime}`
       : spec
-        ? 'Làm tiếp'
-        : 'Xong';
+        ? t`Làm tiếp`
+        : t`Xong`;
   const ctaDisabled = !recheck && (settled || (task.status === 'PLANNED' && !canStart));
 
   return (
@@ -268,7 +270,7 @@ export function TaskRunScreen({ id }: { id: string }) {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={{ fontSize: u(15), fontWeight: '400', color: colors.ink }}
               >
-                Không làm được
+                {t`Không làm được`}
               </Text>
             </Pressable>
           ) : undefined
@@ -290,10 +292,10 @@ export function TaskRunScreen({ id }: { id: string }) {
         {/* Readings sent on their own have no time, place or brief to show: the status line says when. */}
         {!readings && (
           <View>
-            <GroupTitle>THÔNG TIN</GroupTitle>
+            <GroupTitle>{t`THÔNG TIN`}</GroupTitle>
             <Rows>
-              <ValueRow label="Giờ" value={due ? `${time} – ${due}` : time} />
-              <ValueRow label="Vị trí" value={place} />
+              <ValueRow label={t`Giờ`} value={due ? `${time} – ${due}` : time} />
+              <ValueRow label={t`Vị trí`} value={place} />
               {facts.map((f) => (
                 <ValueRow key={f.label} label={f.label} value={f.value} />
               ))}
@@ -306,7 +308,7 @@ export function TaskRunScreen({ id }: { id: string }) {
 
         {work ? (
           <View>
-            <GroupTitle>CÔNG VIỆC</GroupTitle>
+            <GroupTitle>{t`CÔNG VIỆC`}</GroupTitle>
             <Rows>
               <ValueRow
                 icon={work.icon}
@@ -359,7 +361,7 @@ export function TaskRunScreen({ id }: { id: string }) {
       <BlockedSheet
         open={blocking}
         sending={blocked.isPending}
-        error={blocked.isError ? 'Chưa gửi được. Thử lại.' : null}
+        error={blocked.isError ? t`Chưa gửi được. Thử lại.` : null}
         onClose={() => setBlocking(false)}
         onSend={(reason, note) =>
           blocked.mutate({ reason, note: note || null }, { onSuccess: () => setBlocking(false) })
@@ -386,6 +388,7 @@ function StatusLine({
   /** Handed in with no signal: kept on the phone, sent by itself. */
   queued?: boolean;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const state = review?.state ?? 'OPEN';
   const blockedOpen = !!review?.blockedReason && state !== 'SUBMITTED' && state !== 'ACCEPTED';
@@ -396,32 +399,32 @@ function StatusLine({
     time?: string | null;
     note?: string | null;
   } | null = queued
-    ? { icon: CloudOff, tone: 'warning', title: 'Chờ mạng · tự gửi khi có mạng' }
+    ? { icon: CloudOff, tone: 'warning', title: tr`Chờ mạng · tự gửi khi có mạng` }
     : state === 'SUBMITTED'
       ? {
           icon: Clock,
           tone: 'brand',
-          title: 'Đã nộp · chờ duyệt',
+          title: tr`Đã nộp · chờ duyệt`,
           time: clockOf(review?.handedInAt),
         }
       : state === 'ACCEPTED' || task.status === 'COMPLETED'
-        ? { icon: Check, tone: 'brand', title: 'Đạt' }
+        ? { icon: Check, tone: 'brand', title: tr`Đạt` }
         : state === 'RETURNED'
           ? {
               icon: RotateCcw,
               tone: 'danger',
-              title: 'Không đạt · cần làm lại',
+              title: tr`Không đạt · cần làm lại`,
               time: clockOf(review?.redoDueAt),
             }
           : blockedOpen
             ? {
                 icon: CircleAlert,
                 tone: 'danger',
-                title: `Đã báo: ${BLOCKED_TEXT[review!.blockedReason!]}`,
+                title: tr`Đã báo: ${BLOCKED_TEXT[review!.blockedReason!]}`,
                 note: review?.blockedNote,
               }
             : task.status === 'IN_PROGRESS'
-              ? { icon: Play, tone: 'brand', title: 'Đang làm', time: due }
+              ? { icon: Play, tone: 'brand', title: tr`Đang làm`, time: due }
               : null;
   if (!look) return null;
   return (

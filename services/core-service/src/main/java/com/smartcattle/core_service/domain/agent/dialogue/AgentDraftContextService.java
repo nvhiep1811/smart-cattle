@@ -45,7 +45,10 @@ class AgentDraftContextService {
         LocalDateTime anchorNow = clock.now();
         LoadedContext loaded = repository.load(farmId, actorId, conversationId, zone);
         // After a proposal the context stays open only for an explicit edit, so a new request never inherits it.
-        boolean revision = loaded.proposalId() != null && !delegated && AgentDraftContext.hasRevisionCue(currentText);
+        var base = owner && !delegated && loaded.proposalId() != null && !loaded.activeTurns().isEmpty()
+                ? loaded.activeTurns().getFirst().work() : null;
+        boolean revision = loaded.proposalId() != null && !delegated
+                && (base != null ? base.accepts(currentText) : AgentDraftContext.hasRevisionCue(currentText));
         List<TurnEntry> activeTurns = "OPEN".equals(loaded.status()) && (loaded.proposalId() == null || revision)
                 ? loaded.activeTurns() : List.of();
         List<FarmAssigneeLookup.Candidate> freshAssignees = owner && !delegated && !activeTurns.isEmpty()
@@ -54,6 +57,20 @@ class AgentDraftContextService {
         boolean startsNewWork = freshAssignees.size() == 1;
         if (startsNewWork) activeTurns = List.of();
         List<TurnEntry> recentHistory = loaded.recentHistory();
+        if (revision && base != null) {
+            var changed = base.apply(currentText, anchorNow, name -> {
+                var candidates = currentWorkAssignees(farmId, name);
+                return candidates.size() == 1 ? candidates.getFirst().membershipId() : null;
+            });
+            activeTurns = List.of(new TurnEntry("", anchorNow, zone.getId(), changed));
+            currentText = changed.evidence();
+        } else if (owner && !delegated && loaded.proposalId() == null
+                && activeTurns.stream().anyMatch(t -> WorkDraftChecks.isAssignment(t.text()))) {
+            var prior = new AgentDraftContext(farmId, actorId, conversationId, true, false, anchorNow, zone,
+                    loaded.version(), loaded.messageCount(), "OPEN", activeTurns, List.of(), "",
+                    List.of(), List.of(), List.of(), List.of(), List.of());
+            currentText = WorkDraftChecks.deadlineReply(prior, currentText);
+        }
         if (owner && !delegated && loaded.proposalId() == null && loaded.awaitsWorkFinish()
                 && activeTurns.size() == 1) {
             TurnEntry open = activeTurns.getFirst();
@@ -130,7 +147,7 @@ class AgentDraftContextService {
     private static List<TurnEntry> canonicalTurns(List<TurnEntry> turns, List<String> farmCodes) {
         if (turns == null || turns.isEmpty() || farmCodes.isEmpty()) return turns;
         return turns.stream().map(t -> new TurnEntry(
-                AgentCattleCodeVariants.canonicalize(t.text(), farmCodes), t.anchorAt(), t.anchorZone())).toList();
+                AgentCattleCodeVariants.canonicalize(t.text(), farmCodes), t.anchorAt(), t.anchorZone(), t.work())).toList();
     }
 
     /** Executed inside the persistence lock after conversation & quota validation. */
@@ -141,17 +158,29 @@ class AgentDraftContextService {
     /** {@code proposalId}: the proposal this turn created; the next turn may replace it with an explicit edit. */
     void recordOutcome(AgentDraftContext context, Kind outcomeKind, int savedMessageDelta, UUID proposalId,
                        boolean awaitsWorkFinish) {
+        recordOutcome(context, outcomeKind, savedMessageDelta, proposalId, awaitsWorkFinish, null);
+    }
+
+    void recordOutcome(AgentDraftContext context, Kind outcomeKind, int savedMessageDelta, UUID proposalId,
+                       boolean awaitsWorkFinish, WorkRevision validated) {
         if (context == null || context.conversationId() == null) return;
         TurnEntry current = new TurnEntry(clip(context.currentText()), context.anchorNow(), context.anchorZone().getId());
         List<TurnEntry> nextRecent = appendBounded(context.recentHistory(), current);
         boolean proposed = outcomeKind == Kind.PROPOSAL && !context.delegated() && proposalId != null;
         boolean keepOpen = outcomeKind == Kind.CLARIFICATION || proposed;
         List<TurnEntry> nextActive = keepOpen ? appendBounded(context.activeTurns(), current) : List.of();
+        boolean editing = outcomeKind == Kind.CLARIFICATION && context.revision() != null;
+        if (proposed && validated != null && validated.task().busyUntil() != null) {
+            nextActive = List.of(new TurnEntry(current.text(), current.anchorAt(), current.anchorZone(), validated));
+        } else if (editing || outcomeKind == Kind.CLARIFICATION && WorkDraftChecks.deadlineProblem(context) != null) {
+            nextActive = context.activeTurns();
+        }
         String nextStatus = keepOpen ? "OPEN" : "COMPLETED";
         repository.verifyAndSave(
                 context.farmId(), context.actorId(), context.conversationId(),
                 context.expectedContextVersion(), context.expectedMessageCount(),
-                savedMessageDelta, nextStatus, new StoredState(nextActive, nextRecent, proposed ? proposalId : null,
+                savedMessageDelta, nextStatus, new StoredState(nextActive, nextRecent,
+                        proposed ? proposalId : editing ? context.revisableProposalId() : null,
                         outcomeKind == Kind.CLARIFICATION && awaitsWorkFinish ? Boolean.TRUE : null));
     }
 

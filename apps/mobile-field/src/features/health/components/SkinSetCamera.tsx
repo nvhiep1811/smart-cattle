@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { StatusBar } from 'expo-status-bar';
 import { Image as ImageIcon, Sparkles, X } from 'lucide-react-native';
@@ -31,6 +32,7 @@ export function SkinSetCamera({
   onLibrary?: () => void;
   onClose: () => void;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const insets = useSafeAreaInsets();
   const camera = useRef<CameraView>(null);
@@ -81,8 +83,8 @@ export function SkinSetCamera({
           <CameraPermission
             message={
               canOpenSettings
-                ? 'Quyền camera đang tắt. Mở Cài đặt để cho phép chụp da bò.'
-                : 'Cần quyền camera để chụp da bò.'
+                ? tr`Quyền camera đang tắt. Mở Cài đặt để cho phép chụp da bò.`
+                : tr`Cần quyền camera để chụp da bò.`
             }
             canOpenSettings={canOpenSettings}
             onAllow={() => void requestPermission()}
@@ -118,7 +120,7 @@ export function SkinSetCamera({
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Đóng camera"
+            accessibilityLabel={tr`Đóng camera`}
             onPress={onClose}
             hitSlop={10}
             style={{
@@ -170,7 +172,7 @@ export function SkinSetCamera({
           {onLibrary ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Chọn ảnh có sẵn"
+              accessibilityLabel={tr`Chọn ảnh có sẵn`}
               onPress={onLibrary}
               style={{
                 width: u(52),
@@ -189,7 +191,7 @@ export function SkinSetCamera({
           )}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Chụp"
+            accessibilityLabel={tr`Chụp`}
             disabled={!permission?.granted || busy}
             onPress={() => void shoot()}
             style={{

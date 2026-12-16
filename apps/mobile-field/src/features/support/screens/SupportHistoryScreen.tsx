@@ -1,3 +1,5 @@
+import { useI18n } from '@/i18n';
+import { useLingui } from '@lingui/react/macro';
 import {
   matchesQuery,
   supportErrorText,
@@ -16,6 +18,8 @@ import { monthOf, when } from '../utils/visual';
 
 /** Closed tickets, newest first, grouped by month, with the rating the member gave. */
 export function SupportHistoryScreen() {
+  const { locale } = useI18n();
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const history = useHistory();
   const [q, setQ] = useState('');
@@ -23,18 +27,18 @@ export function SupportHistoryScreen() {
   const groups = useMemo(() => {
     const out: { month: string; items: TicketSummary[] }[] = [];
     for (const t of (history.data ?? []).filter((x) => matchesQuery(x, q))) {
-      const month = monthOf(t.closedAt ?? t.updatedAt);
+      const month = monthOf(t.closedAt ?? t.updatedAt, locale);
       const last = out[out.length - 1];
       if (last?.month === month) last.items.push(t);
       else out.push({ month, items: [t] });
     }
     return out;
-  }, [history.data, q]);
+  }, [history.data, q, locale]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
-      <ScreenHeader compact title="Lịch sử hỗ trợ" back />
+      <ScreenHeader compact title={tr`Lịch sử hỗ trợ`} back />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -53,8 +57,8 @@ export function SupportHistoryScreen() {
         >
           <Search size={u(17)} color={colors.inkMuted} />
           <TextInput
-            accessibilityLabel="Tìm theo tiêu đề hoặc mã phiếu"
-            placeholder="Tìm tiêu đề, mã phiếu"
+            accessibilityLabel={tr`Tìm theo tiêu đề hoặc mã phiếu`}
+            placeholder={tr`Tìm tiêu đề, mã phiếu`}
             placeholderTextColor={colors.faint}
             value={q}
             onChangeText={setQ}
@@ -65,13 +69,13 @@ export function SupportHistoryScreen() {
         {history.isError ? (
           <EmptyState
             icon={History}
-            title="Chưa tải được lịch sử"
+            title={tr`Chưa tải được lịch sử`}
             body={supportErrorText(history.error)}
           />
         ) : history.isPending ? null : groups.length === 0 ? (
           <EmptyState
             icon={History}
-            title={q ? 'Không thấy yêu cầu nào khớp' : 'Chưa có yêu cầu đã đóng'}
+            title={q ? tr`Không thấy yêu cầu nào khớp` : tr`Chưa có yêu cầu đã đóng`}
           />
         ) : (
           groups.map((g) => (
@@ -113,14 +117,14 @@ export function SupportHistoryScreen() {
                         {t.title}
                       </Text>
                       <Text style={[type(u, 12, 17), { color: colors.inkMuted }]}>
-                        {ticketCode(t.id)} · đóng {when(t.closedAt)}
+                        {ticketCode(t.id)} {tr`· đóng`} {when(t.closedAt)}
                       </Text>
                     </View>
                     {t.rating ? (
                       <Stars value={t.rating} />
                     ) : (
                       <Text style={[type(u, 12, 17), { color: colors.inkMuted }]}>
-                        Không đánh giá
+                        {tr`Không đánh giá`}
                       </Text>
                     )}
                     <ChevronRight size={u(16)} color={colors.faint} />

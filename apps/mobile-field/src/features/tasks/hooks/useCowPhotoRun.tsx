@@ -96,6 +96,7 @@ export function useCowPhotoRun({
     : null;
   // The card: a cow opened again, else the cow being done.
   const card = looked ?? current;
+  const cowCode = card?.code ?? '';
   const mine = card ? (shots[card.cattleId] ?? []) : [];
   const cardFiles = card ? (cowPhotos.data?.get(card.code) ?? []) : [];
   const nth = card ? list.findIndex((c) => c.cattleId === card.cattleId) + 1 : 0;
@@ -224,7 +225,7 @@ export function useCowPhotoRun({
             readOnly={!canEdit}
             max={max}
             stamp={mine.length ? `${card.code} · ${mine.at(-1)!.at}` : undefined}
-            empty={t`Chụp ${card.code}`}
+            empty={t`Chụp ${cowCode}`}
             height={200}
             onOpen={({ photo, file }) => {
               if (photo) setViewing(photo.uri);
@@ -318,7 +319,7 @@ export function useCowPhotoRun({
     <>
       <EvidenceCamera
         open={shooting}
-        title={t`Chụp ${card?.code ?? ''}`}
+        title={t`Chụp ${cowCode}`}
         place={place ?? t`Tại trại`}
         onShot={(shot) => {
           if (!card) return;

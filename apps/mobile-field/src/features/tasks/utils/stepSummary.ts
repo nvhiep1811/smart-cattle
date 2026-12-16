@@ -1,3 +1,5 @@
+import { fieldDecimal } from '../../../i18n/fieldNumber.ts';
+import { i18n, translate } from '@smartcattle/i18n';
 import type { EvidenceKind, EvidenceValue } from '../../../api/acceptance.api';
 
 // What a task's steps hold, one line each (design: App hiện trường · Nộp việc — Xem lại, Đã nộp, Chờ mạng): a value, or
@@ -29,11 +31,17 @@ interface SpecLike {
 type LocalPhoto = { uri: string; state: 'sending' | 'sent' | 'failed' };
 export type ServerPhotoRef = { id: string; downloadPath: string };
 
-const comma = (n: number) => String(n).replace('.', ',');
+const comma = (n: number) => fieldDecimal(n);
 
 /** A feeding's lines by their kind and order: the trough first (its state, then its photo), the bags, their photos. */
 const FEED_LABEL = (kind: EvidenceKind, nth: number) =>
-  kind === 'trough' ? 'Máng' : kind === 'num' ? 'Số bao lấy' : nth === 0 ? 'Ảnh máng' : 'Ảnh bao';
+  kind === 'trough'
+    ? translate(/*i18n*/ { id: 'field.stepSummary.trough', message: 'Máng' })
+    : kind === 'num'
+      ? translate(/*i18n*/ { id: 'field.stepSummary.bags', message: 'Số bao lấy' })
+      : nth === 0
+        ? translate(/*i18n*/ { id: 'field.stepSummary.troughPhoto', message: 'Ảnh máng' })
+        : translate(/*i18n*/ { id: 'field.stepSummary.bagPhoto', message: 'Ảnh bao' });
 
 const valueOf = (
   kind: EvidenceKind,
@@ -43,14 +51,29 @@ const valueOf = (
   if (value == null) return undefined;
   if (kind === 'trough') {
     // Máng nước says water; a feeding's trough says food.
-    const what = /nước/i.test(label) ? 'nước' : 'thức ăn';
-    return `${value === 'LEFT' ? 'Còn' : 'Hết'} ${what}`;
+    const what = /nước|water/i.test(label)
+      ? translate(/*i18n*/ { id: 'field.stepSummary.water', message: 'nước' })
+      : translate(/*i18n*/ { id: 'field.stepSummary.feed', message: 'thức ăn' });
+    return i18n.locale === 'en'
+      ? `${value === 'LEFT' ? 'Remaining' : 'Out of'} ${what}`
+      : `${value === 'LEFT' ? 'Còn' : 'Hết'} ${what}`;
   }
-  if (kind === 'ok') return value ? 'Đã làm' : 'Chưa';
-  if (kind === 'num' && /bao/i.test(label)) return `${comma(Number(value))} bao`;
+  if (kind === 'ok')
+    return value
+      ? translate(/*i18n*/ { id: 'field.stepSummary.done', message: 'Đã làm' })
+      : translate(/*i18n*/ { id: 'field.stepSummary.pending', message: 'Chưa' });
+  if (kind === 'num' && /bao|\bbags?\b/i.test(label))
+    return i18n.locale === 'en'
+      ? `${comma(Number(value))} ${Number(value) === 1 ? 'bag' : 'bags'}`
+      : `${comma(Number(value))} bao`;
   if (kind === 'kg') return `${comma(Number(value))} kg`;
   if (kind === 'temp') return `${comma(Number(value))} °C`;
-  if (kind === 'tag') return Array.isArray(value) ? `${value.length} thẻ` : String(value);
+  if (kind === 'tag')
+    return Array.isArray(value)
+      ? i18n.locale === 'en'
+        ? `${value.length} ${value.length === 1 ? 'tag' : 'tags'}`
+        : `${value.length} thẻ`
+      : String(value);
   if (Array.isArray(value)) return value.join(', ');
   return String(value);
 };
@@ -83,9 +106,7 @@ export function stepSummary(
           .map((item) => (typeof item === 'string' ? pathById.get(item) : undefined))
           .filter((p): p is string => !!p);
         serverPaths =
-          matched.length > 0
-            ? matched
-            : (serverFiles.get(index) ?? []).map((f) => f.downloadPath);
+          matched.length > 0 ? matched : (serverFiles.get(index) ?? []).map((f) => f.downloadPath);
       }
       return {
         index,

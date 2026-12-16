@@ -1,3 +1,5 @@
+import { fieldDecimal } from '../../../i18n/fieldNumber.ts';
+import { i18n, translate } from '@smartcattle/i18n';
 // Field requests as the worker words them; checkRequest mirrors FieldRequestService.validate so the form says what is
 // missing before the server refuses it.
 
@@ -49,25 +51,81 @@ type Titled = Pick<
 
 export function requestTitle(r: Titled): string {
   if (r.type === 'SUPPLY') {
-    const quantity = String(r.supplyQuantity ?? '').replace('.', ',');
-    return `Xin ${quantity} ${r.supplyUnit ?? ''} ${r.supplyName ?? ''}`
+    const quantity = fieldDecimal(r.supplyQuantity ?? '');
+    return (
+      i18n.locale === 'en'
+        ? `Request ${quantity} ${r.supplyUnit ?? ''} ${r.supplyName ?? ''}`
+        : `Xin ${quantity} ${r.supplyUnit ?? ''} ${r.supplyName ?? ''}`
+    )
       .replace(/\s+/g, ' ')
       .trim();
   }
-  const who = r.cattle.length === 1 ? r.cattle[0].code : `${r.cattle.length} con`;
+  const who =
+    r.cattle.length === 1
+      ? r.cattle[0].code
+      : i18n.locale === 'en'
+        ? `${r.cattle.length} head`
+        : `${r.cattle.length} con`;
   return r.type === 'ISOLATION'
-    ? `Cách ly ${who} sang ${r.toBarnName ?? ''}`.trim()
-    : `Chuyển ${who} sang ${r.toBarnName ?? ''}`.trim();
+    ? (i18n.locale === 'en'
+        ? `Isolate ${who} in ${r.toBarnName ?? ''}`
+        : `Cách ly ${who} sang ${r.toBarnName ?? ''}`
+      ).trim()
+    : (i18n.locale === 'en'
+        ? `Move ${who} to ${r.toBarnName ?? ''}`
+        : `Chuyển ${who} sang ${r.toBarnName ?? ''}`
+      ).trim();
 }
 
 export type StatusTone = 'wait' | 'brand' | 'danger' | 'muted';
 
 const LOOK: Record<RequestStatus, { label: string; tone: StatusTone }> = {
-  PENDING: { label: 'Chờ chủ trại', tone: 'wait' },
-  ASSIGNED: { label: 'Đã duyệt, có việc giao', tone: 'brand' },
-  COMPLETED: { label: 'Xong', tone: 'brand' },
-  REJECTED: { label: 'Bị từ chối', tone: 'danger' },
-  CANCELLED: { label: 'Đã huỷ', tone: 'muted' },
+  PENDING: {
+    get label() {
+      return translate(/*i18n*/ { id: 'field.requests.waiting', message: 'Chờ chủ trại' });
+    },
+    tone: 'wait',
+  },
+  ASSIGNED: {
+    get label() {
+      return translate(
+        /*i18n*/ { id: 'field.requests.assigned', message: 'Đã duyệt, có việc giao' },
+      );
+    },
+    tone: 'brand',
+  },
+  COMPLETED: {
+    get label() {
+      return translate(/*i18n*/ { id: 'field.requests.done', message: 'Xong' });
+    },
+    tone: 'brand',
+  },
+  REJECTED: {
+    get label() {
+      return translate(/*i18n*/ { id: 'field.requests.rejected', message: 'Bị từ chối' });
+    },
+    tone: 'danger',
+  },
+  CANCELLED: {
+    get label() {
+      return translate(/*i18n*/ { id: 'field.requests.cancelled', message: 'Đã huỷ' });
+    },
+    tone: 'muted',
+  },
 };
 
 export const statusLook = (s: RequestStatus) => LOOK[s];
+
+// Rebuild only app-generated supply labels. A reason typed by a worker is never translated.
+export function queuedRequestLabel(body: unknown, fallback: string) {
+  const request = body as Partial<NewFieldRequest> | null;
+  if (request?.type !== 'SUPPLY' || !request.supplyName) return fallback;
+  return requestTitle({
+    type: 'SUPPLY',
+    cattle: [],
+    toBarnName: null,
+    supplyQuantity: request.supplyQuantity ?? null,
+    supplyName: request.supplyName,
+    supplyUnit: request.supplyUnit ?? null,
+  });
+}

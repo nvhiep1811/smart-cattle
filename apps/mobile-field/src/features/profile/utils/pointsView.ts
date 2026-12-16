@@ -1,3 +1,5 @@
+import { shortDate } from '../../../i18n/fieldDate.ts';
+
 /**
  * Pure presentation helpers for worker monthly points (mobile Profile + Points Detail screen).
  * Supports both Vietnamese ('vi') and English ('en') cleanly with zero Expo/RN dependencies.
@@ -102,10 +104,9 @@ function hhmmOf(iso?: string | null): string | null {
   return m ? m[1] : null;
 }
 
-/** Format "2026-12-01" -> "01/12". */
-export function formatDayShort(day: string): string {
+export function formatDayShort(day: string, locale: PointsLocale = 'vi'): string {
   if (day.length < 10) return day;
-  return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+  return shortDate(day.slice(8, 10), day.slice(5, 7), locale);
 }
 
 /** Human-readable lateness duration in VI or EN (e.g. "trễ 42 phút" / "42 min late"). */
@@ -189,7 +190,7 @@ export function describePointLine(
   locale: PointsLocale = 'vi',
 ): DescribedPointLine {
   const { title, context } = splitTitleAndContext(line, locale);
-  const dayLabel = formatDayShort(line.day);
+  const dayLabel = formatDayShort(line.day, locale);
   const reversed = reversedIds.has(line.id);
   const isLate = LATE_KINDS.has(line.kind);
   const isReversal = REVERSAL_KINDS.has(line.kind);

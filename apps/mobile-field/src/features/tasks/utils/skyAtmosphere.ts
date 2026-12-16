@@ -1,3 +1,4 @@
+import { translate } from '@smartcattle/i18n';
 /**
  * SmartCattle Mobile Field - Sky Atmospheric Engine
  * Computes real-time sky colors, day-to-night crossfade opacity,
@@ -301,7 +302,7 @@ export function calculateSkyAtmosphere(minutesOfDay: number): SkyAtmosphere {
   const timeStr = minutesToTimeString(m);
 
   let phase: SkyPhase = 'day';
-  let phaseLabel = 'Ban ngày';
+  let phaseLabel = translate(/*i18n*/ { id: 'field.skyAtmosphere.day', message: 'Ban ngày' });
   let nightOpacity = 0;
   let twilightTint: TwilightTint = { top: '#000000', bottom: '#000000', opacity: 0 };
   let celestialType: 'sun' | 'moon' = 'sun';
@@ -314,7 +315,7 @@ export function calculateSkyAtmosphere(minutesOfDay: number): SkyAtmosphere {
   // 1. Dawn: 05:00 (300) to 06:30 (390)
   if (m >= 300 && m < 390) {
     phase = 'dawn';
-    phaseLabel = 'Bình minh';
+    phaseLabel = translate(/*i18n*/ { id: 'field.skyAtmosphere.dawn', message: 'Bình minh' });
     const progress = (m - 300) / 90;
     nightOpacity = +(1.0 - progress).toFixed(2);
     twilightTint = {
@@ -339,7 +340,7 @@ export function calculateSkyAtmosphere(minutesOfDay: number): SkyAtmosphere {
   // 2. Full Daylight: 06:30 (390) to 15:45 (945)
   else if (m >= 390 && m < 945) {
     phase = 'day';
-    phaseLabel = 'Ban ngày';
+    phaseLabel = translate(/*i18n*/ { id: 'field.skyAtmosphere.day', message: 'Ban ngày' });
     nightOpacity = 0;
     twilightTint = { top: '#38bdf8', bottom: '#bae6fd', opacity: 0 };
     celestialType = 'sun';
@@ -352,7 +353,7 @@ export function calculateSkyAtmosphere(minutesOfDay: number): SkyAtmosphere {
   // 3. Golden Hour / Late Afternoon: 15:45 (945) to 17:15 (1035)
   else if (m >= 945 && m < 1035) {
     phase = 'golden_hour';
-    phaseLabel = 'Nắng chiều';
+    phaseLabel = translate(/*i18n*/ { id: 'field.skyAtmosphere.afternoon', message: 'Nắng chiều' });
     const progress = (m - 945) / 90; // 0 -> 1
     nightOpacity = +(progress * 0.22).toFixed(2);
     twilightTint = {
@@ -370,7 +371,7 @@ export function calculateSkyAtmosphere(minutesOfDay: number): SkyAtmosphere {
   // 4. Sunset / Transition to Night: 17:15 (1035) to 18:45 (1125)
   else if (m >= 1035 && m < 1125) {
     phase = 'sunset';
-    phaseLabel = 'Hoàng hôn';
+    phaseLabel = translate(/*i18n*/ { id: 'field.skyAtmosphere.sunset', message: 'Hoàng hôn' });
     const progress = (m - 1035) / 90; // 0 -> 1
     nightOpacity = +(0.22 + progress * 0.58).toFixed(2); // 0.22 -> 0.80
     twilightTint = {
@@ -395,7 +396,7 @@ export function calculateSkyAtmosphere(minutesOfDay: number): SkyAtmosphere {
   // 5. Dusk / Twilight into Night: 18:45 (1125) to 20:00 (1200)
   else if (m >= 1125 && m < 1200) {
     phase = 'dusk';
-    phaseLabel = 'Chạng vạng';
+    phaseLabel = translate(/*i18n*/ { id: 'field.skyAtmosphere.dusk', message: 'Chạng vạng' });
     const progress = (m - 1125) / 75; // 0 -> 1
     nightOpacity = +(0.8 + progress * 0.2).toFixed(2); // 0.80 -> 1.00
     twilightTint = {
@@ -412,7 +413,7 @@ export function calculateSkyAtmosphere(minutesOfDay: number): SkyAtmosphere {
   // 6. Full Night: 20:00 to 05:00
   else {
     phase = 'night';
-    phaseLabel = 'Trời đêm';
+    phaseLabel = translate(/*i18n*/ { id: 'field.skyAtmosphere.night', message: 'Trời đêm' });
     nightOpacity = 1.0;
     twilightTint = { top: '#020617', bottom: '#0f172a', opacity: 0 };
     celestialType = 'moon';

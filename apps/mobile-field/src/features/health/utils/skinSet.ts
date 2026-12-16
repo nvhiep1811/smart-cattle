@@ -1,3 +1,4 @@
+import { i18n, translate } from '@smartcattle/i18n';
 // A cow's skin set, the same at its intake and in every "Cập nhật thông số" (the server holds it, V200, V201): a photo of
 // each side of the whole cow (Trái, Trước, Phải, Sau), and two AI close-ups of its skin. A close-up the AI suspects of
 // LSD (any confidence) is placed once read: pinned on the photo of the side it was taken on (x, y as fractions of that
@@ -8,10 +9,18 @@ import type { Photo } from '../../../api/scan.api';
 export const SIDES = ['LEFT', 'FRONT', 'RIGHT', 'REAR'] as const;
 export type Side = (typeof SIDES)[number];
 export const SIDE_LABEL: Record<Side, string> = {
-  LEFT: 'Trái',
-  FRONT: 'Trước',
-  RIGHT: 'Phải',
-  REAR: 'Sau',
+  get LEFT() {
+    return translate(/*i18n*/ { id: 'field.skinSet.left', message: 'Trái' });
+  },
+  get FRONT() {
+    return translate(/*i18n*/ { id: 'field.skinSet.front', message: 'Trước' });
+  },
+  get RIGHT() {
+    return translate(/*i18n*/ { id: 'field.skinSet.right', message: 'Phải' });
+  },
+  get REAR() {
+    return translate(/*i18n*/ { id: 'field.skinSet.rear', message: 'Sau' });
+  },
 };
 export const CLOSE_UPS = 2;
 
@@ -158,9 +167,13 @@ export const countedCloseUps = (set: SkinSetDraft) =>
 export function skinMissing(
   d: SkinSetDraft,
   labels = {
-    side: (s: Side) => `Mặt ${SIDE_LABEL[s].toLowerCase()}`,
-    closeUps: (count: number) => `${count} ảnh cận da`,
-    position: 'Vị trí ảnh AI',
+    side: (s: Side) =>
+      i18n.locale === 'en' ? `${SIDE_LABEL[s]} side` : `Mặt ${SIDE_LABEL[s].toLowerCase()}`,
+    closeUps: (count: number) =>
+      i18n.locale === 'en'
+        ? `${count} skin close-up${count === 1 ? '' : 's'}`
+        : `${count} ảnh cận da`,
+    position: translate(/*i18n*/ { id: 'field.skinSet.pin', message: 'Vị trí ảnh AI' }),
   },
 ): string[] {
   const sides = SIDES.filter((s) => !d.sides.some((x) => x.side === s)).map(labels.side);

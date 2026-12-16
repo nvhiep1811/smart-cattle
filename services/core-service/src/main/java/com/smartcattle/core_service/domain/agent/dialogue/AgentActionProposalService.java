@@ -155,9 +155,12 @@ public class AgentActionProposalService {
     public void supersede(UUID farmId, UUID proposalId, String replacementTool) {
         UUID actorId = actor(farmId);
         ProposalSnapshot row = proposals.lockOwned(farmId, actorId, proposalId);
-        if ("PENDING".equals(row.confirmationStatus()) && !row.expired() && row.toolName().equals(replacementTool)) {
-            lifecycle.reject(row, actorId);
+        // An already approved task stays untouched. Its independent new proposal still needs confirmation.
+        if ("CONFIRMED_PENDING_EXECUTION".equals(row.confirmationStatus())) return;
+        if (!"PENDING".equals(row.confirmationStatus()) || row.expired() || !row.toolName().equals(replacementTool)) {
+            throw new AppException(ErrorCode.CONFLICT, "The proposal is no longer editable");
         }
+        lifecycle.reject(row, actorId);
     }
 
     UUID owner(UUID farmId) {

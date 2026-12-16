@@ -1,3 +1,5 @@
+import { t as ui } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import {
   ArrowUp,
   Check,
@@ -12,6 +14,7 @@ import { Fragment, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { HistoryEntry } from '@/api/acceptance.api';
 import { GroupTitle, Rows } from '@/components/ui';
+import { shortDate } from '@/i18n/fieldDate';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { useStepFiles } from '../hooks/useStepFiles';
@@ -25,7 +28,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 /** "29/11 17:36" in the phone's time. */
 const when = (iso: string) => {
   const d = new Date(iso);
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${shortDate(pad(d.getDate()), pad(d.getMonth() + 1))} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
 const LOOK: Record<HistoryEntry['event'], { icon: LucideIcon; fg: string; bg: string }> = {
@@ -41,19 +44,19 @@ const LOOK: Record<HistoryEntry['event'], { icon: LucideIcon; fg: string; bg: st
 const what = (e: HistoryEntry) => {
   switch (e.event) {
     case 'HAND_IN':
-      return `Nộp lần ${e.attempt}`;
+      return ui`Nộp lần ${e.attempt}`;
     case 'RETURN':
-      return 'Trả lại';
+      return ui`Trả lại`;
     case 'SELF_REPORT':
-      return 'Tự báo việc';
+      return ui`Tự báo việc`;
     case 'BLOCKED':
-      return 'Không làm được';
+      return ui`Không làm được`;
     case 'ACCEPT':
     case 'ACCEPT_ANYWAY':
     case 'AUTO_ACCEPT':
-      return 'Đạt';
+      return ui`Đạt`;
     default:
-      return 'Cập nhật';
+      return ui`Cập nhật`;
   }
 };
 
@@ -71,6 +74,7 @@ export function TaskHistory({
   spec?: SpecLike;
   taskId?: string;
 }) {
+  const { t: tr } = useLingui();
   const { u } = useDesign();
   const [open, setOpen] = useState<number | null>(null);
   const [viewing, setViewing] = useState<{ title: string; paths: string[] } | null>(null);
@@ -80,7 +84,7 @@ export function TaskHistory({
   if (entries.length === 0) return null;
   return (
     <View>
-      <GroupTitle>LỊCH SỬ</GroupTitle>
+      <GroupTitle>{tr`LỊCH SỬ`}</GroupTitle>
       <Rows>
         {entries.map((e, i) => {
           const look = LOOK[e.event] ?? LOOK.HAND_IN;
@@ -139,7 +143,7 @@ export function TaskHistory({
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={[iosText(u, 'footnote'), { color: colors.inkMuted }]}
                 >
-                  {e.actorName ?? 'Tự động'}
+                  {e.actorName ?? tr`Tự động`}
                 </Text>
                 {e.note ? (
                   <Text

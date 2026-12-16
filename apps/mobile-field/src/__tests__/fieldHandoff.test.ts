@@ -9,6 +9,32 @@ import {
   toApiScreenContext,
 } from '../features/assistant/utils/fieldHandoff.ts';
 
+test('an explicit animal overrides screen focus only by asking the worker to choose', () => {
+  const cow = { cattleId: 'current', cattleCode: 'SC-01', barnName: 'A' };
+  for (const input of [
+    'Xin chuyển chuồng cho SC-02',
+    'Cập nhật cân nặng cho SC-02',
+    'Request a barn transfer for SC-02',
+    'Update weight for SC-02',
+    'Xin cách ly bò BHX-B2-061',
+  ]) {
+    const card = planFieldHandoff(input, cow);
+    assert.equal(card?.pathname, '/herd', input);
+    assert.equal(card?.params, undefined);
+    assert.deepEqual(card?.facts, []);
+  }
+  assert.equal(planFieldHandoff('Update weight for SC-01', cow, [], 'en')?.params?.id, 'current');
+  for (const input of [
+    'Đừng chuyển chuồng',
+    'Không cần cách ly nữa',
+    'Do not request isolation',
+    'How do I update weight?',
+    'Đã cách ly chưa?',
+  ]) {
+    assert.equal(planFieldHandoff(input, cow), null, input);
+  }
+});
+
 test('English worker shortcuts open the intended local form, never submit or conflate requests', () => {
   const cow = { cattleId: 'c-1', cattleCode: 'BHX-B2-061', barnName: 'Vỗ béo B2' };
   for (const [prompt, path, type] of [

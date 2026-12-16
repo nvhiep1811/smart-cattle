@@ -181,7 +181,7 @@ export function StackedPhotos({
         state === 'failed' && local && onRetry ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Thử gửi lại ảnh"
+            accessibilityLabel={t`Thử gửi lại ảnh`}
             hitSlop={8}
             onPress={() => onRetry((shown as StackPhoto).uri)}
             style={{
@@ -202,7 +202,7 @@ export function StackedPhotos({
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ fontSize: u(12), fontWeight: '700', color: '#fff' }}
             >
-              Thử lại
+              {t`Thử lại`}
             </Text>
           </Pressable>
         ) : state === 'queued' ? (
@@ -248,7 +248,7 @@ export function StackedPhotos({
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ fontSize: u(12), fontWeight: '600', color: '#ffffff' }}
             >
-              Đang gửi {photos.filter((p) => p.state === 'sent').length}/{photos.length}
+              {t`Đang gửi`} {photos.filter((p) => p.state === 'sent').length}/{photos.length}
             </Text>
           </View>
         ) : (

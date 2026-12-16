@@ -11,6 +11,7 @@ import com.smartcattle.core_service.domain.agent.planning.GeminiAdviceDecoder;
 import com.smartcattle.core_service.domain.agent.planning.GeminiIntentDecoder;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.AdviceRequest;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;
 import com.smartcattle.core_service.integration.ai.gateway.RoutingAiGateway;
@@ -69,6 +70,10 @@ class GatewayAgentRegressionTest {
             String json = "{\"paragraphs\":[\"" + paragraph + "\"],\"factIds\":[],\"guidanceCodes\":[]}";
             try (var gateway = gateway((route, input) -> {
                 assertThat(input.user()).contains("GENERAL").doesNotContain("credentials", "source");
+                assertThat(input.system()).doesNotContain("the health book for observations");
+                var paragraphs = JsonMapper.builder().build().readTree(input.outputSchema()).at("/properties/paragraphs");
+                assertThat(paragraphs.path("maxItems").asInt()).isEqualTo(2);
+                assertThat(paragraphs.at("/items/maxLength").asInt()).isEqualTo(260);
                 return new GenerationOutput(json, List.of(), null, null);
             })) {
                 var generator = new GatewayAdviceGenerator(gateway, projection, new GeminiAdviceDecoder());
@@ -77,6 +82,24 @@ class GatewayAgentRegressionTest {
             }
         }
     }
+    @Test void explicitStepCountAppliesToTheCurrentGeneralQuestionOnly() {
+        var projection = new AgentAdviceGrounding();
+        for (String prompt : List.of("Gợi ý hai bước ngắn.", "Suggest two short steps.", "Giải thích bước 2",
+                "Previous general answer: two steps\nCurrent question:\nExplain the second step")) {
+            try (var gateway = gateway((route, input) -> {
+                var paragraphs = JsonMapper.builder().build().readTree(input.outputSchema()).at("/properties/paragraphs");
+                int min = prompt.startsWith("Gợi") || prompt.startsWith("Suggest") ? 2 : 1;
+                assertThat(paragraphs.path("minItems").asInt()).isEqualTo(min);
+                return new GenerationOutput("""
+                        {"paragraphs":["Keep dry.","Check daily."],"factIds":[],"guidanceCodes":[]}
+                        """, List.of(), null, null);
+            })) {
+                new GatewayAdviceGenerator(gateway, projection, new GeminiAdviceDecoder())
+                        .generate(new AdviceRequest(prompt, "en", projection.general()));
+            }
+        }
+    }
+
     @Test void invalidInputNeverDispatches() {
         AtomicInteger calls = new AtomicInteger();
         try (var gateway = gateway((route, input) -> { calls.incrementAndGet(); return null; })) {

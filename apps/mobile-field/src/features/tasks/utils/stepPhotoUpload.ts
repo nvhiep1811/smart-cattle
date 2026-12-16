@@ -1,3 +1,4 @@
+import { translate } from '@smartcattle/i18n';
 import * as Crypto from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
@@ -21,7 +22,16 @@ async function uploadPhoto(
   fileName: string,
 ): Promise<string> {
   if (Platform.OS !== 'web' && photo.uri.startsWith('file://') && !new File(photo.uri).exists) {
-    throw new ApiError(410, 'LOCAL_FILE_MISSING', 'Ảnh tạm trên máy không còn, cần chụp lại.');
+    throw new ApiError(
+      410,
+      'LOCAL_FILE_MISSING',
+      translate(
+        /*i18n*/ {
+          id: 'field.stepPhotoUpload.missing',
+          message: 'Ảnh tạm trên máy không còn, cần chụp lại.',
+        },
+      ),
+    );
   }
   const jpeg =
     purpose === 'LOT_DOCUMENT'
@@ -44,14 +54,33 @@ async function uploadPhoto(
   if (!meta.uploadPath || !meta.statusPath) throw new Error('Upload path missing');
   await putContent(farmId, meta.uploadPath, bytes, 'image/jpeg');
   // The server triggers scanning right after upload: poll quickly at first (250 ms → 1 s cap) for up to ~90 s.
-  for (let attempt = 0, delay = 250; attempt < 95; attempt++, delay = Math.min(Math.round(delay * 1.4), 1000)) {
+  for (
+    let attempt = 0, delay = 250;
+    attempt < 95;
+    attempt++, delay = Math.min(Math.round(delay * 1.4), 1000)
+  ) {
     const status = await getAttachment(farmId, meta.statusPath);
     if (status.state === 'READY' || status.state === 'BOUND') return meta.id;
     if (status.state === 'REJECTED' || status.state === 'DELETED')
-      throw new ApiError(422, 'PHOTO_REJECTED', 'Ảnh không hợp lệ, cần chụp lại.');
+      throw new ApiError(
+        422,
+        'PHOTO_REJECTED',
+        translate(
+          /*i18n*/ {
+            id: 'field.stepPhotoUpload.invalid',
+            message: 'Ảnh không hợp lệ, cần chụp lại.',
+          },
+        ),
+      );
     await wait(delay);
   }
-  throw new ApiError(504, 'PHOTO_SCAN_TIMEOUT', 'Kiểm tra ảnh quá thời gian chờ.');
+  throw new ApiError(
+    504,
+    'PHOTO_SCAN_TIMEOUT',
+    translate(
+      /*i18n*/ { id: 'field.stepPhotoUpload.timeout', message: 'Kiểm tra ảnh quá thời gian chờ.' },
+    ),
+  );
 }
 
 /** One step photo of my task, to bind to the step. */

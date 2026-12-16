@@ -1,3 +1,4 @@
+import { t as ui } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { CircleHelp, PackageX, SearchX, Wrench, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
@@ -8,10 +9,18 @@ import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 
 export const BLOCKED_TEXT: Record<BlockedReason, string> = {
-  MISSING_SUPPLY: 'Thiếu vật tư',
-  NO_CATTLE: 'Không thấy bò',
-  EQUIPMENT: 'Thiết bị hỏng',
-  OTHER: 'Lý do khác',
+  get MISSING_SUPPLY() {
+    return ui`Thiếu vật tư`;
+  },
+  get NO_CATTLE() {
+    return ui`Không thấy bò`;
+  },
+  get EQUIPMENT() {
+    return ui`Thiết bị hỏng`;
+  },
+  get OTHER() {
+    return ui`Lý do khác`;
+  },
 };
 const ICON: Record<BlockedReason, LucideIcon> = {
   MISSING_SUPPLY: PackageX,
@@ -42,8 +51,8 @@ export function BlockedSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title="Không làm được"
-      description="Chủ trại nhận báo ngay và quyết định giao người khác, đổi giờ hoặc huỷ."
+      title={tr`Không làm được`}
+      description={tr`Chủ trại nhận báo ngay và quyết định giao người khác, đổi giờ hoặc huỷ.`}
     >
       <View style={{ gap: u(12) }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: u(8) }}>
@@ -89,7 +98,7 @@ export function BlockedSheet({
           onChangeText={setNote}
           multiline
           maxLength={500}
-          placeholder="Nhập ghi chú"
+          placeholder={tr`Nhập ghi chú`}
           placeholderTextColor={colors.faint}
           maxFontSizeMultiplier={MAX_SCALE}
           style={{

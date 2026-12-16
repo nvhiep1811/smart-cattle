@@ -1,3 +1,4 @@
+import { translate } from '@smartcattle/i18n';
 import type {
   EvidenceKind,
   EvidenceValue,
@@ -11,23 +12,47 @@ import type { EvidenceAction, TaskGroupKey } from '../types';
 // task onto it and reads what a worker types in.
 
 export const EVIDENCE_LABELS: Record<EvidenceKind, string> = {
-  cam: 'Ảnh',
+  get cam() {
+    return translate(/*i18n*/ { id: 'field.taxonomy.photo', message: 'Ảnh' });
+  },
   vid: 'Video',
-  doc: 'Giấy tờ',
-  num: 'Số đếm',
-  kg: 'Cân kg',
-  temp: 'Nhiệt độ',
-  tag: 'Thẻ tai',
-  ok: 'Xác nhận',
-  trough: 'Máng',
+  get doc() {
+    return translate(/*i18n*/ { id: 'field.taxonomy.document', message: 'Giấy tờ' });
+  },
+  get num() {
+    return translate(/*i18n*/ { id: 'field.taxonomy.count', message: 'Số đếm' });
+  },
+  get kg() {
+    return translate(/*i18n*/ { id: 'field.taxonomy.weight', message: 'Cân kg' });
+  },
+  get temp() {
+    return translate(/*i18n*/ { id: 'field.taxonomy.temperature', message: 'Nhiệt độ' });
+  },
+  get tag() {
+    return translate(/*i18n*/ { id: 'field.taxonomy.tags', message: 'Thẻ tai' });
+  },
+  get ok() {
+    return translate(/*i18n*/ { id: 'field.taxonomy.confirm', message: 'Xác nhận' });
+  },
+  get trough() {
+    return translate(/*i18n*/ { id: 'field.taxonomy.trough', message: 'Máng' });
+  },
 };
 
 /** Review levels worded for the person doing the work. */
 export const REVIEW_TEXT: Record<ReviewLevel, string> = {
-  auto: 'Tự hoàn tất khi nộp đủ',
-  light: 'Chủ trại xem nhanh',
-  verify: 'Chủ trại đối soát',
-  strict: 'Chủ trại duyệt bắt buộc',
+  get auto() {
+    return translate(/*i18n*/ { id: 'field.taxonomy.auto', message: 'Tự hoàn tất khi nộp đủ' });
+  },
+  get light() {
+    return translate(/*i18n*/ { id: 'field.taxonomy.light', message: 'Chủ trại xem nhanh' });
+  },
+  get verify() {
+    return translate(/*i18n*/ { id: 'field.taxonomy.verify', message: 'Chủ trại đối soát' });
+  },
+  get strict() {
+    return translate(/*i18n*/ { id: 'field.taxonomy.strict', message: 'Chủ trại duyệt bắt buộc' });
+  },
 };
 
 const ICON: Record<EvidenceKind, string> = {

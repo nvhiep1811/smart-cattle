@@ -1,4 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
+import { shortDate } from '@/i18n/fieldDate';
 import { router } from 'expo-router';
 import {
   Bell,
@@ -42,7 +43,7 @@ function when(iso: string, now = new Date()) {
   const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   return d.toDateString() === now.toDateString()
     ? hm
-    : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+    : shortDate(pad(d.getDate()), pad(d.getMonth() + 1));
 }
 
 /** Chuông của nhân viên: what the owner and the system sent, and the worker's own requests with their answers. */

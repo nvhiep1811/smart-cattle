@@ -1,6 +1,11 @@
 package com.smartcattle.core_service.domain.agent;
 
 import com.smartcattle.core_service.domain.agent.dialogue.AgentCattleCodeResolver;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.annotation.DirtiesContext;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import org.junit.jupiter.api.Test;
@@ -14,12 +19,22 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(properties = {
-        "spring.flyway.default-schema=phase3a3b_resolver_verify",
-        "spring.jpa.properties.hibernate.default_schema=phase3a3b_resolver_verify",
-        "spring.datasource.hikari.schema=phase3a3b_resolver_verify"})
+@SpringBootTest
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Transactional
 class AgentCattleCodeResolverIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+
+    @DynamicPropertySource
+    static void ownedSchema(DynamicPropertyRegistry registry) {
+        SCHEMA.bind(registry);
+    }
+
+    @AfterAll
+    static void cleanupSchema(@Autowired JdbcTemplate jdbc) {
+        SCHEMA.drop(jdbc);
+    }
+
     @Autowired JdbcTemplate jdbc;
     @Autowired AgentCattleCodeResolver resolver;
 

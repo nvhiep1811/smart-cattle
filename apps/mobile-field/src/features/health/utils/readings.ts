@@ -1,3 +1,5 @@
+import { fieldDecimal } from '../../../i18n/fieldNumber.ts';
+import { i18n, translate } from '@smartcattle/i18n';
 // "Cập nhật thông số": a worker's own readings of one cow (temperature, weight, signs, a skin scan, a note), sent to the
 // owner and kept out of the cow's record until accepted.
 
@@ -107,7 +109,7 @@ export function looksSick(temp: number | null, scanLabel: 'LSD' | 'HEALTHY' | nu
   return (temp != null && temp >= 39.5) || scanLabel === 'LSD';
 }
 
-const comma = (v: string) => v.replace('.', ',');
+const comma = (v: string) => fieldDecimal(v);
 
 /**
  * What the server saw, in the worker's words (the same order the owner reads): the temperature, what was seen, the AI,
@@ -123,14 +125,25 @@ export function signalWords(
   const rest: string[] = [];
   for (const s of signals) {
     if (s.key === 'FEVER')
-      temp.push(`${Number(s.value) >= 40 ? 'Sốt cao' : 'Sốt'} ${comma(s.value)} °C`);
+      temp.push(
+        i18n.locale === 'en'
+          ? `${Number(s.value) >= 40 ? 'High fever' : 'Fever'} ${comma(s.value)} °C`
+          : `${Number(s.value) >= 40 ? 'Sốt cao' : 'Sốt'} ${comma(s.value)} °C`,
+      );
     else if (s.key === 'SIGN') seen.push(signLabel(s.value));
     else if (s.key === 'OTHER_SIGN') seen.push(...typed);
     else if (s.key === 'AI')
       rest.push(
-        s.strength === 'STRONG' ? `AI nghi viêm da ${s.value}%` : `AI hơi nghi ${s.value}%`,
+        s.strength === 'STRONG'
+          ? i18n.locale === 'en'
+            ? `AI suspects skin disease: ${s.value}%`
+            : `AI nghi viêm da ${s.value}%`
+          : i18n.locale === 'en'
+            ? `Uncertain AI result: ${s.value}%`
+            : `AI hơi nghi ${s.value}%`,
       );
-    else if (s.key === 'WEIGHT_DROP') rest.push(`Sụt ${comma(s.value)} kg`);
+    else if (s.key === 'WEIGHT_DROP')
+      rest.push(i18n.locale === 'en' ? `Lost ${comma(s.value)} kg` : `Sụt ${comma(s.value)} kg`);
   }
   return [...temp, ...(seen.length ? [seen.join(', ')] : []), ...rest].join(' · ');
 }
@@ -138,28 +151,68 @@ export function signalWords(
 /** Maps a failed POST /work-tasks/readings error to an accurate Vietnamese worker message. */
 export function readingsSubmitError(error: unknown): string {
   const status =
-    typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    typeof error.status === 'number'
       ? error.status
       : null;
   const message =
-    typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof error.message === 'string'
       ? error.message
       : '';
-  if (status === 400) return 'Phiếu chưa hợp lệ. Kiểm tra lại số đo rồi gửi.';
+  if (status === 400)
+    return translate(
+      /*i18n*/ {
+        id: 'field.readings.invalid',
+        message: 'Phiếu chưa hợp lệ. Kiểm tra lại số đo rồi gửi.',
+      },
+    );
   if (status === 403) {
     if (/diagnosis preview/i.test(message)) {
-      return 'Ảnh AI cận da đã hết hạn (quá 15 phút). Chạm vào ảnh cận da để quét lại rồi gửi.';
+      return translate(
+        /*i18n*/ {
+          id: 'field.readings.expired',
+          message:
+            'Ảnh AI cận da đã hết hạn (quá 15 phút). Chạm vào ảnh cận da để quét lại rồi gửi.',
+        },
+      );
     }
-    return 'Bạn không có quyền gửi phiếu này hoặc ảnh AI đã hết hạn. Kiểm tra lại rồi gửi.';
+    return translate(
+      /*i18n*/ {
+        id: 'field.readings.forbidden',
+        message: 'Bạn không có quyền gửi phiếu này hoặc ảnh AI đã hết hạn. Kiểm tra lại rồi gửi.',
+      },
+    );
   }
   if (status === 404) {
-    return 'Ảnh chụp không còn trên máy chủ (đã quá hạn). Chạm vào ảnh để gửi lại.';
+    return translate(
+      /*i18n*/ {
+        id: 'field.readings.missing',
+        message: 'Ảnh chụp không còn trên máy chủ (đã quá hạn). Chạm vào ảnh để gửi lại.',
+      },
+    );
   }
   if (status === 409) {
-    return 'Phiếu này đã được gửi trước đó hoặc chuồng cách ly đã thay đổi. Kiểm tra lại.';
+    return translate(
+      /*i18n*/ {
+        id: 'field.readings.conflict',
+        message: 'Phiếu này đã được gửi trước đó hoặc chuồng cách ly đã thay đổi. Kiểm tra lại.',
+      },
+    );
   }
   if (status != null && status >= 500) {
-    return 'Máy chủ đang bận. Thử gửi lại sau vài giây.';
+    return translate(
+      /*i18n*/ {
+        id: 'field.readings.busy',
+        message: 'Máy chủ đang bận. Thử gửi lại sau vài giây.',
+      },
+    );
   }
-  return 'Chưa gửi được. Kiểm tra mạng rồi thử lại.';
+  return translate(
+    /*i18n*/ { id: 'field.readings.fail', message: 'Chưa gửi được. Kiểm tra mạng rồi thử lại.' },
+  );
 }

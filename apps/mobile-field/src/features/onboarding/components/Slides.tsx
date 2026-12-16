@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { View, type ViewStyle } from 'react-native';
@@ -113,6 +114,7 @@ function TopShade({ d, alpha = 0.55 }: { d: Design; alpha?: number }) {
 }
 
 export function SlideIntro(props: SlideMotion) {
+  const { t: tr } = useLingui();
   const d = useDesign();
   const w = d.u(342);
   const m = useSlideMotion(props, d.width, d.u(40));
@@ -147,7 +149,7 @@ export function SlideIntro(props: SlideMotion) {
         </Animated.View>
       </Animated.View>
       <BrandMark entering={enterRise(150)} />
-      <Headline d={d} lines={['Nuôi bò thịt.', 'Nghĩ ít hơn.']} {...HEADLINE} motion={m.head} />
+      <Headline d={d} lines={[tr`Nuôi bò thịt.`, tr`Nghĩ ít hơn.`]} {...HEADLINE} motion={m.head} />
     </View>
   );
 }
@@ -156,6 +158,7 @@ export function SlideIntro(props: SlideMotion) {
 const FARMER_ASPECT = 759 / 720;
 
 export function SlideChecklist(props: SlideMotion) {
+  const { t: tr } = useLingui();
   const d = useDesign();
   const w = d.u(350);
   const m = useSlideMotion(props, d.width, d.u(40));
@@ -183,7 +186,7 @@ export function SlideChecklist(props: SlideMotion) {
         <Animated.View entering={enterArt} style={{ flex: 1 }}>
           <Image
             source={require('@/assets/images/onboarding/farmer-checklist.webp')}
-            accessibilityLabel="Tranh khắc người chăm bò cầm bảng việc cần làm bên máng cỏ"
+            accessibilityLabel={tr`Tranh khắc người chăm bò cầm bảng việc cần làm bên máng cỏ`}
             contentFit="contain"
             style={{ width: '100%', height: '100%' }}
           />
@@ -192,7 +195,7 @@ export function SlideChecklist(props: SlideMotion) {
       <BrandMark entering={enterRise(150)} />
       <Headline
         d={d}
-        lines={['Checklist công việc,', 'theo dõi online.']}
+        lines={[tr`Checklist công việc,`, tr`theo dõi online.`]}
         {...HEADLINE}
         motion={m.head}
       />
@@ -204,6 +207,7 @@ export function SlideChecklist(props: SlideMotion) {
 const SCAN_PHOTO = { w: 534, h: 768, x: 420, y: 487 };
 
 export function SlideSkinScan(props: SlideMotion) {
+  const { t: tr } = useLingui();
   const d = useDesign();
   const { u } = d;
   const m = useSlideMotion(props, d.width, u(48));
@@ -242,7 +246,7 @@ export function SlideSkinScan(props: SlideMotion) {
           <Animated.View style={[{ flex: 1 }, m.media]}>
             <Image
               source={require('@/assets/images/onboarding/skin-scan.jpg')}
-              accessibilityLabel="Nhân viên trại cầm điện thoại quét da một con bò trong chuồng"
+              accessibilityLabel={tr`Nhân viên trại cầm điện thoại quét da một con bò trong chuồng`}
               contentFit="cover"
               style={{ flex: 1 }}
             />
@@ -273,7 +277,7 @@ export function SlideSkinScan(props: SlideMotion) {
           shadowRadius: u(10),
         }}
       />
-      <Headline d={d} lines={['AI quét da,', 'báo bệnh sớm.']} {...HEADLINE} motion={m.head} />
+      <Headline d={d} lines={[tr`AI quét da,`, tr`báo bệnh sớm.`]} {...HEADLINE} motion={m.head} />
     </View>
   );
 }

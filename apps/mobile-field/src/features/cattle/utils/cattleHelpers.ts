@@ -1,3 +1,4 @@
+import { translate } from '@smartcattle/i18n';
 import type { CattleSummary } from '../types';
 
 type BarnName = { id: string; name: string };
@@ -39,7 +40,10 @@ export function calculateCattleStats(cattle: CattleSummary[]) {
 
 export function formatCattleSubtitle(item: CattleSummary): string {
   const parts: string[] = [];
-  parts.push(item.barnName || 'Chuồng chung');
+  parts.push(
+    item.barnName ||
+      translate(/*i18n*/ { id: 'field.cattleHelpers.barn', message: 'Chuồng chung' }),
+  );
   if (item.breed) parts.push(item.breed);
   if (item.weightKg) parts.push(`${item.weightKg} kg`);
   return parts.join(' · ');

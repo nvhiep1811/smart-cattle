@@ -191,14 +191,29 @@ public class AgentConversationService {
             conversations.requireRoomForExchange(farmId, userId, conversationId);
             var invocation = invocations.begin(farmId, userId);
             if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
-            List<String> history = conversations.recentUserText(farmId, userId, conversationId).stream()
+            String question = prompt;
+            if (screenContextHints.isEmpty() && AgentAdviceContext.follows(prompt)) {
+                var prior = conversations.listStoredMessages(farmId, userId, conversationId, 1, 0);
+                if (!prior.isEmpty()) {
+                    var answer = prior.getFirst().message();
+                    question = AgentAdviceContext.extend(prompt, answer, messages);
+                    if (!question.equals(prompt)) adviceSources.requireHistoryVisible(farmId, userId, List.of(answer));
+                }
+            }
+            boolean continuation = !question.equals(prompt);
+            List<String> history = continuation ? List.of() : conversations.recentUserText(farmId, userId, conversationId).stream()
                     .filter(message -> !AgentPromptPrivacyPolicy.containsSensitiveData(message)).toList();
             invocations.requireCurrent(invocation, null);
-            evidence = AiFailureEvidence.UNKNOWN;
-            AgentIntent intent = screenContextHints.isEmpty()
-                    ? planner.plan(invocation, prompt, history)
-                    : planner.plan(invocation, prompt, history, screenContextHints);
-            evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
+            AgentIntent intent;
+            if (continuation) {
+                intent = new AgentIntent(ReplyKind.ADVICE, "none", null, null, null, null, null, null);
+            } else {
+                evidence = AiFailureEvidence.UNKNOWN;
+                intent = screenContextHints.isEmpty()
+                        ? planner.plan(invocation, prompt, history)
+                        : planner.plan(invocation, prompt, history, screenContextHints);
+                evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
+            }
             if (intent == null || intent.kind() == null) {
                 throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner returned no safe intent");
             }
@@ -206,11 +221,11 @@ public class AgentConversationService {
             AgentTurn turn;
             if (intent.kind() == ReplyKind.ADVICE) {
                 var context = advice.prepare(farmId, userId, intent);
-                // Planner already dispatched. Generator NO_DISPATCH cannot erase that evidence;
-                // if result finalization fails after a possible second call, retain UNKNOWN.
-                evidence = AiFailureEvidence.UNKNOWN;
                 invocations.requireCurrent(invocation, null);
-                var result = advice.generate(invocation, prompt, adviceLocale, context);
+                evidence = AiFailureEvidence.UNKNOWN;
+                var result = continuation
+                        ? advice.continueGeneral(invocation, question, adviceLocale, context)
+                        : advice.generate(invocation, prompt, adviceLocale, context);
                 turn = new AgentTurn(ReplyKind.ADVICE, null, result.content(), result.data(), result.sources(),
                         null, adviceLocale, null);
             } else {
@@ -220,7 +235,7 @@ public class AgentConversationService {
                     evidence = AiFailureEvidence.UNKNOWN;
                     invocations.requireCurrent(invocation, null);
                     var answer = readAnswers.compose(invocation, prompt, turn.toolName(), turn.data(), negotiated,
-                            history.isEmpty() ? null : history.getFirst());
+                            history.isEmpty() ? null : history.getLast());
                     if (answer.isPresent())
                         turn = new AgentTurn(ReplyKind.READ, turn.toolName(), answer.get(), turn.data(), turn.sources(),
                                 turn.suggestedToolName(), turn.replyLocale(), AgentReadPresentation.COMPOSED_VERSION);

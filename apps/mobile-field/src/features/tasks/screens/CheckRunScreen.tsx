@@ -1,4 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
+import { shortDate } from '@/i18n/fieldDate';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -40,7 +41,7 @@ import { barnName } from '../utils/month';
 const GAP = 8;
 
 /** "11/11" of a local business time. */
-const day = (at: string) => `${at.slice(8, 10)}/${at.slice(5, 7)}`;
+const day = (at: string) => shortDate(at.slice(8, 10), at.slice(5, 7));
 /** Whole days from then to now. */
 const daysAgo = (at: string) =>
   Math.max(0, Math.floor((Date.now() - new Date(at).getTime()) / 86_400_000));
@@ -200,10 +201,11 @@ export function CheckRunScreen({
           ? split.held
           : s.skipped;
   const check = last.data ?? null;
+  const ago = check ? daysAgo(check.at) : 0;
   const lastWords = check
     ? (() => {
         const numbers = measured(check.temperature, check.weightKg);
-        const ago = daysAgo(check.at);
+
         return numbers ? t`Lần trước ${numbers} · ${ago} ngày` : t`Lần trước · ${ago} ngày`;
       })()
     : last.isLoading
@@ -295,7 +297,7 @@ export function CheckRunScreen({
             />
             <ValueRow
               label={t`Lần trước`}
-              value={check ? t`${daysAgo(check.at)} ngày` : lastWords ? '—' : ''}
+              value={check ? t`${ago} ngày` : lastWords ? '—' : ''}
               tone="muted"
             />
           </Rows>
