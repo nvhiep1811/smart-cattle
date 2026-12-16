@@ -95,7 +95,11 @@ record AgentDraftContext(
     private static final Pattern OPEN_DRAFT_STOP = Pattern.compile(
             "(?iu)(?:thôi(?:(?:\\s*,\\s*|\\s+)không\\s+giao\\s+việc(?:\\s+đó)?\\s+nữa)?|stop)\\s*[.!]*");
 
-    record TurnEntry(String text, LocalDateTime anchorAt, String anchorZone) {
+    record TurnEntry(String text, LocalDateTime anchorAt, String anchorZone, WorkRevision work) {
+        TurnEntry(String text, LocalDateTime anchorAt, String anchorZone) {
+            this(text, anchorAt, anchorZone, null);
+        }
+
         TurnEntry {
             text = AgentInputNormalizer.normalize(text);
         }
@@ -153,6 +157,11 @@ record AgentDraftContext(
     /** True when this turn is an explicit edit of {@link #revisableProposalId()}, the proposal drafted just before it. */
     boolean isProposalRevision() {
         return revisableProposalId != null;
+    }
+
+    WorkRevision revision() {
+        return isProposalRevision() && owner && !delegated && !activeTurns.isEmpty()
+                ? activeTurns.getFirst().work() : null;
     }
 
     static boolean hasCorrectionCue(String text) {

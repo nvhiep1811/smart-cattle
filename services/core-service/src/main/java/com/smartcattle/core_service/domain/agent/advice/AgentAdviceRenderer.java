@@ -14,11 +14,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Server owns warnings, values and fallbacks; a model cannot suppress them. */
 @Component
 public class AgentAdviceRenderer {
     private static final int MAX_CONTENT_LENGTH = 2000;
+    // Count function words in provider prose only; Vietnamese names in substituted facts are valid in English.
+    private static final Pattern VI_WORD = Pattern.compile("(?iU)\\b(?:việc|của|nên|và|giữ|sẽ|để|được|cần|hãy|bạn|giúp|trong|cho|với|trại|các)\\b");
+    private static final Pattern EN_WORD = Pattern.compile("(?iU)\\b(?:the|your|with|should|can|you|keep|and|from|this|that|are|have)\\b");
     private static final MessageSource DEFAULT_BUNDLE = defaultBundle();
 
     private final MessageSource messages;
@@ -47,6 +51,11 @@ public class AgentAdviceRenderer {
                 }
             }
         } else {
+            String prose = String.join(" ", advice.paragraphs());
+            long vi = VI_WORD.matcher(prose).results().count();
+            long en = EN_WORD.matcher(prose).results().count();
+            if (("en".equals(locale.getLanguage()) && vi >= 3 && en == 0)
+                    || ("vi".equals(locale.getLanguage()) && en >= 3 && vi == 0)) return fallback(request);
             paragraphs.addAll(advice.paragraphs());
             for (Fact fact : request.grounding().facts()) {
                 String token = "{{" + fact.id() + "}}";
@@ -87,9 +96,11 @@ public class AgentAdviceRenderer {
 
     public RenderedAdvice fallback(AdviceRequest request) {
         Locale locale = locale(request);
-        StringBuilder content = new StringBuilder(text("agent.advice.fallback.header", locale));
+        boolean general = request.grounding().contextStatus() == ContextStatus.GENERAL;
+        StringBuilder content = new StringBuilder(text(general
+                ? "agent.advice.fallback.general" : "agent.advice.fallback.header", locale));
         String warnings = warnings(request, locale);
-        if (request.grounding().facts().isEmpty()) {
+        if (!general && request.grounding().facts().isEmpty()) {
             content.append(' ').append(text("agent.advice.fallback.no-data", locale));
         }
         for (Fact fact : request.grounding().facts()) {

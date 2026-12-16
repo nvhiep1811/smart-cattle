@@ -44,6 +44,7 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.UUID;
+import java.util.Map;
 import com.smartcattle.core_service.common.i18n.UiLocale;
 import org.springframework.context.MessageSource;
 import com.smartcattle.core_service.domain.agent.planning.AgentDraftPromptContext;
@@ -191,6 +192,13 @@ public class AgentActionDraftService {
             AgentActionDraftChoice choice;
             if (draftContext != null && draftContext.isActionCancelled()) {
                 choice = new AgentActionDraftChoice.NoAction(AgentActionDraftChoice.Reason.UNSUPPORTED, null);
+            } else if (draftContext != null && draftContext.revision() != null) {
+                var revision = draftContext.revision();
+                choice = new AgentActionDraftChoice.ProposeTyped("work_task.create",
+                        providerJson.valueToTree(json.convertValue(revision.task(), Map.class)));
+            } else if (WorkDraftChecks.deadlineProblem(draftContext) != null) {
+                choice = new AgentActionDraftChoice.NoAction(AgentActionDraftChoice.Reason.MISSING_DETAILS,
+                        AgentActionDraftChoice.MissingField.MULTIPLE);
             } else {
                 AgentDraftPromptContext promptContext = draftContext == null
                         ? AgentDraftPromptContext.empty()
@@ -265,6 +273,12 @@ public class AgentActionDraftService {
         String evidence = draftContext == null ? prompt : draftContext.combinedEvidenceText();
         if (draftContext != null && draftContext.isActionCancelled()) {
             return new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.cancelled"), null);
+        }
+        if (draftContext != null && draftContext.revision() != null && draftContext.revision().question() != null) {
+            var revision = draftContext.revision();
+            var question = messages.getMessage("agent.draft.work." + revision.question(),
+                    new Object[]{revision.task().busyUntil().toLocalTime()}, UiLocale.current());
+            return new DraftDecision(Kind.CLARIFICATION, question, null);
         }
         if (choice instanceof AgentActionDraftChoice.NoAction noAction) {
             if (!delegated && !selfOwner

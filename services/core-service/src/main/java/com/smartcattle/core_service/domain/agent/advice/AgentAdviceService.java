@@ -9,6 +9,7 @@ import com.smartcattle.core_service.domain.business_tool.read.ToolQueryPolicy;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.AdviceRequest;
+import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.ContextStatus;
 import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.Grounding;
 import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.RenderedAdvice;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
@@ -58,5 +59,12 @@ public class AgentAdviceService {
         AdviceRequest request = new AdviceRequest(prompt, locale, context);
         try { return renderer.generated(request, generator.generate(invocation, request)); }
         catch (AiProviderFailure unavailable) { return renderer.fallback(request); }
+    }
+
+    /** No planner ran: preserve the sole provider call's failure evidence for quota settlement. */
+    public RenderedAdvice continueGeneral(AiInvocationContext invocation, String prompt, String locale, Grounding context) {
+        if (context.contextStatus() != ContextStatus.GENERAL) throw new AppException(ErrorCode.INVALID_INPUT);
+        AdviceRequest request = new AdviceRequest(prompt, locale, context);
+        return renderer.generated(request, generator.generate(invocation, request));
     }
 }
