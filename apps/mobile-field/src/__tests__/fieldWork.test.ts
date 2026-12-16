@@ -5,12 +5,19 @@ import {
   cowTimeline,
   herdOrder,
   scoreTone,
+  stamp,
   tempTone,
 } from '../features/cattle/utils/cowView.ts';
 import { actionsFor, findActions } from '../features/act/utils/actions.ts';
 import { plan, readKg, readTemp } from '../features/health/utils/report.ts';
 import { checkRequest, requestTitle, statusLook } from '../features/requests/utils/requests.ts';
 import { noticeKind, noticeLink, splitNotices } from '../features/notifications/utils/notice.ts';
+
+test('scan timestamps follow the calendar date order without shifting the local time', () => {
+  const scan = '2026-12-16T19:05:00';
+  assert.equal(stamp(scan, 'vi'), '19:05 · 16/12');
+  assert.equal(stamp(scan, 'en'), '19:05 · 12/16');
+});
 
 test('tempTone reads a reading the way the triage does', () => {
   assert.equal(tempTone(null), 'none');
@@ -164,6 +171,10 @@ test("cowTimeline gathers one person's minute into one moment and keeps another 
   assert.deepEqual(
     days.map((d) => d.label),
     ['Hôm qua · 11/11', '20/08'],
+  );
+  assert.deepEqual(
+    cowTimeline(log, new Date(2026, 10, 12, 8, 0), 'en').map((d) => d.label),
+    ['Yesterday · 11/11', '08/20'],
   );
   // The weigh-in names no one, so it joins the readings sent that minute; Hùng's report stays his own.
   assert.deepEqual(

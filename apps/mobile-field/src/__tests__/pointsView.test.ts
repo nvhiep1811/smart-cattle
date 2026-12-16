@@ -192,11 +192,13 @@ describe('worker points user-facing view helpers', () => {
       handedInAt: null,
     });
     const vi = describePointLine(raw, new Set(), 'vi');
+    assert.equal(vi.dayLabel, '01/12');
     assert.equal(vi.title, 'Việc khác');
     assert.equal(vi.context, 'Chuồng A');
     assert.equal(vi.explanation, 'Chủ trại đã duyệt việc khác');
 
     const en = describePointLine(raw, new Set(), 'en');
+    assert.equal(en.dayLabel, '12/01');
     assert.equal(en.explanation, 'Owner approved extra field work');
   });
 });

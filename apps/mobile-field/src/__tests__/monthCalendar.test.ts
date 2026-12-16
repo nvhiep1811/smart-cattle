@@ -45,6 +45,23 @@ describe('a month of work', () => {
     });
   });
 
+  it('counts open plan tasks today and later, without carrying past plan tasks forward', () => {
+    const tasks = [
+      task('missed', '2026-11-10T07:00:00', 'PLANNED'),
+      task('current', '2026-11-11T07:00:00', 'IN_PROGRESS'),
+      task('next', '2026-11-12T07:00:00', 'PLANNED'),
+      task('cancelled', '2026-11-12T08:00:00', 'CANCELLED'),
+      task('sent', '2026-11-11T08:00:00', 'IN_PROGRESS'),
+    ];
+    const plan = new Map(tasks.map((t) => [t.id, t.scheduledAt.slice(0, 10)]));
+    const review = new Map([['sent', 'SUBMITTED' as const]]);
+    assert.deepEqual(monthStats(tasks, review, plan, '2026-11-11'), {
+      doneDays: 0,
+      ahead: 2,
+      late: 0,
+    });
+  });
+
   it('reads the barn a worker goes to from the task text', () => {
     assert.equal(barnName('Chuồng A - Bò vỗ béo · thùng nước'), 'Chuồng A');
     assert.equal(barnName('Từ Chuồng cách ly · Khỏi bệnh'), 'Chuồng cách ly');

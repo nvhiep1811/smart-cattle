@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.GeneratedAdvice;
+import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.GuidanceCode;
 import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.AdviceData;
 import com.smartcattle.core_service.domain.agent.planning.AgentAdviceGenerator;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
@@ -294,6 +295,41 @@ class AgentGroundedAdviceIntegrationTest {
         ask(actor, conversation, "barn.get " + barn, AgentRetryTestFixtures.key(), 403);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_messages WHERE conversation_id=?", Integer.class, conversation)).isZero();
         assertThat(provider.generations).hasValue(1);
+    }
+
+    @Test void explicitGeneralFollowUpUsesLastAnswerWithoutPlanningAgainOrReplayingTwice() throws Exception {
+        Actor actor = owner();
+        UUID conversation = conversation(actor);
+        provider.httpGenerator = request -> new GeneratedAdvice(List.of("Lót nền.", "Giữ khô."), List.of(),
+                List.of(GuidanceCode.RECORD_OBSERVATIONS, GuidanceCode.CONSULT_VETERINARIAN));
+        var first = ask(actor, conversation, "none", AgentRetryTestFixtures.key(), 201, "vi");
+        assertThat(first.path("content").asText()).contains("Ghi nhận quan sát", "Tham khảo bác sĩ");
+        provider.httpGenerator = request -> {
+            assertThat(request.prompt()).contains("Lót nền.", "Giữ khô.")
+                    .doesNotContain("Không thay thế chẩn đoán", "Ghi nhận quan sát", "Tham khảo bác sĩ");
+            return new GeneratedAdvice(List.of("Check the trough."), List.of(), List.of());
+        };
+        String key = AgentRetryTestFixtures.key();
+        String prompt = "Can you elaborate on the second step?";
+        JsonNode result = ask(actor, conversation, prompt, key, 201, "en");
+        assertThat(result.path("content").asText()).startsWith("Check the trough.");
+        assertThat(ask(actor, conversation, prompt, key, 201, "en")).isEqualTo(result);
+        assertThat(provider.plans).hasValue(1);
+        assertThat(provider.generations).hasValue(2);
+        assertThat(jdbc.queryForObject("SELECT sum(used) FROM farm_ai_usage_buckets WHERE farm_id=?",
+                Long.class, actor.farm())).isEqualTo(2);
+    }
+
+    @Test void unavailableSoleAdviceCallDoesNotTurnNoDispatchIntoAChargedFallback() throws Exception {
+        Actor actor = owner();
+        UUID conversation = conversation(actor);
+        ask(actor, conversation, "none", AgentRetryTestFixtures.key(), 201);
+        provider.fail = true;
+        ask(actor, conversation, "Giải thích thêm ý thứ hai", AgentRetryTestFixtures.key(), 503);
+        assertThat(provider.plans).hasValue(1);
+        assertThat(provider.generations).hasValue(2);
+        assertThat(jdbc.queryForObject("SELECT sum(used) FROM farm_ai_usage_buckets WHERE farm_id=?",
+                Long.class, actor.farm())).isEqualTo(1);
     }
 
     @Test void generalAdviceHasNoInventedSourcesAndLegacyNullDataStillReads() throws Exception {

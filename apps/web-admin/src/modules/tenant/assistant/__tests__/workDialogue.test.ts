@@ -5,6 +5,48 @@ import { resolveAgentSendMode, prepareAgentTurn } from '../assistantFeedback.ts'
 import { missingOf, shortAnswerFieldOf } from '../quickAnswers.ts';
 import * as feedback from '../assistantFeedback.ts';
 
+test('deadline answers and explicit edits stay in their draft; questions stay in Ask', () => {
+  for (const locale of ['vi', 'en-US']) {
+    for (const field of ['start', 'finish', 'task', 'assignee', 'deadline'] as const) {
+      const command = feedback.editCommand(field, locale) + '15:45';
+      assert.equal(
+        resolveAgentSendMode(command, 'ask', { hasRevisableProposal: true }),
+        'act',
+        command,
+      );
+    }
+  }
+  const followup = { hasDraftClarification: true, shortAnswerField: 'deadline' as const };
+  for (const input of [
+    'hạn 50 phút',
+    'deadline in 50 minutes',
+    'same as finish',
+    'bằng giờ kết thúc',
+    '50 phút',
+    'by 16:00',
+  ]) {
+    assert.equal(prepareAgentTurn(input, 'ask', followup).mode, 'act', input);
+    assert.equal(prepareAgentTurn(input, 'ask').mode, 'ask', input);
+  }
+  assert.equal(prepareAgentTurn('15 giờ 50', 'ask', followup).content, 'hạn 15:50');
+  assert.equal(prepareAgentTurn('3:50 p.m.', 'ask', followup, 'en').content, 'deadline 15:50');
+  for (const text of [
+    'đổi hạn sang 16:30',
+    'change the task to check troughs',
+    'đổi người làm sang @An, bắt đầu 15:45, hạn 17h',
+  ]) {
+    assert.equal(resolveAgentSendMode(text, 'ask', { hasRevisableProposal: true }), 'act', text);
+    assert.equal(resolveAgentSendMode(text, 'ask'), 'ask', text);
+  }
+  for (const text of [
+    'what is the deadline?',
+    'đổi hạn sang 16:00 được không?',
+    'do not change the task to wash',
+  ]) {
+    assert.equal(resolveAgentSendMode(text, 'ask', { hasRevisableProposal: true }), 'ask');
+  }
+});
+
 test('never pick the first namesake or replace a name inside a different word', () => {
   const names = [
     { name: 'An', id: 'first' },
