@@ -108,10 +108,10 @@ export const InventoryTable: React.FC<{
               <span className="truncate text-[12.5px] text-ink-muted">
                 {item.consumers.length > 0
                   ? item.consumers.every((c) => c.scope === 'LOT')
-                    ? t`${item.consumers.length} lô đang dùng`
+                    ? t`${{ consumerCount: item.consumers.length }} lô đang dùng`
                     : item.consumers.every((c) => c.scope === 'BARN')
-                      ? t`${item.consumers.length} chuồng đang dùng`
-                      : t`${item.consumers.length} nơi đang dùng`
+                      ? t`${{ consumerCount: item.consumers.length }} chuồng đang dùng`
+                      : t`${{ consumerCount: item.consumers.length }} nơi đang dùng`
                   : t`chưa có lịch dùng`}
               </span>
             </span>

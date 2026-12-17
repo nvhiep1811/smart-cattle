@@ -194,7 +194,7 @@ export const CowPanel: React.FC<CowPanelProps> = ({
 
   return (
     <aside
-      aria-label={t`Bò ${cow.code}`}
+      aria-label={t`Bò ${{ cattleCode: cow.code }}`}
       className={`${STATUS_COLOR[tone]} ${panelClass} flex min-h-0 flex-col bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]`}
     >
       <header
@@ -291,7 +291,7 @@ export const CowPanel: React.FC<CowPanelProps> = ({
           <Row label={t`Tăng trọng 30 ngày`}>
             {gain != null ? (
               <span className={`tabular-nums ${gain < GAIN_TARGET ? amber : ''}`}>
-                {t`${decimal(gain)} kg/ngày`}
+                {t`${{ gain: decimal(gain) }} kg/ngày`}
               </span>
             ) : (
               <span className="font-normal text-ink-muted">{t`Chưa đủ 2 lần cân`}</span>
@@ -357,7 +357,7 @@ export const CowPanel: React.FC<CowPanelProps> = ({
             {vac == null ? (
               <span className="font-normal text-ink-muted">{t`Chưa có lịch`}</span>
             ) : vac.overdue > 0 ? (
-              <span className="text-danger">{t`Trễ ${vac.overdue} mũi`}</span>
+              <span className="text-danger">{t`Trễ ${{ overdue: vac.overdue }} mũi`}</span>
             ) : (
               <>
                 <span>{t`Đúng lịch`}</span>

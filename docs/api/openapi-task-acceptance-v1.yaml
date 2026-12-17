@@ -1625,8 +1625,83 @@ paths:
         '400': {description: A dose listed twice, or doses of different vaccines}
         '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
         '409': {description: A dose not due then or already handed out, or the person has overlapping work}
+  /work-tasks/{id}/stock-receipt:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [TaskAcceptance]
+      operationId: getTaskStockReceipt
+      summary: Read the ordered quantities as farm owner (404 if empty)
+      responses:
+        '200':
+          description: Receipt lines in order
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {type: array, items: {$ref: '#/components/schemas/StockReceiptLine'}}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+    put:
+      tags: [TaskAcceptance]
+      operationId: putTaskStockReceipt
+      summary: Replace ordered lines for a stock intake task as farm owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lines]
+              properties:
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items: {$ref: '#/components/schemas/StockReceiptLineInput'}
+      responses:
+        '200':
+          description: Receipt lines in order
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {type: array, items: {$ref: '#/components/schemas/StockReceiptLine'}}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+        '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
 components:
   schemas:
+    StockReceiptLineInput:
+      type: object
+      required: [kind, itemId, quantity, unitPrice]
+      properties:
+        kind: {type: string, enum: [FEED, MEDICATION]}
+        itemId: {type: string, format: uuid}
+        quantity: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 100000000000, multipleOf: 0.001}
+        unitPrice: {type: number, minimum: 0, exclusiveMaximum: 100000000000000, multipleOf: 0.01}
+    StockReceiptLine:
+      allOf:
+        - $ref: '#/components/schemas/StockReceiptLineInput'
+        - type: object
+          required: [line, itemName, unit]
+          properties:
+            line: {type: integer, minimum: 0}
+            itemName: {type: string}
+            unit: {type: string}
+            movementId: {type: [string, 'null'], format: uuid}
     CatchUp:
       type: object
       required: [id, cattleId, cattleCode, lotName, title, missedOn, dueFrom]

@@ -40,7 +40,8 @@ export const FeedTypeDialog: React.FC<{ item?: StockItem; onClose: () => void }>
   const [name, setName] = draft.useField('name', item?.name ?? '');
   const [unit, setUnit] = draft.useField('unit', item?.unit ?? 'bao');
   const [kg, setKg] = draft.useField('kg', item?.kgPerUnit != null ? String(item.kgPerUnit) : '');
-  const [price, setPrice] = draft.useField('price',
+  const [price, setPrice] = draft.useField(
+    'price',
     item?.referencePrice != null ? String(item.referencePrice) : '',
   );
   const [confirmJump, setConfirmJump] = useState(false);

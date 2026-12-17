@@ -37,7 +37,12 @@ test('bootstrap commits localStore before calling ACK and persists cursor', asyn
   const kv = memoryKv();
   const local = new LocalStore(kv);
   const order: string[] = [];
-  let ackCall: { deviceId: string; cursor: string; trigger: SyncEventKind; itemsSent: number } | null = null;
+  let ackCall: {
+    deviceId: string;
+    cursor: string;
+    trigger: SyncEventKind;
+    itemsSent: number;
+  } | null = null;
 
   const engine = createSyncEngine({
     kv,
@@ -66,7 +71,13 @@ test('bootstrap commits localStore before calling ACK and persists cursor', asyn
     readChangesPage: async () => {
       throw new Error('should not call changes during initial bootstrap');
     },
-    acknowledgeSync: async (_farmId, deviceId, cursor, trigger, itemsSent): Promise<AckResponse> => {
+    acknowledgeSync: async (
+      _farmId,
+      deviceId,
+      cursor,
+      trigger,
+      itemsSent,
+    ): Promise<AckResponse> => {
       // Must already be committed in LocalStore before ACK is sent!
       assert.equal(local.getEntity('CATTLE', 'cow-1')?.code, 'SC-01');
       order.push('ack');
@@ -110,7 +121,11 @@ test('delta sync applies UPSERT/DELETE (cascading growth records) then ACKs, and
   const s = local.createStagingSession();
   s.putBatch([
     { entityType: 'CATTLE', entityId: 'cow-1', data: { id: 'cow-1', code: 'SC-01' } },
-    { entityType: 'GROWTH_RECORD', entityId: 'gr-1', data: { id: 'gr-1', cattleId: 'cow-1', weight: 300 } },
+    {
+      entityType: 'GROWTH_RECORD',
+      entityId: 'gr-1',
+      data: { id: 'gr-1', cattleId: 'cow-1', weight: 300 },
+    },
   ]);
   await s.commit();
 
@@ -130,7 +145,13 @@ test('delta sync applies UPSERT/DELETE (cascading growth records) then ACKs, and
     }),
     readChangesPage: async (): Promise<ChangesPage> => ({
       items: [
-        { sequence: 2, entityType: 'CATTLE', entityId: 'cow-2', operation: 'UPSERT', data: { id: 'cow-2', code: 'SC-02' } },
+        {
+          sequence: 2,
+          entityType: 'CATTLE',
+          entityId: 'cow-2',
+          operation: 'UPSERT',
+          data: { id: 'cow-2', code: 'SC-02' },
+        },
         { sequence: 3, entityType: 'CATTLE', entityId: 'cow-1', operation: 'DELETE', data: null },
       ],
       nextCursor: 'cursor-2',
@@ -172,7 +193,11 @@ test('falls back to bootstrap once when server returns SYNC_BOOTSTRAP_REQUIRED',
   const local = new LocalStore(kv);
   await kv.setItem(
     'smartcattle_sync_state:u1:f1',
-    JSON.stringify({ deviceId: 'dev-1', cursor: 'expired-cursor', lastSyncAt: '2026-10-01T00:00:00Z' }),
+    JSON.stringify({
+      deviceId: 'dev-1',
+      cursor: 'expired-cursor',
+      lastSyncAt: '2026-10-01T00:00:00Z',
+    }),
   );
   let bootstraps = 0;
   let ackCursor = '';

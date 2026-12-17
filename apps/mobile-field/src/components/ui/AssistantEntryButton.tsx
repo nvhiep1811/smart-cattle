@@ -29,7 +29,10 @@ export function AssistantEntryButton({ label, onPress }: { label: string; onPres
         style={{ width: u(24), height: u(24) }}
         contentFit="contain"
       />
-      <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(13), fontWeight: '600', color: colors.ink }}>
+      <Text
+        maxFontSizeMultiplier={MAX_SCALE}
+        style={{ fontSize: u(13), fontWeight: '600', color: colors.ink }}
+      >
         {label}
       </Text>
     </Pressable>

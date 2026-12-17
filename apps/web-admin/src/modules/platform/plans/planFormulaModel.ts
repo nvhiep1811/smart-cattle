@@ -48,7 +48,8 @@ export function isValidCows(f: PlanFormula, cows: number): boolean {
 }
 
 export function quotePlan(f: PlanFormula, cows: number): PlanQuote {
-  if (!isValidCows(f, cows)) throw new RangeError(`cows ${cows} is not a valid herd size for this plan`);
+  if (!isValidCows(f, cows))
+    throw new RangeError(`cows ${cows} is not a valid herd size for this plan`);
   const ai = (on: boolean, base: number, perCow: number) =>
     on ? roundHalfUp(base + perCow * cows) : null;
   return {

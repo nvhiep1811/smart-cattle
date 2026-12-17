@@ -10,9 +10,7 @@ test('English counts render on Android without native Intl.PluralRules', async (
   try {
     await import('../i18n/pluralRules.ts');
     const i18n = setupI18n({ locale: 'en', messages: { en, vi } });
-    const id = Object.keys(en).find((key) =>
-      JSON.stringify(en[key]).includes('["ahead","plural"'),
-    );
+    const id = Object.keys(en).find((key) => JSON.stringify(en[key]).includes('["ahead","plural"'));
     assert.ok(id);
     assert.equal(i18n._(id, { ahead: 1 }), '1 task left');
     assert.equal(i18n._(id, { ahead: 10 }), '10 tasks left');

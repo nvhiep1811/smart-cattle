@@ -126,7 +126,7 @@ const QuickPick: React.FC<{ draft: Draft; onPick: (from: number, to: number) => 
     { label: t`Cả kỳ`, from: 1, to: draft.lengthDays },
     ...draft.phases.map((p) => ({ label: p.name, from: p.fromDay, to: p.toDay })),
     ...Array.from({ length: weeks }, (_, i) => ({
-      label: t`Tuần ${i + 1}`,
+      label: t`Tuần ${{ number: i + 1 }}`,
       from: i * 7 + 1,
       to: Math.min(draft.lengthDays, i * 7 + 7),
     })),
@@ -213,7 +213,7 @@ const CareMethodsPage: React.FC = () => {
       dirty &&
       !(await ask({
         title: t`Bỏ thay đổi chưa lưu?`,
-        body: t`Các sửa đổi của “${draft?.name ?? ''}” sẽ mất nếu chuyển sang phương pháp khác.`,
+        body: t`Các sửa đổi của “${{ draftName: draft?.name ?? '' }}” sẽ mất nếu chuyển sang phương pháp khác.`,
         confirm: t`Bỏ thay đổi`,
         danger: true,
       }))
@@ -234,7 +234,7 @@ const CareMethodsPage: React.FC = () => {
       dirty &&
       !(await ask({
         title: t`Bỏ thay đổi chưa lưu?`,
-        body: t`Các sửa đổi của “${draft?.name ?? ''}” sẽ mất nếu chuyển sang loại khác.`,
+        body: t`Các sửa đổi của “${{ draftName: draft?.name ?? '' }}” sẽ mất nếu chuyển sang loại khác.`,
         confirm: t`Bỏ thay đổi`,
         danger: true,
       }))
@@ -509,14 +509,14 @@ const CareMethodsPage: React.FC = () => {
               {/* The calendar as a card like the day panel: green head band with the range, its size, the kind
                   filter and the quick picks, then the days. */}
               <section
-                aria-label={t`Ngày 1 – ${draft.lengthDays}`}
+                aria-label={t`Ngày 1 – ${{ lengthDays: draft.lengthDays }}`}
                 className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface`}
               >
                 <CarePanelHeader
                   tile={<CalendarDays className="h-[22px] w-[22px]" aria-hidden />}
-                  title={t`Ngày 1 – ${draft.lengthDays}`}
+                  title={t`Ngày 1 – ${{ lengthDays: draft.lengthDays }}`}
                   sub={
-                    t`${draft.phases.length} giai đoạn · ${sum.work} việc · ${sum.marks} mốc` +
+                    t`${{ phaseCount: draft.phases.length }} giai đoạn · ${{ workCount: sum.work }} việc · ${{ markCount: sum.marks }} mốc` +
                     (dirty ? t` · chưa lưu` : '')
                   }
                   actions={
@@ -595,8 +595,8 @@ const CareMethodsPage: React.FC = () => {
                         </strong>
                         <span className="text-white/65 tabular-nums">
                           {runs(picked).length === 1
-                            ? t`Ngày ${firstDay} → ${sortedPick.at(-1)}`
-                            : t`${runs(picked).length} khoảng ngày`}
+                            ? t`Ngày ${firstDay} → ${{ lastDay: sortedPick.at(-1) }}`
+                            : t`${{ rangeCount: runs(picked).length }} khoảng ngày`}
                         </span>
                         <button
                           type="button"
@@ -638,11 +638,15 @@ const CareMethodsPage: React.FC = () => {
                   <>
                     <CarePanelHeader
                       tile={editing ? KIND[editing.kind].label.slice(0, 1) : picked.length}
-                      title={editing ? editing.title : t`${picked.length} ngày đang chọn`}
+                      title={
+                        editing
+                          ? editing.title
+                          : t`${{ selectedCount: picked.length }} ngày đang chọn`
+                      }
                       sub={
                         editing
-                          ? t`Ngày ${editing.fromDay} → ${editing.toDay}`
-                          : t`Ngày ${firstDay} → ${sortedPick.at(-1)} của phương pháp`
+                          ? t`Ngày ${{ fromDay: editing.fromDay }} → ${{ toDay: editing.toDay }}`
+                          : t`Ngày ${firstDay} → ${{ lastDay: sortedPick.at(-1) }} của phương pháp`
                       }
                       onClose={closeForm}
                       closeLabel={editing ? t`Đóng` : t`Bỏ chọn`}

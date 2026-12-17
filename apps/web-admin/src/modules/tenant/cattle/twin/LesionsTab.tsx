@@ -92,8 +92,8 @@ export const LesionsTab: React.FC<{
             mirrored={side === 'RIGHT'}
             label={
               side === 'LEFT'
-                ? t`Hologram bò ${twin.code}, sườn trái, ${onSide.length} vị trí bệnh`
-                : t`Hologram bò ${twin.code}, sườn phải, ${onSide.length} vị trí bệnh`
+                ? t`Hologram bò ${{ twinCode: twin.code }}, sườn trái, ${{ sideCount: onSide.length }} vị trí bệnh`
+                : t`Hologram bò ${{ twinCode: twin.code }}, sườn phải, ${{ sideCount: onSide.length }} vị trí bệnh`
             }
           >
             {onSide.map((l) => {
@@ -104,7 +104,7 @@ export const LesionsTab: React.FC<{
                   key={l.number}
                   type="button"
                   onClick={() => setPicked(l.number)}
-                  aria-label={t`Vết ${two(l.number)}, ${placeOf(l)}`}
+                  aria-label={t`Vết ${{ number: two(l.number) }}, ${{ location: placeOf(l) }}`}
                   aria-pressed={on}
                   className="absolute h-7 w-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-focus"
                   style={{ left: `${x * 100}%`, top: `${l.y * 100}%` }}
@@ -158,7 +158,10 @@ export const LesionsTab: React.FC<{
       </section>
 
       <div className="flex min-h-0 flex-col gap-3.5">
-        <TwinPanel icon={Crosshair} title={t`Vị trí bệnh · ${lesions.length} vùng`}>
+        <TwinPanel
+          icon={Crosshair}
+          title={t`Vị trí bệnh · ${{ lesionCount: lesions.length }} vùng`}
+        >
           {lesions.length === 0 ? (
             <span className="text-sm text-ink-muted">
               <Trans>

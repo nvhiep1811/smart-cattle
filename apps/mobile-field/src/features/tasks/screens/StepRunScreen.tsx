@@ -15,7 +15,7 @@ import { useAndroidBack } from '@/hooks/useAndroidBack';
 import { colors } from '@/theme/colors';
 import { formatClock } from '@/utils/formatClock';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
-import { EvidenceCamera } from '../components/EvidenceCamera';
+import { EvidenceCamera } from '@/features/evidence';
 import { CardHead } from '../components/CowCardHead';
 import { MAX_PHOTOS, StackedPhotos } from '../components/StackedPhotos';
 import { PhotoSheet } from '../components/PhotoSheet';

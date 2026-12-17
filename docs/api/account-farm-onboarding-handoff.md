@@ -18,8 +18,7 @@ Contract: [API account/consent](openapi-account-farm-onboarding-v1.yaml),
    Bước này chỉ tạo tài khoản, không tạo trại.
 3. Response là session ứng dụng với `user.memberships: []`. FE cho khám phá/hướng dẫn,
    không tự đăng xuất, tạo trại hoặc sử dụng dữ liệu thật của một trại demo chung.
-4. `GET /account/onboarding` không cần `X-Farm-Id`. Chỉ trả memberships của mình,
-   canCreateFarm/freeAvailable, allocatedFreeFarmId, legacyOwner và cap sở hữu hiện tại.
+4. Đọc thông tin tài khoản và tư cách thành viên qua `GET /auth/me`. Chủ trại dùng `GET /account/overview` kèm `X-Farm-Id` để xem gói và mức sử dụng.
 5. Người dùng chủ động tạo trại sau khi chọn cách kích hoạt. API dữ liệu trại vẫn cần quyền tương ứng.
 
 Token email sống 24 giờ, draft 7 ngày. Resend đổi token cũ, không kéo dài draft. Username/email

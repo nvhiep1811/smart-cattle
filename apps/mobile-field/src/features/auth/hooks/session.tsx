@@ -16,7 +16,8 @@ import { getInstallationId, rotateInstallationId } from '@/lib/device';
 import { forgetImages } from '@/lib/protectedImages';
 import { clearPushRegistrationSyncState, revokeThisPhone } from '@/lib/push';
 import { withTimeout } from '@/lib/timeout';
-import { getMe, login, logout } from '@/api/auth.api';
+import { InvitationError } from '../utils/invitation';
+import { acceptEmploymentCode, getMe, login, logout } from '@/api/auth.api';
 import { noteAnswer, subscribeSessionEvents } from '@/sync';
 import { forgetBiometricLogin } from '../utils/biometric';
 import { decideFarmForbiddenAction } from '../utils/remoteSignOut';
@@ -36,7 +37,7 @@ type State =
 
 type Session = {
   state: State;
-  signIn: (username: string, password: string) => Promise<Profile>;
+  signIn: (username: string, password: string, code?: string) => Promise<Profile>;
   signOut: () => Promise<void>;
   /** Clears local session after POST /auth/change-password without calling /auth/logout (server already bumped tokenVersion). */
   completePasswordChange: (prefillAccount?: string) => Promise<void>;
@@ -165,9 +166,25 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, [farmId, queryClient]);
 
-  const signIn = useCallback(async (username: string, password: string) => {
+  const signIn = useCallback(async (username: string, password: string, code?: string) => {
     const res = await login(username, password, await getInstallationId());
-    const profile = toProfile(res.user);
+    let profile: Profile;
+    let accepted = false;
+    try {
+      if (code) {
+        const invitation = await acceptEmploymentCode(res.token, code);
+        accepted = true;
+        const me = await invitation.reload();
+        if (me.id !== res.user.id) throw new Error('Account mismatch');
+        profile = toProfile(me, invitation.membership);
+      } else {
+        profile = toProfile(res.user);
+      }
+    } catch (error) {
+      await logout(res.refreshToken).catch(() => undefined);
+      if (code) throw new InvitationError(accepted, error);
+      throw error;
+    }
     await setAuthSession(res.token, res.refreshToken);
     await setStorageItem(PROFILE_KEY, JSON.stringify(profile));
     await clearPushRegistrationSyncState().catch(() => undefined);

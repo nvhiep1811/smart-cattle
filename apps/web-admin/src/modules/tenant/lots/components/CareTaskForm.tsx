@@ -61,7 +61,7 @@ const Stepper: React.FC<{
         <button
           type="button"
           onClick={onMinus}
-          aria-label={t`Giảm ${label.toLowerCase()}`}
+          aria-label={t`Giảm ${{ label: label.toLowerCase() }}`}
           className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-0 bg-surface-sunken text-ink hover:bg-line"
         >
           <Minus className="h-4 w-4" aria-hidden />
@@ -72,7 +72,7 @@ const Stepper: React.FC<{
         <button
           type="button"
           onClick={onPlus}
-          aria-label={t`Tăng ${label.toLowerCase()}`}
+          aria-label={t`Tăng ${{ label: label.toLowerCase() }}`}
           className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-0 bg-surface-sunken text-ink hover:bg-line"
         >
           <Plus className="h-4 w-4" aria-hidden />
@@ -377,7 +377,7 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
                     type="time"
                     value={time}
                     onChange={(e) => setTimes(times.map((x, j) => (j === i ? e.target.value : x)))}
-                    aria-label={t`Giờ bắt đầu ${i + 1}`}
+                    aria-label={t`Giờ bắt đầu ${{ number: i + 1 }}`}
                     className="border-0 bg-transparent text-sm font-bold text-ink outline-none tabular-nums"
                   />
                   {times.length > 1 && !editing && (
@@ -410,10 +410,12 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
             value={t`${minutes} phút`}
             hint={
               times.some(Boolean)
-                ? t`xong ${times
-                    .filter(Boolean)
-                    .map((at) => endOf(at, minutes))
-                    .join(', ')}`
+                ? t`xong ${{
+                    endTimes: times
+                      .filter(Boolean)
+                      .map((at) => endOf(at, minutes))
+                      .join(', '),
+                  }}`
                 : undefined
             }
             onMinus={() => setMinutes(Math.max(5, minutes - 5))}
@@ -469,7 +471,7 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
                           <span className="truncate">{i.name}</span>
                           <span className="text-xs font-medium text-ink-muted tabular-nums">
                             {i.onHand != null
-                              ? t`còn ${i.onHand.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} ${i.unit}`
+                              ? t`còn ${{ onHand: i.onHand.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) }} ${{ unit: i.unit }}`
                               : t`chưa có số tồn`}
                             {d != null && t` · phân rã ${d} ngày`}
                           </span>
@@ -563,7 +565,8 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
             </h3>
             <span className="tabular-nums">
               {required} <Trans>bắt buộc</Trans>
-              {items.length > required && t` · ${items.length - required} tuỳ chọn`}
+              {items.length > required &&
+                t` · ${{ optionalCount: items.length - required }} tuỳ chọn`}
             </span>
           </div>
           <div className={`${group} overflow-hidden`}>
@@ -595,7 +598,7 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
                   <button
                     type="button"
                     onClick={() => editItems((list) => list.filter((_, j) => j !== i))}
-                    aria-label={t`Bỏ ${e.label}`}
+                    aria-label={t`Bỏ ${{ label: e.label }}`}
                     className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-ink-muted hover:text-[#d70015]"
                   >
                     <X className="h-4 w-4" aria-hidden />

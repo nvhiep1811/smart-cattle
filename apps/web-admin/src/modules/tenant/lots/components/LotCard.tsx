@@ -31,12 +31,12 @@ const num = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 0 
 /** When the lot ships: a date, "còn N ngày" near the end, overdue, or not set. */
 const shipping = ({ left, lot, length, done }: LotRow) => {
   const end = lot.expectedEndDate;
-  if (done) return end ? t`xuất ${dayMonth(end)}` : t`đã xong`;
+  if (done) return end ? t`xuất ${{ endDate: dayMonth(end) }}` : t`đã xong`;
   if (left == null) return t`chưa hẹn ngày xuất`;
-  if (left < 0) return t`quá ${-left} ngày`;
+  if (left < 0) return t`quá ${{ daysOver: -left }} ngày`;
   if (left === 0) return t`xuất hôm nay`;
   if (left <= 45) return t`còn ${left} ngày`;
-  return t`xuất ${dayMonth(end ?? addDays(lot.startDate ?? '', length ?? 0))}`;
+  return t`xuất ${{ endDate: dayMonth(end ?? addDays(lot.startDate ?? '', length ?? 0)) }}`;
 };
 
 /**
@@ -91,9 +91,9 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, report, owner, onDe
               size={16}
               label={
                 row.awaitingCases > 0
-                  ? t`${row.awaitingCases} ca chờ duyệt`
+                  ? t`${{ awaitingCases: row.awaitingCases }} ca chờ duyệt`
                   : row.cases > 0
-                    ? t`${row.cases} ca đang theo dõi`
+                    ? t`${{ cases: row.cases }} ca đang theo dõi`
                     : t`Lô khoẻ mạnh`
               }
             />
@@ -121,7 +121,7 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, report, owner, onDe
             <Tooltip label={t`Hồ sơ đàn bò của lô`} align="end">
               <Link
                 to={`/app/cattle?tab=sold&lot=${lot.id}`}
-                aria-label={t`Hồ sơ đàn bò của ${lot.name}`}
+                aria-label={t`Hồ sơ đàn bò của ${{ lotName: lot.name }}`}
                 className={glassIconButtonClass}
               >
                 <Layers className="h-[18px] w-[18px]" aria-hidden />
@@ -131,7 +131,7 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, report, owner, onDe
             // The lot's care calendar (the template it runs on, and which day it is at).
             <Link
               to={`/app/lots/plan/${lot.id}`}
-              aria-label={t`Lịch chăm sóc của ${lot.name}`}
+              aria-label={t`Lịch chăm sóc của ${{ lotName: lot.name }}`}
               title={t`Lịch chăm sóc`}
               className={glassIconButtonClass}
             >
@@ -175,9 +175,9 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, report, owner, onDe
           note={
             done
               ? row.heads > 0
-                ? t`còn ${row.heads} đang nuôi`
+                ? t`còn ${{ heads: row.heads }} đang nuôi`
                 : t`đã xuất hết`
-              : t`nhập ${row.intake}`
+              : t`nhập ${{ intake: row.intake }}`
           }
         >
           {done ? row.intake : row.heads} {t`con`}
@@ -186,7 +186,7 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, report, owner, onDe
           label={t`Cân TB`}
           note={
             row.gainKg != null
-              ? t`${row.gainKg >= 0 ? '+' : '−'}${num(Math.abs(row.gainKg))} kg từ lúc nhập`
+              ? t`${{ sign: row.gainKg >= 0 ? '+' : '−' }}${{ gain: num(Math.abs(row.gainKg)) }} kg từ lúc nhập`
               : undefined
           }
         >
@@ -194,7 +194,7 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, report, owner, onDe
         </CardStat>
         <CardStat
           label={t`Tăng trọng`}
-          note={t`mục tiêu ${decimal(GAIN_TARGET)}`}
+          note={t`mục tiêu ${{ targetGain: decimal(GAIN_TARGET) }}`}
           tone={
             row.adg == null
               ? 'text-ink-muted'
@@ -208,7 +208,7 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, report, owner, onDe
             to={`/app/reports?lot=${lot.id}`}
             className="text-inherit no-underline hover:underline focus-visible:outline-2 focus-visible:outline-focus"
           >
-            {row.adg != null ? t`${decimal(row.adg)} kg/ngày` : t`Chưa đủ cân`}
+            {row.adg != null ? t`${{ dailyGain: decimal(row.adg) }} kg/ngày` : t`Chưa đủ cân`}
           </Link>
         </CardStat>
         {owner ? (
@@ -218,7 +218,7 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, report, owner, onDe
               !fin
                 ? undefined
                 : fin.identifiedExpenses > 0 && row.intake > 0
-                  ? t`chi ${money(fin.identifiedExpenses / row.intake)}/con`
+                  ? t`chi ${{ costPerHead: money(fin.identifiedExpenses / row.intake) }}/con`
                   : t`chưa ghi chi`
             }
             tone={fin && fin.periodDifference > 0 ? 'text-brand-ink' : 'text-ink'}

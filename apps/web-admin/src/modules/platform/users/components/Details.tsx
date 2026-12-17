@@ -188,8 +188,8 @@ export const AccountDetail: React.FC<{ id: string; search: string }> = ({ id, se
                 title={a.enabled ? t`Khoá tài khoản` : t`Mở khoá tài khoản`}
                 consequence={
                   a.enabled
-                    ? t`${a.displayName || a.username} bị đăng xuất khỏi mọi thiết bị và không đăng nhập được nữa. Trại và dữ liệu của họ giữ nguyên.`
-                    : t`${a.displayName || a.username} đăng nhập lại được; phiên cũ vẫn bị huỷ.`
+                    ? t`${{ account: a.displayName || a.username }} bị đăng xuất khỏi mọi thiết bị và không đăng nhập được nữa. Trại và dữ liệu của họ giữ nguyên.`
+                    : t`${{ account: a.displayName || a.username }} đăng nhập lại được; phiên cũ vẫn bị huỷ.`
                 }
                 confirmLabel={a.enabled ? t`Khoá` : t`Mở khoá`}
                 danger={a.enabled}

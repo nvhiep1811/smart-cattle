@@ -33,7 +33,7 @@ import { KeyboardAwareView, PrimaryButton } from '@/components/ui';
 import { useKeyboardOpen } from '@/hooks/useKeyboardOverlap';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import { prefetchHomeData } from '@/lib/homePrefetch';
-import { useLaunchTransition } from '@/providers';
+import { useLaunchTransition } from '@/providers/LaunchTransition';
 import { errorFeedback, successFeedback } from '@/utils/motion';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import {
@@ -44,6 +44,7 @@ import {
   saveBiometricLogin,
   type BiometricInfo,
 } from '../utils/biometric';
+import { invitationCode, InvitationError } from '../utils/invitation';
 import { loginError } from '../utils/labels';
 import { useSession } from '../hooks/session';
 
@@ -82,6 +83,7 @@ export function LoginScreen() {
     state.status === 'signedOut' ? (state.prefillAccount ?? '') : '',
   );
   const [password, setPassword] = useState('');
+  const [invite, setInvite] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,6 +127,8 @@ export function LoginScreen() {
     if (busy) return;
     // The button stays solid as drawn; an empty form explains itself instead of greying out.
     if (!ready) return setError(tr`Nhập tài khoản và mật khẩu.`);
+    const code = invite === null ? undefined : invitationCode(invite);
+    if (code === null) return setError(tr`Nhập mã mời 8 ký tự do chủ trại cung cấp.`);
     Keyboard.dismiss();
     setBusy(true);
     setError(null);
@@ -133,7 +137,7 @@ export function LoginScreen() {
     try {
       await runTransition(
         async () => {
-          const profile = await signIn(username, password);
+          const profile = await signIn(username, password, code);
           const warm = prefetchHomeData(queryClient, profile, { timeoutMs: 1800 });
           router.replace('/home');
           await warm;
@@ -146,7 +150,18 @@ export function LoginScreen() {
       }
     } catch (err) {
       errorFeedback();
-      setError(loginError(err));
+      if (err instanceof InvitationError) {
+        if (err.accepted) {
+          setInvite(null);
+          setError(tr`Đã nhận lời mời. Đăng nhập lại để cập nhật trang trại.`);
+        } else if (err.cause instanceof ApiError && [0, 401, 429].includes(err.cause.status)) {
+          setError(loginError(err.cause));
+        } else if (err.cause instanceof ApiError && err.cause.status === 404) {
+          setError(tr`Chức năng nhận lời mời chưa được bật.`);
+        } else {
+          setError(tr`Chưa nhận được lời mời. Kiểm tra tài khoản, mã mời và thời hạn của mã.`);
+        }
+      } else setError(loginError(err));
     } finally {
       setBusy(false);
     }
@@ -480,23 +495,76 @@ export function LoginScreen() {
             </View>
           </View>
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/reset-password')}
+          {invite !== null && (
+            <TextInput
+              accessibilityLabel={tr`Mã mời làm việc`}
+              placeholder={tr`Mã mời làm việc (XXXX-XXXX)`}
+              placeholderTextColor="#71717a"
+              autoCapitalize="characters"
+              autoCorrect={false}
+              autoComplete="off"
+              editable={!busy}
+              maxLength={20}
+              value={invite}
+              onChangeText={setInvite}
+              onFocus={() => scrollToFocused()}
+              returnKeyType="go"
+              onSubmitEditing={submit}
+              style={[
+                type(u, 16, 21),
+                {
+                  backgroundColor: colors.field,
+                  color: colors.ink,
+                  minHeight: 52,
+                  paddingHorizontal: u(16),
+                  borderRadius: u(16),
+                },
+              ]}
+            />
+          )}
+          <View
             style={{
-              alignSelf: 'flex-end',
-              minHeight: 44,
-              justifyContent: 'center',
-              paddingHorizontal: u(4),
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
             }}
           >
-            <Text
-              maxFontSizeMultiplier={MAX_SCALE}
-              style={[type(u, 15, 18), { color: colors.brandDeep }]}
+            <Pressable
+              accessibilityRole="button"
+              disabled={busy}
+              accessibilityState={{ expanded: invite !== null }}
+              onPress={() => {
+                setError(null);
+                setInvite(invite === null ? '' : null);
+              }}
+              style={{ minHeight: 44, justifyContent: 'center' }}
             >
-              {tr`Quên mật khẩu?`}
-            </Text>
-          </Pressable>
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[type(u, 15, 18), { color: colors.brandDeep }]}
+              >
+                {invite === null ? tr`Có mã mời làm việc?` : tr`Không dùng mã mời`}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/reset-password')}
+              style={{
+                alignSelf: 'flex-end',
+                minHeight: 44,
+                justifyContent: 'center',
+                paddingHorizontal: u(4),
+              }}
+            >
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[type(u, 15, 18), { color: colors.brandDeep }]}
+              >
+                {tr`Quên mật khẩu?`}
+              </Text>
+            </Pressable>
+          </View>
 
           {error && (
             <Text
@@ -509,13 +577,13 @@ export function LoginScreen() {
           )}
 
           <PrimaryButton
-            label={tr`Đăng nhập`}
+            label={invite === null ? tr`Đăng nhập` : tr`Đăng nhập và nhận lời mời`}
             onPress={submit}
             disabled={busy}
             style={{ marginTop: u(6) }}
           />
 
-          {bio?.enabled && (
+          {invite === null && bio?.enabled && (
             <Pressable
               accessibilityRole="button"
               onPress={() => void quickSignIn()}

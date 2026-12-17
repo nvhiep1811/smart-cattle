@@ -103,6 +103,7 @@ export const useAssignTreatmentTask = () => {
   const farmId = useFarmId();
   const client = useQueryClient();
   return useMutation({
+    mutationKey: [...healthCaseKeys.all(farmId), 'assign'],
     mutationFn: ({
       id,
       body,

@@ -21,10 +21,7 @@ export interface LaunchTransitionRunOptions extends TransitionRunOptions {
 
 interface LaunchTransitionContextValue {
   /** Covers the entire navigation stack with the white logo mark, executes `work`, then dissolves smoothly. */
-  runTransition: (
-    work: () => Promise<void>,
-    options?: LaunchTransitionRunOptions,
-  ) => Promise<void>;
+  runTransition: (work: () => Promise<void>, options?: LaunchTransitionRunOptions) => Promise<void>;
   /** Immediately hides the overlay without exit animation (for error rollback). */
   abortTransition: () => void;
 }

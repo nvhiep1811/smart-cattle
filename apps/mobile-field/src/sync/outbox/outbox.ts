@@ -126,7 +126,11 @@ export class Outbox {
   /** Owner is "account:farm"; an item kept before farms were part of it belongs to its own farm. */
   private mine(i: OutboxItem) {
     if (this.owner === null) return false;
-    const owner = !i.owner ? this.owner : i.owner.includes(':') ? i.owner : `${i.owner}:${i.farmId}`;
+    const owner = !i.owner
+      ? this.owner
+      : i.owner.includes(':')
+        ? i.owner
+        : `${i.owner}:${i.farmId}`;
     return owner === this.owner;
   }
 

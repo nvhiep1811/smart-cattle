@@ -23,10 +23,10 @@ const minutesBetween = (from: string, to: string) =>
 /** "45 phút", "3 giờ", "2 ngày". */
 export const span = (minutes: number) =>
   minutes < 60
-    ? t`${Math.max(1, minutes)} phút`
+    ? t`${{ minutes: Math.max(1, minutes) }} phút`
     : minutes < 1440
-      ? t`${Math.floor(minutes / 60)} giờ`
-      : t`${Math.floor(minutes / 1440)} ngày`;
+      ? t`${{ hours: Math.floor(minutes / 60) }} giờ`
+      : t`${{ days: Math.floor(minutes / 1440) }} ngày`;
 
 /** How long a hand-in has waited for the owner, and whether that is long. */
 export const waited = (item: ReviewItem, nowLocal: string) => {
@@ -66,8 +66,8 @@ export const punctuality = (item: ReviewItem) => {
   const at = doneOf(item.spec.review);
   if (!at || !item.dueAt) return null;
   const m = minutesBetween(item.dueAt, at);
-  if (m <= 0) return { text: t`Sớm ${span(-m || 1)}`, late: false };
-  return { text: t`Trễ ${span(m)}`, late: true };
+  if (m <= 0) return { text: t`Sớm ${{ overdue: span(-m || 1) }}`, late: false };
+  return { text: t`Trễ ${{ remaining: span(m) }}`, late: true };
 };
 
 /** A turned-in value as the owner reads it: "16,5 kg", "38,6 · 39,8 °C", "A-01, A-02", "Đã xác nhận". */
@@ -116,7 +116,7 @@ export const valueText = (e: Evidence, value: unknown) => {
       return troughLabel(value);
     case 'cam':
       // A photo step's value is the ids of the photos bound to it.
-      return t`${list.length} ảnh`;
+      return t`${{ count: list.length }} ảnh`;
     default:
       return `“${String(value)}”`;
   }

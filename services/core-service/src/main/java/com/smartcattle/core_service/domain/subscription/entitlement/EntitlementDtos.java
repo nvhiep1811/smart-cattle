@@ -6,7 +6,6 @@ import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess.State
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -51,13 +50,6 @@ public final class EntitlementDtos {
     public record EffectivePolicy(UUID farmId, UUID planId, PolicyState state,
             PolicySnapshot snapshot, Instant effectiveAt, Instant expiresAt) {}
     public record CapacityUsage(long activeCattle, long workerSeats) {}
-    public record PolicyUpdate(long expectedVersion, EntitlementPolicy policy) {}
-    public record PlanPolicyView(UUID planId, long planVersion, long policyRevision,
-            PolicyState state, EntitlementPolicy policy) {}
     public record EntitlementView(EffectivePolicy effective, CapacityUsage usage, EnforcementMode mode,
                                   AiUsageView aiUsage, State accessState) {}
-    public record CoverageIssue(UUID farmId, UUID orderId, String reason) {}
-    public record LegacyCoverageReport(Instant cutoff, long termCount, long dispatchedOrderCount,
-            List<CoverageIssue> blockers) {}
-    public record ReadinessReport(boolean ready, List<CoverageIssue> blockers) {}
 }

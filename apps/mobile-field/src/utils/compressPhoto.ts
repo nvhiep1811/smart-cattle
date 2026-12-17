@@ -1,9 +1,5 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import {
-  computePhotoResize,
-  EVIDENCE_PHOTO_PRESET,
-  type PhotoPreset,
-} from './photoCompression';
+import { computePhotoResize, EVIDENCE_PHOTO_PRESET, type PhotoPreset } from './photoCompression';
 
 export interface LocalPhotoInput {
   uri: string;

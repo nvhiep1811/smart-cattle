@@ -1269,10 +1269,48 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/work-tasks/{id}/stock-receipt': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** Read the ordered quantities as farm owner (404 if empty) */
+    get: operations['getTaskStockReceipt'];
+    /** Replace ordered lines for a stock intake task as farm owner */
+    put: operations['putTaskStockReceipt'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    StockReceiptLineInput: {
+      /** @enum {string} */
+      kind: 'FEED' | 'MEDICATION';
+      /** Format: uuid */
+      itemId: string;
+      quantity: number;
+      unitPrice: number;
+    };
+    StockReceiptLine: components['schemas']['StockReceiptLineInput'] & {
+      line: number;
+      itemName: string;
+      unit: string;
+      /** Format: uuid */
+      movementId?: string | null;
+    };
     CatchUp: {
       /** Format: uuid */
       id: string;
@@ -2260,6 +2298,24 @@ export interface components {
     };
     /** @description Duplicate, invalid state transition or idempotency conflict */
     Conflict: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ErrorResponse'];
+      };
+    };
+    /** @description Authentication required or expired */
+    Unauthorized: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ErrorResponse'];
+      };
+    };
+    /** @description TOO_MANY_REQUESTS; rate limit or reconciliation cooldown reached. Back off before retrying. */
+    TooManyRequests: {
       headers: {
         [name: string]: unknown;
       };
@@ -4699,6 +4755,76 @@ export interface operations {
         };
         content?: never;
       };
+    };
+  };
+  getTaskStockReceipt: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Receipt lines in order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['StockReceiptLine'][];
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  putTaskStockReceipt: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          lines: components['schemas']['StockReceiptLineInput'][];
+        };
+      };
+    };
+    responses: {
+      /** @description Receipt lines in order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['StockReceiptLine'][];
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
     };
   };
 }

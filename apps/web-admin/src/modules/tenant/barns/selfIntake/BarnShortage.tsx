@@ -43,7 +43,8 @@ export const BarnShortage: React.FC<BarnShortageProps> = ({
   const newBarnCapNum = newBarn ? Number(newBarn.capacity) : 0;
   const newBarnNameBad = newBarn != null && newBarn.name.trim() === '';
   const newBarnCapBad =
-    newBarn != null && (!Number.isInteger(newBarnCapNum) || newBarnCapNum < 1 || newBarnCapNum > 1000);
+    newBarn != null &&
+    (!Number.isInteger(newBarnCapNum) || newBarnCapNum < 1 || newBarnCapNum > 1000);
 
   return (
     <div

@@ -114,12 +114,7 @@ export function keepCowPhoto(
 }
 
 /** Called by OutboxRunner once a queued offline photo finishes uploading and binding to its step. */
-export function markStepPhotoSent(
-  taskId: string,
-  step: number,
-  uri: string,
-  attachmentId: string,
-) {
+export function markStepPhotoSent(taskId: string, step: number, uri: string, attachmentId: string) {
   patch(taskId, step, uri, { state: 'sent', attachmentId });
 }
 
@@ -162,7 +157,8 @@ export function useStepPhotos(taskId: string, send: SendPhoto, unsend?: UnsendPh
     (step: number, photo: StepPhoto) => {
       patch(taskId, step, photo.uri, { state: 'sending' });
       send(step, photo, (attachmentId) => patch(taskId, step, photo.uri, { attachmentId })).then(
-        (outcome) => patch(taskId, step, photo.uri, { state: outcome === 'queued' ? 'queued' : 'sent' }),
+        (outcome) =>
+          patch(taskId, step, photo.uri, { state: outcome === 'queued' ? 'queued' : 'sent' }),
         () => patch(taskId, step, photo.uri, { state: 'failed' }),
       );
     },

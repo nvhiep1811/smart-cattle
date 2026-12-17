@@ -16,7 +16,13 @@ import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { useHealthCases } from '@/hooks/queries/tenant/useHealthCases';
 import { useOwnerCapabilities } from '@/hooks/queries/tenant/useAccount';
-import { useCowLog, useLotBoard, useLotEconomics, useLotHerd, useLotLog } from '@/hooks/queries/tenant/useLots';
+import {
+  useCowLog,
+  useLotBoard,
+  useLotEconomics,
+  useLotHerd,
+  useLotLog,
+} from '@/hooks/queries/tenant/useLots';
 import { usePeekCow } from '@/hooks/queries/tenant/usePeekCow';
 import { useCattleTwin } from '@/hooks/queries/tenant/useCattleTwin';
 import { useCattleIntake } from '@/hooks/queries/tenant/useIntake';
@@ -169,7 +175,7 @@ export const CattleListPage: React.FC = () => {
               sub={
                 tab === 'sold'
                   ? t`Lịch sử và giá bán từng lô`
-                  : t`${inTab.reduce((t, r) => t + r.heads, 0)} con trong ${inTab.length} lô`
+                  : t`${{ totalHeads: inTab.reduce((t, r) => t + r.heads, 0) }} con trong ${{ lotCount: inTab.length }} lô`
               }
             />
             <GroupedListbox
@@ -211,14 +217,18 @@ export const CattleListPage: React.FC = () => {
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate text-[15px] font-bold text-ink">{r.lot.name}</span>
                       <span className="truncate text-[12.5px] text-ink-muted tabular-nums">
-                        {r.done ? t`${r.intake} con` : t`${r.heads} con`} <Trans>· nhập</Trans>{' '}
-                        {dmy(r.lot.startDate)}
+                        {r.done ? t`${{ intake: r.intake }} con` : t`${{ heads: r.heads }} con`}{' '}
+                        <Trans>· nhập</Trans> {dmy(r.lot.startDate)}
                       </span>
                     </span>
                   </span>
                   <span className="flex flex-col items-end gap-1 text-[13px] tabular-nums">
                     <span className="font-semibold text-ink">
-                      {r.done ? t`Đã bán` : r.length ? `${r.day}/${r.length}` : t`ngày ${r.day}`}
+                      {r.done
+                        ? t`Đã bán`
+                        : r.length
+                          ? `${r.day}/${r.length}`
+                          : t`ngày ${{ day: r.day }}`}
                     </span>
                     {!r.done && (
                       <MedicalStatusIcon
@@ -227,9 +237,9 @@ export const CattleListPage: React.FC = () => {
                         size={14}
                         label={
                           r.awaitingCases > 0
-                            ? t`${r.awaitingCases} ca chờ duyệt`
+                            ? t`${{ awaitingCases: r.awaitingCases }} ca chờ duyệt`
                             : r.cases > 0
-                              ? t`${r.cases} ca đang theo dõi`
+                              ? t`${{ cases: r.cases }} ca đang theo dõi`
                               : t`Lô khoẻ mạnh`
                         }
                       />
@@ -318,40 +328,40 @@ const LotRecord: React.FC<{
       .at(-1) ?? null;
   const hasNewWeigh = !!latestWeighedOn && latestWeighedOn !== intakeDate;
   const weightLabel = hasNewWeigh
-    ? t`Cân TB (${dm(intakeDate)} → ${dm(latestWeighedOn)})`
-    : t`Cân TB (${dm(intakeDate)} → nay)`;
+    ? t`Cân TB (${{ intakeDate: dm(intakeDate) }} → ${{ lastWeighed: dm(latestWeighedOn) }})`
+    : t`Cân TB (${{ intakeDate: dm(intakeDate) }} → nay)`;
   const weightTip = hasNewWeigh
-    ? t`Ngày nhập lô: ${dmy(intakeDate)} · Cân gần nhất: ${dmy(latestWeighedOn)}`
-    : t`Ngày nhập lô: ${dmy(intakeDate)} · Chưa có lần cân mới`;
+    ? t`Ngày nhập lô: ${{ intakeDate: dmy(intakeDate) }} · Cân gần nhất: ${{ lastWeighed: dmy(latestWeighedOn) }}`
+    : t`Ngày nhập lô: ${{ intakeDate: dmy(intakeDate) }} · Chưa có lần cân mới`;
 
   const facts: { key: string; label: string; value: string; sub: string; tip?: string }[] = [
     {
       key: 'count',
       label: t`Số lượng`,
-      value: t`${cows.length} con`,
-      sub: t`${live.length} đang ở lô`,
+      value: t`${{ cattleCount: cows.length }} con`,
+      sub: t`${{ liveCount: live.length }} đang ở lô`,
     },
     {
       key: 'weight',
       label: weightLabel,
       value: `${kgOf(mean(cows, (c) => c.intakeWeightKg))} → ${kgOf(mean(live, (c) => c.lastWeightKg))} kg`,
-      sub: t`tăng ${(mean(cows, (c) => c.adgKgPerDay) ?? 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} kg/ngày`,
+      sub: t`tăng ${{ averageGain: (mean(cows, (c) => c.adgKgPerDay) ?? 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) }} kg/ngày`,
       tip: weightTip,
     },
     {
       key: 'health',
       label: t`Ca bệnh`,
-      value: t`${cows.reduce((sum, c) => sum + c.healthCases, 0)} ca`,
-      sub: t`${cows.filter((c) => c.healthCases > 0).length} con từng mắc`,
+      value: t`${{ healthCases: cows.reduce((sum, c) => sum + c.healthCases, 0) }} ca`,
+      sub: t`${{ affectedCount: cows.filter((c) => c.healthCases > 0).length }} con từng mắc`,
     },
     {
       key: 'sold',
       label: t`Xuất bán`,
-      value: sold.length ? t`${sold.length} con` : t`Chưa bán`,
+      value: sold.length ? t`${{ soldCount: sold.length }} con` : t`Chưa bán`,
       sub: !sold.length
         ? '—'
         : withMoney
-          ? t`${moneyOf(soldKg ? soldAmount / soldKg : 0)}đ/kg · ${kgOf(soldKg / sold.length)} kg`
+          ? t`${{ averagePrice: moneyOf(soldKg ? soldAmount / soldKg : 0) }}đ/kg · ${{ averageWeight: kgOf(soldKg / sold.length) }} kg`
           : t`${soldKgEach} kg mỗi con`,
     },
   ];
@@ -361,7 +371,7 @@ const LotRecord: React.FC<{
       <CarePanelHeader
         tile={<span className="text-[14px]">{row.code}</span>}
         title={row.lot.name ?? t`Lô`}
-        sub={`${t`nhập ${dmy(row.lot.startDate)}`}${row.lot.expectedEndDate ? t` · xuất dự kiến ${dmy(row.lot.expectedEndDate)}` : ''} · ${row.done ? t`đã bán` : t`ngày ${row.day}` + (row.length ? `/${row.length}` : '')}`}
+        sub={`${t`nhập ${{ startDate: dmy(row.lot.startDate) }}`}${row.lot.expectedEndDate ? t` · xuất dự kiến ${{ endDate: dmy(row.lot.expectedEndDate) }}` : ''} · ${row.done ? t`đã bán` : t`ngày ${{ day: row.day }}` + (row.length ? `/${row.length}` : '')}`}
       />
       <div className="grid shrink-0 grid-cols-2 border-b border-line sm:grid-cols-4">
         {facts.map(({ key, label, value, sub, tip }, i) => (
@@ -427,7 +437,9 @@ const LotRecord: React.FC<{
           />
         </div>
       ) : (
-        <div className={`grid min-h-0 flex-1 ${cowId ? '2xl:grid-cols-[minmax(0,1fr)_380px]' : ''}`}>
+        <div
+          className={`grid min-h-0 flex-1 ${cowId ? '2xl:grid-cols-[minmax(0,1fr)_380px]' : ''}`}
+        >
           <div className="flex min-h-0 min-w-0 flex-col">
             {herd.isLoading ? (
               <div className="flex min-h-24 items-center justify-center">
@@ -440,11 +452,13 @@ const LotRecord: React.FC<{
                   role="row"
                   className={`hidden h-12 shrink-0 items-center gap-4 border-b border-line px-5 text-xs font-bold uppercase tracking-[0.08em] whitespace-nowrap text-ink-muted md:grid ${COWS}`}
                 >
-                  {[t`Mã bò`, t`Cân nhập`, t`Cân hiện tại`, t`Tăng trọng`, t`Tình trạng`].map((c) => (
-                    <span key={c} role="columnheader" className="truncate">
-                      {c}
-                    </span>
-                  ))}
+                  {[t`Mã bò`, t`Cân nhập`, t`Cân hiện tại`, t`Tăng trọng`, t`Tình trạng`].map(
+                    (c) => (
+                      <span key={c} role="columnheader" className="truncate">
+                        {c}
+                      </span>
+                    ),
+                  )}
                 </div>
                 <GroupedListbox
                   groups={[
@@ -517,7 +531,7 @@ const LotRecord: React.FC<{
                             {c.saleWeightKg != null
                               ? t`cân lúc bán`
                               : c.weighIns
-                                ? t`${c.weighIns} lần cân · ${dmy(c.lastWeighedOn).slice(0, 5)}`
+                                ? t`${{ weighIns: c.weighIns }} lần cân · ${{ lastWeighed: dmy(c.lastWeighedOn).slice(0, 5) }}`
                                 : t`cân lúc nhập`}
                           </span>
                         </span>

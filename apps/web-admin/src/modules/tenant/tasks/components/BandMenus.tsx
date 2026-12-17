@@ -51,7 +51,7 @@ export const LotSwitcher: React.FC<{
   return (
     <details ref={ref} onToggle={onToggle} className="relative mr-auto min-w-0">
       <summary
-        aria-label={t`Chọn nhóm việc: ${current.name}`}
+        aria-label={t`Chọn nhóm việc: ${{ currentName: current.name }}`}
         className={`${summaryReset} flex h-11 max-w-[340px] min-w-0 cursor-pointer items-center gap-2.5 rounded-[12px] bg-white/14 pl-1.5 pr-2.5 ring-1 ring-inset ring-white/20 hover:bg-white/20`}
       >
         <span
@@ -81,7 +81,7 @@ export const LotSwitcher: React.FC<{
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={t`Tìm lô trong ${lots.length} lô`}
+                placeholder={t`Tìm lô trong ${{ lotCount: lots.length }} lô`}
                 aria-label={t`Tìm lô`}
                 className="min-w-0 flex-1 border-0 bg-transparent text-[13.5px] outline-none placeholder:text-ink-placeholder dark:placeholder:text-white/55"
               />
@@ -165,7 +165,7 @@ export const OtherWorkInbox: React.FC<{
 }> = ({ tasks, people, owner, blocked, onAdd }) => {
   const { t } = useLingui();
   const { ref, open, close, onToggle } = useDetailsDismiss();
-  const label = t`Việc khác hôm nay: ${tasks.length}`;
+  const label = t`Việc khác hôm nay: ${{ taskCount: tasks.length }}`;
   return (
     <details ref={ref} onToggle={onToggle} className="relative">
       <summary
@@ -189,7 +189,9 @@ export const OtherWorkInbox: React.FC<{
         >
           <header className="flex items-center gap-2 px-4 pb-2 pt-3.5 text-[14.5px] font-bold">
             <Inbox className="h-[18px] w-[18px] shrink-0" aria-hidden />
-            {tasks.length ? t`Việc khác hôm nay · ${tasks.length}` : t`Chưa có việc khác hôm nay`}
+            {tasks.length
+              ? t`Việc khác hôm nay · ${{ taskCount: tasks.length }}`
+              : t`Chưa có việc khác hôm nay`}
           </header>
           {tasks.length > 0 && (
             <ul className="m-0 flex max-h-[320px] list-none flex-col overflow-y-auto p-0">

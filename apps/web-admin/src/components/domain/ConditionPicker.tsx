@@ -86,9 +86,7 @@ export const ConditionPicker: React.FC<ConditionPickerProps> = ({
     const preferHeight = 360;
     const flip = spaceBelow < 220 && spaceAbove > spaceBelow;
     const maxHeight = Math.max(140, Math.min(preferHeight, flip ? spaceAbove : spaceBelow));
-    const top = flip
-      ? Math.max(8, rect.top - boxTop - maxHeight - 6)
-      : rect.bottom - boxTop + 6;
+    const top = flip ? Math.max(8, rect.top - boxTop - maxHeight - 6) : rect.bottom - boxTop + 6;
     setAt({
       top,
       right: Math.max(12, boxRight - rect.right),

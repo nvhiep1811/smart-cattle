@@ -11,10 +11,7 @@ export const PlatformCanvas: React.FC<{
   className?: string;
   children: React.ReactNode;
 }> = ({ label, className = '', children }) => (
-  <section
-    aria-label={label}
-    className="relative isolate flex h-full min-h-0 flex-col bg-ground"
-  >
+  <section aria-label={label} className="relative isolate flex h-full min-h-0 flex-col bg-ground">
     <div
       aria-hidden
       className={`${glassBackdropClass} pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px]`}

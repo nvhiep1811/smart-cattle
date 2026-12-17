@@ -39,7 +39,11 @@ describe('work done with no signal', () => {
         kind: 'hand-in',
         label: 'Cho ăn chiều',
         taskId: 't',
-        request: { method: 'POST', path: '/work-tasks/t/hand-in', body: { note: null, doneAt: pressed } },
+        request: {
+          method: 'POST',
+          path: '/work-tasks/t/hand-in',
+          body: { note: null, doneAt: pressed },
+        },
       },
       () => Promise.reject(offline),
     );
@@ -179,7 +183,13 @@ describe('work done with no signal', () => {
       'smartcattle_outbox_v1',
       JSON.stringify([
         ...JSON.parse(String(storage.getItem('smartcattle_outbox_v1'))),
-        { ...item('old', 'farm'), owner: 'bao', createdAt: '2026-11-23T08:00:00Z', attempts: 0, state: 'waiting' },
+        {
+          ...item('old', 'farm'),
+          owner: 'bao',
+          createdAt: '2026-11-23T08:00:00Z',
+          attempts: 0,
+          state: 'waiting',
+        },
       ]),
     );
     const sameWorkerOtherFarm = owned(new Outbox(storage), 'bao:farm-b');
@@ -187,7 +197,10 @@ describe('work done with no signal', () => {
     assert.deepEqual(sameWorkerOtherFarm.items(), []);
     const back = owned(new Outbox(storage), 'bao:farm');
     await back.load();
-    assert.deepEqual(back.items().map((i) => i.id), ['c1', 'old']);
+    assert.deepEqual(
+      back.items().map((i) => i.id),
+      ['c1', 'old'],
+    );
   });
 
   it('queues offline step-photo, step-evidence, and hand-in in strict FIFO order and checkpoints attachmentId', async () => {
@@ -203,7 +216,13 @@ describe('work done with no signal', () => {
       label: 'Cho ăn chiều',
       taskId: 't1',
       request: { method: 'POST', path: '/work-tasks/t1/steps/0/photos', body: {} },
-      photo: { localUri: 'file:///evidence/t1/0-1.jpg', step: 0, width: 1200, height: 900, takenAt },
+      photo: {
+        localUri: 'file:///evidence/t1/0-1.jpg',
+        step: 0,
+        width: 1200,
+        height: 900,
+        takenAt,
+      },
     });
     await box.add({
       id: 'e1',
@@ -211,7 +230,11 @@ describe('work done with no signal', () => {
       kind: 'step-evidence',
       label: 'Cho ăn chiều',
       taskId: 't1',
-      request: { method: 'POST', path: '/work-tasks/t1/evidence', body: { items: [{ index: 1, value: 4 }] } },
+      request: {
+        method: 'POST',
+        path: '/work-tasks/t1/evidence',
+        body: { items: [{ index: 1, value: 4 }] },
+      },
     });
     await box.add({
       id: 'h1',

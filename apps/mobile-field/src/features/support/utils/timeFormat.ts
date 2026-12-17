@@ -15,7 +15,8 @@ export const STATUS_COLOR: Record<TicketStatus, string> = {
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const ticketDate = (d: Date) => shortDate(pad(d.getDate()), pad(d.getMonth() + 1), i18n.locale, '-');
+const ticketDate = (d: Date) =>
+  shortDate(pad(d.getDate()), pad(d.getMonth() + 1), i18n.locale, '-');
 
 /** "hôm nay 08:15", "hôm qua 21:40", else "03-10" — how the canvas dates a ticket. */
 export function when(iso: string | null | undefined, now = new Date()) {

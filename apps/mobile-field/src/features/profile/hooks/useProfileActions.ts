@@ -41,10 +41,7 @@ export function useProfileActions() {
     ]);
   }, [profile.farmId, signOut, t]);
 
-  const initials = useMemo(
-    () => calculateInitials(displayName),
-    [displayName],
-  );
+  const initials = useMemo(() => calculateInitials(displayName), [displayName]);
 
   return {
     profile: { ...profile, displayName },

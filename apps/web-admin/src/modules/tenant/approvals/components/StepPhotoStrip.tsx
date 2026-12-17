@@ -16,7 +16,7 @@ const Thumb: React.FC<{ file: File; cow?: string; onOpen: (url: string) => void 
   return (
     <button
       type="button"
-      aria-label={cow ? t`Xem ảnh ${cow}` : t`Xem ảnh ${file.fileName}`}
+      aria-label={cow ? t`Xem ảnh ${cow}` : t`Xem ảnh ${{ fileName: file.fileName }}`}
       disabled={!url}
       onClick={() => url && onOpen(url)}
       className="relative inline-flex h-[72px] w-24 shrink-0 cursor-zoom-in items-center justify-center overflow-hidden rounded-lg bg-surface-sunken disabled:cursor-default focus-visible:outline-2 focus-visible:outline-focus"

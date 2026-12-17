@@ -1,9 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { draftOfFormula, formulaFromDraft, parseDecimal, sameFormula, EMPTY_FORMULA } from '../planFormulaDraft.ts';
+import {
+  draftOfFormula,
+  formulaFromDraft,
+  parseDecimal,
+  sameFormula,
+  EMPTY_FORMULA,
+} from '../planFormulaDraft.ts';
 
-const f = { ...EMPTY_FORMULA, baseFeeVnd: 490000, perCowVnd: 15000, staffBase: 3, staffPerStep: 1, farms: 3,
-  scanOn: true, scanPerCow: 1.5, botOn: true, botPerCow: 1 };
+const f = {
+  ...EMPTY_FORMULA,
+  baseFeeVnd: 490000,
+  perCowVnd: 15000,
+  staffBase: 3,
+  staffPerStep: 1,
+  farms: 3,
+  scanOn: true,
+  scanPerCow: 1.5,
+  botOn: true,
+  botPerCow: 1,
+};
 
 test('parseDecimal takes comma or dot and rejects junk', () => {
   assert.equal(parseDecimal('1,5'), 1.5);

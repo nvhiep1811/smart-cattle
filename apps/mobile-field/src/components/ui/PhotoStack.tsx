@@ -83,7 +83,9 @@ export function PhotoStack<T>({
         </View>
       </Pressable>
       {dots && many && (
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: u(6), marginTop: u(10) }}>
+        <View
+          style={{ flexDirection: 'row', justifyContent: 'center', gap: u(6), marginTop: u(10) }}
+        >
           {items.map((item, i) => (
             <View
               key={keyOf(item)}
@@ -180,7 +182,10 @@ function Card({
         {children}
         <Animated.View
           pointerEvents="none"
-          style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#000' }, shade]}
+          style={[
+            { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#000' },
+            shade,
+          ]}
         />
       </View>
     </Animated.View>

@@ -79,7 +79,7 @@ const RowMeta: React.FC<{ ticket: TicketSummary; now: number }> = ({ ticket, now
           {ticket.reopenCount > 0 && (
             <Chip tone="neutral">
               <Trans>Mở lại</Trans>
-              {ticket.reopenCount > 1 ? t` ×${ticket.reopenCount}` : ''}
+              {ticket.reopenCount > 1 ? t` ×${{ reopenCount: ticket.reopenCount }}` : ''}
             </Chip>
           )}
         </>
@@ -99,7 +99,7 @@ const RowMeta: React.FC<{ ticket: TicketSummary; now: number }> = ({ ticket, now
           {ticket.closeReason ? CLOSE_LABEL[ticket.closeReason] : t`Đã đóng`}
           {ticket.rating != null && (
             <span
-              aria-label={t`Đánh giá ${ticket.rating}/5`}
+              aria-label={t`Đánh giá ${{ rating: ticket.rating }}/5`}
               className="inline-flex items-center gap-0.5 font-bold text-ink"
             >
               <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden />
@@ -279,7 +279,10 @@ export const TicketList: React.FC<TicketListProps> = ({ filters, onFiltersChange
           isEmpty={shown.length === 0}
           empty={
             filters.q
-              ? { title: t`Không có đơn khớp`, description: t`Không tìm thấy “${filters.q}”.` }
+              ? {
+                  title: t`Không có đơn khớp`,
+                  description: t`Không tìm thấy “${{ search: filters.q }}”.`,
+                }
               : history
                 ? { title: t`Chưa có đơn đã đóng` }
                 : { title: t`Không có đơn nào ở đây`, description: t`Đơn mới sẽ hiện ở tab Mới.` }

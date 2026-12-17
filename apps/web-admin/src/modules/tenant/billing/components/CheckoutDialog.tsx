@@ -78,9 +78,9 @@ export const CheckoutDialog: React.FC<{
     latest?.settlementStatus ?? checkout.data?.settlementStatus ?? order.settlementStatus ?? null;
   const preliminaryApplied = Boolean(
     latest?.settlementAppliedAt ??
-      checkout.data?.settlementAppliedAt ??
-      order.settlementAppliedAt ??
-      preliminaryStatus === 'APPLIED',
+    checkout.data?.settlementAppliedAt ??
+    order.settlementAppliedAt ??
+    preliminaryStatus === 'APPLIED',
   );
   const preliminaryProvider = info?.providerStatus;
   const preliminaryEnded =
@@ -188,7 +188,8 @@ export const CheckoutDialog: React.FC<{
     onError: (e) => {
       const ts = Date.now();
       lastAutoCheckRef.current = ts;
-      if (e instanceof ApiError && e.status === 429) cooldownUntilRef.current = ts + COOLDOWN_S * 1000;
+      if (e instanceof ApiError && e.status === 429)
+        cooldownUntilRef.current = ts + COOLDOWN_S * 1000;
     },
   });
 
@@ -235,7 +236,10 @@ export const CheckoutDialog: React.FC<{
       void queryClient.invalidateQueries({ queryKey: billingKeys.order(order.farmId, order.id) });
       const awayMs = hiddenAtRef.current ? Date.now() - hiddenAtRef.current : 0;
       hiddenAtRef.current = null;
-      if (canAutoReconcile && (openedHostedCheckoutRef.current || awayMs >= TAB_AWAY_RECONCILE_MS)) {
+      if (
+        canAutoReconcile &&
+        (openedHostedCheckoutRef.current || awayMs >= TAB_AWAY_RECONCILE_MS)
+      ) {
         openedHostedCheckoutRef.current = false;
         triggerAutoReconcile();
       }
@@ -302,12 +306,11 @@ export const CheckoutDialog: React.FC<{
   }
 
   const qrLocked = failed || locallyExpired || activating || needsSupport;
-  const statusTone =
-    activating
-      ? 'bg-brand-soft text-brand'
-      : failed || underpaid || needsSupport
-        ? 'bg-danger/10 text-danger'
-        : 'bg-[#b45309]/10 text-[#b45309] dark:text-[#fbbf24]';
+  const statusTone = activating
+    ? 'bg-brand-soft text-brand'
+    : failed || underpaid || needsSupport
+      ? 'bg-danger/10 text-danger'
+      : 'bg-[#b45309]/10 text-[#b45309] dark:text-[#fbbf24]';
 
   return (
     <Dialog
@@ -345,7 +348,11 @@ export const CheckoutDialog: React.FC<{
             >
               {info?.qrCode ? (
                 <>
-                  <div className={qrLocked ? 'pointer-events-none select-none opacity-20 blur-[1px]' : undefined}>
+                  <div
+                    className={
+                      qrLocked ? 'pointer-events-none select-none opacity-20 blur-[1px]' : undefined
+                    }
+                  >
                     <QRCodeSVG value={info.qrCode} size={212} marginSize={0} />
                   </div>
                   {qrLocked && (
@@ -376,7 +383,11 @@ export const CheckoutDialog: React.FC<{
               )}
             </div>
             <span className="text-[13px] font-semibold text-ink-muted">
-              {qrLocked ? (activating ? t`Không cần chuyển khoản lại` : t`Không dùng mã này nữa`) : t`Quét mã QR`}
+              {qrLocked
+                ? activating
+                  ? t`Không cần chuyển khoản lại`
+                  : t`Không dùng mã này nữa`
+                : t`Quét mã QR`}
             </span>
             {info?.checkoutUrl && !qrLocked && (
               <a

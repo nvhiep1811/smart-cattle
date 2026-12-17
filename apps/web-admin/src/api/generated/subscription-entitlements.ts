@@ -181,6 +181,25 @@ export interface components {
         farms?: number | null;
       };
     };
+    /** @description Fixed-period plan. Operational caps are shared; AI quotas use a time window. */
+    EntitlementPolicyV4: {
+      /** @constant */
+      schemaVersion: 4;
+      capabilities: ('AI_AGENT' | 'AI_VISION' | 'FCR_REPORT' | 'LOT_PROFIT' | 'SUPPORT_PRIORITY')[];
+      limits: {
+        /** Format: int64 */
+        activeCattle?: number | null;
+        /** Format: int64 */
+        workerSeats?: number | null;
+        /** Format: int64 */
+        farms?: number | null;
+        /** Format: int64 */
+        aiAgentWindowLimit: number;
+        /** Format: int64 */
+        aiVisionWindowLimit: number;
+        aiWindowHours: number;
+      };
+    };
     PolicySnapshot: {
       /** Format: uuid */
       planId: string;
@@ -193,27 +212,21 @@ export interface components {
       planId: string;
       /** Format: int64 */
       policyRevision: number;
-      policy: components['schemas']['EntitlementPolicyV3'];
+      policy:
+        components['schemas']['EntitlementPolicyV3'] | components['schemas']['EntitlementPolicyV4'];
     };
-    NullablePolicy: components['schemas']['EntitlementPolicy'] | null;
+    NullablePolicy:
+      | components['schemas']['EntitlementPolicy']
+      | components['schemas']['EntitlementPolicyV3']
+      | components['schemas']['EntitlementPolicyV4']
+      | null;
     NullableSnapshot:
       components['schemas']['PolicySnapshot'] | components['schemas']['OwnerPolicySnapshot'] | null;
     /** @enum {string} */
     PolicyState: 'EXPLICIT' | 'LEGACY_COMPAT' | 'UNCONFIGURED';
-    PlanPolicyView: {
-      /** Format: uuid */
-      planId: string;
-      /** Format: int64 */
-      planVersion: number;
-      /** Format: int64 */
-      policyRevision: number;
-      /** @enum {string} */
-      state: 'EXPLICIT' | 'UNCONFIGURED';
-      policy: components['schemas']['NullablePolicy'];
-    };
     EntitlementView: {
       /** @enum {string} */
-      accessState: 'FREE' | 'PAID';
+      accessState: 'FREE' | 'PAID' | 'READ_ONLY' | 'PENDING_PAYMENT' | 'UNAVAILABLE';
       aiUsage?: components['schemas']['AiUsageView'] | null;
       /** @enum {string} */
       mode: 'OFF' | 'OBSERVE' | 'ENFORCE';
@@ -371,17 +384,6 @@ export interface components {
     };
   };
   responses: {
-    /** @description Typed policy state */
-    PlanPolicy: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        'application/json': components['schemas']['Envelope'] & {
-          data: components['schemas']['PlanPolicyView'];
-        };
-      };
-    };
     /** @description FEATURE_NOT_INCLUDED; a new AI operation is outside the effective policy in ENFORCE */
     FeatureNotIncluded: {
       headers: {

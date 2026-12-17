@@ -9,7 +9,6 @@ import {
   issuePasswordResetCode,
   listWorkers,
   offboardWorker,
-  rehireWorker,
   resendInvitation,
   setWorkerActive,
   signOutWorker,
@@ -147,17 +146,6 @@ export const useOffboardWorker = () => {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: OffboardInput }) =>
       offboardWorker(farmId, id, body),
-    onSuccess: refresh,
-    onError: refresh,
-  });
-};
-
-export const useRehireWorker = () => {
-  const farmId = useFarmId();
-  const refresh = useRefresh();
-  return useMutation({
-    mutationFn: ({ id, version }: { id: string; version: number }) =>
-      rehireWorker(farmId, id, version),
     onSuccess: refresh,
     onError: refresh,
   });

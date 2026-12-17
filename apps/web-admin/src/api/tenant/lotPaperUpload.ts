@@ -108,7 +108,9 @@ export const cancelDraftAttachment = (farmId: string, id: string) =>
 
 /** Fetch a bound attachment (PDF or image) with farm auth headers and open it in a new browser tab. */
 export const openProtectedAttachment = async (farmId: string, downloadPath: string) => {
-  const path = downloadPath.startsWith('/api/v1') ? downloadPath.slice('/api/v1'.length) : downloadPath;
+  const path = downloadPath.startsWith('/api/v1')
+    ? downloadPath.slice('/api/v1'.length)
+    : downloadPath;
   const res = await fetchWithAuth(path, { headers: { 'X-Farm-Id': farmId } });
   if (!res.ok) throw new ApiError(res.status, 'DOWNLOAD_FAILED', res.statusText);
   const blob = await res.blob();

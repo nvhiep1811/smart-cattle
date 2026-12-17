@@ -77,7 +77,10 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
   const [workerId, setWorkerId] = draft.useField('workerId', '');
   const [startAt, setStartAt] = draft.useField('startAt', nextSlot);
   const active = (workers.data?.items ?? []).filter((w) => w.state === 'ACTIVE');
-  const [targetId, setTargetId] = draft.useField<string | null>('targetId', initialTargetId ?? null);
+  const [targetId, setTargetId] = draft.useField<string | null>(
+    'targetId',
+    initialTargetId ?? null,
+  );
   const [movedAt, setMovedAt] = draft.useField('movedAt', localNow);
   const [pickSlot, setPickSlot] = useState(false);
   const [slot, setSlot] = useState<number | null>(null);
@@ -94,16 +97,13 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
   // 1 chuồng = 1 lô (#22): the cow keeps its lot. It may go to a barn of that lot or an empty barn no lot holds and no
   // intake waits on (the barn then joins the lot); isolation keeps it in its lot. Another lot's barn is refused (409).
   const heldElsewhere = (b: BarnSummary) =>
-    !isolation(b) &&
-    (b.lotId != null
-      ? b.lotId !== currentId
-      : b.occupancy > 0 || b.intakePending);
+    !isolation(b) && (b.lotId != null ? b.lotId !== currentId : b.occupancy > 0 || b.intakePending);
   const lotLine = !target
     ? null
     : isolation(target)
-      ? current && t`Vẫn thuộc ${current.name} trong lúc cách ly`
+      ? current && t`Vẫn thuộc ${{ currentName: current.name }} trong lúc cách ly`
       : target.lotId == null && current
-        ? t`${current.name} thêm chuồng này`
+        ? t`${{ currentName: current.name }} thêm chuồng này`
         : null;
   const slotted = target != null && target.layout.layoutType !== 'GROUP';
   const canSave =
@@ -176,7 +176,7 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
       description={
         <>
           <Trans>Đang ở</Trans> {from.name}
-          {cow.slotNo != null && t` · ô ${cow.slotNo}`}
+          {cow.slotNo != null && t` · ô ${{ slot: cow.slotNo }}`}
         </>
       }
       onClose={onClose}
@@ -203,8 +203,8 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
               : !target
                 ? t`Chọn chuồng đích`
                 : mode === 'assign'
-                  ? t`Giao chuyển sang ${target.name}`
-                  : t`Ghi đã chuyển sang ${target.name}`}
+                  ? t`Giao chuyển sang ${{ targetName: target.name }}`
+                  : t`Ghi đã chuyển sang ${{ targetName: target.name }}`}
           </Button>
         </div>
       }
@@ -240,8 +240,8 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
                       ? t`Chờ nhập bò`
                       : t`Lô khác`
                     : full
-                    ? t`Đã đầy`
-                    : null;
+                      ? t`Đã đầy`
+                      : null;
               return (
                 <label
                   key={b.id}
@@ -372,7 +372,7 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
             {pickSlot ? (
               <div className="max-h-48 overflow-y-auto rounded-xl border border-line p-3">
                 <SlotPicker
-                  label={t`Ô trong ${target.name}`}
+                  label={t`Ô trong ${{ targetName: target.name }}`}
                   rowCount={target.layout.rowCount ?? 1}
                   slotsPerRow={target.layout.slotsPerRow ?? target.capacity}
                   occupied={target.occupiedSlots}

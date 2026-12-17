@@ -54,12 +54,17 @@ export function RunScreen({ id }: { id: string }) {
   else if (PHOTO_KINDS.includes(spec.taskType))
     content = <PhotoRunScreen id={id} kind={spec.taskType as 'bath' | 'hoof'} />;
   else if (CHECK_KINDS.includes(spec.taskType))
-    content = <CheckRunScreen id={id} kind={spec.taskType as Exclude<CheckKind, 'bath' | 'hoof'>} />;
+    content = (
+      <CheckRunScreen id={id} kind={spec.taskType as Exclude<CheckKind, 'bath' | 'hoof'>} />
+    );
   else if (runStep(spec.evidence) && cows.data.length > 0) content = <CowRunScreen id={id} />;
   else content = <StepRunScreen id={id} />;
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.ground }}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={{ flex: 1, backgroundColor: colors.ground }}
+    >
       {content}
     </SafeAreaView>
   );

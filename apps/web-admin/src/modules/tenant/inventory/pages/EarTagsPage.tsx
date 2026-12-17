@@ -130,7 +130,7 @@ const EarTagsPage: React.FC = () => {
       count: counts[s] ?? 0,
     })),
   ];
-  const sub = t`${counts.ISSUING ?? 0} đang cấp · ${counts.ON_CATTLE ?? 0} đang đeo · ${counts.NEEDS_REPLACEMENT ?? 0} cần cấp lại · ${(counts.LEFT ?? 0) + (counts.LOST ?? 0)} đã rời / mất`;
+  const sub = t`${{ issuing: counts.ISSUING ?? 0 }} đang cấp · ${{ onCattle: counts.ON_CATTLE ?? 0 }} đang đeo · ${{ replacements: counts.NEEDS_REPLACEMENT ?? 0 }} cần cấp lại · ${{ retired: (counts.LEFT ?? 0) + (counts.LOST ?? 0) }} đã rời / mất`;
   // One band per intake issuing tags (the order's title, how far it got, the work to open), then the tags to put back,
   // those worn, the free ones, those gone with their cows and the lost; within a band the tags keep their code order.
   const bands = useMemo(() => {
@@ -156,7 +156,7 @@ const EarTagsPage: React.FC = () => {
           key: task,
           dot: review ? 'bg-[#b45309]' : 'bg-[#2563eb]',
           title: tags[0].intakeTitle ?? t`Phiếu nhập`,
-          sub: review ? t`chờ bạn duyệt` : t`đang nhập ${done}/${tags.length}`,
+          sub: review ? t`chờ bạn duyệt` : t`đang nhập ${done}/${{ tagCount: tags.length }}`,
           task: task as string | null,
           tags,
         };
@@ -281,7 +281,9 @@ const EarTagsPage: React.FC = () => {
                       <span className={`h-2 w-2 rounded-full ${band.dot}`} aria-hidden />
                       <strong className="text-ink">{band.title}</strong>
                       <span className="text-ink-muted">
-                        {band.sub ? `· ${band.sub}` : `· ${t`${band.tags.length} thẻ`}`}
+                        {band.sub
+                          ? `· ${band.sub}`
+                          : `· ${t`${{ bandCount: band.tags.length }} thẻ`}`}
                       </span>
                       {band.task && owner && (
                         <Link
@@ -305,100 +307,104 @@ const EarTagsPage: React.FC = () => {
                           key={tag.id}
                           className={`${GRID} min-h-[48px] border-b border-line px-4 py-2 xl:px-6`}
                         >
-                        <span className="flex min-w-0 items-center justify-center gap-2">
-                          <EarTagIcon />
-                          <strong className="whitespace-nowrap text-[15px] text-ink tabular-nums">
-                            {tag.code}
-                          </strong>
-                        </span>
-                        <span
-                          className={`flex min-w-0 items-center justify-center gap-1.5 text-[14px] font-semibold ${look.tone}`}
-                        >
-                          <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                          <span
-                            className="truncate"
-                            title={tag.lostNote ?? tag.fellNote ?? undefined}
-                          >
-                            {look.label}
+                          <span className="flex min-w-0 items-center justify-center gap-2">
+                            <EarTagIcon />
+                            <strong className="whitespace-nowrap text-[15px] text-ink tabular-nums">
+                              {tag.code}
+                            </strong>
                           </span>
-                        </span>
-                        <span className="truncate text-[14px] text-ink-muted">
-                          {worn ? (
-                            tag.cattleId ? (
-                              <Link
-                                to={`/app/cattle/${tag.cattleId}`}
-                                className="text-ink no-underline hover:underline"
+                          <span
+                            className={`flex min-w-0 items-center justify-center gap-1.5 text-[14px] font-semibold ${look.tone}`}
+                          >
+                            <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                            <span
+                              className="truncate"
+                              title={tag.lostNote ?? tag.fellNote ?? undefined}
+                            >
+                              {look.label}
+                            </span>
+                          </span>
+                          <span className="truncate text-[14px] text-ink-muted">
+                            {worn ? (
+                              tag.cattleId ? (
+                                <Link
+                                  to={`/app/cattle/${tag.cattleId}`}
+                                  className="text-ink no-underline hover:underline"
+                                >
+                                  {t`Bò ${{ tagCode: tag.code }}`}
+                                </Link>
+                              ) : null
+                            ) : tag.status === 'LOST' ? (
+                              tag.lostNote
+                            ) : tag.weightKg != null ? (
+                              <>
+                                {`${tag.weightKg.toLocaleString('vi-VN')} kg · `}
+                                <span
+                                  className={
+                                    tag.healthy === false ? 'font-semibold text-danger' : ''
+                                  }
+                                >
+                                  {tag.healthy === false ? t`Có triệu chứng` : t`Khoẻ`}
+                                </span>
+                              </>
+                            ) : null}
+                          </span>
+                          <span className="truncate text-[14px] text-ink-muted">
+                            {worn ? currentFarm?.name : null}
+                          </span>
+                          <span className="truncate text-[14px] text-ink-muted">
+                            {worn ? tag.lotName : null}
+                          </span>
+                          <span className="truncate text-[14px] text-ink-muted">
+                            {tag.barnName}
+                          </span>
+                          <span className="text-[13.5px] text-ink-muted tabular-nums">
+                            {dayMonthYear(tag.createdAt)}
+                          </span>
+                          <span className="text-right">
+                            {owner && tag.status === 'FREE' && (
+                              <button
+                                type="button"
+                                onClick={() => setLosing(tag)}
+                                className={`${ROW_ACTION} hover:text-danger`}
                               >
-                                {t`Bò ${tag.code}`}
-                              </Link>
-                            ) : null
-                          ) : tag.status === 'LOST' ? (
-                            tag.lostNote
-                          ) : tag.weightKg != null ? (
-                            <>
-                              {`${tag.weightKg.toLocaleString('vi-VN')} kg · `}
-                              <span
-                                className={tag.healthy === false ? 'font-semibold text-danger' : ''}
+                                <Trans>Báo mất</Trans>
+                              </button>
+                            )}
+                            {owner && tag.status === 'ON_CATTLE' && (
+                              <button
+                                type="button"
+                                onClick={() => setFalling(tag)}
+                                className={`${ROW_ACTION} hover:text-[#b45309]`}
                               >
-                                {tag.healthy === false ? t`Có triệu chứng` : t`Khoẻ`}
-                              </span>
-                            </>
-                          ) : null}
-                        </span>
-                        <span className="truncate text-[14px] text-ink-muted">
-                          {worn ? currentFarm?.name : null}
-                        </span>
-                        <span className="truncate text-[14px] text-ink-muted">
-                          {worn ? tag.lotName : null}
-                        </span>
-                        <span className="truncate text-[14px] text-ink-muted">{tag.barnName}</span>
-                        <span className="text-[13.5px] text-ink-muted tabular-nums">
-                          {dayMonthYear(tag.createdAt)}
-                        </span>
-                        <span className="text-right">
-                          {owner && tag.status === 'FREE' && (
-                            <button
-                              type="button"
-                              onClick={() => setLosing(tag)}
-                              className={`${ROW_ACTION} hover:text-danger`}
-                            >
-                              <Trans>Báo mất</Trans>
-                            </button>
-                          )}
-                          {owner && tag.status === 'ON_CATTLE' && (
-                            <button
-                              type="button"
-                              onClick={() => setFalling(tag)}
-                              className={`${ROW_ACTION} hover:text-[#b45309]`}
-                            >
-                              <Trans>Báo rơi</Trans>
-                            </button>
-                          )}
-                          {owner && tag.status === 'NEEDS_REPLACEMENT' && (
-                            <button
-                              type="button"
-                              disabled={retag.isPending}
-                              onClick={() => retag.mutate(tag.id)}
-                              className={`${ROW_ACTION} text-brand-ink`}
-                            >
-                              <Trans>Đã bấm lại</Trans>
-                            </button>
-                          )}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </React.Fragment>
-              ))}
-              {shown.length === 0 && (
-                <div className="p-8">
-                  <EmptyState
-                    icon={<EarTagIcon className="h-6 w-6" />}
-                    title={t`Không có thẻ nào khớp`}
-                    description={t`Thử mã khác, hoặc bỏ bộ lọc.`}
-                  />
-                </div>
-              )}
+                                <Trans>Báo rơi</Trans>
+                              </button>
+                            )}
+                            {owner && tag.status === 'NEEDS_REPLACEMENT' && (
+                              <button
+                                type="button"
+                                disabled={retag.isPending}
+                                onClick={() => retag.mutate(tag.id)}
+                                className={`${ROW_ACTION} text-brand-ink`}
+                              >
+                                <Trans>Đã bấm lại</Trans>
+                              </button>
+                            )}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </React.Fragment>
+                ))}
+                {shown.length === 0 && (
+                  <div className="p-8">
+                    <EmptyState
+                      icon={<EarTagIcon className="h-6 w-6" />}
+                      title={t`Không có thẻ nào khớp`}
+                      description={t`Thử mã khác, hoặc bỏ bộ lọc.`}
+                    />
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -408,7 +414,7 @@ const EarTagsPage: React.FC = () => {
       {adding && <AddTagsDialog onClose={() => setAdding(false)} />}
       {losing && (
         <ConfirmDialog
-          title={t`Báo mất thẻ ${losing.code}`}
+          title={t`Báo mất thẻ ${{ lostCode: losing.code }}`}
           body={t`Thẻ sẽ không được cấp cho bò nào nữa.`}
           confirm={t`Báo mất`}
           danger
@@ -418,7 +424,7 @@ const EarTagsPage: React.FC = () => {
       )}
       {falling && (
         <ConfirmDialog
-          title={t`Báo rơi thẻ ${falling.code}`}
+          title={t`Báo rơi thẻ ${{ removedCode: falling.code }}`}
           body={t`Con bò vẫn giữ mã này. Bấm lại thẻ cùng số cho nó, rồi chọn “Đã bấm lại”.`}
           confirm={t`Báo rơi`}
           onConfirm={() => fall.mutate({ id: falling.id, note: null })}
@@ -486,7 +492,7 @@ const AddTagsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       footer={
         <div className="flex w-full flex-col gap-2">
           {add.data && (
-            <p className="m-0 text-[13px] font-semibold text-brand-ink">{t`Đã thêm ${add.data.added} thẻ.`}</p>
+            <p className="m-0 text-[13px] font-semibold text-brand-ink">{t`Đã thêm ${{ added: add.data.added }} thẻ.`}</p>
           )}
           {add.isError && (
             <p role="alert" className="m-0 text-[13px] font-semibold text-danger">
@@ -575,7 +581,7 @@ const AddTagsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             {' · '}
             {already > 0
               ? t`${fresh} thẻ mới, ${already} mã đã có trong kho sẽ bỏ qua`
-              : t`${codes.length} thẻ mới`}
+              : t`${{ codeCount: codes.length }} thẻ mới`}
           </>
         )}
       </p>

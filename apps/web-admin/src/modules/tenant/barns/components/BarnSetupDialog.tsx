@@ -82,7 +82,7 @@ const NumberField: React.FC<{
           type="button"
           tabIndex={-1}
           disabled={disabled}
-          aria-label={t`Giảm ${label.toLowerCase()}`}
+          aria-label={t`Giảm ${{ label: label.toLowerCase() }}`}
           onClick={() => bump(-step)}
           className="flex h-full w-9 shrink-0 items-center justify-center text-ink-muted cursor-pointer hover:enabled:bg-surface-sunken disabled:cursor-not-allowed"
         >
@@ -106,7 +106,7 @@ const NumberField: React.FC<{
           type="button"
           tabIndex={-1}
           disabled={disabled}
-          aria-label={t`Tăng ${label.toLowerCase()}`}
+          aria-label={t`Tăng ${{ label: label.toLowerCase() }}`}
           onClick={() => bump(step)}
           className="flex h-full w-9 shrink-0 items-center justify-center text-ink-muted cursor-pointer hover:enabled:bg-surface-sunken disabled:cursor-not-allowed"
         >
@@ -192,17 +192,28 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
   const layout = barn?.layout;
   const [name, setName] = draft.useField('name', barn?.name ?? '');
   // An existing barn without a purpose stays unset until the owner picks one.
-  const [purpose, setPurpose] = draft.useField<BarnPurpose | null>('purpose',
+  const [purpose, setPurpose] = draft.useField<BarnPurpose | null>(
+    'purpose',
     layout ? (layout.purpose ?? null) : 'FATTENING',
   );
   const [type, setType] = draft.useField<BarnLayoutType>('type', layout?.layoutType ?? 'GROUP');
-  const [length, setLength] = draft.useField<number | null>('length', layout ? (layout.lengthM ?? null) : 20);
-  const [width, setWidth] = draft.useField<number | null>('width', layout ? (layout.widthM ?? null) : 8);
+  const [length, setLength] = draft.useField<number | null>(
+    'length',
+    layout ? (layout.lengthM ?? null) : 20,
+  );
+  const [width, setWidth] = draft.useField<number | null>(
+    'width',
+    layout ? (layout.widthM ?? null) : 8,
+  );
   const [rows, setRows] = draft.useField('rows', layout?.rowCount ?? 2);
-  const [perRow, setPerRow] = draft.useField('perRow',
+  const [perRow, setPerRow] = draft.useField(
+    'perRow',
     layout?.slotsPerRow ?? Math.max(1, Math.ceil((barn?.capacity ?? 20) / 2)),
   );
-  const [groupCapacity, setGroupCapacity] = draft.useField<number | null>('groupCapacity', barn ? barn.capacity : null);
+  const [groupCapacity, setGroupCapacity] = draft.useField<number | null>(
+    'groupCapacity',
+    barn ? barn.capacity : null,
+  );
 
   const norm = norms.data?.find((n) => n.purpose === purpose)?.areaPerHeadM2 ?? null;
   const area = length != null && width != null ? Math.round(length * width * 100) / 100 : null;

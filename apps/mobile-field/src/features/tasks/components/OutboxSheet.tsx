@@ -1,4 +1,4 @@
-import { queuedRequestLabel } from '../../requests/utils/requests';
+import { queuedRequestLabel } from '@/features/requests';
 import { useLingui } from '@lingui/react/macro';
 import { CircleAlert, CloudUpload } from 'lucide-react-native';
 import { useState } from 'react';

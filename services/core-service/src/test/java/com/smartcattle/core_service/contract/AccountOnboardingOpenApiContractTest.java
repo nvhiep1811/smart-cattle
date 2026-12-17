@@ -65,11 +65,16 @@ class AccountOnboardingOpenApiContractTest {
                 .isEqualTo(Arrays.stream(AuthMembershipView.class.getRecordComponents()).map(c -> c.getName()).collect(Collectors.toSet()));
     }
 
-    @Test void canonicalSubscriptionSummaryUsesOnlyActiveAccountPlanStates() throws Exception {
+    @Test void entitlementViewIncludesRestrictedLifecycleStatesAndWindowQuotas() throws Exception {
         Map<?, ?> schemas = map(map(read("openapi-subscription-entitlements-v1.yaml"), "components"), "schemas");
         Map<?, ?> view = map(schemas, "EntitlementView"), properties = map(view, "properties");
         assertThat(view.get("required").toString()).contains("accessState");
-        assertThat(map(properties, "accessState").get("enum")).isEqualTo(List.of("FREE", "PAID"));
+        assertThat(map(properties, "accessState").get("enum")).isEqualTo(List.of(
+                "FREE", "PAID", "READ_ONLY", "PENDING_PAYMENT", "UNAVAILABLE"));
+        var policy = map(schemas, "EntitlementPolicyV4");
+        var limits = map(map(policy, "properties"), "limits");
+        assertThat(limits.get("required")).isEqualTo(List.of(
+                "aiAgentWindowLimit", "aiVisionWindowLimit", "aiWindowHours"));
         assertThat(map(properties, "effective").get("type")).isEqualTo(List.of("object", "null"));
         assertThat(map(properties, "aiUsage").get("oneOf")).isNotNull();
     }

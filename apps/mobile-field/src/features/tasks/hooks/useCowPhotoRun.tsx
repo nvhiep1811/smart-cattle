@@ -8,7 +8,7 @@ import { FooterBar, PhotoPile, Segmented, ValueRow, type ValueTone } from '@/com
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { CowCardHead } from '../components/CowCardHead';
-import { EvidenceCamera } from '../components/EvidenceCamera';
+import { EvidenceCamera } from '@/features/evidence';
 import { PhotoSheet } from '../components/PhotoSheet';
 import { ServerPhoto } from '../components/ServerPhoto';
 import { SkipSheet, type SkipReason } from '../components/SkipSheet';

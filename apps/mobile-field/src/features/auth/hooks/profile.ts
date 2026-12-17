@@ -34,9 +34,19 @@ export function accountDisplayName(
 }
 
 /** The farm the app works in: the active field-worker membership, else any active one. */
-export function toProfile(user: AuthUser): Profile {
+export function toProfile(
+  user: AuthUser,
+  accepted?: { membershipId: string; farmId: string },
+): Profile {
   const active = user.memberships.filter((m) => m.status === 'ACTIVE');
-  const membership = active.find((m) => m.role === 'FIELD_WORKER') ?? active[0];
+  const membership = accepted
+    ? active.find(
+        (m) =>
+          m.role === 'FIELD_WORKER' &&
+          m.id === accepted.membershipId &&
+          m.farmId === accepted.farmId,
+      )
+    : (active.find((m) => m.role === 'FIELD_WORKER') ?? active[0]);
   if (!membership)
     throw new NoFarmError(
       translate(

@@ -21,7 +21,7 @@ import { formatClock } from '@/utils/formatClock';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { PhotoSheet } from '../components/PhotoSheet';
 import { MAX_PHOTOS, StackedPhotos } from '../components/StackedPhotos';
-import { EvidenceCamera } from '../components/EvidenceCamera';
+import { EvidenceCamera } from '@/features/evidence';
 import { useTaskRun } from '../hooks';
 import { useCowPhotoRun } from '../hooks/useCowPhotoRun';
 import { useStepDraft } from '../hooks/useStepDraft';

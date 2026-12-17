@@ -76,7 +76,14 @@ const QuotaRing = () => {
         className="inline-flex items-center gap-1.5 rounded-md text-xs font-semibold tabular-nums text-ink-muted focus-visible:outline-2 focus-visible:outline-brand"
       >
         <svg viewBox="0 0 18 18" width={16} height={16} aria-hidden className="-rotate-90">
-          <circle cx="9" cy="9" r={r} fill="none" stroke="var(--color-line-strong)" strokeWidth="2.5" />
+          <circle
+            cx="9"
+            cy="9"
+            r={r}
+            fill="none"
+            stroke="var(--color-line-strong)"
+            strokeWidth="2.5"
+          />
           <circle
             cx="9"
             cy="9"
@@ -106,7 +113,9 @@ export const TicketListPane: React.FC<{ selectedId?: string }> = ({ selectedId }
     !!quota && (quota.activeCount >= quota.activeLimit || quota.createdToday >= quota.dailyLimit);
   const openCap = quota?.activeLimit ?? 0;
   const fullReason =
-    quota && quota.activeCount >= openCap ? t`Đã đủ ${openCap} yêu cầu đang mở` : t`Hết lượt tạo hôm nay`;
+    quota && quota.activeCount >= openCap
+      ? t`Đã đủ ${openCap} yêu cầu đang mở`
+      : t`Hết lượt tạo hôm nay`;
 
   const counts = {
     open: query.tickets.filter((t) => inScope(t.status, 'open')).length,

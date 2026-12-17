@@ -141,7 +141,10 @@ export class LocalStore {
    */
   async applyChanges(items: readonly SyncChangeItem[]): Promise<number> {
     if (items.length === 0) return 0;
-    invariant(this.currentFarmId, 'LocalStore must be initialized with a farmId before applying changes.');
+    invariant(
+      this.currentFarmId,
+      'LocalStore must be initialized with a farmId before applying changes.',
+    );
     for (const item of items) {
       if (item.operation === 'UPSERT' && item.data) {
         let map = this.activeStore.get(item.entityType);

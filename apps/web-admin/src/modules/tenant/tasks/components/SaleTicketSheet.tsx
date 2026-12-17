@@ -101,7 +101,8 @@ export const SaleTicketSheet: React.FC<{
   const blocked = cows.filter((c) => inWithdrawal(c.id)).length;
   const uploadingPapers = papers.files.some((f) => f.status === 'uploading');
   const busy = create.isPending || give.isPending || addPaper.isPending;
-  const ready = !!lot && picked.length > 0 && p > 0 && !!weigher && !busy && !uploadingPapers && !past;
+  const ready =
+    !!lot && picked.length > 0 && p > 0 && !!weigher && !busy && !uploadingPapers && !past;
   const n = picked.length;
   const all = cows.length;
 

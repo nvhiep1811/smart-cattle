@@ -52,6 +52,7 @@ import {
 } from '@/hooks/queries/tenant/useTaskPlan';
 import { useWorkers } from '@/hooks/queries/tenant/useWorkers';
 import { TONE_TEXT } from '../phaseLook';
+import { useAssignmentFeedback } from '../useAssignmentFeedback';
 import { useFarmSession } from '@/hooks/useFarmSession';
 import { useReviewStates } from '@/hooks/queries/tenant/useTaskReviews';
 import { lotPalette } from '@/modules/tenant/barns/barnLabels';
@@ -193,7 +194,7 @@ const ItemRow: React.FC<{
   const { t } = useLingui();
   const look = typeLook(catalog, item.taskType);
   const handIn = item.evidence
-    .map((e) => (e.optional ? t`${e.label} (tuỳ chọn)` : e.label))
+    .map((e) => (e.optional ? t`${{ label: e.label }} (tuỳ chọn)` : e.label))
     .join(', ');
   const reviewLevel = REVIEW_LABEL[item.reviewLevel];
   const Icon = TYPE_ICON[item.taskType] ?? TYPE_ICON.other;
@@ -228,13 +229,15 @@ const ItemRow: React.FC<{
   const missed = item.catchUp?.[0]?.missedOn;
   const held = item.heldCodes ?? [];
   const detail = sick
-    ? [t`Ngày ${sick.day}/${sick.lengthDays}`, dose, item.lotName].filter(Boolean).join(' · ')
+    ? [t`Ngày ${{ day: sick.day }}/${{ lengthDays: sick.lengthDays }}`, dose, item.lotName]
+        .filter(Boolean)
+        .join(' · ')
     : item.catchUp
-      ? [item.lotName, dose, missed ? t`nhỡ ngày ${dayMonth(missed)}` : null]
+      ? [item.lotName, dose, missed ? t`nhỡ ngày ${{ missedDate: dayMonth(missed) }}` : null]
           .filter(Boolean)
           .join(' · ')
-      : `${look.name} · ${dose ? t`${dose} × ${item.heads} con` : t`${item.heads} con`} · ${t`${item.durationMinutes} phút`}${
-          held.length ? t` · hoãn ${held.join(', ')}` : ''
+      : `${look.name} · ${dose ? t`${dose} × ${{ heads: item.heads }} con` : t`${{ heads: item.heads }} con`} · ${t`${{ minutes: item.durationMinutes }} phút`}${
+          held.length ? t` · hoãn ${{ heldNames: held.join(', ') }}` : ''
         }`;
   return (
     <div className={`flex min-h-[66px] items-center gap-4 px-5 py-2.5 ${done ? 'opacity-55' : ''}`}>
@@ -263,7 +266,7 @@ const ItemRow: React.FC<{
           <span className="flex min-w-0 items-center gap-1.5">
             <Link
               to={`/app/health?id=${sick.caseId}`}
-              title={t`Mở ca trong Sổ bệnh · ${sick.planName ?? t`phác đồ`}`}
+              title={t`Mở ca trong Sổ bệnh · ${{ planName: sick.planName ?? t`phác đồ` }}`}
               className="truncate text-[15.5px] font-semibold text-ink no-underline hover:underline"
             >
               {item.title}
@@ -359,7 +362,7 @@ const ItemRow: React.FC<{
           nowMin={nowMin}
           primary={primary}
           busy={busy}
-          label={t`Giao ${item.title} lúc ${item.time.slice(0, 5)}`}
+          label={t`Giao ${{ title: item.title }} lúc ${{ time: item.time.slice(0, 5) }}`}
           onPick={onAssign}
         />
       ) : (
@@ -395,9 +398,10 @@ const TodayTasksPage: React.FC = () => {
   const [lotId, setLotId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [show, setShow] = useState<Show>('all');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [pending, setPending] = useState<Set<string>>(new Set());
-  const [bulk, setBulk] = useState<{ done: number; of: number } | null>(null);
+  const { errors, pending, bulk, busyAs, errorAs, runBatch } = useAssignmentFeedback(
+    currentFarmId,
+    date,
+  );
   // Giao việc: for a person (at a free time), as a type; a lot's care opens the lot's day sheet (DayPlanSheet).
   const [giving, setGiving] = useState<{ workerId?: string; start?: number; type?: string } | null>(
     null,
@@ -411,9 +415,7 @@ const TodayTasksPage: React.FC = () => {
   const lotCattleIds = useMemo(
     () =>
       forLot
-        ? (herd.data?.cattle ?? [])
-            .filter((c) => c.productionBatchId === forLot)
-            .map((c) => c.id)
+        ? (herd.data?.cattle ?? []).filter((c) => c.productionBatchId === forLot).map((c) => c.id)
         : [],
     [forLot, herd.data],
   );
@@ -515,15 +517,6 @@ const TodayTasksPage: React.FC = () => {
       (day === today && minute < new Date().getHours() * 60 + new Date().getMinutes())
     );
   };
-  const busyAs = (k: string) => (on: boolean) =>
-    setPending((s) => {
-      const n = new Set(s);
-      if (on) n.add(k);
-      else n.delete(k);
-      return n;
-    });
-  const errorAs = (k: string) => (message: string) => setErrors((e) => ({ ...e, [k]: message }));
-
   const planTasks = useMemo(
     () => new Set(items.flatMap((i) => (i.workTaskId ? [i.workTaskId] : []))),
     [items],
@@ -659,7 +652,10 @@ const TodayTasksPage: React.FC = () => {
 
   const open = items.filter((i) => !i.workTaskId);
   const ready = open.filter(
-    (i) => i.suggestedMembershipId && people.some((p) => p.id === i.suggestedMembershipId),
+    (i) =>
+      !pending.has(rowKey(i)) &&
+      i.suggestedMembershipId &&
+      people.some((p) => p.id === i.suggestedMembershipId),
   );
   const handed = items.length - open.length;
   const openRows = rows.filter((i) => !i.workTaskId);
@@ -676,8 +672,8 @@ const TodayTasksPage: React.FC = () => {
 
   const handOut = async (i: DayRow, membershipId: string) => {
     const k = key(i);
-    setPending((s) => new Set(s).add(k));
-    setErrors((e) => ({ ...e, [k]: '' }));
+    busyAs(k)(true);
+    errorAs(k)('');
     try {
       // A treated cow's task goes out through its case (the same as Giao in Sổ bệnh); a lot's through its plan.
       if (i.case)
@@ -699,36 +695,24 @@ const TodayTasksPage: React.FC = () => {
         });
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
-      setErrors((x) => ({
-        ...x,
-        [k]:
-          code === 'WORK_TASK_TIME_CONFLICT'
-            ? t`Người này đã có việc trùng giờ. Chọn người khác.`
-            : code === 'WORK_TASK_TIME_UNVERIFIED'
-              ? t`Lịch của người này chưa rõ giờ. Chọn người khác.`
-              : e instanceof ApiError && e.status === 409
-                ? t`Việc này vừa được giao. Đã tải lại danh sách.`
-                : e instanceof ApiError && e.status === 403
-                  ? t`Chỉ chủ trại được giao việc.`
-                  : t`Chưa giao được. Thử lại.`,
-      }));
+      errorAs(k)(
+        code === 'WORK_TASK_TIME_CONFLICT'
+          ? t`Người này đã có việc trùng giờ. Chọn người khác.`
+          : code === 'WORK_TASK_TIME_UNVERIFIED'
+            ? t`Lịch của người này chưa rõ giờ. Chọn người khác.`
+            : e instanceof ApiError && e.status === 409
+              ? t`Việc này vừa được giao. Đã tải lại danh sách.`
+              : e instanceof ApiError && e.status === 403
+                ? t`Chỉ chủ trại được giao việc.`
+                : t`Chưa giao được. Thử lại.`,
+      );
     } finally {
-      setPending((s) => {
-        const n = new Set(s);
-        n.delete(k);
-        return n;
-      });
+      busyAs(k)(false);
     }
   };
 
-  const handOutAll = async (list: DayRow[]) => {
-    setBulk({ done: 0, of: list.length });
-    for (const [n, i] of list.entries()) {
-      await handOut(i, i.suggestedMembershipId!);
-      setBulk({ done: n + 1, of: list.length });
-    }
-    setBulk(null);
-  };
+  const handOutAll = (list: DayRow[]) =>
+    runBatch(list, (row) => handOut(row, row.suggestedMembershipId!));
 
   if (!farmLoading && !currentFarmId) {
     return (
@@ -748,7 +732,9 @@ const TodayTasksPage: React.FC = () => {
   let lineAt = nowMin == null ? -1 : entries.findIndex((e) => e.min > nowMin);
   if (nowMin != null && lineAt < 0) lineAt = entries.length;
   const nowLabel =
-    nowMin != null ? t`Bây giờ ${pad(Math.floor(nowMin / 60))}:${pad(nowMin % 60)}` : '';
+    nowMin != null
+      ? t`Bây giờ ${{ hours: pad(Math.floor(nowMin / 60)) }}:${{ minutes: pad(nowMin % 60) }}`
+      : '';
 
   return (
     <section
@@ -857,7 +843,7 @@ const TodayTasksPage: React.FC = () => {
                 role="status"
                 className="px-1 text-[13px] font-semibold text-ink-muted tabular-nums"
               >
-                {t`Đang giao ${bulk.done}/${bulk.of}`}
+                {t`Đang giao ${{ completed: bulk.done }}/${{ total: bulk.of }}`}
               </span>
             )}
             {owner && (
@@ -877,7 +863,7 @@ const TodayTasksPage: React.FC = () => {
                     ? [
                         {
                           key: 'bulk',
-                          label: t`Giao hết theo gợi ý · ${ready.length}`,
+                          label: t`Giao hết theo gợi ý · ${{ readyCount: ready.length }}`,
                           icon: Sparkles,
                           disabled: !!bulk,
                           onSelect: () => void handOutAll(ready),
@@ -915,7 +901,7 @@ const TodayTasksPage: React.FC = () => {
                   <span className="truncate text-[13px] text-white/80">
                     {people.length} <Trans>người ·</Trans>{' '}
                     {open.length
-                      ? t`${open.length} việc theo lịch chưa có người`
+                      ? t`${{ openCount: open.length }} việc theo lịch chưa có người`
                       : t`mọi việc theo lịch đã có người`}
                   </span>
                 </span>

@@ -12,10 +12,8 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.config.properties.DiagnosisProperties;
-import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleResponse;
-import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.Status;
-import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
-import com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException;
+import com.smartcattle.core_service.domain.cattle.api.CattleStatusLookup;
+import com.smartcattle.core_service.domain.cattle.api.CattleStatusLookup.State;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
 import com.smartcattle.core_service.domain.subscription.usage.AiRequestFingerprint;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Accepted;
@@ -57,7 +55,7 @@ public class DiagnosisService {
     private static final Duration UPLOAD_INTENT_LEASE = Duration.ofMinutes(5);
 
     private final TenantAccessPolicy access;
-    private final CattleRepository cattle;
+    private final CattleStatusLookup cattle;
     private final VisionClient vision;
     private final DiagnosisImageStorage storage;
     private final DiagnosisPreviewRepository previews;
@@ -240,18 +238,16 @@ public class DiagnosisService {
     }
 
     private void requireActiveCattle(UUID farm, UUID cattleId) {
-        CattleResponse value = requireCattleExists(farm, cattleId);
-        if (value.status() != Status.ACTIVE) throw new AppException(ErrorCode.CONFLICT, "Cattle is no longer active");
+        if (requireCattleExists(farm, cattleId) != State.ACTIVE) {
+            throw new AppException(ErrorCode.CONFLICT, "Cattle is no longer active");
+        }
     }
 
-    private CattleResponse requireCattleExists(UUID farm, UUID cattleId) {
+    private State requireCattleExists(UUID farm, UUID cattleId) {
         if (cattleId == null) throw new AppException(ErrorCode.INVALID_INPUT, "cattleId is required");
-        try {
-            return cattle.get(farm, cattleId);
-        } catch (CattleNotFoundException ex) {
-            // Do not turn a cross-tenant identifier into an existence oracle.
-            throw new AppException(ErrorCode.FORBIDDEN, "Cattle is not accessible");
-        }
+        // Do not turn a cross-tenant identifier into an existence oracle.
+        return cattle.findStatus(farm, cattleId)
+                .orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN, "Cattle is not accessible"));
     }
 
     private void releaseReservation(DiagnosisPreview saving, UUID attempt) {

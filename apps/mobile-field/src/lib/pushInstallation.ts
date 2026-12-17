@@ -159,9 +159,7 @@ export async function syncPushRegistration(
 }
 
 /** Revokes the active installation on sign-out and clears cached sync state so the next sign-in rebinds cleanly. */
-export async function revokeSyncedRegistration(
-  deps: SyncDeps,
-): Promise<void> {
+export async function revokeSyncedRegistration(deps: SyncDeps): Promise<void> {
   await runExclusive(deps.installation, async () => {
     try {
       await revokeInstallationUnlocked(deps.installation);

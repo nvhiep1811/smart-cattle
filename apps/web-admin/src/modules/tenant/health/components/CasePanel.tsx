@@ -156,12 +156,12 @@ export const CasePanel: React.FC<{
 
   const sub =
     c.status === 'SUSPECTED'
-      ? t`Mở ${whenOf(c.openedAt, today)} · ${clock.text.toLowerCase()} để quyết`
+      ? t`Mở ${{ openedAt: whenOf(c.openedAt, today) }} · ${{ status: clock.text.toLowerCase() }} để quyết`
       : isCulling(c)
-        ? t`Quyết tiêu huỷ ${whenOf(c.closedAt, today)}${c.closeNote ? ` · ${c.closeNote}` : ''}`
+        ? t`Quyết tiêu huỷ ${{ closedAt: whenOf(c.closedAt, today) }}${{ noteSuffix: c.closeNote ? ` · ${{ closeNote: c.closeNote }}` : '' }}`
         : c.status === 'CLOSED'
-          ? t`Đóng ${whenOf(c.closedAt, today)}${c.closeNote ? ` · ${c.closeNote}` : ''}`
-          : t`${clock.text} · mở ${whenOf(c.openedAt, today)}`;
+          ? t`Đóng ${{ closedAt: whenOf(c.closedAt, today) }}${{ noteSuffix: c.closeNote ? ` · ${{ closeNote: c.closeNote }}` : '' }}`
+          : t`${{ status: clock.text }} · mở ${{ openedAt: whenOf(c.openedAt, today) }}`;
 
   const readingIds = detail.data?.readings ?? [];
   const navigate = useNavigate();
@@ -202,7 +202,7 @@ export const CasePanel: React.FC<{
             />
             <Link
               to={`/app/cattle/${c.cattleId}`}
-              aria-label={t`Mở hồ sơ bò ${c.cattleCode}`}
+              aria-label={t`Mở hồ sơ bò ${{ cattleCode: c.cattleCode }}`}
               title={t`Mở hồ sơ bò`}
               className={glassIconButtonClass}
             >
@@ -256,7 +256,7 @@ export const CasePanel: React.FC<{
                   {c.homeBarnName ?? t`chuồng`}
                 </span>
               ) : (
-                t`Cách ly · ${c.barnName}`
+                t`Cách ly · ${{ barnName: c.barnName }}`
               )}
             </IosRow>
           ) : (

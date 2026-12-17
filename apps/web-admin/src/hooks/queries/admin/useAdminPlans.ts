@@ -23,5 +23,8 @@ export const useSharedCaps = () =>
 
 export const useRefreshSharedCaps = () => {
   const client = useQueryClient();
-  return useCallback(() => client.invalidateQueries({ queryKey: adminPlanKeys.sharedCaps }), [client]);
+  return useCallback(
+    () => client.invalidateQueries({ queryKey: adminPlanKeys.sharedCaps }),
+    [client],
+  );
 };

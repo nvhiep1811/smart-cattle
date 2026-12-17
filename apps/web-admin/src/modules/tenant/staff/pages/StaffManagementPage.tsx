@@ -59,9 +59,9 @@ const ATTENTION: Record<Attention['kind'], { icon: React.ElementType; tone: stri
 };
 const attentionText = (a: Attention) =>
   a.kind === 'ENDING'
-    ? t`Thời vụ còn ${a.days} ngày`
+    ? t`Thời vụ còn ${{ days: a.days }} ngày`
     : a.kind === 'STALE'
-      ? t`Chưa cập nhật ${a.days} ngày`
+      ? t`Chưa cập nhật ${{ days: a.days }} ngày`
       : t`Lời mời đã hết hạn`;
 
 const SyncCell: React.FC<{ worker: Worker; onOpenHistory: () => void }> = ({
@@ -95,10 +95,7 @@ const SyncCell: React.FC<{ worker: Worker; onOpenHistory: () => void }> = ({
             : 'font-medium text-ink-muted'
       }`}
     >
-      <Icon
-        className={`h-3.5 w-3.5 shrink-0 ${stale ? '' : 'text-ink-muted'}`}
-        aria-hidden
-      />
+      <Icon className={`h-3.5 w-3.5 shrink-0 ${stale ? '' : 'text-ink-muted'}`} aria-hidden />
       <span className="whitespace-nowrap">{label}</span>
     </button>
   );
@@ -258,7 +255,7 @@ export const StaffManagementPage: React.FC = () => {
               title={t`Đội ngũ`}
               sub={
                 t`${working} đang làm việc` +
-                (attention.size ? t` · ${attention.size} cần xử lý` : '')
+                (attention.size ? t` · ${{ attentionCount: attention.size }} cần xử lý` : '')
               }
               actions={
                 <FilterMenu
@@ -405,7 +402,7 @@ export const StaffManagementPage: React.FC = () => {
           onClose={() => setAdding(false)}
           onSaved={(w) => {
             select(w);
-            say(t`Đã thêm ${nameOf(w)}. Đưa mã kích hoạt để họ vào app.`);
+            say(t`Đã thêm ${{ workerName: nameOf(w) }}. Đưa mã kích hoạt để họ vào app.`);
           }}
         />
       )}

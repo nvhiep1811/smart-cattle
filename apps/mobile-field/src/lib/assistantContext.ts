@@ -1,8 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type {
-  AssistantScreenContext,
-  TodayTaskHint,
-} from '@/features/assistant/utils/fieldHandoff';
+import type { AssistantScreenContext, TodayTaskHint } from '@/features/assistant';
 
 export interface ActiveCowContext {
   cattleId: string;
@@ -62,9 +59,7 @@ export function setTodayTasksContext(tasks: readonly TodayTaskHint[]): void {
     snapshot.todayTasks.length === tasks.length &&
     snapshot.todayTasks.every(
       (t, i) =>
-        t.id === tasks[i]?.id &&
-        t.status === tasks[i]?.status &&
-        t.title === tasks[i]?.title,
+        t.id === tasks[i]?.id && t.status === tasks[i]?.status && t.title === tasks[i]?.title,
     )
   ) {
     return;

@@ -1,11 +1,4 @@
-import {
-  ArrowRight,
-  Camera,
-  ClipboardCheck,
-  FileCheck2,
-  Scale,
-  Send,
-} from 'lucide-react-native';
+import { ArrowRight, Camera, ClipboardCheck, FileCheck2, Scale, Send } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';

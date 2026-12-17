@@ -21,7 +21,11 @@ import { Button } from '@/components/ui/Button';
 import { IosRow } from '@/components/ui/IosPanel';
 import { groupedListClass } from '@/components/ui/classes';
 import { useConfirm } from '@/components/ui/useConfirm';
-import { billingKeys, useOpenOrders, useRefreshBilling } from '@/hooks/queries/tenant/useFarmsBilling';
+import {
+  billingKeys,
+  useOpenOrders,
+  useRefreshBilling,
+} from '@/hooks/queries/tenant/useFarmsBilling';
 import { useAuth } from '@/hooks/useAuth';
 import { formatDate, formatVnd } from '@/utils/format';
 import { isOpenOrder, isOrderSettled } from '../billingModel';
@@ -145,8 +149,7 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
   });
 
   const order = orderQuery.data;
-  const settlementStatus =
-    latestCheckout?.settlementStatus ?? order?.settlementStatus ?? null;
+  const settlementStatus = latestCheckout?.settlementStatus ?? order?.settlementStatus ?? null;
   const settlementAppliedAt =
     latestCheckout?.settlementAppliedAt ?? order?.settlementAppliedAt ?? null;
   const providerStatus = latestCheckout?.providerStatus ?? null;
@@ -186,7 +189,8 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
     onError: (err) => {
       const ts = Date.now();
       lastAutoCheckRef.current = ts;
-      if (err instanceof ApiError && err.status === 429) cooldownUntilRef.current = ts + COOLDOWN_S * 1000;
+      if (err instanceof ApiError && err.status === 429)
+        cooldownUntilRef.current = ts + COOLDOWN_S * 1000;
     },
   });
 
@@ -309,7 +313,11 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
               </p>
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
-              <Button variant="brand" size="compact" onClick={() => navigate(billingHref, { replace: true })}>
+              <Button
+                variant="brand"
+                size="compact"
+                onClick={() => navigate(billingHref, { replace: true })}
+              >
                 <ArrowLeft className="h-4 w-4" aria-hidden />
                 {t`Về Tài khoản`}
               </Button>
@@ -319,9 +327,7 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
           <div className="flex flex-col items-center gap-4 py-2 text-center">
             <CircleCheck className="h-14 w-14 text-brand" aria-hidden />
             <div className="space-y-1.5">
-              <h1 className="m-0 text-xl font-extrabold text-ink">
-                {t`Đã thanh toán thành công`}
-              </h1>
+              <h1 className="m-0 text-xl font-extrabold text-ink">{t`Đã thanh toán thành công`}</h1>
               <p className="m-0 text-[14px] text-ink-muted">
                 {t`Tài khoản đã lên gói ${planName}. Ghi nhận ngày ${appliedOn}.`}
               </p>
@@ -376,9 +382,7 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
             <TriangleAlert className="h-12 w-12 text-danger" aria-hidden />
             <div className="space-y-1.5">
               <h1 className="m-0 text-lg font-extrabold text-ink">
-                {underpaid
-                  ? t`Chuyển chưa đủ số tiền`
-                  : t`Cần bộ phận Hỗ trợ đối soát`}
+                {underpaid ? t`Chuyển chưa đủ số tiền` : t`Cần bộ phận Hỗ trợ đối soát`}
               </h1>
               <p className="m-0 text-[13.5px] text-ink-muted">
                 {underpaid
@@ -387,11 +391,7 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <Button
-                variant="brand"
-                size="compact"
-                onClick={() => navigate('/app/support/new')}
-              >
+              <Button variant="brand" size="compact" onClick={() => navigate('/app/support/new')}>
                 {t`Liên hệ Hỗ trợ`}
               </Button>
               <Button
@@ -439,9 +439,15 @@ export const PayOsCallbackPage: React.FC<{ mode: 'return' | 'cancel' }> = ({ mod
           <div className="flex flex-col gap-4">
             <div className="flex flex-col items-center gap-3 text-center">
               {mode === 'cancel' && !isReconciling ? (
-                <TriangleAlert className="h-11 w-11 text-[#b45309] dark:text-[#fbbf24]" aria-hidden />
+                <TriangleAlert
+                  className="h-11 w-11 text-[#b45309] dark:text-[#fbbf24]"
+                  aria-hidden
+                />
               ) : (
-                <LoaderCircle className="h-11 w-11 animate-spin text-[#b45309] dark:text-[#fbbf24]" aria-hidden />
+                <LoaderCircle
+                  className="h-11 w-11 animate-spin text-[#b45309] dark:text-[#fbbf24]"
+                  aria-hidden
+                />
               )}
               <div className="space-y-1.5">
                 <h1 className="m-0 text-lg font-extrabold text-ink">

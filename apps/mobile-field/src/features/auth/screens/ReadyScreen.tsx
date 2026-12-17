@@ -11,7 +11,7 @@ import Animated from 'react-native-reanimated';
 import { useFirstSync, type Counts, type EntityType } from '@/sync';
 import { BrandMark, PrimaryButton } from '@/components/ui';
 import { prefetchHomeData } from '@/lib/homePrefetch';
-import { useLaunchTransition } from '@/providers';
+import { useLaunchTransition } from '@/providers/LaunchTransition';
 import { fade, pop, rise, successFeedback } from '@/utils/motion';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import { useProfile } from '../hooks/session';

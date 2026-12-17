@@ -93,7 +93,7 @@ export const ActivationPanel: React.FC<{
           size={204}
           level="M"
           marginSize={0}
-          title={t`Mã QR kích hoạt cho ${nameOf(worker)}`}
+          title={t`Mã QR kích hoạt cho ${{ workerName: nameOf(worker) }}`}
           imageSettings={{
             src:
               'data:image/svg+xml;utf8,' +
@@ -119,7 +119,7 @@ export const ActivationPanel: React.FC<{
         <div className="flex items-center gap-3">
           <span
             className="font-mono text-[44px] font-bold leading-none tracking-[0.06em] text-ink tabular-nums"
-            aria-label={t`Mã kích hoạt ${code.code.split('').join(' ')}`}
+            aria-label={t`Mã kích hoạt ${{ code: code.code.split('').join(' ') }}`}
           >
             {code.code}
           </span>

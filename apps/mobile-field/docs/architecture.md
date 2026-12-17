@@ -7,6 +7,7 @@ Tài liệu này mô tả chi tiết kiến trúc hệ thống, ranh giới trá
 ## 1. Phạm Vi và Vai Trò của Ứng Dụng
 
 ### 1.1. Đối Tượng Sử Dụng
+
 - **Nhân viên hiện trường (Field Workers):** Đây là nhóm người dùng duy nhất của ứng dụng này. Các tác vụ chính bao gồm:
   - Xem ca làm việc, tiếp nhận và báo cáo tiến độ nhiệm vụ trong ngày (cho ăn, vệ sinh, tiêm phòng).
   - Quét mã QR để kích hoạt thiết bị lần đầu.
@@ -16,10 +17,12 @@ Tài liệu này mô tả chi tiết kiến trúc hệ thống, ranh giới trá
   - Lưu trữ và đồng bộ dữ liệu ngoại tuyến khi làm việc tại khu vực sóng yếu.
 
 ### 1.2. Phân Định với Các Ứng Dụng Khác
+
 - **Superadmin và Chủ trang trại (Farm Owners):** Sử dụng hệ thống Web Admin (`apps/web-admin/`) để quản trị đàn bò, phê duyệt thành viên, phân quyền, cấu hình hệ thống và xem báo cáo tài chính/vận hành tổng quát.
 - **Không đưa màn hình hoặc logic quản trị cấp cao vào ứng dụng này.** Ứng dụng di động được tinh gọn tối đa nhằm phục vụ thao tác một tay, độ tương phản cao, hoạt động ổn định ngoài thực địa.
 
 ### 1.3. Thẩm Quyền Xác Thực và Phạm Vi Trang Trại
+
 - **Backend là nơi duy nhất có thẩm quyền xác thực quyền hạn và phạm vi trang trại.**
 - Dữ liệu gửi từ ứng dụng — bao gồm header `X-Farm-Id`, các tham số `farmId` trong query hoặc thông tin profile cục bộ — chỉ đóng vai trò là ngữ cảnh làm việc được client yêu cầu.
 - Việc gửi kèm `farmId` không chứng minh người dùng có quyền thao tác trên trang trại đó. Backend luôn thực hiện kiểm tra đa người thuê (multi-tenant check) dựa trên JWT token được ký bởi server.
@@ -29,15 +32,13 @@ Tài liệu này mô tả chi tiết kiến trúc hệ thống, ranh giới trá
 ## 2. Phiên Bản và Nền Tảng
 
 ### 2.1. Ngăn Xếp Công Nghệ (Tech Stack) Xác Định Từ Mã Nguồn
-- **Expo SDK:** `~58.0.20` (chạy trên Expo Go, không dùng dev client)
-- **Expo Router:** `~58.0.27` (Entry point: `expo-router/entry`)
-- **React Native:** `0.88.0`
-- **React:** `19.3.0`
-- **TypeScript:** `~6.0.3` (chế độ `strict: true`, không emit code: `noEmit: true`)
+
+- **Expo / React Native:** Expo Router (`expo-router/entry`), React và TypeScript strict. Xem [package.json](../package.json) để biết dải phiên bản và [pnpm-lock.yaml](../../../pnpm-lock.yaml) để đối chiếu phiên bản đã khóa.
 - **Dữ liệu & lưu trữ:** `@tanstack/react-query` (cache, truy vấn), `expo-sqlite` (dữ liệu ngoại tuyến, hàng đợi chờ gửi), `expo-secure-store` (token)
 - **Package Manager:** `pnpm` (quản lý qua monorepo với lockfile `pnpm-lock.yaml` ở thư mục gốc)
 
 ### 2.2. Phân Biệt Quy Ước Expo Router và Quy Ước Dự Án
+
 - **Quy ước bắt buộc của Expo Router:**
   - Thư mục `src/app/` là root directory cho hệ thống định tuyến dựa trên tập tin (file-based routing). Mọi tập tin `.tsx` nằm trong `src/app/` (trừ `_layout.tsx`, `+not-found.tsx`) đều được ánh xạ thành một URL route trong ứng dụng.
 - **Quy ước kiến trúc của dự án SmartCattle:**
@@ -119,6 +120,7 @@ apps/mobile-field/
     ├── features/               # Các module nghiệp vụ tự đóng gói (Feature-Driven)
     │   ├── auth/               # Nghiệp vụ xác thực: Login, Activate, SetPassword, Ready, SessionProvider
     │   ├── tasks/              # Nghiệp vụ nhiệm vụ: HomeScreen, SolarShiftArc, UpcomingTaskList, useWorkTasks
+    │   ├── evidence/           # Camera và tải ảnh minh chứng dùng chung cho nhiệm vụ và báo cáo
     │   ├── cattle/             # Nghiệp vụ đàn bò: CattleScreen (theo chuồng), CowScreen, BarnCard, CowRow, useBarnHerd
     │   ├── act/                # Nút +: PickWorkScreen, danh mục việc (utils/actions)
     │   ├── requests/           # Xin trước: AskScreen, MyRequests (POST/GET /field-requests)
@@ -136,11 +138,11 @@ apps/mobile-field/
     ├── providers/              # Root Container tổng hợp Provider (SafeArea, QueryClient, Session, I18n,
     │                           #   OfflineData: dữ liệu ngoại tuyến theo người dùng, OutboxRunner: tự gửi hàng đợi)
     ├── config/                 # Cấu hình runtime (API_URL từ biến môi trường EXPO_PUBLIC_API_URL)
-    ├── constants/              # Biến hằng số, bảng màu design token, typography, tỷ lệ co giãn MAX_SCALE
-    ├── theme/                  # Định nghĩa màu sắc ngữ nghĩa và quy chuẩn responsive
-    ├── utils/                  # Tiện ích thuần túy: invariants (kiểm tra điều kiện), motion, timeout
+    ├── constants/              # Nguồn chuẩn của bảng màu, fonts và typography
+    ├── theme/                  # Responsive và các đường import tương thích cho token
+    ├── utils/                  # Motion, xử lý ảnh, định dạng và adapter tương thích
     ├── types/                  # Khai báo TypeScript toàn cục và định nghĩa môi trường Expo
-    ├── lib/                    # Hạ tầng kỹ thuật cấp thấp: token-storage (SecureStore), device, boot trace
+    ├── lib/                    # Boot, device, invariants, timeout và quy ước bộ ảnh skinSetSlots
     ├── sync/                   # Làm việc khi mất mạng — chỉ dùng qua sync/index.ts
     │   ├── storage/            # Nơi lưu trên máy: offlineDb.ts (SQLite), offlineDb.web.ts (localStorage), types.ts
     │   ├── snapshot/           # Tải toàn trại lần đầu: api, localStore, useFirstSync
@@ -148,7 +150,7 @@ apps/mobile-field/
     │   ├── cache/              # Lưu dữ liệu màn hình xuống máy: offlineCache
     │   └── network/            # Trạng thái có/mất mạng (onlineManager): connectivity
     ├── i18n/                   # Đa ngôn ngữ (Tiếng Việt mặc định, Tiếng Anh)
-    └── __tests__/              # 200 kiểm thử tự động (34 file, Unit & Integration) chạy trên Node test runner
+    └── __tests__/              # Node test runner: logic nghiệp vụ và ranh giới module
 ```
 
 ---
@@ -156,6 +158,7 @@ apps/mobile-field/
 ## 4. Luồng Dữ Liệu và Ranh Giới Phụ Thuộc
 
 ### 4.1. Luồng Dữ Liệu Chuẩn (Top-Down Flow)
+
 Mọi luồng dữ liệu trong ứng dụng tuân thủ theo chuỗi đơn hướng:
 
 $$\text{Route (src/app/)} \longrightarrow \text{Screen / Hook (src/features/)} \longrightarrow \text{Domain Endpoint (src/api/)} \longrightarrow \text{HTTP Client (src/api/client.ts)} \longrightarrow \text{Backend REST API}$$
@@ -166,6 +169,7 @@ $$\text{Route (src/app/)} \longrightarrow \text{Screen / Hook (src/features/)} \
 4. **HTTP Client (`src/api/client.ts`):** Trạm kiểm soát mạng duy nhất; tự động đính kèm Access Token, xử lý refresh token tự động nếu gặp lỗi `401`, đính kèm header `X-Farm-Id` và chuẩn hóa lỗi thành `ApiError`.
 
 ### 4.2. Phân Định Trách Nhiệm: HTTP Client vs. API Endpoints
+
 - **HTTP Client (`src/api/client.ts`):**
   - Đảm nhận toàn bộ hạ tầng mạng cấp thấp (transport level).
   - Quản lý cơ chế Silent Token Refresh có hàng đợi (`failedQueue`) để ngăn chặn tình trạng bắn nhiều request refresh đồng thời khi nhiều API cùng hết hạn token.
@@ -177,6 +181,7 @@ $$\text{Route (src/app/)} \longrightarrow \text{Screen / Hook (src/features/)} \
   - Tuyệt đối không chứa logic giao diện hay logic can thiệp token storage.
 
 ### 4.3. Quy Ước Barrel `index.ts` và Ranh Giới Module
+
 - **Public API của Feature (`src/features/<feature>/index.ts`):**
   - Là cổng xuất công khai duy nhất của feature khi có nhu cầu sử dụng từ bên ngoài (`src/app/`, feature khác hoặc provider).
   - Chỉ re-export các màn hình cần thiết cho Expo Router (ví dụ `export { CattleScreen } from './screens/CattleScreen'`) và các kiểu dữ liệu hoặc hooks mà bên ngoài thực sự cần dùng.
@@ -188,9 +193,13 @@ $$\text{Route (src/app/)} \longrightarrow \text{Screen / Hook (src/features/)} \
 - **Ranh giới Shared UI (`src/components/ui/`):**
   - Thư viện UI dùng chung phải **hoàn toàn độc lập**, không phụ thuộc và không được phép import bất kỳ symbol nào từ `features/`.
 - **Ranh giới cưỡng chế:**
-  - Barrel file là một quy ước thiết kế kiến trúc, bản thân nó không tự động chặn trình biên dịch nếu một lập trình viên cố tình deep-import đường dẫn sâu từ bên ngoài. Muốn cưỡng chế cứng quy tắc này trong dự án, cần thiết lập quy tắc linter (như `no-restricted-imports` trong ESLint).
+  - [moduleBoundaries.test.ts](../src/__tests__/moduleBoundaries.test.ts) kiểm tra import giữa route, feature và UI dùng chung. Feature dùng trực tiếp `@/providers/LaunchTransition` thay vì nạp lại `AppProviders` qua `@/providers`.
+  - Mã mới dùng `lib/invariants.ts` và `lib/timeout.ts` (promise, thời gian chờ, giá trị dự phòng, nhãn). `utils/timeout.ts` chỉ giữ chữ ký cũ (nhãn trước, mặc định 1.800 ms).
+  - `tasks` và `health` dùng chung số ảnh cận cảnh và các góc chụp trong `lib/skinSetSlots.ts`. Kiểu bản nháp được xuất qua `@/features/health`; không nạp màn hình khi chạy logic thuần trên Node.
+  - Route `scan.tsx` truyền `keepScan` của `health` vào `ScanScreen`. Nhờ vậy, `health` có thể dùng tiện ích của `scan` mà không tạo vòng import khi chạy. [importCycles.test.ts](../src/__tests__/importCycles.test.ts) kiểm tra các import và re-export tĩnh trong `src/`, bỏ qua phụ thuộc chỉ dùng cho kiểu dữ liệu.
 
 ### 4.4. Làm Việc Khi Mất Mạng (`src/sync/`)
+
 - **Lưu trữ (`storage/`):** điện thoại dùng SQLite (`expo-sqlite`, file `smartcattle-offline.db`) với hai bảng: `kv` (hàng đợi chờ gửi) và `query_cache(owner, hash)` (dữ liệu màn hình). Bản web thử nghiệm dùng localStorage với cùng giao diện; Metro chọn `offlineDb.web.ts` cho web.
 - **Dữ liệu màn hình (`cache/`):** mỗi câu trả lời của React Query được ghi xuống máy theo người đăng nhập (gộp ghi, giữ 7 ngày; bỏ qua token và dữ liệu Map/Set/Date). Màn hình mở khi chưa có dữ liệu trong bộ nhớ sẽ nhận bản đã lưu kèm thời điểm đọc, có mạng thì tự tải lại. Việc hôm nay tải trước danh sách bò của các việc còn mở.
 - **Hàng đợi (`outbox/`):** bắt đầu việc, ghi từng con, nộp việc, gửi yêu cầu. Mỗi mục giữ nguyên `Idempotency-Key`, gửi theo thứ tự, chỉ gửi dưới phiên của chính người đã làm.
@@ -207,6 +216,7 @@ $$\text{Route (src/app/)} \longrightarrow \text{Screen / Hook (src/features/)} \
 - **Tùy chọn thông báo:** tab Tôi chỉ cho bật/tắt kênh PUSH của thành viên tại trại đang chọn. App đọc cấu hình hiện tại trước khi lưu và không chỉnh các loại thông báo, hộp thư trong app, email hay giờ yên lặng. Đăng ký thiết bị, cấp quyền trên Android/iOS và làm mới token không còn tự thêm PUSH. Đổi tùy chọn cần có mạng, không đưa vào outbox.
 
 ### 4.5. Trợ Lý AI Cho Nhân Viên (`features/assistant/`)
+
 - Mở từ nút **Trợ lý AI** trên thanh đầu màn **Việc** hoặc nút nổi trên các màn tra cứu được hỗ trợ. Lời chào trên màn Việc là lời nhắc của ca.
 - **Hỏi:** gửi câu tra cứu hoặc xin tư vấn qua API hội thoại; backend kiểm tra quyền nhân viên và phạm vi trại.
 - **Thao tác:** ứng dụng có thể mở màn hiện có để nhập số liệu, xin vật tư, báo việc hoặc nhận diện. Nếu có nhiều việc cùng loại, nhân viên chọn trong danh sách. Bấm thẻ chỉ điều hướng, không gửi phiếu, không ghi sổ và không duyệt thay người dùng.
@@ -214,6 +224,7 @@ $$\text{Route (src/app/)} \longrightarrow \text{Screen / Hook (src/features/)} \
 - Khi mở lại, app có thể dùng hội thoại gần nhất được cập nhật trong ngày. Các thẻ mở màn nghiệp vụ được giữ cục bộ trong phiên chạy ứng dụng.
 
 ### 4.6. Phân Định DTOs và UI Types
+
 - **Backend DTOs:** Đặt tại `src/api/*.api.ts` (ví dụ `WorkTask`, `CattleSummary`, `TicketDetail`). Đại diện chính xác cho cấu trúc dữ liệu JSON từ máy chủ Spring Boot/FastAPI.
 - **UI Types / View Models:** Đặt tại `src/features/<feature>/types/index.ts` (ví dụ `ActiveShiftTask`, `CattleStats`, `TimelineShiftItem`). Đại diện cho dữ liệu sau khi đã được biến đổi, tính toán để phù hợp với giao diện di động.
 - Tránh tạo các type trùng lặp: UI types nên kế thừa hoặc mở rộng trực tiếp từ API DTOs.
@@ -225,42 +236,27 @@ $$\text{Route (src/app/)} \longrightarrow \text{Screen / Hook (src/features/)} \
 Khi cần thêm tính năng mới hoặc chỉnh sửa tính năng có sẵn, thực hiện theo thứ tự các bước sau (lấy ví dụ thực tế dựa trên tính năng `cattle`):
 
 ### Bước 1: Khai báo API Endpoint & DTO (nếu có tương tác Backend)
+
 Mở hoặc tạo mới file tại `src/api/<feature>.api.ts`.
-```ts
-// src/api/cattle.api.ts
-import { api } from './client';
-
-export interface CattleSummary {
-  id: string;
-  code: string;
-  breed?: string | null;
-  healthStatus?: 'HEALTHY' | 'MONITORING' | 'TREATING';
-}
-
-export async function fetchCattleList(farmId: string): Promise<CattleSummary[]> {
-  const res = await api<{ items: CattleSummary[] }>('/cattle', {
-    farmId,
-    query: { size: 100 },
-  });
-  return res.items ?? [];
-}
-```
+Dùng lại `listActiveCattle(farmId)` trong `src/api/cattle.api.ts` để lấy toàn bộ bò đang hoạt động theo từng trang (tối đa 50 con/trang).
 
 ### Bước 2: Xây dựng Module trong `src/features/<feature>/`
+
 Chỉ tạo các thư mục con thực sự cần thiết, không tạo thư mục rỗng:
+
 1. **Types (`types/index.ts`):** Khai báo các type phục vụ UI nếu cần.
 2. **Hook (`hooks/use<Feature>.ts`):** Tạo React Query hook để quản lý caching và data fetching.
    ```ts
    // src/features/cattle/hooks/useCattleList.ts
    import { useQuery } from '@tanstack/react-query';
    import { useProfile } from '@/hooks/useAuth';
-   import { fetchCattleList } from '@/api/cattle.api';
+   import { listActiveCattle } from '@/api/cattle.api';
 
    export function useCattleList() {
      const { farmId } = useProfile();
      return useQuery({
        queryKey: ['cattle-list', farmId],
-       queryFn: () => fetchCattleList(farmId),
+       queryFn: () => listActiveCattle(farmId),
      });
    }
    ```
@@ -274,7 +270,9 @@ Chỉ tạo các thư mục con thực sự cần thiết, không tạo thư m�
    ```
 
 ### Bước 3: Đấu Nối Route trong `src/app/`
+
 Tạo hoặc cập nhật route trong `src/app/` tương ứng với vị trí trong luồng điều hướng:
+
 ```tsx
 // src/app/(app)/(tabs)/herd.tsx
 import { CattleScreen } from '@/features/cattle';
@@ -289,24 +287,26 @@ export default function HerdRoute() {
 ## 6. Kiểm Tra và Các Giới Hạn Kỹ Thuật
 
 ### 6.1. Các Lệnh Kiểm Tra Thực Tế Có Sẵn
+
 Dự án được cấu hình các bộ kiểm tra sau trong `apps/mobile-field/package.json`:
 
-| Lệnh | Công cụ | Mục đích kiểm tra |
-| :--- | :--- | :--- |
-| `pnpm --filter mobile-field typecheck` | `tsc --noEmit` | Kiểm tra tính đúng đắn của kiểu dữ liệu TypeScript trên toàn bộ codebase. |
-| `pnpm --filter mobile-field lint` | `expo lint` (ESLint 9) | Kiểm tra quy chuẩn cú pháp, cảnh báo React Hooks và style code. |
-| `pnpm --filter mobile-field test` | `node --test 'src/__tests__/*.test.ts'` | Chạy 200 bài kiểm thử đơn vị và tích hợp cho các tiện ích và logic nghiệp vụ. |
-| `pnpm --filter mobile-field exec expo export --platform web` | Metro Bundler (Web) | Xác minh đóng gói bundle tĩnh và tương thích định tuyến Web. |
-| `pnpm --filter mobile-field exec expo export --platform ios` | Metro Bundler (iOS) | Xác minh đóng gói JS bundle thành Hermes Bytecode cho iOS (`.hbc`). |
-| `pnpm --filter mobile-field exec expo export --platform android` | Metro Bundler (Android) | Xác minh đóng gói JS bundle thành Hermes Bytecode cho Android (`.hbc`). |
+| Lệnh                                                             | Công cụ                                 | Mục đích kiểm tra                                                         |
+| :--------------------------------------------------------------- | :-------------------------------------- | :------------------------------------------------------------------------ |
+| `pnpm --filter mobile-field typecheck`                           | `tsc --noEmit`                          | Kiểm tra tính đúng đắn của kiểu dữ liệu TypeScript trên toàn bộ codebase. |
+| `pnpm --filter mobile-field lint`                                | `expo lint` (ESLint 9)                  | Kiểm tra quy chuẩn cú pháp, cảnh báo React Hooks và style code.           |
+| `pnpm --filter mobile-field test`                                | `node --test 'src/__tests__/*.test.ts'` | Kiểm thử logic nghiệp vụ, tiện ích và ranh giới module.                   |
+| `pnpm --filter mobile-field exec expo export --platform web`     | Metro Bundler (Web)                     | Xác minh đóng gói bundle tĩnh và tương thích định tuyến Web.              |
+| `pnpm --filter mobile-field exec expo export --platform ios`     | Metro Bundler (iOS)                     | Xác minh đóng gói JS bundle thành Hermes Bytecode cho iOS (`.hbc`).       |
+| `pnpm --filter mobile-field exec expo export --platform android` | Metro Bundler (Android)                 | Xác minh đóng gói JS bundle thành Hermes Bytecode cho Android (`.hbc`).   |
 
 ### 6.2. Phân Biệt Các Cấp Độ Kiểm Chứng và Giới Hạn
+
 - **Kiểm tra Tĩnh (Static Checks - TypeScript, Lint):**
   - Xác nhận mã nguồn không vi phạm quy tắc kiểu và quy chuẩn cú pháp.
-  - *Giới hạn:* Không phát hiện được lỗi logic lúc runtime hoặc crash do dữ liệu API trả về sai lệch hợp đồng.
+  - _Giới hạn:_ Không phát hiện được lỗi logic lúc runtime hoặc crash do dữ liệu API trả về sai lệch hợp đồng.
 - **Kiểm tra Đóng Gói (Expo Export / Metro Bundling):**
   - Xác nhận toàn bộ đồ thị import (import graph) được phân giải thành công, không có đường dẫn import bị gãy và Metro biên dịch được Hermes bytecode.
-  - *Giới hạn:* **Việc đóng gói JS bundle thành công KHÔNG đồng nghĩa với việc ứng dụng hoạt động bình thường trên thiết bị vật lý.**
+  - _Giới hạn:_ **Việc đóng gói JS bundle thành công KHÔNG đồng nghĩa với việc ứng dụng hoạt động bình thường trên thiết bị vật lý.**
 - **Kiểm tra Môi Trường Native Thực Tế (Native Runtime - Simulator / Thiết bị thật):**
   - Đây là cấp độ kiểm chứng duy nhất xác nhận được:
     - Quyền truy cập phần cứng: Camera vật lý để quét mã QR và chụp ảnh tổn thương da bò (`expo-camera`).
@@ -314,4 +314,3 @@ Dự án được cấu hình các bộ kiểm tra sau trong `apps/mobile-field/
     - Bộ nhớ mã hóa phần cứng an toàn: `expo-secure-store` (Keychain trên iOS, Keystore trên Android).
     - Hiệu năng khung hình thực tế khi dựng các chuyển động mượt mà (React Native Reanimated).
   - AI coding agent và nhà phát triển không được tuyên bố ứng dụng đã "chạy hoàn hảo trên thiết bị" nếu chỉ mới chạy các lệnh kiểm tra export bundle.
-

@@ -189,7 +189,7 @@ export const HealthBookPage: React.FC = () => {
           : t`Quyết trước hạn của từng ca`
         : t`Không còn ca chờ bạn`
       : tab === 'ACTIVE'
-        ? t`${cases.length} ca đang xử lý`
+        ? t`${{ caseCount: cases.length }} ca đang xử lý`
         : t`100 ca đóng gần nhất`;
 
   return (

@@ -1,5 +1,7 @@
 # Quota thương mại SmartCattle v1
 
+> **Tài liệu lịch sử.** Không dùng các bước cấu hình hoặc URL đời cũ để tích hợp mới. Xem [API hiện hành](README.md) và [OpenAPI Core](openapi-core-v1.yaml) cho gói tháng/năm, báo giá và hạn mức.
+
 Ma trận được chủ dự án duyệt ngày 02/10/2026. Đây là cấu hình thương mại đã
 chọn, không phải số fixture hay hạn mức miễn phí của nhà cung cấp AI.
 Triển khai bằng cơ chế [policy Admin hiện có](subscription-entitlements-handoff.md#admin-cấu-hình).

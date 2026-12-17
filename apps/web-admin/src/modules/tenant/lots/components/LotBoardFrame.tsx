@@ -78,7 +78,7 @@ export const LotBoardFrame: React.FC<{
           <div className="shrink-0 px-4 pt-3">
             <div
               role="toolbar"
-              aria-label={t`Công cụ ${title.toLowerCase()}`}
+              aria-label={t`Công cụ ${{ title: title.toLowerCase() }}`}
               className={`${glassCardClass} flex flex-wrap items-center gap-2 bg-white/92! p-2 dark:bg-[#111714]/92!`}
             >
               {toolbar}

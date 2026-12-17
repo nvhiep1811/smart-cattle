@@ -127,7 +127,12 @@ export function I18nProvider({
   }, [onLocaleChanged]);
   useEffect(() => {
     let current = true;
-    void activateLocale(i18n, locale, (l) => CATALOGS[l], () => current).then(() => {
+    void activateLocale(
+      i18n,
+      locale,
+      (l) => CATALOGS[l],
+      () => current,
+    ).then(() => {
       if (!current) return;
       setActiveLocale(locale);
       // Requests now carry the new Accept-Language; the first activation has nothing stale to replace.

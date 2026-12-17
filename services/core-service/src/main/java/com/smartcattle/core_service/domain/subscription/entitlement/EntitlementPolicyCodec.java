@@ -5,7 +5,6 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capability;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EntitlementPolicy;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyLimits;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyUpdate;
 import java.util.EnumSet;
 import java.util.Set;
 import org.springframework.stereotype.Component;
@@ -28,24 +27,6 @@ public class EntitlementPolicyCodec {
     private final JsonMapper json = JsonMapper.builder(JsonFactory.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build())
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
-
-    public PolicyUpdate decodeUpdate(String body) {
-        if (body == null || body.isBlank() || body.length() > 8192) throw invalid();
-        try {
-            JsonNode root = json.readTree(body);
-            fields(root, Set.of("expectedVersion", "policy"));
-            JsonNode version = root.get("expectedVersion");
-            if (!version.isIntegralNumber() || !version.canConvertToLong() || version.longValue() < 0) throw invalid();
-            EntitlementPolicy policy = decode(root.get("policy").toString());
-            // Existing farm catalog and settlement snapshots still use the legacy policy schemas.
-            if (policy.schemaVersion() >= 3) throw invalid();
-            return new PolicyUpdate(version.longValue(), policy);
-        } catch (AppException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw invalid();
-        }
-    }
 
     public EntitlementPolicy decode(String json) {
         if (json == null || json.length() > MAX_JSON_CHARACTERS || json.isBlank()) throw invalid();

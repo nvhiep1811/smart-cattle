@@ -124,7 +124,7 @@ export const AccountList: React.FC<{
           </ul>
           {accounts.data && accounts.data.page.totalElements > items.length && (
             <p className="m-0 px-4 py-3 text-center text-[12px] text-ink-muted">
-              {t`Đang hiện ${items.length}/${accounts.data.page.totalElements}; tìm để thu hẹp.`}
+              {t`Đang hiện ${{ itemCount: items.length }}/${{ accountCount: accounts.data.page.totalElements }}; tìm để thu hẹp.`}
             </p>
           )}
         </QueryState>

@@ -89,14 +89,14 @@ const TaskRow: React.FC<{
           {hhmm(task.time)} · {task.durationMinutes} <Trans>phút</Trans>
           {task.quantity != null &&
             ` · ${task.quantity.toLocaleString('vi-VN')} ${task.unit ?? ''}`}
-          {showRange && t` · ngày ${task.fromDay}–${task.toDay}`}
+          {showRange && t` · ngày ${{ fromDay: task.fromDay }}–${{ toDay: task.toDay }}`}
         </span>
       </button>
       {onRemove ? (
         <button
           type="button"
           onClick={onRemove}
-          aria-label={t`Bỏ ${task.title}`}
+          aria-label={t`Bỏ ${{ taskTitle: task.title }}`}
           className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-surface-sunken text-ink-muted hover:text-[#d70015]"
         >
           <X className="h-3.5 w-3.5" aria-hidden />

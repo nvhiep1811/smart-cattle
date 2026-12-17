@@ -62,7 +62,13 @@ test('parseFixedDraft enforces Free zero price and active paid positive price', 
     prioritySupport: false,
   };
   assert.deepEqual(parseFixedDraft(base, false).errors, {});
-  assert.equal(parseFixedDraft({ ...base, monthlyPriceVnd: '0' }, false).errors.monthlyPriceVnd, 'active_must_be_positive');
+  assert.equal(
+    parseFixedDraft({ ...base, monthlyPriceVnd: '0' }, false).errors.monthlyPriceVnd,
+    'active_must_be_positive',
+  );
   assert.equal(parseFixedDraft(base, true).errors.monthlyPriceVnd, 'free_must_be_zero');
-  assert.equal(parseFixedDraft({ ...base, aiWindowHours: '0' }, false).errors.aiWindowHours, 'invalid');
+  assert.equal(
+    parseFixedDraft({ ...base, aiWindowHours: '0' }, false).errors.aiWindowHours,
+    'invalid',
+  );
 });

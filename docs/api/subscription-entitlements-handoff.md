@@ -1,5 +1,7 @@
 # Quyền gói dịch vụ — bàn giao Backend/FE
 
+> **Tài liệu lịch sử.** Không dùng các bước cấu hình hoặc URL đời cũ để tích hợp mới. Xem [API hiện hành](README.md) và [OpenAPI Core](openapi-core-v1.yaml) cho gói tháng/năm, báo giá và hạn mức.
+
 Contract: [OpenAPI tổng hợp](openapi-core-v1.yaml), [quyền/policy](openapi-subscription-entitlements-v1.yaml), [catalog](openapi-service-plan-catalog-v1.yaml), [đơn mua](openapi-subscription-orders-v1.yaml). Đây là phần bổ sung cho các UC hiện có, không phải một luồng thanh toán mới.
 
 ## FE tích hợp

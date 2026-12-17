@@ -73,7 +73,7 @@ export const LotKeepers: React.FC<{ lotId: string; lotName: string; owner: boole
         )}
         {nextFrom && (
           <span className="truncate text-[12.5px] text-ink-muted">
-            {t`từ ${dayMonth(nextFrom)}:`}{' '}
+            {t`từ ${{ nextStart: dayMonth(nextFrom) }}:`}{' '}
             {onDay(rows, nextFrom)
               .map((k) => nameOf(k.membershipId)?.short ?? '—')
               .join(', ')}
@@ -158,12 +158,29 @@ const KeepersDialog: React.FC<{
   const rows = (h: LotHandover) =>
     [
       { key: 'MOVED', n: h.moved, text: t`Việc giao cho ${lead}`, tone: 'text-ink' },
-      { key: 'KEPT_STARTED', n: count(h, 'KEPT_STARTED'), text: t`Đang thực hiện · ${keeper} tiếp tục`, tone: 'text-ink-muted' },
+      {
+        key: 'KEPT_STARTED',
+        n: count(h, 'KEPT_STARTED'),
+        text: t`Đang thực hiện · ${keeper} tiếp tục`,
+        tone: 'text-ink-muted',
+      },
       // In the preview late work has its own row with the choice; after saving it is counted like the rest.
       ...(h.id
-        ? [{ key: 'KEPT_OVERDUE', n: count(h, 'KEPT_OVERDUE'), text: t`Quá giờ chưa làm · ${keeper} tiếp tục`, tone: 'text-ink-muted' }]
+        ? [
+            {
+              key: 'KEPT_OVERDUE',
+              n: count(h, 'KEPT_OVERDUE'),
+              text: t`Quá giờ chưa làm · ${keeper} tiếp tục`,
+              tone: 'text-ink-muted',
+            },
+          ]
         : []),
-      { key: 'KEPT_ASSIGNED', n: count(h, 'KEPT_ASSIGNED'), text: t`Đã phân công riêng · giữ nguyên`, tone: 'text-ink-muted' },
+      {
+        key: 'KEPT_ASSIGNED',
+        n: count(h, 'KEPT_ASSIGNED'),
+        text: t`Đã phân công riêng · giữ nguyên`,
+        tone: 'text-ink-muted',
+      },
       { key: 'LEFT_BUSY', n: h.left, text: t`Trùng lịch · cần phân công lại`, tone: 'text-danger' },
     ].filter((r) => r.n > 0);
 
@@ -200,7 +217,7 @@ const KeepersDialog: React.FC<{
                 ? t`Đang lưu…`
                 : from === today
                   ? t`Xác nhận bàn giao từ hôm nay`
-                  : t`Xác nhận bàn giao từ ${dayMonth(from)}`}
+                  : t`Xác nhận bàn giao từ ${{ start: dayMonth(from) }}`}
             </button>
           )}
         </div>
@@ -211,7 +228,7 @@ const KeepersDialog: React.FC<{
           <div className="flex flex-col divide-y divide-line rounded-xl bg-surface shadow-[0_0_0_1px_var(--color-line)]">
             <span className="flex items-center gap-2 px-4 py-3 text-[15px] font-semibold text-brand-ink">
               <Check className="h-4 w-4" aria-hidden />
-              {t`Đã bàn giao cho ${nameOf(done.keepers.at(-1)?.membershipId ?? picked[0])}`}
+              {t`Đã bàn giao cho ${{ keeper: nameOf(done.keepers.at(-1)?.membershipId ?? picked[0]) }}`}
             </span>
             {rows(done).map((r) => (
               <span key={r.key} className="flex items-center justify-between px-4 py-3 text-[14px]">
@@ -238,10 +255,14 @@ const KeepersDialog: React.FC<{
                     onClick={() => toggle(p.id)}
                     className="flex min-h-14 w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-4 py-2 text-left hover:bg-surface-sunken disabled:cursor-not-allowed"
                   >
-                    <span className={`flex min-w-0 flex-1 items-center gap-3 ${locked ? 'opacity-45' : ''}`}>
+                    <span
+                      className={`flex min-w-0 flex-1 items-center gap-3 ${locked ? 'opacity-45' : ''}`}
+                    >
                       <PersonMark person={p} />
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-[15px] font-semibold text-ink">{p.name}</span>
+                        <span className="truncate text-[15px] font-semibold text-ink">
+                          {p.name}
+                        </span>
                         {other && (
                           <span className="truncate text-[12.5px] text-ink-muted">{other}</span>
                         )}
@@ -283,7 +304,10 @@ const KeepersDialog: React.FC<{
             {body && preview.data && (
               <div className="flex flex-col divide-y divide-line rounded-xl bg-surface shadow-[0_0_0_1px_var(--color-line)]">
                 {rows(preview.data).map((r) => (
-                  <span key={r.key} className="flex items-center justify-between px-4 py-3 text-[14px]">
+                  <span
+                    key={r.key}
+                    className="flex items-center justify-between px-4 py-3 text-[14px]"
+                  >
                     <span className={r.tone}>{r.text}</span>
                     <strong className="tabular-nums text-ink">{r.n}</strong>
                   </span>
@@ -294,7 +318,10 @@ const KeepersDialog: React.FC<{
                       {t`Quá giờ chưa làm`}{' '}
                       <strong className="tabular-nums">{Math.max(late, lateSeen)}</strong>
                     </span>
-                    <span role="radiogroup" className="inline-flex rounded-lg bg-surface-sunken p-0.5">
+                    <span
+                      role="radiogroup"
+                      className="inline-flex rounded-lg bg-surface-sunken p-0.5"
+                    >
                       {(['KEEP', 'MOVE'] as const).map((v) => (
                         <button
                           key={v}

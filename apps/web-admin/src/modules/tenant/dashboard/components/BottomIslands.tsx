@@ -24,8 +24,8 @@ export const WeekIsland: React.FC<{
         {week && (
           <span className="ov-k ov-n" style={{ color: day ? 'var(--ov-ink)' : undefined }}>
             {day
-              ? t`${day.label}/${day.date.slice(5, 7)} · ${day.done} xong / ${day.total} · ${day.cancelled} huỷ`
-              : t`${week.done} / ${week.total} xong · ${week.cancelled} huỷ`}
+              ? t`${{ dayLabel: day.label }}/${{ month: day.date.slice(5, 7) }} · ${{ done: day.done }} xong / ${{ total: day.total }} · ${{ cancelled: day.cancelled }} huỷ`
+              : t`${{ weekDone: week.done }} / ${{ weekTotal: week.total }} xong · ${{ weekCancelled: week.cancelled }} huỷ`}
           </span>
         )}
       </div>
@@ -45,7 +45,7 @@ export const WeekIsland: React.FC<{
                 key={d.date}
                 tabIndex={0}
                 role="img"
-                aria-label={t`${d.label}: ${d.done} xong trên ${d.total} việc, ${d.cancelled} huỷ`}
+                aria-label={t`${{ label: d.label }}: ${{ done: d.done }} xong trên ${{ total: d.total }} việc, ${{ cancelled: d.cancelled }} huỷ`}
                 onMouseEnter={() => setOn(i)}
                 onMouseLeave={() => setOn(null)}
                 onFocus={() => setOn(i)}
@@ -90,7 +90,7 @@ export const WeekIsland: React.FC<{
             className="font-semibold"
             style={{ color: week.late ? 'var(--ov-amber)' : 'var(--ov-lime)' }}
           >
-            {week.late ? t`${week.late} việc trễ` : t`Không có việc trễ`}
+            {week.late ? t`${{ late: week.late }} việc trễ` : t`Không có việc trễ`}
           </span>
           {low.length > 0 && (
             <span>
@@ -167,7 +167,7 @@ export const HealthIsland: React.FC<{ health: Health | null }> = ({ health }) =>
           <span className="relative h-[104px] w-[104px] shrink-0">
             <svg
               role="img"
-              aria-label={t`${total} lượt quét da: ${health.healthy} HEALTHY, ${health.lsd} LSD`}
+              aria-label={t`${total} lượt quét da: ${{ healthy: health.healthy }} HEALTHY, ${{ lsd: health.lsd }} LSD`}
               width="104"
               height="104"
               viewBox="0 0 112 112"
@@ -289,8 +289,8 @@ export const HerdIsland: React.FC<{ herd: Herd | null }> = ({ herd }) => {
           {!herd
             ? ''
             : ev
-              ? `${dm(ev.date)} · ${ev.change > 0 ? '+' : '−'}${Math.abs(ev.change)} → ${t`${ev.count} con`} · ${ev.what}`
-              : t`+${herd.intake} nhập · −${herd.sold} bán`}
+              ? `${dm(ev.date)} · ${ev.change > 0 ? '+' : '−'}${Math.abs(ev.change)} → ${t`${{ eventCount: ev.count }} con`} · ${ev.what}`
+              : t`+${{ intake: herd.intake }} nhập · −${{ sold: herd.sold }} bán`}
         </span>
         {herd && (
           <b className="ov-n shrink-0 text-[20px] font-semibold leading-[22px]">
@@ -368,7 +368,7 @@ export const HerdIsland: React.FC<{ herd: Herd | null }> = ({ herd }) => {
               <button
                 key={`${e.date}${e.change}`}
                 type="button"
-                aria-label={t`${dm(e.date)}: ${e.change} con, còn ${e.count}. ${e.what}`}
+                aria-label={t`${{ eventDate: dm(e.date) }}: ${{ change: e.change }} con, còn ${{ count: e.count }}. ${{ event: e.what }}`}
                 onMouseEnter={() => setOn(i)}
                 onMouseLeave={() => setOn(null)}
                 onFocus={() => setOn(i)}

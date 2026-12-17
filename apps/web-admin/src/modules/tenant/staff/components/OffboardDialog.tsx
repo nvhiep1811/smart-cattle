@@ -24,10 +24,12 @@ export const OffboardDialog: React.FC<{
   const offboard = useOffboardWorker();
   const summary = useWorkerSummary(worker.id);
   const workers = useWorkers();
-  const [reason, setReason] = draft.useField<LeaveReason>('reason',
+  const [reason, setReason] = draft.useField<LeaveReason>(
+    'reason',
     worker.employmentType === 'SEASONAL' ? 'SEASON_ENDED' : 'RESIGNED',
   );
-  const [leftOn, setLeftOn] = draft.useField('leftOn',
+  const [leftOn, setLeftOn] = draft.useField(
+    'leftOn',
     worker.endDate && worker.endDate >= todayIso() ? worker.endDate : todayIso(),
   );
   const [note, setNote] = draft.useField('note', '');
@@ -70,7 +72,7 @@ export const OffboardDialog: React.FC<{
       icon: Warehouse,
       text:
         worker.barns.length > 0
-          ? t`Rời ${worker.barns.map((b) => t`Chuồng ${barnMark(b.name)}`).join(', ')}`
+          ? t`Rời ${{ barns: worker.barns.map((b) => t`Chuồng ${{ barnMark: barnMark(b.name) }}`).join(', ') }}`
           : t`Không còn chuồng phụ trách`,
     },
     { icon: Users, text: t`Trả 1 chỗ trong gói` },
@@ -204,7 +206,7 @@ export const OffboardDialog: React.FC<{
                   label: nameOf(c),
                   description:
                     c.barns.length > 0
-                      ? t`Chuồng ${c.barns.map((b) => barnMark(b.name)).join(', ')}`
+                      ? t`Chuồng ${{ barns: c.barns.map((b) => barnMark(b.name)).join(', ') }}`
                       : undefined,
                 })),
               ]}

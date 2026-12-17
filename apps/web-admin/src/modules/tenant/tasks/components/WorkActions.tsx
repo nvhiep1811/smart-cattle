@@ -157,7 +157,7 @@ export const WorkActions: React.FC<{
           primary
           busy={change.isPending}
           cta={t`Giao lại`}
-          label={t`Giao ${task.title ?? t`việc`} cho người khác`}
+          label={t`Giao ${{ taskTitle: task.title ?? t`việc` }} cho người khác`}
           autoOpen
           onDismiss={() => setMode(null)}
           onPick={(membershipId) =>
@@ -171,7 +171,7 @@ export const WorkActions: React.FC<{
         />
       )}
       <ActionMenu
-        label={t`Thao tác: ${task.title ?? t`việc`}`}
+        label={t`Thao tác: ${{ taskTitle: task.title ?? t`việc` }}`}
         triggerClassName="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-surface-sunken hover:text-ink"
         items={
           missedOn
@@ -272,7 +272,8 @@ const MoveDialog: React.FC<{
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const start = task.plannedStartsAt ?? task.scheduledAt;
   // Work left from a day before moves to today by default; work of a plan keeps its own day.
-  const [date, setDate] = draft.useField('date',
+  const [date, setDate] = draft.useField(
+    'date',
     fromPlan || start.slice(0, 10) >= today ? start.slice(0, 10) : today,
   );
   // A time already past today becomes the next quarter hour.

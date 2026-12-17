@@ -64,11 +64,15 @@ export const TeamFreePanel: React.FC<{
   const [byFree, setByFree] = useState(true);
   const win = windowOf(nowMin);
   const rows = useMemo(() => {
-    const list = people.map((p) => ({ p, free: freeOf(p, win), status: statusOf(p, nowMin, phases) }));
+    const list = people.map((p) => ({
+      p,
+      free: freeOf(p, win),
+      status: statusOf(p, nowMin, phases),
+    }));
     return byFree
       ? list.sort((a, b) => b.free - a.free || a.p.name.localeCompare(b.p.name, 'vi'))
       : list.sort((a, b) => a.p.name.localeCompare(b.p.name, 'vi'));
-  }, [people, win, nowMin, byFree]);
+  }, [people, win, nowMin, byFree, phases]);
   const total = rows.reduce((n, r) => n + r.free, 0);
 
   return (
@@ -85,8 +89,8 @@ export const TeamFreePanel: React.FC<{
           </strong>
           <span className="truncate text-[13px] text-white/80 tabular-nums">
             {win.from >= win.to
-              ? t`Hết giờ làm hôm nay · ${people.length} người`
-              : t`${clock(win.from)}–${clock(DAY_END)} · ${people.length} người`}
+              ? t`Hết giờ làm hôm nay · ${{ peopleCount: people.length }} người`
+              : t`${{ windowStart: clock(win.from) }}–${{ dayEnd: clock(DAY_END) }} · ${{ peopleCount: people.length }} người`}
           </span>
         </span>
         <strong className="text-[26px] font-bold leading-8 tracking-[-0.02em] tabular-nums">
@@ -137,8 +141,8 @@ export const TeamFreePanel: React.FC<{
                   <button
                     type="button"
                     onClick={() => onAdd(p)}
-                    aria-label={t`Giao việc cho ${p.name}`}
-                    title={t`Giao việc cho ${p.short}`}
+                    aria-label={t`Giao việc cho ${{ name: p.name }}`}
+                    title={t`Giao việc cho ${{ person: p.short }}`}
                     className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[9px] border-0 bg-[color-mix(in_srgb,var(--color-brand)_10%,var(--color-surface))] text-brand-ink hover:bg-[color-mix(in_srgb,var(--color-brand)_18%,var(--color-surface))]"
                   >
                     <Plus className="h-4 w-4" strokeWidth={2.4} aria-hidden />

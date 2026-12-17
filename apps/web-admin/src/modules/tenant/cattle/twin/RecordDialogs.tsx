@@ -142,7 +142,10 @@ export const HealthDialog: React.FC<{ cattleId: string; code: string; onClose: (
   const [key] = useState(newIdempotencyKey);
   const [at, setAt] = draft.useField('at', nowLocal);
   const [symptoms, setSymptoms] = draft.useField('symptoms', '');
-  const [severity, setSeverity] = draft.useField<(typeof SEVERITIES)[number]['key']>('severity', 'MILD');
+  const [severity, setSeverity] = draft.useField<(typeof SEVERITIES)[number]['key']>(
+    'severity',
+    'MILD',
+  );
   const [temp, setTemp] = draft.useField('temp', '');
   const [followUp, setFollowUp] = draft.useField('followUp', '');
   const [error, setError] = useState<string | null>(null);

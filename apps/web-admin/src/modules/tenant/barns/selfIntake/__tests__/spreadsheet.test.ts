@@ -55,7 +55,8 @@ test('isGridPaste: tabs, line breaks or spaces between values mean a table, one 
 });
 
 test('parseCsv handles UTF-8 BOM, comma and semicolon delimiters, and quoted decimal commas', () => {
-  const commaCsv = '\uFEFFMã thẻ tai,Cân (kg),Nhiệt (°C),Tình trạng\r\nVN-001,412,"38,6",Khoẻ\r\nOWN-2,"398,5","",\r\n';
+  const commaCsv =
+    '\uFEFFMã thẻ tai,Cân (kg),Nhiệt (°C),Tình trạng\r\nVN-001,412,"38,6",Khoẻ\r\nOWN-2,"398,5","",\r\n';
   assert.deepEqual(parseCsv(commaCsv), [
     ['Mã thẻ tai', 'Cân (kg)', 'Nhiệt (°C)', 'Tình trạng'],
     ['VN-001', '412', '38,6', 'Khoẻ'],
@@ -104,7 +105,17 @@ test('applyGridToRows supports pasting starting at weight column (startCol = 1)'
     { ...newRow('r0'), tagSource: 'STOCK' as const, code: 'VN-001' },
     { ...newRow('r1'), tagSource: 'STOCK' as const, code: 'VN-002' },
   ];
-  const res = applyGridToRows(initial, 0, 1, [['410', '38,5'], ['425', '38,8']], new Set(['VN-001', 'VN-002']), nextKey);
+  const res = applyGridToRows(
+    initial,
+    0,
+    1,
+    [
+      ['410', '38,5'],
+      ['425', '38,8'],
+    ],
+    new Set(['VN-001', 'VN-002']),
+    nextKey,
+  );
   assert.equal(res.rows[0].code, 'VN-001');
   assert.equal(res.rows[0].weight, '410');
   assert.equal(res.rows[0].temperature, '38,5');
@@ -123,7 +134,10 @@ test('applyGridToRows caps at 50 rows and reports truncated', () => {
 test('buildCsvTemplate starts with UTF-8 BOM, has the 4 exact headers, and contains no fake sample numbers', () => {
   const csv = buildCsvTemplate();
   assert.ok(csv.startsWith('\uFEFF'));
-  const lines = csv.slice(1).split(/\r?\n/).filter((l) => l.length > 0);
+  const lines = csv
+    .slice(1)
+    .split(/\r?\n/)
+    .filter((l) => l.length > 0);
   assert.equal(lines.length, 1);
   assert.equal(lines[0], 'Mã thẻ tai,Cân (kg),Nhiệt (°C),Tình trạng');
 });

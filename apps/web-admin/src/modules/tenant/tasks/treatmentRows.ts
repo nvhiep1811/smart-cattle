@@ -32,7 +32,7 @@ export const catchUpRows = (list: CatchUp[], evidence: PlanDayItem['evidence']):
       phase: t`Tiêm bù`,
       slot: `catch-up|${first.title}|${first.workTaskId ?? ''}`,
       kind: 'VACCINE',
-      title: t`Tiêm bù · ${first.title}`,
+      title: t`Tiêm bù · ${{ firstTitle: first.title }}`,
       time: CATCH_UP_TIME,
       durationMinutes: Math.max(15, 5 * cows.length),
       quantity: first.quantity ?? null,

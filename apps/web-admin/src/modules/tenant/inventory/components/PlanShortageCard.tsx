@@ -45,8 +45,8 @@ export const PlanShortageMenu: React.FC<{ lotId: string }> = ({ lotId }) => {
   const label = {
     none: t`Lô chưa có lịch chăm sóc`,
     free: t`Lịch của lô không dùng vật tư trong kho`,
-    short: t`Kho thiếu ${short.length} mặt hàng cho lịch này`,
-    ok: t`Kho đủ ${used.length} mặt hàng cho lịch này`,
+    short: t`Kho thiếu ${{ shortCount: short.length }} mặt hàng cho lịch này`,
+    ok: t`Kho đủ ${{ usedCount: used.length }} mặt hàng cho lịch này`,
   }[state];
 
   return (
@@ -115,7 +115,9 @@ export const PlanShortageMenu: React.FC<{ lotId: string }> = ({ lotId }) => {
                 ) : (
                   <CircleCheck className="h-[18px] w-[18px] shrink-0" aria-hidden />
                 )}
-                {short.length ? t`Thiếu ${short.length} mặt hàng` : t`Kho đủ cho cả lịch`}
+                {short.length
+                  ? t`Thiếu ${{ shortCount: short.length }} mặt hàng`
+                  : t`Kho đủ cho cả lịch`}
                 {short.length > 0 && used.length > short.length && (
                   <span className="ml-auto text-[12px] font-semibold text-ink-muted">
                     {used.length - short.length} <Trans>mặt hàng đủ</Trans>
@@ -150,9 +152,12 @@ export const PlanShortageMenu: React.FC<{ lotId: string }> = ({ lotId }) => {
                         </span>
                         <span className="text-[12px] leading-[17px] text-ink-muted tabular-nums">
                           <Trans>Lô này</Trans> {amount(i, mine?.need)}
-                          {others > 1e-9 && t` · lô khác ${amount(i, others)}`} <Trans>· còn</Trans>{' '}
-                          {amount(i, i.onHand ?? 0)}
-                          {lacking && i.runsOutOn && t` · hết ${dayLabel(i.runsOutOn)}`}
+                          {others > 1e-9 &&
+                            t` · lô khác ${{ otherAmount: amount(i, others) }}`}{' '}
+                          <Trans>· còn</Trans> {amount(i, i.onHand ?? 0)}
+                          {lacking &&
+                            i.runsOutOn &&
+                            t` · hết ${{ runsOutOn: dayLabel(i.runsOutOn) }}`}
                         </span>
                       </span>
                       {lacking && (

@@ -62,7 +62,9 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
     () => new Map((pending.data ?? []).map((m) => [m.cattleId, m.toBarnName])),
     [pending.data],
   );
-  const attention = cows.filter((c) => c.tone !== 'ok' || c.awaiting || c.cow.pending.length > 0).length;
+  const attention = cows.filter(
+    (c) => c.tone !== 'ok' || c.awaiting || c.cow.pending.length > 0,
+  ).length;
   const free = Math.max(0, barn.capacity - barn.occupancy);
   const purpose = purposeLabel(barn.layout.purpose);
 
@@ -100,7 +102,7 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
 
   return (
     <section
-      aria-label={t`Bò trong ${barn.name}`}
+      aria-label={t`Bò trong ${{ barnName: barn.name }}`}
       className={`${panelClass} flex min-h-0 flex-col bg-surface`}
     >
       {/* iOS 26 bar: the ‹ › capsule, the title, the attention capsule, and one ⋯ menu for the commands. */}
@@ -148,7 +150,12 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
               />
             </button>
           ) : (
-            <MedicalStatusIcon surface="brand" status="healthy" size={17} label={t`Chuồng khoẻ mạnh`} />
+            <MedicalStatusIcon
+              surface="brand"
+              status="healthy"
+              size={17}
+              label={t`Chuồng khoẻ mạnh`}
+            />
           )}
         </span>
       </header>

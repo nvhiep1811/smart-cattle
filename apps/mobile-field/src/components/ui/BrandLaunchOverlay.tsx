@@ -173,7 +173,9 @@ export function BrandLaunchOverlay({
           />
         </Animated.View>
       </View>
-      <Animated.View style={[styles.footer, { bottom: Math.max(28, safeBottom + 20) }, footerStyle]}>
+      <Animated.View
+        style={[styles.footer, { bottom: Math.max(28, safeBottom + 20) }, footerStyle]}
+      >
         <View style={styles.accentBar} />
         <Text maxFontSizeMultiplier={MAX_SCALE} style={styles.brandText}>
           SmartCattle

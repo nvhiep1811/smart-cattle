@@ -188,7 +188,7 @@ const LotProfitPage: React.FC = () => {
                   items: live.map((l) => ({
                     id: l.id!,
                     name: l.name ?? t`Lô`,
-                    sub: t`nhập ${dmy(l.startDate)}`,
+                    sub: t`nhập ${{ startDate: dmy(l.startDate) }}`,
                   })),
                 },
                 {
@@ -196,7 +196,7 @@ const LotProfitPage: React.FC = () => {
                   items: sold.map((l) => ({
                     id: l.id!,
                     name: l.name ?? t`Lô`,
-                    sub: t`nhập ${dmy(l.startDate)}`,
+                    sub: t`nhập ${{ startDate: dmy(l.startDate) }}`,
                   })),
                 },
               ]}
@@ -313,8 +313,8 @@ const CowsSheet: React.FC<{
         title={`${signedTr(p.profit)} · ${e.lotName}`}
         sub={
           p.sold
-            ? t`Lãi thực · ${p.counted.length} con`
-            : t`Nếu xuất ${dmy(s.saleDate)} · ${moneyOf(s.price)}đ/kg · ${p.counted.length} con`
+            ? t`Lãi thực · ${{ counted: p.counted.length }} con`
+            : t`Nếu xuất ${{ saleDate: dmy(s.saleDate) }} · ${{ price: moneyOf(s.price) }}đ/kg · ${{ counted: p.counted.length }} con`
         }
         actions={
           <FilterMenu
@@ -358,7 +358,7 @@ const CowsSheet: React.FC<{
                   className={`truncate text-[12.5px] ${r.state === 'dead' ? 'font-semibold text-danger' : r.sick ? 'font-semibold text-warning' : 'text-ink-muted'}`}
                 >
                   {STATE[r.state]}
-                  {r.sick ? t` · ${r.sick} lần ốm` : ''}
+                  {r.sick ? t` · ${{ sick: r.sick }} lần ốm` : ''}
                 </span>
               </span>
               <span className="hidden min-w-0 flex-col md:flex">
@@ -373,9 +373,9 @@ const CowsSheet: React.FC<{
                 </span>
                 <span className="truncate text-[12.5px] text-ink-muted tabular-nums">
                   {r.state === 'dead'
-                    ? t`ngày ${dmy(r.outDate)}`
+                    ? t`ngày ${{ outDate: dmy(r.outDate) }}`
                     : r.state === 'moved'
-                      ? t`chuyển ${dmy(r.outDate)}`
+                      ? t`chuyển ${{ outDate: dmy(r.outDate) }}`
                       : `${trOf(r.revenue)} · ${dmy(r.outDate).slice(0, 5)}`}
                 </span>
               </span>
@@ -395,7 +395,7 @@ const CowsSheet: React.FC<{
                 </span>
                 <span className="truncate text-[12.5px] text-ink-muted tabular-nums">
                   <Trans>đã chi</Trans> {trOf(r.costSoFar)}
-                  {r.costAhead ? t` · còn ${trOf(r.costAhead)}` : ''}
+                  {r.costAhead ? t` · còn ${{ futureCost: trOf(r.costAhead) }}` : ''}
                 </span>
               </span>
               <span className="flex flex-col items-end gap-1">
@@ -507,9 +507,11 @@ const SideSheet: React.FC<{
         </IosSection>
       )}
       {p.sold ? (
-        <IosSection title={t`Đợt bán ${last?.slice(0, 4) ?? ''}`}>
+        <IosSection title={t`Đợt bán ${{ year: last?.slice(0, 4) ?? '' }}`}>
           <IosRow label={t`Ngày bán`}>{dmy(last)}</IosRow>
-          <IosRow label={t`Giá bán`}>{soldKg ? t`${moneyOf(p.revenue / soldKg)}đ/kg` : '—'}</IosRow>
+          <IosRow label={t`Giá bán`}>
+            {soldKg ? t`${{ averagePrice: moneyOf(p.revenue / soldKg) }}đ/kg` : '—'}
+          </IosRow>
           <IosRow label={t`Bán`}>
             {soldRows.length}/{heads} {t`con`} · {t`TB`}{' '}
             {kgOf(soldRows.length ? soldKg / soldRows.length : null)} kg
@@ -535,7 +537,7 @@ const SideSheet: React.FC<{
         >
           <StepRow
             label={t`Ngày xuất`}
-            sub={t`còn ${Math.max(0, daysBetween(e.today, s.saleDate))} ngày`}
+            sub={t`còn ${{ days: Math.max(0, daysBetween(e.today, s.saleDate)) }} ngày`}
             value={dmy(s.saleDate).slice(0, 5)}
             onDown={() => step(-5)}
             onUp={() => step(5)}
@@ -546,7 +548,7 @@ const SideSheet: React.FC<{
             label={t`Giá bán`}
             sub={
               e.priceHistory[0]
-                ? t`đ/kg · lô trước ${moneyOf(e.priceHistory[0].avgPricePerKg ?? 0)}`
+                ? t`đ/kg · lô trước ${{ averagePrice: moneyOf(e.priceHistory[0].avgPricePerKg ?? 0) }}`
                 : t`đ/kg · giả định`
             }
             value={moneyOf(s.price)}
@@ -606,17 +608,17 @@ const SideSheet: React.FC<{
         }
       >
         <IosRow label={t`Ngày nuôi TB`}>
-          {k.daysOnFeed == null ? '—' : t`${Math.round(k.daysOnFeed)} ngày`}
+          {k.daysOnFeed == null ? '—' : t`${{ daysOnFeed: Math.round(k.daysOnFeed) }} ngày`}
         </IosRow>
         <IosRow label={t`Tăng trọng TB`}>
-          {k.adg == null ? '—' : t`${kgOf(k.adg, 2)} kg/con/ngày`}
+          {k.adg == null ? '—' : t`${{ dailyGain: kgOf(k.adg, 2) }} kg/con/ngày`}
         </IosRow>
         <IosRow label={t`Thức ăn / kg tăng`}>
-          {k.feedPerKgGain == null ? '—' : t`${kgOf(k.feedPerKgGain, 1)} kg`}
+          {k.feedPerKgGain == null ? '—' : t`${{ feedPerGain: kgOf(k.feedPerKgGain, 1) }} kg`}
         </IosRow>
         <IosRow label={t`Hao hụt (chết, loại)`}>{`${kgOf(k.lossPct, 1)}%`}</IosRow>
         <IosRow label={k.ageAtSale ? t`Tuổi lúc bán TB` : t`Tuổi hiện tại TB`}>
-          {k.ageMonths == null ? '—' : t`${kgOf(k.ageMonths, 1)} tháng`}
+          {k.ageMonths == null ? '—' : t`${{ ageMonths: kgOf(k.ageMonths, 1) }} tháng`}
         </IosRow>
       </IosSection>
       <IosSection title={t`Giá bán qua các lô`}>

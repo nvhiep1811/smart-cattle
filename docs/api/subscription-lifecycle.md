@@ -1,5 +1,7 @@
 # UC37 — subscription cancellation and lifecycle
 
+> **Tài liệu lịch sử.** Không dùng các bước cấu hình hoặc URL đời cũ để tích hợp mới. Xem [API hiện hành](README.md) và [OpenAPI Core](openapi-core-v1.yaml) cho gói tháng/năm, báo giá và hạn mức.
+
 Base: `/api/v1`. JWT + active FARM_OWNER membership required. SUPER_ADMIN does not
 inherit farm billing authority. Optional `X-Farm-Id` must match the path.
 

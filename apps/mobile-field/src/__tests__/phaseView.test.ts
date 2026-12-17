@@ -16,12 +16,18 @@ const item = (over: Partial<PhaseItem> = {}): PhaseItem => ({
 test('the card says the server phase, moved on by the clock offline', () => {
   // The answer came at 15:50 by both clocks; offline since.
   const offset = 0;
-  assert.deepEqual(phaseView(item(), offset, at('2026-11-29T15:55:00')), { label: 'SẮP TỚI', late: null });
+  assert.deepEqual(phaseView(item(), offset, at('2026-11-29T15:55:00')), {
+    label: 'SẮP TỚI',
+    late: null,
+  });
   assert.deepEqual(phaseView(item(), offset, at('2026-11-29T16:20:00')), {
     label: 'CHƯA BẮT ĐẦU',
     late: 'Bắt đầu muộn 20 phút',
   });
-  assert.deepEqual(phaseView(item(), offset, at('2026-11-29T17:10:00')), { label: 'CHƯA BẮT ĐẦU', late: 'Trễ 40 phút' });
+  assert.deepEqual(phaseView(item(), offset, at('2026-11-29T17:10:00')), {
+    label: 'CHƯA BẮT ĐẦU',
+    late: 'Trễ 40 phút',
+  });
 });
 
 test("the phone's fast clock does not make work late early", () => {
@@ -30,10 +36,16 @@ test("the phone's fast clock does not make work late early", () => {
   assert.equal(phaseView(item(), offset, at('2026-11-29T16:35:00'))?.late, 'Bắt đầu muộn 25 phút');
 });
 
-test('phases people make are the server\'s and an excused lateness is said so', () => {
+test("phases people make are the server's and an excused lateness is said so", () => {
   const view = phaseView(item({ phase: 'RETURNED' }), 0, at('2026-11-29T16:10:00'));
   assert.equal(view?.label, 'TRẢ LẠI');
-  const excused = item({ phase: 'DONE', lateness: { kind: 'OVERDUE', minutes: 40, charged: true, excused: true } });
-  assert.deepEqual(phaseView(excused, 0, at('2026-11-29T20:00:00')), { label: 'XONG', late: 'Đã miễn trễ' });
+  const excused = item({
+    phase: 'DONE',
+    lateness: { kind: 'OVERDUE', minutes: 40, charged: true, excused: true },
+  });
+  assert.deepEqual(phaseView(excused, 0, at('2026-11-29T20:00:00')), {
+    label: 'XONG',
+    late: 'Đã miễn trễ',
+  });
   assert.equal(phaseView(undefined, 0, at('2026-11-29T20:00:00')), null);
 });

@@ -88,14 +88,11 @@ export const OwnerReadingDialog: React.FC<OwnerReadingDialogProps> = ({
 
   const weightBad =
     weightText.trim() !== '' && (weightVal == null || weightVal < 30 || weightVal > 1500);
-  const tempBad =
-    tempText.trim() !== '' && (tempVal == null || tempVal < 30 || tempVal > 45);
+  const tempBad = tempText.trim() !== '' && (tempVal == null || tempVal < 30 || tempVal > 45);
   const wellWithFever = fever && condition.well;
-  const hasCondition =
-    condition.well || condition.signs.length > 0 || condition.extra.length > 0;
+  const hasCondition = condition.well || condition.signs.length > 0 || condition.extra.length > 0;
   const hasContagious = condition.signs.some((s) => contagiousCodes.has(s));
-  const emptyAll =
-    weightText.trim() === '' && tempText.trim() === '' && !hasCondition;
+  const emptyAll = weightText.trim() === '' && tempText.trim() === '' && !hasCondition;
 
   const issues = useMemo<FieldIssue[]>(() => {
     const out: FieldIssue[] = [];
@@ -169,7 +166,9 @@ export const OwnerReadingDialog: React.FC<OwnerReadingDialogProps> = ({
           return;
         }
         if (raw.startsWith('isolationBarnId:')) {
-          setServerFieldError({ isolation: t`Chuồng cách ly không còn chỗ trống hoặc không hợp lệ.` });
+          setServerFieldError({
+            isolation: t`Chuồng cách ly không còn chỗ trống hoặc không hợp lệ.`,
+          });
           focusField('owner-reading-isolation');
           return;
         }
@@ -194,7 +193,10 @@ export const OwnerReadingDialog: React.FC<OwnerReadingDialogProps> = ({
         <div className="flex w-full flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             {issueCount > 0 ? (
-              <p role="alert" className="m-0 flex flex-wrap items-center gap-x-1.5 text-[13px] font-semibold text-danger">
+              <p
+                role="alert"
+                className="m-0 flex flex-wrap items-center gap-x-1.5 text-[13px] font-semibold text-danger"
+              >
                 <span>{t`Còn ${issueCount} chỗ cần sửa:`}</span>
                 {issues.map((issue, idx) => (
                   <React.Fragment key={issue.id}>

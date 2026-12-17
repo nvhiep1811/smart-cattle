@@ -116,11 +116,7 @@ function Scene({ scan }: { scan: boolean }) {
             },
           }}
         />
-        <ErrorCard
-          message={scanError(new Error('offline'))}
-          onRetake={noop}
-          onRetry={noop}
-        />
+        <ErrorCard message={scanError(new Error('offline'))} onRetake={noop} onRetry={noop} />
         <ErrorCard
           message={scanError(new ApiError(422, 'IMAGE_SCOPE_UNCERTAIN'))}
           onRetake={noop}

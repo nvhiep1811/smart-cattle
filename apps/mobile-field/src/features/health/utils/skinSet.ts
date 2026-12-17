@@ -6,8 +6,8 @@ import { i18n, translate } from '@smartcattle/i18n';
 
 import type { Photo } from '../../../api/scan.api';
 
-export const SIDES = ['LEFT', 'FRONT', 'RIGHT', 'REAR'] as const;
-export type Side = (typeof SIDES)[number];
+import { CLOSE_UPS, SIDES, type Side } from '../../../lib/skinSetSlots.ts';
+export { CLOSE_UPS, SIDES, type Side };
 export const SIDE_LABEL: Record<Side, string> = {
   get LEFT() {
     return translate(/*i18n*/ { id: 'field.skinSet.left', message: 'Trái' });
@@ -22,7 +22,6 @@ export const SIDE_LABEL: Record<Side, string> = {
     return translate(/*i18n*/ { id: 'field.skinSet.rear', message: 'Sau' });
   },
 };
-export const CLOSE_UPS = 2;
 
 export type Pin = { x: number; y: number };
 export type ShotState = 'wait' | 'done' | 'error';

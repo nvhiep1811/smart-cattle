@@ -94,7 +94,7 @@ export const TicketActionBar: React.FC<ActionBarProps> = ({
               <strong className="tabular-nums text-ink">
                 {formatDateTime(ticket.autoCloseAt)}
               </strong>
-              {left !== null && left > 0 ? t` (còn ${formatDuration(left)})` : ''}
+              {left !== null && left > 0 ? t` (còn ${{ remaining: formatDuration(left) }})` : ''}
               <Trans>, quá hạn yêu cầu tự đóng.</Trans>
             </>
           ) : (

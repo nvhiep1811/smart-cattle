@@ -10,14 +10,14 @@ Mục tiêu: ô đang nhập không bị che, nội dung nháp không mất, và
 
 ## Phạm vi rà mã nguồn
 
-| Nhóm | Màn/component có input | Ca cần kiểm tiếp trên thiết bị |
-| --- | --- | --- |
-| Tài khoản | Login, Activate, ResetPassword, SetPassword, ChangePassword, EditDisplayNameSheet | Next chuyển ô khi IME đang mở, hiện/ẩn mật khẩu, trường có lỗi, Back và đóng sheet. |
-| Tìm kiếm | Cattle, PickWork, SupportHistory, CowPicker, TagScanner | Gõ ở chế độ danh sách/scan, đổi bộ lọc, đóng rồi mở lại, không cuộn vượt nội dung. |
-| Việc và vật tư | OtherWork/CatalogSelfDone, Ask, CowRun, FeedRun, StepRun, VaccRun, StepCard | Ghi chú nhiều dòng, bàn phím số, mở/chụp/hủy ảnh, tiến-lùi qua bước. |
-| Sức khỏe | Report, Readings, MeasureGroup, SignPicker, UrgentSheet | Nhiệt/cân chuyển sang ghi chú; mở bộ ảnh da, chọn bò/chuồng và quay về. |
+| Nhóm              | Màn/component có input                                                                  | Ca cần kiểm tiếp trên thiết bị                                                              |
+| ----------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Tài khoản         | Login, Activate, ResetPassword, SetPassword, ChangePassword, EditDisplayNameSheet       | Next chuyển ô khi IME đang mở, hiện/ẩn mật khẩu, trường có lỗi, Back và đóng sheet.         |
+| Tìm kiếm          | Cattle, PickWork, SupportHistory, CowPicker, TagScanner                                 | Gõ ở chế độ danh sách/scan, đổi bộ lọc, đóng rồi mở lại, không cuộn vượt nội dung.          |
+| Việc và vật tư    | OtherWork/CatalogSelfDone, Ask, CowRun, FeedRun, StepRun, VaccRun                       | Ghi chú nhiều dòng, bàn phím số, mở/chụp/hủy ảnh, tiến-lùi qua bước.                        |
+| Sức khỏe          | Report, Readings, MeasureGroup, SignPicker, UrgentSheet                                 | Nhiệt/cân chuyển sang ghi chú; mở bộ ảnh da, chọn bò/chuồng và quay về.                     |
 | Hỗ trợ và giấy tờ | SupportNew, SupportTicket, ResolveSheets, PaperSheet, BlockedSheet, SkipSheet, TagPanel | Mở camera native/thư viện, attachment picker, trả lời rồi đóng/mở modal; footer không nhảy. |
-| Trợ lý | Composer/AssistantSheet | Đổi chiều cao composer, mở bộ quét thẻ, đóng rồi mở lại, giữ nháp. |
+| Trợ lý            | Composer/AssistantSheet                                                                 | Đổi chiều cao composer, mở bộ quét thẻ, đóng rồi mở lại, giữ nháp.                          |
 
 Ưu tiên rà động các điểm chuyển cửa sổ: `SupportNewScreen` gọi ImagePicker; `SkinSetCapture`, `PaperSheet` và các màn làm việc dùng camera/modal riêng; một số form xác thực và tìm kiếm vẫn dùng ScrollView thường. Đây là các ca cần kiểm, không phải danh sách lỗi đã tái hiện.
 

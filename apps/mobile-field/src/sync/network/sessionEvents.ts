@@ -70,8 +70,7 @@ export function subscribeSessionEvents(options: SessionEventsOptions): () => voi
   const scheduleReconnect = (delayMs?: number) => {
     if (closed) return;
     clearTimer();
-    const wait =
-      delayMs ?? RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)];
+    const wait = delayMs ?? RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)];
     attempt += 1;
     retryTimer = setTimeout(() => {
       retryTimer = null;

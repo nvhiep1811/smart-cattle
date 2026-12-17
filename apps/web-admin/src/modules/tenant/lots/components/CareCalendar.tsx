@@ -143,7 +143,7 @@ export const CareCalendar: React.FC<CareCalendarProps> = ({
             role="gridcell"
             data-day={day}
             aria-selected={on}
-            aria-label={t`Ngày ${day}, ${marks.length + lines.length} việc`}
+            aria-label={t`Ngày ${day}, ${{ itemCount: marks.length + lines.length }} việc`}
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               drag.current = day;

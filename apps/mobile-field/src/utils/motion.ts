@@ -70,4 +70,3 @@ export const successFeedback = () => {
   if (native)
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 };
-

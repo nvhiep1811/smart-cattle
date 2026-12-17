@@ -91,7 +91,7 @@ export const BarnToolbar: React.FC<BarnToolbarProps> = ({
                 ? picking.action === 'delete'
                   ? t`Bấm vào chuồng để chọn xoá`
                   : t`Bấm vào chuồng để chọn tạm ngưng`
-                : t`Đã chọn ${picking.count} chuồng`}
+                : t`Đã chọn ${{ selectedCount: picking.count }} chuồng`}
             </span>
             <button
               type="button"
@@ -113,7 +113,7 @@ export const BarnToolbar: React.FC<BarnToolbarProps> = ({
               )}
               {picking.busy
                 ? t`Đang xử lý…`
-                : `${picking.action === 'delete' ? t`Xoá` : t`Tạm ngưng`}${picking.count > 0 ? t` ${picking.count} chuồng` : ''}`}
+                : `${picking.action === 'delete' ? t`Xoá` : t`Tạm ngưng`}${picking.count > 0 ? t` ${{ selectedCount: picking.count }} chuồng` : ''}`}
             </button>
           </>
         ) : (

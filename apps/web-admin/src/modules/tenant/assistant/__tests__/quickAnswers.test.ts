@@ -24,14 +24,28 @@ test('classifies BUSY_UNTIL clarifications as busyUntil instead of date-only', (
 });
 
 test('does not offer a date shortcut for a feeding frequency decision', () => {
-  assert.equal(missingOf('Bạn muốn cho ăn một lần hay hằng ngày? Nếu hằng ngày, vui lòng cho biết ngày kết thúc.'), null);
-  assert.equal(missingOf('Is this feeding one time or every day? If every day, please include the end date.'), null);
+  assert.equal(
+    missingOf(
+      'Bạn muốn cho ăn một lần hay hằng ngày? Nếu hằng ngày, vui lòng cho biết ngày kết thúc.',
+    ),
+    null,
+  );
+  assert.equal(
+    missingOf('Is this feeding one time or every day? If every day, please include the end date.'),
+    null,
+  );
   assert.equal(missingOf('Vui lòng cho biết ngày kết thúc của lịch cho ăn hằng ngày.'), 'date');
 });
 
 test('only known single-field prompts enable duration and time follow-ups', () => {
-  assert.equal(shortAnswerFieldOf('Vui lòng cho biết thời lượng thực hiện, từ 1 đến 1440 phút.'), 'minutes');
-  assert.equal(shortAnswerFieldOf('Please provide a duration between 1 and 1440 minutes.'), 'minutes');
+  assert.equal(
+    shortAnswerFieldOf('Vui lòng cho biết thời lượng thực hiện, từ 1 đến 1440 phút.'),
+    'minutes',
+  );
+  assert.equal(
+    shortAnswerFieldOf('Please provide a duration between 1 and 1440 minutes.'),
+    'minutes',
+  );
   assert.equal(shortAnswerFieldOf('Vui lòng cho biết giờ bắt đầu tiêm phòng cụ thể.'), 'time');
   assert.equal(shortAnswerFieldOf('Please provide the exact vaccination start time.'), 'time');
   assert.equal(shortAnswerFieldOf('Vui lòng cho biết ngày, năm và giờ cụ thể.'), 'datetime');
@@ -41,8 +55,18 @@ test('only known single-field prompts enable duration and time follow-ups', () =
 });
 
 test('recognizes the exact feeding frequency question in Vietnamese and English', () => {
-  assert.equal(shortAnswerFieldOf('Bạn muốn cho ăn một lần hay hằng ngày? Nếu hằng ngày, vui lòng cho biết ngày kết thúc.'), 'feedingFrequency');
-  assert.equal(shortAnswerFieldOf('Is this feeding one time or every day? If every day, please include the end date.'), 'feedingFrequency');
+  assert.equal(
+    shortAnswerFieldOf(
+      'Bạn muốn cho ăn một lần hay hằng ngày? Nếu hằng ngày, vui lòng cho biết ngày kết thúc.',
+    ),
+    'feedingFrequency',
+  );
+  assert.equal(
+    shortAnswerFieldOf(
+      'Is this feeding one time or every day? If every day, please include the end date.',
+    ),
+    'feedingFrequency',
+  );
   assert.equal(shortAnswerFieldOf('Bạn muốn cho ăn một lần hay hằng ngày, và ở chuồng nào?'), null);
 });
 
@@ -54,10 +78,7 @@ test('classifies SCHEDULED_AT clarifications as datetime instead of date-only', 
 test('classifies time, minutes, date-only, and multi-field confirmations accurately', () => {
   assert.equal(missingOf('Vui lòng cho biết giờ bắt đầu tiêm phòng cụ thể.'), 'time');
   assert.equal(missingOf('Please provide the exact vaccination start time.'), 'time');
-  assert.equal(
-    missingOf('Vui lòng cho biết thời lượng thực hiện, từ 1 đến 1440 phút.'),
-    'minutes',
-  );
+  assert.equal(missingOf('Vui lòng cho biết thời lượng thực hiện, từ 1 đến 1440 phút.'), 'minutes');
   assert.equal(missingOf('Please provide a duration between 1 and 1440 minutes.'), 'minutes');
   assert.equal(missingOf('Vui lòng cho biết ngày dự kiến.'), 'date');
   assert.equal(
@@ -100,7 +121,10 @@ test('does not borrow a date from the deadline or offer a preset for an ambiguou
 });
 
 test('preserves the stated farm-local time even on a daylight-saving transition in the browser', () => {
-  assert.equal(parseStartDateTime('Bắt đầu 2026-03-08 02:15')?.toISOString(), '2026-03-08T02:15:00.000Z');
+  assert.equal(
+    parseStartDateTime('Bắt đầu 2026-03-08 02:15')?.toISOString(),
+    '2026-03-08T02:15:00.000Z',
+  );
 });
 
 test('formats datetime-local values for server parsing', () => {

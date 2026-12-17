@@ -103,7 +103,7 @@ export const statusOf = (
 ) => {
   if (nowMin == null)
     return {
-      text: p.tasks.length ? t`${p.tasks.length} việc` : t`Chưa có việc`,
+      text: p.tasks.length ? t`${{ taskCount: p.tasks.length }} việc` : t`Chưa có việc`,
       busy: false,
       waiting: false,
     };
@@ -112,7 +112,11 @@ export const statusOf = (
     phases ? phaseOf(task) === 'IN_PROGRESS' : task.status === 'IN_PROGRESS',
   );
   if (started)
-    return { text: t`Đang làm: ${started.title ?? t`việc theo lịch`}`, busy: true, waiting: false };
+    return {
+      text: t`Đang làm: ${{ startedTask: started.title ?? t`việc theo lịch` }}`,
+      busy: true,
+      waiting: false,
+    };
   const due = p.spans.find((s) =>
     phases
       ? phaseOf(s.task) === 'DUE' && nowMin < s.to
@@ -120,12 +124,13 @@ export const statusOf = (
   );
   if (due)
     return {
-      text: t`Chưa bắt đầu: ${due.task.title ?? t`việc theo lịch`}`,
+      text: t`Chưa bắt đầu: ${{ dueTask: due.task.title ?? t`việc theo lịch` }}`,
       busy: false,
       waiting: true,
     };
   const next = p.spans.find((s) => s.from > nowMin);
-  if (next) return { text: t`Rảnh tới ${clock(next.from)}`, busy: false, waiting: false };
+  if (next)
+    return { text: t`Rảnh tới ${{ nextStart: clock(next.from) }}`, busy: false, waiting: false };
   return {
     text: nowMin >= DAY_END ? t`Hết giờ làm` : t`Rảnh cả buổi`,
     busy: false,

@@ -1,14 +1,7 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React, { useState } from 'react';
-import {
-  Activity,
-  Camera,
-  ChevronLeft,
-  ChevronRight,
-  ImageOff,
-  ScanLine,
-} from 'lucide-react';
+import { Activity, Camera, ChevronLeft, ChevronRight, ImageOff, ScanLine } from 'lucide-react';
 import type { CattleTwin, TwinScan } from '@/api/tenant/cattleTwin';
 import { useScanImage } from '@/hooks/queries/tenant/useCattleTwin';
 import { TwinPanel } from './TwinPanel';
@@ -59,7 +52,9 @@ export const ScanPhoto: React.FC<{
   const whole = useScanImage(big ? scanId : null);
   const image = whole.url ? whole : quick;
   if (image.url)
-    return <img src={image.url} alt={alt} decoding="async" className={`object-cover ${className}`} />;
+    return (
+      <img src={image.url} alt={alt} decoding="async" className={`object-cover ${className}`} />
+    );
   return (
     <span
       role="img"
@@ -106,7 +101,7 @@ export const PhotosTab: React.FC<{ twin: CattleTwin; initial?: string | null }> 
     <div className="grid flex-[1_0_auto] gap-3.5 @[620px]:grid-cols-2 @[960px]:grid-cols-[260px_minmax(0,1fr)_260px] @[1160px]:grid-cols-[292px_minmax(0,1fr)_292px]">
       <TwinPanel
         icon={Activity}
-        title={episode ? t`Đợt bệnh ${fullDay(episode.observedAt)}` : t`Đợt bệnh`}
+        title={episode ? t`Đợt bệnh ${{ observedDate: fullDay(episode.observedAt) }}` : t`Đợt bệnh`}
         className="order-2 @[960px]:order-1"
       >
         {episode ? (
@@ -155,7 +150,7 @@ export const PhotosTab: React.FC<{ twin: CattleTwin; initial?: string | null }> 
               <ScanPhoto
                 key={current.id}
                 scanId={current.id}
-                alt={t`Ảnh quét da ${shortWhen(current.analyzedAt)}${current.note ? `, ${current.note}` : ''}`}
+                alt={t`Ảnh quét da ${{ analyzedAt: shortWhen(current.analyzedAt) }}${{ noteSuffix: current.note ? `, ${{ note: current.note }}` : '' }}`}
                 className="absolute inset-0 h-full w-full"
                 big
               />
@@ -211,7 +206,11 @@ export const PhotosTab: React.FC<{ twin: CattleTwin; initial?: string | null }> 
         )}
       </section>
 
-      <TwinPanel icon={Camera} title={t`Ảnh hiện trường · ${scans.length}`} className="order-3">
+      <TwinPanel
+        icon={Camera}
+        title={t`Ảnh hiện trường · ${{ scanCount: scans.length }}`}
+        className="order-3"
+      >
         <ul className="m-0 flex min-h-0 list-none flex-col gap-2 overflow-y-auto p-0">
           {scans.slice(0, 12).map((s, i) => (
             <li key={s.id}>

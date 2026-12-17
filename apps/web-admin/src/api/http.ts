@@ -74,10 +74,7 @@ export const unwrapResponse = async <T>(response: Response): Promise<T> => {
 };
 
 import { getApiBaseUrl } from '../config/apiBase';
-import {
-  buildAuthTransportHeaders,
-  resolveAnonymousCredentials,
-} from '../config/cookieTransport';
+import { buildAuthTransportHeaders, resolveAnonymousCredentials } from '../config/cookieTransport';
 import { isCookieTransport } from '../config/runtime';
 
 /** The single entry point every feature uses to call Core API (`/api/v1`, relative, so it works on any host). */

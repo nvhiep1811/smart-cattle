@@ -51,7 +51,11 @@ export function RunHeader({
           accessibilityLabel={backLabel ?? t`Quay lại`}
           hitSlop={8}
           onPress={onBack}
-          style={{ width: Math.max(44, u(36)), height: Math.max(44, u(40)), justifyContent: 'center' }}
+          style={{
+            width: Math.max(44, u(36)),
+            height: Math.max(44, u(40)),
+            justifyContent: 'center',
+          }}
         >
           <ChevronLeft size={u(26)} strokeWidth={2} color={colors.ink} />
         </Pressable>
@@ -74,7 +78,10 @@ export function RunHeader({
         </View>
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
-          style={[iosText(u, 'subheadline', '600'), { color: colors.inkMuted, fontVariant: ['tabular-nums'] }]}
+          style={[
+            iosText(u, 'subheadline', '600'),
+            { color: colors.inkMuted, fontVariant: ['tabular-nums'] },
+          ]}
         >
           {Math.min(at, total)}/{total}
         </Text>
@@ -92,8 +99,22 @@ export function RunHeader({
       >
         {total > SEGMENTS ? (
           // Many cows: one bar filling up, rather than segments too thin to see.
-          <View style={{ flex: 1, height: u(4), borderRadius: u(2), backgroundColor: colors.line, overflow: 'hidden' }}>
-            <View style={{ width: `${(Math.min(at, total) / total) * 100}%`, height: '100%', backgroundColor: colors.brand }} />
+          <View
+            style={{
+              flex: 1,
+              height: u(4),
+              borderRadius: u(2),
+              backgroundColor: colors.line,
+              overflow: 'hidden',
+            }}
+          >
+            <View
+              style={{
+                width: `${(Math.min(at, total) / total) * 100}%`,
+                height: '100%',
+                backgroundColor: colors.brand,
+              }}
+            />
           </View>
         ) : tappable ? (
           Array.from({ length: total }, (_, i) => {

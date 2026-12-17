@@ -397,8 +397,11 @@ export const clockFor = (c: CaseSummary, now: string, today: string) => {
   if (c.status === 'SUSPECTED' && c.decideBy) {
     const left = minutes(now, c.decideBy);
     return left >= 0
-      ? { text: t`Còn ${span(left)}`, tone: left < 30 ? 'text-danger font-bold' : 'text-ink' }
-      : { text: t`Quá ${span(-left)}`, tone: 'text-danger font-bold' };
+      ? {
+          text: t`Còn ${{ remaining: span(left) }}`,
+          tone: left < 30 ? 'text-danger font-bold' : 'text-ink',
+        }
+      : { text: t`Quá ${{ overdue: span(-left) }}`, tone: 'text-danger font-bold' };
   }
   // A culling under way: when it is set for, or that it still has to be handed out.
   if (isCulling(c))

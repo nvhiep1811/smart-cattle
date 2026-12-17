@@ -173,7 +173,7 @@ export const InventoryDetail: React.FC<{
       <CarePanelHeader
         tile={<Icon className="h-[22px] w-[22px]" aria-hidden />}
         title={item.name}
-        sub={`${item.kind === 'FEED' ? t`Thức ăn` : t`Thuốc, vắc-xin`} · ${t`tính bằng ${item.unit}`}`}
+        sub={`${item.kind === 'FEED' ? t`Thức ăn` : t`Thuốc, vắc-xin`} · ${t`tính bằng ${{ unit: item.unit }}`}`}
         actions={
           <span
             className={`inline-flex h-7 shrink-0 items-center rounded-full px-3 text-[12.5px] font-bold ring-1 ring-inset ${
@@ -256,7 +256,7 @@ export const InventoryDetail: React.FC<{
           )}
         </IosSection>
 
-        <IosSection title={t`Đang dùng · ${item.consumers.length}`}>
+        <IosSection title={t`Đang dùng · ${{ consumerCount: item.consumers.length }}`}>
           {item.consumers.length === 0 ? (
             <p className="m-0 px-4 py-3 text-[13px] text-ink-muted">
               <Trans>Chưa lô nào có lịch dùng mặt hàng này.</Trans>
@@ -281,7 +281,7 @@ export const InventoryDetail: React.FC<{
                       {how ??
                         (c.scope === 'LOT'
                           ? t`Theo lịch lô`
-                          : t`Lịch cho ăn của chuồng · ${qty(c.dailyQuantity)} ${item.unit}/ngày`)}
+                          : t`Lịch cho ăn của chuồng · ${{ dailyQuantity: qty(c.dailyQuantity) }} ${{ unit: item.unit }}/ngày`)}
                     </span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end">
@@ -289,7 +289,9 @@ export const InventoryDetail: React.FC<{
                       <strong
                         className={`text-[13px] font-bold ${shortFrom ? red : 'text-brand-ink'}`}
                       >
-                        {shortFrom ? t`Thiếu từ ${dayLabel(shortFrom)}` : t`Đủ đến hết lịch`}
+                        {shortFrom
+                          ? t`Thiếu từ ${{ shortageDate: dayLabel(shortFrom) }}`
+                          : t`Đủ đến hết lịch`}
                       </strong>
                     ) : (
                       <strong className="text-[13px] font-bold text-ink">
@@ -349,7 +351,9 @@ export const InventoryDetail: React.FC<{
             className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-0 bg-brand text-sm font-bold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <Plus className="h-4 w-4" strokeWidth={2.4} aria-hidden />
-            {tip ? t`Nhập kho ${amount(item, tip.quantity, 0)}` : t`Ghi số tồn đầu kỳ`}
+            {tip
+              ? t`Nhập kho ${{ suggestedAmount: amount(item, tip.quantity, 0) }}`
+              : t`Ghi số tồn đầu kỳ`}
           </button>
         </div>
       )}

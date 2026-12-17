@@ -28,4 +28,3 @@ export const colors = {
   dangerSoft: '#fde7ec',
   scrim: 'rgba(17,20,18,0.32)',
 } as const;
-

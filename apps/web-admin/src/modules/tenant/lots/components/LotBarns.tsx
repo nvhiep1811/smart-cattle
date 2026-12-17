@@ -20,10 +20,15 @@ const summaryReset = 'list-none [&::-webkit-details-marker]:hidden';
 /** A barn's heads over its places, as a small bar in the lot's colour and the numbers. */
 const Fill: React.FC<{ barn: BarnSummary }> = ({ barn }) => (
   <>
-    <span aria-hidden className="block h-1 w-12 shrink-0 overflow-hidden rounded-full bg-surface-sunken">
+    <span
+      aria-hidden
+      className="block h-1 w-12 shrink-0 overflow-hidden rounded-full bg-surface-sunken"
+    >
       <span
         className="block h-full rounded-full bg-[var(--cl,var(--color-brand))] dark:bg-[var(--cd,var(--color-brand))]"
-        style={{ width: `${barn.capacity ? Math.min(100, (barn.occupancy / barn.capacity) * 100) : 0}%` }}
+        style={{
+          width: `${barn.capacity ? Math.min(100, (barn.occupancy / barn.capacity) * 100) : 0}%`,
+        }}
       />
     </span>
     <span className="w-12 shrink-0 text-right text-[12.5px] tabular-nums text-ink-muted">
@@ -82,7 +87,8 @@ export const LotBarns: React.FC<{ lot: ProductionBatch; owner: boolean }> = ({ l
     (board.data?.cattle ?? [])
       .filter((c) => c.status === 'ACTIVE' && c.productionBatchId === lot.id && c.barnId === barnId)
       .map((c) => ({ id: c.id, code: c.code }));
-  const canDrop = (barnId: string) => owner && mine.length > 1 && board.data != null && lotCows(barnId) === 0;
+  const canDrop = (barnId: string) =>
+    owner && mine.length > 1 && board.data != null && lotCows(barnId) === 0;
   const error =
     save.error instanceof ApiError && save.error.status === 409
       ? t`Chuồng vừa có lô khác hoặc còn bò của lô. Tải lại rồi thử lại.`
@@ -105,7 +111,10 @@ export const LotBarns: React.FC<{ lot: ProductionBatch; owner: boolean }> = ({ l
       ) : plain ? (
         <span className="flex min-w-0 flex-1 items-center gap-2.5">
           <Warehouse className="h-[15px] w-[15px] shrink-0 text-ink-subtle" aria-hidden />
-          <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink" title={first.name}>
+          <span
+            className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink"
+            title={first.name}
+          >
             {first.name}
           </span>
           <Fill barn={first} />
@@ -117,9 +126,13 @@ export const LotBarns: React.FC<{ lot: ProductionBatch; owner: boolean }> = ({ l
             className={`${summaryReset} -mx-2 flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2 hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-focus`}
           >
             <Warehouse className="h-[15px] w-[15px] shrink-0 text-ink-subtle" aria-hidden />
-            <span className="min-w-0 truncate text-[14px] font-semibold text-ink">{first.name}</span>
+            <span className="min-w-0 truncate text-[14px] font-semibold text-ink">
+              {first.name}
+            </span>
             {more > 0 && (
-              <span className="shrink-0 text-[13px] font-bold text-brand-ink tabular-nums">+{more}</span>
+              <span className="shrink-0 text-[13px] font-bold text-brand-ink tabular-nums">
+                +{more}
+              </span>
             )}
             <span className="ml-auto shrink-0 text-[12.5px] tabular-nums text-ink-muted">
               {heads}/{places}
@@ -138,9 +151,18 @@ export const LotBarns: React.FC<{ lot: ProductionBatch; owner: boolean }> = ({ l
                 {mine.map((b) => {
                   const barnName = b.name;
                   return (
-                    <li key={b.id} className="flex h-10 min-w-0 items-center gap-2.5 rounded-lg pl-2.5 pr-1.5">
-                      <Warehouse className="h-[15px] w-[15px] shrink-0 text-ink-subtle" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink" title={b.name}>
+                    <li
+                      key={b.id}
+                      className="flex h-10 min-w-0 items-center gap-2.5 rounded-lg pl-2.5 pr-1.5"
+                    >
+                      <Warehouse
+                        className="h-[15px] w-[15px] shrink-0 text-ink-subtle"
+                        aria-hidden
+                      />
+                      <span
+                        className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink"
+                        title={b.name}
+                      >
                         {b.name}
                       </span>
                       <Fill barn={b} />
@@ -197,7 +219,10 @@ export const LotBarns: React.FC<{ lot: ProductionBatch; owner: boolean }> = ({ l
                             aria-label={t`Thêm ${barnName} vào lô`}
                             className="flex h-10 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left hover:bg-surface-sunken disabled:cursor-wait"
                           >
-                            <Plus className="h-[15px] w-[15px] shrink-0 text-brand-ink" aria-hidden />
+                            <Plus
+                              className="h-[15px] w-[15px] shrink-0 text-brand-ink"
+                              aria-hidden
+                            />
                             <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-brand-ink">
                               {b.name}
                             </span>
@@ -212,7 +237,10 @@ export const LotBarns: React.FC<{ lot: ProductionBatch; owner: boolean }> = ({ l
                 </>
               )}
               {error && (
-                <p role="alert" className="m-0 px-2.5 pb-1 pt-1.5 text-[13px] font-semibold text-danger">
+                <p
+                  role="alert"
+                  className="m-0 px-2.5 pb-1 pt-1.5 text-[13px] font-semibold text-danger"
+                >
                   {error}
                 </p>
               )}

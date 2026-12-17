@@ -101,11 +101,11 @@ export const CasePlanSection: React.FC<{ item: CaseSummary; today: string }> = (
       <IosSection title={t`Phác đồ`} aside={manage}>
         <IosRow label={item.planName}>
           <span className={judge ? 'text-[#b45309] dark:text-[#fbbf24]' : ''}>
-            {d > item.planLength ? t`Đã hết` : t`Ngày ${d}/${item.planLength}`}
+            {d > item.planLength ? t`Đã hết` : t`Ngày ${d}/${{ planLength: item.planLength }}`}
             {item.assessDay != null
               ? judge
                 ? t` · đến ngày đánh giá`
-                : t` · đánh giá ngày ${item.assessDay}`
+                : t` · đánh giá ngày ${{ assessmentDay: item.assessDay }}`
               : ''}
           </span>
         </IosRow>

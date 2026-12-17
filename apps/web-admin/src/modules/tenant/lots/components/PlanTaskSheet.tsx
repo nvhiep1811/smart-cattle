@@ -219,7 +219,7 @@ export const TimeAndMinutes: React.FC<{
         <Select
           value={String(minutes)}
           onChange={(v) => onMinutes(Number(v))}
-          aria-label={t`Thời lượng ${label.toLowerCase()}`}
+          aria-label={t`Thời lượng ${{ label: label.toLowerCase() }}`}
           className="w-[120px] shrink-0"
           options={[...new Set([...MINUTES, minutes])]
             .sort((a, b) => a - b)
@@ -276,7 +276,7 @@ export const StepsEditor: React.FC<{
             onChange={(kind) =>
               onChange(steps.map((x, j) => (j === i ? { ...x, kind: kind as EvidenceKind } : x)))
             }
-            aria-label={t`Loại bước ${i + 1}`}
+            aria-label={t`Loại bước ${{ number: i + 1 }}`}
             className="w-full"
             // The app takes photos only: no video step is offered (an old one keeps showing as it was).
             options={[...new Set<EvidenceKind>([...kinds, e.kind])].map((k) => {
@@ -294,7 +294,7 @@ export const StepsEditor: React.FC<{
               onChange(steps.map((x, j) => (j === i ? { ...x, label: ev.target.value } : x)))
             }
             maxLength={80}
-            aria-label={t`Bước ${i + 1}`}
+            aria-label={t`Bước ${{ number: i + 1 }}`}
             placeholder={t`Nhập tên bước`}
             className={`${field} min-w-0 px-3`}
           />
@@ -302,7 +302,7 @@ export const StepsEditor: React.FC<{
             type="button"
             onClick={() => onChange(steps.filter((_, j) => j !== i))}
             disabled={steps.length <= 1}
-            aria-label={t`Bỏ bước ${i + 1}`}
+            aria-label={t`Bỏ bước ${{ number: i + 1 }}`}
             className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-ink-muted hover:bg-surface-sunken disabled:opacity-40"
           >
             <X className="h-4 w-4" aria-hidden />
@@ -442,7 +442,8 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
       : 'feed';
   const [type, setType] = draft.useField<string>('type', type0);
   const [title, setTitle] = draft.useField('title', editing?.title ?? PLAN_TYPE[type0].title);
-  const [meals, setMeals] = draft.useField<{ time: string; minutes: number }[]>('meals',
+  const [meals, setMeals] = draft.useField<{ time: string; minutes: number }[]>(
+    'meals',
     editing
       ? [{ time: hhmm(editing.time), minutes: editing.durationMinutes }]
       : day
@@ -683,7 +684,7 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
         <span className="h-px bg-line" />
 
         {day && (
-          <Row label={t`Lô`} side={t`${heads ?? 0} con`}>
+          <Row label={t`Lô`} side={t`${{ heads: heads ?? 0 }} con`}>
             {day.lot}
           </Row>
         )}
@@ -704,7 +705,7 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
         {isFeed && (
           <>
             {lot && !day && (
-              <Row label={t`Lô`} side={t`${heads ?? 0} con`}>
+              <Row label={t`Lô`} side={t`${{ heads: heads ?? 0 }} con`}>
                 <span
                   className={`${field} flex w-full items-center bg-surface-sunken px-3 text-ink-muted`}
                 >
@@ -712,7 +713,10 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
                 </span>
               </Row>
             )}
-            <Row label={t`Cám`} side={feed?.onHand != null ? t`kho ${feed.onHand}` : undefined}>
+            <Row
+              label={t`Cám`}
+              side={feed?.onHand != null ? t`kho ${{ feedStock: feed.onHand }}` : undefined}
+            >
               <Select
                 value={feedChoice}
                 onChange={setFeedId}
@@ -722,7 +726,10 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
                 options={feeds.map((f) => ({ value: f.itemId, label: f.name }))}
               />
             </Row>
-            <Row label={t`Khẩu phần`} side={lot ? t`${amount * (heads ?? 0)} bao` : undefined}>
+            <Row
+              label={t`Khẩu phần`}
+              side={lot ? t`${{ totalAmount: amount * (heads ?? 0) }} bao` : undefined}
+            >
               <Stepper
                 value={amount}
                 label={t`khẩu phần`}
@@ -748,7 +755,7 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
                     <TimeAndMinutes
                       time={m.time}
                       minutes={m.minutes}
-                      label={t`Bữa ${i + 1}`}
+                      label={t`Bữa ${{ number: i + 1 }}`}
                       onTime={(time) =>
                         setMeals(meals.map((x, j) => (j === i ? { ...x, time } : x)))
                       }
@@ -761,7 +768,7 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
                       <button
                         type="button"
                         onClick={() => setMeals(meals.filter((_, j) => j !== i))}
-                        aria-label={t`Bỏ bữa ${i + 1}`}
+                        aria-label={t`Bỏ bữa ${{ number: i + 1 }}`}
                         className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-ink-muted hover:bg-surface-sunken hover:text-ink"
                       >
                         <X className="h-4 w-4" aria-hidden />
@@ -788,7 +795,9 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
           <>
             <Row
               label={t`Thuốc`}
-              side={medicine?.onHand != null ? t`kho ${medicine.onHand}` : undefined}
+              side={
+                medicine?.onHand != null ? t`kho ${{ medicineStock: medicine.onHand }}` : undefined
+              }
             >
               <Select
                 value={medicineId}
@@ -863,7 +872,7 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
             side={
               lot ? (
                 <span className={from === today ? 'font-semibold text-brand-ink' : ''}>
-                  {from === today ? t`Hôm nay · ${dateOf(from)}` : dateOf(from)}
+                  {from === today ? t`Hôm nay · ${{ startDate: dateOf(from) }}` : dateOf(from)}
                 </span>
               ) : undefined
             }
@@ -883,7 +892,9 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
             side={
               lot ? (
                 <span className={to > lengthDays ? 'font-semibold text-brand-ink' : ''}>
-                  {to > lengthDays ? t`${dateOf(to)} · quá ${lengthDays} ngày` : dateOf(to)}
+                  {to > lengthDays
+                    ? t`${{ endDate: dateOf(to) }} · quá ${lengthDays} ngày`
+                    : dateOf(to)}
                 </span>
               ) : undefined
             }
@@ -1003,7 +1014,7 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
                     <button
                       key={d}
                       type="button"
-                      aria-label={t`Lần ${k + 1}, ${dateOf(d)}`}
+                      aria-label={t`Lần ${{ number: k + 1 }}, ${{ date: dateOf(d) }}`}
                       onPointerEnter={() => setHover(k)}
                       onPointerLeave={() => setHover(null)}
                       onFocus={() => setHover(k)}
@@ -1023,7 +1034,7 @@ export const PlanTaskSheet: React.FC<PlanTaskSheetProps> = ({
                     className="pointer-events-none absolute -top-1 z-[1] inline-flex h-[22px] items-center whitespace-nowrap rounded-md bg-ink px-2 text-[12px] font-semibold text-surface tabular-nums"
                     style={{ left: `${at(hits[hover])}%`, transform: edge(at(hits[hover])) }}
                   >
-                    {t`Lần ${hover + 1} · ${dateOf(hits[hover])}`}
+                    {t`Lần ${{ position: hover + 1 }} · ${{ selectedDate: dateOf(hits[hover]) }}`}
                   </span>
                 )}
                 <span className="absolute left-0 top-[34px] text-[12px] text-ink-muted tabular-nums">

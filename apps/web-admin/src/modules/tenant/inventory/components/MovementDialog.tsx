@@ -108,7 +108,10 @@ export const MovementDialog: React.FC<{
 
   // Movement fields.
   const [kind, setKind] = draft.useField<OutKind>('kind', 'ISSUE');
-  const [amount, setAmount] = draft.useField('amount', initialQty != null ? String(initialQty) : '');
+  const [amount, setAmount] = draft.useField(
+    'amount',
+    initialQty != null ? String(initialQty) : '',
+  );
   const [price, setPriceText] = draft.useField('price', '');
   const [at, setAt] = draft.useField('at', localNow);
   const [note, setNote] = draft.useField('note', '');
@@ -242,7 +245,7 @@ export const MovementDialog: React.FC<{
         });
       }
 
-draft.clear();
+      draft.clear();
       onBooked?.(targetId);
       onClose();
     } catch {

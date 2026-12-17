@@ -13,7 +13,10 @@ describe('native splash handoff on Android cold start', () => {
   it('releases a direct Home launch only after navigation and session restoration', () => {
     const frames: (() => void)[] = [];
     let hidden = 0;
-    const handoff = createNativeSplashHandoff((callback) => frames.push(callback), () => hidden++);
+    const handoff = createNativeSplashHandoff(
+      (callback) => frames.push(callback),
+      () => hidden++,
+    );
 
     handoff.afterNavigation('/home', false, true);
     handoff.afterNavigation('/home', true, false);
@@ -29,7 +32,10 @@ describe('native splash handoff on Android cold start', () => {
   it('lets the launcher entry own its handoff and releases only once across redirects', () => {
     const frames: (() => void)[] = [];
     let hidden = 0;
-    const handoff = createNativeSplashHandoff((callback) => frames.push(callback), () => hidden++);
+    const handoff = createNativeSplashHandoff(
+      (callback) => frames.push(callback),
+      () => hidden++,
+    );
 
     handoff.afterNavigation('/', true, true);
     assert.equal(frames.length, 0);
@@ -63,9 +69,12 @@ describe('launch transition timing and concurrency guard', () => {
     });
 
     const start = Date.now();
-    await controller.run(async () => {
-      events.push('work');
-    }, { minVisibleMs: 40, maxHoldMs: 300 });
+    await controller.run(
+      async () => {
+        events.push('work');
+      },
+      { minVisibleMs: 40, maxHoldMs: 300 },
+    );
     const elapsed = Date.now() - start;
 
     assert.ok(elapsed >= 35, `expected at least ~40ms hold, got ${elapsed}ms`);
@@ -87,7 +96,10 @@ describe('launch transition timing and concurrency guard', () => {
     );
     const elapsed = Date.now() - start;
 
-    assert.ok(elapsed >= 50 && elapsed < 250, `expected bounded release around 60ms, got ${elapsed}ms`);
+    assert.ok(
+      elapsed >= 50 && elapsed < 250,
+      `expected bounded release around 60ms, got ${elapsed}ms`,
+    );
     assert.deepEqual(events, ['show', 'exit']);
   });
 
@@ -133,9 +145,12 @@ describe('launch transition timing and concurrency guard', () => {
       { minVisibleMs: 10, maxHoldMs: 200, immediate: true },
     );
 
-    const second = controller.run(async () => {
-      events.push('second-work');
-    }, { minVisibleMs: 30, maxHoldMs: 200 });
+    const second = controller.run(
+      async () => {
+        events.push('second-work');
+      },
+      { minVisibleMs: 30, maxHoldMs: 200 },
+    );
 
     // Resolve the superseded first transition before the second completes.
     finishFirst();

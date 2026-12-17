@@ -10,8 +10,13 @@ import type { AgentMessage, Proposal } from '../../../api/agent.api.ts';
 export type ProposalState = 'pending' | 'confirmed' | 'done' | 'rejected' | 'expired';
 
 export const isCancelledDraft = ({ role, kind, toolName, data }: AgentMessage): boolean =>
-  role === 'ASSISTANT' && kind == null && toolName == null &&
-  !!data && typeof data === 'object' && 'draftOutcome' in data && data.draftOutcome === 'CANCELLED';
+  role === 'ASSISTANT' &&
+  kind == null &&
+  toolName == null &&
+  !!data &&
+  typeof data === 'object' &&
+  'draftOutcome' in data &&
+  data.draftOutcome === 'CANCELLED';
 
 export const proposalState = (p: Proposal, now: number): ProposalState => {
   if (p.executionStatus === 'SUCCEEDED') return 'done';
@@ -48,14 +53,16 @@ export const pickMode = (text: string, chosen: SendMode): SendMode =>
  * request phrasing is Vietnamese whatever the app's language.
  */
 export const toServerText = (text: string, now = new Date()) => {
-  const dateOf = (d: Date) => `ngày ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+  const dateOf = (d: Date) =>
+    `ngày ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   let out = text
     .trim()
     .replace(/(ngày\s+)?\bhôm nay\b|\btoday\b/giu, dateOf(now))
     .replace(/(ngày\s+)?\bhôm qua\b|\byesterday\b/giu, dateOf(yesterday));
   if (!/\d{1,2}\/\d{1,2}(\/\d{4})?/.test(out)) out = `${out} ${dateOf(now)}`;
-  if (!/\d{1,2}[:h]\d{2}|\d{1,2}\s*giờ/iu.test(out)) out = `${out} lúc ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  if (!/\d{1,2}[:h]\d{2}|\d{1,2}\s*giờ/iu.test(out))
+    out = `${out} lúc ${pad(now.getHours())}:${pad(now.getMinutes())}`;
   return out;
 };
 
@@ -127,12 +134,24 @@ const HIDDEN =
   /(^id$|Id$|^farmId$|At$|^version$|^createdBy|^updatedBy|^sourceType$|[Pp]rice|[Aa]mount|[Cc]ost|^internalNote)/;
 const SHOWN_DESPITE_SUFFIX = new Set(['scheduledAt', 'dueAt', 'handedInAt', 'openedAt']);
 const PRIMARY = ['code', 'cattleCode', 'name', 'itemName', 'title', 'taskContent', 'vaccineName'];
-const HERD_COUNTS = ['activeCattleCount', 'soldCattleCount', 'exitedCattleCount', 'totalCattleCount'] as const;
+const HERD_COUNTS = [
+  'activeCattleCount',
+  'soldCattleCount',
+  'exitedCattleCount',
+  'totalCattleCount',
+] as const;
 const FCR_METRICS = ['fcr', 'totalFeedKg', 'totalGainKg'] as const;
 const FCR_REASONS = [
-  'NO_FEED_DATA', 'FEED_NOT_CONFIRMED', 'FEED_TASKS_OPEN', 'INCOMPLETE_SCHEDULE_OCCURRENCES',
-  'INCOMPATIBLE_FEED_UNIT', 'MISSING_BOUNDARY_WEIGHT', 'MEMBERSHIP_CHANGED',
-  'UNKNOWN_MEMBERSHIP_HISTORY', 'NO_CATTLE', 'NON_POSITIVE_GAIN',
+  'NO_FEED_DATA',
+  'FEED_NOT_CONFIRMED',
+  'FEED_TASKS_OPEN',
+  'INCOMPLETE_SCHEDULE_OCCURRENCES',
+  'INCOMPATIBLE_FEED_UNIT',
+  'MISSING_BOUNDARY_WEIGHT',
+  'MEMBERSHIP_CHANGED',
+  'UNKNOWN_MEMBERSHIP_HISTORY',
+  'NO_CATTLE',
+  'NON_POSITIVE_GAIN',
 ] as const;
 
 export type FcrReason = (typeof FCR_REASONS)[number];
@@ -184,13 +203,21 @@ export const readView = (m: AgentMessage): ReadView => {
   if (m.toolName === 'herd.report') {
     const facts = HERD_COUNTS.flatMap((key) => {
       const value = data[key];
-      return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? [{ key, value }] : [];
+      return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+        ? [{ key, value }]
+        : [];
     });
-    return { total: null, items: [], facts, truncated: data.byBarnTruncated === true || data.byProductionBatchTruncated === true };
+    return {
+      total: null,
+      items: [],
+      facts,
+      truncated: data.byBarnTruncated === true || data.byProductionBatchTruncated === true,
+    };
   }
   if (Array.isArray(data.items)) {
     const list = data.items as Record<string, unknown>[];
-    const total = (data.page as { totalElements?: number } | undefined)?.totalElements ?? list.length;
+    const total =
+      (data.page as { totalElements?: number } | undefined)?.totalElements ?? list.length;
     return {
       total,
       items: list.slice(0, 8).map((item, i) => {
@@ -209,7 +236,9 @@ export const readView = (m: AgentMessage): ReadView => {
 
 /** The recorded facts an advice was grounded on. */
 export const adviceFacts = (m: AgentMessage) => {
-  const data = m.data as { facts?: { label: string; value: unknown; unit: string | null }[] } | null;
+  const data = m.data as {
+    facts?: { label: string; value: unknown; unit: string | null }[];
+  } | null;
   return (data?.facts ?? []).map((f) => ({
     label: f.label,
     value: `${String(f.value ?? '—')}${f.unit ? ` ${f.unit}` : ''}`,
@@ -263,8 +292,12 @@ export const classifyAgentFailure = (error: unknown): AgentFailure => {
   const code = error.code ?? '';
   const status = error.status;
   const serverMessage = error.serverMessage ?? '';
-  const freshKeyOnReplay = status >= 500 && !!error.data && typeof error.data === 'object'
-    && 'retryKeyPolicy' in error.data && error.data.retryKeyPolicy === 'NEW_KEY';
+  const freshKeyOnReplay =
+    status >= 500 &&
+    !!error.data &&
+    typeof error.data === 'object' &&
+    'retryKeyPolicy' in error.data &&
+    error.data.retryKeyPolicy === 'NEW_KEY';
 
   if (code === 'AGENT_CONVERSATION_NOT_FOUND') {
     return {
@@ -384,11 +417,7 @@ export const classifyAgentFailure = (error: unknown): AgentFailure => {
       suggestNewConversation: false,
     };
   }
-  if (
-    code === 'AI_PROVIDER_CIRCUIT_OPEN' ||
-    code === 'SERVICE_UNAVAILABLE' ||
-    status === 503
-  ) {
+  if (code === 'AI_PROVIDER_CIRCUIT_OPEN' || code === 'SERVICE_UNAVAILABLE' || status === 503) {
     return {
       kind: 'provider_unavailable',
       retryable: true,

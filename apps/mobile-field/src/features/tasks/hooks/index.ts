@@ -38,7 +38,7 @@ import {
   type TaskSpec,
 } from '@/api/acceptance.api';
 import type { SendPhoto } from '../utils/evidencePhotos';
-import { uploadStepPhoto } from '../utils/stepPhotoUpload';
+import { uploadStepPhoto } from '@/features/evidence';
 import { lateDays as lateDaysOf } from '../utils/carry';
 import { prefetchTargets } from './useTargets';
 import { lateness } from '../utils/lateness';

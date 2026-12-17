@@ -3,3 +3,4 @@
  */
 
 export { AssistantSheet } from './components/AssistantSheet';
+export type { AssistantScreenContext, TodayTaskHint } from './utils/fieldHandoff';

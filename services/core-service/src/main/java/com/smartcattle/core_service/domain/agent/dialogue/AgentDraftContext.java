@@ -140,16 +140,6 @@ record AgentDraftContext(
                 && OPEN_DRAFT_STOP.matcher(currentText.strip()).matches()));
     }
 
-    String stripResolvedDatesAndTimes() {
-        StringBuilder sb = new StringBuilder();
-        for (TurnEntry turn : timelineTurns()) {
-            if (turn.text() == null || turn.text().isBlank()) continue;
-            if (!sb.isEmpty()) sb.append('\n');
-            sb.append(AgentRelativeTimeParser.stripDateTimeMentions(turn.text(), turn.anchorAt()));
-        }
-        return sb.toString();
-    }
-
     static boolean hasRevisionCue(String text) {
         return text != null && REVISION_CUE.matcher(text).find();
     }

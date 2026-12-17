@@ -13,10 +13,7 @@ const collapseListeners = new Set<() => void>();
 
 /** Publishes HomeScreen's current day reminder to the persistent TabsLayout mascot without prop drilling. */
 export function setMascotReminder(next: MascotReminder): void {
-  if (
-    currentReminder.message === next.message &&
-    currentReminder.suppress === next.suppress
-  ) {
+  if (currentReminder.message === next.message && currentReminder.suppress === next.suppress) {
     return;
   }
   currentReminder = next;

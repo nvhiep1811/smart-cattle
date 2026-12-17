@@ -24,8 +24,10 @@ const localNow = () => {
 const errorText = (error: unknown) => {
   if (!(error instanceof ApiError)) return t`Chưa ghi được. Kiểm tra kết nối rồi thử lại.`;
   if (error.status === 403) return t`Chỉ chủ trại được chuyển bò.`;
-  if (error.code === 'BARN_HELD_BY_OTHER_LOT') return t`Chuồng đến đang có lô khác. Chọn chuồng của lô này hoặc chuồng trống.`;
-  if (error.status === 409) return t`Chuồng đến vừa hết chỗ hoặc đang chờ nhập bò. Chọn lại chuồng.`;
+  if (error.code === 'BARN_HELD_BY_OTHER_LOT')
+    return t`Chuồng đến đang có lô khác. Chọn chuồng của lô này hoặc chuồng trống.`;
+  if (error.status === 409)
+    return t`Chuồng đến vừa hết chỗ hoặc đang chờ nhập bò. Chọn lại chuồng.`;
   if (error.status === 400)
     return t`Giờ chuyển phải sau lần nhập hoặc lần chuyển trước của các con.`;
   return t`Chưa ghi được. Thử lại.`;

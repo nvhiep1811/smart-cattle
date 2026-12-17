@@ -25,7 +25,9 @@ export const StockInbox: React.FC<{
     const tip = suggestion(i, today);
     return tip ? [{ item: i, tip }] : [];
   });
-  const label = short.length ? t`Cần nhập ${short.length} mặt hàng` : t`Kho đủ dùng`;
+  const label = short.length
+    ? t`Cần nhập ${{ shortCount: short.length }} mặt hàng`
+    : t`Kho đủ dùng`;
 
   return (
     <details ref={ref} onToggle={onToggle} className="relative">

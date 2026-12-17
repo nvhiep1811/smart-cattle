@@ -121,7 +121,9 @@ export async function fetchCarryTasksBundle(
     for (const sp of keptSpecs) {
       const existing = queryClient.getQueryState(workTaskKeys.spec(farmId, sp.workTaskId));
       if (!existing || existing.dataUpdatedAt < stamp) {
-        queryClient.setQueryData(workTaskKeys.spec(farmId, sp.workTaskId), sp, { updatedAt: stamp });
+        queryClient.setQueryData(workTaskKeys.spec(farmId, sp.workTaskId), sp, {
+          updatedAt: stamp,
+        });
       }
     }
   }

@@ -1,4 +1,4 @@
-# SmartCattle AI service — Phase 1E.2
+# SmartCattle Vision Service
 
 Service nội bộ hỗ trợ chẩn đoán sơ bộ bệnh ngoài da bằng hình ảnh, giới hạn nhãn LSD và HEALTHY. Kết quả không thay thế đánh giá của bác sĩ thú y.
 
@@ -9,9 +9,9 @@ byte khi checkout trên Windows/Linux; không sửa hash trong policy chỉ đ�
 ## Trạng thái triển khai
 
 Entrypoint `vision_service.main:app` của Docker và `vision_service.main:start` của CLI đã tích hợp đầy đủ backend suy luận `OnnxInferenceBackend` qua `create_default_backend` nạp mô hình thật:
-- Artifact: `smartcattle_skin_1.0.0.onnx` (16MB), metadata `smartcattle_skin_1.0.0.json` và companion `smartcattle_skin_1.0.0.release.json`.
+- Khi không chỉ định phiên bản, loader dùng bộ `smartcattle_skin_1.0.0.onnx`, `smartcattle_skin_1.0.0.json` và `smartcattle_skin_1.0.0.release.json`.
 - Tiền xử lý: Resize shorter edge 256 + Center Crop 224x224 + ImageNet normalization thuần Pillow + NumPy (siêu nhẹ, không bloat PyTorch runtime).
-- Phân loại: Ngưỡng quyết định `lsd_probability_threshold = 0.47` tối ưu từ validation.
+- Phân loại: đọc `lsd_probability_threshold` từ metadata của từng phiên bản (1.0.0: 0,47; 1.1.0: xấp xỉ 0,579). Không dùng ngưỡng của bản khác.
 - An toàn: Khi thiếu model hoặc chưa cấu hình token, `/api/v1/ai/ready` từ chối an toàn (503). Khi cấu hình đầy đủ, trả `200 READY` và chẩn đoán trả về kết quả chuẩn schema `DiagnosisResponse`.
 - Khi nạp model, tensor float32 và metadata phải khớp ba kênh, crop/size và hai nhãn `HEALTHY` (0), `LSD` (1). Metadata sai hoặc model không tương thích không được xem là sẵn sàng. Logits sai shape hoặc chứa NaN/Infinity trả `500 INFERENCE_FAILED`, không chuyển thành kết quả có confidence 100%.
 - Trước khi tạo ONNX session, loader xác minh SHA-256 của **cả weights và metadata bytes** với release manifest. Thiếu/sai manifest hoặc trộn hai release làm backend unavailable; không dùng threshold cũ thay thế. Session nhận chính weights bytes đã xác minh.
@@ -88,6 +88,20 @@ Rà soát 2026-09-30: **51 tests đạt** với model ONNX đóng gói, fake-ses
 ## API và cấu hình
 
 Xem [hợp đồng API và giới hạn](../../docs/api/phase1e-vision-foundation.md) để tra cứu route, `X-Service-Token`, biến môi trường, giới hạn upload/pixel/concurrency và schema kết quả.
+
+### Chọn và kiểm tra phiên bản mô hình
+
+| Nguồn cấu hình | Phiên bản |
+| --- | --- |
+| Loader không có đường dẫn tùy chỉnh; Compose dev/prod không ghi đè đường dẫn | 1.0.0 |
+| [Mẫu staging/prod](../../infrastructure/docker/.env.prod.example) và [Compose candidate](../../infrastructure/docker/docker-compose.ai-candidate.yml) | Chọn rõ 1.1.0 |
+| [Release smoke](../../tools/ci/vision_smoke.py) | Kiểm tra 1.1.0 cùng bộ lọc phạm vi ảnh |
+
+Mẫu cấu hình không chứng minh phiên bản đang chạy. Kiểm tra log khởi động
+`Initialized ONNX inference backend` hoặc trường `model_version` trong kết quả
+suy luận thành công. Endpoint readiness chỉ cho biết dịch vụ sẵn sàng.
+Khi quay lại bản trước, chọn lại **cả bộ** weights, metadata và manifest cùng
+phiên bản, khởi động lại dịch vụ rồi kiểm tra log và chạy lại smoke tương ứng.
 
 Biến môi trường mô hình:
 - `AI_MODEL_PATH`: Đường dẫn file `.onnx` (mặc định nằm trong package đã cài: `vision_service/models/smartcattle_skin_1.0.0.onnx`; Compose giữ `/app/src/vision_service/models/smartcattle_skin_1.0.0.onnx`).

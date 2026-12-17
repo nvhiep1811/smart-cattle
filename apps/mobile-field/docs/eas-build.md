@@ -10,12 +10,12 @@ Trước bản ký đầu tiên, xác nhận `android.package` và `ios.bundleId
 người quản lý project. Nếu đã có bản phân phối, giữ định danh và khóa ký của
 bản đó. Nếu chưa, thống nhất định danh trước khi để EAS lưu vào `app.json`.
 
-| Profile | Lệnh (sau `pnpm dlx eas-cli@latest`) | Đầu ra |
-| --- | --- | --- |
-| `preview` | `build --platform android --profile preview` | APK cài trực tiếp |
-| `preview` | `build --platform ios --profile preview` | Bản nội bộ cho iPhone đã đăng ký thiết bị; cần Apple Developer Program |
-| `ios-simulator` | `build --platform ios --profile ios-simulator` | Bản cho iOS Simulator trên macOS, không cài lên iPhone |
-| `production` | `build --platform android --profile production` hoặc `build --platform ios --profile production` | Bản build để phân phối qua store; không tự submit |
+| Profile         | Lệnh (sau `pnpm dlx eas-cli@latest`)                                                             | Đầu ra                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `preview`       | `build --platform android --profile preview`                                                     | APK cài trực tiếp                                                      |
+| `preview`       | `build --platform ios --profile preview`                                                         | Bản nội bộ cho iPhone đã đăng ký thiết bị; cần Apple Developer Program |
+| `ios-simulator` | `build --platform ios --profile ios-simulator`                                                   | Bản cho iOS Simulator trên macOS, không cài lên iPhone                 |
+| `production`    | `build --platform android --profile production` hoặc `build --platform ios --profile production` | Bản build để phân phối qua store; không tự submit                      |
 
 Đặt `EXPO_PUBLIC_API_URL` ở cấp project trong EAS (visibility: Plain text);
 không lặp giá trị trong `eas.json`. Bản demo dùng environment `preview` với URL

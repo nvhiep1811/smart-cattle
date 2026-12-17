@@ -29,13 +29,7 @@ export interface CowRow {
 
 export type RowField = 'earTagCode' | 'weightKg' | 'temperature' | 'healthy' | 'isolationBarnId';
 export type RowProblem =
-  | 'required'
-  | 'badCode'
-  | 'twice'
-  | 'notFree'
-  | 'known'
-  | 'range'
-  | 'wellWithFever';
+  'required' | 'badCode' | 'twice' | 'notFree' | 'known' | 'range' | 'wellWithFever';
 
 export interface RowError {
   key: string;

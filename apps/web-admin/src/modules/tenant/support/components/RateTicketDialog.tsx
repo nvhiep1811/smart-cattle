@@ -91,7 +91,7 @@ export const RateTicketDialog: React.FC<RateTicketDialogProps> = ({ onConfirm, o
                 onChange={() => setRating(n)}
                 className="sr-only"
               />
-              <span className="sr-only">{t`${n} sao, ${ratingLabel(n)}`}</span>
+              <span className="sr-only">{t`${n} sao, ${{ rating: ratingLabel(n) }}`}</span>
               <Star
                 className={`h-8 w-8 ${n <= rating ? 'fill-amber-400 text-amber-400' : 'text-line-strong'}`}
                 aria-hidden
@@ -111,9 +111,7 @@ export const RateTicketDialog: React.FC<RateTicketDialogProps> = ({ onConfirm, o
           disabled={!rating}
           value={comment}
           onChange={(e) => setComment(e.target.value)}
-          placeholder={
-            rating ? t`Nhập nhận xét` : t`Chọn số sao trước`
-          }
+          placeholder={rating ? t`Nhập nhận xét` : t`Chọn số sao trước`}
         />
       </label>
       {error ? (
