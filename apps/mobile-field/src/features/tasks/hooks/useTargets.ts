@@ -77,12 +77,14 @@ export function useCowPhoto(taskId: string) {
       const targets = client.getQueryData<TaskTarget[]>(targetsKey(farmId, taskId));
       const code = targets?.find((x) => x.cattleId === cattleId)?.code ?? '';
 
+      const pending: (string | undefined)[] = [];
       const enqueue = async (uploadedIds: (string | undefined)[]) => {
         const durable = all.map((p, idx) => ({
           localUri: keepCowPhoto(taskId, cattleId, p),
           width: p.width,
           height: p.height,
           attachmentId: uploadedIds[idx],
+          scanId: pending[idx],
         }));
         await outbox.add({
           id: key,
@@ -112,7 +114,16 @@ export function useCowPhoto(taskId: string) {
 
       const ids: string[] = [];
       try {
-        for (const p of all) ids.push(await uploadStepPhoto(farmId, taskId, p));
+        for (const [index, p] of all.entries()) {
+          ids.push(
+            await uploadStepPhoto(farmId, taskId, p, {
+              onUploaded: (id) => {
+                pending[index] = id;
+              },
+            }),
+          );
+          pending[index] = undefined;
+        }
         return await photographTarget(farmId, taskId, cattleId, ids, key);
       } catch (err) {
         if (isOffline(err) || (err instanceof ApiError && err.code === 'PHOTO_SCAN_TIMEOUT')) {

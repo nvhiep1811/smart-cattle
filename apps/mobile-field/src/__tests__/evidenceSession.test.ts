@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { captureSession } from '../features/evidence/utils/captureSession.ts';
+import { pollPhoto } from '../features/evidence/utils/pollPhoto.ts';
+
+const photo = { uri: 'file:///proof.jpg', width: 100, height: 200 };
+
+test('close during capture ignores the result and does not start compression', async () => {
+  const session = captureSession();
+  const result = session.take(
+    async () => photo,
+    async () => assert.fail('cancelled'),
+  );
+  session.close();
+  assert.equal(await result, null);
+});
+
+test('a late compression cannot deliver into a reopened camera or unlock a second shot', async () => {
+  const session = captureSession();
+  const result = session.take(
+    async () => photo,
+    async () => {
+      session.close();
+      return photo;
+    },
+  );
+  assert.equal(
+    await session.take(
+      async () => photo,
+      async () => photo,
+    ),
+    null,
+  );
+  assert.equal(await result, null);
+  assert.deepEqual(
+    await captureSession().take(
+      async () => photo,
+      async () => photo,
+    ),
+    photo,
+  );
+});
+
+test('failure and missing picture signal retry, leaving the shutter usable', async () => {
+  const session = captureSession();
+  const fail = async () => {
+    throw new Error('native');
+  };
+  assert.equal(await session.take(fail, async () => photo), 'failed');
+  assert.equal(
+    await session.take(
+      async () => undefined,
+      async () => photo,
+    ),
+    'failed',
+  );
+  assert.equal(await session.take(async () => photo, fail), 'failed');
+  assert.deepEqual(
+    await session.take(
+      async () => photo,
+      async () => photo,
+    ),
+    photo,
+  );
+});
+
+const pause = async () => {};
+const transient = Object.assign(new Error('unavailable'), { status: 503 });
+const retry = (e: unknown) => e === transient;
+
+test('a dropped status read is retried without uploading again', async () => {
+  let attempts = 0;
+  assert.equal(
+    await pollPhoto(
+      async () => {
+        if (++attempts === 1) throw transient;
+        return attempts === 2 ? 'QUARANTINED' : 'READY';
+      },
+      pause,
+      retry,
+    ),
+    'ready',
+  );
+  assert.equal(attempts, 3);
+});
+
+test('empty status bodies count toward the same retry limit as dropped reads', async () => {
+  let reads = 0;
+  const state = await pollPhoto(async () => (++reads < 4 ? undefined : 'READY'), pause, retry);
+  assert.equal(state, 'timeout');
+  assert.equal(reads, 3);
+});
+
+test('repeated outages defer scanning to the outbox after bounded retries', async () => {
+  let reads = 0;
+  const state = await pollPhoto(
+    async () => {
+      reads++;
+      throw transient;
+    },
+    pause,
+    retry,
+  );
+  assert.equal(state, 'timeout');
+  assert.equal(reads, 3);
+});
+
+test('never approve a refused or pending photo and stop on permanent errors', async () => {
+  for (const state of ['REJECTED', 'DELETED']) {
+    assert.equal(await pollPhoto(async () => state, pause, retry), 'rejected');
+  }
+  assert.equal(await pollPhoto(async () => 'BOUND', pause, retry), 'ready');
+  assert.equal(await pollPhoto(async () => 'PENDING', pause, retry), 'timeout');
+  await assert.rejects(
+    pollPhoto(
+      async () => {
+        throw new Error('403');
+      },
+      pause,
+      retry,
+    ),
+    /403/,
+  );
+});

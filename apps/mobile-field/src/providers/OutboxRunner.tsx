@@ -23,19 +23,28 @@ import {
 
 const EVERY_MS = 15_000;
 
-const send = async (item: OutboxItem) => {
+const send = async (item: OutboxItem, isCurrent: () => boolean) => {
   try {
     if (item.kind === 'step-photo' && item.photo && item.taskId) {
       const { localUri, step, width, height, takenAt } = item.photo;
       let attachmentId = item.photo.attachmentId;
       if (!attachmentId) {
-        attachmentId = await uploadStepPhoto(item.farmId, item.taskId, {
-          uri: localUri,
-          width,
-          height,
-        });
+        attachmentId = await uploadStepPhoto(
+          item.farmId,
+          item.taskId,
+          {
+            uri: localUri,
+            width,
+            height,
+          },
+          {
+            scanId: item.photo.scanId,
+            onUploaded: (id) => outbox.markPhotoScanning(item.id, localUri, id),
+          },
+        );
         await outbox.updatePhotoAttachment(item.id, attachmentId);
       }
+      if (!isCurrent()) return;
       await bindStepPhotos(item.farmId, item.taskId, step, [attachmentId], item.id, takenAt);
       markStepPhotoSent(item.taskId, step, localUri, attachmentId);
       noteAnswer();
@@ -45,17 +54,27 @@ const send = async (item: OutboxItem) => {
     if (item.kind === 'cow-photo' && item.cowPhoto && item.taskId) {
       const attachmentIds: string[] = [];
       for (const p of item.cowPhoto.photos) {
+        if (!isCurrent()) return;
         let attachmentId = p.attachmentId;
         if (!attachmentId) {
-          attachmentId = await uploadStepPhoto(item.farmId, item.taskId, {
-            uri: p.localUri,
-            width: p.width,
-            height: p.height,
-          });
+          attachmentId = await uploadStepPhoto(
+            item.farmId,
+            item.taskId,
+            {
+              uri: p.localUri,
+              width: p.width,
+              height: p.height,
+            },
+            {
+              scanId: p.scanId,
+              onUploaded: (id) => outbox.markPhotoScanning(item.id, p.localUri, id),
+            },
+          );
           await outbox.updateCowPhotoAttachment(item.id, p.localUri, attachmentId);
         }
         attachmentIds.push(attachmentId);
       }
+      if (!isCurrent()) return;
       await photographTarget(
         item.farmId,
         item.taskId,
@@ -78,6 +97,7 @@ const send = async (item: OutboxItem) => {
     }
     noteAnswer();
   } catch (e: unknown) {
+    if (!isCurrent()) return;
     if (item.kind === 'step-photo' && item.photo && item.taskId && !isRetryable(e)) {
       markStepPhotoFailed(item.taskId, item.photo.step, item.photo.localUri);
     }

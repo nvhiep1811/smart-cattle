@@ -238,6 +238,7 @@ export function useTaskRun(id: string) {
   const sendPhoto = useCallback<SendPhoto>(
     async (step, photo, uploaded) => {
       const key = Crypto.randomUUID();
+      let scanId: string | undefined;
       const enqueue = async (attachmentId?: string): Promise<'queued'> => {
         await outbox.add({
           id: key,
@@ -256,6 +257,7 @@ export function useTaskRun(id: string) {
             width: photo.width,
             height: photo.height,
             takenAt: photo.takenAt,
+            scanId,
             attachmentId,
           },
         });
@@ -270,7 +272,12 @@ export function useTaskRun(id: string) {
       let attachmentId = photo.attachmentId;
       try {
         if (!attachmentId) {
-          attachmentId = await uploadStepPhoto(farmId, id, photo);
+          attachmentId = await uploadStepPhoto(farmId, id, photo, {
+            onUploaded: (pending) => {
+              scanId = pending;
+            },
+          });
+          scanId = undefined;
           uploaded(attachmentId);
         }
         const next = await bindStepPhotos(farmId, id, step, [attachmentId], key, photo.takenAt);

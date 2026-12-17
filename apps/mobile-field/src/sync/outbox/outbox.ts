@@ -24,6 +24,8 @@ export type OutboxPhotoPayload = {
   height: number;
   /** Original ISO timestamp when the worker tapped shutter. */
   takenAt: string;
+  /** Already uploaded, not yet safe to bind. */
+  scanId?: string;
   /** Checkpointed once upload+scan completes so a retry after network drop only binds. */
   attachmentId?: string;
 };
@@ -35,6 +37,7 @@ export type OutboxCowPhotoPayload = {
     localUri: string;
     width: number;
     height: number;
+    scanId?: string;
     attachmentId?: string;
   }[];
 };
@@ -179,11 +182,25 @@ export class Outbox {
     if (this.list.length !== before) await this.save();
   }
 
+  async markPhotoScanning(id: string, localUri: string, scanId: string) {
+    await this.load();
+    this.list = this.list.map((item) => {
+      if (item.id !== id) return item;
+      if (item.photo?.localUri === localUri) return { ...item, photo: { ...item.photo, scanId } };
+      if (!item.cowPhoto) return item;
+      const photos = item.cowPhoto.photos.map((p) =>
+        p.localUri === localUri ? { ...p, scanId } : p,
+      );
+      return { ...item, cowPhoto: { ...item.cowPhoto, photos } };
+    });
+    await this.save();
+  }
+
   /** Checkpoints a scanned attachmentId onto a queued `step-photo` so retries bind without re-uploading bytes. */
   async updatePhotoAttachment(id: string, attachmentId: string) {
     await this.load();
     this.list = this.list.map((i) =>
-      i.id === id && i.photo ? { ...i, photo: { ...i.photo, attachmentId } } : i,
+      i.id === id && i.photo ? { ...i, photo: { ...i.photo, scanId: undefined, attachmentId } } : i,
     );
     await this.save();
   }
@@ -198,7 +215,7 @@ export class Outbox {
             cowPhoto: {
               ...i.cowPhoto,
               photos: i.cowPhoto.photos.map((p) =>
-                p.localUri === localUri ? { ...p, attachmentId } : p,
+                p.localUri === localUri ? { ...p, scanId: undefined, attachmentId } : p,
               ),
             },
           }
@@ -221,19 +238,26 @@ export class Outbox {
    * one the server refuses is marked failed and the run goes on. Only one run at a time.
    */
   flush(
-    send: (item: OutboxItem) => Promise<void>,
+    send: (item: OutboxItem, isCurrent: () => boolean) => Promise<void>,
     describe: (e: unknown) => string,
   ): Promise<FlushResult> {
     this.flushing ??= (async () => {
       await this.load();
       const result: FlushResult = { sent: 0, failed: 0, offline: false };
+      const owner = this.owner;
       for (const item of [...this.list]) {
-        if (item.state !== 'waiting' || !this.mine(item)) continue;
+        // A scan can outlive a retake or sign-out. Check by id: checkpoints replace the object.
+        const isCurrent = () =>
+          owner === this.owner &&
+          this.list.some((i) => i.id === item.id && i.state === 'waiting' && this.mine(i));
+        if (item.state !== 'waiting' || !isCurrent()) continue;
         try {
-          await send(item);
+          await send(item, isCurrent);
+          if (!isCurrent()) continue;
           this.list = this.list.filter((i) => i.id !== item.id);
           result.sent++;
         } catch (e) {
+          if (!isCurrent()) continue;
           if (isRetryable(e)) {
             this.list = this.list.map((i) =>
               i.id === item.id ? { ...i, attempts: i.attempts + 1 } : i,

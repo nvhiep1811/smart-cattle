@@ -26,6 +26,73 @@ const owned = (box: Outbox, owner = 'bao:farm') => {
   return box;
 };
 
+it('skips discarded photos both during a scan and later in the same flush', async () => {
+  const box = owned(new Outbox(memory()));
+  for (const id of ['first', 'second']) {
+    await box.add({
+      ...item(id),
+      taskId: 't',
+      kind: 'step-photo',
+      photo: { localUri: id, width: 10, height: 10, step: 0, takenAt: '2026-12-17T10:00:00Z' },
+    });
+  }
+  const started: string[] = [];
+  const ready: string[] = [];
+  const result = await box.flush(async (entry, isCurrent) => {
+    started.push(entry.id);
+    await box.markPhotoScanning(entry.id, entry.id, 'scan');
+    if (isCurrent()) ready.push(entry.id);
+    await box.discardByPhotoUri('t', 'first');
+    await box.discardByPhotoUri('t', 'second');
+    if (isCurrent()) ready.push(entry.id);
+  }, String);
+  assert.deepEqual(started, ['first']);
+  assert.deepEqual(ready, ['first']);
+  assert.equal(result.sent, 0);
+  assert.deepEqual(box.items(), []);
+});
+
+it('keeps pending work for its owner if sign-out interrupts scanning', async () => {
+  const box = owned(new Outbox(memory()));
+  await box.add(item('pending'));
+  let canBind = true;
+  const result = await box.flush(async (_, isCurrent) => {
+    box.setOwner(null);
+    canBind = isCurrent();
+  }, String);
+  assert.equal(canBind, false);
+  assert.equal(result.sent, 0);
+  assert.equal(owned(box).items()[0].state, 'waiting');
+});
+
+it('resumes a pending scan after restart without treating its id as ready', async () => {
+  const storage = memory();
+  const box = owned(new Outbox(storage));
+  const photo = { localUri: 'file:///proof.jpg', width: 200, height: 300 };
+  await box.add({
+    ...item('step'),
+    kind: 'step-photo',
+    photo: { ...photo, step: 0, takenAt: '2026-12-17T10:00:00Z' },
+  });
+  await box.add({
+    ...item('cow'),
+    kind: 'cow-photo',
+    cowPhoto: { cattleId: 'c', photos: [photo, { ...photo, localUri: 'other' }] },
+  });
+  await box.markPhotoScanning('step', photo.localUri, 's');
+  await box.markPhotoScanning('cow', photo.localUri, 'c');
+  const next = owned(new Outbox(storage));
+  await next.load();
+  const [step, cow] = next.items();
+  assert.equal(step.photo?.scanId, 's');
+  assert.equal(step.photo?.attachmentId, undefined);
+  assert.equal(cow.cowPhoto?.photos[0].scanId, 'c');
+  assert.equal(cow.cowPhoto?.photos[1].scanId, undefined);
+  await next.updatePhotoAttachment('step', 's');
+  await next.updateCowPhotoAttachment('cow', photo.localUri, 'c');
+  assert.equal(next.items()[0].photo?.scanId, undefined);
+  assert.equal(next.items()[1].cowPhoto?.photos[0].scanId, undefined);
+});
 describe('work done with no signal', () => {
   it('keeps when Nộp was pressed: a hand-in replayed hours later still says the time it was done', async () => {
     const storage = memory();
