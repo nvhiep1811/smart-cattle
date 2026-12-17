@@ -13,6 +13,7 @@ import { useTicketPage, useTicketStats } from '@/hooks/queries/admin/useSupportT
 import { PlatformCanvas } from '@/layouts/platform/PlatformCanvas';
 import { formatTime } from '@/utils/format';
 import { DESK_STATUS } from '../statusLabels';
+import { currentTicketData, ticketRange } from '../ticketRange';
 
 // Design: "SmartCattle Bàn hỗ trợ Super Admin" · FarmTickets — https://claude.ai/artifact/GHLQTj3GNFXimVG4uSFVRK
 // Every ticket of one farm, opened from "Xem tất cả đơn của trại" in a conversation's side panel.
@@ -61,9 +62,10 @@ export const FarmTicketsPage: React.FC = () => {
   const raw = searchParams.get('status') as Tab | null;
   const tab: Tab = raw && TABS.some((t) => t.key === raw) ? raw : 'ALL';
   const [page, setPage] = useState(0);
-  const [seenTab, setSeenTab] = useState(tab);
-  if (seenTab !== tab) {
-    setSeenTab(tab);
+  const scope = `${farmId}:${tab}`;
+  const [seenScope, setSeenScope] = useState(scope);
+  if (seenScope !== scope) {
+    setSeenScope(scope);
     setPage(0);
   }
 
@@ -77,13 +79,19 @@ export const FarmTicketsPage: React.FC = () => {
     RESOLVED: useTicketPage({ farmId, status: 'RESOLVED' }, 0, 1),
     CLOSED: useTicketPage({ farmId, status: 'CLOSED' }, 0, 1),
   };
-  const countOf = (key: Tab) => counts[key].data?.page.totalElements;
+  const countOf = (key: Tab) => currentTicketData(counts[key])?.page.totalElements;
   const list = useTicketPage({ farmId, status: tab === 'ALL' ? undefined : tab }, page);
-  const tickets = list.data?.items ?? [];
-  const total = list.data?.page.totalElements ?? 0;
-  const pages = Math.max(1, list.data?.page.totalPages ?? 1);
-  const first = total === 0 ? 0 : page * TICKET_PAGE_SIZE + 1;
-  const last = page * TICKET_PAGE_SIZE + tickets.length;
+  // Never label rows from a placeholder with the new farm, filter or page number.
+  const data = currentTicketData(list);
+  const tickets = data?.items ?? [];
+  const total = data?.page.totalElements ?? 0;
+  const pages = Math.max(1, data?.page.totalPages ?? 1);
+  const {
+    page: validPage,
+    first,
+    last,
+  } = ticketRange(page, TICKET_PAGE_SIZE, tickets.length, data?.page.totalPages);
+  if (seenScope === scope && validPage !== page) setPage(validPage);
 
   const openCount = (['OPEN', 'IN_PROGRESS', 'RESOLVED'] as const).every(
     (k) => countOf(k) !== undefined,
@@ -100,16 +108,13 @@ export const FarmTicketsPage: React.FC = () => {
     },
   ];
   const f = farm.data;
+  const title = f?.name ? t`Đơn hỗ trợ của ${{ farmName: f.name }}` : t`Đơn hỗ trợ của trang trại`;
   const meta = [f?.provinceName, f?.address].filter(Boolean).join(' · ');
 
   return (
-    <PlatformCanvas
-      label={f?.name ? t`Đơn hỗ trợ của ${{ farmName: f.name }}` : t`Đơn hỗ trợ của trang trại`}
-    >
+    <PlatformCanvas label={title}>
       <section
-        aria-label={
-          f?.name ? t`Đơn hỗ trợ của ${{ farmName: f.name }}` : t`Đơn hỗ trợ của trang trại`
-        }
+        aria-label={title}
         className={`${panelClass} flex h-full min-h-0 min-w-0 flex-1 flex-col bg-surface`}
       >
         <div className="flex shrink-0 flex-wrap items-end justify-between gap-6 px-6 pb-3.5 pt-[18px]">
@@ -197,7 +202,7 @@ export const FarmTicketsPage: React.FC = () => {
 
         <div className="min-h-0 flex-1 overflow-y-auto px-6">
           <QueryState
-            isLoading={list.isLoading}
+            isLoading={list.isLoading || list.isPlaceholderData}
             error={list.error}
             onRetry={() => void list.refetch()}
             isEmpty={tickets.length === 0}
@@ -304,7 +309,7 @@ export const FarmTicketsPage: React.FC = () => {
               <Trans>Trang trước</Trans>
             </button>
             <span className="font-bold tabular-nums text-ink">
-              {page + 1} / {pages}
+              {page + 1} / {data ? pages : '…'}
             </span>
             <button
               type="button"
@@ -312,7 +317,7 @@ export const FarmTicketsPage: React.FC = () => {
               disabled={page + 1 >= pages}
               className="font-bold text-brand-ink cursor-pointer hover:underline disabled:cursor-default disabled:font-normal disabled:text-ink-muted disabled:no-underline"
             >
-              Trang sau
+              <Trans>Trang sau</Trans>
             </button>
           </span>
         </div>

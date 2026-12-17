@@ -3396,7 +3396,7 @@ msgid "Cấp mã để nhân viên tự đặt lại mật khẩu trên điện 
 msgstr "Cấp mã để nhân viên tự đặt lại mật khẩu trên điện thoại."
 
 #: src/modules/platform/messages/components/ConversationInfo.tsx:112
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:37
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:38
 msgid "Cập nhật"
 msgstr "Cập nhật"
 
@@ -4501,7 +4501,7 @@ msgid "Chưa chọn được"
 msgstr "Chưa chọn được"
 
 #: src/modules/platform/settings/pages/SettingsPage.tsx:43
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:275
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:280
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:319
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:477
 msgid "Chưa có"
@@ -7554,7 +7554,7 @@ msgid "Đánh dấu đã giải quyết khi gửi"
 msgstr "Đánh dấu đã giải quyết khi gửi"
 
 #: src/modules/platform/tickets/components/TicketHistory.tsx:62
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:37
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:38
 msgid "Đánh giá"
 msgstr "Đánh giá"
 
@@ -7581,7 +7581,7 @@ msgid "Đánh giá sớm một ngày"
 msgstr "Đánh giá sớm một ngày"
 
 #: src/modules/platform/tickets/components/TicketHistory.tsx:104
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:99
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:107
 msgid "đánh giá trung bình"
 msgstr "đánh giá trung bình"
 
@@ -8069,7 +8069,7 @@ msgid "Đổi vai trò"
 msgstr "Đổi vai trò"
 
 #: src/modules/platform/tickets/components/TicketHistory.tsx:59
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:37
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:38
 msgid "Đơn"
 msgstr "Đơn"
 
@@ -8084,11 +8084,11 @@ msgid "Dọn chuồng"
 msgstr "Dọn chuồng"
 
 #: src/modules/platform/tickets/components/TicketHistory.tsx:101
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:96
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:104
 msgid "đơn đã đóng"
 msgstr "đơn đã đóng"
 
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:95
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:103
 msgid "đơn đang mở"
 msgstr "đơn đang mở"
 
@@ -8116,13 +8116,12 @@ msgstr "Đơn hàng đã được đóng. Bạn có thể chọn gói mới bấ
 #: src/layouts/platformNav.ts:28
 #: src/modules/platform/tickets/components/TicketHistory.tsx:129
 #: src/modules/platform/tickets/components/TicketList.tsx:217
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:122
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:127
 #: src/modules/platform/tickets/pages/TicketsPage.tsx:28
 #: src/modules/platform/tickets/pages/TicketsPage.tsx:37
 msgid "Đơn hỗ trợ"
 msgstr "Đơn hỗ trợ"
 
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:107
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:111
 msgid "Đơn hỗ trợ của {farmName}"
 msgstr "Đơn hỗ trợ của {farmName}"
@@ -8131,7 +8130,6 @@ msgstr "Đơn hỗ trợ của {farmName}"
 msgid "Đơn hỗ trợ của trại"
 msgstr "Đơn hỗ trợ của trại"
 
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:107
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:111
 msgid "Đơn hỗ trợ của trang trại"
 msgstr "Đơn hỗ trợ của trang trại"
@@ -9834,7 +9832,7 @@ msgid "Hiển thị {shown} trong {total} kết quả"
 msgstr "Hiển thị {shown} trong {total} kết quả"
 
 #: src/modules/platform/tickets/components/TicketHistory.tsx:283
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:289
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:294
 msgid "Hiển thị <0>{first}–{last}</0> trên <1>{total}</1> đơn"
 msgstr "Hiển thị <0>{first}–{last}</0> trên <1>{total}</1> đơn"
 
@@ -10099,7 +10097,7 @@ msgstr "Hologram bò {twinCode}, sườn phải, {sideCount} vị trí bệnh"
 msgid "Hologram bò {twinCode}, sườn trái, {sideCount} vị trí bệnh"
 msgstr "Hologram bò {twinCode}, sườn trái, {sideCount} vị trí bệnh"
 
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:44
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:45
 #: src/modules/tenant/barns/barnLabels.ts:141
 #: src/modules/tenant/dashboard/components/CashIsland.tsx:316
 msgid "hôm nay"
@@ -10491,7 +10489,7 @@ msgstr "Khách đã trả lời đơn hỗ trợ"
 msgid "Khách đang chờ bộ phận hỗ trợ tiếp nhận."
 msgstr "Khách đang chờ bộ phận hỗ trợ tiếp nhận."
 
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:37
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:38
 msgid "Khách gửi"
 msgstr "Khách gửi"
 
@@ -10832,7 +10830,7 @@ msgid "Không có đơn nào khớp bộ lọc"
 msgstr "Không có đơn nào khớp bộ lọc"
 
 #: src/modules/platform/tickets/components/TicketList.tsx:288
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:204
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:209
 msgid "Không có đơn nào ở đây"
 msgstr "Không có đơn nào ở đây"
 
@@ -10946,7 +10944,7 @@ msgstr "không con nào cần xem"
 
 #: src/modules/platform/messages/components/ConversationInfo.tsx:160
 #: src/modules/platform/tickets/components/TicketInfoMenu.tsx:82
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:249
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:254
 msgid "Không còn trong trại"
 msgstr "Không còn trong trại"
 
@@ -12433,7 +12431,7 @@ msgstr "Lý do mời lại"
 
 #: src/modules/platform/tickets/components/TicketDetail.tsx:186
 #: src/modules/platform/tickets/components/TicketHistory.tsx:58
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:37
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:38
 #: src/modules/tenant/assistant/agentLabels.ts:473
 #: src/modules/tenant/support/components/TicketDetailPane.tsx:94
 msgid "Mã"
@@ -13104,7 +13102,7 @@ msgstr "mỗi {step} ngày"
 msgid "Mỗi 10 kg"
 msgstr "Mỗi 10 kg"
 
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:194
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:199
 msgid "Mới cập nhật trước"
 msgstr "Mới cập nhật trước"
 
@@ -16358,7 +16356,7 @@ msgstr "Tạo yêu cầu tiếp theo"
 #: src/components/domain/PhotoPile.tsx:257
 #: src/layouts/tenant/NotificationBell.tsx:284
 #: src/modules/platform/tickets/filters.ts:43
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:26
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:27
 #: src/modules/platform/users/components/Lists.tsx:72
 #: src/modules/platform/users/components/LogBoard.tsx:73
 #: src/modules/tenant/barns/components/CowHistorySheet.tsx:59
@@ -18067,6 +18065,7 @@ msgstr "Trại dùng AI nhiều nhất"
 msgid "Trang chủ"
 msgstr "Trang chủ"
 
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:320
 #: src/modules/platform/users/components/LogBoard.tsx:125
 #: src/modules/platform/users/components/network/FarmsBoard.tsx:394
 msgid "Trang sau"
@@ -18074,7 +18073,7 @@ msgstr "Trang sau"
 
 #: src/modules/platform/tickets/components/TicketInfoMenu.tsx:69
 #: src/modules/platform/tickets/components/TicketList.tsx:244
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:37
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:38
 #: src/modules/tenant/approvals/components/FieldRequestBoard.tsx:81
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:82
 #: src/modules/tenant/assistant/agentLabels.ts:485
@@ -18085,7 +18084,7 @@ msgstr "Trang sau"
 msgid "Trạng thái"
 msgstr "Trạng thái"
 
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:159
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:164
 msgid "Trạng thái đơn"
 msgstr "Trạng thái đơn"
 
@@ -18110,7 +18109,7 @@ msgstr "Trạng thái thanh toán được cập nhật từ hệ thống"
 #: src/modules/platform/tickets/components/TicketHistory.tsx:247
 #: src/modules/platform/tickets/components/TicketInfoMenu.tsx:62
 #: src/modules/platform/tickets/components/TicketList.tsx:143
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:133
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:138
 #: src/modules/platform/users/components/Details.tsx:103
 #: src/modules/platform/users/components/LogBoard.tsx:75
 #: src/modules/platform/users/components/LogBoard.tsx:178
@@ -18168,7 +18167,7 @@ msgid "Trang trại này chưa có hội thoại"
 msgstr "Trang trại này chưa có hội thoại"
 
 #: src/modules/platform/tickets/components/TicketHistory.tsx:298
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:304
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:309
 #: src/modules/platform/users/components/LogBoard.tsx:116
 #: src/modules/platform/users/components/network/FarmsBoard.tsx:383
 msgid "Trang trước"
