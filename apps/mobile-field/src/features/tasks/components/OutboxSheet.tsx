@@ -61,7 +61,18 @@ export function OutboxSheet({
               i.kind === 'field-request' ? queuedRequestLabel(i.request.body, i.label) : i.label;
             const label = detail ? `${what[i.kind]} · ${detail}` : what[i.kind];
             const at = hhmm(i.createdAt);
-            const why = i.error ?? '';
+            const why =
+              i.retake === 'PHOTO_REJECTED'
+                ? t({
+                    id: 'field.stepPhotoUpload.invalid',
+                    message: 'Ảnh không hợp lệ, cần chụp lại.',
+                  })
+                : i.retake === 'LOCAL_FILE_MISSING'
+                  ? t({
+                      id: 'field.stepPhotoUpload.missing',
+                      message: 'Ảnh tạm trên máy không còn, cần chụp lại.',
+                    })
+                  : (i.error ?? '');
             return (
               <View key={i.id}>
                 <GroupRow
@@ -85,12 +96,14 @@ export function OutboxSheet({
                     }}
                   >
                     <SecondaryButton label={t`Bỏ`} grow onPress={() => void outbox.discard(i.id)} />
-                    <SecondaryButton
-                      label={t`Gửi lại`}
-                      variant="primary"
-                      grow
-                      onPress={() => void outbox.retry(i.id).then(send)}
-                    />
+                    {!i.retake && (
+                      <SecondaryButton
+                        label={t`Gửi lại`}
+                        variant="primary"
+                        grow
+                        onPress={() => void outbox.retry(i.id).then(send)}
+                      />
+                    )}
                   </View>
                 )}
               </View>

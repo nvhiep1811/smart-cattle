@@ -104,6 +104,47 @@ it('keeps a delayed upload with the worker who started it even if queued after l
   );
 });
 
+it('does not retry a rejected scan after restart, but keeps unrelated failures retryable', async () => {
+  const storage = memory();
+  const box = owned(new Outbox(storage));
+  await box.add({
+    ...item('photo'),
+    kind: 'cow-photo',
+    cowPhoto: { cattleId: 'c', photos: [{ localUri: 'p', width: 10, height: 10, scanId: 's' }] },
+  });
+  await box.add(item('record'));
+  await box.flush(async (entry) => {
+    if (entry.id === 'photo')
+      throw Object.assign(new Error(), { status: 422, code: 'PHOTO_REJECTED' });
+    throw refused;
+  }, String);
+  const reopened = owned(new Outbox(storage));
+  await reopened.retry('photo');
+  await reopened.retry('record');
+  const sent: string[] = [];
+  await reopened.flush(async (entry) => void sent.push(entry.id), String);
+  assert.deepEqual(sent, ['record']);
+  assert.equal(reopened.items()[0].retake, 'PHOTO_REJECTED');
+  await reopened.discard('photo');
+  assert.deepEqual(reopened.items(), []);
+});
+
+it('pauses after a dropped connection even when the in-flight photo was discarded', async () => {
+  const box = owned(new Outbox(memory()));
+  await box.add(item('discarded'));
+  await box.add(item('next'));
+  const result = await box.flush(async (entry) => {
+    if (entry.id !== 'discarded') return;
+    await box.discard(entry.id);
+    throw offline;
+  }, String);
+  assert.equal(result.offline, true);
+  assert.deepEqual(
+    box.items().map((i) => [i.id, i.attempts]),
+    [['next', 0]],
+  );
+});
+
 it('keeps a pending scan in memory when writing the checkpoint fails', async () => {
   const box = owned(
     new Outbox({

@@ -69,6 +69,7 @@ export type OutboxItem = {
   /** waiting: sent when online; failed: the server refused it (shown, never sent again on its own). */
   state: 'waiting' | 'failed';
   error?: string;
+  retake?: 'PHOTO_REJECTED' | 'LOCAL_FILE_MISSING';
 };
 
 export type FlushResult = { sent: number; failed: number; offline: boolean };
@@ -235,7 +236,7 @@ export class Outbox {
   async retry(id: string) {
     await this.load();
     this.list = this.list.map((i) =>
-      i.id === id ? { ...i, state: 'waiting', error: undefined } : i,
+      i.id === id && !i.retake ? { ...i, state: 'waiting', error: undefined } : i,
     );
     await this.save();
   }
@@ -266,17 +267,25 @@ export class Outbox {
           this.list = this.list.filter((i) => i.id !== item.id);
           result.sent++;
         } catch (e) {
-          if (!isCurrent()) continue;
           if (isRetryable(e)) {
-            this.list = this.list.map((i) =>
-              i.id === item.id ? { ...i, attempts: i.attempts + 1 } : i,
-            );
+            if (isCurrent()) {
+              this.list = this.list.map((i) =>
+                i.id === item.id ? { ...i, attempts: i.attempts + 1 } : i,
+              );
+            }
             result.offline = true;
             break;
           }
+          if (!isCurrent()) continue;
+          const code = (e as { code?: unknown }).code;
+          const retake =
+            (item.kind === 'step-photo' || item.kind === 'cow-photo') &&
+            (code === 'PHOTO_REJECTED' || code === 'LOCAL_FILE_MISSING')
+              ? code
+              : undefined;
           this.list = this.list.map((i) =>
             i.id === item.id
-              ? { ...i, attempts: i.attempts + 1, state: 'failed', error: describe(e) }
+              ? { ...i, attempts: i.attempts + 1, state: 'failed', error: describe(e), retake }
               : i,
           );
           result.failed++;

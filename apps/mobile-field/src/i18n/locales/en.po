@@ -16,7 +16,7 @@ msgstr "— Sent from the field app · {0} {1} · version {appVersion}"
 msgid "· đóng"
 msgstr "· closed"
 
-#: src/features/evidence/components/EvidenceCamera.tsx:247
+#: src/features/evidence/components/EvidenceCamera.tsx:259
 msgid "· tự đóng dấu"
 msgstr "· auto-stamped"
 
@@ -157,11 +157,11 @@ msgstr "{ago, plural, one {# day} other {# days}}"
 msgid "{ahead} việc còn lại"
 msgstr "{ahead, plural, one {# task left} other {# tasks left}}"
 
-#: src/features/tasks/components/OutboxSheet.tsx:74
+#: src/features/tasks/components/OutboxSheet.tsx:85
 msgid "{at} · Chờ có mạng"
 msgstr "{at} · Waiting for signal"
 
-#: src/features/tasks/components/OutboxSheet.tsx:73
+#: src/features/tasks/components/OutboxSheet.tsx:84
 msgid "{at} · Không gửi được: {why}"
 msgstr "{at} · Not sent: {why}"
 
@@ -518,6 +518,7 @@ msgstr "To attach a photo, add a symptom, temperature or note"
 
 #. js-lingui-explicit-id
 #: src/features/evidence/utils/stepPhotoUpload.ts:81
+#: src/features/tasks/components/OutboxSheet.tsx:66
 msgid "field.stepPhotoUpload.invalid"
 msgstr "Invalid photo. Retake it."
 
@@ -589,6 +590,7 @@ msgstr "Too far: shoot closer to the skin."
 
 #. js-lingui-explicit-id
 #: src/features/evidence/utils/stepPhotoUpload.ts:38
+#: src/features/tasks/components/OutboxSheet.tsx:71
 msgid "field.stepPhotoUpload.missing"
 msgstr "Temporary photo no longer available. Retake it."
 
@@ -757,7 +759,7 @@ msgid "Bật đèn"
 msgstr "Turn on the flash"
 
 #: src/features/auth/screens/ActivateScreen.tsx:409
-#: src/features/evidence/components/EvidenceCamera.tsx:165
+#: src/features/evidence/components/EvidenceCamera.tsx:177
 #: src/features/tasks/components/TagScanner.tsx:153
 msgid "Bật đèn pin"
 msgstr "Turn on flashlight"
@@ -797,7 +799,7 @@ msgid "Bò"
 msgstr "Cattle"
 
 #: src/features/assistant/components/AssistantSheet.tsx:486
-#: src/features/tasks/components/OutboxSheet.tsx:87
+#: src/features/tasks/components/OutboxSheet.tsx:98
 #: src/features/tasks/components/PaperSheet.tsx:123
 msgid "Bỏ"
 msgstr "Discard"
@@ -1108,7 +1110,7 @@ msgid "CẦN LÀM LẠI"
 msgstr "REDO REQUIRED"
 
 #. placeholder {0}: noteOf.get(t.id) ?? tr`chủ trại trả lại`
-#: src/features/tasks/hooks/index.ts:614
+#: src/features/tasks/hooks/index.ts:618
 msgid "Cần làm lại · {0}"
 msgstr "Redo required · {0}"
 
@@ -1135,7 +1137,7 @@ msgstr "Weight in kilograms"
 msgid "Cân phải lớn hơn 0"
 msgstr "Weight must be greater than 0"
 
-#: src/features/evidence/components/EvidenceCamera.tsx:123
+#: src/features/evidence/components/EvidenceCamera.tsx:135
 msgid "Cần quyền camera để chụp bằng chứng tại chỗ."
 msgstr "Camera access is required to capture proof on site."
 
@@ -1277,7 +1279,7 @@ msgstr "Hello,"
 msgid "Checklist công việc,"
 msgstr "Track tasks"
 
-#: src/features/evidence/components/EvidenceCamera.tsx:250
+#: src/features/evidence/components/EvidenceCamera.tsx:262
 msgid "Chỉ chụp tại chỗ, không chọn ảnh có sẵn"
 msgstr "Take a photo on site. Gallery photos are not allowed."
 
@@ -1438,7 +1440,7 @@ msgstr "The owner is notified immediately and can reassign, reschedule or cancel
 msgid "Chủ trại quyết trong 2 giờ"
 msgstr "Owner decides within 2 hours"
 
-#: src/features/tasks/hooks/index.ts:614
+#: src/features/tasks/hooks/index.ts:618
 msgid "chủ trại trả lại"
 msgstr "returned by the farm owner"
 
@@ -1751,7 +1753,7 @@ msgstr "Feeding records for this period have not been confirmed as complete."
 msgid "Chưa xác nhận được thay đổi. Hãy kiểm tra lựa chọn và thử lại."
 msgstr "Couldn't confirm the change. Check your setting and try again."
 
-#: src/features/tasks/hooks/index.ts:616
+#: src/features/tasks/hooks/index.ts:620
 msgid "chưa xong"
 msgstr "not done"
 
@@ -1779,7 +1781,7 @@ msgstr "Barn"
 msgid "CHUỒNG"
 msgstr "BARN"
 
-#: src/features/tasks/hooks/index.ts:498
+#: src/features/tasks/hooks/index.ts:502
 msgid "Chuồng {barn}"
 msgstr "Barn {barn}"
 
@@ -1800,7 +1802,7 @@ msgstr "No cattle in this barn"
 msgid "Chuồng và bò"
 msgstr "Barn and cattle"
 
-#: src/features/evidence/components/EvidenceCamera.tsx:255
+#: src/features/evidence/components/EvidenceCamera.tsx:267
 #: src/features/health/components/Separate.tsx:166
 #: src/features/health/components/SkinSetCamera.tsx:194
 #: src/features/health/screens/ReportScreen.tsx:209
@@ -2229,7 +2231,7 @@ msgstr "Got it"
 msgid "Đã hoàn điểm"
 msgstr "Refunded"
 
-#: src/features/tasks/hooks/index.ts:558
+#: src/features/tasks/hooks/index.ts:562
 msgid "Đã hoàn thành"
 msgstr "Completed"
 
@@ -2375,7 +2377,7 @@ msgstr "In isolation · {0} head"
 msgid "Đang chờ"
 msgstr "Waiting"
 
-#: src/features/tasks/hooks/index.ts:558
+#: src/features/tasks/hooks/index.ts:562
 msgid "Đang chờ thực hiện"
 msgstr "Waiting to start"
 
@@ -2723,7 +2725,7 @@ msgstr "Close"
 msgid "Đóng ảnh"
 msgstr "Close photo"
 
-#: src/features/evidence/components/EvidenceCamera.tsx:186
+#: src/features/evidence/components/EvidenceCamera.tsx:198
 #: src/features/health/components/SkinSetCamera.tsx:123
 #: src/features/tasks/components/PageCamera.tsx:166
 #: src/features/tasks/components/TagScanner.tsx:174
@@ -3000,7 +3002,7 @@ msgstr "Send inspection results"
 #: src/features/assistant/components/AssistantSheet.tsx:420
 #: src/features/health/components/SkinSetCapture.tsx:374
 #: src/features/health/screens/ReportScreen.tsx:531
-#: src/features/tasks/components/OutboxSheet.tsx:89
+#: src/features/tasks/components/OutboxSheet.tsx:101
 #: src/features/tasks/components/PhotoSheet.tsx:312
 #: src/features/tasks/screens/FeedRunScreen.tsx:364
 msgid "Gửi lại"
@@ -3015,7 +3017,7 @@ msgid "Gửi lý do cho chủ trại"
 msgstr "Send reason to owner"
 
 #: src/features/health/screens/ReportScreen.tsx:531
-#: src/features/tasks/components/OutboxSheet.tsx:102
+#: src/features/tasks/components/OutboxSheet.tsx:115
 msgid "Gửi ngay"
 msgstr "Send now"
 
@@ -3328,7 +3330,7 @@ msgstr "Not sick"
 msgid "Không chọn được tệp. Vui lòng thử lại."
 msgstr "Could not select the file. Try again."
 
-#: src/features/evidence/components/EvidenceCamera.tsx:242
+#: src/features/evidence/components/EvidenceCamera.tsx:254
 msgid "Không chụp được ảnh. Vui lòng thử lại."
 msgstr "Couldn’t take the photo. Please try again."
 
@@ -4399,7 +4401,7 @@ msgstr "Enter message"
 msgid "Nhẹ"
 msgstr "Mild"
 
-#: src/features/tasks/hooks/index.ts:617
+#: src/features/tasks/hooks/index.ts:621
 msgid "Nhiệm vụ trong ngày"
 msgstr "Scheduled for this day"
 
@@ -4648,7 +4650,7 @@ msgstr "Camera access is off. Enable it in Settings or choose an existing photo.
 msgid "Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc gõ mã thẻ tai bên dưới."
 msgstr "Camera access is off. Open Settings to allow it, or type the ear tag below."
 
-#: src/features/evidence/components/EvidenceCamera.tsx:122
+#: src/features/evidence/components/EvidenceCamera.tsx:134
 msgid "Quyền camera đang tắt. Mở Cài đặt để cho phép chụp ảnh bằng chứng."
 msgstr "Enable camera access in Settings to take proof photos."
 
@@ -4967,7 +4969,7 @@ msgid "Tắt đèn"
 msgstr "Turn off the flash"
 
 #: src/features/auth/screens/ActivateScreen.tsx:409
-#: src/features/evidence/components/EvidenceCamera.tsx:165
+#: src/features/evidence/components/EvidenceCamera.tsx:177
 #: src/features/tasks/components/TagScanner.tsx:153
 msgid "Tắt đèn pin"
 msgstr "Turn off flashlight"
@@ -5082,7 +5084,7 @@ msgstr "Monitoring"
 msgid "theo dõi online."
 msgstr "online."
 
-#: src/features/tasks/hooks/index.ts:499
+#: src/features/tasks/hooks/index.ts:503
 msgid "Theo kế hoạch trang trại"
 msgstr "From the farm schedule"
 
@@ -5428,7 +5430,7 @@ msgstr "Illustration of a cattle worker holding a checklist by a feed trough"
 msgid "TRAO ĐỔI VÀ CẬP NHẬT"
 msgstr "MESSAGES AND UPDATES"
 
-#: src/features/tasks/hooks/index.ts:595
+#: src/features/tasks/hooks/index.ts:599
 msgid "Trễ hạn"
 msgstr "Overdue"
 

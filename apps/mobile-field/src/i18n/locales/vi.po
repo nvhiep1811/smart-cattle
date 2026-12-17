@@ -22,7 +22,7 @@ msgstr "— Gửi từ app hiện trường · {0} {1} · bản {appVersion}"
 msgid "· đóng"
 msgstr "· đóng"
 
-#: src/features/evidence/components/EvidenceCamera.tsx:247
+#: src/features/evidence/components/EvidenceCamera.tsx:259
 msgid "· tự đóng dấu"
 msgstr "· tự đóng dấu"
 
@@ -163,11 +163,11 @@ msgstr "{ago} ngày"
 msgid "{ahead} việc còn lại"
 msgstr "{ahead} việc còn lại"
 
-#: src/features/tasks/components/OutboxSheet.tsx:74
+#: src/features/tasks/components/OutboxSheet.tsx:85
 msgid "{at} · Chờ có mạng"
 msgstr "{at} · Chờ có mạng"
 
-#: src/features/tasks/components/OutboxSheet.tsx:73
+#: src/features/tasks/components/OutboxSheet.tsx:84
 msgid "{at} · Không gửi được: {why}"
 msgstr "{at} · Không gửi được: {why}"
 
@@ -524,6 +524,7 @@ msgstr "Ảnh đi kèm phiếu báo: thêm dấu hiệu, nhiệt hoặc ghi chú
 
 #. js-lingui-explicit-id
 #: src/features/evidence/utils/stepPhotoUpload.ts:81
+#: src/features/tasks/components/OutboxSheet.tsx:66
 msgid "field.stepPhotoUpload.invalid"
 msgstr "Ảnh không hợp lệ, cần chụp lại."
 
@@ -595,6 +596,7 @@ msgstr "Ảnh quá xa, chụp gần vùng da hơn."
 
 #. js-lingui-explicit-id
 #: src/features/evidence/utils/stepPhotoUpload.ts:38
+#: src/features/tasks/components/OutboxSheet.tsx:71
 msgid "field.stepPhotoUpload.missing"
 msgstr "Ảnh tạm trên máy không còn, cần chụp lại."
 
@@ -763,7 +765,7 @@ msgid "Bật đèn"
 msgstr "Bật đèn"
 
 #: src/features/auth/screens/ActivateScreen.tsx:409
-#: src/features/evidence/components/EvidenceCamera.tsx:165
+#: src/features/evidence/components/EvidenceCamera.tsx:177
 #: src/features/tasks/components/TagScanner.tsx:153
 msgid "Bật đèn pin"
 msgstr "Bật đèn pin"
@@ -803,7 +805,7 @@ msgid "Bò"
 msgstr "Bò"
 
 #: src/features/assistant/components/AssistantSheet.tsx:486
-#: src/features/tasks/components/OutboxSheet.tsx:87
+#: src/features/tasks/components/OutboxSheet.tsx:98
 #: src/features/tasks/components/PaperSheet.tsx:123
 msgid "Bỏ"
 msgstr "Bỏ"
@@ -1114,7 +1116,7 @@ msgid "CẦN LÀM LẠI"
 msgstr "CẦN LÀM LẠI"
 
 #. placeholder {0}: noteOf.get(t.id) ?? tr`chủ trại trả lại`
-#: src/features/tasks/hooks/index.ts:614
+#: src/features/tasks/hooks/index.ts:618
 msgid "Cần làm lại · {0}"
 msgstr "Cần làm lại · {0}"
 
@@ -1141,7 +1143,7 @@ msgstr "Cân nặng, kilôgam"
 msgid "Cân phải lớn hơn 0"
 msgstr "Cân phải lớn hơn 0"
 
-#: src/features/evidence/components/EvidenceCamera.tsx:123
+#: src/features/evidence/components/EvidenceCamera.tsx:135
 msgid "Cần quyền camera để chụp bằng chứng tại chỗ."
 msgstr "Cần quyền camera để chụp bằng chứng tại chỗ."
 
@@ -1283,7 +1285,7 @@ msgstr "Chào,"
 msgid "Checklist công việc,"
 msgstr "Checklist công việc,"
 
-#: src/features/evidence/components/EvidenceCamera.tsx:250
+#: src/features/evidence/components/EvidenceCamera.tsx:262
 msgid "Chỉ chụp tại chỗ, không chọn ảnh có sẵn"
 msgstr "Chỉ chụp tại chỗ, không chọn ảnh có sẵn"
 
@@ -1444,7 +1446,7 @@ msgstr "Chủ trại nhận báo ngay và quyết định giao người khác, �
 msgid "Chủ trại quyết trong 2 giờ"
 msgstr "Chủ trại quyết trong 2 giờ"
 
-#: src/features/tasks/hooks/index.ts:614
+#: src/features/tasks/hooks/index.ts:618
 msgid "chủ trại trả lại"
 msgstr "chủ trại trả lại"
 
@@ -1757,7 +1759,7 @@ msgstr "Chưa xác nhận đã ghi đủ thức ăn của kỳ này."
 msgid "Chưa xác nhận được thay đổi. Hãy kiểm tra lựa chọn và thử lại."
 msgstr "Chưa xác nhận được thay đổi. Hãy kiểm tra lựa chọn và thử lại."
 
-#: src/features/tasks/hooks/index.ts:616
+#: src/features/tasks/hooks/index.ts:620
 msgid "chưa xong"
 msgstr "chưa xong"
 
@@ -1785,7 +1787,7 @@ msgstr "Chuồng"
 msgid "CHUỒNG"
 msgstr "CHUỒNG"
 
-#: src/features/tasks/hooks/index.ts:498
+#: src/features/tasks/hooks/index.ts:502
 msgid "Chuồng {barn}"
 msgstr "Chuồng {barn}"
 
@@ -1806,7 +1808,7 @@ msgstr "Chuồng này chưa có bò"
 msgid "Chuồng và bò"
 msgstr "Chuồng và bò"
 
-#: src/features/evidence/components/EvidenceCamera.tsx:255
+#: src/features/evidence/components/EvidenceCamera.tsx:267
 #: src/features/health/components/Separate.tsx:166
 #: src/features/health/components/SkinSetCamera.tsx:194
 #: src/features/health/screens/ReportScreen.tsx:209
@@ -2235,7 +2237,7 @@ msgstr "Đã hiểu"
 msgid "Đã hoàn điểm"
 msgstr "Đã hoàn điểm"
 
-#: src/features/tasks/hooks/index.ts:558
+#: src/features/tasks/hooks/index.ts:562
 msgid "Đã hoàn thành"
 msgstr "Đã hoàn thành"
 
@@ -2381,7 +2383,7 @@ msgstr "Đang cách ly · {0} con"
 msgid "Đang chờ"
 msgstr "Đang chờ"
 
-#: src/features/tasks/hooks/index.ts:558
+#: src/features/tasks/hooks/index.ts:562
 msgid "Đang chờ thực hiện"
 msgstr "Đang chờ thực hiện"
 
@@ -2729,7 +2731,7 @@ msgstr "Đóng"
 msgid "Đóng ảnh"
 msgstr "Đóng ảnh"
 
-#: src/features/evidence/components/EvidenceCamera.tsx:186
+#: src/features/evidence/components/EvidenceCamera.tsx:198
 #: src/features/health/components/SkinSetCamera.tsx:123
 #: src/features/tasks/components/PageCamera.tsx:166
 #: src/features/tasks/components/TagScanner.tsx:174
@@ -3006,7 +3008,7 @@ msgstr "Gửi kết quả kiểm tra"
 #: src/features/assistant/components/AssistantSheet.tsx:420
 #: src/features/health/components/SkinSetCapture.tsx:374
 #: src/features/health/screens/ReportScreen.tsx:531
-#: src/features/tasks/components/OutboxSheet.tsx:89
+#: src/features/tasks/components/OutboxSheet.tsx:101
 #: src/features/tasks/components/PhotoSheet.tsx:312
 #: src/features/tasks/screens/FeedRunScreen.tsx:364
 msgid "Gửi lại"
@@ -3021,7 +3023,7 @@ msgid "Gửi lý do cho chủ trại"
 msgstr "Gửi lý do cho chủ trại"
 
 #: src/features/health/screens/ReportScreen.tsx:531
-#: src/features/tasks/components/OutboxSheet.tsx:102
+#: src/features/tasks/components/OutboxSheet.tsx:115
 msgid "Gửi ngay"
 msgstr "Gửi ngay"
 
@@ -3334,7 +3336,7 @@ msgstr "Không bệnh"
 msgid "Không chọn được tệp. Vui lòng thử lại."
 msgstr "Không chọn được tệp. Vui lòng thử lại."
 
-#: src/features/evidence/components/EvidenceCamera.tsx:242
+#: src/features/evidence/components/EvidenceCamera.tsx:254
 msgid "Không chụp được ảnh. Vui lòng thử lại."
 msgstr "Không chụp được ảnh. Vui lòng thử lại."
 
@@ -4405,7 +4407,7 @@ msgstr "Nhập tin nhắn"
 msgid "Nhẹ"
 msgstr "Nhẹ"
 
-#: src/features/tasks/hooks/index.ts:617
+#: src/features/tasks/hooks/index.ts:621
 msgid "Nhiệm vụ trong ngày"
 msgstr "Nhiệm vụ trong ngày"
 
@@ -4654,7 +4656,7 @@ msgstr "Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc 
 msgid "Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc gõ mã thẻ tai bên dưới."
 msgstr "Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc gõ mã thẻ tai bên dưới."
 
-#: src/features/evidence/components/EvidenceCamera.tsx:122
+#: src/features/evidence/components/EvidenceCamera.tsx:134
 msgid "Quyền camera đang tắt. Mở Cài đặt để cho phép chụp ảnh bằng chứng."
 msgstr "Quyền camera đang tắt. Mở Cài đặt để cho phép chụp ảnh bằng chứng."
 
@@ -4973,7 +4975,7 @@ msgid "Tắt đèn"
 msgstr "Tắt đèn"
 
 #: src/features/auth/screens/ActivateScreen.tsx:409
-#: src/features/evidence/components/EvidenceCamera.tsx:165
+#: src/features/evidence/components/EvidenceCamera.tsx:177
 #: src/features/tasks/components/TagScanner.tsx:153
 msgid "Tắt đèn pin"
 msgstr "Tắt đèn pin"
@@ -5088,7 +5090,7 @@ msgstr "Theo dõi"
 msgid "theo dõi online."
 msgstr "theo dõi online."
 
-#: src/features/tasks/hooks/index.ts:499
+#: src/features/tasks/hooks/index.ts:503
 msgid "Theo kế hoạch trang trại"
 msgstr "Theo kế hoạch trang trại"
 
@@ -5434,7 +5436,7 @@ msgstr "Tranh khắc người chăm bò cầm bảng việc cần làm bên mán
 msgid "TRAO ĐỔI VÀ CẬP NHẬT"
 msgstr "TRAO ĐỔI VÀ CẬP NHẬT"
 
-#: src/features/tasks/hooks/index.ts:595
+#: src/features/tasks/hooks/index.ts:599
 msgid "Trễ hạn"
 msgstr "Trễ hạn"
 

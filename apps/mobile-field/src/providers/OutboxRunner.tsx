@@ -97,7 +97,7 @@ const send = async (item: OutboxItem, isCurrent: () => boolean): Promise<void | 
     }
     noteAnswer();
   } catch (e: unknown) {
-    if (!isCurrent()) return 'skipped';
+    if (!isCurrent()) throw e;
     if (item.kind === 'step-photo' && item.photo && item.taskId && !isRetryable(e)) {
       markStepPhotoFailed(item.taskId, item.photo.step, item.photo.localUri);
     }
