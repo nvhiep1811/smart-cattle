@@ -66,6 +66,30 @@ it('keeps pending work for its owner if sign-out interrupts scanning', async () 
   assert.equal(owned(box).items()[0].state, 'waiting');
 });
 
+it('serializes sends across workers without sharing receipts or replaying an inactive worker', async () => {
+  const box = owned(new Outbox(memory()));
+  await box.add(item('a'));
+  await box.add({ ...item('b'), owner: 'an:farm' });
+  await box.add({ ...item('c'), owner: 'chi:farm' });
+  const sent: string[] = [];
+  const first = box.flush(async (entry) => {
+    sent.push(entry.id);
+    box.setOwner('an:farm');
+    await Promise.resolve();
+  }, String);
+  await Promise.resolve();
+  const second = box.flush(async (entry) => void sent.push(entry.id), String);
+  box.setOwner('chi:farm');
+  const third = box.flush(async (entry) => void sent.push(entry.id), String);
+  assert.deepEqual(sent, ['a']);
+  assert.equal((await first).sent, 1);
+  assert.equal((await second).sent, 0);
+  assert.equal((await third).sent, 1);
+  assert.deepEqual(sent, ['a', 'c']);
+  box.setOwner('an:farm');
+  assert.equal(box.waiting('farm'), true);
+});
+
 it('retires acknowledged work after switching owners, without sending the remaining items', async () => {
   const storage = memory();
   const box = owned(new Outbox(storage));

@@ -91,6 +91,7 @@ export class Outbox {
   private list: OutboxItem[] = [];
   private loaded: Promise<void> | null = null;
   private flushing: Promise<FlushResult> | null = null;
+  private flushingOwner: string | null = null;
   private listeners = new Set<() => void>();
   private storage: KeyValueStorage;
   private owner: string | null = null;
@@ -249,10 +250,19 @@ export class Outbox {
     send: (item: OutboxItem, isCurrent: () => boolean) => Promise<void | 'skipped'>,
     describe: (e: unknown) => string,
   ): Promise<FlushResult> {
-    this.flushing ??= (async () => {
+    const owner = this.owner;
+    if (this.flushing) {
+      if (owner === this.flushingOwner) return this.flushing;
+      // A different worker needs a fresh run, not the previous worker's receipt.
+      return this.flushing.then(() => {
+        if (owner !== this.owner) return { sent: 0, failed: 0, offline: false };
+        return this.flush(send, describe);
+      });
+    }
+    this.flushingOwner = owner;
+    this.flushing = (async () => {
       await this.load();
       const result: FlushResult = { sent: 0, failed: 0, offline: false };
-      const owner = this.owner;
       for (const item of [...this.list]) {
         // A scan can outlive a retake or sign-out. Check by id: checkpoints replace the object.
         const isCurrent = () =>
@@ -296,6 +306,7 @@ export class Outbox {
       return result;
     })().finally(() => {
       this.flushing = null;
+      this.flushingOwner = null;
     });
     return this.flushing;
   }

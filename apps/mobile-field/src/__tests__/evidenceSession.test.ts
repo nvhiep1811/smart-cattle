@@ -130,6 +130,23 @@ test('repeated outages defer scanning to the outbox after bounded retries', asyn
   assert.equal(reads, 3);
 });
 
+test('a scan only waits between reads, never after the last poll', async () => {
+  let reads = 0;
+  let waits = 0;
+  const state = await pollPhoto(
+    async () => {
+      reads++;
+      return 'PENDING';
+    },
+    async () => {
+      waits++;
+    },
+    retry,
+  );
+  assert.equal(state, 'timeout');
+  assert.equal(waits, reads - 1);
+});
+
 test('never approve a refused or pending photo and stop on permanent errors', async () => {
   for (const state of ['REJECTED', 'DELETED']) {
     assert.equal(await pollPhoto(async () => state, pause, retry), 'rejected');
