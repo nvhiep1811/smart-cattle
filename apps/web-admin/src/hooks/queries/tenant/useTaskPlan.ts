@@ -84,6 +84,7 @@ export const useAssignPlanItem = (date: string) => {
   const farmId = useFarmId();
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: [...taskPlanKeys.day(farmId, date), 'assign'],
     // A fresh key per press: reusing one would replay a refused attempt (e.g. a time conflict) forever.
     mutationFn: (body: { productionBatchId: string; slot: string; membershipId: string }) =>
       assignPlanItem(farmId, { ...body, date }, newIdempotencyKey()),
@@ -112,6 +113,7 @@ export const useAssignCatchUps = (date: string) => {
   const farmId = useFarmId();
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: [...taskPlanKeys.catchUp(farmId, date), 'assign'],
     mutationFn: (body: { ids: string[]; membershipId: string; at: string }) =>
       assignCatchUps(farmId, body, newIdempotencyKey()),
     onSettled: () =>

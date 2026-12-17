@@ -70,7 +70,7 @@ msgstr ""
 msgid " · hết {runsOutOn}"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:239
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:240
 msgid " · hoãn {heldNames}"
 msgstr ""
 
@@ -685,7 +685,7 @@ msgstr ""
 msgid "{done}/{total} việc xong · {duration}"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:238
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:239
 msgid "{dose} × {heads} con"
 msgstr ""
 
@@ -810,7 +810,7 @@ msgstr ""
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:687
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:708
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:220
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:238
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:239
 msgid "{heads} con"
 msgstr ""
 
@@ -887,7 +887,7 @@ msgstr ""
 msgid "{kind} · tính bằng {u}"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:196
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:197
 msgid "{label} (tuỳ chọn)"
 msgstr ""
 
@@ -1000,7 +1000,7 @@ msgstr ""
 #: src/modules/tenant/assistant/agentLabels.ts:902
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:410
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:217
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:238
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:239
 msgid "{minutes} phút"
 msgstr ""
 
@@ -1142,7 +1142,7 @@ msgstr ""
 msgid "{openCount} việc cần người"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:920
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:904
 msgid "{openCount} việc theo lịch chưa có người"
 msgstr ""
 
@@ -2416,7 +2416,7 @@ msgstr ""
 msgid "Báo cáo tăng trọng & FCR"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:350
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:351
 msgid "Báo kẹt"
 msgstr ""
 
@@ -2540,7 +2540,7 @@ msgstr ""
 msgid "Bây giờ"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:752
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:736
 msgid "Bây giờ {hours}:{minutes}"
 msgstr ""
 
@@ -2570,7 +2570,7 @@ msgstr ""
 
 #: src/modules/tenant/assistant/agentLabels.ts:431
 #: src/modules/tenant/lots/components/ProtocolDialog.tsx:37
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:276
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:277
 msgid "Bệnh lây"
 msgstr ""
 
@@ -2684,7 +2684,7 @@ msgstr ""
 msgid "Bộ ảnh da"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:566
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:559
 msgid "Bò bệnh · điều trị, tiêm bù"
 msgstr ""
 
@@ -3175,7 +3175,7 @@ msgstr ""
 msgid "Cách tính mức độ nghiêm trọng"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:804
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:788
 msgid "Cách xem"
 msgstr ""
 
@@ -3383,7 +3383,7 @@ msgstr ""
 msgid "cần xem"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:607
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:600
 msgid "Cần xử lý"
 msgstr ""
 
@@ -3628,7 +3628,7 @@ msgid "Chỉ chủ trại được ghi sổ kho."
 msgstr ""
 
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:121
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:712
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:706
 msgid "Chỉ chủ trại được giao việc."
 msgstr ""
 
@@ -3913,7 +3913,7 @@ msgstr ""
 #: src/modules/tenant/tasks/components/CarryRow.tsx:49
 #: src/modules/tenant/tasks/components/OffPlanRow.tsx:35
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:510
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:125
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:126
 msgid "Chờ duyệt"
 msgstr ""
 
@@ -4999,8 +4999,8 @@ msgstr ""
 #: src/modules/tenant/health/healthLabels.ts:410
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:856
 #: src/modules/tenant/staff/components/OffboardDialog.tsx:203
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:369
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:784
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:370
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:768
 msgid "Chưa giao"
 msgstr ""
 
@@ -5029,7 +5029,7 @@ msgid "Chưa giao được: có con còn phân rã thuốc, hoặc phiếu vừa
 msgstr ""
 
 #: src/modules/tenant/health/components/CaseReturnSection.tsx:37
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:713
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:707
 msgid "Chưa giao được. Thử lại."
 msgstr ""
 
@@ -5686,7 +5686,7 @@ msgstr ""
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "CN"
 msgstr ""
 
@@ -6109,7 +6109,7 @@ msgstr ""
 msgid "Công cụ duyệt"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:768
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:752
 msgid "Công cụ giao việc"
 msgstr ""
 
@@ -6492,7 +6492,7 @@ msgstr ""
 #: src/modules/tenant/health/components/CaseReturnSection.tsx:18
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:374
 #: src/modules/tenant/tasks/components/BandMenus.tsx:146
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:111
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:112
 msgid "Đã giao"
 msgstr ""
 
@@ -6500,7 +6500,7 @@ msgstr ""
 msgid "Đã giao “{name}” cho {person} lúc {startTime}."
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:144
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:145
 msgid "Đã giao {handed} trên {total} việc theo lịch"
 msgstr ""
 
@@ -6530,7 +6530,7 @@ msgstr ""
 msgid "Đã giao việc"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:787
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:771
 msgid "Đã giao, chưa xong"
 msgstr ""
 
@@ -6836,7 +6836,7 @@ msgstr ""
 #: src/modules/tenant/assistant/agentLabels.ts:853
 #: src/modules/tenant/assistant/agentLabels.ts:906
 #: src/modules/tenant/lots/components/LotCard.tsx:147
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:793
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:777
 msgid "Đã xong"
 msgstr ""
 
@@ -7020,7 +7020,7 @@ msgstr ""
 msgid "Đang ghi…"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:862
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:846
 msgid "Đang giao {completed}/{total}"
 msgstr ""
 
@@ -7131,7 +7131,7 @@ msgstr ""
 #: src/modules/tenant/tasks/components/BandMenus.tsx:149
 #: src/modules/tenant/tasks/components/OffPlanRow.tsx:39
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:518
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:117
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:118
 msgid "Đang làm"
 msgstr ""
 
@@ -8279,7 +8279,7 @@ msgstr ""
 msgid "Đợt cân {fromDay} → {toDay}"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:567
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:560
 msgid "ĐT"
 msgstr ""
 
@@ -8967,7 +8967,7 @@ msgstr ""
 msgid "Giao {title} lúc {startTime}"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:364
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:365
 msgid "Giao {title} lúc {time}"
 msgstr ""
 
@@ -9044,7 +9044,7 @@ msgstr ""
 msgid "Giao hết theo gợi ý"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:882
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:866
 msgid "Giao hết theo gợi ý · {readyCount}"
 msgstr ""
 
@@ -9132,8 +9132,8 @@ msgstr ""
 #: src/modules/tenant/guide/guideSteps.ts:336
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:729
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:366
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:757
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:761
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:741
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:745
 msgid "Giao việc hôm nay"
 msgstr ""
 
@@ -9144,8 +9144,8 @@ msgstr ""
 #: src/modules/tenant/guide/guideSteps.ts:57
 #: src/modules/tenant/guide/guideSteps.ts:128
 #: src/modules/tenant/guide/guideSteps.ts:129
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:873
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1052
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:857
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1036
 msgid "Giao việc mới"
 msgstr ""
 
@@ -10114,7 +10114,7 @@ msgstr ""
 #: src/modules/tenant/staff/components/SyncHistoryDialog.tsx:235
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:230
 #: src/modules/tenant/tasks/components/CarryRow.tsx:59
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:747
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:731
 #: src/utils/format.ts:62
 msgid "Hôm nay"
 msgstr ""
@@ -10158,7 +10158,7 @@ msgstr ""
 #: src/modules/tenant/assistant/agentLabels.ts:255
 #: src/modules/tenant/assistant/agentLabels.ts:260
 #: src/modules/tenant/staff/components/SyncHistoryDialog.tsx:237
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:747
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:731
 #: src/utils/format.ts:55
 msgid "Hôm qua"
 msgstr ""
@@ -10911,7 +10911,7 @@ msgstr ""
 msgid "Không có việc nào"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1060
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1044
 msgid "Không có việc nào khớp trong lô này."
 msgstr ""
 
@@ -11111,7 +11111,7 @@ msgstr ""
 msgid "Không lo mất sóng — Tự động Đồng bộ"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:971
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:955
 msgid "Không lô nào có việc theo lịch"
 msgstr ""
 
@@ -11515,7 +11515,7 @@ msgstr ""
 #: src/modules/tenant/tasks/components/CarryRow.tsx:51
 #: src/modules/tenant/tasks/components/OffPlanRow.tsx:37
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:514
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:131
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:132
 msgid "Làm lại"
 msgstr ""
 
@@ -11724,7 +11724,7 @@ msgstr ""
 
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:120
 #: src/modules/tenant/tasks/components/WorkActions.tsx:53
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:708
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:702
 msgid "Lịch của người này chưa rõ giờ. Chọn người khác."
 msgstr ""
 
@@ -11736,8 +11736,8 @@ msgstr ""
 msgid "Lịch không có việc nào lấy thức ăn hay thuốc từ kho."
 msgstr ""
 
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:936
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:952
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:968
 msgid "Lịch lô trong ngày"
 msgstr ""
 
@@ -11900,7 +11900,7 @@ msgstr ""
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:750
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:215
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:223
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:589
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:582
 msgid "Lô"
 msgstr ""
 
@@ -12032,7 +12032,7 @@ msgstr ""
 msgid "Lô nuôi theo từng trang trại. Nhờ chủ trại mời bạn vào trang trại, hoặc đăng ký trang trại mới."
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:991
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:975
 msgid "Lô sau"
 msgstr ""
 
@@ -12048,7 +12048,7 @@ msgstr ""
 msgid "Lô trong trại"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:979
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:963
 msgid "Lô trước"
 msgstr ""
 
@@ -12181,7 +12181,7 @@ msgstr ""
 msgid "Lọc trạng thái"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:778
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:762
 msgid "Lọc việc"
 msgstr ""
 
@@ -12861,7 +12861,7 @@ msgstr ""
 msgid "Mở ca"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:268
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:269
 msgid "Mở ca trong Sổ bệnh · {planName}"
 msgstr ""
 
@@ -13035,7 +13035,7 @@ msgstr ""
 msgid "Mở trang thanh toán để lấy mã"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:336
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:337
 msgid "Mở trong Duyệt kết quả"
 msgstr ""
 
@@ -13207,11 +13207,11 @@ msgstr ""
 #: src/modules/tenant/guide/guideSteps.ts:138
 #: src/modules/tenant/lots/pages/CareMethodsPage.tsx:544
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:777
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:783
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:767
 msgid "Mọi việc"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:921
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:905
 msgid "mọi việc theo lịch đã có người"
 msgstr ""
 
@@ -13491,7 +13491,7 @@ msgstr ""
 msgid "ngày {day}/{length}"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:231
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:232
 msgid "Ngày {day}/{lengthDays}"
 msgstr ""
 
@@ -13573,7 +13573,7 @@ msgstr ""
 msgid "Ngày đang chọn"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:841
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:825
 msgid "Ngày đang xem"
 msgstr ""
 
@@ -13611,7 +13611,7 @@ msgstr ""
 msgid "Ngày làm"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:747
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:731
 msgid "Ngày mai"
 msgstr ""
 
@@ -13619,7 +13619,7 @@ msgstr ""
 msgid "Ngày mở"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1042
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1026
 msgid "Ngày này không có việc theo lịch"
 msgstr ""
 
@@ -13648,7 +13648,7 @@ msgid "Ngày nuôi TB"
 msgstr ""
 
 #: src/modules/tenant/guide/guideSteps.ts:148
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:850
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:834
 msgid "Ngày sau"
 msgstr ""
 
@@ -13668,7 +13668,7 @@ msgstr ""
 msgid "Ngày tới lấy"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:832
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:816
 msgid "Ngày trước"
 msgstr ""
 
@@ -13770,7 +13770,7 @@ msgstr ""
 msgid "Người"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:918
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:902
 msgid "người ·"
 msgstr ""
 
@@ -13855,7 +13855,7 @@ msgstr ""
 msgid "Người này đã có việc trùng giờ. Chọn người hoặc giờ khác."
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:706
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:700
 msgid "Người này đã có việc trùng giờ. Chọn người khác."
 msgstr ""
 
@@ -14723,7 +14723,7 @@ msgstr ""
 msgid "Nhờ lên lịch bằng một câu; đề xuất chỉ thành việc khi bạn xác nhận."
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:235
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:236
 msgid "nhỡ ngày {missedDate}"
 msgstr ""
 
@@ -14777,7 +14777,7 @@ msgstr ""
 msgid "Nộp kết quả"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:292
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:293
 msgid "Nộp khi xong: {handIn} · {reviewLevel}"
 msgstr ""
 
@@ -14892,7 +14892,7 @@ msgid "PayOS chưa xác nhận huỷ, có thể tiền đã chuyển. Hệ thố
 msgstr ""
 
 #: src/modules/tenant/lots/pages/CareMethodsPage.tsx:173
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:268
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:269
 msgid "phác đồ"
 msgstr ""
 
@@ -15894,7 +15894,7 @@ msgstr ""
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "T2"
 msgstr ""
 
@@ -15903,7 +15903,7 @@ msgstr ""
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "T3"
 msgstr ""
 
@@ -15912,7 +15912,7 @@ msgstr ""
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "T4"
 msgstr ""
 
@@ -15921,7 +15921,7 @@ msgstr ""
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "T5"
 msgstr ""
 
@@ -15930,7 +15930,7 @@ msgstr ""
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "T6"
 msgstr ""
 
@@ -15939,7 +15939,7 @@ msgstr ""
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "T7"
 msgstr ""
 
@@ -15989,7 +15989,7 @@ msgstr ""
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:644
 #: src/modules/tenant/lots/pages/LotsPage.tsx:80
 #: src/modules/tenant/support/pages/SupportPage.tsx:25
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:738
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:722
 msgid "Tài khoản chưa thuộc trang trại nào"
 msgstr ""
 
@@ -16912,7 +16912,7 @@ msgid "theo lịch chăm sóc"
 msgstr ""
 
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:283
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:808
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:792
 msgid "Theo lịch lô"
 msgstr ""
 
@@ -16921,7 +16921,7 @@ msgid "Theo mã bò"
 msgstr ""
 
 #: src/modules/tenant/guide/guideSteps.ts:143
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:809
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:793
 msgid "Theo người"
 msgstr ""
 
@@ -17007,7 +17007,7 @@ msgstr ""
 msgid "Thiết lập nhân viên"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:867
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:851
 msgid "Thiết lập việc hôm nay"
 msgstr ""
 
@@ -17674,7 +17674,7 @@ msgid "Tìm trang trại"
 msgstr ""
 
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:215
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:771
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:755
 msgid "Tìm việc, người làm"
 msgstr ""
 
@@ -17835,7 +17835,7 @@ msgstr ""
 msgid "Tôi tự chuyển"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:608
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:601
 msgid "TỒN"
 msgstr ""
 
@@ -18206,8 +18206,8 @@ msgstr ""
 msgid "Trễ {remaining}"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:247
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:248
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:249
 msgid "Trễ giờ"
 msgstr ""
 
@@ -18735,7 +18735,7 @@ msgstr ""
 msgid "Về chuồng"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:842
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:826
 msgid "Về hôm nay"
 msgstr ""
 
@@ -18882,7 +18882,7 @@ msgstr ""
 msgid "Việc cân đã huỷ"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:317
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:318
 msgid "Việc chung: ai làm cũng được, nộp một lần"
 msgstr ""
 
@@ -18910,7 +18910,7 @@ msgstr ""
 msgid "Việc hằng ngày"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1043
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1027
 msgid "Việc hằng ngày của lô (Lịch chăm sóc) và của bò đang điều trị (phác đồ trong Sổ bệnh) hiện ở đây."
 msgstr ""
 
@@ -18922,7 +18922,7 @@ msgstr ""
 msgid "Việc hôm nay"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:739
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:723
 msgid "Việc hôm nay theo từng trang trại."
 msgstr ""
 
@@ -18955,7 +18955,7 @@ msgstr ""
 msgid "Việc khác hôm nay: {taskCount}"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:710
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:704
 msgid "Việc này vừa được giao. Đã tải lại danh sách."
 msgstr ""
 
@@ -18984,12 +18984,12 @@ msgstr ""
 msgid "Việc theo lịch lô chỉ đổi giờ trong ngày. Muốn làm ngày khác, sửa trong lịch lô."
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:145
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:146
 msgid "Việc theo lịch lô và phác đồ đã có người"
 msgstr ""
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:906
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:915
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:890
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:899
 msgid "Việc theo người"
 msgstr ""
 

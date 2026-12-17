@@ -70,7 +70,7 @@ msgstr " · due {deadline}"
 msgid " · hết {runsOutOn}"
 msgstr " · out of {runsOutOn}"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:239
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:240
 msgid " · hoãn {heldNames}"
 msgstr " · on hold {heldNames}"
 
@@ -685,7 +685,7 @@ msgstr "{display} head"
 msgid "{done}/{total} việc xong · {duration}"
 msgstr "{done}/{total} tasks done · {duration}"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:238
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:239
 msgid "{dose} × {heads} con"
 msgstr "{dose} × {heads} head"
 
@@ -810,7 +810,7 @@ msgstr "{headcount} people"
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:687
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:708
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:220
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:238
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:239
 msgid "{heads} con"
 msgstr "{heads} head"
 
@@ -887,7 +887,7 @@ msgstr "{kg} · {who} · booked {at}"
 msgid "{kind} · tính bằng {u}"
 msgstr "{kind} · measured in {u}"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:196
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:197
 msgid "{label} (tuỳ chọn)"
 msgstr "{label} (optional)"
 
@@ -1000,7 +1000,7 @@ msgstr "{mins} min"
 #: src/modules/tenant/assistant/agentLabels.ts:902
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:410
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:217
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:238
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:239
 msgid "{minutes} phút"
 msgstr "{minutes} min"
 
@@ -1142,7 +1142,7 @@ msgstr "{open}/{cap} open requests · {today} left today"
 msgid "{openCount} việc cần người"
 msgstr "{openCount} tasks need someone"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:920
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:904
 msgid "{openCount} việc theo lịch chưa có người"
 msgstr "{openCount} scheduled tasks without anyone"
 
@@ -2416,7 +2416,7 @@ msgstr "FCR and per-lot profit reports"
 msgid "Báo cáo tăng trọng & FCR"
 msgstr "Weight gain & FCR report"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:350
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:351
 msgid "Báo kẹt"
 msgstr "Stuck"
 
@@ -2540,7 +2540,7 @@ msgstr "Get started with SmartCattle"
 msgid "Bây giờ"
 msgstr "Now"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:752
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:736
 msgid "Bây giờ {hours}:{minutes}"
 msgstr "Now {hours}:{minutes}"
 
@@ -2570,7 +2570,7 @@ msgstr "Disease screened"
 
 #: src/modules/tenant/assistant/agentLabels.ts:431
 #: src/modules/tenant/lots/components/ProtocolDialog.tsx:37
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:276
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:277
 msgid "Bệnh lây"
 msgstr "Contagious"
 
@@ -2684,7 +2684,7 @@ msgstr "Remove {taskTitle}"
 msgid "Bộ ảnh da"
 msgstr "Skin set"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:566
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:559
 msgid "Bò bệnh · điều trị, tiêm bù"
 msgstr "Sick cattle · treatment, catch-up shots"
 
@@ -3175,7 +3175,7 @@ msgstr "How it is counted"
 msgid "Cách tính mức độ nghiêm trọng"
 msgstr "How severity is counted"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:804
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:788
 msgid "Cách xem"
 msgstr "View"
 
@@ -3383,7 +3383,7 @@ msgstr "To watch"
 msgid "cần xem"
 msgstr "to check"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:607
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:600
 msgid "Cần xử lý"
 msgstr "Needs action"
 
@@ -3628,7 +3628,7 @@ msgid "Chỉ chủ trại được ghi sổ kho."
 msgstr "Only the owner can record stock."
 
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:121
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:712
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:706
 msgid "Chỉ chủ trại được giao việc."
 msgstr "Only the farm owner can assign tasks."
 
@@ -3913,7 +3913,7 @@ msgstr "awaiting review"
 #: src/modules/tenant/tasks/components/CarryRow.tsx:49
 #: src/modules/tenant/tasks/components/OffPlanRow.tsx:35
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:510
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:125
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:126
 msgid "Chờ duyệt"
 msgstr "Awaiting review"
 
@@ -4999,8 +4999,8 @@ msgstr "No transfer was recorded for this order. You can go back and create a ne
 #: src/modules/tenant/health/healthLabels.ts:410
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:856
 #: src/modules/tenant/staff/components/OffboardDialog.tsx:203
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:369
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:784
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:370
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:768
 msgid "Chưa giao"
 msgstr "Not assigned"
 
@@ -5029,7 +5029,7 @@ msgid "Chưa giao được: có con còn phân rã thuốc, hoặc phiếu vừa
 msgstr "Not delivered: a cow is still in withdrawal, or the ticket just changed. Reload."
 
 #: src/modules/tenant/health/components/CaseReturnSection.tsx:37
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:713
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:707
 msgid "Chưa giao được. Thử lại."
 msgstr "Couldn't assign. Try again."
 
@@ -5686,7 +5686,7 @@ msgstr "Moves, intake, exit"
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "CN"
 msgstr "Sun"
 
@@ -6103,7 +6103,7 @@ msgstr "Barn tools"
 msgid "Công cụ duyệt"
 msgstr "Review tools"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:768
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:752
 msgid "Công cụ giao việc"
 msgstr "Assignment tools"
 
@@ -6486,7 +6486,7 @@ msgstr "assigned"
 #: src/modules/tenant/health/components/CaseReturnSection.tsx:18
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:374
 #: src/modules/tenant/tasks/components/BandMenus.tsx:146
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:111
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:112
 msgid "Đã giao"
 msgstr "Assigned"
 
@@ -6494,7 +6494,7 @@ msgstr "Assigned"
 msgid "Đã giao “{name}” cho {person} lúc {startTime}."
 msgstr "Assigned “{name}” to {person} at {startTime}."
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:144
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:145
 msgid "Đã giao {handed} trên {total} việc theo lịch"
 msgstr "Assigned {handed} of {total} scheduled tasks"
 
@@ -6524,7 +6524,7 @@ msgstr "Culling of {cattleCode} handed to {person} at {startTime}."
 msgid "Đã giao việc"
 msgstr "Assigned"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:787
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:771
 msgid "Đã giao, chưa xong"
 msgstr "Assigned, not done"
 
@@ -6830,7 +6830,7 @@ msgstr "done"
 #: src/modules/tenant/assistant/agentLabels.ts:853
 #: src/modules/tenant/assistant/agentLabels.ts:906
 #: src/modules/tenant/lots/components/LotCard.tsx:147
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:793
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:777
 msgid "Đã xong"
 msgstr "Done"
 
@@ -7014,7 +7014,7 @@ msgstr "Expenses recorded"
 msgid "Đang ghi…"
 msgstr "Recording…"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:862
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:846
 msgid "Đang giao {completed}/{total}"
 msgstr "Assigning {completed}/{total}"
 
@@ -7125,7 +7125,7 @@ msgstr "in progress"
 #: src/modules/tenant/tasks/components/BandMenus.tsx:149
 #: src/modules/tenant/tasks/components/OffPlanRow.tsx:39
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:518
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:117
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:118
 msgid "Đang làm"
 msgstr "In progress"
 
@@ -8273,7 +8273,7 @@ msgstr "Episode {observedDate}"
 msgid "Đợt cân {fromDay} → {toDay}"
 msgstr "Weigh round {fromDay} → {toDay}"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:567
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:560
 msgid "ĐT"
 msgstr "Treat"
 
@@ -8961,7 +8961,7 @@ msgstr "Give {taskTitle} to someone else"
 msgid "Giao {title} lúc {startTime}"
 msgstr "Assign {title} at {startTime}"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:364
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:365
 msgid "Giao {title} lúc {time}"
 msgstr "Assign {title} at {time}"
 
@@ -9038,7 +9038,7 @@ msgstr "Assign return to barn"
 msgid "Giao hết theo gợi ý"
 msgstr "Assign all as suggested"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:882
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:866
 msgid "Giao hết theo gợi ý · {readyCount}"
 msgstr "Assign all as suggested · {readyCount}"
 
@@ -9126,8 +9126,8 @@ msgstr "Assign daily work"
 #: src/modules/tenant/guide/guideSteps.ts:336
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:729
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:366
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:757
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:761
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:741
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:745
 msgid "Giao việc hôm nay"
 msgstr "Assign today's tasks"
 
@@ -9138,8 +9138,8 @@ msgstr "Assign at {time}"
 #: src/modules/tenant/guide/guideSteps.ts:57
 #: src/modules/tenant/guide/guideSteps.ts:128
 #: src/modules/tenant/guide/guideSteps.ts:129
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:873
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1052
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:857
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1036
 msgid "Giao việc mới"
 msgstr "New task"
 
@@ -10108,7 +10108,7 @@ msgstr "today"
 #: src/modules/tenant/staff/components/SyncHistoryDialog.tsx:235
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:230
 #: src/modules/tenant/tasks/components/CarryRow.tsx:59
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:747
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:731
 #: src/utils/format.ts:62
 msgid "Hôm nay"
 msgstr "Today"
@@ -10152,7 +10152,7 @@ msgstr "yesterday"
 #: src/modules/tenant/assistant/agentLabels.ts:255
 #: src/modules/tenant/assistant/agentLabels.ts:260
 #: src/modules/tenant/staff/components/SyncHistoryDialog.tsx:237
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:747
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:731
 #: src/utils/format.ts:55
 msgid "Hôm qua"
 msgstr "Yesterday"
@@ -10905,7 +10905,7 @@ msgstr "No work to hand over"
 msgid "Không có việc nào"
 msgstr "No tasks"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1060
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1044
 msgid "Không có việc nào khớp trong lô này."
 msgstr "No tasks match in this lot."
 
@@ -11105,7 +11105,7 @@ msgstr "Not on any farm at this time"
 msgid "Không lo mất sóng — Tự động Đồng bộ"
 msgstr "No signal? No problem — automatic sync"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:971
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:955
 msgid "Không lô nào có việc theo lịch"
 msgstr "No lot has scheduled tasks"
 
@@ -11509,7 +11509,7 @@ msgstr "What it can do"
 #: src/modules/tenant/tasks/components/CarryRow.tsx:51
 #: src/modules/tenant/tasks/components/OffPlanRow.tsx:37
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:514
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:131
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:132
 msgid "Làm lại"
 msgstr "Redo"
 
@@ -11718,7 +11718,7 @@ msgstr "The lot schedule uses no stock items"
 
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:120
 #: src/modules/tenant/tasks/components/WorkActions.tsx:53
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:708
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:702
 msgid "Lịch của người này chưa rõ giờ. Chọn người khác."
 msgstr "This person's schedule has no hours yet. Pick someone else."
 
@@ -11730,8 +11730,8 @@ msgstr "Today's schedule"
 msgid "Lịch không có việc nào lấy thức ăn hay thuốc từ kho."
 msgstr "The schedule has no task that takes feed or medicine from stock."
 
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:936
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:952
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:968
 msgid "Lịch lô trong ngày"
 msgstr "Today's lot schedule"
 
@@ -11894,7 +11894,7 @@ msgstr "lot"
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:750
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:215
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:223
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:589
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:582
 msgid "Lô"
 msgstr "Lot"
 
@@ -12026,7 +12026,7 @@ msgstr "Lots"
 msgid "Lô nuôi theo từng trang trại. Nhờ chủ trại mời bạn vào trang trại, hoặc đăng ký trang trại mới."
 msgstr "Lots belong to a farm. Ask a farm owner to invite you, or register a new farm."
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:991
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:975
 msgid "Lô sau"
 msgstr "Next lot"
 
@@ -12042,7 +12042,7 @@ msgstr "The lot goes onto its own method, split off from <0>{method}</0>."
 msgid "Lô trong trại"
 msgstr "Lot on the farm"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:979
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:963
 msgid "Lô trước"
 msgstr "Previous lot"
 
@@ -12175,7 +12175,7 @@ msgstr "Filter by status"
 msgid "Lọc trạng thái"
 msgstr "Filter status"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:778
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:762
 msgid "Lọc việc"
 msgstr "Filter tasks"
 
@@ -12855,7 +12855,7 @@ msgstr "Open the digital copy"
 msgid "Mở ca"
 msgstr "Open case"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:268
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:269
 msgid "Mở ca trong Sổ bệnh · {planName}"
 msgstr "Open the case in the Health book · {planName}"
 
@@ -13029,7 +13029,7 @@ msgstr "Open payment page"
 msgid "Mở trang thanh toán để lấy mã"
 msgstr "Open the payment page to get the code"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:336
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:337
 msgid "Mở trong Duyệt kết quả"
 msgstr "Open in Review results"
 
@@ -13201,11 +13201,11 @@ msgstr "Every other device will have to sign in again. This device stays signed 
 #: src/modules/tenant/guide/guideSteps.ts:138
 #: src/modules/tenant/lots/pages/CareMethodsPage.tsx:544
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:777
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:783
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:767
 msgid "Mọi việc"
 msgstr "All tasks"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:921
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:905
 msgid "mọi việc theo lịch đã có người"
 msgstr "every scheduled task has someone"
 
@@ -13485,7 +13485,7 @@ msgstr "Day {day}/{len}"
 msgid "ngày {day}/{length}"
 msgstr "day {day}/{length}"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:231
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:232
 msgid "Ngày {day}/{lengthDays}"
 msgstr "Day {day}/{lengthDays}"
 
@@ -13567,7 +13567,7 @@ msgstr "last day"
 msgid "Ngày đang chọn"
 msgstr "Selected days"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:841
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:825
 msgid "Ngày đang xem"
 msgstr "Viewing day"
 
@@ -13605,7 +13605,7 @@ msgstr "Another day"
 msgid "Ngày làm"
 msgstr "Work day"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:747
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:731
 msgid "Ngày mai"
 msgstr "Tomorrow"
 
@@ -13613,7 +13613,7 @@ msgstr "Tomorrow"
 msgid "Ngày mở"
 msgstr "Opened on"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1042
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1026
 msgid "Ngày này không có việc theo lịch"
 msgstr "No scheduled tasks on this day"
 
@@ -13642,7 +13642,7 @@ msgid "Ngày nuôi TB"
 msgstr "Avg days on feed"
 
 #: src/modules/tenant/guide/guideSteps.ts:148
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:850
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:834
 msgid "Ngày sau"
 msgstr "Next day"
 
@@ -13662,7 +13662,7 @@ msgstr "Not a valid birth date"
 msgid "Ngày tới lấy"
 msgstr "Pickup date"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:832
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:816
 msgid "Ngày trước"
 msgstr "Previous day"
 
@@ -13764,7 +13764,7 @@ msgstr "people"
 msgid "Người"
 msgstr "People"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:918
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:902
 msgid "người ·"
 msgstr "people ·"
 
@@ -13849,7 +13849,7 @@ msgstr "This person"
 msgid "Người này đã có việc trùng giờ. Chọn người hoặc giờ khác."
 msgstr "This person already has work at that time. Pick another person or time."
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:706
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:700
 msgid "Người này đã có việc trùng giờ. Chọn người khác."
 msgstr "This person already has work at that time. Pick someone else."
 
@@ -14717,7 +14717,7 @@ msgstr "Can do tasks"
 msgid "Nhờ lên lịch bằng một câu; đề xuất chỉ thành việc khi bạn xác nhận."
 msgstr "Ask for a schedule in one sentence; a proposal becomes work only once you confirm."
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:235
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:236
 msgid "nhỡ ngày {missedDate}"
 msgstr "missed on {missedDate}"
 
@@ -14771,7 +14771,7 @@ msgstr "Handed in"
 msgid "Nộp kết quả"
 msgstr "Submit result"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:292
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:293
 msgid "Nộp khi xong: {handIn} · {reviewLevel}"
 msgstr "Hand in when done: {handIn} · {reviewLevel}"
 
@@ -14886,7 +14886,7 @@ msgid "PayOS chưa xác nhận huỷ, có thể tiền đã chuyển. Hệ thố
 msgstr "PayOS has not confirmed the cancellation; the money may already be sent. Checking again automatically."
 
 #: src/modules/tenant/lots/pages/CareMethodsPage.tsx:173
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:268
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:269
 msgid "phác đồ"
 msgstr "protocol"
 
@@ -15888,7 +15888,7 @@ msgstr "M{prevMonthLabel}: {lastMonthAmountText}"
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "T2"
 msgstr "Mon"
 
@@ -15897,7 +15897,7 @@ msgstr "Mon"
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "T3"
 msgstr "Tue"
 
@@ -15906,7 +15906,7 @@ msgstr "Tue"
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "T4"
 msgstr "Wed"
 
@@ -15915,7 +15915,7 @@ msgstr "Wed"
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "T5"
 msgstr "Thu"
 
@@ -15924,7 +15924,7 @@ msgstr "Thu"
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "T6"
 msgstr "Fri"
 
@@ -15933,7 +15933,7 @@ msgstr "Fri"
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:104
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:105
 msgid "T7"
 msgstr "Sat"
 
@@ -15983,7 +15983,7 @@ msgstr "Account"
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:644
 #: src/modules/tenant/lots/pages/LotsPage.tsx:80
 #: src/modules/tenant/support/pages/SupportPage.tsx:25
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:738
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:722
 msgid "Tài khoản chưa thuộc trang trại nào"
 msgstr "This account doesn't belong to any farm yet"
 
@@ -16906,7 +16906,7 @@ msgid "theo lịch chăm sóc"
 msgstr "from the care schedule"
 
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:283
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:808
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:792
 msgid "Theo lịch lô"
 msgstr "By lot schedule"
 
@@ -16915,7 +16915,7 @@ msgid "Theo mã bò"
 msgstr "By cattle code"
 
 #: src/modules/tenant/guide/guideSteps.ts:143
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:809
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:793
 msgid "Theo người"
 msgstr "By person"
 
@@ -17001,7 +17001,7 @@ msgstr "Ear tag setup"
 msgid "Thiết lập nhân viên"
 msgstr "Staff setup"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:867
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:851
 msgid "Thiết lập việc hôm nay"
 msgstr "Today's tasks setup"
 
@@ -17668,7 +17668,7 @@ msgid "Tìm trang trại"
 msgstr "Search farms"
 
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:215
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:771
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:755
 msgid "Tìm việc, người làm"
 msgstr "Search tasks, workers"
 
@@ -17829,7 +17829,7 @@ msgstr "I agree to the"
 msgid "Tôi tự chuyển"
 msgstr "I moved them"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:608
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:601
 msgid "TỒN"
 msgstr "STOCK"
 
@@ -18200,8 +18200,8 @@ msgstr "{overdue} doses late"
 msgid "Trễ {remaining}"
 msgstr "{remaining} late"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:247
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:248
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:249
 msgid "Trễ giờ"
 msgstr "Late"
 
@@ -18729,7 +18729,7 @@ msgstr "Back to history"
 msgid "Về chuồng"
 msgstr "Back to barn"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:842
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:826
 msgid "Về hôm nay"
 msgstr "Back to today"
 
@@ -18876,7 +18876,7 @@ msgstr "Needs you"
 msgid "Việc cân đã huỷ"
 msgstr "Weighing cancelled"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:317
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:318
 msgid "Việc chung: ai làm cũng được, nộp một lần"
 msgstr "Shared: either does it, handed in once"
 
@@ -18904,7 +18904,7 @@ msgstr "Work handed to {lead}"
 msgid "Việc hằng ngày"
 msgstr "Daily tasks"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1043
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:1027
 msgid "Việc hằng ngày của lô (Lịch chăm sóc) và của bò đang điều trị (phác đồ trong Sổ bệnh) hiện ở đây."
 msgstr "Daily lot tasks (Care schedule) and treatment tasks (protocols in the Health book) show here."
 
@@ -18916,7 +18916,7 @@ msgstr "Daily lot tasks (Care schedule) and treatment tasks (protocols in the He
 msgid "Việc hôm nay"
 msgstr "Today's tasks"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:739
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:723
 msgid "Việc hôm nay theo từng trang trại."
 msgstr "Today's tasks are per farm."
 
@@ -18949,7 +18949,7 @@ msgstr "Other tasks today · {taskCount}"
 msgid "Việc khác hôm nay: {taskCount}"
 msgstr "Other tasks today: {taskCount}"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:710
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:704
 msgid "Việc này vừa được giao. Đã tải lại danh sách."
 msgstr "This task was just assigned. The list has been reloaded."
 
@@ -18978,12 +18978,12 @@ msgstr "Scheduled task"
 msgid "Việc theo lịch lô chỉ đổi giờ trong ngày. Muốn làm ngày khác, sửa trong lịch lô."
 msgstr "Plan work only moves within its day. For another day, change the lot's plan."
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:145
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:146
 msgid "Việc theo lịch lô và phác đồ đã có người"
 msgstr "Lot schedule and protocol tasks all have someone"
 
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:906
-#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:915
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:890
+#: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:899
 msgid "Việc theo người"
 msgstr "Tasks by person"
 
