@@ -10,10 +10,8 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.config.properties.DiagnosisProperties;
 import com.smartcattle.core_service.domain.auth.entity.User;
-import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleResponse;
-import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.Sex;
-import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.Status;
-import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
+import com.smartcattle.core_service.domain.cattle.api.CattleStatusLookup;
+import com.smartcattle.core_service.domain.cattle.api.CattleStatusLookup.State;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Accepted;
@@ -31,11 +29,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -52,7 +48,7 @@ class DiagnosisServiceTest {
         "LSD", "Preliminary image label", false, 12.5, "Not a clinical diagnosis");
 
     private final TenantAccessPolicy access = mock(TenantAccessPolicy.class);
-    private final CattleRepository cattle = mock(CattleRepository.class);
+    private final CattleStatusLookup cattle = mock(CattleStatusLookup.class);
     private final VisionClient vision = mock(VisionClient.class);
     private final DiagnosisImageStorage storage = mock(DiagnosisImageStorage.class);
     private final DiagnosisPreviewRepository previews = mock(DiagnosisPreviewRepository.class);
@@ -72,7 +68,7 @@ class DiagnosisServiceTest {
         when(user.getId()).thenReturn(USER);
         when(membership.getUser()).thenReturn(user);
         when(access.require(FARM, false)).thenReturn(membership);
-        when(cattle.get(FARM, CATTLE)).thenReturn(activeCattle());
+        when(cattle.findStatus(FARM, CATTLE)).thenReturn(Optional.of(State.ACTIVE));
         when(handle.operationId()).thenReturn(OPERATION);
         when(usage.admit(any())).thenReturn(new Accepted(handle));
         when(usage.dispatch(handle)).thenReturn(true);
@@ -235,12 +231,41 @@ class DiagnosisServiceTest {
 
     @Test
     void previewRejectsExitedCattleBeforeCallingVisionOrStorage() {
-        when(cattle.get(FARM, CATTLE)).thenReturn(cattle(Status.EXITED));
+        when(cattle.findStatus(FARM, CATTLE)).thenReturn(Optional.of(State.INACTIVE));
         var image = new MockMultipartFile("image", "skin.png", "image/png", png());
 
         assertThatThrownBy(() -> service.preview(FARM, CATTLE, image, null, "retry-key"))
-            .isInstanceOf(AppException.class);
+            .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
         verifyNoInteractions(vision, storage, previews);
+    }
+
+    @Test
+    void inaccessibleCattleCannotBePreviewedOrRead() {
+        when(cattle.findStatus(FARM, CATTLE)).thenReturn(Optional.empty());
+        var image = new MockMultipartFile("image", "skin.png", "image/png", png());
+
+        assertThatThrownBy(() -> service.preview(FARM, CATTLE, image, null, "retry-key"))
+            .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+        assertThatThrownBy(() -> service.history(FARM, CATTLE, 0, 10))
+            .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+        verifyNoInteractions(vision, storage, previews, records);
+    }
+
+    @Test
+    void exitedCattleRetainHistoryButCannotSaveAnEarlierPreview() {
+        when(cattle.findStatus(FARM, CATTLE)).thenReturn(Optional.of(State.INACTIVE));
+        service.history(FARM, CATTLE, 0, 10);
+        verify(records).list(FARM, CATTLE, 0, 10);
+
+        UUID previewId = UUID.randomUUID();
+        String digest = "c".repeat(64);
+        String tempKey = "farms/" + FARM + "/diagnosis-previews/" + previewId + "/" + digest + ".png";
+        var pending = DiagnosisPreview.createWithKey(previewId, FARM, CATTLE, USER, RESULT, digest,
+            "image/png", tempKey, null, Instant.now(), Duration.ofMinutes(15));
+        when(previews.find(FARM, USER, previewId)).thenReturn(Optional.of(pending));
+        assertThatThrownBy(() -> service.save(FARM, previewId))
+            .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
+        verifyNoInteractions(storage, persistence);
     }
 
     @Test
@@ -280,14 +305,6 @@ class DiagnosisServiceTest {
             .isInstanceOf(AppException.class);
         verify(previews, times(1)).compareAndSet(eq(pending), any(DiagnosisPreview.class));
         verifyNoInteractions(persistence);
-    }
-
-    private CattleResponse activeCattle() { return cattle(Status.ACTIVE); }
-
-    private CattleResponse cattle(Status status) {
-        return new CattleResponse(CATTLE, FARM, "B-01", "Brahman", Sex.MALE,
-            null, 24, status, null, null, null, "Purchased", Instant.now().atZone(ZoneOffset.UTC).toLocalDate(),
-            BigDecimal.ONE, BigDecimal.ONE, "HEALTHY", Instant.now(), Instant.now(), null);
     }
 
     private static byte[] png() { return new byte[]{(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1}; }
