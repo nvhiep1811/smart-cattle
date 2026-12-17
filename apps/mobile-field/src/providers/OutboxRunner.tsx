@@ -39,6 +39,7 @@ const send = async (item: OutboxItem, isCurrent: () => boolean): Promise<void | 
           },
           {
             scanId: item.photo.scanId,
+            isCurrent,
             onUploaded: (id) => outbox.markPhotoScanning(item.id, localUri, id),
           },
         );
@@ -67,6 +68,7 @@ const send = async (item: OutboxItem, isCurrent: () => boolean): Promise<void | 
             },
             {
               scanId: p.scanId,
+              isCurrent,
               onUploaded: (id) => outbox.markPhotoScanning(item.id, p.localUri, id),
             },
           );

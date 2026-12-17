@@ -38,7 +38,7 @@ import {
   type TaskSpec,
 } from '@/api/acceptance.api';
 import type { SendPhoto } from '../utils/evidencePhotos';
-import { uploadStepPhoto } from '@/features/evidence';
+import { PhotoUploadPaused, uploadStepPhoto } from '@/features/evidence';
 import { lateDays as lateDaysOf } from '../utils/carry';
 import { prefetchTargets } from './useTargets';
 import { lateness } from '../utils/lateness';
@@ -275,6 +275,7 @@ export function useTaskRun(id: string) {
       try {
         if (!attachmentId) {
           attachmentId = await uploadStepPhoto(farmId, id, photo, {
+            isCurrent: worker.isCurrent,
             onUploaded: (pending) => {
               scanId = pending;
             },
@@ -289,7 +290,11 @@ export function useTaskRun(id: string) {
         void queryClient.invalidateQueries({ queryKey: ['work-tasks', farmId, 'step-files', id] });
         return 'sent';
       } catch (err) {
-        if (isOffline(err) || (err instanceof ApiError && err.code === 'PHOTO_SCAN_TIMEOUT')) {
+        if (
+          err instanceof PhotoUploadPaused ||
+          isOffline(err) ||
+          (err instanceof ApiError && err.code === 'PHOTO_SCAN_TIMEOUT')
+        ) {
           return enqueue(attachmentId);
         }
         throw err;

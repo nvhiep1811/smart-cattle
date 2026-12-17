@@ -9,10 +9,14 @@ import { compressPhoto } from '@/utils/compressPhoto';
 import { isRetryable } from '@/sync';
 import { EVIDENCE_PHOTO_PRESET, needsEvidenceCompression } from '@/utils/photoCompression';
 import { pollPhoto } from './pollPhoto';
+import { readEvidenceBytes } from './readEvidenceBytes';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+export class PhotoUploadPaused extends Error {}
+
 type ScanCheckpoint = {
+  isCurrent: () => boolean;
   scanId?: string;
   onUploaded: (id: string) => void | Promise<void>;
 };
@@ -28,10 +32,10 @@ async function uploadPhoto(
 ): Promise<string> {
   if (checkpoint?.scanId) {
     const id = checkpoint.scanId;
-    return awaitScan(farmId, id, `/attachments/${encodeURIComponent(id)}`);
+    return awaitScan(farmId, id, `/attachments/${encodeURIComponent(id)}`, checkpoint.isCurrent);
   }
-  if (Platform.OS !== 'web' && photo.uri.startsWith('file://') && !new File(photo.uri).exists) {
-    throw new ApiError(
+  const missingPhoto = () =>
+    new ApiError(
       410,
       'LOCAL_FILE_MISSING',
       translate(
@@ -41,14 +45,25 @@ async function uploadPhoto(
         },
       ),
     );
-  }
+  if (Platform.OS !== 'web' && photo.uri.startsWith('file://') && !new File(photo.uri).exists)
+    throw missingPhoto();
   const jpeg =
     purpose === 'LOT_DOCUMENT'
       ? await preparePhoto(photo)
       : needsEvidenceCompression(photo, EVIDENCE_PHOTO_PRESET.maxEdge)
         ? await compressPhoto(photo, EVIDENCE_PHOTO_PRESET)
         : photo;
-  const bytes = await (await fetch(jpeg.uri)).arrayBuffer();
+  const bytes = await readEvidenceBytes(
+    jpeg.uri,
+    Platform.OS === 'web'
+      ? undefined
+      : async (uri) => {
+          const file = new File(uri);
+          return file.exists ? file.arrayBuffer() : null;
+        },
+  );
+  if (!bytes?.byteLength) throw missingPhoto();
+  if (checkpoint && !checkpoint.isCurrent()) throw new PhotoUploadPaused();
   const meta = await createUpload(
     farmId,
     {
@@ -61,17 +76,21 @@ async function uploadPhoto(
     Crypto.randomUUID(),
   );
   if (!meta.uploadPath || !meta.statusPath) throw new Error('Upload path missing');
+  if (checkpoint && !checkpoint.isCurrent()) throw new PhotoUploadPaused();
   await putContent(farmId, meta.uploadPath, bytes, 'image/jpeg');
+  // Save the original worker's scan even if they signed out while the PUT was in flight.
   await checkpoint?.onUploaded(meta.id);
-  return awaitScan(farmId, meta.id, meta.statusPath);
+  return awaitScan(farmId, meta.id, meta.statusPath, checkpoint?.isCurrent);
 }
 
-async function awaitScan(farmId: string, id: string, path: string) {
+async function awaitScan(farmId: string, id: string, path: string, isCurrent?: () => boolean) {
   const result = await pollPhoto(
     async () => (await getAttachment(farmId, path))?.state,
     wait,
     (error) => error instanceof ApiError && isRetryable(error),
+    isCurrent,
   );
+  if (result === 'paused') throw new PhotoUploadPaused();
   if (result === 'ready') return id;
   if (result === 'rejected') {
     throw new ApiError(

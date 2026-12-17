@@ -2,8 +2,32 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { captureSession } from '../features/evidence/utils/captureSession.ts';
 import { pollPhoto } from '../features/evidence/utils/pollPhoto.ts';
+import { readEvidenceBytes } from '../features/evidence/utils/readEvidenceBytes.ts';
 
 const photo = { uri: 'file:///proof.jpg', width: 100, height: 200 };
+
+test('reads native evidence directly even when fetch cannot resolve the scoped file URL', async () => {
+  const jpeg = new Uint8Array([255, 216, 255, 217]).buffer;
+  const uri = 'file:///ExperienceData/%2540anonymous%252Ffield/evidence/1.jpg';
+  assert.deepEqual(
+    await readEvidenceBytes(uri, async (path) => (path === uri ? jpeg : null)),
+    jpeg,
+  );
+});
+
+test('never treats a File not found response as evidence bytes', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('File not found', { status: 404 }));
+  assert.equal(await readEvidenceBytes('blob:missing'), null);
+});
+
+test('browser photos still use their blob contents', async () => {
+  const uri = URL.createObjectURL(new Blob([new Uint8Array([255, 216, 255, 217])]));
+  try {
+    assert.deepEqual(await readEvidenceBytes(uri), new Uint8Array([255, 216, 255, 217]).buffer);
+  } finally {
+    URL.revokeObjectURL(uri);
+  }
+});
 
 test('close during capture ignores the result and does not start compression', async () => {
   const session = captureSession();
@@ -107,6 +131,26 @@ test('a dropped status read is retried without uploading again', async () => {
     'ready',
   );
   assert.equal(attempts, 3);
+});
+
+test('changing workers after PUT or between polls never reads the old scan as the next worker', async () => {
+  for (const allowedReads of [0, 1]) {
+    let reads = 0;
+    let current = allowedReads > 0;
+    const state = await pollPhoto(
+      async () => {
+        reads++;
+        return reads > allowedReads ? 'READY' : 'PENDING';
+      },
+      async () => {
+        current = false;
+      },
+      retry,
+      () => current,
+    );
+    assert.equal(state, 'paused');
+    assert.equal(reads, allowedReads);
+  }
 });
 
 test('empty status bodies count toward the same retry limit as dropped reads', async () => {

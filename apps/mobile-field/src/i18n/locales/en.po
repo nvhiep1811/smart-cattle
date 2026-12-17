@@ -517,7 +517,7 @@ msgid "Ảnh đi kèm phiếu báo: thêm dấu hiệu, nhiệt hoặc ghi chú"
 msgstr "To attach a photo, add a symptom, temperature or note"
 
 #. js-lingui-explicit-id
-#: src/features/evidence/utils/stepPhotoUpload.ts:81
+#: src/features/evidence/utils/stepPhotoUpload.ts:100
 #: src/features/tasks/components/OutboxSheet.tsx:66
 msgid "field.stepPhotoUpload.invalid"
 msgstr "Invalid photo. Retake it."
@@ -589,7 +589,7 @@ msgid "Ảnh quá xa, chụp gần vùng da hơn."
 msgstr "Too far: shoot closer to the skin."
 
 #. js-lingui-explicit-id
-#: src/features/evidence/utils/stepPhotoUpload.ts:38
+#: src/features/evidence/utils/stepPhotoUpload.ts:42
 #: src/features/tasks/components/OutboxSheet.tsx:71
 msgid "field.stepPhotoUpload.missing"
 msgstr "Temporary photo no longer available. Retake it."
@@ -1110,7 +1110,7 @@ msgid "CẦN LÀM LẠI"
 msgstr "REDO REQUIRED"
 
 #. placeholder {0}: noteOf.get(t.id) ?? tr`chủ trại trả lại`
-#: src/features/tasks/hooks/index.ts:618
+#: src/features/tasks/hooks/index.ts:623
 msgid "Cần làm lại · {0}"
 msgstr "Redo required · {0}"
 
@@ -1440,7 +1440,7 @@ msgstr "The owner is notified immediately and can reassign, reschedule or cancel
 msgid "Chủ trại quyết trong 2 giờ"
 msgstr "Owner decides within 2 hours"
 
-#: src/features/tasks/hooks/index.ts:618
+#: src/features/tasks/hooks/index.ts:623
 msgid "chủ trại trả lại"
 msgstr "returned by the farm owner"
 
@@ -1753,7 +1753,7 @@ msgstr "Feeding records for this period have not been confirmed as complete."
 msgid "Chưa xác nhận được thay đổi. Hãy kiểm tra lựa chọn và thử lại."
 msgstr "Couldn't confirm the change. Check your setting and try again."
 
-#: src/features/tasks/hooks/index.ts:620
+#: src/features/tasks/hooks/index.ts:625
 msgid "chưa xong"
 msgstr "not done"
 
@@ -1781,7 +1781,7 @@ msgstr "Barn"
 msgid "CHUỒNG"
 msgstr "BARN"
 
-#: src/features/tasks/hooks/index.ts:502
+#: src/features/tasks/hooks/index.ts:507
 msgid "Chuồng {barn}"
 msgstr "Barn {barn}"
 
@@ -2231,7 +2231,7 @@ msgstr "Got it"
 msgid "Đã hoàn điểm"
 msgstr "Refunded"
 
-#: src/features/tasks/hooks/index.ts:562
+#: src/features/tasks/hooks/index.ts:567
 msgid "Đã hoàn thành"
 msgstr "Completed"
 
@@ -2377,7 +2377,7 @@ msgstr "In isolation · {0} head"
 msgid "Đang chờ"
 msgstr "Waiting"
 
-#: src/features/tasks/hooks/index.ts:562
+#: src/features/tasks/hooks/index.ts:567
 msgid "Đang chờ thực hiện"
 msgstr "Waiting to start"
 
@@ -3602,7 +3602,7 @@ msgstr "Check your\n"
 "email"
 
 #. js-lingui-explicit-id
-#: src/features/evidence/utils/stepPhotoUpload.ts:92
+#: src/features/evidence/utils/stepPhotoUpload.ts:111
 msgid "field.stepPhotoUpload.timeout"
 msgstr "Photo verification timed out."
 
@@ -4401,7 +4401,7 @@ msgstr "Enter message"
 msgid "Nhẹ"
 msgstr "Mild"
 
-#: src/features/tasks/hooks/index.ts:621
+#: src/features/tasks/hooks/index.ts:626
 msgid "Nhiệm vụ trong ngày"
 msgstr "Scheduled for this day"
 
@@ -5084,7 +5084,7 @@ msgstr "Monitoring"
 msgid "theo dõi online."
 msgstr "online."
 
-#: src/features/tasks/hooks/index.ts:503
+#: src/features/tasks/hooks/index.ts:508
 msgid "Theo kế hoạch trang trại"
 msgstr "From the farm schedule"
 
@@ -5430,7 +5430,7 @@ msgstr "Illustration of a cattle worker holding a checklist by a feed trough"
 msgid "TRAO ĐỔI VÀ CẬP NHẬT"
 msgstr "MESSAGES AND UPDATES"
 
-#: src/features/tasks/hooks/index.ts:599
+#: src/features/tasks/hooks/index.ts:604
 msgid "Trễ hạn"
 msgstr "Overdue"
 

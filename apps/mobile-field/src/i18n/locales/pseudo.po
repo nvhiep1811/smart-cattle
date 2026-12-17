@@ -523,7 +523,7 @@ msgid "Ảnh đi kèm phiếu báo: thêm dấu hiệu, nhiệt hoặc ghi chú"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/features/evidence/utils/stepPhotoUpload.ts:81
+#: src/features/evidence/utils/stepPhotoUpload.ts:100
 #: src/features/tasks/components/OutboxSheet.tsx:66
 msgid "field.stepPhotoUpload.invalid"
 msgstr ""
@@ -595,7 +595,7 @@ msgid "Ảnh quá xa, chụp gần vùng da hơn."
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/features/evidence/utils/stepPhotoUpload.ts:38
+#: src/features/evidence/utils/stepPhotoUpload.ts:42
 #: src/features/tasks/components/OutboxSheet.tsx:71
 msgid "field.stepPhotoUpload.missing"
 msgstr ""
@@ -1116,7 +1116,7 @@ msgid "CẦN LÀM LẠI"
 msgstr ""
 
 #. placeholder {0}: noteOf.get(t.id) ?? tr`chủ trại trả lại`
-#: src/features/tasks/hooks/index.ts:618
+#: src/features/tasks/hooks/index.ts:623
 msgid "Cần làm lại · {0}"
 msgstr ""
 
@@ -1445,7 +1445,7 @@ msgstr ""
 msgid "Chủ trại quyết trong 2 giờ"
 msgstr ""
 
-#: src/features/tasks/hooks/index.ts:618
+#: src/features/tasks/hooks/index.ts:623
 msgid "chủ trại trả lại"
 msgstr ""
 
@@ -1758,7 +1758,7 @@ msgstr ""
 msgid "Chưa xác nhận được thay đổi. Hãy kiểm tra lựa chọn và thử lại."
 msgstr ""
 
-#: src/features/tasks/hooks/index.ts:620
+#: src/features/tasks/hooks/index.ts:625
 msgid "chưa xong"
 msgstr ""
 
@@ -1786,7 +1786,7 @@ msgstr ""
 msgid "CHUỒNG"
 msgstr ""
 
-#: src/features/tasks/hooks/index.ts:502
+#: src/features/tasks/hooks/index.ts:507
 msgid "Chuồng {barn}"
 msgstr ""
 
@@ -2235,7 +2235,7 @@ msgstr ""
 msgid "Đã hoàn điểm"
 msgstr ""
 
-#: src/features/tasks/hooks/index.ts:562
+#: src/features/tasks/hooks/index.ts:567
 msgid "Đã hoàn thành"
 msgstr ""
 
@@ -2381,7 +2381,7 @@ msgstr ""
 msgid "Đang chờ"
 msgstr ""
 
-#: src/features/tasks/hooks/index.ts:562
+#: src/features/tasks/hooks/index.ts:567
 msgid "Đang chờ thực hiện"
 msgstr ""
 
@@ -3605,7 +3605,7 @@ msgid "Kiểm tra\n"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: src/features/evidence/utils/stepPhotoUpload.ts:92
+#: src/features/evidence/utils/stepPhotoUpload.ts:111
 msgid "field.stepPhotoUpload.timeout"
 msgstr ""
 
@@ -4404,7 +4404,7 @@ msgstr ""
 msgid "Nhẹ"
 msgstr ""
 
-#: src/features/tasks/hooks/index.ts:621
+#: src/features/tasks/hooks/index.ts:626
 msgid "Nhiệm vụ trong ngày"
 msgstr ""
 
@@ -5086,7 +5086,7 @@ msgstr ""
 msgid "theo dõi online."
 msgstr ""
 
-#: src/features/tasks/hooks/index.ts:503
+#: src/features/tasks/hooks/index.ts:508
 msgid "Theo kế hoạch trang trại"
 msgstr ""
 
@@ -5432,7 +5432,7 @@ msgstr ""
 msgid "TRAO ĐỔI VÀ CẬP NHẬT"
 msgstr ""
 
-#: src/features/tasks/hooks/index.ts:599
+#: src/features/tasks/hooks/index.ts:604
 msgid "Trễ hạn"
 msgstr ""
 

@@ -523,7 +523,7 @@ msgid "Ảnh đi kèm phiếu báo: thêm dấu hiệu, nhiệt hoặc ghi chú"
 msgstr "Ảnh đi kèm phiếu báo: thêm dấu hiệu, nhiệt hoặc ghi chú"
 
 #. js-lingui-explicit-id
-#: src/features/evidence/utils/stepPhotoUpload.ts:81
+#: src/features/evidence/utils/stepPhotoUpload.ts:100
 #: src/features/tasks/components/OutboxSheet.tsx:66
 msgid "field.stepPhotoUpload.invalid"
 msgstr "Ảnh không hợp lệ, cần chụp lại."
@@ -595,7 +595,7 @@ msgid "Ảnh quá xa, chụp gần vùng da hơn."
 msgstr "Ảnh quá xa, chụp gần vùng da hơn."
 
 #. js-lingui-explicit-id
-#: src/features/evidence/utils/stepPhotoUpload.ts:38
+#: src/features/evidence/utils/stepPhotoUpload.ts:42
 #: src/features/tasks/components/OutboxSheet.tsx:71
 msgid "field.stepPhotoUpload.missing"
 msgstr "Ảnh tạm trên máy không còn, cần chụp lại."
@@ -1116,7 +1116,7 @@ msgid "CẦN LÀM LẠI"
 msgstr "CẦN LÀM LẠI"
 
 #. placeholder {0}: noteOf.get(t.id) ?? tr`chủ trại trả lại`
-#: src/features/tasks/hooks/index.ts:618
+#: src/features/tasks/hooks/index.ts:623
 msgid "Cần làm lại · {0}"
 msgstr "Cần làm lại · {0}"
 
@@ -1446,7 +1446,7 @@ msgstr "Chủ trại nhận báo ngay và quyết định giao người khác, �
 msgid "Chủ trại quyết trong 2 giờ"
 msgstr "Chủ trại quyết trong 2 giờ"
 
-#: src/features/tasks/hooks/index.ts:618
+#: src/features/tasks/hooks/index.ts:623
 msgid "chủ trại trả lại"
 msgstr "chủ trại trả lại"
 
@@ -1759,7 +1759,7 @@ msgstr "Chưa xác nhận đã ghi đủ thức ăn của kỳ này."
 msgid "Chưa xác nhận được thay đổi. Hãy kiểm tra lựa chọn và thử lại."
 msgstr "Chưa xác nhận được thay đổi. Hãy kiểm tra lựa chọn và thử lại."
 
-#: src/features/tasks/hooks/index.ts:620
+#: src/features/tasks/hooks/index.ts:625
 msgid "chưa xong"
 msgstr "chưa xong"
 
@@ -1787,7 +1787,7 @@ msgstr "Chuồng"
 msgid "CHUỒNG"
 msgstr "CHUỒNG"
 
-#: src/features/tasks/hooks/index.ts:502
+#: src/features/tasks/hooks/index.ts:507
 msgid "Chuồng {barn}"
 msgstr "Chuồng {barn}"
 
@@ -2237,7 +2237,7 @@ msgstr "Đã hiểu"
 msgid "Đã hoàn điểm"
 msgstr "Đã hoàn điểm"
 
-#: src/features/tasks/hooks/index.ts:562
+#: src/features/tasks/hooks/index.ts:567
 msgid "Đã hoàn thành"
 msgstr "Đã hoàn thành"
 
@@ -2383,7 +2383,7 @@ msgstr "Đang cách ly · {0} con"
 msgid "Đang chờ"
 msgstr "Đang chờ"
 
-#: src/features/tasks/hooks/index.ts:562
+#: src/features/tasks/hooks/index.ts:567
 msgid "Đang chờ thực hiện"
 msgstr "Đang chờ thực hiện"
 
@@ -3608,7 +3608,7 @@ msgstr "Kiểm tra\n"
 "email"
 
 #. js-lingui-explicit-id
-#: src/features/evidence/utils/stepPhotoUpload.ts:92
+#: src/features/evidence/utils/stepPhotoUpload.ts:111
 msgid "field.stepPhotoUpload.timeout"
 msgstr "Kiểm tra ảnh quá thời gian chờ."
 
@@ -4407,7 +4407,7 @@ msgstr "Nhập tin nhắn"
 msgid "Nhẹ"
 msgstr "Nhẹ"
 
-#: src/features/tasks/hooks/index.ts:621
+#: src/features/tasks/hooks/index.ts:626
 msgid "Nhiệm vụ trong ngày"
 msgstr "Nhiệm vụ trong ngày"
 
@@ -5090,7 +5090,7 @@ msgstr "Theo dõi"
 msgid "theo dõi online."
 msgstr "theo dõi online."
 
-#: src/features/tasks/hooks/index.ts:503
+#: src/features/tasks/hooks/index.ts:508
 msgid "Theo kế hoạch trang trại"
 msgstr "Theo kế hoạch trang trại"
 
@@ -5436,7 +5436,7 @@ msgstr "Tranh khắc người chăm bò cầm bảng việc cần làm bên mán
 msgid "TRAO ĐỔI VÀ CẬP NHẬT"
 msgstr "TRAO ĐỔI VÀ CẬP NHẬT"
 
-#: src/features/tasks/hooks/index.ts:599
+#: src/features/tasks/hooks/index.ts:604
 msgid "Trễ hạn"
 msgstr "Trễ hạn"
 
