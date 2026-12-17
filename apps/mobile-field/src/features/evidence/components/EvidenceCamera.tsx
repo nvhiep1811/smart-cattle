@@ -1,8 +1,9 @@
 import { useLingui } from '@lingui/react/macro';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { File, Paths } from 'expo-file-system';
 import { StatusBar } from 'expo-status-bar';
 import { X, Zap, ZapOff } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraPermission } from '@/components/ui';
@@ -10,26 +11,39 @@ import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { compressEvidencePhoto } from '@/utils/compressPhoto';
 import { tapFeedback } from '@/utils/motion';
+import { captureSession } from '../utils/captureSession';
 
 const pad = (n: number) => String(n).padStart(2, '0');
+
+function discardCapture(uri: string) {
+  if (!uri.startsWith('file://')) return;
+  try {
+    const file = new File(uri);
+    const cache = Paths.cache.uri.replace(/\/$/, '');
+    if (file.uri.startsWith(`${cache}/`) && file.exists) file.delete();
+  } catch {
+    // A cancelled camera shot is temporary; the OS may already have evicted it.
+  }
+}
 
 /**
  * Full-screen camera for one step (design TaskRun): what to shoot on top, a guide frame, the place and time it will
  * be stamped with, "Chỉ chụp tại chỗ", and the shutter. There is no gallery: only a photo taken now counts.
  */
-export function EvidenceCamera({
-  open,
-  title,
-  place,
-  onShot,
-  onClose,
-}: {
+type CameraProps = {
   open: boolean;
   title: string;
   place: string;
   onShot: (shot: { uri: string; width: number; height: number }) => void;
   onClose: () => void;
-}) {
+};
+
+export function EvidenceCamera(props: CameraProps) {
+  // Mount a fresh clock and capture session on every open.
+  return props.open ? <OpenCamera {...props} /> : null;
+}
+
+function OpenCamera({ title, place, onShot, onClose }: CameraProps) {
   const { t: tr } = useLingui();
   const { u } = useDesign();
   const insets = useSafeAreaInsets();
@@ -39,40 +53,52 @@ export function EvidenceCamera({
   const [busy, setBusy] = useState(false);
   const [flashing, setFlashing] = useState(false);
   const [now, setNow] = useState(() => new Date());
+  const [failed, setFailed] = useState(false);
+  const session = useRef<ReturnType<typeof captureSession> | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const handleClose = () => {
+    session.current?.close();
+    session.current = null;
+    clearTimeout(flashTimer.current);
     setTorch(false);
     setFlashing(false);
     onClose();
   };
 
   // The stamp's clock runs while the camera is open.
-  useEffect(() => {
-    if (!open) return;
+  useLayoutEffect(() => {
+    session.current = captureSession(discardCapture);
     const t = setInterval(() => setNow(new Date()), 15_000);
-    return () => clearInterval(t);
-  }, [open]);
+    return () => {
+      session.current?.close();
+      session.current = null;
+      clearTimeout(flashTimer.current);
+      clearInterval(t);
+    };
+  }, []);
 
   const shoot = async () => {
-    if (busy) return;
+    const active = session.current;
+    if (!active || busy) return;
+    setFailed(false);
     setBusy(true);
     tapFeedback();
     setFlashing(true);
-    setTimeout(() => setFlashing(false), 110);
-    try {
-      const pic = await camera.current?.takePictureAsync({ quality: 0.7 });
-      if (pic?.uri) {
-        const compact = await compressEvidencePhoto({
-          uri: pic.uri,
-          width: pic.width,
-          height: pic.height,
-        });
-        onShot(compact);
-        handleClose();
-      }
-    } finally {
-      setBusy(false);
+    clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlashing(false), 110);
+    const result = await active.take(
+      async () => camera.current?.takePictureAsync({ quality: 0.7 }),
+      compressEvidencePhoto,
+    );
+    if (!result || active !== session.current) return;
+    setBusy(false);
+    if (result === 'failed') {
+      setFailed(true);
+      return;
     }
+    onShot(result);
+    handleClose();
   };
 
   const text = (size: number, weight: '600' | '700' | '800' = '600') => ({
@@ -85,7 +111,7 @@ export function EvidenceCamera({
 
   return (
     <Modal
-      visible={open}
+      visible
       animationType="slide"
       onRequestClose={handleClose}
       presentationStyle="fullScreen"
@@ -94,7 +120,7 @@ export function EvidenceCamera({
     >
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         <StatusBar style="light" />
-        {open && permission?.granted ? (
+        {permission?.granted ? (
           <CameraView
             ref={camera}
             enableTorch={torch}
@@ -145,7 +171,7 @@ export function EvidenceCamera({
           >
             {title}
           </Text>
-          {open && permission?.granted && (
+          {permission?.granted && (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={torch ? tr`Tắt đèn pin` : tr`Bật đèn pin`}
@@ -186,7 +212,7 @@ export function EvidenceCamera({
         </View>
 
         {/* Guide frame: keep the subject inside (only over a running camera). */}
-        {open && permission?.granted && (
+        {permission?.granted && (
           <View
             pointerEvents="none"
             style={{
@@ -215,6 +241,19 @@ export function EvidenceCamera({
             backgroundColor: 'rgba(0,0,0,0.35)',
           }}
         >
+          {failed && (
+            <Text
+              accessibilityRole="alert"
+              accessibilityLiveRegion="assertive"
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={[
+                text(15, '700'),
+                { backgroundColor: '#000', padding: u(8), textAlign: 'center' },
+              ]}
+            >
+              {tr`Không chụp được ảnh. Vui lòng thử lại.`}
+            </Text>
+          )}
           <View style={{ alignItems: 'center', gap: u(2) }}>
             <Text maxFontSizeMultiplier={MAX_SCALE} style={text(15, '700')}>
               {place} · {pad(now.getHours())}:{pad(now.getMinutes())} {tr`· tự đóng dấu`}

@@ -26,6 +26,197 @@ const owned = (box: Outbox, owner = 'bao:farm') => {
   return box;
 };
 
+it('skips discarded photos both during a scan and later in the same flush', async () => {
+  const box = owned(new Outbox(memory()));
+  for (const id of ['first', 'second']) {
+    await box.add({
+      ...item(id),
+      taskId: 't',
+      kind: 'step-photo',
+      photo: { localUri: id, width: 10, height: 10, step: 0, takenAt: '2026-12-17T10:00:00Z' },
+    });
+  }
+  const started: string[] = [];
+  const ready: string[] = [];
+  const result = await box.flush(async (entry, isCurrent) => {
+    started.push(entry.id);
+    await box.markPhotoScanning(entry.id, entry.id, 'scan');
+    if (isCurrent()) ready.push(entry.id);
+    await box.discardByPhotoUri('t', 'first');
+    await box.discardByPhotoUri('t', 'second');
+    if (isCurrent()) ready.push(entry.id);
+  }, String);
+  assert.deepEqual(started, ['first']);
+  assert.deepEqual(ready, ['first']);
+  assert.equal(result.sent, 0);
+  assert.deepEqual(box.items(), []);
+});
+
+it('keeps pending work for its owner if sign-out interrupts scanning', async () => {
+  const box = owned(new Outbox(memory()));
+  await box.add(item('pending'));
+  let canBind = true;
+  const result = await box.flush(async (_, isCurrent) => {
+    box.setOwner(null);
+    canBind = isCurrent();
+    if (!canBind) return 'skipped';
+  }, String);
+  assert.equal(canBind, false);
+  assert.equal(result.sent, 0);
+  assert.equal(owned(box).items()[0].state, 'waiting');
+});
+
+it('serializes sends across workers without sharing receipts or replaying an inactive worker', async () => {
+  const box = owned(new Outbox(memory()));
+  await box.add(item('a'));
+  await box.add({ ...item('b'), owner: 'an:farm' });
+  await box.add({ ...item('c'), owner: 'chi:farm' });
+  const sent: string[] = [];
+  const first = box.flush(async (entry) => {
+    sent.push(entry.id);
+    box.setOwner('an:farm');
+    await Promise.resolve();
+  }, String);
+  await Promise.resolve();
+  const second = box.flush(async (entry) => void sent.push(entry.id), String);
+  box.setOwner('chi:farm');
+  const third = box.flush(async (entry) => void sent.push(entry.id), String);
+  assert.deepEqual(sent, ['a']);
+  assert.equal((await first).sent, 1);
+  assert.equal((await second).sent, 0);
+  assert.equal((await third).sent, 1);
+  assert.deepEqual(sent, ['a', 'c']);
+  box.setOwner('an:farm');
+  assert.equal(box.waiting('farm'), true);
+});
+
+it('retires acknowledged work after switching owners, without sending the remaining items', async () => {
+  const storage = memory();
+  const box = owned(new Outbox(storage));
+  await box.add(item('accepted'));
+  await box.add(item('later'));
+  const result = await box.flush(async (entry) => {
+    assert.equal(entry.id, 'accepted');
+    box.setOwner('an:farm');
+  }, String);
+  assert.equal(result.sent, 1);
+  const reopened = owned(new Outbox(storage));
+  await reopened.load();
+  assert.deepEqual(
+    reopened.items().map((i) => i.id),
+    ['later'],
+  );
+});
+
+it('keeps a delayed upload with the worker who started it even if queued after logout', async () => {
+  const box = owned(new Outbox(memory()));
+  const upload = box.forWorker('bao', 'farm');
+  assert.equal(upload.isCurrent(), true);
+  box.setOwner(null);
+  assert.equal(upload.isCurrent(), false);
+  await box.add({ ...item('one'), owner: upload.owner });
+  box.setOwner('an:farm');
+  assert.equal(upload.isCurrent(), false);
+  await box.add({ ...item('two'), owner: upload.owner });
+  assert.deepEqual(box.items(), []);
+  box.setOwner('bao:other');
+  assert.equal(upload.isCurrent(), false);
+  box.setOwner('bao:farm');
+  assert.deepEqual(
+    box.items().map((i) => i.id),
+    ['one', 'two'],
+  );
+});
+
+it('does not retry a rejected scan after restart, but keeps unrelated failures retryable', async () => {
+  const storage = memory();
+  const box = owned(new Outbox(storage));
+  await box.add({
+    ...item('photo'),
+    kind: 'cow-photo',
+    cowPhoto: { cattleId: 'c', photos: [{ localUri: 'p', width: 10, height: 10, scanId: 's' }] },
+  });
+  await box.add(item('record'));
+  await box.flush(async (entry) => {
+    if (entry.id === 'photo')
+      throw Object.assign(new Error(), { status: 422, code: 'PHOTO_REJECTED' });
+    throw refused;
+  }, String);
+  const reopened = owned(new Outbox(storage));
+  await reopened.retry('photo');
+  await reopened.retry('record');
+  const sent: string[] = [];
+  await reopened.flush(async (entry) => void sent.push(entry.id), String);
+  assert.deepEqual(sent, ['record']);
+  assert.equal(reopened.items()[0].retake, 'PHOTO_REJECTED');
+  await reopened.discard('photo');
+  assert.deepEqual(reopened.items(), []);
+});
+
+it('pauses after a dropped connection even when the in-flight photo was discarded', async () => {
+  const box = owned(new Outbox(memory()));
+  await box.add(item('discarded'));
+  await box.add(item('next'));
+  const result = await box.flush(async (entry) => {
+    if (entry.id !== 'discarded') return;
+    await box.discard(entry.id);
+    throw offline;
+  }, String);
+  assert.equal(result.offline, true);
+  assert.deepEqual(
+    box.items().map((i) => [i.id, i.attempts]),
+    [['next', 0]],
+  );
+});
+
+it('keeps a pending scan in memory when writing the checkpoint fails', async () => {
+  const box = owned(
+    new Outbox({
+      ...memory(),
+      setItem: () => {
+        throw new Error('full');
+      },
+    }),
+  );
+  await box.add({
+    ...item('step'),
+    kind: 'step-photo',
+    photo: { localUri: 'local', width: 10, height: 10, step: 0, takenAt: '2026-12-17T10:00:00Z' },
+  });
+  await box.markPhotoScanning('step', 'local', 'scan');
+  assert.equal(box.items()[0].photo?.scanId, 'scan');
+});
+
+it('resumes a pending scan after restart without treating its id as ready', async () => {
+  const storage = memory();
+  const box = owned(new Outbox(storage));
+  const photo = { localUri: 'file:///proof.jpg', width: 200, height: 300 };
+  await box.add({
+    ...item('step'),
+    kind: 'step-photo',
+    photo: { ...photo, step: 0, takenAt: '2026-12-17T10:00:00Z' },
+  });
+  await box.add({
+    ...item('cow'),
+    kind: 'cow-photo',
+    cowPhoto: { cattleId: 'c', photos: [photo, { ...photo, localUri: 'other' }] },
+  });
+  await box.markPhotoScanning('step', photo.localUri, 's');
+  await box.markPhotoScanning('cow', photo.localUri, 'c');
+  const next = owned(new Outbox(storage));
+  await next.load();
+  const [step, cow] = next.items();
+  assert.equal(step.photo?.scanId, 's');
+  assert.equal(step.photo?.attachmentId, undefined);
+  assert.equal(cow.cowPhoto?.photos[0].scanId, 'c');
+  assert.equal(cow.cowPhoto?.photos[1].scanId, undefined);
+  await next.updatePhotoAttachment('step', 's');
+  await next.updateCowPhotoAttachment('cow', photo.localUri, 'c');
+  await next.markPhotoScanning('step', photo.localUri, 'late');
+  await next.markPhotoScanning('cow', photo.localUri, 'late');
+  assert.equal(next.items()[0].photo?.scanId, undefined);
+  assert.equal(next.items()[1].cowPhoto?.photos[0].scanId, undefined);
+});
 describe('work done with no signal', () => {
   it('keeps when Nộp was pressed: a hand-in replayed hours later still says the time it was done', async () => {
     const storage = memory();

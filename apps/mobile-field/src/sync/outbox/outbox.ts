@@ -24,6 +24,8 @@ export type OutboxPhotoPayload = {
   height: number;
   /** Original ISO timestamp when the worker tapped shutter. */
   takenAt: string;
+  /** Already uploaded, not yet safe to bind. */
+  scanId?: string;
   /** Checkpointed once upload+scan completes so a retry after network drop only binds. */
   attachmentId?: string;
 };
@@ -35,6 +37,7 @@ export type OutboxCowPhotoPayload = {
     localUri: string;
     width: number;
     height: number;
+    scanId?: string;
     attachmentId?: string;
   }[];
 };
@@ -66,6 +69,7 @@ export type OutboxItem = {
   /** waiting: sent when online; failed: the server refused it (shown, never sent again on its own). */
   state: 'waiting' | 'failed';
   error?: string;
+  retake?: 'PHOTO_REJECTED' | 'LOCAL_FILE_MISSING';
 };
 
 export type FlushResult = { sent: number; failed: number; offline: boolean };
@@ -87,6 +91,7 @@ export class Outbox {
   private list: OutboxItem[] = [];
   private loaded: Promise<void> | null = null;
   private flushing: Promise<FlushResult> | null = null;
+  private flushingOwner: string | null = null;
   private listeners = new Set<() => void>();
   private storage: KeyValueStorage;
   private owner: string | null = null;
@@ -121,6 +126,12 @@ export class Outbox {
     if (owner === this.owner) return;
     this.owner = owner;
     this.emit();
+  }
+
+  /** Bind delayed photo work to the initiating profile, not the session at timeout. */
+  forWorker(userId: string, farmId: string) {
+    const owner = `${userId}:${farmId}`;
+    return { owner, isCurrent: () => this.owner === owner };
   }
 
   /** Owner is "account:farm"; an item kept before farms were part of it belongs to its own farm. */
@@ -179,11 +190,26 @@ export class Outbox {
     if (this.list.length !== before) await this.save();
   }
 
+  async markPhotoScanning(id: string, localUri: string, scanId: string) {
+    await this.load();
+    this.list = this.list.map((item) => {
+      if (item.id !== id) return item;
+      if (item.photo?.localUri === localUri && !item.photo.attachmentId)
+        return { ...item, photo: { ...item.photo, scanId } };
+      if (!item.cowPhoto) return item;
+      const photos = item.cowPhoto.photos.map((p) =>
+        p.localUri === localUri && !p.attachmentId ? { ...p, scanId } : p,
+      );
+      return { ...item, cowPhoto: { ...item.cowPhoto, photos } };
+    });
+    await this.save();
+  }
+
   /** Checkpoints a scanned attachmentId onto a queued `step-photo` so retries bind without re-uploading bytes. */
   async updatePhotoAttachment(id: string, attachmentId: string) {
     await this.load();
     this.list = this.list.map((i) =>
-      i.id === id && i.photo ? { ...i, photo: { ...i.photo, attachmentId } } : i,
+      i.id === id && i.photo ? { ...i, photo: { ...i.photo, scanId: undefined, attachmentId } } : i,
     );
     await this.save();
   }
@@ -198,7 +224,7 @@ export class Outbox {
             cowPhoto: {
               ...i.cowPhoto,
               photos: i.cowPhoto.photos.map((p) =>
-                p.localUri === localUri ? { ...p, attachmentId } : p,
+                p.localUri === localUri ? { ...p, scanId: undefined, attachmentId } : p,
               ),
             },
           }
@@ -211,7 +237,7 @@ export class Outbox {
   async retry(id: string) {
     await this.load();
     this.list = this.list.map((i) =>
-      i.id === id ? { ...i, state: 'waiting', error: undefined } : i,
+      i.id === id && !i.retake ? { ...i, state: 'waiting', error: undefined } : i,
     );
     await this.save();
   }
@@ -221,29 +247,55 @@ export class Outbox {
    * one the server refuses is marked failed and the run goes on. Only one run at a time.
    */
   flush(
-    send: (item: OutboxItem) => Promise<void>,
+    send: (item: OutboxItem, isCurrent: () => boolean) => Promise<void | 'skipped'>,
     describe: (e: unknown) => string,
   ): Promise<FlushResult> {
-    this.flushing ??= (async () => {
+    const owner = this.owner;
+    if (this.flushing) {
+      if (owner === this.flushingOwner) return this.flushing;
+      // A different worker needs a fresh run, not the previous worker's receipt.
+      return this.flushing.then(() => {
+        if (owner !== this.owner) return { sent: 0, failed: 0, offline: false };
+        return this.flush(send, describe);
+      });
+    }
+    this.flushingOwner = owner;
+    this.flushing = (async () => {
       await this.load();
       const result: FlushResult = { sent: 0, failed: 0, offline: false };
       for (const item of [...this.list]) {
-        if (item.state !== 'waiting' || !this.mine(item)) continue;
+        // A scan can outlive a retake or sign-out. Check by id: checkpoints replace the object.
+        const isCurrent = () =>
+          owner === this.owner &&
+          this.list.some((i) => i.id === item.id && i.state === 'waiting' && this.mine(i));
+        if (item.state !== 'waiting' || !isCurrent()) continue;
         try {
-          await send(item);
+          // Cancellation before binding is not a receipt. An acknowledged send, however,
+          // must leave the queue even if its owner signed out while it was in flight.
+          if ((await send(item, isCurrent)) === 'skipped') continue;
+          if (!this.list.some((i) => i.id === item.id)) continue;
           this.list = this.list.filter((i) => i.id !== item.id);
           result.sent++;
         } catch (e) {
           if (isRetryable(e)) {
-            this.list = this.list.map((i) =>
-              i.id === item.id ? { ...i, attempts: i.attempts + 1 } : i,
-            );
+            if (isCurrent()) {
+              this.list = this.list.map((i) =>
+                i.id === item.id ? { ...i, attempts: i.attempts + 1 } : i,
+              );
+            }
             result.offline = true;
             break;
           }
+          if (!isCurrent()) continue;
+          const code = (e as { code?: unknown }).code;
+          const retake =
+            (item.kind === 'step-photo' || item.kind === 'cow-photo') &&
+            (code === 'PHOTO_REJECTED' || code === 'LOCAL_FILE_MISSING')
+              ? code
+              : undefined;
           this.list = this.list.map((i) =>
             i.id === item.id
-              ? { ...i, attempts: i.attempts + 1, state: 'failed', error: describe(e) }
+              ? { ...i, attempts: i.attempts + 1, state: 'failed', error: describe(e), retake }
               : i,
           );
           result.failed++;
@@ -254,6 +306,7 @@ export class Outbox {
       return result;
     })().finally(() => {
       this.flushing = null;
+      this.flushingOwner = null;
     });
     return this.flushing;
   }

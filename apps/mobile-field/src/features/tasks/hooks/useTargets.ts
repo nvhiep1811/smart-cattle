@@ -19,7 +19,7 @@ import {
 import type { StepFile } from './useStepFiles';
 import type { Photo } from '@/features/scan';
 import { keepCowPhoto } from '../utils/evidencePhotos';
-import { uploadStepPhoto } from '@/features/evidence';
+import { PhotoUploadPaused, uploadStepPhoto } from '@/features/evidence';
 import { isOffline, localStamp, outbox, sendOrQueue } from '@/sync';
 import type { TaskTarget } from '@/api/acceptance.api';
 
@@ -59,7 +59,7 @@ export function prefetchTargets(client: QueryClient, farmId: string, taskIds: st
 /** Records one cow; the task's evidence (values in cow order) comes back and the list refreshes. */
 /** Tắm / Cắt móng: one cow's photo, taken now — uploaded and scanned, then the cow's; the cow is done. */
 export function useCowPhoto(taskId: string) {
-  const { farmId } = useProfile();
+  const { farmId, userId } = useProfile();
   const client = useQueryClient();
   return useMutation({
     // One photo (Tắm, Cắt móng) or several taken of the cow (Tiêm phòng): uploaded & bound, or queued in Outbox when offline.
@@ -73,19 +73,23 @@ export function useCowPhoto(taskId: string) {
       photos?: Photo[];
     }) => {
       const all = photos ?? (photo ? [photo] : []);
+      const worker = outbox.forWorker(userId, farmId);
       const key = Crypto.randomUUID();
       const targets = client.getQueryData<TaskTarget[]>(targetsKey(farmId, taskId));
       const code = targets?.find((x) => x.cattleId === cattleId)?.code ?? '';
 
+      const pending: (string | undefined)[] = [];
       const enqueue = async (uploadedIds: (string | undefined)[]) => {
         const durable = all.map((p, idx) => ({
           localUri: keepCowPhoto(taskId, cattleId, p),
           width: p.width,
           height: p.height,
           attachmentId: uploadedIds[idx],
+          scanId: pending[idx],
         }));
         await outbox.add({
           id: key,
+          owner: worker.owner,
           farmId,
           kind: 'cow-photo',
           label: code,
@@ -97,6 +101,7 @@ export function useCowPhoto(taskId: string) {
           },
           cowPhoto: { cattleId, photos: durable },
         });
+        if (!worker.isCurrent()) return null;
         client.setQueryData<TaskTarget[]>(targetsKey(farmId, taskId), (rows) =>
           rows?.map((x) =>
             x.cattleId === cattleId ? { ...x, doneAt: localStamp(), ok: true, skipped: null } : x,
@@ -106,16 +111,33 @@ export function useCowPhoto(taskId: string) {
       };
 
       await outbox.load();
-      if (!onlineManager.isOnline() || outbox.waiting(farmId)) {
+      if (!worker.isCurrent() || !onlineManager.isOnline() || outbox.waiting(farmId)) {
         return enqueue([]);
       }
 
       const ids: string[] = [];
       try {
-        for (const p of all) ids.push(await uploadStepPhoto(farmId, taskId, p));
-        return await photographTarget(farmId, taskId, cattleId, ids, key);
+        for (const [index, p] of all.entries()) {
+          if (!worker.isCurrent()) return enqueue(ids);
+          ids.push(
+            await uploadStepPhoto(farmId, taskId, p, {
+              isCurrent: worker.isCurrent,
+              onUploaded: (id) => {
+                pending[index] = id;
+              },
+            }),
+          );
+          pending[index] = undefined;
+        }
+        if (!worker.isCurrent()) return enqueue(ids);
+        const spec = await photographTarget(farmId, taskId, cattleId, ids, key);
+        return worker.isCurrent() ? spec : null;
       } catch (err) {
-        if (isOffline(err) || (err instanceof ApiError && err.code === 'PHOTO_SCAN_TIMEOUT')) {
+        if (
+          err instanceof PhotoUploadPaused ||
+          isOffline(err) ||
+          (err instanceof ApiError && err.code === 'PHOTO_SCAN_TIMEOUT')
+        ) {
           return enqueue(ids);
         }
         throw err;

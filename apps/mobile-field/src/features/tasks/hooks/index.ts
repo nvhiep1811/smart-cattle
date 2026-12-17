@@ -38,7 +38,7 @@ import {
   type TaskSpec,
 } from '@/api/acceptance.api';
 import type { SendPhoto } from '../utils/evidencePhotos';
-import { uploadStepPhoto } from '@/features/evidence';
+import { PhotoUploadPaused, uploadStepPhoto } from '@/features/evidence';
 import { lateDays as lateDaysOf } from '../utils/carry';
 import { prefetchTargets } from './useTargets';
 import { lateness } from '../utils/lateness';
@@ -142,7 +142,7 @@ export function useTaskTypes() {
 
 /** One of my tasks with its spec, for the task screen. */
 export function useTaskRun(id: string) {
-  const { farmId } = useProfile();
+  const { farmId, userId } = useProfile();
   const queryClient = useQueryClient();
   const { tasks, isLoading, startTaskAsync, completeTaskAsync } = useWorkTasks();
   // Today's list first; a task of another day (late work opened from its own day) is read by id.
@@ -238,9 +238,12 @@ export function useTaskRun(id: string) {
   const sendPhoto = useCallback<SendPhoto>(
     async (step, photo, uploaded) => {
       const key = Crypto.randomUUID();
+      const worker = outbox.forWorker(userId, farmId);
+      let scanId: string | undefined;
       const enqueue = async (attachmentId?: string): Promise<'queued'> => {
         await outbox.add({
           id: key,
+          owner: worker.owner,
           farmId,
           kind: 'step-photo',
           label: task?.title ?? '',
@@ -256,6 +259,7 @@ export function useTaskRun(id: string) {
             width: photo.width,
             height: photo.height,
             takenAt: photo.takenAt,
+            scanId,
             attachmentId,
           },
         });
@@ -263,28 +267,40 @@ export function useTaskRun(id: string) {
       };
 
       await outbox.load();
-      if (!onlineManager.isOnline() || outbox.waiting(farmId)) {
+      if (!worker.isCurrent() || !onlineManager.isOnline() || outbox.waiting(farmId)) {
         return enqueue(photo.attachmentId);
       }
 
       let attachmentId = photo.attachmentId;
       try {
         if (!attachmentId) {
-          attachmentId = await uploadStepPhoto(farmId, id, photo);
+          attachmentId = await uploadStepPhoto(farmId, id, photo, {
+            isCurrent: worker.isCurrent,
+            onUploaded: (pending) => {
+              scanId = pending;
+            },
+          });
+          scanId = undefined;
           uploaded(attachmentId);
         }
+        if (!worker.isCurrent()) return enqueue(attachmentId);
         const next = await bindStepPhotos(farmId, id, step, [attachmentId], key, photo.takenAt);
+        if (!worker.isCurrent()) return 'sent';
         queryClient.setQueryData(keys.spec(farmId, id), next);
         void queryClient.invalidateQueries({ queryKey: ['work-tasks', farmId, 'step-files', id] });
         return 'sent';
       } catch (err) {
-        if (isOffline(err) || (err instanceof ApiError && err.code === 'PHOTO_SCAN_TIMEOUT')) {
+        if (
+          err instanceof PhotoUploadPaused ||
+          isOffline(err) ||
+          (err instanceof ApiError && err.code === 'PHOTO_SCAN_TIMEOUT')
+        ) {
           return enqueue(attachmentId);
         }
         throw err;
       }
     },
-    [farmId, id, queryClient, task?.title],
+    [farmId, id, queryClient, task?.title, userId],
   );
   const unsendPhoto = useCallback(
     async (attachmentId: string) => {

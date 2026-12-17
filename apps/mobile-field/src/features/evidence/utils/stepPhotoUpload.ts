@@ -6,23 +6,36 @@ import { ApiError } from '@/api/errors';
 import { createUpload, getAttachment, putContent } from '@/api/support.api';
 import { preparePhoto, type Photo } from '@/features/scan';
 import { compressPhoto } from '@/utils/compressPhoto';
+import { isRetryable } from '@/sync';
 import { EVIDENCE_PHOTO_PRESET, needsEvidenceCompression } from '@/utils/photoCompression';
+import { pollPhoto } from './pollPhoto';
+import { readEvidenceBytes } from './readEvidenceBytes';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/**
- * Uploads one photo of my task for a purpose: an intent for the task, the JPEG bytes, then polling (with backoff) until
- * the server's scan marks it READY. Returns the attachment id to bind.
- */
+export class PhotoUploadPaused extends Error {}
+
+type ScanCheckpoint = {
+  isCurrent: () => boolean;
+  scanId?: string;
+  onUploaded: (id: string) => void | Promise<void>;
+};
+
+/** A completed PUT can resume at the scan, even if the local copy is no longer available. */
 async function uploadPhoto(
   farmId: string,
   taskId: string,
   photo: Photo,
   purpose: 'WORK_TASK_EVIDENCE' | 'LOT_DOCUMENT',
   fileName: string,
+  checkpoint?: ScanCheckpoint,
 ): Promise<string> {
-  if (Platform.OS !== 'web' && photo.uri.startsWith('file://') && !new File(photo.uri).exists) {
-    throw new ApiError(
+  if (checkpoint?.scanId) {
+    const id = checkpoint.scanId;
+    return awaitScan(farmId, id, `/attachments/${encodeURIComponent(id)}`, checkpoint.isCurrent);
+  }
+  const missingPhoto = () =>
+    new ApiError(
       410,
       'LOCAL_FILE_MISSING',
       translate(
@@ -32,14 +45,25 @@ async function uploadPhoto(
         },
       ),
     );
-  }
+  if (Platform.OS !== 'web' && photo.uri.startsWith('file://') && !new File(photo.uri).exists)
+    throw missingPhoto();
   const jpeg =
     purpose === 'LOT_DOCUMENT'
       ? await preparePhoto(photo)
       : needsEvidenceCompression(photo, EVIDENCE_PHOTO_PRESET.maxEdge)
         ? await compressPhoto(photo, EVIDENCE_PHOTO_PRESET)
         : photo;
-  const bytes = await (await fetch(jpeg.uri)).arrayBuffer();
+  const bytes = await readEvidenceBytes(
+    jpeg.uri,
+    Platform.OS === 'web'
+      ? undefined
+      : async (uri) => {
+          const file = new File(uri);
+          return file.exists ? file.arrayBuffer() : null;
+        },
+  );
+  if (!bytes?.byteLength) throw missingPhoto();
+  if (checkpoint && !checkpoint.isCurrent()) throw new PhotoUploadPaused();
   const meta = await createUpload(
     farmId,
     {
@@ -52,27 +76,33 @@ async function uploadPhoto(
     Crypto.randomUUID(),
   );
   if (!meta.uploadPath || !meta.statusPath) throw new Error('Upload path missing');
+  if (checkpoint && !checkpoint.isCurrent()) throw new PhotoUploadPaused();
   await putContent(farmId, meta.uploadPath, bytes, 'image/jpeg');
-  // The server triggers scanning right after upload: poll quickly at first (250 ms → 1 s cap) for up to ~90 s.
-  for (
-    let attempt = 0, delay = 250;
-    attempt < 95;
-    attempt++, delay = Math.min(Math.round(delay * 1.4), 1000)
-  ) {
-    const status = await getAttachment(farmId, meta.statusPath);
-    if (status.state === 'READY' || status.state === 'BOUND') return meta.id;
-    if (status.state === 'REJECTED' || status.state === 'DELETED')
-      throw new ApiError(
-        422,
-        'PHOTO_REJECTED',
-        translate(
-          /*i18n*/ {
-            id: 'field.stepPhotoUpload.invalid',
-            message: 'Ảnh không hợp lệ, cần chụp lại.',
-          },
-        ),
-      );
-    await wait(delay);
+  // Save the original worker's scan even if they signed out while the PUT was in flight.
+  await checkpoint?.onUploaded(meta.id);
+  return awaitScan(farmId, meta.id, meta.statusPath, checkpoint?.isCurrent);
+}
+
+async function awaitScan(farmId: string, id: string, path: string, isCurrent?: () => boolean) {
+  const result = await pollPhoto(
+    async () => (await getAttachment(farmId, path))?.state,
+    wait,
+    (error) => error instanceof ApiError && isRetryable(error),
+    isCurrent,
+  );
+  if (result === 'paused') throw new PhotoUploadPaused();
+  if (result === 'ready') return id;
+  if (result === 'rejected') {
+    throw new ApiError(
+      422,
+      'PHOTO_REJECTED',
+      translate(
+        /*i18n*/ {
+          id: 'field.stepPhotoUpload.invalid',
+          message: 'Ảnh không hợp lệ, cần chụp lại.',
+        },
+      ),
+    );
   }
   throw new ApiError(
     504,
@@ -84,8 +114,12 @@ async function uploadPhoto(
 }
 
 /** One step photo of my task, to bind to the step. */
-export const uploadStepPhoto = (farmId: string, taskId: string, photo: Photo) =>
-  uploadPhoto(farmId, taskId, photo, 'WORK_TASK_EVIDENCE', `buoc-${Date.now()}.jpg`);
+export const uploadStepPhoto = (
+  farmId: string,
+  taskId: string,
+  photo: Photo,
+  checkpoint?: ScanCheckpoint,
+) => uploadPhoto(farmId, taskId, photo, 'WORK_TASK_EVIDENCE', `buoc-${Date.now()}.jpg`, checkpoint);
 
 /** One page of an intake's purchase paper, to keep with the paper (tủ hồ sơ của lô). */
 export const uploadPaperPage = (farmId: string, taskId: string, photo: Photo) =>
