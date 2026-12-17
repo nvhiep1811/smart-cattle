@@ -45,9 +45,6 @@ public class IntakeOrderRepository {
     public record Head(UUID id, String breed, UUID careTemplateId, UUID barnId, Integer ageMonths, String source,
             BigDecimal pricePerHead, String sex) { }
 
-    /** Where a scan's image is kept. */
-    public record ScanFile(UUID id, String objectKey) { }
-
     public Optional<String> templateName(UUID farm, UUID template) {
         return jdbc.queryForList("SELECT name FROM care_templates WHERE farm_id=? AND id=? AND scope='LOT'", String.class, farm, template)
                 .stream().findFirst();

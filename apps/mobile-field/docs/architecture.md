@@ -226,25 +226,7 @@ Khi cần thêm tính năng mới hoặc chỉnh sửa tính năng có sẵn, th
 
 ### Bước 1: Khai báo API Endpoint & DTO (nếu có tương tác Backend)
 Mở hoặc tạo mới file tại `src/api/<feature>.api.ts`.
-```ts
-// src/api/cattle.api.ts
-import { api } from './client';
-
-export interface CattleSummary {
-  id: string;
-  code: string;
-  breed?: string | null;
-  healthStatus?: 'HEALTHY' | 'MONITORING' | 'TREATING';
-}
-
-export async function fetchCattleList(farmId: string): Promise<CattleSummary[]> {
-  const res = await api<{ items: CattleSummary[] }>('/cattle', {
-    farmId,
-    query: { size: 100 },
-  });
-  return res.items ?? [];
-}
-```
+Dùng lại `listActiveCattle(farmId)` trong `src/api/cattle.api.ts` để lấy toàn bộ bò đang hoạt động theo từng trang (tối đa 50 con/trang).
 
 ### Bước 2: Xây dựng Module trong `src/features/<feature>/`
 Chỉ tạo các thư mục con thực sự cần thiết, không tạo thư mục rỗng:
@@ -254,13 +236,13 @@ Chỉ tạo các thư mục con thực sự cần thiết, không tạo thư m�
    // src/features/cattle/hooks/useCattleList.ts
    import { useQuery } from '@tanstack/react-query';
    import { useProfile } from '@/hooks/useAuth';
-   import { fetchCattleList } from '@/api/cattle.api';
+   import { listActiveCattle } from '@/api/cattle.api';
 
    export function useCattleList() {
      const { farmId } = useProfile();
      return useQuery({
        queryKey: ['cattle-list', farmId],
-       queryFn: () => fetchCattleList(farmId),
+       queryFn: () => listActiveCattle(farmId),
      });
    }
    ```

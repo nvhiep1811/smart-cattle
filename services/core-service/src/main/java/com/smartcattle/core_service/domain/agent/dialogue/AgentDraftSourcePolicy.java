@@ -932,16 +932,6 @@ public class AgentDraftSourcePolicy {
         return resolved;
     }
 
-    private String stripForNumericEvidence(AgentDraftContext context) {
-        StringBuilder sb = new StringBuilder();
-        for (TurnEntry turn : context.timelineTurns()) {
-            if (turn.text() == null || turn.text().isBlank()) continue;
-            if (!sb.isEmpty()) sb.append('\n');
-            sb.append(stripNumericNoise(turn.text(), turn.anchorAt(), false, false));
-        }
-        return sb.toString();
-    }
-
     private String stripNumericNoise(String turnText, LocalDateTime anchorAt, boolean stripDuration, boolean stripOnce) {
         String evidence = AgentRelativeTimeParser.stripDateTimeMentions(turnText, anchorAt);
         evidence = UUID_TEXT.matcher(evidence).replaceAll(" ");
