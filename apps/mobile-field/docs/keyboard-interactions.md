@@ -14,7 +14,7 @@ Mục tiêu: ô đang nhập không bị che, nội dung nháp không mất, và
 | --- | --- | --- |
 | Tài khoản | Login, Activate, ResetPassword, SetPassword, ChangePassword, EditDisplayNameSheet | Next chuyển ô khi IME đang mở, hiện/ẩn mật khẩu, trường có lỗi, Back và đóng sheet. |
 | Tìm kiếm | Cattle, PickWork, SupportHistory, CowPicker, TagScanner | Gõ ở chế độ danh sách/scan, đổi bộ lọc, đóng rồi mở lại, không cuộn vượt nội dung. |
-| Việc và vật tư | OtherWork/CatalogSelfDone, Ask, CowRun, FeedRun, StepRun, VaccRun, StepCard | Ghi chú nhiều dòng, bàn phím số, mở/chụp/hủy ảnh, tiến-lùi qua bước. |
+| Việc và vật tư | OtherWork/CatalogSelfDone, Ask, CowRun, FeedRun, StepRun, VaccRun | Ghi chú nhiều dòng, bàn phím số, mở/chụp/hủy ảnh, tiến-lùi qua bước. |
 | Sức khỏe | Report, Readings, MeasureGroup, SignPicker, UrgentSheet | Nhiệt/cân chuyển sang ghi chú; mở bộ ảnh da, chọn bò/chuồng và quay về. |
 | Hỗ trợ và giấy tờ | SupportNew, SupportTicket, ResolveSheets, PaperSheet, BlockedSheet, SkipSheet, TagPanel | Mở camera native/thư viện, attachment picker, trả lời rồi đóng/mở modal; footer không nhảy. |
 | Trợ lý | Composer/AssistantSheet | Đổi chiều cao composer, mở bộ quét thẻ, đóng rồi mở lại, giữ nháp. |

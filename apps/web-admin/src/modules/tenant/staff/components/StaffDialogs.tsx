@@ -15,7 +15,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { nameOf } from '../staffLabels';
 import { ActivationPanel, type ActivationPanelHandle } from './ActivationPanel';
 
-/** Short yes / no for one action (suspend, restore, sign out, rehire). */
+/** Short yes / no for one action (suspend, restore, sign out). */
 export const ConfirmDialog: React.FC<{
   title: string;
   body: string;

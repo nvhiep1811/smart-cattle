@@ -383,7 +383,7 @@ export const WorkerPanel: React.FC<{
                   key: 'rehire',
                   icon: RotateCcw,
                   color: 'var(--color-brand)',
-                  label: t`Nhận lại làm việc`,
+                  label: t`Mời làm việc lại`,
                   onSelect: () => onAction('rehire'),
                 },
               ]

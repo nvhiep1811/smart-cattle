@@ -1,3 +1,4 @@
+import type { components as Invitations } from '@/api/generated/account-farm-onboarding';
 import type { components as WorkerSchemas, operations } from '@/api/generated/farm-workers';
 import type { components as EntitlementSchemas } from '@/api/generated/subscription-entitlements';
 import { apiRequest, type PageResponse } from '@/api/http';
@@ -83,12 +84,33 @@ export const signOutWorker = (farmId: string, id: string) =>
 export const offboardWorker = (farmId: string, id: string, body: OffboardInput) =>
   apiRequest<Worker>(`${base(farmId)}/${id}/offboard`, { method: 'POST', farmId, body });
 
-export const rehireWorker = (farmId: string, id: string, expectedVersion: number) =>
-  apiRequest<Worker>(`${base(farmId)}/${id}/rehire`, {
+export type EmploymentInvitation = Invitations['schemas']['MembershipInvitationIssued'];
+
+export const createRehireInvitation = (
+  worker: Worker,
+  startDate: string,
+  reason: string,
+  idempotencyKey: string,
+) =>
+  apiRequest<EmploymentInvitation>(`/farms/${worker.farmId}/worker-invitations`, {
     method: 'POST',
-    farmId,
-    body: { expectedVersion },
+    farmId: worker.farmId,
+    idempotencyKey,
+    body: {
+      channel: 'CODE',
+      intent: 'REHIRE',
+      username: worker.username,
+      membershipId: worker.id,
+      expectedVersion: worker.version,
+      startDate,
+      reason: reason.trim(),
+      employmentType: worker.employmentType ?? 'PERMANENT',
+      farmDisplayName: worker.farmDisplayName || undefined,
+    } satisfies Invitations['schemas']['MembershipInvitationIssue'],
   });
+
+export const revokeWorkerInvitation = (farmId: string, id: string) =>
+  apiRequest<null>(`/farms/${farmId}/worker-invitations/${id}`, { method: 'DELETE', farmId });
 
 /** Suspends or restores the worker's access to this farm; expectedVersion guards concurrent edits (409). */
 export const setWorkerActive = (

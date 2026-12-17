@@ -50,6 +50,16 @@ export const login = (usernameOrEmail: string, password: string, deviceId: strin
     body: { usernameOrEmail, password, deviceId },
   });
 
+// Use only this fresh login, never the cached session or its refresh/retry interceptor.
+export async function acceptEmploymentCode(token: string, code: string) {
+  const auth = { anonymous: true, headers: { Authorization: `Bearer ${token}` } };
+  const membership = await api<{ farmId: string; membershipId: string }>(
+    '/account/worker-invitations/accept',
+    { ...auth, method: 'POST', body: { code } },
+  );
+  return { membership, reload: () => api<AuthUser>('/auth/me', auth) };
+}
+
 export const logout = (refreshToken: string) =>
   api<null>('/auth/logout', {
     method: 'POST',

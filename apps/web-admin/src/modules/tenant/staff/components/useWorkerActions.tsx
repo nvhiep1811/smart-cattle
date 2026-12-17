@@ -12,14 +12,11 @@ import {
   User,
 } from 'lucide-react';
 import type { Worker } from '@/api/tenant/workers';
-import {
-  useRehireWorker,
-  useSetWorkerActive,
-  useSignOutWorker,
-} from '@/hooks/queries/tenant/useWorkers';
+import { useSetWorkerActive, useSignOutWorker } from '@/hooks/queries/tenant/useWorkers';
 import { nameOf } from '../staffLabels';
 import { OffboardDialog } from './OffboardDialog';
 import { ActivationDialog, ConfirmDialog, ResetCodeDialog } from './StaffDialogs';
+import { RehireDialog } from './RehireDialog';
 import { SyncHistoryDialog } from './SyncHistoryDialog';
 import { WorkerFormDialog } from './WorkerFormDialog';
 import type { MenuItem } from './WorkerRowMenu';
@@ -43,7 +40,6 @@ export const useWorkerActions = (onOffboarded?: () => void, onDone?: (text: stri
   const { t } = useLingui();
   const [current, setCurrent] = useState<{ action: WorkerAction; worker: Worker } | null>(null);
   const setActive = useSetWorkerActive();
-  const rehire = useRehireWorker();
   const signOut = useSignOutWorker();
   const open = (action: WorkerAction, worker: Worker) => setCurrent({ action, worker });
   const close = () => setCurrent(null);
@@ -71,7 +67,7 @@ export const useWorkerActions = (onOffboarded?: () => void, onDone?: (text: stri
       items.push({ label: t`Mở khoá`, icon: LockOpen, onSelect: () => open('restore', w) });
     if (w.state === 'LEFT')
       items.push({
-        label: t`Nhận lại làm việc`,
+        label: t`Mời làm việc lại`,
         icon: RotateCcw,
         onSelect: () => open('rehire', w),
       });
@@ -149,23 +145,7 @@ export const useWorkerActions = (onOffboarded?: () => void, onDone?: (text: stri
         );
         break;
       case 'rehire':
-        node = (
-          <ConfirmDialog
-            title={t`Nhận lại ${name}?`}
-            body={
-              w.invitationPending
-                ? t`Nhân viên chưa từng đặt mật khẩu: tạo mã kích hoạt mới sau khi nhận lại.`
-                : t`Nhân viên đăng nhập lại bằng mật khẩu cũ. Giao chuồng trong phần Sửa thông tin.`
-            }
-            confirm={t`Nhận lại làm việc`}
-            icon={RotateCcw}
-            onConfirm={async () => {
-              await rehire.mutateAsync({ id: w.id, version: w.version });
-              onDone?.(t`Đã nhận lại ${name}.`);
-            }}
-            onClose={close}
-          />
-        );
+        node = <RehireDialog worker={w} onClose={close} />;
         break;
       case 'signout':
         node = (
@@ -185,11 +165,7 @@ export const useWorkerActions = (onOffboarded?: () => void, onDone?: (text: stri
         break;
       case 'syncHistory':
         node = (
-          <SyncHistoryDialog
-            worker={w}
-            onSignOut={() => open('signout', w)}
-            onClose={close}
-          />
+          <SyncHistoryDialog worker={w} onSignOut={() => open('signout', w)} onClose={close} />
         );
         break;
     }

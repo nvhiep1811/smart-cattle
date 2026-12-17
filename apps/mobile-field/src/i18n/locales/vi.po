@@ -9,8 +9,8 @@ msgstr ""
 
 #. placeholder {0}: comma(step.ration)
 #: src/features/tasks/components/StepCard.tsx:109
-msgid " · định mức {0} bao"
-msgstr " · định mức {0} bao"
+#~ msgid " · định mức {0} bao"
+#~ msgstr " · định mức {0} bao"
 
 #. placeholder {0}: Platform.OS === 'ios' ? 'iOS' : 'Android'
 #. placeholder {1}: String(Platform.Version)
@@ -27,8 +27,8 @@ msgid "· tự đóng dấu"
 msgstr "· tự đóng dấu"
 
 #: src/features/tasks/components/StepCard.tsx:176
-msgid "· tuỳ chọn"
-msgstr "· tuỳ chọn"
+#~ msgid "· tuỳ chọn"
+#~ msgstr "· tuỳ chọn"
 
 #. placeholder {0}: look.title
 #: src/features/health/screens/ReportScreen.tsx:498
@@ -47,8 +47,8 @@ msgstr "{0} ảnh da, chạm để xem ảnh sau"
 
 #. placeholder {0}: comma(Number(value))
 #: src/features/tasks/components/StepCard.tsx:35
-msgid "{0} bao"
-msgstr "{0} bao"
+#~ msgid "{0} bao"
+#~ msgstr "{0} bao"
 
 #. placeholder {0}: n(c, 'BARN')
 #. placeholder {1}: n(c, 'CATTLE')
@@ -228,8 +228,8 @@ msgid "{doneDays} ngày xong"
 msgstr "{doneDays} ngày xong"
 
 #: src/features/tasks/components/StepCard.tsx:26
-msgid "{failed} ảnh chưa gửi được · chạm ảnh để gửi lại"
-msgstr "{failed} ảnh chưa gửi được · chạm ảnh để gửi lại"
+#~ msgid "{failed} ảnh chưa gửi được · chạm ảnh để gửi lại"
+#~ msgstr "{failed} ảnh chưa gửi được · chạm ảnh để gửi lại"
 
 #: src/components/AiQuotaNotice.tsx:23
 #: src/features/tasks/screens/HomeScreen.tsx:210
@@ -274,8 +274,8 @@ msgid "{overdueCount} việc quá hạn"
 msgstr "{overdueCount} việc quá hạn"
 
 #: src/features/tasks/components/StepCard.tsx:30
-msgid "{sent} ảnh đã gửi"
-msgstr "{sent} ảnh đã gửi"
+#~ msgid "{sent} ảnh đã gửi"
+#~ msgstr "{sent} ảnh đã gửi"
 
 #: src/components/ui/Stars.tsx:23
 msgid "{value} trên 5 sao"
@@ -380,7 +380,7 @@ msgstr "AI quét da,"
 msgid "Ẩn {name}"
 msgstr "Ẩn {name}"
 
-#: src/features/auth/screens/LoginScreen.tsx:470
+#: src/features/auth/screens/LoginScreen.tsx:485
 #: src/features/auth/screens/ResetPasswordScreen.tsx:272
 #: src/features/auth/screens/SetPasswordScreen.tsx:274
 msgid "Ẩn mật khẩu"
@@ -725,7 +725,7 @@ msgstr "BÁO NGAY"
 msgid "Báo sự cố kèm ảnh để chủ trại xử lý."
 msgstr "Báo sự cố kèm ảnh để chủ trại xử lý."
 
-#: src/features/auth/screens/LoginScreen.tsx:59
+#: src/features/auth/screens/LoginScreen.tsx:60
 msgid "Bật"
 msgstr "Bật"
 
@@ -1418,7 +1418,7 @@ msgstr "Chọn số sao trước"
 msgid "Chủ trại · không đạt"
 msgstr "Chủ trại · không đạt"
 
-#: src/features/auth/screens/LoginScreen.tsx:335
+#: src/features/auth/screens/LoginScreen.tsx:350
 msgid "Chủ trại đã đăng xuất máy này"
 msgstr "Chủ trại đã đăng xuất máy này"
 
@@ -1652,6 +1652,10 @@ msgstr "Chưa lưu được. Thử lại."
 msgid "Chưa mở tính năng"
 msgstr "Chưa mở tính năng"
 
+#: src/features/auth/screens/LoginScreen.tsx:162
+msgid "Chưa nhận được lời mời. Kiểm tra tài khoản, mã mời và thời hạn của mã."
+msgstr "Chưa nhận được lời mời. Kiểm tra tài khoản, mã mời và thời hạn của mã."
+
 #: src/features/tasks/screens/CheckRunScreen.tsx:170
 #: src/features/tasks/screens/CowRunScreen.tsx:138
 #: src/features/tasks/screens/PhotoRunScreen.tsx:64
@@ -1671,8 +1675,8 @@ msgid "Chưa ổn"
 msgstr "Chưa ổn"
 
 #: src/features/tasks/components/StepCard.tsx:324
-msgid "Chưa quay được trong app, không chặn việc nộp"
-msgstr "Chưa quay được trong app, không chặn việc nộp"
+#~ msgid "Chưa quay được trong app, không chặn việc nộp"
+#~ msgstr "Chưa quay được trong app, không chặn việc nộp"
 
 #: src/features/cattle/screens/CowScreen.tsx:218
 #: src/features/tasks/components/IntakeParts.tsx:325
@@ -1757,6 +1761,10 @@ msgstr "Chưa xác nhận được thay đổi. Hãy kiểm tra lựa chọn và
 msgid "chưa xong"
 msgstr "chưa xong"
 
+#: src/features/auth/screens/LoginScreen.tsx:160
+msgid "Chức năng nhận lời mời chưa được bật."
+msgstr "Chức năng nhận lời mời chưa được bật."
+
 #: src/features/tasks/components/PaperSheet.tsx:172
 msgid "Chứng từ mới"
 msgstr "Chứng từ mới"
@@ -1803,13 +1811,10 @@ msgstr "Chuồng và bò"
 #: src/features/health/screens/ReportScreen.tsx:209
 #: src/features/scan/screens/ScanScreen.tsx:208
 #: src/features/tasks/components/EvidenceCamera.tsx:228
-#: src/features/tasks/components/StepCard.tsx:310
 msgid "Chụp"
 msgstr "Chụp"
 
 #. placeholder {0}: current.label.toLowerCase()
-#. placeholder {0}: step.label
-#: src/features/tasks/components/StepCard.tsx:291
 #: src/features/tasks/screens/StepRunScreen.tsx:225
 msgid "Chụp {0}"
 msgstr "Chụp {0}"
@@ -1884,8 +1889,8 @@ msgid "Chụp ở bước sau, rồi nộp"
 msgstr "Chụp ở bước sau, rồi nộp"
 
 #: src/features/tasks/components/StepCard.tsx:30
-msgid "Chụp tại chỗ"
-msgstr "Chụp tại chỗ"
+#~ msgid "Chụp tại chỗ"
+#~ msgstr "Chụp tại chỗ"
 
 #: src/features/tasks/components/IntakeParts.tsx:61
 msgid "Chụp thêm một ảnh khác góc cho rõ."
@@ -1945,6 +1950,10 @@ msgstr "Có lỗi"
 msgid "Có lượt mới sau {time}"
 msgstr "Có lượt mới sau {time}"
 
+#: src/features/auth/screens/LoginScreen.tsx:547
+msgid "Có mã mời làm việc?"
+msgstr "Có mã mời làm việc?"
+
 #: src/features/auth/screens/ResetPasswordScreen.tsx:410
 msgid "Có mã từ chủ trại? Nhập mã"
 msgstr "Có mã từ chủ trại? Nhập mã"
@@ -1969,7 +1978,6 @@ msgstr "Có triệu chứng"
 msgid "con"
 msgstr "con"
 
-#: src/features/tasks/components/StepCard.tsx:37
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:244
 #: src/features/tasks/screens/CheckRunScreen.tsx:369
 #: src/features/tasks/screens/CowRunScreen.tsx:248
@@ -2154,7 +2162,7 @@ msgstr "Đã đặt\n"
 msgid "Đã đọc hết"
 msgstr "Đã đọc hết"
 
-#: src/features/auth/screens/LoginScreen.tsx:360
+#: src/features/auth/screens/LoginScreen.tsx:375
 msgid "Đã đổi mật khẩu · Đăng nhập lại bằng mật khẩu mới"
 msgstr "Đã đổi mật khẩu · Đăng nhập lại bằng mật khẩu mới"
 
@@ -2268,6 +2276,10 @@ msgstr "Đã làm"
 msgid "Đã làm"
 msgstr "Đã làm"
 
+#: src/features/auth/screens/LoginScreen.tsx:156
+msgid "Đã nhận lời mời. Đăng nhập lại để cập nhật trang trại."
+msgstr "Đã nhận lời mời. Đăng nhập lại để cập nhật trang trại."
+
 #. placeholder {0}: clock(t.lastMessageAt as string)
 #: src/features/support/components/TicketCard.tsx:220
 msgid "Đã nhận, đang kiểm tra hàng chờ của máy bạn ({0})."
@@ -2329,8 +2341,8 @@ msgid "field.actions.water"
 msgstr "Đã thay nước máng"
 
 #: src/features/tasks/components/StepCard.tsx:36
-msgid "Đã xác nhận"
-msgstr "Đã xác nhận"
+#~ msgid "Đã xác nhận"
+#~ msgstr "Đã xác nhận"
 
 #: src/features/tasks/screens/MonthScreen.tsx:235
 msgid "đã xong"
@@ -2392,8 +2404,8 @@ msgid "Đang gửi"
 msgstr "Đang gửi"
 
 #: src/features/tasks/components/StepCard.tsx:28
-msgid "Đang gửi {sending} ảnh"
-msgstr "Đang gửi {sending} ảnh"
+#~ msgid "Đang gửi {sending} ảnh"
+#~ msgstr "Đang gửi {sending} ảnh"
 
 #. js-lingui-explicit-id
 #: src/features/act/utils/otherWork.ts:68
@@ -2451,13 +2463,13 @@ msgstr "Đang ngoại tuyến · Mục chờ gửi: {pendingCount}"
 msgid "đang nhập"
 msgstr "đang nhập"
 
-#: src/features/auth/screens/LoginScreen.tsx:512
+#: src/features/auth/screens/LoginScreen.tsx:580
 #: src/features/onboarding/screens/OnboardingScreen.tsx:177
 msgid "Đăng nhập"
 msgstr "Đăng nhập"
 
 #. placeholder {0}: bio.label
-#: src/features/auth/screens/LoginScreen.tsx:545
+#: src/features/auth/screens/LoginScreen.tsx:613
 msgid "Đăng nhập bằng {0}"
 msgstr "Đăng nhập bằng {0}"
 
@@ -2465,13 +2477,17 @@ msgstr "Đăng nhập bằng {0}"
 msgid "Đang nhập mã kích hoạt 8 ký tự"
 msgstr "Đang nhập mã kích hoạt 8 ký tự"
 
-#: src/features/auth/screens/LoginScreen.tsx:56
+#: src/features/auth/screens/LoginScreen.tsx:57
 msgid "Đăng nhập nhanh, không phải gõ mật khẩu."
 msgstr "Đăng nhập nhanh, không phải gõ mật khẩu."
 
 #: src/features/auth/utils/biometric.ts:88
 msgid "Đăng nhập SmartCattle"
 msgstr "Đăng nhập SmartCattle"
+
+#: src/features/auth/screens/LoginScreen.tsx:580
+msgid "Đăng nhập và nhận lời mời"
+msgstr "Đăng nhập và nhận lời mời"
 
 #: src/features/assistant/components/labels.ts:46
 #: src/features/assistant/components/labels.ts:57
@@ -2597,13 +2613,13 @@ msgstr "DẤU HIỆU"
 msgid "Đầy {0} phần trăm"
 msgstr "Đầy {0} phần trăm"
 
-#: src/features/auth/screens/LoginScreen.tsx:57
+#: src/features/auth/screens/LoginScreen.tsx:58
 msgid "Để sau"
 msgstr "Để sau"
 
 #: src/features/tasks/components/StepCard.tsx:111
-msgid "Đếm thực tế, không xem số trên hệ thống"
-msgstr "Đếm thực tế, không xem số trên hệ thống"
+#~ msgid "Đếm thực tế, không xem số trên hệ thống"
+#~ msgstr "Đếm thực tế, không xem số trên hệ thống"
 
 #: src/features/profile/components/ProfilePoints.tsx:87
 msgid "Điểm · {monthLabel}"
@@ -2636,8 +2652,8 @@ msgstr "Định mức"
 
 #. placeholder {0}: comma(step.ration)
 #: src/features/tasks/components/StepCard.tsx:113
-msgid "Định mức {0} bao"
-msgstr "Định mức {0} bao"
+#~ msgid "Định mức {0} bao"
+#~ msgstr "Định mức {0} bao"
 
 #: src/components/ui/ConfidenceRing.tsx:23
 msgid "Độ tin cậy {shown} phần trăm"
@@ -2754,7 +2770,7 @@ msgstr "Đưa về ô soạn"
 msgid "Đực"
 msgstr "Đực"
 
-#: src/features/auth/screens/LoginScreen.tsx:56
+#: src/features/auth/screens/LoginScreen.tsx:57
 msgid "Dùng {label} cho lần sau?"
 msgstr "Dùng {label} cho lần sau?"
 
@@ -2861,8 +2877,8 @@ msgid "field.actions.log"
 msgstr "Ghi việc, kèm ảnh"
 
 #: src/features/tasks/components/StepCard.tsx:190
-msgid "Giá trị chưa đúng"
-msgstr "Giá trị chưa đúng"
+#~ msgid "Giá trị chưa đúng"
+#~ msgstr "Giá trị chưa đúng"
 
 #: src/features/support/screens/SupportTicketScreen.tsx:181
 msgid "Giải quyết"
@@ -2877,7 +2893,7 @@ msgstr "Giấy tờ"
 msgid "Giờ"
 msgstr "Giờ"
 
-#: src/features/auth/screens/LoginScreen.tsx:586
+#: src/features/auth/screens/LoginScreen.tsx:654
 msgid "Giới thiệu"
 msgstr "Giới thiệu"
 
@@ -3074,7 +3090,6 @@ msgstr "Hãy xem lại hội thoại và kiểm tra yêu cầu trước khi gử
 msgid "Hệ số chuyển đổi thức ăn (FCR)"
 msgstr "Hệ số chuyển đổi thức ăn (FCR)"
 
-#: src/features/tasks/components/StepCard.tsx:37
 #: src/features/tasks/screens/StepRunScreen.tsx:468
 msgid "Hết"
 msgstr "Hết"
@@ -3112,7 +3127,7 @@ msgstr "Hiện {name}"
 msgid "Hiện còn {pendingCount} mục chưa gửi lên hệ thống. Nếu đăng xuất ngay, dữ liệu vẫn được giữ trên máy và sẽ tự gửi khi bạn đăng nhập lại."
 msgstr "Hiện còn {pendingCount} mục chưa gửi lên hệ thống. Nếu đăng xuất ngay, dữ liệu vẫn được giữ trên máy và sẽ tự gửi khi bạn đăng nhập lại."
 
-#: src/features/auth/screens/LoginScreen.tsx:470
+#: src/features/auth/screens/LoginScreen.tsx:485
 #: src/features/auth/screens/ResetPasswordScreen.tsx:272
 #: src/features/auth/screens/SetPasswordScreen.tsx:274
 msgid "Hiện mật khẩu"
@@ -3409,6 +3424,10 @@ msgstr "Không đọc được ảnh này"
 msgid "Không đổi được"
 msgstr "Không đổi được"
 
+#: src/features/auth/screens/LoginScreen.tsx:547
+msgid "Không dùng mã mời"
+msgstr "Không dùng mã mời"
+
 #: src/features/health/components/ReadingsSent.tsx:151
 #: src/features/health/components/UrgentSheet.tsx:67
 #: src/features/health/components/UrgentSheet.tsx:73
@@ -3666,10 +3685,10 @@ msgid "Làm với"
 msgstr "Làm với"
 
 #: src/features/tasks/components/StepCard.tsx:102
-msgid "Làm xong bước trước"
-msgstr "Làm xong bước trước"
+#~ msgid "Làm xong bước trước"
+#~ msgstr "Làm xong bước trước"
 
-#: src/features/auth/screens/LoginScreen.tsx:562
+#: src/features/auth/screens/LoginScreen.tsx:630
 msgid "Lần đầu? Kích hoạt bằng mã"
 msgstr "Lần đầu? Kích hoạt bằng mã"
 
@@ -3894,6 +3913,14 @@ msgstr "Mã không đúng, đã dùng hoặc đã hết hạn. Nhờ chủ trạ
 msgid "Mã kích hoạt"
 msgstr "Mã kích hoạt"
 
+#: src/features/auth/screens/LoginScreen.tsx:500
+msgid "Mã mời làm việc"
+msgstr "Mã mời làm việc"
+
+#: src/features/auth/screens/LoginScreen.tsx:501
+msgid "Mã mời làm việc (XXXX-XXXX)"
+msgstr "Mã mời làm việc (XXXX-XXXX)"
+
 #: src/features/tasks/components/TagScanner.tsx:347
 msgid "Mã thẻ chỉ gồm chữ, số và dấu -"
 msgstr "Mã thẻ chỉ gồm chữ, số và dấu -"
@@ -3953,8 +3980,8 @@ msgstr "Mặt của ảnh cận"
 msgid "Mất kết nối"
 msgstr "Mất kết nối"
 
-#: src/features/auth/screens/LoginScreen.tsx:443
-#: src/features/auth/screens/LoginScreen.tsx:447
+#: src/features/auth/screens/LoginScreen.tsx:458
+#: src/features/auth/screens/LoginScreen.tsx:462
 msgid "Mật khẩu"
 msgstr "Mật khẩu"
 
@@ -4277,7 +4304,6 @@ msgstr "Nhập email hoặc số điện thoại đăng nhập. Liên kết đ�
 #: src/features/health/screens/ReportScreen.tsx:490
 #: src/features/requests/screens/AskScreen.tsx:321
 #: src/features/tasks/components/BlockedSheet.tsx:101
-#: src/features/tasks/components/StepCard.tsx:371
 msgid "Nhập ghi chú"
 msgstr "Nhập ghi chú"
 
@@ -4309,15 +4335,19 @@ msgstr "Nhập lý do"
 msgid "Nhập lý do cho chủ trại"
 msgstr "Nhập lý do cho chủ trại"
 
+#: src/features/auth/screens/LoginScreen.tsx:131
+msgid "Nhập mã mời 8 ký tự do chủ trại cung cấp."
+msgstr "Nhập mã mời 8 ký tự do chủ trại cung cấp."
+
 #: src/features/tasks/components/StepCard.tsx:369
-msgid "Nhập mã tai, cách nhau dấu phẩy"
-msgstr "Nhập mã tai, cách nhau dấu phẩy"
+#~ msgid "Nhập mã tai, cách nhau dấu phẩy"
+#~ msgstr "Nhập mã tai, cách nhau dấu phẩy"
 
 #: src/features/tasks/components/TagScanner.tsx:239
 msgid "Nhập mã thẻ"
 msgstr "Nhập mã thẻ"
 
-#: src/features/auth/screens/LoginScreen.tsx:449
+#: src/features/auth/screens/LoginScreen.tsx:464
 msgid "Nhập mật khẩu"
 msgstr "Nhập mật khẩu"
 
@@ -4347,7 +4377,7 @@ msgstr "Nhập số lô"
 msgid "Nhập số thẻ"
 msgstr "Nhập số thẻ"
 
-#: src/features/auth/screens/LoginScreen.tsx:127
+#: src/features/auth/screens/LoginScreen.tsx:129
 msgid "Nhập tài khoản và mật khẩu."
 msgstr "Nhập tài khoản và mật khẩu."
 
@@ -4556,8 +4586,8 @@ msgid "Quay về Đang xử lý"
 msgstr "Quay về Đang xử lý"
 
 #: src/features/tasks/components/StepCard.tsx:106
-msgid "Quay video · sắp có"
-msgstr "Quay video · sắp có"
+#~ msgid "Quay video · sắp có"
+#~ msgstr "Quay video · sắp có"
 
 #: src/features/auth/screens/ResetPasswordScreen.tsx:150
 msgid "Quên\n"
@@ -4565,7 +4595,7 @@ msgid "Quên\n"
 msgstr "Quên\n"
 "mật khẩu"
 
-#: src/features/auth/screens/LoginScreen.tsx:497
+#: src/features/auth/screens/LoginScreen.tsx:564
 msgid "Quên mật khẩu?"
 msgstr "Quên mật khẩu?"
 
@@ -4771,8 +4801,8 @@ msgid "Sốt cao"
 msgstr "Sốt cao"
 
 #: src/features/tasks/components/StepCard.tsx:203
-msgid "Sửa"
-msgstr "Sửa"
+#~ msgid "Sửa"
+#~ msgstr "Sửa"
 
 #. placeholder {0}: line.earTagCode ?? t`con chưa có số`
 #: src/features/tasks/components/IntakeParts.tsx:265
@@ -4860,14 +4890,14 @@ msgstr "Tại chỗ"
 msgid "Tại chỗ"
 msgstr "Tại chỗ"
 
-#: src/features/auth/screens/LoginScreen.tsx:392
-#: src/features/auth/screens/LoginScreen.tsx:395
+#: src/features/auth/screens/LoginScreen.tsx:407
+#: src/features/auth/screens/LoginScreen.tsx:410
 #: src/features/support/screens/SupportTicketScreen.tsx:357
 msgid "Tài khoản"
 msgstr "Tài khoản"
 
 #. js-lingui-explicit-id
-#: src/features/auth/hooks/profile.ts:43
+#: src/features/auth/hooks/profile.ts:53
 msgid "field.profile.noFarm"
 msgstr "Tài khoản chưa thuộc trang trại nào đang hoạt động."
 
@@ -4956,7 +4986,7 @@ msgstr "TB"
 msgid "Tên"
 msgstr "Tên"
 
-#: src/features/auth/screens/LoginScreen.tsx:411
+#: src/features/auth/screens/LoginScreen.tsx:426
 msgid "Tên đăng nhập / SĐT"
 msgstr "Tên đăng nhập / SĐT"
 
@@ -5307,8 +5337,8 @@ msgid "Tới giờ làm"
 msgstr "Tới giờ làm"
 
 #: src/features/tasks/components/StepCard.tsx:349
-msgid "Tôi xác nhận:"
-msgstr "Tôi xác nhận:"
+#~ msgid "Tôi xác nhận:"
+#~ msgstr "Tôi xác nhận:"
 
 #: src/features/profile/screens/PointsDetailScreen.tsx:176
 msgid "Tổng điểm"
@@ -5731,8 +5761,8 @@ msgstr "Xem ảnh {name}"
 
 #. placeholder {0}: clock(p.takenAt)
 #: src/features/tasks/components/StepCard.tsx:219
-msgid "Xem ảnh lúc {0}"
-msgstr "Xem ảnh lúc {0}"
+#~ msgid "Xem ảnh lúc {0}"
+#~ msgstr "Xem ảnh lúc {0}"
 
 #: src/features/tasks/screens/FeedRunScreen.tsx:282
 msgid "Xem ảnh máng"
@@ -5789,7 +5819,7 @@ msgstr "Xoá & chụp mới"
 msgid "Xoá bộ lọc"
 msgstr "Xoá bộ lọc"
 
-#: src/features/auth/screens/LoginScreen.tsx:420
+#: src/features/auth/screens/LoginScreen.tsx:435
 msgid "Xoá tài khoản"
 msgstr "Xoá tài khoản"
 
@@ -5829,8 +5859,8 @@ msgid "Xong {at}"
 msgstr "Xong {at}"
 
 #: src/features/tasks/components/StepCard.tsx:465
-msgid "Xong bước này"
-msgstr "Xong bước này"
+#~ msgid "Xong bước này"
+#~ msgstr "Xong bước này"
 
 #: src/features/tasks/components/SolarShiftArc.tsx:390
 #: src/features/tasks/screens/HomeScreen.tsx:370

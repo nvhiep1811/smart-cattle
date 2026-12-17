@@ -603,7 +603,7 @@ export const StaffProfilePage: React.FC = () => {
                   >
                     <RotateCcw className="h-[18px] w-[18px]" aria-hidden />
 
-                    <Trans>Nhận lại làm việc</Trans>
+                    <Trans>Mời làm việc lại</Trans>
                   </Button>
                 ) : w.state === 'INVITED' || w.state === 'INVITE_EXPIRED' ? (
                   <Button
