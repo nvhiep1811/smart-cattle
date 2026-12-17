@@ -21,7 +21,7 @@ import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { useKeepPaper } from '../hooks/useIntake';
 import { confirmAction } from '../utils/confirm';
-import { uploadPaperPage } from '../utils/stepPhotoUpload';
+import { uploadPaperPage } from '@/features/evidence';
 import { PageCamera, type PagePhoto } from './PageCamera';
 
 export const PAPER_ICON = {

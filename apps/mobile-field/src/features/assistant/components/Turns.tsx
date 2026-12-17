@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { agentFieldLabel, agentValueLabel, detectLocale, formatters } from '@smartcattle/i18n';
-import { Image } from 'expo-image';
+import { Mascot } from '@/components/ui/Mascot';
 import { ChevronRight, ShieldAlert } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -17,32 +17,6 @@ import {
 import { ENUM_LABEL, FACT_LABEL, FCR_REASON_LABEL, KIND_LABEL } from './labels';
 
 const DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?)?$/;
-
-/** The cow mascot, as the assistant's round face. */
-export function Mascot({ size }: { size: number }) {
-  const insetSize = Math.round(size * 0.82);
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: colors.surface,
-        borderWidth: 1.5,
-        borderColor: colors.brand,
-        alignItems: 'center',
-        justifyContent: 'center',
-        overflow: 'hidden',
-      }}
-    >
-      <Image
-        source={require('@/assets/images/onboarding/cow-head.png')}
-        contentFit="contain"
-        style={{ width: insetSize, height: insetSize }}
-      />
-    </View>
-  );
-}
 
 /** What the worker said, right-aligned on soft green. */
 export function UserBubble({ text, faded }: { text: string; faded?: boolean }) {

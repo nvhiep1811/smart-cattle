@@ -19,7 +19,7 @@ import {
 import type { StepFile } from './useStepFiles';
 import type { Photo } from '@/features/scan';
 import { keepCowPhoto } from '../utils/evidencePhotos';
-import { uploadStepPhoto } from '../utils/stepPhotoUpload';
+import { uploadStepPhoto } from '@/features/evidence';
 import { isOffline, localStamp, outbox, sendOrQueue } from '@/sync';
 import type { TaskTarget } from '@/api/acceptance.api';
 

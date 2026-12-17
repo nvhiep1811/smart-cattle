@@ -73,7 +73,8 @@ import {
 } from '../utils/fieldHandoff';
 import { Composer, type ComposerHandle } from './Composer';
 import { HandoffCard } from './HandoffCard';
-import { AssistantMessage, AssistantText, AssistantTurn, Mascot, UserBubble } from './Turns';
+import { Mascot } from '@/components/ui/Mascot';
+import { AssistantMessage, AssistantText, AssistantTurn, UserBubble } from './Turns';
 
 type Suggestion = { icon: LucideIcon; text: string; tone: string };
 

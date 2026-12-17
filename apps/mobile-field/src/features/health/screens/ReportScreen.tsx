@@ -42,7 +42,7 @@ import {
   TextField,
   type TileTone,
 } from '@/components/ui';
-import { EvidenceCamera } from '@/features/tasks';
+import { EvidenceCamera } from '@/features/evidence';
 import { useProfile } from '@/hooks/useAuth';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';

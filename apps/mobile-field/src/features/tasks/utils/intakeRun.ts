@@ -1,5 +1,6 @@
 import { readingNumber } from '../../../i18n/fieldNumber.ts';
-import { CLOSE_UPS, SIDES, type Side, type SkinSetDraft } from '../../health/utils/skinSet.ts';
+import { CLOSE_UPS, SIDES, type Side } from '../../../lib/skinSetSlots.ts';
+import type { SkinSetDraft } from '@/features/health';
 
 /**
  * Nhập bò, cow by cow (canvas "Nhập bò"): which cow is next, how far the intake is, the keypad's typing and what the

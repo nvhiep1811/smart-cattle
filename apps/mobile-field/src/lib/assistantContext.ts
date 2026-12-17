@@ -1,8 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type {
-  AssistantScreenContext,
-  TodayTaskHint,
-} from '@/features/assistant/utils/fieldHandoff';
+import type { AssistantScreenContext, TodayTaskHint } from '@/features/assistant';
 
 export interface ActiveCowContext {
   cattleId: string;
