@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+  '/auth/sessions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List my active device sessions */
+    get: operations['listAccountSessions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/sessions/{sessionId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Revoke one of my sessions */
+    delete: operations['revokeAccountSession'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/sessions/revoke-others': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Revoke my other sessions without signing out this device */
+    post: operations['revokeOtherAccountSessions'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/notifications/events/{id}/destination': {
     parameters: {
       query?: never;
@@ -1865,14 +1916,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Quote an annual plan for the owner account
-     * @description Requires FARM_OWNER access to the selected farm. Uses the authenticated owner's
-     *     plan and current usage across all of their farms. Quoting does not change any data.
-     *     For RENEW, the target plan and cows match the effective paid owner term or its pending scheduled change.
-     *     payableVnd is the current annual formula price, appliesAt is the term's effective end,
-     *     and endsAt is 12 months after appliesAt. The order endpoint enforces the renewal window.
-     *     For a scheduled positive-price change, requesting the current or scheduled selection
-     *     returns the scheduled target as RENEW. Upgrades use the configured minimum charge.
+     * Compatibility alias for POST /account/quote
+     * @deprecated
      */
     post: operations['quoteOwnerSubscription'];
     delete?: never;
@@ -1891,8 +1936,10 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Quote an annual plan for the owner account
-     * @description Uses the same request, authorization and quote calculation as POST /subscription/quote.
+     * Quote a plan for the owner account
+     * @description Requires FARM_OWNER access to the selected farm. Uses current usage across the owner's farms.
+     *     For fixed pricing choose 1 or 12 months. Legacy formula plans use herd size.
+     *     A quote does not start a payment or change the subscription. Renewal window checks apply at order time.
      */
     post: operations['quoteOwnerAccountPlan'];
     delete?: never;
@@ -6835,10 +6882,2417 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/directory/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Account, farm and payment events, newest first */
+    get: operations['listPlatformDirectoryEvents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/farms/{id}/usage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One farm's successful AI operations this business month, stored files and active members */
+    get: operations['getPlatformFarmUsage'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/network/cards': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Current farms with their members, oldest first, paged; query matches farm or member names, marks ignored */
+    get: operations['listPlatformFarmCards'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/network/farms': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Farms of up to 12 provinces with their members (map close up) */
+    get: operations['listPlatformProvinceFarms'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/network/farms/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One farm with its members */
+    get: operations['getPlatformNetworkFarm'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/network/people/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Where one account works */
+    get: operations['getPlatformNetworkPerson'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/network/summary': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The network in numbers (map far out, panel totals, replay histogram) */
+    get: operations['getPlatformNetworkSummary'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/notifications': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Newest 30 notices and unread row totals across the shared Super Admin inbox */
+    get: operations['getPlatformNotifications'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/notifications/{id}/read': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark one notice read, including an already read notice */
+    post: operations['readPlatformNotification'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/notifications/read-all': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark all notices read */
+    post: operations['readAllPlatformNotifications'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/notifications/subjects/{subjectId}/read': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark notices about one subject read */
+    post: operations['readPlatformSubject'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/payments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Subscription orders across every farm, newest first
+     * @description SUPER_ADMIN only; read-only. state is APPLIED once the order's settlement was applied (or credit covered it), else the stored order status.
+     */
+    get: operations['listPlatformOrders'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/stats/activity': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Platform use over a window of days
+     * @description Each active account-day counts under the role held at the end of that day (OWNER if an active owner membership, else WORKER if an active worker one, else OTHER), from the membership history; Super Admins are left out. The funnel follows accounts created in the window by provenance. topFarms counts successful AI operations completed in the window. Emails are counted by when they were queued.
+     */
+    get: operations['getPlatformActivity'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/stats/overview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Platform overview for the console dashboard
+     * @description SUPER_ADMIN only. Live counts of farms (all, ACTIVE, SUSPENDED, created in the window), accounts (all, created in the window, owners and workers with an ACTIVE membership, disabled), paying farms (ACTIVE unexpired subscription on a plan priced above zero) and free farms (the rest), MRR (sum of contracted price / billing period captured at settlement, never inflated retroactively by catalog repricing), farms per plan, pending and reconciliation-required orders, and the gross VND of APPLIED subscription settlements per Vietnam calendar month across [from, to). Not net accounting revenue; no farm sales or operational data.
+     */
+    get: operations['getPlatformOverview'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/users/{id}/activity': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The days an account was active */
+    get: operations['getPlatformAccountActivity'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/users/{id}/farms': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The farms an account belongs to (SUPER_ADMIN only)
+     * @description Every membership of the account, owners first then by join time, with the farm's identity, place and state, the account's role and membership state, and the farm's current plan (planName null without an ACTIVE subscription). Platform metadata only, no farm business data.
+     */
+    get: operations['listPlatformAccountFarms'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/agent/action-proposals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List own agent proposals in the selected farm, newest first
+     * @description Disabled with APP_AGENT_ACTIONS_ENABLED=false (503). Lists proposals the caller created from their own conversations; MCP-origin proposals stay on the approval page. FIELD_WORKER callers see only care_record.create, feeding_log.create, vaccination_record.create and growth_record.create rows, matching the single-proposal role rules. status filters the projected lifecycle, so an overdue PENDING proposal matches EXPIRED, not PENDING.
+     */
+    get: operations['listActionProposals'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/approvals/mcp/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['proposalId'];
+      };
+      cookie?: never;
+    };
+    /**
+     * View immutable proposal preview and result without any state transition
+     * @description Requires the original creator's verified Core human session and current original grant,
+     *     client proposal scope, allowed farm, membership, account version, and operation-specific role.
+     *     Revalidates business eligibility for live proposals. No business/state/audit write on GET.
+     *     Eligibility reads can lock existing rows; GET does not extend expiry or execute any command.
+     *     Anonymous users are sent through /approvals/login with a saved internal canonical UUID path only;
+     *     /mcp/login remains a native human-login alias when MCP is enabled.
+     *     Query strings, foreign/encoded paths, and arbitrary return URLs are not accepted as saved approval returns.
+     */
+    get: operations['viewOwnMcpProposal'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/approvals/mcp/{id}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['proposalId'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Human confirmation followed by shared business execution
+     * @description Requires the native browser-session CSRF token. All actor/farm/client/grant/command data comes
+     *     from the immutable stored proposal, never form fields. Confirm and execute are separate transactions;
+     *     a failed execution retains retryable CONFIRMED_PENDING_EXECUTION until original expiry.
+     *     Farm-first locks, refreshed SQL rights, original grant/current client scope, shared validators,
+     *     and before-commit rights/expiry fencing prevent stale or duplicate writes.
+     *     Concurrent/double-click/lost-ack retries return the same committed result and one EXEC_OK.
+     *     A new authorization grant never revives the original proposal's revoked/expired grant.
+     */
+    post: operations['approveOwnMcpProposal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/approvals/mcp/{id}/reject': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['proposalId'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reject a pending proposal without any domain write */
+    post: operations['rejectOwnMcpProposal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/worker-activations/accept': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Set the first password with an activation code
+     * @description Same effect and seat rules as accepting an email invitation. The code is single-use.
+     */
+    post: operations['acceptFarmWorkerActivation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/worker-activations/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check an activation code and show whose account it activates
+     * @description Case, spaces and the dash are ignored. Unknown, used or expired codes return 400.
+     */
+    post: operations['previewFarmWorkerActivation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/care-plans/catch-up': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Owner reads the lot vaccine doses sick cows missed that are due by the date (tiêm bù)
+     * @description A lot's vaccine handed out on its plan day leaves out the lot's cows whose case is open; each keeps the dose, due from the day its case closes NOT_SICK, or a week after it closes RECOVERED, dropped when it is culled. Listed while due, the cow active and well, and not done: waiting (no task) or handed out (its task's status).
+     */
+    get: operations['listVaccineCatchUps'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/care-plans/catch-up/assign': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Owner hands the doses due of one vaccine out as one vaccine task naming the cows */
+    post: operations['assignVaccineCatchUps'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/care-plans/hand-out': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner hands the lots' plans out to their keepers for the coming days
+     * @description Each plan item of a lot with keepers on its day becomes one work task for the primary keeper, shared with the other (the other leads when the primary is busy then). Items already handed out, called off, or whose time has passed are left alone; an item neither keeper is free for stays for the owner. The web asks when the day's work opens; naming keepers and applying a plan hand out the next week by themselves.
+     */
+    post: operations['handOutCarePlans'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/cattle/{cattleId}/last-check': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        cattleId: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * A cow's last full check in its record, with its skin set
+     * @description Any member. The newest of the cow's accepted readings (READINGS) and the intake it came in by (INTAKE): when, what was measured and its skin set. Readings not yet accepted are not the cow's (held), so they are not shown; a side photo of accepted readings may be read by anyone of the farm. Null when the cow has no check in its record, or is not of the farm.
+     */
+    get: operations['getCattleLastCheck'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/cattle/{cattleId}/owner-readings': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        cattleId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner records weight, temperature, and condition for an active cow (strictly no photos)
+     * @description Takes effect immediately with no review step, writes history heading "Chủ trại ghi · không ảnh · HH:mm", opens or updates a health case when fever or symptoms are present, and optionally moves a symptomatic cow into an active isolation barn while keeping its lot.
+     */
+    post: operations['recordOwnerReading'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/cattle/{id}/intake-record': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** How a cow came into the herd by an intake, with its skin scans */
+    get: operations['cattleIntakeRecord'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/ear-tags': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The ear-tag stock (kho thẻ tai), all or of one status, with the count of each status
+     * @description A tag's status is read from the herd by code. FREE: bought in, not handed out. ISSUING: held by an intake still to be accepted (intakeStep WAITING before its cow is recorded, RECORDED once recorded, REVIEW while the handed-in intake waits for the owner). ON_CATTLE: a cow in the herd wears it. NEEDS_REPLACEMENT: it fell off or broke on a cow still in the herd, to be put back with the same number. LEFT: its cow was sold or died; the tag went with it and is never handed out again. LOST: a tag of the stock lost or broken before any cow wore it. Every cow's code is in the stock: a new cow, or a cow given a new code, adds its tag if the stock lacks it; a tag a cow arrives with by an intake joins the stock when the intake is accepted.
+     */
+    get: operations['listEarTags'];
+    put?: never;
+    /** Owner adds tags bought in; a code already in the stock is left as it is */
+    post: operations['addEarTags'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/ear-tags/{id}/fell': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Owner reports that the tag of a cow still in the herd fell off or broke */
+    post: operations['reportFallenEarTag'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/ear-tags/{id}/lost': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Owner writes a free tag off as lost or damaged */
+    post: operations['writeOffEarTag'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/ear-tags/{id}/retagged': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Owner records that the cow wears the same number again */
+    post: operations['retagEarTag'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/work-schedule': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The farm's working day (any active member)
+     * @description Farm-local times. `data` is null until the owner sets a schedule; there is no implied default, so clients show no work/break status then.
+     */
+    get: operations['getFarmWorkSchedule'];
+    /**
+     * Replace the farm's working day (FARM_OWNER only)
+     * @description Full replace; breaks left out are removed. Whole minutes only, start before end (a shift does not cross midnight), at most 4 breaks, each strictly inside the shift and not touching or overlapping another. Breaks are returned in time order.
+     */
+    put: operations['replaceFarmWorkSchedule'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/workers/{membershipId}/activation-code': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Issue a new activation code / QR, replacing any pending link or code (FARM_OWNER only)
+     * @description Only for a worker who has not activated yet and has not left (else 409). Same seat rules as resending an invitation. The code is shown once; `link` is what the QR encodes.
+     */
+    post: operations['issueFarmWorkerActivationCode'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/workers/{membershipId}/offboard': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record that a worker left and close their access (FARM_OWNER only)
+     * @description Keeps history. Disables the membership, records date/reason/note, releases barns, revokes any pending activation link/code and the membership's devices/login origins, without revoking the shared account even when this was its last farm. Reassigns open standalone work tasks to `handoverMembershipId` when given. Schedule-generated tasks follow their schedule; see `openScheduledTasks` in the summary. This scoped security transition remains available in READ_ONLY, including only the departing worker's existing standalone-task handover. Target/version/timing/overlap rules still apply; ordinary task PATCH and worker-profile writes remain blocked. Task and access changes roll back together. Stale version or a worker who already left returns 409.
+     */
+    post: operations['offboardFarmWorker'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/workers/{membershipId}/password-reset-code': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Issue a one-time password reset code for an activated worker (FARM_OWNER only)
+     * @description For a worker who forgot their password. The worker enters the code with a new password in the field app, which calls POST /auth/reset-password (the code is the resetToken; dashes, spaces and case are ignored). Valid 24 hours, single use, bound to the current password; issuing a new code voids the previous one, and a successful reset ends every session. 409 when the worker is not activated yet (issue an activation code), has left, or the account is shared (a platform role or any other ACTIVE membership): another farm relies on the same identity, so that worker resets by email instead.
+     */
+    post: operations['issueFarmWorkerPasswordResetCode'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/workers/{membershipId}/rehire': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Legacy direct rehire is refused; use an explicit REHIRE consent invitation
+     * @deprecated
+     * @description Checks Owner authority and expectedVersion, then returns 409 CONFLICT without mutation. Use POST /farms/{farmId}/worker-invitations with intent REHIRE, prior membershipId, expectedVersion, reason and new startDate. The Worker must log in afresh and consent; original membership/history remain, previous employment is snapshotted to audit.
+     */
+    post: operations['rehireFarmWorker'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/workers/{membershipId}/sign-out': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Require fresh authentication for this farm and revoke its worker device bindings (FARM_OWNER only)
+     * @description Advances only this membership's authentication-origin cutoff and revokes only its Sync devices.
+     *     Does not change global tokenVersion/password/profile or revoke other farms. Old bearer/refresh/browser/MCP
+     *     origins fail this farm with FARM_REAUTHENTICATION_REQUIRED (403); refresh keeps its original origin.
+     *     Active membership is usable after a fresh credential login. Revoked Sync installation needs new binding/bootstrap.
+     */
+    post: operations['signOutFarmWorker'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/workers/{membershipId}/summary': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Last 7 days of work, open tasks and devices of a worker (FARM_OWNER only) */
+    get: operations['getFarmWorkerSummary'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/field-requests': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Owner lists every request of the farm; a worker lists only their own */
+    get: operations['listFieldRequests'];
+    put?: never;
+    /** Send a request to the farm owner */
+    post: operations['createFieldRequest'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/field-requests/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getFieldRequest'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/field-requests/{id}/assign': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner approves a PENDING move and creates a work task for the chosen member
+     * @description The owner picks the member. If the cattle already moved, use record. For a move, the cows must share a lot and the destination must fit the whole group. A destination held by another lot, or occupied without a lot, returns 409 with code `BARN_HELD_BY_OTHER_LOT`. The destination is checked again on approval.
+     */
+    post: operations['assignFieldRequest'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/field-requests/{id}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** The requester withdraws a PENDING request */
+    post: operations['cancelFieldRequest'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/field-requests/{id}/close': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner closes an ASSIGNED request whose linked task is CANCELLED
+     * @description Explicit reconciliation only, with current expectedVersion and a nonblank reason.
+     *     Changes request status to CANCELLED and records closeReason/closedBy/closedAt while preserving
+     *     the original ASSIGN_TASK decision, decidedBy/decidedAt and workTaskId. Never creates movement,
+     *     changes cattle, completes/reopens work or requires cattle to still be active in the original barn.
+     *     No extra notification is emitted: the existing assignment decision is not relabelled as closure.
+     *     Current Owner authority is rechecked before replay; stale versions or noncancelled work return 409.
+     */
+    post: operations['closeAssignedFieldRequest'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/field-requests/{id}/order': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Owner acknowledges a PENDING supply request (purchasing happens outside this API) */
+    post: operations['orderFieldRequest'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/field-requests/{id}/record': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner writes the movement log and closes the request
+     * @description Time used: body `movedAt`, else the worker's `alreadyMovedAt`, else the linked task's `completedAt`
+     *     (ASSIGNED requests whose task is not COMPLETED return 409), else now.
+     */
+    post: operations['recordFieldRequest'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/field-requests/{id}/reject': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['rejectFieldRequest'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-cases': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** Open cases of cows on the farm (waiting for a decision first), or the latest 100 closed ones */
+    get: operations['listHealthCases'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-cases/{id}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** A case with its log (reports, treatments, decisions), oldest first */
+    get: operations['getHealthCase'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-cases/{id}/assign': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Hand one of the day's plan tasks to a worker as a work task of the case (owner)
+     * @description A HIGH priority work task "<title> · <cattle code>" at the item's time, with a spec of the item's type linked to the case. A shot of the plan's drug asks for the ear tag and the dose given (a vial photo optional). Once the work is accepted it goes into the case: a shot as a treatment record (dose given, the drug's withdrawal), a temperature task as a report.
+     */
+    post: operations['assignTreatmentTask'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-cases/{id}/cull': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Hand out culling the cow of a case closed as culled (owner)
+     * @description Only for a CLOSED case with outcome CULLED whose cow is still on the farm. A "cull" work task (strict review: the vet's record and photos) goes to the person. The cow stays on the farm until the owner accepts the handed-in work; it then leaves (exit type CULL, out of its barn and lot) at the time the work was handed in. A returned task changes nothing. The case's log gets CULL, then EXITED.
+     */
+    post: operations['giveCaseCull'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-cases/{id}/day': {
+    parameters: {
+      query: {
+        date: string;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** The case's plan tasks on a date, by time, with what was handed out (owner) */
+    get: operations['treatmentPlanDay'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-cases/{id}/decision': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * The owner moves the case
+     * @description WATCH from SUSPECTED or TREATING → MONITORING; TREAT from SUSPECTED, MONITORING or REVIEW → TREATING; NOT_SICK from SUSPECTED or MONITORING → CLOSED/NOT_SICK (note required); RECOVERED from MONITORING, TREATING or REVIEW → CLOSED/RECOVERED; CULL from any open status → CLOSED/CULLED (note required). A diagnosis may be set with any action. expectedVersion must be the case's current version. When RECOVERED or NOT_SICK leaves the cow in an isolation barn, walking it back is handed out at once (returnTaskId is set): to its lot's barn, else the barn it was pulled from, to the worker who pulled it out (else a worker of that barn), from the next five minutes; when that cannot be given the case waits for POST /health-cases/{id}/return. Reports of a case closed NOT_SICK stay in its log but no longer count in health scores or attention lists.
+     */
+    post: operations['decideHealthCase'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-cases/{id}/plan': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Apply a treatment protocol to the case from a start date (owner)
+     * @description templateId must be a CATTLE care template (400 otherwise). A copy is kept on the case with doses worked out from the cow's last weighing: a unit "<u>/10kg" or "<u>/100kg" becomes "<u>" times weight (409 when the cow was never weighed); a new round ends the plan in force. The case becomes TREATING (diagnosis = the protocol's disease when none), contagious when the protocol says so; event TREAT.
+     */
+    post: operations['applyTreatmentPlan'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-cases/{id}/return': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Hand out walking a recovered cow back from isolation (owner)
+     * @description Only for a CLOSED case that ended RECOVERED or NOT_SICK (or was closed before the book, no outcome) whose cow stands in isolation. The cow can return to a barn of its lot or a vacant, unreserved ordinary barn. A barn held by another lot or occupied without a lot returns 409 with code `BARN_HELD_BY_OTHER_LOT`. A "move" work task (ear tag as evidence) goes to the person; the cow is moved only when the owner accepts the handed-in task (at the time it was handed in), and not if its case reopened meanwhile. The case's log gets RETURN, then RETURNED.
+     */
+    post: operations['giveCaseReturn'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-cases/{id}/similar': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * Up to 3 older cases of the farm that looked like this one, best first
+     * @description Reported symptoms are read into families with weights (skin nodules, lameness, bloating, mouth sores 2; breathing, diarrhoea 1.5; swollen nodes 1.2; fever 0.6, also from 39.5 °C; eating less 0.5). Two cases match when what they share weighs at least 1. percent = 0.6 × weighted overlap + time of year (within 14 days 0.25, 30 days 0.15, 60 days 0.05; across years by day of year) + the same barn 0.1 or the same kind of barn 0.05. Only cases opened before this one count, from the farm's latest 2000. A reference, never a diagnosis.
+     */
+    get: operations['similarHealthCases'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-cases/states': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** Each cow's open case, and closed cases still keeping a cow from sale (any member, for the field app) */
+    get: operations['listCowHealthStates'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-cases/work': {
+    parameters: {
+      query: {
+        date: string;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Every treated cow's plan tasks on a date, for the day's work board (owner)
+     * @description The tasks of each open case's plan in force on the date, by time, with the cow, the dose and what to hand in. One not handed out is suggested to the least loaded person of the cow's barn free for its window (none when nobody is). Hand one out with POST /health-cases/{id}/assign.
+     */
+    get: operations['listTreatmentWork'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-records/{id}/photos': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * Photos of a health report, in the order they were bound
+     * @description The report's writer and the farm's owners; others 404. Each file has a downloadPath (access is checked again on download).
+     */
+    get: operations['listHealthRecordPhotos'];
+    put?: never;
+    /**
+     * The report's writer binds scanned photos to it
+     * @description Upload each photo first with POST /attachments/uploads (purpose HEALTH_RECORD_EVIDENCE, parentId the record id, JPEG/PNG) and wait until it is READY. Only the writer, within 24 hours of the report (409 after); up to 5 per call, 10 in all; each call adds to the photos before. Returns all bound photos.
+     */
+    post: operations['bindHealthRecordPhotos'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-signs': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The signs a report can pick, with their points (any member)
+     * @description The built-in signs, then the farm's own (codes F_XXXXXXXX, one point, or contagious and urgent). Triage of a report (server-side, also shown by the field app before sending): a contagious or urgent sign, 40 °C or more, or 3 points → PULL out now (may be separated at once); 2 points or 39.5–39.9 °C (1 point) → WATCH; the rest → NOTE.
+     */
+    get: operations['listHealthSigns'];
+    put?: never;
+    /**
+     * Owner puts a sign on the farm's list (one a worker typed at an intake)
+     * @description The same words as a sign on the list give that sign back. With intakeTaskId, the cows of that intake (not yet in the herd) that showed the typed sign show the listed one instead.
+     */
+    post: operations['addHealthSign'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/intake-orders': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner gives an intake (nhập bò) as one work task, one line per cow
+     * @description The task "Nhập N bò <breed>" (type intake, review verify) goes to the assignee, shared with an optional second field worker. One line per cow, 1 to 50 in all: earTagCodes are free tags of the stock, held for it (ISSUING) until its cows join the herd or it is called off; ownTagCodes are tags cows arrive with whose numbers are known (stored in capitals; 409 when the farm already has the number as a tag or a cow, or another open intake brings it); ownTagsUnknown counts cows whose tags are read off them on arrival (earTagCode null until then; the work cannot be handed in while one is missing). A cow's own tag joins the stock when the intake is accepted. The cows go into the barn named, and moreBarnIds when it is too small (empty barns, not for isolation; a free place for each): into its running lot, or a new lot "<breed> · dd/MM" when it stands empty. The people doing it record each cow (PUT lines/{position}) and scan its skin; accepting the handed-in work brings the cows into the herd.
+     */
+    post: operations['giveIntakeOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/intake-orders/self': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner enters 1 to 50 cows directly from the seller's sheet in one transaction
+     * @description Records a self-entered intake order (no work task, no review step), opens an optional new barn, starts a new lot on the empty barns, admits each cow, and writes initial health readings when temperature or condition is provided.
+     */
+    post: operations['enterSelfIntake'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/intake-scans/{id}/image': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** A scan's photo (the owner and the people doing the intake; anyone of the farm once the cow is in the herd) */
+    get: operations['intakeScanImage'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/lot-documents/{documentId}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        documentId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Owner, a paper renamed (who and when are kept) */
+    patch: operations['renameLotDocument'];
+    trace?: never;
+  };
+  '/lot-keepers': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** Owner reads who keeps each running lot from today on (one worker, one lot) */
+    get: operations['listRunningLotKeepers'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{id}/care-plan/edits': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Change one stretch of the lot's plan, from today on (owner only)
+     * @description Sửa lặp lại / Thêm việc on the lot's calendar. The days fromDay..toDay of the row named by slot ("HH:MM|title") take task from now on (no task: those days are taken out); without slot, task is added as a new row. The rest of a changed row keeps its days and step, so a stretch in the middle of a repeating row splits it in three. Days before today, barn chores past the plan's last day, and two rows of the same slot on one day are refused (400); an unknown slot is 404. A shared method is never changed by a lot. Work already handed out for the items changed, not started yet, is cancelled (reason "Lịch lô đã đổi") and the next week handed out again as the plan now has it.
+     */
+    post: operations['editLotCarePlan'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{id}/keepers': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** A lot's keepers over time (người phụ trách), oldest first */
+    get: operations['listLotKeepers'];
+    /**
+     * Owner hands the lot over to one or two keepers from a date (bàn giao lô), done whole or not at all
+     * @description One handover (spec docs/superpowers/specs/2026-11-29-ban-giao-lo-design.md), once per Idempotency-Key: the same key and body answer the same handover again. Rows from the date on are replaced, earlier ones end the day before. The lot's work from the date on is sorted task by task: not started and not late goes to the new keepers (the primary, or the other when the primary is busy then) = MOVED; started, handed in or returned stays = KEPT_STARTED; late and not started stays unless overdue=MOVE = KEPT_OVERDUE (moved late work is excused for its new keeper); work the owner gave someone else stays = KEPT_ASSIGNED; nobody of the new keepers free then = LEFT_BUSY (stays, for the owner); only who works along changed = SHARED. The next week is handed out after.
+     */
+    put: operations['setLotKeepers'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{id}/keepers/preview': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Owner sees what a handover would do; nothing is written (id is null) */
+    post: operations['previewLotKeepers'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{lot}/documents': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        lot: string;
+      };
+      cookie?: never;
+    };
+    /** Owner, the lot's papers (tủ hồ sơ), from the intakes accepted into it */
+    get: operations['listLotDocuments'];
+    put?: never;
+    /** Owner attaches purchase or sale papers (images or PDF) directly into a lot's cabinet */
+    post: operations['createLotDocument'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/reading-side-photos/{id}/image': {
+    parameters: {
+      query?: {
+        /** @description A thumbnail of this long edge */
+        w?: 160 | 480;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** A sent side photo, whole or as a thumbnail, for the owner and the people of its work */
+    get: operations['sidePhotoImage'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/sale-plans/{id}/close': {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description Đóng phiếu, only when partly delivered: cows not delivered leave it, it completes, and its run not decided yet is called off as on cancel. */
+    post: operations['closeSalePlan'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/sale-plans/{id}/deliveries': {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Xác nhận đã giao
+     * @description One transaction, in this order. 1) Every boarded cow is checked for withdrawal at its boarding time; one blocked cow stops it all (409, nothing written). 2) Their readings are accepted into each cow's record, as the worker's, at the time measured, and the run completes. 3) One sale at each cow's accepted weight × its price (else the ticket's), each cow sold at the time it boarded (the sale's soldAt is the last of them), buyer = the ticket's. 4) Cows not delivered leave the ticket, which completes, unless keepRest keeps them for a later run. 409 when the run is not handed in or the version changed; 400 when no cow boarded or a boarded cow has no price.
+     */
+    post: operations['deliverSalePlan'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/sale-plans/{id}/delivery': {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    /** Owner sees the ticket's Cân & giao bò, each cow with its full readings and the tạm tính */
+    get: operations['getSalePlanDelivery'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/sale-plans/candidates': {
+    parameters: {
+      query: {
+        productionBatchId: string;
+        /** @description The buyer's time (local business time) */
+        at: string;
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** Owner lists a lot's cows for a new ticket, each with its withdrawal clearance at the buyer's time */
+    get: operations['listSalePlanCandidates'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/sale-plans/delivery': {
+    parameters: {
+      query: {
+        workTaskId: string;
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** Owner finds the delivery a Cân & giao bò run belongs to (Duyệt kết quả); 404 when the task is no ticket's run */
+    get: operations['getSalePlanDeliveryOfTask'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/support-tickets/quota': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
+        'X-Farm-Id': components['parameters']['openapi-support-v1_components-parameters-FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** My ticket creation limits in the selected farm */
+    get: operations['getMySupportTicketQuota'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-task-links': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Where each task belongs, for the day's lists
+     * @description For each task the caller may see (a worker, only work given to them or that they help with): the work it is a cow's part of (partOfTaskId: a readings ticket of a run done cow by cow, shown inside that run, not on its own), and its lot (lotId: the lot plan's, the sale ticket's, the one lot of its cows, or its cow's; null for work of no lot). 400 over 50 ids.
+     */
+    get: operations['listWorkTaskLinks'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-task-reviews': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** Owner's review queue, the longest waiting first (at most 50) */
+    get: operations['listWorkTaskReviews'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/blocked': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * The assignee reports that open work cannot be done
+     * @description Only the assignee, only while PLANNED or IN_PROGRESS and not handed in. The reason and note are kept on the spec (review.blockedReason/blockedNote/blockedAt) and the owners get a HIGH notification. The owner decides with the existing work task commands (reassign, move, cancel); handing the task in clears the report.
+     */
+    post: operations['reportWorkTaskBlocked'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/evidence-files': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** Photos bound to the task's steps, for the assignee or a farm owner */
+    get: operations['listWorkTaskPhotos'];
+    put?: never;
+    /**
+     * The assignee binds scanned photos to one photo step
+     * @description Photos are WORK_TASK_EVIDENCE uploads for this task (see openapi-attachments-v1.yaml) that the scan marked READY. Only the assignee, only while PLANNED or IN_PROGRESS and not handed in, only on a 'cam' step. The step's submitted value becomes the ids of every photo bound to it, so it counts towards requiredDone; a photo is taken off with DELETE /work-tasks/{id}/evidence-files/{attachmentId} while the work is open.
+     */
+    post: operations['bindWorkTaskPhotos'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/evidence-files/{attachmentId}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        attachmentId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * The assignee takes a photo off its step while the work is open
+     * @description Only the assignee, only while PLANNED or IN_PROGRESS and not handed in (SUBMITTED or ACCEPTED). The step keeps its other photos; with none left it is not turned in. The file is let go (DELETE_PENDING; the attachment worker deletes the object and frees its capacity). A cow's photo on work done cow by cow (bath, hoof) puts that cow back to do.
+     */
+    delete: operations['unbindWorkTaskPhoto'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/hand-in': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * The assignee hands a started task in for the owner's review
+     * @description Only the assignee, only while IN_PROGRESS, and only when every required item is in (cam steps count once a scanned photo is bound; vid is not counted yet). Evidence then locks. The server then checks the work (see Check; feedings for now). An auto-reviewed task with every check PASS is accepted at once and completes at the hand-in time; any other waits as SUBMITTED. A FAIL makes it suspect and the owners get a HIGH "Nghi vấn" notification instead of the usual one. An accepted feeding leaves its open bags in the barn for the next meal. Handing in again while SUBMITTED or ACCEPTED returns the spec unchanged. A field worker can no longer finish a task that has a spec with /complete. A feeding whose bags poured differ from rationBags needs a note (why); without one it is 400. The owner reads the note with the RATION check. An accepted feeding is written to the lot's daily feed log at the time the work was done (bags poured x bag kg in the feed's unit), which draws the store down. When the work was done (review.doneAt) is doneAt corrected by the phone's clock skew (X-Device-Time), accepted when not in the future, at most 72 h old and not 12 h before the planned start, else the server's time (doneAtSource SERVER); it is never earlier than the task's last photo. Feed logs, moves, culls, stock receipts, treatments, dose withdrawal and lateness follow it; handedInAt stays the time the server received the hand-in. Done after its due time it is charged late; done in time, a lateness the overdue scan charged while the hand-in waited for signal is excused (OFFLINE_ON_TIME). A feeding done more than 3 h from its meal gets a TIMING WARN.
+     */
+    post: operations['handInWorkTask'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/history': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * The task's hand-ins and decisions, newest first
+     * @description The owner reads any task of the farm, a worker only work given to them or shared with them (another's is 404). attempt numbers the hand-ins (1, 2…); a decision carries the attempt it decided. A HAND_IN keeps what was handed in.
+     */
+    get: operations['getTaskHistory'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/intake': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** The intake of a task (the owner, or the people doing it) */
+    get: operations['getTaskIntake'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/intake/documents': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** The intake's purchase papers still kept (the people doing it, or an owner) */
+    get: operations['listIntakeDocuments'];
+    put?: never;
+    /**
+     * One doing a started intake keeps a purchase paper whole (tủ hồ sơ của lô)
+     * @description A name, its kind and its pages in order: LOT_DOCUMENT uploads for this task the scan marked READY (see openapi-attachments-v1.yaml), 1 to 20, each kept once and never changed. An intake keeps 20 papers at most. Once the owner accepts the intake its papers are the lot's (GET /production-batches/{lot}/documents).
+     */
+    post: operations['keepIntakeDocument'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/intake/documents/{documentId}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        documentId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * A paper set aside while the intake is open
+     * @description Kept for the record (who, when), out of the intake's papers and never the lot's; its pages stay as kept.
+     */
+    delete: operations['setAsideIntakeDocument'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/intake/documents/{documentId}/pages': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        documentId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Pages forgotten, put after the paper's others (20 pages at most) */
+    post: operations['addIntakeDocumentPages'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/intake/lines/{position}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        position: number;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * The people doing a started intake record one cow (again, until it is handed in)
+     * @description Its weight and temperature, healthy or the signs it shows (codes of GET /health-signs and up to five typed ones the list lacks), and its barn: the order's (barnId omitted) or an isolation barn for a cow that is not well.
+     */
+    put: operations['recordIntakeLine'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/intake/lines/{position}/photos': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        position: number;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * A plain photo of one side of the whole cow, kept as taken (not scanned, not metered), once a side
+     * @description The same Idempotency-Key gives back the photo a retried request kept. A side photo holding a close-up is taken off only after its close-ups (DELETE …/scans/{scanId} answers 409).
+     */
+    post: operations['photographIntakeCow'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/intake/lines/{position}/scans': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        position: number;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * An AI close-up of the cow's skin (its skin set has two; every cow needs its whole set before handing in)
+     * @description Taken from the farm's vision allowance like a diagnosis preview; two close-ups a cow (409). One the AI suspects of LSD (any confidence) is then placed on a side photo (PUT …/scans/{scanId}/place) before the work is handed in; one it reads healthy is a sign of health and is never placed (V201). Idempotency-Key "YYYY-MM:uuid" (a bare uuid is taken as this month's) gives back the scan a retried request made.
+     */
+    post: operations['scanIntakeCow'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/intake/lines/{position}/scans/{scanId}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        position: number;
+        scanId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** A skin photo (AI scan or plain) taken by mistake, while the work is open */
+    delete: operations['removeIntakeScan'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/intake/lines/{position}/scans/{scanId}/place': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        position: number;
+        scanId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Where on the cow a close-up the AI suspects was taken (again, while the work is open) */
+    put: operations['placeIntakeCloseUp'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/intake/lines/{position}/tag': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        position: number;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * The tag of a cow left to arrive with its own (tagOpen), while the work is open
+     * @description ON_COW: the number read off the cow, stored in capitals, new to the farm (not a tag of its stock nor a cow it has or had) and to the intakes; STOCK: a free tag of the stock given to a cow that came without one.
+     */
+    put: operations['setIntakeCowTag'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/intake/lines/{position}/triage': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        position: number;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * The signs of illness the server sees in a cow of the intake as the worker types; nothing is saved
+     * @description Judged as "Cập nhật thông số" is (POST /work-tasks/readings/triage), with the cow's AI scans and no weight before its intake: fever or warm, an AI scan suspecting LSD, a sign. Any signal locks Khoẻ (PUT …/lines/{position}). The people doing the work, while it is started and open (409 otherwise); 400 for an unknown sign.
+     */
+    post: operations['triageIntakeCow'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/late-excuse': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * The owner excuses a work's lateness, with why
+     * @description Owner only, once per work (a storm, a cow calving, an emergency, earlier work that ran long, or another reason written in the note). A late line already charged is given back by a LATE_EXCUSED line reversing it, counted on the same day; the late scan no longer charges the work.
+     */
+    post: operations['excuseWorkTaskLateness'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/readings': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * The readings (and skin scan) a work was handed in with, and where they stand
+     * @description Any member of the farm. 404 when the work holds no readings.
+     */
+    get: operations['getWorkTaskReadings'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/review': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner decides on handed-in work
+     * @description ACCEPT completes the task at its hand-in time. ACCEPT_ANYWAY does the same and needs a note (accepted despite warnings). RETURN needs a note, may set redoDueAt, puts the task in RETURNED and notifies the assignee, who can add evidence and hand it in again. Accepting a movement checks the destination and space for the entire group again. A 409 keeps the task SUBMITTED and every cow in place.
+     */
+    post: operations['reviewWorkTask'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/stock-receipt': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** Read the ordered quantities as farm owner (404 if empty) */
+    get: operations['getTaskStockReceipt'];
+    /** Replace ordered lines for a stock intake task as farm owner */
+    put: operations['putTaskStockReceipt'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/targets': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * The cows of work done animal by animal, in order, with what was recorded
+     * @description Owner or assignee. When nobody named them, per-animal work (type target "Con", and readings or herdcheck) from a lot's plan lists the lot's active cattle, and work from a case its cow, on first read. Empty for other work.
+     */
+    get: operations['listWorkTaskTargets'];
+    /**
+     * The owner names the cows of per-animal work, in order
+     * @description Owner only, before any cow is recorded. Every cow is active in the farm and appears once. A movement task requires one lot for the group (400 otherwise) and enough space in the destination. A barn held by another lot or occupied without a lot returns 409 with code `BARN_HELD_BY_OTHER_LOT`.
+     */
+    put: operations['nameWorkTaskTargets'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/targets/{cattleId}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        cattleId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * The assignee records one cow, once, while the work is IN_PROGRESS and not handed in
+     * @description Values work (target "Con", e.g. a sale's weigh slips): either items (one number per per-animal evidence index: kg, num) or skipped (NOT_FOUND, SICK, OTHER); a weight becomes a growth record, and the task's per-animal evidence becomes the recorded values in cow order. Work done cow by cow with each cow's own readings (readings, herdcheck): no items; exactly ok (herdcheck only: looked over and fine) or skipped with a note (required); a cow showing signs, or each cow of a lot's readings, is recorded by POST /work-tasks/readings with forTaskId instead. 409 when the cow was recorded already or the work is not under way; 404 for a cow not on the task.
+     */
+    post: operations['recordWorkTaskTarget'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/targets/{cattleId}/photos': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * The assignee photographs one cow of Tắm / Cắt móng (bath, hoof); the photos are that cow's and the cow is done
+     * @description Scanned photos (READY) of the task, taken now, bound to the task's photo step as this cow's. A cow is photographed once (409 after); recording "ok" without a photo is refused (400). A cow that cannot be done is skipped with why (POST …/targets/{cattleId}); skipped NOT_FOUND cows reach the owner as a MISSING warning. The work is reviewed as its type says.
+     */
+    post: operations['photographTarget'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/phases': {
+    parameters: {
+      query: {
+        /** @description Task ids, comma-separated, at most 200 */
+        ids: string;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Each task's one phase and lateness at the server's time (spec 2026-11-29-trang-thai-viec-design)
+     * @description The owner reads any task of the farm, a worker only the tasks given to them or shared with them (others are left out). phase: UPCOMING, DUE (not started, its time come), IN_PROGRESS, BLOCKED, SUBMITTED, RETURNED, DONE, CANCELLED. lateness.kind: OVERDUE (charged, or still open past its end: the only lateness that costs points), START_LATE (started late, or not started past its start; never charged), NONE. startsAt/dueAt and serverTime let a client move work on by the clock while offline.
+     */
+    get: operations['getTaskPhases'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/readings': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * A worker sends what they measured of one cow ("Cập nhật thông số", done first then reviewed)
+     * @description Any member, for an active cow of the farm; a full check every time: temperature, weightKg, the condition (healthy true, or signs/otherSigns) and the cow's skin set (V200): sidePhotoIds, the caller's own photos of its four sides sent before (POST /work-tasks/readings/side-photos; 404 for another's or another cow's), and closeUps, two AI scans of the skin up close; one the AI suspects of LSD (any confidence) placed on a side photo, one it reads healthy not placed (V201: 400 when a part is missing, a suspect unplaced or a pin off its photo; 409 for a healthy one placed; 400 for an unknown sign or for Khoẻ with signs). The scans are the caller's own of that cow (403 for someone else's, 400 for another cow's): saved but held. Sent again with the same side photos, the work they went with comes back (a retry after a lost answer). The readings become the caller's own work "Cập nhật thông số · <tag>", type readings (one optional photo step for plain photos), reviewed light. The server triages them (POST /work-tasks/readings/triage): one strong signal or two weak ones make them URGENT, and urgent readings need choice (400 without). SEND separates the cow now (into an isolation barn with room, else in place), opens its case and writes the temperature and signs to the health log; HOLD needs a reason (400 without) and does nothing to the cow. Normal readings are held: nothing enters the cow's record until ACCEPT (then health log, growth record, scans, as the worker's, +1 point once per cow a day). ACCEPT of SEND adds the weight and scans (+2); of HOLD (a false alarm) the weight and scans only (0). RETURN of normal readings lets the worker send them again with taskId; RETURN of SEND moves the cow home and closes the case as not sick, RETURN of HOLD costs the worker 2 points; both hand out a re-check ("Kiểm tra lại · <tag>", URGENT, due in two hours) to another keeper of the cow's lot, else an owner, and are never sent again (409). The re-check's assignee sends readings with its taskId (no choice); once accepted it settles the work: sick gives the SEND worker +2 and separates the cow; healthy gives the HOLD worker their 2 points back. Sent again (taskId), the skin set taken before is kept as replaced. photos 1: the photo of where the cow was separated still comes; the work is not handed in yet; the caller binds it to step 1 (POST /work-tasks/{id}/evidence-files) and hands it in (POST /work-tasks/{id}/hand-in). Step 0 takes no photos (400): the skin set goes with the readings. Urgent work rings the owners (HIGH) with a SICK check; normal readings with a weak signal carry a WATCH check. Idempotent by Idempotency-Key; a retry with the same scans answers the same work.
+     */
+    post: operations['sendReadingsForReview'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/readings/side-photos': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * A photo of one side of a cow, sent before its readings (they carry its id)
+     * @description Kept for a day for the readings that carry it, else let go with its file. Only its taker sees it until sent. The same Idempotency-Key for this farm and user gives back the stored photo for the same cow, side and image. Pending uploads count towards both worker and farm limits. Retry an interrupted upload with the original key.
+     */
+    post: operations['photographSideForReadings'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/readings/side-photos/{id}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** A side photo taken again before the readings are sent; its file is let go */
+    delete: operations['dropSidePhoto'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/readings/triage': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * What the server makes of readings before they are sent (nothing is saved)
+     * @description Same body as POST /work-tasks/readings. Strong signals: FEVER (from 39.5 °C; high fever from 40.0 °C), AI (LSD at 80% or more on the surest photo), SIGN (a sign that pulls a cow out or is worth two points). Weak: AI under 80%, SIGN (a light sign), OTHER_SIGN (typed signs, once), WEIGHT_DROP (more than 10 kg below the last weigh-in). Normal temperature (38.0–39.4 °C) emits no temperature signal. One strong or two weak make URGENT. Rate limited (60 a minute per member).
+     */
+    post: operations['triageReadings'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/self-reports': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * A worker reports work they already did on their own ("Làm rồi gửi duyệt")
+     * @description Any member. It becomes the worker's own STANDALONE task, IN_PROGRESS from doneAt - durationMinutes, holding no time on the schedule (UNSCHEDULED), with the type's evidence list; an automatic type is reviewed at least light. Typed items are checked like /evidence. cattleIds names the cows of per-animal work (see targets). Photos are bound with /evidence-files, then it is handed in with /hand-in. Only water, clean, bath, hoof, exam, repair, sanit, stockcount and other (a cow's readings go by POST /work-tasks/readings); work that moves, sells, ends or medicates cattle, takes stock in or feeds a lot is asked for first (400). doneAt must be within the last 24 hours. Idempotent by Idempotency-Key. The review log gets a SELF_REPORT event.
+     */
+    post: operations['selfReportWork'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/worker-points': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A month of the workers' points book
+     * @description An owner sees every active worker (zero when they have no line) and anyone with a line that month; a worker sees only themselves. Lines are written by the owner's decisions and the late scan (−2 urgent work, −1 other work past its time, once per work) and never changed; a correction is a line that reverses another.
+     */
+    get: operations['getWorkerPoints'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    AccountSession: {
+      /**
+       * Format: uuid
+       * @description Session family identifier (not an access token)
+       */
+      id: string;
+      userAgent?: string | null;
+      ipPrefix?: string | null;
+      /** Format: date-time */
+      signedInAt: string;
+      /** Format: date-time */
+      lastUsedAt: string;
+      current: boolean;
+    };
     FarmLimitReached: {
       /** @constant */
       success: false;
@@ -10126,12 +12580,32 @@ export interface components {
         farms?: number | null;
       };
     };
+    /** @description Fixed-period plan. Operational caps are shared; AI quotas use a time window. */
+    EntitlementPolicyV4: {
+      /** @constant */
+      schemaVersion: 4;
+      capabilities: ('AI_AGENT' | 'AI_VISION' | 'FCR_REPORT' | 'LOT_PROFIT' | 'SUPPORT_PRIORITY')[];
+      limits: {
+        /** Format: int64 */
+        activeCattle?: number | null;
+        /** Format: int64 */
+        workerSeats?: number | null;
+        /** Format: int64 */
+        farms?: number | null;
+        /** Format: int64 */
+        aiAgentWindowLimit: number;
+        /** Format: int64 */
+        aiVisionWindowLimit: number;
+        aiWindowHours: number;
+      };
+    };
     OwnerPolicySnapshot: {
       /** Format: uuid */
       planId: string;
       /** Format: int64 */
       policyRevision: number;
-      policy: components['schemas']['EntitlementPolicyV3'];
+      policy:
+        components['schemas']['EntitlementPolicyV3'] | components['schemas']['EntitlementPolicyV4'];
     };
     NullableSnapshot:
       components['schemas']['PolicySnapshot'] | components['schemas']['OwnerPolicySnapshot'] | null;
@@ -10359,7 +12833,11 @@ export interface components {
       code: 'SUCCESS';
       message: string;
     };
-    NullablePolicy: components['schemas']['EntitlementPolicy'] | null;
+    NullablePolicy:
+      | components['schemas']['EntitlementPolicy']
+      | components['schemas']['EntitlementPolicyV3']
+      | components['schemas']['EntitlementPolicyV4']
+      | null;
     AdminPlan: {
       /** @enum {string} */
       status: 'ACTIVE' | 'DISABLED';
@@ -10545,7 +13023,7 @@ export interface components {
     };
     EntitlementView: {
       /** @enum {string} */
-      accessState: 'FREE' | 'PAID';
+      accessState: 'FREE' | 'PAID' | 'READ_ONLY' | 'PENDING_PAYMENT' | 'UNAVAILABLE';
       aiUsage?: components['schemas']['AiUsageView'] | null;
       /** @enum {string} */
       mode: 'OFF' | 'OBSERVE' | 'ENFORCE';
@@ -14280,6 +16758,1916 @@ export interface components {
         };
       };
     };
+    DirectoryEvent: {
+      /** @description kind:uuid, unique in the log. */
+      id: string;
+      /**
+       * @description ACCOUNT_CREATED = an account older than provenance records. ACCOUNTS group: ACCOUNT_*; FARMS group: FARM_*, MEMBER_*, ROLE_CHANGED; PAYMENTS: PLAN_PAID.
+       * @enum {string}
+       */
+      kind:
+        | 'ACCOUNT_CREATED'
+        | 'ACCOUNT_REGISTERED'
+        | 'ACCOUNT_PROVISIONED'
+        | 'ACCOUNT_LOCKED'
+        | 'ACCOUNT_UNLOCKED'
+        | 'FARM_CREATED'
+        | 'MEMBER_JOINED'
+        | 'MEMBER_LEFT'
+        | 'MEMBER_REJOINED'
+        | 'ROLE_CHANGED'
+        | 'FARM_SUSPENDED'
+        | 'FARM_REACTIVATED'
+        | 'PLAN_PAID';
+      /** Format: date-time */
+      at: string;
+      /**
+       * Format: uuid
+       * @description The account the event is about (the founder of a new farm
+       */
+      userId: string | null;
+      userName: string | null;
+      /** Format: uuid */
+      farmId: string | null;
+      farmName: string | null;
+      /**
+       * Format: uuid
+       * @description The administrator who did it
+       */
+      actorId: string | null;
+      actorName: string | null;
+      reason: string | null;
+      /** @description Role joined (FARM_OWNER / FIELD_WORKER) or the plan paid for. */
+      detail: string | null;
+      /**
+       * Format: int64
+       * @description VND paid.
+       */
+      amount: number | null;
+    };
+    FarmUsage: {
+      /** Format: date-time */
+      periodStart: string;
+      /** Format: date-time */
+      periodEnd: string;
+      /** Format: int64 */
+      agentUsed: number;
+      /** Format: int64 */
+      visionUsed: number;
+      /** Format: int64 */
+      storedBytes: number;
+      /** Format: int64 */
+      storedFiles: number;
+      /** Format: int64 */
+      activeMembers7d: number;
+      /** Format: int64 */
+      members: number;
+    };
+    NetworkMember: {
+      /**
+       * Format: int64
+       * @description Farms the person was active on at the same time.
+       */
+      farms: number;
+      /** Format: uuid */
+      userId: string;
+      name: string;
+      /** @enum {string} */
+      role: 'FARM_OWNER' | 'FIELD_WORKER';
+      /** Format: date-time */
+      joinedAt: string;
+      enabled: boolean;
+      /** Format: date-time */
+      lastSeenAt: string | null;
+    };
+    NetworkFarm: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      status: string;
+      provinceCode: string | null;
+      provinceName: string | null;
+      countryCode: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      planName: string | null;
+      planPaid: boolean;
+      members: components['schemas']['NetworkMember'][];
+    };
+    ProvinceFarms: {
+      farms: components['schemas']['NetworkFarm'][];
+      truncated: boolean;
+    };
+    NetworkPerson: {
+      /** Format: uuid */
+      userId: string;
+      name: string;
+      enabled: boolean;
+      /** Format: date-time */
+      lastSeenAt: string | null;
+      places: {
+        /** Format: uuid */
+        farmId: string;
+        farmName: string;
+        provinceCode: string | null;
+        provinceName: string | null;
+        /** @enum {string} */
+        role: 'FARM_OWNER' | 'FIELD_WORKER';
+        /** Format: date-time */
+        joinedAt: string;
+      }[];
+    };
+    FarmLine: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      status: string;
+      countryCode: string | null;
+      ownerName: string | null;
+      /** Format: int64 */
+      members: number;
+    };
+    UnattachedAccount: {
+      /** Format: uuid */
+      userId: string;
+      name: string;
+      /** Format: date-time */
+      createdAt: string;
+      enabled: boolean;
+      /** Format: date-time */
+      lastSeenAt: string | null;
+    };
+    NetworkSummary: {
+      /** Format: int64 */
+      farms: number;
+      /** Format: int64 */
+      people: number;
+      /**
+       * Format: int64
+       * @description People on two farms or more.
+       */
+      sharedCount: number;
+      shared: {
+        /** Format: uuid */
+        userId: string;
+        name: string;
+        /** Format: int64 */
+        farms: number;
+      }[];
+      provinces: {
+        code: string;
+        /** Format: int64 */
+        farms: number;
+        /** Format: int64 */
+        people: number;
+      }[];
+      /** Format: int64 */
+      noProvinceCount: number;
+      noProvince: components['schemas']['FarmLine'][];
+      /** Format: int64 */
+      abroadCount: number;
+      abroad: components['schemas']['FarmLine'][];
+      /** Format: int64 */
+      unattachedCount: number;
+      unattached: components['schemas']['UnattachedAccount'][];
+      /** @description Every business month from the first farm's to now. */
+      months: {
+        /** @description YYYY-MM */
+        month: string;
+        /** Format: int64 */
+        joined: number;
+        /** Format: int64 */
+        farms: number;
+      }[];
+    };
+    PlatformNotice: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      kind:
+        | 'TICKET_CREATED'
+        | 'TICKET_REPLIED'
+        | 'TICKET_REOPENED'
+        | 'TICKET_ACCEPTED'
+        | 'CONVERSATION_MESSAGE'
+        | 'PLAN_PURCHASED'
+        | 'PLAN_RENEWED'
+        | 'PLAN_CHANGED'
+        | 'PAYMENT_NEEDS_REVIEW';
+      /** @enum {string} */
+      group: 'TICKETS' | 'MESSAGES' | 'BILLING';
+      /** Format: uuid */
+      subjectId: string;
+      /** Format: uuid */
+      farmId?: string | null;
+      farmName?: string | null;
+      details: {
+        snippet?: string;
+        rating?: number;
+        planName?: string;
+        /** Format: int64 */
+        amount?: number;
+        currency?: string;
+      };
+      count: number;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      readAt?: string | null;
+    };
+    PlatformNoticeInbox: {
+      items: components['schemas']['PlatformNotice'][];
+      unread: number;
+      unreadByGroup: {
+        TICKETS: number;
+        MESSAGES: number;
+        BILLING: number;
+      };
+    };
+    PlatformReadCount: {
+      read: number;
+    };
+    PlatformOrder: {
+      /** Format: uuid */
+      id: string;
+      /**
+       * Format: int64
+       * @description Payment provider order code; null before dispatch.
+       */
+      orderCode: number | null;
+      /** Format: uuid */
+      farmId: string;
+      farmName: string;
+      planName: string | null;
+      /** @description PURCHASE, RENEW or UPGRADE. */
+      operation: string;
+      /**
+       * Format: int64
+       * @description Payable amount
+       */
+      amountVnd: number;
+      /** @enum {string} */
+      state:
+        | 'APPLIED'
+        | 'PREPARED'
+        | 'CREATING'
+        | 'PENDING'
+        | 'RECONCILIATION_REQUIRED'
+        | 'EXPIRED'
+        | 'PAYMENT_RESOLVED';
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      appliedAt: string | null;
+    };
+    FunnelCounts: {
+      /**
+       * Format: int64
+       * @description Self-registered (and pre-provenance founders in all-time scope).
+       */
+      signedUp: number;
+      /**
+       * Format: int64
+       * @description Of signedUp
+       */
+      verified: number;
+      /**
+       * Format: int64
+       * @description Of signedUp
+       */
+      ownFarm: number;
+      /**
+       * Format: int64
+       * @description Of signedUp
+       */
+      paid: number;
+      /**
+       * Format: int64
+       * @description Created by a farm owner for a worker.
+       */
+      provisioned: number;
+      /**
+       * Format: int64
+       * @description Older than provenance records.
+       */
+      unknownOrigin: number;
+    };
+    StalledAccount: {
+      /** Format: uuid */
+      userId: string;
+      /** @description Farm name when stage is FREE_FARM */
+      label: string;
+      /** @enum {string} */
+      stage: 'UNVERIFIED' | 'NO_FARM' | 'FREE_FARM';
+      /** Format: date-time */
+      sinceAt: string;
+    };
+    ActivityStats: {
+      /** Format: date */
+      from: string;
+      /** Format: date */
+      to: string;
+      /** Format: int64 */
+      activeAccounts: number;
+      channels: {
+        /** Format: int64 */
+        webOnly: number;
+        /** Format: int64 */
+        appOnly: number;
+        /** Format: int64 */
+        both: number;
+      };
+      /** @description Every day of the window, zeros included. */
+      days: {
+        /** Format: date */
+        day: string;
+        /** Format: int64 */
+        owners: number;
+        /** Format: int64 */
+        workers: number;
+        /** Format: int64 */
+        others: number;
+        /** Format: int64 */
+        web: number;
+        /** Format: int64 */
+        app: number;
+      }[];
+      /** @description Account-days active per weekday (1 Monday … 7 Sunday) and hour; empty cells are absent. */
+      hours: {
+        weekday: number;
+        hour: number;
+        /** Format: int64 */
+        accounts: number;
+      }[];
+      funnel: components['schemas']['FunnelCounts'];
+      allTimeFunnel: components['schemas']['FunnelCounts'];
+      /** @description Up to 3 accounts created in the window that have not yet converted to a paid plan. */
+      stalledInWindow: components['schemas']['StalledAccount'][];
+      /** @description Up to 3 all-time accounts in the funnel that have not yet converted to a paid plan. */
+      stalledAll: components['schemas']['StalledAccount'][];
+      /** @description Files stored now; addedBytes = uploaded in the window and still stored. */
+      storage: {
+        /** Format: int64 */
+        storedBytes: number;
+        /** Format: int64 */
+        storedFiles: number;
+        /** Format: int64 */
+        addedBytes: number;
+      };
+      /** @description Emails queued in the window, sent or finally failed. */
+      email: {
+        /** Format: int64 */
+        sent: number;
+        /** Format: int64 */
+        failed: number;
+      };
+      /** @description Successful AI operations completed in the window, by meter. */
+      topFarms: {
+        /** Format: uuid */
+        farmId: string;
+        name: string;
+        /** Format: int64 */
+        agentUsed: number;
+        /** Format: int64 */
+        visionUsed: number;
+      }[];
+    };
+    PlatformOverview: {
+      /** Format: date */
+      from: string;
+      /** Format: date */
+      to: string;
+      /** Format: int64 */
+      totalFarms: number;
+      /** Format: int64 */
+      newFarms: number;
+      /** Format: int64 */
+      activeFarms: number;
+      /** Format: int64 */
+      suspendedFarms: number;
+      /** Format: int64 */
+      totalAccounts: number;
+      /** Format: int64 */
+      newAccounts: number;
+      /** Format: int64 */
+      ownerAccounts: number;
+      /** Format: int64 */
+      workerAccounts: number;
+      /** Format: int64 */
+      disabledAccounts: number;
+      /**
+       * Format: int64
+       * @description Non-admin user accounts (platform_role IS NULL). Equals customerOwnerAccounts + customerWorkerAccounts + unassignedAccounts.
+       */
+      customerAccounts: number;
+      /**
+       * Format: int64
+       * @description Non-admin user accounts created in the window.
+       */
+      newCustomerAccounts: number;
+      /**
+       * Format: int64
+       * @description Customer accounts with an active FARM_OWNER membership.
+       */
+      customerOwnerAccounts: number;
+      /**
+       * Format: int64
+       * @description Customer accounts with an active FIELD_WORKER membership and no active FARM_OWNER membership.
+       */
+      customerWorkerAccounts: number;
+      /**
+       * Format: int64
+       * @description Customer accounts with no active farm membership.
+       */
+      unassignedAccounts: number;
+      /**
+       * Format: int64
+       * @description Disabled non-admin user accounts.
+       */
+      disabledCustomerAccounts: number;
+      /** Format: int64 */
+      payingFarms: number;
+      /** Format: int64 */
+      freeFarms: number;
+      /**
+       * Format: int64
+       * @description Monthly recurring revenue summed from contracted prices of active paid subscriptions.
+       */
+      mrrVnd: number;
+      /**
+       * Format: int64
+       * @description Gross VND of APPLIED settlements in the window.
+       */
+      revenueVnd: number;
+      /**
+       * Format: int64
+       * @description Gross VND of APPLIED settlements in the current Vietnam calendar year.
+       */
+      ytdRevenueVnd: number;
+      /**
+       * Format: int64
+       * @description Number of APPLIED VND settlements in the current Vietnam calendar year.
+       */
+      ytdPaidCount: number;
+      /**
+       * Format: int64
+       * @description Gross VND of APPLIED settlements over the same elapsed duration at the start of the previous Vietnam calendar month.
+       */
+      prevMonthMtdRevenueVnd: number;
+      /** @description Every Vietnam month of the window in order, zero when nothing was applied. */
+      revenueByMonth: {
+        /** @description yyyy-MM */
+        month: string;
+        /** Format: int64 */
+        amountVnd: number;
+        /** Format: int64 */
+        paidCount: number;
+      }[];
+      farmsByPlan: {
+        planCode: string;
+        planName: string;
+        paid: boolean;
+        /** Format: int64 */
+        farms: number;
+      }[];
+      /**
+       * Format: int64
+       * @description Orders CREATING or PENDING whose settlement is not applied.
+       */
+      pendingOrders: number;
+      /**
+       * Format: int64
+       * @description Orders in RECONCILIATION_REQUIRED.
+       */
+      reconciliationOrders: number;
+    };
+    AccountActivityDay: {
+      /** Format: date */
+      day: string;
+      web: boolean;
+      app: boolean;
+      /** Format: date-time */
+      firstSeenAt: string;
+      /** Format: date-time */
+      lastSeenAt: string;
+      /** @description Bit h set = active in hour h (0-23), business time. */
+      hours: number;
+    };
+    AccountFarm: {
+      /** Format: uuid */
+      farmId: string;
+      farmName: string;
+      /** @enum {string} */
+      farmStatus: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      provinceName: string | null;
+      countryCode: string | null;
+      /** @enum {string} */
+      role: 'FARM_OWNER' | 'FIELD_WORKER';
+      /** @description Membership state, e.g. ACTIVE, DISABLED, LEFT. */
+      membershipStatus: string;
+      /** Format: date-time */
+      joinedAt: string;
+      /** @description Plan of the farm's ACTIVE subscription; null without one. */
+      planName: string | null;
+      /** @description The plan's price is above zero. */
+      planPaid: boolean;
+      /** Format: date-time */
+      subscriptionExpiresAt: string | null;
+    };
+    ProposalSummary: {
+      proposal: components['schemas']['Proposal'];
+      /** Format: date-time */
+      createdAt: string;
+      /**
+       * Format: date-time
+       * @description Set when the caller confirmed
+       */
+      decidedAt: string | null;
+    };
+    ProposalPageEnvelope: components['schemas']['openapi-agent-v1_components-schemas-Envelope'] & {
+      data?: {
+        items: components['schemas']['ProposalSummary'][];
+        page: components['schemas']['PageMetadata'];
+      };
+    };
+    CatchUp: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      cattleId: string;
+      cattleCode: string;
+      lotName: string;
+      barnName?: string | null;
+      /** @description The lot's vaccine task it missed */
+      title: string;
+      itemName?: string | null;
+      quantity?: number | null;
+      unit?: string | null;
+      /** Format: date */
+      missedOn: string;
+      /** Format: date */
+      dueFrom: string;
+      /** Format: uuid */
+      workTaskId?: string | null;
+      /** Format: uuid */
+      assignedMembershipId?: string | null;
+      /** @enum {string|null} */
+      status?: 'PLANNED' | 'IN_PROGRESS' | null;
+    };
+    CatchUpAssign: {
+      ids: string[];
+      /** Format: uuid */
+      membershipId: string;
+      /**
+       * Format: date-time
+       * @example 2026-11-14T09:00:00
+       */
+      at: string;
+    };
+    HandOut: {
+      handedOut: number;
+      moved: number;
+      leftForOwner: number;
+    };
+    Shot: {
+      /** @enum {string} */
+      kind: 'SIDE' | 'AI';
+      /** @enum {string|null} */
+      angle?: 'LEFT' | 'FRONT' | 'RIGHT' | 'REAR' | null;
+      /**
+       * @description What the AI read of a close-up
+       * @enum {string|null}
+       */
+      label?: 'LSD' | 'HEALTHY' | null;
+      /** @description The AI's confidence in percent */
+      confidence?: number | null;
+      /** @description Read with the token: /reading-side-photos/{id}/image, /diagnoses/{id}/image or /intake-scans/{id}/image (w= for a thumbnail) */
+      imagePath: string;
+    };
+    LastCheck: {
+      /** @enum {string} */
+      source: 'READINGS' | 'INTAKE';
+      /** @description Local business date-time of the check */
+      at: string;
+      temperature?: number | null;
+      weightKg?: number | null;
+      /** @description The four sides (LEFT, FRONT, RIGHT, REAR) then the AI close-ups */
+      shots: components['schemas']['Shot'][];
+      /** @description Tình trạng of that check: healthy, else showing signs; null when not said */
+      healthy?: boolean | null;
+    };
+    OwnerReadingRequest: {
+      weightKg?: number | null;
+      temperature?: number | null;
+      healthy?: boolean | null;
+      signs?: string[] | null;
+      otherSigns?: string[] | null;
+      /** Format: uuid */
+      isolationBarnId?: string | null;
+      note?: string | null;
+    };
+    OwnerReadingResult: {
+      /** Format: uuid */
+      cattleId: string;
+      /** Format: uuid */
+      healthRecordId?: string | null;
+      /** Format: uuid */
+      isolationBarnId?: string | null;
+      caseOpened: boolean;
+      /** @description Local business date-time */
+      recordedAt: string;
+    };
+    /** @description One photo of a cow's skin set (V200): a plain photo of one side (angle), or an AI close-up pinned on a side photo (side, pinX, pinY); photos taken before sets have neither */
+    IntakeScan: {
+      /** Format: uuid */
+      id: string;
+      /**
+       * @description AI: scanned by the model and metered; PHOTO: a plain photo kept as taken
+       * @enum {string}
+       */
+      kind: 'AI' | 'PHOTO';
+      /**
+       * @description The image's label, not a diagnosis; HEALTHY rules out no other disease; null for a plain photo
+       * @enum {string|null}
+       */
+      label?: 'LSD' | 'HEALTHY' | null;
+      /** @description The model's confidence in the image, not a probability of disease; null for a plain photo */
+      confidence?: number | null;
+      /** @description null for a plain photo */
+      needsReview?: boolean | null;
+      /** @description Quality and screening reasons the comment is built from, in contract order */
+      reasons: (
+        | 'LOW_CONFIDENCE'
+        | 'LOW_RESOLUTION'
+        | 'BLUR_SUSPECTED'
+        | 'UNDEREXPOSURE_SUSPECTED'
+        | 'OVEREXPOSURE_SUSPECTED'
+        | 'POLICY_UNAVAILABLE'
+        | 'INPUT_SCOPE_NOT_VERIFIED'
+        | 'IMAGE_QUALITY_REVIEW'
+        | 'RESULT_REQUIRES_REVIEW'
+        | 'SUSPECTED_LSD'
+        | 'OTHER_DISEASES_NOT_EXCLUDED'
+      )[];
+      /** @description Local business date-time */
+      takenAt: string;
+      /**
+       * @description The side a plain photo shows
+       * @enum {string|null}
+       */
+      angle?: 'LEFT' | 'FRONT' | 'RIGHT' | 'REAR' | null;
+      /**
+       * @description The side photo an AI close-up is pinned on
+       * @enum {string|null}
+       */
+      side?: 'LEFT' | 'FRONT' | 'RIGHT' | 'REAR' | null;
+      pinX?: number | null;
+      pinY?: number | null;
+    };
+    CattleIntake: {
+      /** Format: uuid */
+      cattleId: string;
+      /** Format: uuid */
+      workTaskId: string | null;
+      /** Format: date */
+      entryDate?: string | null;
+      breed: string;
+      weightKg?: number | null;
+      temperature?: number | null;
+      healthy?: boolean | null;
+      signs: string[];
+      otherSigns: string[];
+      barnName?: string | null;
+      recordedAt?: string | null;
+      recordedByName?: string | null;
+      scans: components['schemas']['IntakeScan'][];
+    };
+    EarTag: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      /** @enum {string} */
+      status: 'FREE' | 'ISSUING' | 'ON_CATTLE' | 'NEEDS_REPLACEMENT' | 'LEFT' | 'LOST';
+      /**
+       * @description Where the intake holding an ISSUING tag stands
+       * @enum {string|null}
+       */
+      intakeStep?: 'WAITING' | 'RECORDED' | 'REVIEW' | null;
+      /** Format: uuid */
+      cattleId?: string | null;
+      barnName?: string | null;
+      /** @description The lot of the cow that wears or wore the tag */
+      lotName?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      lostAt?: string | null;
+      lostNote?: string | null;
+      /**
+       * Format: date-time
+       * @description When it fell off or broke on its cow (NEEDS_REPLACEMENT)
+       */
+      fellAt?: string | null;
+      fellNote?: string | null;
+      /**
+       * Format: uuid
+       * @description The intake holding the tag
+       */
+      intakeTaskId?: string | null;
+      intakeTitle?: string | null;
+      /** @description Recorded for its cow on the intake */
+      weightKg?: number | null;
+      /** @description Recorded for its cow on the intake */
+      healthy?: boolean | null;
+    };
+    EarTagStock: {
+      items: components['schemas']['EarTag'][];
+      counts: {
+        [key: string]: number;
+      };
+    };
+    WorkBreak: {
+      /**
+       * Format: time
+       * @example 11:00:00
+       */
+      startsAt: string;
+      /**
+       * Format: time
+       * @example 13:00:00
+       */
+      endsAt: string;
+    };
+    WorkSchedule: {
+      /**
+       * Format: time
+       * @example 06:00:00
+       */
+      startsAt: string;
+      /**
+       * Format: time
+       * @example 18:00:00
+       */
+      endsAt: string;
+      breaks: components['schemas']['WorkBreak'][];
+      /** Format: uuid */
+      updatedBy: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    WorkScheduleRequest: {
+      /**
+       * Format: time
+       * @example 06:00
+       */
+      startsAt: string;
+      /**
+       * Format: time
+       * @example 18:00
+       */
+      endsAt: string;
+      breaks: components['schemas']['WorkBreak'][];
+    };
+    PasswordResetCode: {
+      /**
+       * @description Shown once; 12 characters as XXXX-XXXX-XXXX
+       * @example K7QM-4XPA-9RTW
+       */
+      code: string;
+      /** Format: date-time */
+      expiresAt: string;
+    };
+    WorkerSummary: {
+      /** @description Last 7 days */
+      tasksCompleted: number;
+      /** @description Scheduled in the last 7 days */
+      tasksAssigned: number;
+      /** @description Created in the last 7 days */
+      healthRecords: number;
+      /** @description Recorded in the last 7 days */
+      vaccinations: number;
+      /** @description Handed over on offboarding */
+      openStandaloneTasks: number;
+      /** @description Generated by feeding / care / vaccination schedules */
+      openScheduledTasks: number;
+      devices: components['schemas']['WorkerDevice'][];
+    };
+    /** @enum {string} */
+    'schemas-Status': 'PENDING' | 'ASSIGNED' | 'COMPLETED' | 'REJECTED' | 'CANCELLED';
+    /** @enum {string} */
+    Type: 'CATTLE_MOVE' | 'ISOLATION' | 'SUPPLY';
+    /** @enum {string} */
+    Urgency: 'NORMAL' | 'HIGH' | 'URGENT';
+    CattleRef: {
+      /** Format: uuid */
+      cattleId: string;
+      code: string;
+      /** Format: uuid */
+      fromBarnId?: string | null;
+      fromBarnName?: string | null;
+    };
+    /** @enum {string} */
+    Decision: 'ASSIGN_TASK' | 'RECORD' | 'ORDER' | 'REJECT' | 'CANCEL';
+    FieldRequest: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      farmId: string;
+      type: components['schemas']['Type'];
+      status: components['schemas']['schemas-Status'];
+      urgency: components['schemas']['Urgency'];
+      reason: string;
+      /** Format: uuid */
+      requestedBy: string;
+      /** Format: uuid */
+      requesterMembershipId: string;
+      requesterName: string;
+      cattle: components['schemas']['CattleRef'][];
+      /** Format: uuid */
+      toBarnId?: string | null;
+      toBarnName?: string | null;
+      /** Format: date-time */
+      alreadyMovedAt?: string | null;
+      supplyName?: string | null;
+      supplyQuantity?: number | null;
+      supplyUnit?: string | null;
+      /** @description An assigned request keeps ASSIGN_TASK after it is recorded. */
+      decision?: null | components['schemas']['Decision'];
+      decisionNote?: string | null;
+      /** Format: uuid */
+      decidedBy?: string | null;
+      /** Format: date-time */
+      decidedAt?: string | null;
+      /** Format: uuid */
+      workTaskId?: string | null;
+      /** Format: date-time */
+      recordedMovedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: int64 */
+      version: number;
+      /** @description Omitted unless the Owner explicitly closed a cancelled assignment. */
+      readonly closeReason?: string;
+      /**
+       * Format: uuid
+       * @description Closing Owner; distinct from the original decidedBy.
+       */
+      readonly closedBy?: string;
+      /**
+       * Format: date-time
+       * @description UTC audit instant; omitted before explicit closure.
+       */
+      readonly closedAt?: string;
+    };
+    PageEnvelope: components['schemas']['schemas-Envelope'] & {
+      data?: {
+        items: components['schemas']['FieldRequest'][];
+        page: {
+          page: number;
+          size: number;
+          /** Format: int64 */
+          totalElements: number;
+          /** Format: int64 */
+          totalPages: number;
+        };
+      };
+    };
+    /** @description CATTLE_MOVE/ISOLATION need cattleIds + toBarnId and no supply fields; SUPPLY needs supplyName/Quantity/Unit and no cattle, barn or alreadyMovedAt. */
+    'schemas-CreateRequest': {
+      type: components['schemas']['Type'];
+      cattleIds?: string[];
+      /** Format: uuid */
+      toBarnId?: string;
+      reason: string;
+      urgency: components['schemas']['Urgency'];
+      /**
+       * Format: date-time
+       * @description Local farm time; set only when the worker already moved the cattle (at most 7 days back).
+       */
+      alreadyMovedAt?: string;
+      supplyName?: string;
+      supplyQuantity?: number;
+      supplyUnit?: string;
+    };
+    OneEnvelope: components['schemas']['schemas-Envelope'] & {
+      data?: components['schemas']['FieldRequest'];
+    };
+    AssignRequest: {
+      /** Format: int64 */
+      expectedVersion: number;
+      /** Format: uuid */
+      assignedMembershipId: string;
+      /** Format: date-time */
+      scheduledAt: string;
+      /** Format: date-time */
+      busyUntil: string;
+      /**
+       * Format: date-time
+       * @description Defaults to busyUntil.
+       */
+      dueAt?: string;
+      /**
+       * @description Defaults from urgency.
+       * @enum {string}
+       */
+      priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+      note?: string;
+    };
+    VersionRequest: {
+      /** Format: int64 */
+      expectedVersion: number;
+    };
+    CloseRequest: {
+      /**
+       * Format: int64
+       * @description Current request version; a mismatch returns 409.
+       */
+      expectedVersion: number;
+      /** @description Nonblank reason; stored trimmed. */
+      reason: string;
+    };
+    NoteRequest: {
+      /** Format: int64 */
+      expectedVersion: number;
+      note?: string;
+    };
+    RecordRequest: {
+      /** Format: int64 */
+      expectedVersion: number;
+      /** Format: date-time */
+      movedAt?: string;
+    };
+    RejectRequest: {
+      /** Format: int64 */
+      expectedVersion: number;
+      reason: string;
+    };
+    /** @enum {string} */
+    CaseStatus: 'SUSPECTED' | 'MONITORING' | 'TREATING' | 'REVIEW' | 'CLOSED';
+    CaseSummary: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      cattleId: string;
+      cattleCode: string;
+      barnName?: string | null;
+      /** @description The cow is in a dedicated or borrowed isolation barn and keeps its lot */
+      isolated: boolean;
+      lotName?: string | null;
+      status: components['schemas']['CaseStatus'];
+      /** @enum {string|null} */
+      outcome?: 'RECOVERED' | 'NOT_SICK' | 'DIED' | 'CULLED' | null;
+      /** @enum {string|null} */
+      severity?: 'MILD' | 'MODERATE' | 'SEVERE' | null;
+      /** @enum {string} */
+      source: 'WORKER' | 'OWNER' | 'AI' | 'TEMPERATURE' | 'LEGACY';
+      diagnosis?: string | null;
+      openedAt: string;
+      /** @description SUSPECTED: when the owner should have decided */
+      decideBy?: string | null;
+      /** @description Time of the latest report */
+      lastAt?: string | null;
+      lastTemperature?: number | null;
+      lastSymptoms?: string | null;
+      reports: number;
+      treatments: number;
+      /**
+       * Format: date
+       * @description Not to be sold before this date
+       */
+      withdrawalUntil?: string | null;
+      relapseCount: number;
+      closedAt?: string | null;
+      closeNote?: string | null;
+      /** Format: int64 */
+      version: number;
+      /** @description A report picked a contagious sign */
+      contagious: boolean;
+      /** @description The reporter separated the cow where it stands; it still has to go to isolation */
+      separatedInPlace: boolean;
+      /** @description The treatment protocol in force */
+      planName?: string | null;
+      /** Format: date */
+      planStart?: string | null;
+      planLength?: number | null;
+      /** @description The plan day the case is judged */
+      assessDay?: number | null;
+      /**
+       * Format: uuid
+       * @description The barn of the cow's lot, where it goes back from isolation
+       */
+      homeBarnId?: string | null;
+      homeBarnName?: string | null;
+      /**
+       * Format: uuid
+       * @description The latest live task walking the cow back from isolation
+       */
+      returnTaskId?: string | null;
+      /** @enum {string|null} */
+      returnStatus?: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | null;
+      /** @description Local date-time the walk back is planned */
+      returnAt?: string | null;
+      returnAssignee?: string | null;
+      /**
+       * @description The walk back's review state; SUBMITTED waits for the owner
+       * @enum {string|null}
+       */
+      returnReview?: 'OPEN' | 'SUBMITTED' | 'RETURNED' | 'ACCEPTED' | null;
+      /**
+       * Format: uuid
+       * @description The latest live task culling the cow of a case closed as CULLED
+       */
+      cullTaskId?: string | null;
+      /** @enum {string|null} */
+      cullStatus?: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | null;
+      /** @description Local date-time the culling is planned */
+      cullAt?: string | null;
+      cullAssignee?: string | null;
+      /** @enum {string|null} */
+      cullReview?: 'OPEN' | 'SUBMITTED' | 'RETURNED' | 'ACCEPTED' | null;
+      /** @description The cow has left the farm (culled */
+      exited?: boolean;
+      /** @description "Cập nhật thông số" showing any sign of illness (strong or weak, sent at once, held or plain) opened or joined the case and the owner has not decided it yet; the book marks it until then. Accepting it moves the case on to MONITORING (đang xử lý), except held readings the owner agrees were a false alarm, which close it as NOT_SICK; refused plain readings close it as NOT_SICK with the owner's note. Before anything is in the record, lastAt, lastTemperature and lastSymptoms are those of the readings waiting. Taking the case up (WATCH, TREAT) accepts the readings waiting, as Đạt; any other decision is refused (409) while they wait, and every decision while the worker held one (awaitingHeld): those are answered on the readings. */
+      awaiting: boolean;
+      /**
+       * Format: uuid
+       * @description The latest readings waiting on the case.
+       */
+      awaitingTaskId: string | null;
+      /** @description One of the readings waiting was held by the worker (Không gửi). */
+      awaitingHeld: boolean;
+    };
+    Entry: {
+      at: string;
+      /**
+       * @description READINGS: "Cập nhật thông số" waiting for the owner put in the case; its note says what was seen.
+       * @enum {string}
+       */
+      kind:
+        | 'REPORT'
+        | 'TREATMENT'
+        | 'OPENED'
+        | 'REOPENED'
+        | 'WATCH'
+        | 'TREAT'
+        | 'REVIEW'
+        | 'RECOVERED'
+        | 'NOT_SICK'
+        | 'DIED'
+        | 'CULLED'
+        | 'DIAGNOSIS'
+        | 'SEPARATED'
+        | 'RETURN'
+        | 'RETURNED'
+        | 'CULL'
+        | 'EXITED'
+        | 'READINGS';
+      /** @description REPORT: symptoms; TREATMENT: drug or condition */
+      title?: string | null;
+      /** @description REPORT: follow-up and note; TREATMENT: dosage and result; events: note */
+      detail?: string | null;
+      temperature?: number | null;
+      /** @enum {string|null} */
+      severity?: 'MILD' | 'MODERATE' | 'SEVERE' | null;
+      /** @description Who did it */
+      by?: string | null;
+      /**
+       * Format: uuid
+       * @description REPORT: its health record
+       */
+      recordId?: string | null;
+      /** @description REPORT: photos the reporter bound (GET /health-records/{recordId}/photos); else 0 */
+      photos?: number;
+    };
+    CaseDetail: {
+      summary: components['schemas']['CaseSummary'];
+      log: components['schemas']['Entry'][];
+      /** @description The case's "Cập nhật thông số" work, newest first: those that put it in the book or joined it, and those taken of the cow while it was open; not refused ones. GET /work-tasks/{id}/readings reads each whole. */
+      readings: string[];
+    };
+    CaseDetailEnvelope: components['schemas']['ApiResponse'] & {
+      data?: components['schemas']['CaseDetail'];
+    };
+    PlanItem: {
+      slot: string;
+      day: number;
+      lengthDays: number;
+      title: string;
+      type: string;
+      /** @example 07:00:00 */
+      time: string;
+      durationMinutes: number;
+      /** @description The dose for this cow */
+      quantity?: number | null;
+      unit?: string | null;
+      medicationName?: string | null;
+      /** Format: uuid */
+      workTaskId?: string | null;
+      /** Format: uuid */
+      assignedMembershipId?: string | null;
+      assigneeName?: string | null;
+      /** @enum {string|null} */
+      status?: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | null;
+    };
+    DecisionRequest: {
+      /** @enum {string} */
+      action: 'WATCH' | 'TREAT' | 'NOT_SICK' | 'RECOVERED' | 'CULL';
+      note?: string | null;
+      diagnosis?: string | null;
+      /** Format: int64 */
+      expectedVersion: number;
+    };
+    Similar: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      cattleId: string;
+      cattleCode: string;
+      status: components['schemas']['CaseStatus'];
+      /** @enum {string|null} */
+      outcome?: 'RECOVERED' | 'NOT_SICK' | 'DIED' | 'CULLED' | null;
+      diagnosis?: string | null;
+      openedAt: string;
+      percent: number;
+      /** @description Vietnamese lines, e.g. "Cùng triệu chứng: sốt, hô hấp", "Cùng kỳ năm 2025", "Cùng chuồng" */
+      reasons: string[];
+    };
+    SimilarCases: {
+      cases: components['schemas']['Similar'][];
+      /** @description The diagnosis most of the alike cases were given */
+      commonDiagnosis?: string | null;
+      commonCount: number;
+    };
+    CowState: {
+      /** Format: uuid */
+      cattleId: string;
+      /** Format: uuid */
+      caseId: string;
+      status: components['schemas']['CaseStatus'];
+      /** @enum {string|null} */
+      severity?: 'MILD' | 'MODERATE' | 'SEVERE' | null;
+      contagious: boolean;
+      isolated: boolean;
+      separatedInPlace: boolean;
+      /** Format: date */
+      withdrawalUntil?: string | null;
+      /** @description The barn of the cow's lot; with a CLOSED row and isolated, the cow waits to go back there */
+      homeBarnName?: string | null;
+      /**
+       * @description How a CLOSED row's case ended; null for one closed before the book
+       * @enum {string|null}
+       */
+      outcome?: 'RECOVERED' | 'NOT_SICK' | 'DIED' | 'CULLED' | null;
+    };
+    WorkItem: {
+      /** Format: uuid */
+      caseId: string;
+      /** Format: uuid */
+      cattleId: string;
+      cattleCode: string;
+      barnName?: string | null;
+      isolated: boolean;
+      contagious: boolean;
+      /** @enum {string} */
+      severity: 'MILD' | 'MODERATE' | 'SEVERE';
+      planName?: string | null;
+      day: number;
+      lengthDays: number;
+      slot: string;
+      title: string;
+      type: string;
+      /** @example 07:00:00 */
+      time: string;
+      durationMinutes: number;
+      /** @description The dose for this cow */
+      quantity?: number | null;
+      unit?: string | null;
+      medicationName?: string | null;
+      /** @enum {string} */
+      reviewLevel: 'auto' | 'light' | 'verify' | 'strict';
+      evidence: {
+        /** @enum {string} */
+        kind: 'cam' | 'vid' | 'doc' | 'num' | 'kg' | 'temp' | 'tag' | 'ok';
+        label: string;
+        optional: boolean;
+      }[];
+      /** Format: uuid */
+      suggestedMembershipId?: string | null;
+      /** Format: uuid */
+      workTaskId?: string | null;
+      /** Format: uuid */
+      assignedMembershipId?: string | null;
+      /** @enum {string|null} */
+      status?: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | null;
+    };
+    Sign: {
+      code: string;
+      label: string;
+      points: number;
+      contagious: boolean;
+      /** @description Alone pulls the cow out now */
+      urgent: boolean;
+    };
+    NewBarn: {
+      name: string;
+      capacity: number;
+    };
+    LotDocumentRequest: {
+      name: string;
+      /** @enum {string} */
+      kind: 'INVOICE' | 'CONTRACT' | 'QUARANTINE' | 'OTHER';
+      attachmentIds: string[];
+    };
+    IntakeBarnOption: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      isolation: boolean;
+      /** @description Free places now */
+      free: number;
+    };
+    ReadingSignal: {
+      /** @enum {string} */
+      key: 'FEVER' | 'WARM' | 'AI' | 'SIGN' | 'OTHER_SIGN' | 'WEIGHT_DROP';
+      /** @enum {string} */
+      strength: 'STRONG' | 'WEAK';
+      /** @description The temperature, the AI percent, the sign code, how many typed signs or the kg dropped */
+      value: string;
+    };
+    IntakeLine: {
+      position: number;
+      /** @description null for a cow whose own tag is read on arrival */
+      earTagCode?: string | null;
+      /**
+       * @description STOCK: a tag of the stock held for it; ON_COW: the tag it arrives with
+       * @enum {string}
+       */
+      tagSource: 'STOCK' | 'ON_COW';
+      /** @description The owner left this cow to arrive with its own tag; the people receiving it set it (PUT …/tag) */
+      tagOpen: boolean;
+      weightKg?: number | null;
+      temperature?: number | null;
+      /** @description null until recorded (and again once an AI scan added or removed no longer bears the condition out); false with the signs it shows or the signals */
+      healthy?: boolean | null;
+      signs: string[];
+      otherSigns: string[];
+      /** Format: uuid */
+      barnId?: string | null;
+      barnName?: string | null;
+      /** @description Recorded into an isolation barn */
+      isolation: boolean;
+      recordedAt?: string | null;
+      /** Format: uuid */
+      recordedBy?: string | null;
+      recordedByName?: string | null;
+      /**
+       * Format: uuid
+       * @description The cow registered from this line once the owner accepts
+       */
+      cattleId?: string | null;
+      scans: components['schemas']['IntakeScan'][];
+      /** @description The signs of illness the server sees in the cow (V199), worked out again when its temperature, signs or AI scans change */
+      signals: components['schemas']['ReadingSignal'][];
+    };
+    IntakeOrder: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      workTaskId: string;
+      breed: string;
+      /** Format: uuid */
+      careTemplateId?: string | null;
+      careTemplateName?: string | null;
+      /** Format: uuid */
+      barnId?: string | null;
+      barnName?: string | null;
+      /**
+       * Format: uuid
+       * @description The barn's running lot the cows join
+       */
+      lotId?: string | null;
+      lotName?: string | null;
+      /** @description The lot accepting starts when the barn stands empty */
+      newLotName?: string | null;
+      ageMonths?: number | null;
+      source?: string | null;
+      pricePerHead?: number | null;
+      /** @enum {string|null} */
+      sex?: 'MALE' | 'FEMALE' | null;
+      note?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** @description The order's barn then the isolation barns a cow may go into */
+      barns: components['schemas']['IntakeBarnOption'][];
+      lines: components['schemas']['IntakeLine'][];
+    };
+    SelfCow: {
+      /** @enum {string} */
+      tagSource: 'STOCK' | 'ON_COW';
+      earTagCode: string;
+      weightKg: number;
+      temperature?: number | null;
+      healthy?: boolean | null;
+      signs?: string[] | null;
+      otherSigns?: string[] | null;
+      /** Format: uuid */
+      isolationBarnId?: string | null;
+    };
+    SelfIntakeRequest: {
+      breed: string;
+      /** Format: uuid */
+      careTemplateId?: string | null;
+      ageMonths: number;
+      /** @enum {string|null} */
+      sex?: 'MALE' | 'FEMALE' | null;
+      pricePerHead: number;
+      source?: string | null;
+      /** Format: uuid */
+      barnId: string;
+      moreBarnIds?: string[] | null;
+      newBarn?: components['schemas']['NewBarn'] | null;
+      keeperMembershipIds?: string[] | null;
+      cows: components['schemas']['SelfCow'][];
+      /** Format: uuid */
+      documentDraftId?: string | null;
+      documents?: components['schemas']['LotDocumentRequest'][] | null;
+    };
+    SelfIntakeResult: {
+      /** Format: uuid */
+      orderId: string;
+      /** Format: uuid */
+      lotId: string;
+      lotName: string;
+      cows: number;
+      barnNames: string[];
+      withoutTemperature: number;
+      withoutCondition: number;
+    };
+    /** @description A purchase or sale paper: kind INVOICE (hoá đơn), CONTRACT (hợp đồng), QUARANTINE (giấy kiểm dịch), OTHER. intakeTaskId is null for owner self-intake or papers added directly to a lot; intakeOrderId links to the intake order when present; lotId is set once the paper belongs to a lot. */
+    LotDocument: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** @enum {string} */
+      kind: 'INVOICE' | 'CONTRACT' | 'QUARANTINE' | 'OTHER';
+      /** Format: uuid */
+      intakeTaskId: string | null;
+      /** Format: uuid */
+      intakeOrderId?: string | null;
+      /** Format: uuid */
+      lotId: string | null;
+      /** @description Who kept it */
+      createdBy: string;
+      /** Format: date-time */
+      createdAt: string;
+      pages: {
+        /** Format: uuid */
+        attachmentId: string;
+        position: number;
+        downloadPath: string;
+        fileName?: string | null;
+        mediaType?: string | null;
+      }[];
+    };
+    LotKeeping: {
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: uuid */
+      productionBatchId: string;
+      lotName: string;
+      /** @enum {string} */
+      role: 'PRIMARY' | 'HELPER';
+    };
+    Keeper: {
+      /** Format: uuid */
+      membershipId: string;
+      /** @enum {string} */
+      role: 'PRIMARY' | 'HELPER';
+      /** Format: date */
+      fromDate: string;
+      /**
+       * Format: date
+       * @description Last day; null while they keep the lot
+       */
+      toDate?: string | null;
+    };
+    KeepersRequest: {
+      /** @description The farm's active field workers keeping no other running lot; the primary first */
+      membershipIds: string[];
+      /** Format: date */
+      fromDate: string;
+      /**
+       * @description Late work not started: stays with its keeper (KEEP, default) or moves
+       * @enum {string|null}
+       */
+      overdue?: 'KEEP' | 'MOVE' | null;
+      /** @description The lot's keepers the owner saw; changed meanwhile = 409 KEEPERS_CHANGED */
+      basedOn?: string[] | null;
+    };
+    Handover: {
+      /**
+       * Format: uuid
+       * @description Null on a preview
+       */
+      id?: string | null;
+      moved: number;
+      kept: number;
+      shared: number;
+      /** @description Work no new keeper is free for; the owner gives it */
+      left: number;
+      items: {
+        /** Format: uuid */
+        taskId: string;
+        title?: string;
+        /** @description Local business date-time */
+        scheduledAt?: string | null;
+        /** Format: uuid */
+        fromMembershipId?: string | null;
+        /** Format: uuid */
+        toMembershipId?: string | null;
+        /** @enum {string} */
+        outcome:
+          'MOVED' | 'SHARED' | 'KEPT_STARTED' | 'KEPT_OVERDUE' | 'KEPT_ASSIGNED' | 'LEFT_BUSY';
+      }[];
+      keepers: components['schemas']['Keeper'][];
+    };
+    LotDocumentCreateRequest: {
+      /** Format: uuid */
+      draftId: string;
+      name: string;
+      /** @enum {string} */
+      kind: 'INVOICE' | 'CONTRACT' | 'QUARANTINE' | 'OTHER';
+      attachmentIds: string[];
+    };
+    /** @description Đóng phiếu: a PARTIALLY_SOLD ticket ends (COMPLETED); its cows not delivered leave it and its weighing not handed in is called off. 409 for any other status. */
+    'schemas-CloseRequest': {
+      /** Format: int64 */
+      expectedVersion: number;
+      reason: string;
+    };
+    DeliverRequest: {
+      expectedVersion: number;
+      /** @description Keep the cows not delivered on the ticket for a later run */
+      keepRest?: boolean | null;
+      note?: string | null;
+    };
+    Clearance: {
+      safe: boolean;
+      /** @enum {string|null} */
+      reasonCode?:
+        | 'WITHDRAWAL_PERIOD_ACTIVE'
+        | 'WITHDRAWAL_PERIOD_UNKNOWN'
+        | 'ACTIVE_TREATMENT_INCOMPLETE'
+        | null;
+      /** @description When the withdrawal ends (local business time) */
+      clearAt?: string | null;
+    };
+    DeliveryCow: {
+      /** Format: uuid */
+      cattleId: string;
+      code: string;
+      /** Format: uuid */
+      salePlanItemId: string;
+      /** @enum {string} */
+      outcome: 'SOLD' | 'LEFT' | 'BOARDED' | 'HELD' | 'KEPT' | 'NOT_FOUND';
+      boardedAt?: string | null;
+      /** @description Why the cow was kept back or not found */
+      note?: string | null;
+      /** Format: uuid */
+      readingsTaskId?: string | null;
+      /** @description The cow's full readings as GET /work-tasks/{id}/readings gives them (task-acceptance Readings) */
+      readings?: {
+        [key: string]: unknown;
+      } | null;
+      pricePerKg?: number | null;
+      /** @description Tạm tính of a boarded cow - its readings' weight × price */
+      amount?: number | null;
+      clearance?: components['schemas']['Clearance'] | null;
+    };
+    Delivery: {
+      /** Format: uuid */
+      salePlanId: string;
+      /** @enum {string} */
+      planStatus: 'PLANNED' | 'PARTIALLY_SOLD' | 'COMPLETED' | 'CANCELLED';
+      planVersion: number;
+      buyer?: string | null;
+      pricePerKg?: number | null;
+      pickupAt?: string | null;
+      /** Format: uuid */
+      workTaskId?: string | null;
+      workStatus?: string | null;
+      /** @enum {string|null} */
+      reviewState?: 'OPEN' | 'SUBMITTED' | 'RETURNED' | 'ACCEPTED' | null;
+      handedInAt?: string | null;
+      /** @description Khách chưa tới - the buyer's day ended with the run not done */
+      buyerLate: boolean;
+      cows: components['schemas']['DeliveryCow'][];
+      boarded: number;
+      totalWeightKg: number;
+      totalAmount: number;
+    };
+    Candidate: {
+      /** Format: uuid */
+      cattleId: string;
+      code: string;
+      clearance: components['schemas']['Clearance'];
+    };
+    TicketQuota: {
+      /**
+       * Format: int64
+       * @description My OPEN
+       */
+      activeCount: number;
+      activeLimit: number;
+      /**
+       * Format: int64
+       * @description Tickets I created in this farm since local midnight (Asia/Ho_Chi_Minh).
+       */
+      createdToday: number;
+      dailyLimit: number;
+      /**
+       * Format: date-time
+       * @description Next local midnight as a UTC instant.
+       */
+      dailyResetsAt: string;
+    };
+    TicketQuotaEnvelope: components['schemas']['ApiResponse'] & {
+      data?: components['schemas']['TicketQuota'];
+    };
+    WorkLink: {
+      /** Format: uuid */
+      workTaskId: string;
+      /** Format: uuid */
+      partOfTaskId?: string | null;
+      /** Format: uuid */
+      lotId?: string | null;
+      /** @description The work's type key (null for work without a spec) */
+      taskType?: string | null;
+    };
+    ReviewEvent: {
+      /** @enum {string} */
+      event: 'HAND_IN' | 'AUTO_ACCEPT' | 'ACCEPT' | 'ACCEPT_ANYWAY' | 'RETURN' | 'BLOCKED';
+      /** Format: uuid */
+      actorId?: string | null;
+      note?: string | null;
+      /** @description HAND_IN keeps the evidence as handed in */
+      submitted?: components['schemas']['Submitted'][] | null;
+      /** Format: date-time */
+      at: string;
+    };
+    Check: {
+      /**
+       * @description RATION the whole bags poured against the suggestion (the lot's ration × its cows, with the bags its appetite added or took off): as suggested PASS, otherwise WARN with the worker's reason; PHOTO_REUSE the trough and bags photos identical, or a photo sent before (FAIL); RANDOM about one feeding in ten is kept for the owner (WARN); SICK urgent readings, with the worker's choice (WARN, the owners are rung); WATCH normal readings with one weak signal (WARN). RATION needs a feeding handed out from a lot's plan.
+       * @enum {string}
+       */
+      key: 'RATION' | 'PHOTO_REUSE' | 'RANDOM' | 'SICK' | 'WATCH';
+      /** @enum {string} */
+      result: 'PASS' | 'WARN' | 'FAIL';
+      /** @description A line for the owner */
+      detail: string;
+    };
+    ReviewItem: {
+      /** Format: uuid */
+      workTaskId: string;
+      title?: string | null;
+      /** @description Worker note or task description */
+      description?: string | null;
+      /** Format: uuid */
+      assignedMembershipId: string;
+      assigneeName?: string | null;
+      scheduledAt?: string;
+      dueAt?: string | null;
+      startedAt?: string | null;
+      status: string;
+      spec: components['schemas']['Spec'];
+      events: components['schemas']['ReviewEvent'][];
+      /** @description What the server checked at hand-in (feedings for now); owners only, never in the worker's spec. */
+      checks: components['schemas']['Check'][];
+      /** @description A check failed: the work never passes on its own and the owners were told (HIGH). */
+      suspect: boolean;
+    };
+    BlockedRequest: {
+      /** @enum {string} */
+      reason: 'MISSING_SUPPLY' | 'NO_CATTLE' | 'EQUIPMENT' | 'OTHER';
+      note?: string | null;
+    };
+    StepPhotos: {
+      index: number;
+      files: components['schemas']['FileSummary'][];
+      /** @description Work done cow by cow (bath, hoof) - each photo's attachment id to the ear tag of the cow it was taken of; empty otherwise */
+      cows: {
+        [key: string]: string;
+      };
+    };
+    PhotoRequest: {
+      index: number;
+      attachmentIds: string[];
+      /**
+       * Format: date-time
+       * @description When the photos were taken, by the phone clock; corrected by X-Device-Time
+       */
+      takenAt?: string | null;
+    };
+    HistoryEntry: {
+      /** @enum {string} */
+      event: 'HAND_IN' | 'AUTO_ACCEPT' | 'ACCEPT' | 'ACCEPT_ANYWAY' | 'RETURN';
+      attempt: number;
+      /** @description Who */
+      actorName?: string | null;
+      note?: string | null;
+      submitted?: components['schemas']['Submitted'][] | null;
+      /** Format: date-time */
+      at: string;
+    };
+    IntakeLineRecord: {
+      weightKg: number;
+      temperature: number;
+      /** @description true Khoẻ, only when the server sees no sign of illness (400 with any); false not healthy, with signs or with the signals the server sees (fever or warm, an AI scan suspecting LSD; V199). false with neither: 400 */
+      healthy: boolean;
+      /** @description Codes of GET /health-signs; none when healthy */
+      signs?: string[];
+      /** @description Signs the list lacks */
+      otherSigns?: string[];
+      /**
+       * Format: uuid
+       * @description The order's barn when omitted
+       */
+      barnId?: string | null;
+    };
+    ReadingsTriageResult: {
+      /** @enum {string} */
+      urgency: 'NORMAL' | 'URGENT';
+      signals: components['schemas']['ReadingSignal'][];
+    };
+    LateExcuseRequest: {
+      /** @enum {string} */
+      reason: 'WEATHER' | 'CALVING' | 'EMERGENCY' | 'EARLIER_WORK' | 'OTHER';
+      /** @description Required when the reason is OTHER */
+      note?: string | null;
+    };
+    SkinScan: {
+      /**
+       * Format: uuid
+       * @description The diagnosis record
+       */
+      id: string;
+      /** Format: uuid */
+      cattleId: string;
+      cattleCode: string;
+      /** @enum {string} */
+      label: 'LSD' | 'HEALTHY';
+      diseaseName: string;
+      /** @description Model confidence 0-100; not a clinical probability */
+      confidence: number;
+      /** Format: date-time */
+      analyzedAt: string;
+      /**
+       * @description PENDING: with the owner; ACCEPTED: in the cow's record
+       * @enum {string}
+       */
+      state: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+      /**
+       * @description The side photo the close-up is pinned on; null for scans before sets
+       * @enum {string|null}
+       */
+      side?: 'LEFT' | 'FRONT' | 'RIGHT' | 'REAR' | null;
+      pinX?: number | null;
+      pinY?: number | null;
+    };
+    SidePhoto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      cattleId: string;
+      /** @enum {string} */
+      angle: 'LEFT' | 'FRONT' | 'RIGHT' | 'REAR';
+      /** @description Local business date-time */
+      takenAt: string;
+    };
+    Readings: {
+      /** Format: uuid */
+      cattleId: string;
+      cattleCode: string;
+      temperature?: number | null;
+      weightKg?: number | null;
+      /** @description The cow's weight before these readings (last weigh-in */
+      lastWeightKg?: number | null;
+      /** @description true Khoẻ (no sign of illness), false not healthy (signs ticked, or signals the server saw), null not assessed (readings before V197) */
+      healthy?: boolean | null;
+      signs: string[];
+      signLabels: string[];
+      otherSigns: string[];
+      note?: string | null;
+      /** @description Farm-local date-time the readings were sent */
+      measuredAt?: string | null;
+      /** @enum {string} */
+      state: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+      scan?: components['schemas']['SkinScan'] | null;
+      /** @enum {string} */
+      urgency?: 'NORMAL' | 'URGENT';
+      signals?: components['schemas']['ReadingSignal'][];
+      /** @enum {string|null} */
+      choice?: 'SEND' | 'HOLD' | null;
+      reason?: string | null;
+      /** @description Every scan handed in */
+      scans?: components['schemas']['SkinScan'][];
+      /** @description The skin set as it stands: one photo a side, LEFT, FRONT, RIGHT, REAR (GET /reading-side-photos/{id}/image) */
+      sides?: components['schemas']['SidePhoto'][];
+      /**
+       * Format: uuid
+       * @description The work this re-check settles
+       */
+      recheckOf?: string | null;
+      /**
+       * Format: uuid
+       * @description The re-check handed out for this work
+       */
+      recheckTaskId?: string | null;
+      /** @enum {string|null} */
+      recheckOutcome?: 'SICK' | 'HEALTHY' | null;
+      /** @description Urgent readings sent at once: where the cow was taken, MOVED into barnName or IN_PLACE; null when it stayed put (already in an isolation barn) or the readings were not sent at once. The photo of the cow there is the readings' second photo step ("Ảnh tách bò"). */
+      separated?: null | {
+        /** @enum {string} */
+        mode: 'MOVED' | 'IN_PLACE';
+        barnName: string | null;
+      };
+    };
+    ReviewRequest: {
+      /** @enum {string} */
+      decision: 'ACCEPT' | 'ACCEPT_ANYWAY' | 'RETURN';
+      /** @description Required for ACCEPT_ANYWAY and RETURN */
+      note?: string | null;
+      /** @description RETURN only */
+      redoDueAt?: string | null;
+    };
+    StockReceiptLineInput: {
+      /** @enum {string} */
+      kind: 'FEED' | 'MEDICATION';
+      /** Format: uuid */
+      itemId: string;
+      quantity: number;
+      unitPrice: number;
+    };
+    StockReceiptLine: components['schemas']['StockReceiptLineInput'] & {
+      line: number;
+      itemName: string;
+      unit: string;
+      /** Format: uuid */
+      movementId?: string | null;
+    };
+    Target: {
+      /** Format: uuid */
+      cattleId: string;
+      code: string;
+      position: number;
+      results: components['schemas']['Submitted'][];
+      /** @enum {string|null} */
+      skipped?: 'NOT_FOUND' | 'SICK' | 'OTHER' | null;
+      doneAt?: string | null;
+      /** @description Latest weigh-in */
+      lastWeightKg?: number | null;
+      lastTemperature?: number | null;
+      /**
+       * Format: uuid
+       * @description The barn the cow stands in now (a move's source until the owner accepts)
+       */
+      barnId?: string | null;
+      barnName?: string | null;
+      /** @description Kiểm tra đàn - looked over and fine */
+      ok?: boolean;
+      /**
+       * Format: uuid
+       * @description The cow's own readings ticket sent for this work
+       */
+      readingsTaskId?: string | null;
+      /** @description Why the cow was skipped */
+      note?: string | null;
+      /** @description A sale run (Cân & giao bò) - when the cow went on the truck: its readings showed nothing wrong. A cow showing signs is held back (no time). */
+      boardedAt?: string | null;
+    };
+    CloseUp: {
+      /** Format: uuid */
+      previewId: string;
+      /**
+       * @description Where a close-up the AI suspects was taken (required for it when the readings are sent; none for one read healthy)
+       * @enum {string|null}
+       */
+      side?: 'LEFT' | 'FRONT' | 'RIGHT' | 'REAR' | null;
+      pinX?: number | null;
+      pinY?: number | null;
+    };
+    /** @description A full check of the cow (V197); POST /work-tasks/readings/triage takes the same body partly filled. */
+    ReadingsRequest: {
+      /** Format: uuid */
+      cattleId: string;
+      /** @description °C, one decimal */
+      temperature: number | null;
+      weightKg: number | null;
+      /** @description Codes from GET /health-signs */
+      signs?: string[];
+      /** @description Signs typed by the worker */
+      otherSigns?: string[];
+      /**
+       * @description The worker's Khoẻ: true only when the server sees no sign of illness (POST /work-tasks/readings/triage answers no signals; 400 with any: fever or warm, a skin the AI suspects, weight lost, a sign). With signals it is left out and they are the condition (not healthy, V198). false is refused (400). Neither Khoẻ nor a signal: 400.
+       * @enum {boolean|null}
+       */
+      healthy?: true | null;
+      note?: string | null;
+      /** @description The caller's two AI scans of this cow's skin up close; one the AI suspects placed on a side photo, one it reads healthy not (the triage reads the scans taken so far, places not needed) */
+      closeUps: components['schemas']['CloseUp'][] | null;
+      /** @description The caller's photos of the cow's four sides (POST /work-tasks/readings/side-photos), one a side */
+      sidePhotoIds: string[] | null;
+      /**
+       * Format: uuid
+       * @description The returned readings work these are sent again for
+       */
+      taskId?: string | null;
+      /**
+       * Format: uuid
+       * @description Work given for some cows or a lot (readings, herdcheck), IN_PROGRESS and the caller's, that lists this cow not yet recorded: the readings are a ticket of their own (reviewed on their own) and the cow's row of that work points at it. Not with taskId (400); 409 when the work is not under way or the cow was recorded; 404 for a cow not on it.
+       */
+      forTaskId?: string | null;
+      /**
+       * @description Required for urgent readings
+       * @enum {string|null}
+       */
+      choice?: 'SEND' | 'HOLD' | null;
+      /** @description Why urgent readings are held (required with HOLD) */
+      reason?: string | null;
+      /** @description 1 when the photo of where the cow was separated still comes (step 1) before hand-in */
+      photos?: number | null;
+      /** @description Required with SEND: where the worker took the cow before sending. MOVED into toBarnId (an isolation barn with room, or an empty barn with no animal and no lot; the cow keeps its lot) or IN_PLACE. 400 for any other barn or the one it stands in; 409 when the barn is full or inactive. Ignored when the cow stands in an isolation barn already. */
+      separation?: {
+        /** @enum {string} */
+        mode: 'MOVED' | 'IN_PLACE';
+        /**
+         * Format: uuid
+         * @description Required with MOVED
+         */
+        toBarnId?: string | null;
+      } | null;
+    };
+    SelfReportRequest: {
+      taskType: string;
+      /** @description Defaults to the type's name */
+      title?: string | null;
+      note?: string | null;
+      /** @description Farm-local date-time the work ended */
+      doneAt: string;
+      durationMinutes: number;
+      items?: components['schemas']['Submitted'][];
+      cattleIds?: string[];
+    };
+    PointLine: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      kind:
+        | 'READINGS_OK'
+        | 'URGENT_CONFIRMED'
+        | 'RECHECK_CONFIRMED'
+        | 'HELD_WRONG'
+        | 'HELD_REVERSED'
+        | 'LATE_URGENT'
+        | 'LATE_NORMAL'
+        | 'LATE_EXCUSED'
+        | 'OTHER_WORK_OK';
+      points: number;
+      reason: string;
+      /** Format: uuid */
+      workTaskId: string;
+      taskTitle: string;
+      cattleCode?: string | null;
+      /** Format: date */
+      day: string;
+      /** Format: date-time */
+      at: string;
+      /** Format: uuid */
+      reversesId?: string | null;
+      /**
+       * Format: date-time
+       * @description Effective deadline of the task (redo deadline if returned
+       */
+      dueAt?: string | null;
+      /**
+       * Format: date-time
+       * @description When the worker handed in the task
+       */
+      handedInAt?: string | null;
+      /** @description Current lifecycle status of the work task */
+      taskStatus?: string | null;
+      /** @description Task location/context description (e.g. barn and herd summary) */
+      taskDescription?: string | null;
+    };
+    MemberPoints: {
+      /** Format: uuid */
+      membershipId: string;
+      name: string;
+      total: number;
+      lines: components['schemas']['PointLine'][];
+    };
   };
   responses: {
     /** @description Pending plan change, when present. */
@@ -15229,6 +19617,69 @@ export interface components {
         'application/json': components['schemas']['openapi-growth-corrections-v1_components-schemas-Error'];
       };
     };
+    /** @description Invalid query parameter or path identifier. */
+    'openapi-platform-activity-v1_components-responses-InvalidInput': {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['components-schemas-ErrorEnvelope'];
+      };
+    };
+    /** @description Authentication is missing or invalid. */
+    'openapi-platform-activity-v1_components-responses-Unauthorized': {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['components-schemas-ErrorEnvelope'];
+      };
+    };
+    /** @description SUPER_ADMIN role is required. */
+    'openapi-platform-activity-v1_components-responses-Forbidden': {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['components-schemas-ErrorEnvelope'];
+      };
+    };
+    /** @description Missing/invalid CSRF or current authorization revoked/insufficient; no command is committed */
+    'openapi-mcp-approval-v1_components-responses-Forbidden': {
+      headers: {
+        [name: string]: unknown;
+      };
+      content?: never;
+    };
+    /** @description The farm work schedule, or null data when none is set */
+    WorkScheduleSuccess: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ApiResponse'] & {
+          data?: components['schemas']['WorkSchedule'] | null;
+        };
+      };
+    };
+    /** @description Unified API error; inspect code and message. */
+    'openapi-field-requests-v1_components-responses-Error': {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['schemas-Envelope'];
+      };
+    };
+    /** @description The request after the call. */
+    One: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['OneEnvelope'];
+      };
+    };
   };
   parameters: {
     /** @description Selected farm only; server validates membership before creating TenantContext. */
@@ -15322,9 +19773,17 @@ export interface components {
     WorkTaskId: string;
     Cattle: string;
     Growth: string;
+    proposalId: string;
   };
   requestBodies: {
     Csrf: {
+      content: {
+        'application/x-www-form-urlencoded': {
+          _csrf: string;
+        };
+      };
+    };
+    CsrfDecision: {
       content: {
         'application/x-www-form-urlencoded': {
           _csrf: string;
@@ -15337,6 +19796,89 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  listAccountSessions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description List my active device sessions */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['AccountSession'][];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  revokeAccountSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sessionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Revoke one of my sessions */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: null;
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      /** @description SESSION_NOT_FOUND for unknown or unowned sessions */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  revokeOtherAccountSessions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Revoke my other sessions without signing out this device */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: {
+              revoked: number;
+            };
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
   resolveNotificationEventDestination: {
     parameters: {
       query?: never;
@@ -20032,7 +24574,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Calculated annual price and plan limits */
+      /** @description Calculated price and plan limits */
       200: {
         headers: {
           [name: string]: unknown;
@@ -28919,6 +33461,4529 @@ export interface operations {
         };
       };
       403: components['responses']['Forbidden'];
+    };
+  };
+  listPlatformDirectoryEvents: {
+    parameters: {
+      query?: {
+        /** @description Events about this account. */
+        userId?: string;
+        /** @description Events of this farm. */
+        farmId?: string;
+        group?: 'ACCOUNTS' | 'FARMS' | 'PAYMENTS';
+        page?: number;
+        size?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of events */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: {
+              items: components['schemas']['DirectoryEvent'][];
+              page: components['schemas']['components-schemas-PageMetadata'];
+            };
+          };
+        };
+      };
+      400: components['responses']['openapi-platform-activity-v1_components-responses-InvalidInput'];
+      401: components['responses']['openapi-platform-activity-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-activity-v1_components-responses-Forbidden'];
+    };
+  };
+  getPlatformFarmUsage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The farm's use */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['FarmUsage'];
+          };
+        };
+      };
+      401: components['responses']['openapi-platform-activity-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-activity-v1_components-responses-Forbidden'];
+      /** @description FARM_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listPlatformFarmCards: {
+    parameters: {
+      query?: {
+        query?: string;
+        page?: number;
+        size?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: {
+              items: components['schemas']['NetworkFarm'][];
+              page: components['schemas']['components-schemas-PageMetadata'];
+            };
+          };
+        };
+      };
+      400: components['responses']['openapi-platform-activity-v1_components-responses-InvalidInput'];
+      401: components['responses']['openapi-platform-activity-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-activity-v1_components-responses-Forbidden'];
+    };
+  };
+  listPlatformProvinceFarms: {
+    parameters: {
+      query: {
+        /** @description Province codes, two digits each, at most 12. */
+        provinces: string[];
+        /** @description Business date (at most today); the network at the end of that day. Omitted = now. */
+        asOf?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['ProvinceFarms'];
+          };
+        };
+      };
+      400: components['responses']['openapi-platform-activity-v1_components-responses-InvalidInput'];
+      401: components['responses']['openapi-platform-activity-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-activity-v1_components-responses-Forbidden'];
+    };
+  };
+  getPlatformNetworkFarm: {
+    parameters: {
+      query?: {
+        /** @description Business date (at most today); the network at the end of that day. Omitted = now. */
+        asOf?: string;
+      };
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['NetworkFarm'];
+          };
+        };
+      };
+      400: components['responses']['openapi-platform-activity-v1_components-responses-InvalidInput'];
+      401: components['responses']['openapi-platform-activity-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-activity-v1_components-responses-Forbidden'];
+      /** @description FARM_NOT_FOUND (also when the farm did not exist yet at asOf) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getPlatformNetworkPerson: {
+    parameters: {
+      query?: {
+        /** @description Business date (at most today); the network at the end of that day. Omitted = now. */
+        asOf?: string;
+      };
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['NetworkPerson'];
+          };
+        };
+      };
+      400: components['responses']['openapi-platform-activity-v1_components-responses-InvalidInput'];
+      401: components['responses']['openapi-platform-activity-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-activity-v1_components-responses-Forbidden'];
+      /** @description USER_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getPlatformNetworkSummary: {
+    parameters: {
+      query?: {
+        /** @description Business date (at most today); the network at the end of that day. Omitted = now. */
+        asOf?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['NetworkSummary'];
+          };
+        };
+      };
+      400: components['responses']['openapi-platform-activity-v1_components-responses-InvalidInput'];
+      401: components['responses']['openapi-platform-activity-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-activity-v1_components-responses-Forbidden'];
+    };
+  };
+  getPlatformNotifications: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['PlatformNoticeInbox'];
+          };
+        };
+      };
+      401: components['responses']['openapi-platform-admin-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-admin-v1_components-responses-Forbidden'];
+      /** @description Request limit reached */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  readPlatformNotification: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: null;
+          };
+        };
+      };
+      401: components['responses']['openapi-platform-admin-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-admin-v1_components-responses-Forbidden'];
+      /** @description Notification not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Request limit reached */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  readAllPlatformNotifications: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['PlatformReadCount'];
+          };
+        };
+      };
+      401: components['responses']['openapi-platform-admin-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-admin-v1_components-responses-Forbidden'];
+      /** @description Request limit reached */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  readPlatformSubject: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        subjectId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['PlatformReadCount'];
+          };
+        };
+      };
+      401: components['responses']['openapi-platform-admin-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-admin-v1_components-responses-Forbidden'];
+      /** @description Request limit reached */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listPlatformOrders: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        size?: components['parameters']['Size'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of orders */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: {
+              items: components['schemas']['PlatformOrder'][];
+              page: components['schemas']['components-schemas-PageMetadata'];
+            };
+          };
+        };
+      };
+      400: components['responses']['openapi-platform-admin-v1_components-responses-InvalidInput'];
+      401: components['responses']['openapi-platform-admin-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-admin-v1_components-responses-Forbidden'];
+    };
+  };
+  getPlatformActivity: {
+    parameters: {
+      query: {
+        /** @description ISO date (Vietnam calendar) */
+        from: string;
+        /** @description ISO date */
+        to: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The window's use */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['ActivityStats'];
+          };
+        };
+      };
+      400: components['responses']['openapi-platform-activity-v1_components-responses-InvalidInput'];
+      401: components['responses']['openapi-platform-activity-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-activity-v1_components-responses-Forbidden'];
+    };
+  };
+  getPlatformOverview: {
+    parameters: {
+      query?: {
+        /** @description ISO date (Vietnam calendar), inclusive; supply with to. Both omitted means the six months to the end of the current month. */
+        from?: string;
+        /** @description ISO date, exclusive; at most 366 days after from. */
+        to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The overview */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['PlatformOverview'];
+          };
+        };
+      };
+      400: components['responses']['openapi-platform-admin-v1_components-responses-InvalidInput'];
+      401: components['responses']['openapi-platform-admin-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-admin-v1_components-responses-Forbidden'];
+    };
+  };
+  getPlatformAccountActivity: {
+    parameters: {
+      query?: {
+        /** @description Vietnam-calendar days back from today, today included. */
+        days?: number;
+      };
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Active days, oldest first; days without activity are absent. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['AccountActivityDay'][];
+          };
+        };
+      };
+      400: components['responses']['openapi-platform-activity-v1_components-responses-InvalidInput'];
+      401: components['responses']['openapi-platform-activity-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-platform-activity-v1_components-responses-Forbidden'];
+      /** @description USER_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listPlatformAccountFarms: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['AccountId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The account's farms */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['AccountFarm'][];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      /** @description SUPER_ADMIN required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description USER_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listActionProposals: {
+    parameters: {
+      query?: {
+        conversationId?: string;
+        status?: 'PENDING' | 'CONFIRMED_PENDING_EXECUTION' | 'REJECTED' | 'EXPIRED';
+        page?: number;
+        size?: number;
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One page of own proposals; each item reuses the single-proposal shape plus createdAt and decidedAt. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProposalPageEnvelope'];
+        };
+      };
+      400: components['responses']['components-responses-Error'];
+      401: components['responses']['components-responses-Error'];
+      403: components['responses']['components-responses-Error'];
+      429: components['responses']['components-responses-Error'];
+      503: components['responses']['components-responses-Error'];
+    };
+  };
+  viewOwnMcpProposal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['proposalId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Escaped UTF-8 HTML preview; terminal result/expiry and decision buttons if applicable */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          'Referrer-Policy'?: 'same-origin';
+          'X-Frame-Options'?: 'DENY';
+          'Content-Security-Policy'?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'text/html': string;
+        };
+      };
+      /** @description Human login required; neither MCP OAuth bearer nor application JWT authenticates this page */
+      302: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      403: components['responses']['openapi-mcp-approval-v1_components-responses-Forbidden'];
+      /** @description No MCP proposal owned by this human; Agent-origin proposals cannot use this workflow */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Write or approval kill switch disabled */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  approveOwnMcpProposal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['proposalId'];
+      };
+      cookie?: never;
+    };
+    requestBody: components['requestBodies']['CsrfDecision'];
+    responses: {
+      /** @description Committed result or idempotent successful replay; redirect to the same internal approval page */
+      303: {
+        headers: {
+          Location?: string;
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      403: components['responses']['openapi-mcp-approval-v1_components-responses-Forbidden'];
+      /** @description Not the original creator or not an MCP proposal */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicting decision/domain state; no domain resource committed by this failed attempt */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Expired proposal; no resource committed, safe HTML expiry explanation */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'text/html': string;
+        };
+      };
+      /** @description Failed execution rolled back; safe retry of confirmed work within original TTL */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Write or approval kill switch disabled */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  rejectOwnMcpProposal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['proposalId'];
+      };
+      cookie?: never;
+    };
+    requestBody: components['requestBodies']['CsrfDecision'];
+    responses: {
+      /** @description Rejected or already rejected; redirect to the same internal approval page */
+      303: {
+        headers: {
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      403: components['responses']['openapi-mcp-approval-v1_components-responses-Forbidden'];
+      /** @description No owned MCP proposal */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Already confirmed/executed or another conflicting decision */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Expired pending proposal; no domain resource created */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Write or approval kill switch disabled */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  acceptFarmWorkerActivation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          code: string;
+          /** Format: password */
+          password: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Account activated */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidInput'];
+      409: components['responses']['Conflict'];
+      413: components['responses']['RequestTooLarge'];
+      429: components['responses']['TooManyRequests'];
+      503: components['responses']['ExternalUnavailable'];
+    };
+  };
+  previewFarmWorkerActivation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          code: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Code is valid */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: {
+              farmName: string;
+              displayName: string;
+              username: string;
+              /** @description Staff code such as NV-008 */
+              employeeCode?: string | null;
+              /** Format: date-time */
+              expiresAt: string;
+            };
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  listVaccineCatchUps: {
+    parameters: {
+      query: {
+        date: string;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Doses due, by vaccine then cow */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['CatchUp'][];
+          };
+        };
+      };
+      403: components['responses']['Forbidden'];
+    };
+  };
+  assignVaccineCatchUps: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CatchUpAssign'];
+      };
+    };
+    responses: {
+      /** @description The doses, now with their task */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['CatchUp'][];
+          };
+        };
+      };
+      /** @description A dose listed twice */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      403: components['responses']['Forbidden'];
+      /** @description A dose not due then or already handed out */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  handOutCarePlans: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: date */
+          from: string;
+          days: number;
+        };
+      };
+    };
+    responses: {
+      /** @description How many items were handed out, and how many are left for the owner */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['HandOut'];
+          };
+        };
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getCattleLastCheck: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        cattleId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The last check, or null */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['LastCheck'] | null;
+          };
+        };
+      };
+    };
+  };
+  recordOwnerReading: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        cattleId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OwnerReadingRequest'];
+      };
+    };
+    responses: {
+      /** @description Readings recorded */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['OwnerReadingResult'];
+          };
+        };
+      };
+      /** @description Invalid input (e.g. healthy: fever cannot be healthy, isolationBarnId:, or empty reading) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Cattle not found in selected farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Cattle not active or isolation barn full/inactive */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  cattleIntakeRecord: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Its intake record */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['CattleIntake'];
+          };
+        };
+      };
+      /** @description The cow did not come in by an intake */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listEarTags: {
+    parameters: {
+      query?: {
+        status?: 'FREE' | 'ISSUING' | 'ON_CATTLE' | 'NEEDS_REPLACEMENT' | 'LEFT' | 'LOST';
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The tags by code and the counts */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['EarTagStock'];
+          };
+        };
+      };
+    };
+  };
+  addEarTags: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          codes: string[];
+        };
+      };
+    };
+    responses: {
+      /** @description How many were new */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: {
+              added: number;
+            };
+          };
+        };
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  reportFallenEarTag: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          note?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description The tag, now NEEDS_REPLACEMENT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['EarTag'];
+          };
+        };
+      };
+      /** @description Not a tag of the farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No cow in the herd wears the tag */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  writeOffEarTag: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          note?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description The tag, now LOST */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['EarTag'];
+          };
+        };
+      };
+      /** @description Not a tag of the farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The tag is not free */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  retagEarTag: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The tag, ON_CATTLE again */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['EarTag'];
+          };
+        };
+      };
+      /** @description Not a tag of the farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The tag is not waiting to be put back */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getFarmWorkSchedule: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Must equal path farmId; does not grant membership. */
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['WorkScheduleSuccess'];
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+    };
+  };
+  replaceFarmWorkSchedule: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Must equal path farmId; does not grant membership. */
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkScheduleRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['WorkScheduleSuccess'];
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  issueFarmWorkerActivationCode: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Must equal path farmId; does not grant membership. */
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description New activation code */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['ActivationCode'];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
+      503: components['responses']['ExternalUnavailable'];
+    };
+  };
+  offboardFarmWorker: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Must equal path farmId; does not grant membership. */
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: date */
+          leftOn: string;
+          reason: components['schemas']['LeaveReason'];
+          note?: string;
+          /** Format: uuid */
+          handoverMembershipId?: string;
+          /** Format: int64 */
+          expectedVersion: number;
+        };
+      };
+    };
+    responses: {
+      200: components['responses']['WorkerSuccess'];
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  issueFarmWorkerPasswordResetCode: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Must equal path farmId; does not grant membership. */
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description New password reset code */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['PasswordResetCode'];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  rehireFarmWorker: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Must equal path farmId; does not grant membership. */
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: int64 */
+          expectedVersion: number;
+        };
+      };
+    };
+    responses: {
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      503: components['responses']['ExternalUnavailable'];
+    };
+  };
+  signOutFarmWorker: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Must equal path farmId; does not grant membership. */
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Signed out */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  getFarmWorkerSummary: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Must equal path farmId; does not grant membership. */
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Worker summary */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['WorkerSummary'];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  listFieldRequests: {
+    parameters: {
+      query?: {
+        status?: components['schemas']['schemas-Status'];
+        type?: components['schemas']['Type'];
+        /** @description Owner only narrows to requests they sent themselves. */
+        mine?: boolean;
+        page?: number;
+        size?: number;
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Newest first. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PageEnvelope'];
+        };
+      };
+      400: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      401: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      403: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+    };
+  };
+  createFieldRequest: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['schemas-CreateRequest'];
+      };
+    };
+    responses: {
+      201: components['responses']['One'];
+      400: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      401: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      403: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      409: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      429: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+    };
+  };
+  getFieldRequest: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['One'];
+      401: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      403: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      404: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+    };
+  };
+  assignFieldRequest: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AssignRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['One'];
+      400: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      403: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      404: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      409: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+    };
+  };
+  cancelFieldRequest: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VersionRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['One'];
+      400: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      404: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      409: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+    };
+  };
+  closeAssignedFieldRequest: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CloseRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['One'];
+      400: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      401: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      403: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      404: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      409: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      429: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+    };
+  };
+  orderFieldRequest: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NoteRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['One'];
+      400: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      403: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      404: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      409: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+    };
+  };
+  recordFieldRequest: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['One'];
+      400: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      403: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      404: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      409: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+    };
+  };
+  rejectFieldRequest: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RejectRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['One'];
+      400: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      403: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      404: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+      409: components['responses']['openapi-field-requests-v1_components-responses-Error'];
+    };
+  };
+  listHealthCases: {
+    parameters: {
+      query?: {
+        view?: 'OPEN' | 'CLOSED';
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Cases */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['CaseSummary'][];
+          };
+        };
+      };
+      /** @description Not a farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getHealthCase: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The case */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CaseDetailEnvelope'];
+        };
+      };
+      /** @description Not a farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      404: components['responses']['NotFound'];
+    };
+  };
+  assignTreatmentTask: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: date */
+          date: string;
+          slot: string;
+          /** Format: uuid */
+          membershipId: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The item with its work task */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['PlanItem'];
+          };
+        };
+      };
+      404: components['responses']['NotFound'];
+      /** @description Already handed out */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  giveCaseCull: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * @description Local date-time without offset
+           * @example 2026-11-10T14:00:00
+           */
+          at: string;
+          /** Format: uuid */
+          membershipId: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The case with its culling task */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['CaseDetail'];
+          };
+        };
+      };
+      /** @description Not the farm's owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The case is not closed as culled, the cow has left, or culling is handed out already */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  treatmentPlanDay: {
+    parameters: {
+      query: {
+        date: string;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Empty when no plan covers the date */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['PlanItem'][];
+          };
+        };
+      };
+    };
+  };
+  decideHealthCase: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DecisionRequest'];
+      };
+    };
+    responses: {
+      /** @description The case after the decision */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CaseDetailEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      /** @description Not a farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      404: components['responses']['NotFound'];
+      /** @description The case changed (version), the action does not follow its status, or closing while work of its plan is under way. Closing cancels the plan's work not yet started and ends the plan */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  applyTreatmentPlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: uuid */
+          templateId: string;
+          /** Format: date */
+          startDate: string;
+          /** Format: int64 */
+          expectedVersion: number;
+        };
+      };
+    };
+    responses: {
+      /** @description The case with its plan */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CaseDetailEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      /** @description Not a farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      404: components['responses']['NotFound'];
+      /** @description The case changed or is closed, the cow must be weighed first, or work of the plan in force is under way (started or waiting for review); its work not yet started is cancelled */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  giveCaseReturn: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: uuid */
+          toBarnId: string;
+          /**
+           * @description Local date-time without offset
+           * @example 2026-11-06T20:15:00
+           */
+          at: string;
+          /** Format: uuid */
+          membershipId: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The case with its return task */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['CaseDetail'];
+          };
+        };
+      };
+      /** @description Unknown or isolation barn */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the farm's owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The case cannot be handed out or the destination is not available. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'];
+        };
+      };
+    };
+  };
+  similarHealthCases: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Alike cases and the diagnosis most of them were given */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['SimilarCases'];
+          };
+        };
+      };
+      /** @description Not a farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      404: components['responses']['NotFound'];
+    };
+  };
+  listCowHealthStates: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One row per open case; a cow with only a withdrawal left has a CLOSED row */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['CowState'][];
+          };
+        };
+      };
+    };
+  };
+  listTreatmentWork: {
+    parameters: {
+      query: {
+        date: string;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The day's treatment work */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['WorkItem'][];
+          };
+        };
+      };
+      /** @description Not the farm's owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listHealthRecordPhotos: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Bound photos (FileSummary of the attachment module) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  bindHealthRecordPhotos: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          attachmentIds: string[];
+        };
+      };
+    };
+    responses: {
+      /** @description All photos bound to the report */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listHealthSigns: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Signs in display order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['Sign'][];
+          };
+        };
+      };
+    };
+  };
+  addHealthSign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          label: string;
+          /**
+           * @description Spreads
+           * @default false
+           */
+          contagious?: boolean;
+          /** Format: uuid */
+          intakeTaskId?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description The sign */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['Sign'];
+          };
+        };
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No cow of that intake shows this sign */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  giveIntakeOrder: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          breed: string;
+          /**
+           * Format: uuid
+           * @description A LOT care method; started on a new lot
+           */
+          careTemplateId?: string | null;
+          /** @description About how old the cows are */
+          ageMonths: number;
+          /** @description Free tags of the stock */
+          earTagCodes?: string[];
+          /** @description Tags cows arrive with */
+          ownTagCodes?: string[];
+          /** @description Cows arriving with tags read on arrival */
+          ownTagsUnknown?: number;
+          /**
+           * Format: uuid
+           * @description The barn the cows go into (a lot's barn
+           */
+          barnId: string;
+          /** @description More empty barns when barnId cannot hold them all: the cows fill barnId first, then these in order (409 when they still do not fit, 400 when a barn named takes none); one lot */
+          moreBarnIds?: string[];
+          /** @description Optional new active barn opened in the same step when the selected empty barns cannot hold all the cows */
+          newBarn?: components['schemas']['NewBarn'] | null;
+          source?: string | null;
+          /** @description What one cow costs, 0 for cows given free: each cow's purchase price, counted in the lot's profit */
+          pricePerHead: number;
+          /** @enum {string|null} */
+          sex?: 'MALE' | 'FEMALE' | null;
+          /** @description Local business date-time */
+          scheduledAt: string;
+          /** @description Local business date-time */
+          busyUntil: string;
+          /** @description Local business date-time; busyUntil when absent */
+          dueAt?: string | null;
+          /** Format: uuid */
+          assignedMembershipId: string;
+          helperMembershipIds?: string[];
+          note?: string | null;
+          /**
+           * Format: uuid
+           * @description Optional LOT_DOCUMENT_CREATE draft holding uploaded purchase papers
+           */
+          documentDraftId?: string | null;
+          documents?: components['schemas']['LotDocumentRequest'][] | null;
+        };
+      };
+    };
+    responses: {
+      /** @description The intake with its lines */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['IntakeOrder'];
+          };
+        };
+      };
+      /** @description A tag twice */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A tag that is not free in the stock */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  enterSelfIntake: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SelfIntakeRequest'];
+      };
+    };
+    responses: {
+      /** @description Cows entered into the herd and new lot */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['SelfIntakeResult'];
+          };
+        };
+      };
+      /** @description Validation error (row errors formatted as cows[i].field: reason, keeperMembershipIds:, barnId:, or newBarn:) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Tag not free / already known / on another open intake */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  intakeScanImage: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The image */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': string;
+          'image/png': string;
+        };
+      };
+      /** @description No such scan */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  renameLotDocument: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        documentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          name: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The paper renamed */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['LotDocument'];
+          };
+        };
+      };
+      /** @description Not the farm's owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such paper kept */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listRunningLotKeepers: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One row a keeper of a running lot */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['LotKeeping'][];
+          };
+        };
+      };
+    };
+  };
+  editLotCarePlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @example 06:00|Cho ăn */
+          slot?: string | null;
+          fromDay: number;
+          toDay: number;
+          task?: components['schemas']['Task'] | null;
+          /** @description Name of the lot's own method, needed the first time its cow work changes */
+          newMethodName?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description The lot's plan after the change */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlanEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description CARE_PLAN_NEW_METHOD_NAME_REQUIRED — the change touches the cows' work (not a sale or a barn chore) and the lot still follows a shared method: send newMethodName (the plan's newMethodName is offered). The lot is then split off onto that method of its own; later changes write through to it and may reach past its last day. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listLotKeepers: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Every keeper row, each with its days */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['Keeper'][];
+          };
+        };
+      };
+      /** @description No such lot in the farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  setLotKeepers: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description One per handover; a retry sends the same */
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['KeepersRequest'];
+      };
+    };
+    responses: {
+      /** @description The handover */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['Handover'];
+          };
+        };
+      };
+      /** @description More than two */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such lot in the farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description KEEPER_TAKEN (one of them keeps another running lot), KEEPERS_CHANGED (basedOn is not the lot's keepers any more), CONFLICT (a finished lot) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  previewLotKeepers: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['KeepersRequest'];
+      };
+    };
+    responses: {
+      /** @description The handover it would be */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['Handover'];
+          };
+        };
+      };
+      /** @description KEEPER_TAKEN */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listLotDocuments: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        lot: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Papers, in the order kept */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['LotDocument'][];
+          };
+        };
+      };
+      /** @description Not the farm's owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  createLotDocument: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        lot: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LotDocumentCreateRequest'];
+      };
+    };
+    responses: {
+      /** @description The paper kept in the lot's cabinet */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['LotDocument'];
+          };
+        };
+      };
+      /** @description Invalid paper name */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the farm's owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Lot or draft attachment not found in selected farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Attachment not ready or draft already consumed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  sidePhotoImage: {
+    parameters: {
+      query?: {
+        /** @description A thumbnail of this long edge */
+        w?: 160 | 480;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The image */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+          'image/png': unknown;
+        };
+      };
+      /** @description An edge other than 160 or 480 */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not sent */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  closeSalePlan: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+        /** @description Same user/farm/method/path/key and body replays original snapshot after authorization; different body is 409. */
+        'Idempotency-Key': components['parameters']['Key'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['schemas-CloseRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['Plan'];
+      default: components['responses']['openapi-sale-plans-v1_components-responses-Error'];
+    };
+  };
+  deliverSalePlan: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+        /** @description Same user/farm/method/path/key and body replays original snapshot after authorization; different body is 409. */
+        'Idempotency-Key': components['parameters']['Key'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DeliverRequest'];
+      };
+    };
+    responses: {
+      /** @description The delivery after it */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components['schemas']['Delivery'];
+          };
+        };
+      };
+      default: components['responses']['openapi-sale-plans-v1_components-responses-Error'];
+    };
+  };
+  getSalePlanDelivery: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The delivery as it stands */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components['schemas']['Delivery'];
+          };
+        };
+      };
+      default: components['responses']['openapi-sale-plans-v1_components-responses-Error'];
+    };
+  };
+  listSalePlanCandidates: {
+    parameters: {
+      query: {
+        productionBatchId: string;
+        /** @description The buyer's time (local business time) */
+        at: string;
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The lot's active cows by ear tag */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components['schemas']['Candidate'][];
+          };
+        };
+      };
+      default: components['responses']['openapi-sale-plans-v1_components-responses-Error'];
+    };
+  };
+  getSalePlanDeliveryOfTask: {
+    parameters: {
+      query: {
+        workTaskId: string;
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The delivery as it stands */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components['schemas']['Delivery'];
+          };
+        };
+      };
+      default: components['responses']['openapi-sale-plans-v1_components-responses-Error'];
+    };
+  };
+  getMySupportTicketQuota: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
+        'X-Farm-Id': components['parameters']['openapi-support-v1_components-parameters-FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Current usage and limits for the calling member. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TicketQuotaEnvelope'];
+        };
+      };
+      401: components['responses']['openapi-support-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-support-v1_components-responses-Forbidden'];
+      429: components['responses']['components-responses-RateLimited'];
+      503: components['responses']['responses-Unavailable'];
+    };
+  };
+  listWorkTaskLinks: {
+    parameters: {
+      query: {
+        taskIds: string[];
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One link per visible task */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['WorkLink'][];
+          };
+        };
+      };
+    };
+  };
+  listWorkTaskReviews: {
+    parameters: {
+      query?: {
+        state?: ('SUBMITTED' | 'RETURNED' | 'ACCEPTED')[];
+        /** @description A task opened from a link: listed first when it is in these states, so the 50-row list never cuts it off. */
+        include?: string;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tasks in those review states with their spec and review history */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['ReviewItem'][];
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  reportWorkTaskBlocked: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BlockedRequest'];
+      };
+    };
+    responses: {
+      /** @description The spec with the report */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SpecEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      404: components['responses']['NotFound'];
+      /** @description The work is finished */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listWorkTaskPhotos: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Per photo step, its bound photos with an authenticated download path */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['StepPhotos'][];
+          };
+        };
+      };
+      404: components['responses']['NotFound'];
+    };
+  };
+  bindWorkTaskPhotos: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PhotoRequest'];
+      };
+    };
+    responses: {
+      /** @description The spec with the photo step filled */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SpecEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      404: components['responses']['NotFound'];
+      /** @description The work is finished */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  unbindWorkTaskPhoto: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        attachmentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The spec without the photo */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SpecEnvelope'];
+        };
+      };
+      404: components['responses']['NotFound'];
+      /** @description The work is finished */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  handInWorkTask: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description The phone's clock as it sends the request (ISO-8601 instant), to correct doneAt. */
+        'X-Device-Time'?: string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': {
+          /** @description Why a feeding was poured off its ration */
+          note?: string | null;
+          /**
+           * Format: date-time
+           * @description When Nộp was pressed, by the phone clock (ISO-8601 instant); kept while offline
+           */
+          doneAt?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description The spec with review.state SUBMITTED, or ACCEPTED for an automatic review */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SpecEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      404: components['responses']['NotFound'];
+      /** @description The work has not been started */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getTaskHistory: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The history */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['HistoryEntry'][];
+          };
+        };
+      };
+      /** @description No such task */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getTaskIntake: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The intake with its lines */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['IntakeOrder'];
+          };
+        };
+      };
+      /** @description Not an intake */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listIntakeDocuments: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Papers, in the order kept */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['LotDocument'][];
+          };
+        };
+      };
+      /** @description Not an intake */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  keepIntakeDocument: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LotDocumentRequest'];
+      };
+    };
+    responses: {
+      /** @description The paper kept */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['LotDocument'];
+          };
+        };
+      };
+      /** @description No page */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not an intake */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not started or handed in */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  setAsideIntakeDocument: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        documentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The papers still kept */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['LotDocument'][];
+          };
+        };
+      };
+      /** @description No such paper kept with this intake */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not started or handed in */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  addIntakeDocumentPages: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        id: string;
+        documentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          attachmentIds: string[];
+        };
+      };
+    };
+    responses: {
+      /** @description The paper with its pages */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['LotDocument'];
+          };
+        };
+      };
+      /** @description No such paper kept with this intake */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  recordIntakeLine: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        position: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntakeLineRecord'];
+      };
+    };
+    responses: {
+      /** @description The line as recorded */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['IntakeLine'];
+          };
+        };
+      };
+      /** @description Signs on a healthy cow */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not this person's intake */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The work is not started */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  photographIntakeCow: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        id: string;
+        position: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /**
+           * Format: binary
+           * @description PNG or JPEG up to 5 MB
+           */
+          image: string;
+          /** @enum {string} */
+          angle: 'LEFT' | 'FRONT' | 'RIGHT' | 'REAR';
+        };
+      };
+    };
+    responses: {
+      /** @description The photo (kind PHOTO) */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['IntakeScan'];
+          };
+        };
+      };
+      /** @description Not a PNG or JPEG */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not this person's intake */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The work is not started or handed in */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Image storage is unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  scanIntakeCow: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        id: string;
+        position: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /**
+           * Format: binary
+           * @description PNG or JPEG up to 5 MB
+           */
+          image: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The scan */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['IntakeScan'];
+          };
+        };
+      };
+      /** @description Not a PNG or JPEG */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The farm's plan has no AI vision (FEATURE_NOT_INCLUDED) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not this person's intake */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The work is not started or handed in */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The image model or storage is unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  removeIntakeScan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        position: number;
+        scanId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Removed */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such scan of this cow */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The work is not started */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  placeIntakeCloseUp: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        position: number;
+        scanId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * @description A side already photographed
+           * @enum {string}
+           */
+          side: 'LEFT' | 'FRONT' | 'RIGHT' | 'REAR';
+          /** @description Where on that photo */
+          pinX: number;
+          /** @description Where on that photo */
+          pinY: number;
+        };
+      };
+    };
+    responses: {
+      /** @description The close-up, placed */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['IntakeScan'];
+          };
+        };
+      };
+      /** @description Not a side */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not this person's intake */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The AI read it healthy (never placed) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  setIntakeCowTag: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        position: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @enum {string} */
+          source: 'ON_COW' | 'STOCK';
+          code: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The cow's line */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['IntakeLine'];
+          };
+        };
+      };
+      /** @description Not a tag code */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not this person's intake */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The owner gave this cow its tag */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  triageIntakeCow: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+        position: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          temperature?: number | null;
+          signs?: string[];
+          otherSigns?: string[];
+        };
+      };
+    };
+    responses: {
+      /** @description What the server sees */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components['schemas']['ReadingsTriageResult'];
+          };
+        };
+      };
+    };
+  };
+  excuseWorkTaskLateness: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LateExcuseRequest'];
+      };
+    };
+    responses: {
+      /** @description The spec with the excuse (review.lateExcuseReason/lateExcuseNote) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SpecEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description The work's lateness is already excused */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getWorkTaskReadings: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The readings; a scan's image is GET /diagnoses/{id}/image */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['Readings'];
+          };
+        };
+      };
+    };
+  };
+  reviewWorkTask: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReviewRequest'];
+      };
+    };
+    responses: {
+      /** @description The spec after the decision */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SpecEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      404: components['responses']['NotFound'];
+      /** @description The task is not waiting for review, or the move's destination is no longer allowed or has insufficient space. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'];
+        };
+      };
+    };
+  };
+  getTaskStockReceipt: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Receipt lines in order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['StockReceiptLine'][];
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  putTaskStockReceipt: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          lines: components['schemas']['StockReceiptLineInput'][];
+        };
+      };
+    };
+    responses: {
+      /** @description Receipt lines in order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['StockReceiptLine'][];
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  listWorkTaskTargets: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Cows in order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['Target'][];
+          };
+        };
+      };
+    };
+  };
+  nameWorkTaskTargets: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          cattleIds: string[];
+        };
+      };
+    };
+    responses: {
+      /** @description Cows in order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidInput'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  recordWorkTaskTarget: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        'Idempotency-Key': string;
+      };
+      path: {
+        id: string;
+        cattleId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          items?: components['schemas']['Submitted'][];
+          /** @enum {string} */
+          skipped?: 'NOT_FOUND' | 'SICK' | 'OTHER';
+          /** @description Kiểm tra đàn only - the cow looked over and fine */
+          ok?: boolean | null;
+          /** @description Why the cow was skipped (required with skipped on readings and herdcheck) */
+          note?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description The task's spec */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SpecEnvelope'];
+        };
+      };
+    };
+  };
+  photographTarget: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+        cattleId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          attachmentIds: string[];
+        };
+      };
+    };
+    responses: {
+      /** @description The task's spec, the photo step listing every photo so far */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SpecEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  getTaskPhases: {
+    parameters: {
+      query: {
+        /** @description Task ids, comma-separated, at most 200 */
+        ids: string;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The phases */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: {
+              /** @description Local business date-time */
+              serverTime: string;
+              items: {
+                /** Format: uuid */
+                taskId: string;
+                /** @enum {string} */
+                phase:
+                  | 'UPCOMING'
+                  | 'DUE'
+                  | 'IN_PROGRESS'
+                  | 'BLOCKED'
+                  | 'SUBMITTED'
+                  | 'RETURNED'
+                  | 'DONE'
+                  | 'CANCELLED';
+                startsAt?: string | null;
+                /** @description The end it is judged by (the redo deadline of work sent back) */
+                dueAt?: string | null;
+                lateness: {
+                  /** @enum {string} */
+                  kind: 'NONE' | 'START_LATE' | 'OVERDUE';
+                  minutes: number;
+                  charged: boolean;
+                  excused: boolean;
+                };
+              }[];
+            };
+          };
+        };
+      };
+      /** @description No ids */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  sendReadingsForReview: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        'Idempotency-Key': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReadingsRequest'];
+      };
+    };
+    responses: {
+      /** @description The work's spec, review state SUBMITTED */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SpecEnvelope'];
+        };
+      };
+    };
+  };
+  photographSideForReadings: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        'Idempotency-Key'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /**
+           * Format: binary
+           * @description PNG or JPEG up to 5 MiB and 20 megapixels with neither side above 8192 pixels
+           */
+          image: string;
+          /** Format: uuid */
+          cattleId: string;
+          /** @enum {string} */
+          angle: 'LEFT' | 'FRONT' | 'RIGHT' | 'REAR';
+        };
+      };
+    };
+    responses: {
+      /** @description The side photo */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['SidePhoto'];
+          };
+        };
+      };
+      /** @description Not a PNG or JPEG */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such active cow in the farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Idempotency key already used for a different request */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Too many pending photos or bytes */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Storage unavailable or identical upload still in progress */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  dropSidePhoto: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Gone */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the caller's photo */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sent with readings */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  triageReadings: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReadingsRequest'];
+      };
+    };
+    responses: {
+      /** @description The urgency and its signals */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['ReadingsTriageResult'];
+          };
+        };
+      };
+    };
+  };
+  selfReportWork: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        'Idempotency-Key': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SelfReportRequest'];
+      };
+    };
+    responses: {
+      /** @description The new task's spec */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SpecEnvelope'];
+        };
+      };
+    };
+  };
+  getWorkerPoints: {
+    parameters: {
+      query: {
+        /** @description yyyy-MM (400 otherwise) */
+        month: string;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The members and their lines, newest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['MemberPoints'][];
+          };
+        };
+      };
     };
   };
 }

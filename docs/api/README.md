@@ -1,5 +1,13 @@
 # Hướng dẫn bàn giao API cho Web/Mobile
 
+[OpenAPI Core](openapi-core-v1.yaml) là mục lục chung. Các file theo nghiệp vụ là nguồn của từng đường dẫn. Danh sách có cả tính năng cần bật riêng.
+
+- Tài khoản: `GET /account/overview`; phiên thiết bị: `GET /auth/sessions`.
+- Giá: `POST /account/quote` (`/subscription/quote` là bí danh tương thích). Tạo đơn: `POST /farms/{farmId}/subscription/orders`. Thay đổi kỳ tiếp theo: `PUT` hoặc `DELETE /account/scheduled-change`, không phải hủy đơn.
+- Quản trị: `PUT /admin/service-plans/{id}/fixed-pricing` và `PUT /admin/subscription-shared-caps`. Policy v4 dùng hạn mức AI theo cửa sổ thời gian; giữ v1–v3 để đọc dữ liệu cũ.
+- Nhân viên đã nghỉ: khi bật `FARM_EXISTING_WORKER_INVITATIONS_ENABLED`, chủ trại gửi `POST /farms/{farmId}/worker-invitations` với `intent: REHIRE` và `Idempotency-Key`. Nhân viên đăng nhập mới, tự xác nhận qua `POST /account/worker-invitations/accept`. Mã chỉ được trả ở lần cấp đầu. Không dùng endpoint kích hoạt tài khoản mới hoặc gọi trực tiếp `/rehire`.
+- Chủ trại xem và lưu phiếu nhập kho của công việc qua `GET` và `PUT /work-tasks/{id}/stock-receipt`.
+
 [Lịch sử giao dịch thanh toán Owner](payment-history-handoff.md) và
 [OpenAPI riêng](openapi-payment-history-v1.yaml): timeline chỉ đọc theo trại,
 từng provider event/hoàn tiền đã ghi nhận/biến động credit tách biệt; không cộng gộp cash với credit.
@@ -118,7 +126,7 @@ Không đưa samples/evidence/GPS vào Sync; FE/mobile và quy trình thực đ�
 
 ## Quyền gói dịch vụ hiện hành
 
-Đọc [bàn giao quyền/hạn mức](subscription-entitlements-handoff.md): API entitlement dành cho owner/worker, policy admin, catalog `purchasable`, snapshot quyền của đơn mua, các lỗi thương mại và rollout OFF/OBSERVE/ENFORCE. `features`/`limits` mô tả không phải nguồn enforcement. [Ma trận thương mại v1](commercial-plan-policy-v1.md) đã được duyệt riêng, kèm ba file policy operator. Ngày 02/10/2026, riêng dev đã áp Free vào `DEFAULT` qua Admin API, hoàn tất legacy review và chuyển OBSERVE; chưa cấu hình giá/policy các gói trả phí hoặc bật ENFORCE thật. Không dùng số fixture test làm quota bán hàng.
+[Bàn giao quyền/hạn mức](subscription-entitlements-handoff.md) và [ma trận thương mại v1](commercial-plan-policy-v1.md) ghi lại giai đoạn trước khi áp dụng giá cố định. Không dùng số fixture test làm quota bán hàng.
 
 SUPER_ADMIN đọc hai nhóm counter would-deny tại `GET /admin/subscription/observation`;
 đọc giới hạn [telemetry theo tiến trình](subscription-entitlements-handoff.md#đọc-telemetry-observe)

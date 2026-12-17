@@ -241,6 +241,26 @@ components:
             aiAgentMonthly: {type: integer, format: int64, minimum: 0}
             aiVisionMonthly: {type: integer, format: int64, minimum: 0}
             farms: {type: [integer, 'null'], format: int64, minimum: 0, description: An absent value means unlimited.}
+    EntitlementPolicyV4:
+      type: object
+      description: Fixed-period plan. Operational caps are shared; AI quotas use a time window.
+      required: [schemaVersion, capabilities, limits]
+      properties:
+        schemaVersion: {type: integer, const: 4}
+        capabilities:
+          type: array
+          uniqueItems: true
+          items: {type: string, enum: [AI_AGENT, AI_VISION, FCR_REPORT, LOT_PROFIT, SUPPORT_PRIORITY]}
+        limits:
+          type: object
+          required: [aiAgentWindowLimit, aiVisionWindowLimit, aiWindowHours]
+          properties:
+            activeCattle: {type: [integer, 'null'], format: int64, minimum: 0}
+            workerSeats: {type: [integer, 'null'], format: int64, minimum: 0}
+            farms: {type: [integer, 'null'], format: int64, minimum: 0}
+            aiAgentWindowLimit: {type: integer, format: int64, minimum: 0}
+            aiVisionWindowLimit: {type: integer, format: int64, minimum: 0}
+            aiWindowHours: {type: integer, minimum: 1, maximum: 168}
     PolicySnapshot:
       type: object
       required: [planId, policyRevision, policy]
@@ -254,10 +274,15 @@ components:
       properties:
         planId: {type: string, format: uuid}
         policyRevision: {type: integer, format: int64, minimum: 1}
-        policy: {$ref: '#/components/schemas/EntitlementPolicyV3'}
+        policy:
+          oneOf:
+            - $ref: '#/components/schemas/EntitlementPolicyV3'
+            - $ref: '#/components/schemas/EntitlementPolicyV4'
     NullablePolicy:
       anyOf:
         - $ref: '#/components/schemas/EntitlementPolicy'
+        - $ref: '#/components/schemas/EntitlementPolicyV3'
+        - $ref: '#/components/schemas/EntitlementPolicyV4'
         - type: 'null'
     NullableSnapshot:
       anyOf:
@@ -267,20 +292,11 @@ components:
     PolicyState:
       type: string
       enum: [EXPLICIT, LEGACY_COMPAT, UNCONFIGURED]
-    PlanPolicyView:
-      type: object
-      required: [planId, planVersion, policyRevision, state, policy]
-      properties:
-        planId: {type: string, format: uuid}
-        planVersion: {type: integer, format: int64, minimum: 0}
-        policyRevision: {type: integer, format: int64, minimum: 0}
-        state: {type: string, enum: [EXPLICIT, UNCONFIGURED]}
-        policy: {$ref: '#/components/schemas/NullablePolicy'}
     EntitlementView:
       type: object
       required: [usage, mode, accessState]
       properties:
-        accessState: {type: string, enum: [FREE, PAID]}
+        accessState: {type: string, enum: [FREE, PAID, READ_ONLY, PENDING_PAYMENT, UNAVAILABLE]}
         aiUsage:
           oneOf:
             - {$ref: '#/components/schemas/AiUsageView'}
@@ -369,17 +385,6 @@ components:
         message: {type: string}
         data: {type: 'null'}
   responses:
-    PlanPolicy:
-      description: Typed policy state
-      content:
-        application/json:
-          schema:
-            allOf:
-              - $ref: '#/components/schemas/Envelope'
-              - type: object
-                required: [data]
-                properties:
-                  data: {$ref: '#/components/schemas/PlanPolicyView'}
     FeatureNotIncluded:
       description: FEATURE_NOT_INCLUDED; a new AI operation is outside the effective policy in ENFORCE
       content:

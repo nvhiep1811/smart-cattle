@@ -1,10 +1,12 @@
 # Nâng gói tức thời — bàn giao tích hợp
 
+> **Tài liệu lịch sử.** Không dùng các bước cấu hình hoặc URL đời cũ để tích hợp mới. Xem [API hiện hành](README.md) và [OpenAPI Core](openapi-core-v1.yaml) cho gói tháng/năm, báo giá và hạn mức.
+
 Backend đã triển khai nâng gói tức thời theo báo giá bất biến và tín dụng riêng từng trại. `app.subscription.upgrades.enabled` mặc định `false`. Kết quả kiểm chứng BE không tự cho phép bật provider hoặc triển khai trên dữ liệu đang dùng; cần operator duyệt cấu hình, canary và nghiệm thu tích hợp trước rollout.
 
 ## Hành vi đã triển khai
 
-- [OpenAPI](openapi-subscription-upgrades-v1.yaml): Owner lấy báo giá, xác nhận nhánh không cần tiền mặt hoặc tạo đơn gắn với báo giá có tiền mặt; có API đọc biên nhận đã áp dụng cho cả hai. Dùng JWT ứng dụng, không dùng MCP token. `quoteId` là phiên bản báo giá bất biến; replay không tạo thêm đơn, cấp quyền hoặc thu tiền lần nữa.
+- `openapi-subscription-upgrades-v1.yaml` (đã bỏ): Owner lấy báo giá, xác nhận nhánh không cần tiền mặt hoặc tạo đơn gắn với báo giá có tiền mặt; có API đọc biên nhận đã áp dụng cho cả hai. Dùng JWT ứng dụng, không dùng MCP token. `quoteId` là phiên bản báo giá bất biến; replay không tạo thêm đơn, cấp quyền hoặc thu tiền lần nữa.
 - Xem báo giá chỉ giữ chỗ phần tín dụng đang có sẽ dùng; chưa thu tín dụng, chuyển đổi kỳ đã mua hoặc cấp quyền. Hạn mặc định 15 phút; báo giá giữ nguyên ngày kết thúc không vượt ngày đó.
 - Khi chuẩn bị báo giá mới, backend giải phóng giữ chỗ của báo giá cũ hết hạn nếu chưa tạo checkout, hoặc đơn gắn đúng báo giá vẫn chỉ ở trạng thái cục bộ và chưa từng dispatch. Việc hết hạn báo giá, hết hạn đơn và giải phóng tín dụng nằm trong cùng giao dịch. Đơn đã gửi sang cổng thanh toán, chưa rõ kết quả hoặc đã ghi nhận tiền không được giải phóng chỉ vì hết hạn tại backend.
 - Với checkout đã gửi, nhánh nội bộ chỉ giải phóng giữ chỗ khi tra cứu provider xác nhận `CANCELLED`, `EXPIRED` hoặc `FAILED`, đã nhận `0` và số còn lại đúng bằng khoản phải trả. Backend đối chiếu đúng danh tính đơn/dispatch/báo giá và kiểm tra không có chứng cứ thanh toán. Bằng chứng đóng checkout được giữ bất biến; báo giá chuyển sang `CANCELLED`, còn đơn và lịch sử provider được giữ nguyên. Đây là trả lại phần tín dụng đang giữ chỗ, không phải phát sinh tín dụng mới hoặc hoàn tiền.
@@ -53,7 +55,7 @@ V141 lưu riêng chứng cứ đóng checkout chưa thu tiền. `CANCELLED` củ
 
 ## Đã thu tiền nhưng không áp dụng được gói
 
-Xem [contract xử lý khoản nâng gói](openapi-paid-upgrade-resolution-v1.yaml). Chủ trại xem trạng thái ở `GET /farms/{farmId}/subscription/orders/{orderId}/payment-resolution`. Nếu đủ điều kiện, `POST` cùng đường dẫn ghi lựa chọn với phiên bản hiện tại và một `Idempotency-Key` ổn định. Biên nhận lựa chọn chưa phải biên nhận ghi có/hoàn tiền. Sau khi có lựa chọn, không trả lại link checkout hoặc mở lại tác vụ tự áp dụng; chứng cứ đến muộn vẫn được giữ khi khoản đang chờ xử lý.
+Xem contract cũ `openapi-paid-upgrade-resolution-v1.yaml` (đã bỏ). Chủ trại xem trạng thái ở `GET /farms/{farmId}/subscription/orders/{orderId}/payment-resolution`. Nếu đủ điều kiện, `POST` cùng đường dẫn ghi lựa chọn với phiên bản hiện tại và một `Idempotency-Key` ổn định. Biên nhận lựa chọn chưa phải biên nhận ghi có/hoàn tiền. Sau khi có lựa chọn, không trả lại link checkout hoặc mở lại tác vụ tự áp dụng; chứng cứ đến muộn vẫn được giữ khi khoản đang chờ xử lý.
 
 - `FARM_CREDIT`: sau khi SUPER_ADMIN đối soát và xác nhận khoản không tranh chấp, chỉ số tiền mặt đã nhận được ghi có một lần vào trại. Không cộng giá trị gói cũ chưa sử dụng và không cấp quyền nâng gói.
 - `MANUAL_REFUND`: SUPER_ADMIN trước hết xác nhận lựa chọn, đưa hồ sơ sang `REFUND_APPROVED` để chủ trại không thể đổi sang nhận tín dụng giữa lúc xử lý. Sau khi xác minh khoản đã hoàn bên ngoài, người vận hành ghi nhận bằng mã tham chiếu duy nhất. Backend không tự chuyển tiền hay kiểm chứng thay cho ngân hàng.

@@ -2,7 +2,7 @@ import type { components } from '@/api/generated/core';
 import type { components as Payments } from '@/api/generated/payment-history';
 import { apiRequest, type PageResponse } from '@/api/http';
 
-// Contract: docs/api/openapi-core-v1.yaml (GET /account/overview, POST /subscription/quote). Both name the selected
+// Contract: docs/api/openapi-core-v1.yaml (GET /account/overview, POST /account/quote). Both name the selected
 // farm in X-Farm-Id only to check membership; the answer covers every farm the owner has.
 export type AccountOverview = components['schemas']['OwnerAccountOverview'];
 export interface AccountCapabilities {
@@ -30,8 +30,7 @@ export const getAccountCapabilities = (farmId: string) =>
   apiRequest<AccountCapabilities>('/account/capabilities', { farmId });
 
 export const quoteSubscription = (farmId: string, body: QuoteOrScheduleBody) =>
-  apiRequest<PlanQuoteResult>('/subscription/quote', { method: 'POST', farmId, body });
-
+  apiRequest<PlanQuoteResult>('/account/quote', { method: 'POST', farmId, body });
 
 /** A cheaper plan or smaller herd chosen for the next manual renewal; nothing is charged or applied by itself. */
 export const scheduleChange = (farmId: string, body: QuoteOrScheduleBody) =>

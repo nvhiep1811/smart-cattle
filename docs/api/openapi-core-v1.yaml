@@ -82,6 +82,66 @@ tags:
 security:
   - bearerAuth: []
 paths:
+  /auth/sessions:
+    get:
+      tags: [Auth]
+      operationId: listAccountSessions
+      summary: List my active device sessions
+      responses:
+        '200':
+          description: List my active device sessions
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {type: array, items: {$ref: '#/components/schemas/AccountSession'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sessions/{sessionId}:
+    delete:
+      tags: [Auth]
+      operationId: revokeAccountSession
+      summary: Revoke one of my sessions
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Revoke one of my sessions
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {type: 'null'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {description: SESSION_NOT_FOUND for unknown or unowned sessions}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sessions/revoke-others:
+    post:
+      tags: [Auth]
+      operationId: revokeOtherAccountSessions
+      summary: Revoke my other sessions without signing out this device
+      responses:
+        '200':
+          description: Revoke my other sessions without signing out this device
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, required: [revoked], properties: {revoked: {type: integer, minimum: 0}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /notifications/events/{id}/destination:
     $ref: './openapi-notification-delivery-v1.yaml#/paths/~1notifications~1events~1{id}~1destination'
   /notification-installations/{id}:
@@ -457,15 +517,8 @@ paths:
     post:
       tags: [Subscription]
       operationId: quoteOwnerSubscription
-      summary: Quote an annual plan for the owner account
-      description: |
-        Requires FARM_OWNER access to the selected farm. Uses the authenticated owner's
-        plan and current usage across all of their farms. Quoting does not change any data.
-        For RENEW, the target plan and cows match the effective paid owner term or its pending scheduled change.
-        payableVnd is the current annual formula price, appliesAt is the term's effective end,
-        and endsAt is 12 months after appliesAt. The order endpoint enforces the renewal window.
-        For a scheduled positive-price change, requesting the current or scheduled selection
-        returns the scheduled target as RENEW. Upgrades use the configured minimum charge.
+      deprecated: true
+      summary: Compatibility alias for POST /account/quote
       parameters:
         - $ref: '#/components/parameters/FarmContext'
       requestBody:
@@ -493,8 +546,11 @@ paths:
     post:
       tags: [Subscription]
       operationId: quoteOwnerAccountPlan
-      summary: Quote an annual plan for the owner account
-      description: Uses the same request, authorization and quote calculation as POST /subscription/quote.
+      summary: Quote a plan for the owner account
+      description: |
+        Requires FARM_OWNER access to the selected farm. Uses current usage across the owner's farms.
+        For fixed pricing choose 1 or 12 months. Legacy formula plans use herd size.
+        A quote does not start a payment or change the subscription. Renewal window checks apply at order time.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
       requestBody:
@@ -598,7 +654,7 @@ paths:
             schema: {$ref: '#/components/schemas/PreviewPlanFormulaRequest'}
       responses:
         '200':
-          description: Calculated annual price and plan limits
+          description: Calculated price and plan limits
           content:
             application/json:
               schema:
@@ -2717,6 +2773,222 @@ paths:
                 $ref: '#/components/schemas/DiagnosisPageEnvelope'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /admin/directory/events:
+    $ref: './openapi-platform-activity-v1.yaml#/paths/~1admin~1directory~1events'
+  /admin/farms/{id}/usage:
+    $ref: './openapi-platform-activity-v1.yaml#/paths/~1admin~1farms~1{id}~1usage'
+  /admin/network/cards:
+    $ref: './openapi-platform-activity-v1.yaml#/paths/~1admin~1network~1cards'
+  /admin/network/farms:
+    $ref: './openapi-platform-activity-v1.yaml#/paths/~1admin~1network~1farms'
+  /admin/network/farms/{id}:
+    $ref: './openapi-platform-activity-v1.yaml#/paths/~1admin~1network~1farms~1{id}'
+  /admin/network/people/{id}:
+    $ref: './openapi-platform-activity-v1.yaml#/paths/~1admin~1network~1people~1{id}'
+  /admin/network/summary:
+    $ref: './openapi-platform-activity-v1.yaml#/paths/~1admin~1network~1summary'
+  /admin/notifications:
+    $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1notifications'
+  /admin/notifications/{id}/read:
+    $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1notifications~1{id}~1read'
+  /admin/notifications/read-all:
+    $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1notifications~1read-all'
+  /admin/notifications/subjects/{subjectId}/read:
+    $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1notifications~1subjects~1{subjectId}~1read'
+  /admin/payments:
+    $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1payments'
+  /admin/stats/activity:
+    $ref: './openapi-platform-activity-v1.yaml#/paths/~1admin~1stats~1activity'
+  /admin/stats/overview:
+    $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1stats~1overview'
+  /admin/users/{id}/activity:
+    $ref: './openapi-platform-activity-v1.yaml#/paths/~1admin~1users~1{id}~1activity'
+  /admin/users/{id}/farms:
+    $ref: './openapi-platform-accounts-v1.yaml#/paths/~1admin~1users~1{id}~1farms'
+  /agent/action-proposals:
+    $ref: './openapi-agent-v1.yaml#/paths/~1agent~1action-proposals'
+  /approvals/mcp/{id}:
+    $ref: './openapi-mcp-approval-v1.yaml#/paths/~1approvals~1mcp~1{id}'
+  /approvals/mcp/{id}/approve:
+    $ref: './openapi-mcp-approval-v1.yaml#/paths/~1approvals~1mcp~1{id}~1approve'
+  /approvals/mcp/{id}/reject:
+    $ref: './openapi-mcp-approval-v1.yaml#/paths/~1approvals~1mcp~1{id}~1reject'
+  /auth/worker-activations/accept:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1auth~1worker-activations~1accept'
+  /auth/worker-activations/preview:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1auth~1worker-activations~1preview'
+  /care-plans/catch-up:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1care-plans~1catch-up'
+  /care-plans/catch-up/assign:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1care-plans~1catch-up~1assign'
+  /care-plans/hand-out:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1care-plans~1hand-out'
+  /cattle/{cattleId}/last-check:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1cattle~1{cattleId}~1last-check'
+  /cattle/{cattleId}/owner-readings:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1cattle~1{cattleId}~1owner-readings'
+  /cattle/{id}/intake-record:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1cattle~1{id}~1intake-record'
+  /ear-tags:
+    $ref: './openapi-inventory-v1.yaml#/paths/~1ear-tags'
+  /ear-tags/{id}/fell:
+    $ref: './openapi-inventory-v1.yaml#/paths/~1ear-tags~1{id}~1fell'
+  /ear-tags/{id}/lost:
+    $ref: './openapi-inventory-v1.yaml#/paths/~1ear-tags~1{id}~1lost'
+  /ear-tags/{id}/retagged:
+    $ref: './openapi-inventory-v1.yaml#/paths/~1ear-tags~1{id}~1retagged'
+  /farms/{farmId}/work-schedule:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1work-schedule'
+  /farms/{farmId}/workers/{membershipId}/activation-code:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1activation-code'
+  /farms/{farmId}/workers/{membershipId}/offboard:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1offboard'
+  /farms/{farmId}/workers/{membershipId}/password-reset-code:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1password-reset-code'
+  /farms/{farmId}/workers/{membershipId}/rehire:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1rehire'
+  /farms/{farmId}/workers/{membershipId}/sign-out:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1sign-out'
+  /farms/{farmId}/workers/{membershipId}/summary:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1summary'
+  /field-requests:
+    $ref: './openapi-field-requests-v1.yaml#/paths/~1field-requests'
+  /field-requests/{id}:
+    $ref: './openapi-field-requests-v1.yaml#/paths/~1field-requests~1{id}'
+  /field-requests/{id}/assign:
+    $ref: './openapi-field-requests-v1.yaml#/paths/~1field-requests~1{id}~1assign'
+  /field-requests/{id}/cancel:
+    $ref: './openapi-field-requests-v1.yaml#/paths/~1field-requests~1{id}~1cancel'
+  /field-requests/{id}/close:
+    $ref: './openapi-field-requests-v1.yaml#/paths/~1field-requests~1{id}~1close'
+  /field-requests/{id}/order:
+    $ref: './openapi-field-requests-v1.yaml#/paths/~1field-requests~1{id}~1order'
+  /field-requests/{id}/record:
+    $ref: './openapi-field-requests-v1.yaml#/paths/~1field-requests~1{id}~1record'
+  /field-requests/{id}/reject:
+    $ref: './openapi-field-requests-v1.yaml#/paths/~1field-requests~1{id}~1reject'
+  /health-cases:
+    $ref: './openapi-health-cases-v1.yaml#/paths/~1health-cases'
+  /health-cases/{id}:
+    $ref: './openapi-health-cases-v1.yaml#/paths/~1health-cases~1{id}'
+  /health-cases/{id}/assign:
+    $ref: './openapi-health-cases-v1.yaml#/paths/~1health-cases~1{id}~1assign'
+  /health-cases/{id}/cull:
+    $ref: './openapi-health-cases-v1.yaml#/paths/~1health-cases~1{id}~1cull'
+  /health-cases/{id}/day:
+    $ref: './openapi-health-cases-v1.yaml#/paths/~1health-cases~1{id}~1day'
+  /health-cases/{id}/decision:
+    $ref: './openapi-health-cases-v1.yaml#/paths/~1health-cases~1{id}~1decision'
+  /health-cases/{id}/plan:
+    $ref: './openapi-health-cases-v1.yaml#/paths/~1health-cases~1{id}~1plan'
+  /health-cases/{id}/return:
+    $ref: './openapi-health-cases-v1.yaml#/paths/~1health-cases~1{id}~1return'
+  /health-cases/{id}/similar:
+    $ref: './openapi-health-cases-v1.yaml#/paths/~1health-cases~1{id}~1similar'
+  /health-cases/states:
+    $ref: './openapi-health-cases-v1.yaml#/paths/~1health-cases~1states'
+  /health-cases/work:
+    $ref: './openapi-health-cases-v1.yaml#/paths/~1health-cases~1work'
+  /health-records/{id}/photos:
+    $ref: './openapi-health-v1.json#/paths/~1health-records~1{id}~1photos'
+  /health-signs:
+    $ref: './openapi-health-cases-v1.yaml#/paths/~1health-signs'
+  /intake-orders:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1intake-orders'
+  /intake-orders/self:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1intake-orders~1self'
+  /intake-scans/{id}/image:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1intake-scans~1{id}~1image'
+  /lot-documents/{documentId}:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1lot-documents~1{documentId}'
+  /lot-keepers:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1lot-keepers'
+  /production-batches/{id}/care-plan/edits:
+    $ref: './openapi-care-templates-v1.yaml#/paths/~1production-batches~1{id}~1care-plan~1edits'
+  /production-batches/{id}/keepers:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1production-batches~1{id}~1keepers'
+  /production-batches/{id}/keepers/preview:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1production-batches~1{id}~1keepers~1preview'
+  /production-batches/{lot}/documents:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1production-batches~1{lot}~1documents'
+  /reading-side-photos/{id}/image:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1reading-side-photos~1{id}~1image'
+  /sale-plans/{id}/close:
+    $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1{id}~1close'
+  /sale-plans/{id}/deliveries:
+    $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1{id}~1deliveries'
+  /sale-plans/{id}/delivery:
+    $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1{id}~1delivery'
+  /sale-plans/candidates:
+    $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1candidates'
+  /sale-plans/delivery:
+    $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1delivery'
+  /support-tickets/quota:
+    $ref: './openapi-support-v1.yaml#/paths/~1support-tickets~1quota'
+  /work-task-links:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-task-links'
+  /work-task-reviews:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-task-reviews'
+  /work-tasks/{id}/blocked:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1blocked'
+  /work-tasks/{id}/evidence-files:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1evidence-files'
+  /work-tasks/{id}/evidence-files/{attachmentId}:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1evidence-files~1{attachmentId}'
+  /work-tasks/{id}/hand-in:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1hand-in'
+  /work-tasks/{id}/history:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1history'
+  /work-tasks/{id}/intake:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1intake'
+  /work-tasks/{id}/intake/documents:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1intake~1documents'
+  /work-tasks/{id}/intake/documents/{documentId}:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1intake~1documents~1{documentId}'
+  /work-tasks/{id}/intake/documents/{documentId}/pages:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1intake~1documents~1{documentId}~1pages'
+  /work-tasks/{id}/intake/lines/{position}:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1intake~1lines~1{position}'
+  /work-tasks/{id}/intake/lines/{position}/photos:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1intake~1lines~1{position}~1photos'
+  /work-tasks/{id}/intake/lines/{position}/scans:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1intake~1lines~1{position}~1scans'
+  /work-tasks/{id}/intake/lines/{position}/scans/{scanId}:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1intake~1lines~1{position}~1scans~1{scanId}'
+  /work-tasks/{id}/intake/lines/{position}/scans/{scanId}/place:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1intake~1lines~1{position}~1scans~1{scanId}~1place'
+  /work-tasks/{id}/intake/lines/{position}/tag:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1intake~1lines~1{position}~1tag'
+  /work-tasks/{id}/intake/lines/{position}/triage:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1intake~1lines~1{position}~1triage'
+  /work-tasks/{id}/late-excuse:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1late-excuse'
+  /work-tasks/{id}/readings:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1readings'
+  /work-tasks/{id}/review:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1review'
+  /work-tasks/{id}/stock-receipt:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1stock-receipt'
+  /work-tasks/{id}/targets:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1targets'
+  /work-tasks/{id}/targets/{cattleId}:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1targets~1{cattleId}'
+  /work-tasks/{id}/targets/{cattleId}/photos:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1targets~1{cattleId}~1photos'
+  /work-tasks/phases:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1phases'
+  /work-tasks/readings:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1readings'
+  /work-tasks/readings/side-photos:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1readings~1side-photos'
+  /work-tasks/readings/side-photos/{id}:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1readings~1side-photos~1{id}'
+  /work-tasks/readings/triage:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1readings~1triage'
+  /work-tasks/self-reports:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1self-reports'
+  /worker-points:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1worker-points'
 components:
   securitySchemes:
     bearerAuth:
@@ -2892,6 +3164,16 @@ components:
           schema:
             $ref: '#/components/schemas/ApiResponse'
   schemas:
+    AccountSession:
+      type: object
+      required: [id, signedInAt, lastUsedAt, current]
+      properties:
+        id: {type: string, format: uuid, description: Session family identifier (not an access token)}
+        userAgent: {type: [string, 'null']}
+        ipPrefix: {type: [string, 'null']}
+        signedInAt: {type: string, format: date-time}
+        lastUsedAt: {type: string, format: date-time}
+        current: {type: boolean}
     FarmLimitReached:
       type: object
       required: [success, code, message, data]

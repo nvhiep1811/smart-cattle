@@ -1,5 +1,7 @@
 # Phase 2C.2a.1 — Đọc subscription đang có hiệu lực
 
+> **Tài liệu lịch sử.** Không dùng các bước cấu hình hoặc URL đời cũ để tích hợp mới. Xem [API hiện hành](README.md) và [OpenAPI Core](openapi-core-v1.yaml) cho gói tháng/năm, báo giá và hạn mức.
+
 `GET /api/v1/farms/{farmId}/subscription/active` hỗ trợ phần tra cứu của UC37.
 Owner dùng JWT; `X-Farm-Id` tùy chọn nhưng nếu gửi phải trùng path.
 
