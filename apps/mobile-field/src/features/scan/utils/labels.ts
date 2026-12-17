@@ -1,7 +1,7 @@
 import { translate } from '@smartcattle/i18n';
 import { ApiError } from '../../../api/errors.ts';
 import { isQuotaError } from '../../../utils/aiQuota.ts';
-import { invariant } from '../../../utils/invariants.ts';
+import { invariant } from '../../../lib/invariants.ts';
 import type { VisionResult } from '../../../api/scan.api.ts';
 
 /** The model's two labels in the words a farm worker uses. */

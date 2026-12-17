@@ -7,7 +7,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { useProfile } from '@/features/auth';
 import { errorFeedback, successFeedback, tapFeedback } from '@/utils/motion';
 import { previewDiagnosis, scanKey } from '@/api/scan.api';
-import { keepScan } from '@/features/health';
 import type { Cow } from '@/api/cattle.api';
 import { preparePhoto } from '../utils/prepare';
 import type { Shot } from '../types';
@@ -17,6 +16,7 @@ import type { Shot } from '../types';
  * cow picker asks. A scan worth keeping opens the cow's "Cập nhật thông số" with it, sent to the owner from there.
  */
 export function useScanWorkflow(
+  keepScan: typeof import('@/features/health').keepScan,
   opened: { cattleId?: string; code?: string; taskId?: string } = {},
 ) {
   const { farmId } = useProfile();

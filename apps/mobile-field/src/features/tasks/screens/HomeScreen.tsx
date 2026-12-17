@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { Mascot } from '@/features/assistant/components/Turns';
+import { Mascot } from '@/components/ui/Mascot';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';

@@ -15,7 +15,7 @@ import {
 } from '@/api/readings.api';
 import { previewDiagnosis, scanKey, type Photo } from '@/api/scan.api';
 import { preparePhoto } from '@/features/scan';
-import { uploadStepPhoto } from '@/features/tasks';
+import { uploadStepPhoto } from '@/features/evidence';
 import { statesByCow } from '../utils/states';
 
 const keys = {

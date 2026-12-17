@@ -24,14 +24,22 @@ const GLASS = 'rgba(0,0,0,0.42)';
  */
 type Opened = { cattleId?: string; code?: string; taskId?: string };
 
-export function ScanScreen() {
+type ScanProps = { keepScan: typeof import('@/features/health').keepScan };
+
+export function ScanScreen({ keepScan }: ScanProps) {
   // Opened for a cow (its "Làm việc"), or for a returned Quét da AI work to scan again. The tabs keep the screen
   // mounted, so another cow or work starts it over.
   const opened = useLocalSearchParams<Opened>();
-  return <Scan key={`${opened.cattleId ?? ''}:${opened.taskId ?? ''}`} opened={opened} />;
+  return (
+    <Scan
+      key={`${opened.cattleId ?? ''}:${opened.taskId ?? ''}`}
+      opened={opened}
+      keepScan={keepScan}
+    />
+  );
 }
 
-function Scan({ opened }: { opened: Opened }) {
+function Scan({ opened, keepScan }: ScanProps & { opened: Opened }) {
   const { t } = useLingui();
   const { u, safeTop, safeBottom } = useDesign();
   const [focused, setFocused] = useState(true);
@@ -59,7 +67,7 @@ function Scan({ opened }: { opened: Opened }) {
     fromLibrary,
     pickCow,
     closePicker,
-  } = useScanWorkflow(opened);
+  } = useScanWorkflow(keepScan, opened);
 
   useFocusEffect(
     useCallback(() => {

@@ -33,11 +33,7 @@ Tài liệu này mô tả chi tiết kiến trúc hệ thống, ranh giới trá
 
 ### 2.1. Ngăn Xếp Công Nghệ (Tech Stack) Xác Định Từ Mã Nguồn
 
-- **Expo SDK:** `~58.0.20` (chạy trên Expo Go, không dùng dev client)
-- **Expo Router:** `~58.0.27` (Entry point: `expo-router/entry`)
-- **React Native:** `0.88.0`
-- **React:** `19.3.0`
-- **TypeScript:** `~6.0.3` (chế độ `strict: true`, không emit code: `noEmit: true`)
+- **Expo / React Native:** Expo Router (`expo-router/entry`), React và TypeScript strict. Xem [package.json](../package.json) để biết dải phiên bản và [pnpm-lock.yaml](../../../pnpm-lock.yaml) để đối chiếu phiên bản đã khóa.
 - **Dữ liệu & lưu trữ:** `@tanstack/react-query` (cache, truy vấn), `expo-sqlite` (dữ liệu ngoại tuyến, hàng đợi chờ gửi), `expo-secure-store` (token)
 - **Package Manager:** `pnpm` (quản lý qua monorepo với lockfile `pnpm-lock.yaml` ở thư mục gốc)
 
@@ -124,6 +120,7 @@ apps/mobile-field/
     ├── features/               # Các module nghiệp vụ tự đóng gói (Feature-Driven)
     │   ├── auth/               # Nghiệp vụ xác thực: Login, Activate, SetPassword, Ready, SessionProvider
     │   ├── tasks/              # Nghiệp vụ nhiệm vụ: HomeScreen, SolarShiftArc, UpcomingTaskList, useWorkTasks
+    │   ├── evidence/           # Camera và tải ảnh minh chứng dùng chung cho nhiệm vụ và báo cáo
     │   ├── cattle/             # Nghiệp vụ đàn bò: CattleScreen (theo chuồng), CowScreen, BarnCard, CowRow, useBarnHerd
     │   ├── act/                # Nút +: PickWorkScreen, danh mục việc (utils/actions)
     │   ├── requests/           # Xin trước: AskScreen, MyRequests (POST/GET /field-requests)
@@ -141,11 +138,11 @@ apps/mobile-field/
     ├── providers/              # Root Container tổng hợp Provider (SafeArea, QueryClient, Session, I18n,
     │                           #   OfflineData: dữ liệu ngoại tuyến theo người dùng, OutboxRunner: tự gửi hàng đợi)
     ├── config/                 # Cấu hình runtime (API_URL từ biến môi trường EXPO_PUBLIC_API_URL)
-    ├── constants/              # Biến hằng số, bảng màu design token, typography, tỷ lệ co giãn MAX_SCALE
-    ├── theme/                  # Định nghĩa màu sắc ngữ nghĩa và quy chuẩn responsive
-    ├── utils/                  # Tiện ích thuần túy: invariants (kiểm tra điều kiện), motion, timeout
+    ├── constants/              # Nguồn chuẩn của bảng màu, fonts và typography
+    ├── theme/                  # Responsive và các đường import tương thích cho token
+    ├── utils/                  # Motion, xử lý ảnh, định dạng và adapter tương thích
     ├── types/                  # Khai báo TypeScript toàn cục và định nghĩa môi trường Expo
-    ├── lib/                    # Hạ tầng kỹ thuật cấp thấp: token-storage (SecureStore), device, boot trace
+    ├── lib/                    # Boot, device, invariants, timeout và quy ước bộ ảnh skinSetSlots
     ├── sync/                   # Làm việc khi mất mạng — chỉ dùng qua sync/index.ts
     │   ├── storage/            # Nơi lưu trên máy: offlineDb.ts (SQLite), offlineDb.web.ts (localStorage), types.ts
     │   ├── snapshot/           # Tải toàn trại lần đầu: api, localStore, useFirstSync
@@ -153,7 +150,7 @@ apps/mobile-field/
     │   ├── cache/              # Lưu dữ liệu màn hình xuống máy: offlineCache
     │   └── network/            # Trạng thái có/mất mạng (onlineManager): connectivity
     ├── i18n/                   # Đa ngôn ngữ (Tiếng Việt mặc định, Tiếng Anh)
-    └── __tests__/              # 200 kiểm thử tự động (34 file, Unit & Integration) chạy trên Node test runner
+    └── __tests__/              # Node test runner: logic nghiệp vụ và ranh giới module
 ```
 
 ---
@@ -196,7 +193,10 @@ $$\text{Route (src/app/)} \longrightarrow \text{Screen / Hook (src/features/)} \
 - **Ranh giới Shared UI (`src/components/ui/`):**
   - Thư viện UI dùng chung phải **hoàn toàn độc lập**, không phụ thuộc và không được phép import bất kỳ symbol nào từ `features/`.
 - **Ranh giới cưỡng chế:**
-  - Barrel file là một quy ước thiết kế kiến trúc, bản thân nó không tự động chặn trình biên dịch nếu một lập trình viên cố tình deep-import đường dẫn sâu từ bên ngoài. Muốn cưỡng chế cứng quy tắc này trong dự án, cần thiết lập quy tắc linter (như `no-restricted-imports` trong ESLint).
+  - [moduleBoundaries.test.ts](../src/__tests__/moduleBoundaries.test.ts) kiểm tra import giữa route, feature và UI dùng chung. Feature dùng trực tiếp `@/providers/LaunchTransition` thay vì nạp lại `AppProviders` qua `@/providers`.
+  - Mã mới dùng `lib/invariants.ts` và `lib/timeout.ts` (promise, thời gian chờ, giá trị dự phòng, nhãn). `utils/timeout.ts` chỉ giữ chữ ký cũ (nhãn trước, mặc định 1.800 ms).
+  - `tasks` và `health` dùng chung số ảnh cận cảnh và các góc chụp trong `lib/skinSetSlots.ts`. Kiểu bản nháp được xuất qua `@/features/health`; không nạp màn hình khi chạy logic thuần trên Node.
+  - Route `scan.tsx` truyền `keepScan` của `health` vào `ScanScreen`. Nhờ vậy, `health` có thể dùng tiện ích của `scan` mà không tạo vòng import khi chạy. [importCycles.test.ts](../src/__tests__/importCycles.test.ts) kiểm tra các import và re-export tĩnh trong `src/`, bỏ qua phụ thuộc chỉ dùng cho kiểu dữ liệu.
 
 ### 4.4. Làm Việc Khi Mất Mạng (`src/sync/`)
 
@@ -290,14 +290,14 @@ export default function HerdRoute() {
 
 Dự án được cấu hình các bộ kiểm tra sau trong `apps/mobile-field/package.json`:
 
-| Lệnh                                                             | Công cụ                                 | Mục đích kiểm tra                                                             |
-| :--------------------------------------------------------------- | :-------------------------------------- | :---------------------------------------------------------------------------- |
-| `pnpm --filter mobile-field typecheck`                           | `tsc --noEmit`                          | Kiểm tra tính đúng đắn của kiểu dữ liệu TypeScript trên toàn bộ codebase.     |
-| `pnpm --filter mobile-field lint`                                | `expo lint` (ESLint 9)                  | Kiểm tra quy chuẩn cú pháp, cảnh báo React Hooks và style code.               |
-| `pnpm --filter mobile-field test`                                | `node --test 'src/__tests__/*.test.ts'` | Chạy 200 bài kiểm thử đơn vị và tích hợp cho các tiện ích và logic nghiệp vụ. |
-| `pnpm --filter mobile-field exec expo export --platform web`     | Metro Bundler (Web)                     | Xác minh đóng gói bundle tĩnh và tương thích định tuyến Web.                  |
-| `pnpm --filter mobile-field exec expo export --platform ios`     | Metro Bundler (iOS)                     | Xác minh đóng gói JS bundle thành Hermes Bytecode cho iOS (`.hbc`).           |
-| `pnpm --filter mobile-field exec expo export --platform android` | Metro Bundler (Android)                 | Xác minh đóng gói JS bundle thành Hermes Bytecode cho Android (`.hbc`).       |
+| Lệnh                                                             | Công cụ                                 | Mục đích kiểm tra                                                         |
+| :--------------------------------------------------------------- | :-------------------------------------- | :------------------------------------------------------------------------ |
+| `pnpm --filter mobile-field typecheck`                           | `tsc --noEmit`                          | Kiểm tra tính đúng đắn của kiểu dữ liệu TypeScript trên toàn bộ codebase. |
+| `pnpm --filter mobile-field lint`                                | `expo lint` (ESLint 9)                  | Kiểm tra quy chuẩn cú pháp, cảnh báo React Hooks và style code.           |
+| `pnpm --filter mobile-field test`                                | `node --test 'src/__tests__/*.test.ts'` | Kiểm thử logic nghiệp vụ, tiện ích và ranh giới module.                   |
+| `pnpm --filter mobile-field exec expo export --platform web`     | Metro Bundler (Web)                     | Xác minh đóng gói bundle tĩnh và tương thích định tuyến Web.              |
+| `pnpm --filter mobile-field exec expo export --platform ios`     | Metro Bundler (iOS)                     | Xác minh đóng gói JS bundle thành Hermes Bytecode cho iOS (`.hbc`).       |
+| `pnpm --filter mobile-field exec expo export --platform android` | Metro Bundler (Android)                 | Xác minh đóng gói JS bundle thành Hermes Bytecode cho Android (`.hbc`).   |
 
 ### 6.2. Phân Biệt Các Cấp Độ Kiểm Chứng và Giới Hạn
 

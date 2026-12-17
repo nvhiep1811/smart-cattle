@@ -17,10 +17,9 @@ export { SmartMascotBubble } from './components/SmartMascotBubble';
 export { TagScanner } from './components/TagScanner';
 export { useMascotReminder } from './utils/mascotBridge';
 export { mascotVisibleForPath } from './utils/mascotDock';
-export { EvidenceCamera } from './components/EvidenceCamera';
+export { EvidenceCamera, uploadStepPhoto } from '@/features/evidence';
 export { PhotoSheet } from './components/PhotoSheet';
 export { MAX_PHOTOS, StackedPhotos } from './components/StackedPhotos';
-export { uploadStepPhoto } from './utils/stepPhotoUpload';
 export {
   clearTaskEvidence,
   keepCowPhoto,

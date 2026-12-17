@@ -1,3 +1,6 @@
+import { keepScan } from '@/features/health';
 import { ScanScreen } from '@/features/scan';
 
-export default ScanScreen;
+export default function ScanRoute() {
+  return <ScanScreen keepScan={keepScan} />;
+}

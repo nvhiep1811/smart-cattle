@@ -33,7 +33,7 @@ import { KeyboardAwareView, PrimaryButton } from '@/components/ui';
 import { useKeyboardOpen } from '@/hooks/useKeyboardOverlap';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import { prefetchHomeData } from '@/lib/homePrefetch';
-import { useLaunchTransition } from '@/providers';
+import { useLaunchTransition } from '@/providers/LaunchTransition';
 import { errorFeedback, successFeedback } from '@/utils/motion';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import {

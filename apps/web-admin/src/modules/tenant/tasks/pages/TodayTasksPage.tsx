@@ -52,6 +52,7 @@ import {
 } from '@/hooks/queries/tenant/useTaskPlan';
 import { useWorkers } from '@/hooks/queries/tenant/useWorkers';
 import { TONE_TEXT } from '../phaseLook';
+import { useAssignmentFeedback } from '../useAssignmentFeedback';
 import { useFarmSession } from '@/hooks/useFarmSession';
 import { useReviewStates } from '@/hooks/queries/tenant/useTaskReviews';
 import { lotPalette } from '@/modules/tenant/barns/barnLabels';
@@ -397,9 +398,10 @@ const TodayTasksPage: React.FC = () => {
   const [lotId, setLotId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [show, setShow] = useState<Show>('all');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [pending, setPending] = useState<Set<string>>(new Set());
-  const [bulk, setBulk] = useState<{ done: number; of: number } | null>(null);
+  const { errors, pending, bulk, busyAs, errorAs, runBatch } = useAssignmentFeedback(
+    currentFarmId,
+    date,
+  );
   // Giao việc: for a person (at a free time), as a type; a lot's care opens the lot's day sheet (DayPlanSheet).
   const [giving, setGiving] = useState<{ workerId?: string; start?: number; type?: string } | null>(
     null,
@@ -515,15 +517,6 @@ const TodayTasksPage: React.FC = () => {
       (day === today && minute < new Date().getHours() * 60 + new Date().getMinutes())
     );
   };
-  const busyAs = (k: string) => (on: boolean) =>
-    setPending((s) => {
-      const n = new Set(s);
-      if (on) n.add(k);
-      else n.delete(k);
-      return n;
-    });
-  const errorAs = (k: string) => (message: string) => setErrors((e) => ({ ...e, [k]: message }));
-
   const planTasks = useMemo(
     () => new Set(items.flatMap((i) => (i.workTaskId ? [i.workTaskId] : []))),
     [items],
@@ -659,7 +652,10 @@ const TodayTasksPage: React.FC = () => {
 
   const open = items.filter((i) => !i.workTaskId);
   const ready = open.filter(
-    (i) => i.suggestedMembershipId && people.some((p) => p.id === i.suggestedMembershipId),
+    (i) =>
+      !pending.has(rowKey(i)) &&
+      i.suggestedMembershipId &&
+      people.some((p) => p.id === i.suggestedMembershipId),
   );
   const handed = items.length - open.length;
   const openRows = rows.filter((i) => !i.workTaskId);
@@ -676,8 +672,8 @@ const TodayTasksPage: React.FC = () => {
 
   const handOut = async (i: DayRow, membershipId: string) => {
     const k = key(i);
-    setPending((s) => new Set(s).add(k));
-    setErrors((e) => ({ ...e, [k]: '' }));
+    busyAs(k)(true);
+    errorAs(k)('');
     try {
       // A treated cow's task goes out through its case (the same as Giao in Sổ bệnh); a lot's through its plan.
       if (i.case)
@@ -699,36 +695,24 @@ const TodayTasksPage: React.FC = () => {
         });
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
-      setErrors((x) => ({
-        ...x,
-        [k]:
-          code === 'WORK_TASK_TIME_CONFLICT'
-            ? t`Người này đã có việc trùng giờ. Chọn người khác.`
-            : code === 'WORK_TASK_TIME_UNVERIFIED'
-              ? t`Lịch của người này chưa rõ giờ. Chọn người khác.`
-              : e instanceof ApiError && e.status === 409
-                ? t`Việc này vừa được giao. Đã tải lại danh sách.`
-                : e instanceof ApiError && e.status === 403
-                  ? t`Chỉ chủ trại được giao việc.`
-                  : t`Chưa giao được. Thử lại.`,
-      }));
+      errorAs(k)(
+        code === 'WORK_TASK_TIME_CONFLICT'
+          ? t`Người này đã có việc trùng giờ. Chọn người khác.`
+          : code === 'WORK_TASK_TIME_UNVERIFIED'
+            ? t`Lịch của người này chưa rõ giờ. Chọn người khác.`
+            : e instanceof ApiError && e.status === 409
+              ? t`Việc này vừa được giao. Đã tải lại danh sách.`
+              : e instanceof ApiError && e.status === 403
+                ? t`Chỉ chủ trại được giao việc.`
+                : t`Chưa giao được. Thử lại.`,
+      );
     } finally {
-      setPending((s) => {
-        const n = new Set(s);
-        n.delete(k);
-        return n;
-      });
+      busyAs(k)(false);
     }
   };
 
-  const handOutAll = async (list: DayRow[]) => {
-    setBulk({ done: 0, of: list.length });
-    for (const [n, i] of list.entries()) {
-      await handOut(i, i.suggestedMembershipId!);
-      setBulk({ done: n + 1, of: list.length });
-    }
-    setBulk(null);
-  };
+  const handOutAll = (list: DayRow[]) =>
+    runBatch(list, (row) => handOut(row, row.suggestedMembershipId!));
 
   if (!farmLoading && !currentFarmId) {
     return (

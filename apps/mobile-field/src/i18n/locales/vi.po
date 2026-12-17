@@ -22,7 +22,7 @@ msgstr "— Gửi từ app hiện trường · {0} {1} · bản {appVersion}"
 msgid "· đóng"
 msgstr "· đóng"
 
-#: src/features/tasks/components/EvidenceCamera.tsx:220
+#: src/features/evidence/components/EvidenceCamera.tsx:220
 msgid "· tự đóng dấu"
 msgstr "· tự đóng dấu"
 
@@ -57,7 +57,7 @@ msgid "{0} chuồng · {1} con"
 msgstr "{0} chuồng · {1} con"
 
 #. placeholder {0}: format.number(f.value)
-#: src/features/assistant/components/Turns.tsx:200
+#: src/features/assistant/components/Turns.tsx:174
 msgid "{0} con"
 msgstr "{0} con"
 
@@ -67,7 +67,7 @@ msgid "{0} độ"
 msgstr "{0} độ"
 
 #. placeholder {0}: view.total
-#: src/features/assistant/components/Turns.tsx:168
+#: src/features/assistant/components/Turns.tsx:142
 msgid "{0} kết quả"
 msgstr "{0} kết quả"
 
@@ -523,7 +523,7 @@ msgid "Ảnh đi kèm phiếu báo: thêm dấu hiệu, nhiệt hoặc ghi chú"
 msgstr "Ảnh đi kèm phiếu báo: thêm dấu hiệu, nhiệt hoặc ghi chú"
 
 #. js-lingui-explicit-id
-#: src/features/tasks/utils/stepPhotoUpload.ts:69
+#: src/features/evidence/utils/stepPhotoUpload.ts:69
 msgid "field.stepPhotoUpload.invalid"
 msgstr "Ảnh không hợp lệ, cần chụp lại."
 
@@ -594,7 +594,7 @@ msgid "Ảnh quá xa, chụp gần vùng da hơn."
 msgstr "Ảnh quá xa, chụp gần vùng da hơn."
 
 #. js-lingui-explicit-id
-#: src/features/tasks/utils/stepPhotoUpload.ts:29
+#: src/features/evidence/utils/stepPhotoUpload.ts:29
 msgid "field.stepPhotoUpload.missing"
 msgstr "Ảnh tạm trên máy không còn, cần chụp lại."
 
@@ -664,7 +664,7 @@ msgstr "Bạn đang có đủ 3 yêu cầu mở. Nhắn thêm vào yêu cầu c�
 msgid "Bạn đánh giá thế nào về hỗ trợ lần này?"
 msgstr "Bạn đánh giá thế nào về hỗ trợ lần này?"
 
-#: src/features/assistant/components/AssistantSheet.tsx:290
+#: src/features/assistant/components/AssistantSheet.tsx:291
 msgid "Bạn hỏi nhanh quá, đợi một chút rồi gửi lại."
 msgstr "Bạn hỏi nhanh quá, đợi một chút rồi gửi lại."
 
@@ -673,7 +673,7 @@ msgstr "Bạn hỏi nhanh quá, đợi một chút rồi gửi lại."
 msgid "field.readings.forbidden"
 msgstr "Bạn không có quyền gửi phiếu này hoặc ảnh AI đã hết hạn. Kiểm tra lại rồi gửi."
 
-#: src/features/assistant/components/AssistantSheet.tsx:240
+#: src/features/assistant/components/AssistantSheet.tsx:241
 msgid "Bạn không có quyền xem dữ liệu hoặc thực hiện yêu cầu này."
 msgstr "Bạn không có quyền xem dữ liệu hoặc thực hiện yêu cầu này."
 
@@ -683,7 +683,7 @@ msgstr "Bạn không có quyền xem dữ liệu hoặc thực hiện yêu cầu
 msgid "field.skyAtmosphere.day"
 msgstr "Ban ngày"
 
-#: src/features/assistant/components/Turns.tsx:411
+#: src/features/assistant/components/Turns.tsx:385
 msgid "Bản nháp đã dừng"
 msgstr "Bản nháp đã dừng"
 
@@ -758,12 +758,12 @@ msgstr "Bắt đầu làm việc"
 msgid "Bắt đầu việc"
 msgstr "Bắt đầu việc"
 
-#: src/features/scan/screens/ScanScreen.tsx:171
+#: src/features/scan/screens/ScanScreen.tsx:179
 msgid "Bật đèn"
 msgstr "Bật đèn"
 
 #: src/features/auth/screens/ActivateScreen.tsx:409
-#: src/features/tasks/components/EvidenceCamera.tsx:151
+#: src/features/evidence/components/EvidenceCamera.tsx:151
 #: src/features/tasks/components/TagScanner.tsx:153
 msgid "Bật đèn pin"
 msgstr "Bật đèn pin"
@@ -802,7 +802,7 @@ msgstr "Bình thường"
 msgid "Bò"
 msgstr "Bò"
 
-#: src/features/assistant/components/AssistantSheet.tsx:485
+#: src/features/assistant/components/AssistantSheet.tsx:486
 #: src/features/tasks/components/OutboxSheet.tsx:87
 #: src/features/tasks/components/PaperSheet.tsx:123
 msgid "Bỏ"
@@ -824,7 +824,7 @@ msgid "Bò {cowCode}"
 msgstr "Bò {cowCode}"
 
 #: src/features/health/screens/ReadingsScreen.tsx:106
-#: src/features/scan/screens/ScanScreen.tsx:134
+#: src/features/scan/screens/ScanScreen.tsx:142
 msgid "Bò {cowCode}, đổi bò"
 msgstr "Bò {cowCode}, đổi bò"
 
@@ -1076,7 +1076,7 @@ msgstr "Cân & giao bò"
 msgid "Cần có mạng để dùng trợ lý"
 msgstr "Cần có mạng để dùng trợ lý"
 
-#: src/features/assistant/components/AssistantSheet.tsx:305
+#: src/features/assistant/components/AssistantSheet.tsx:306
 msgid "Cần có mạng để hỏi trợ lý."
 msgstr "Cần có mạng để hỏi trợ lý."
 
@@ -1141,7 +1141,7 @@ msgstr "Cân nặng, kilôgam"
 msgid "Cân phải lớn hơn 0"
 msgstr "Cân phải lớn hơn 0"
 
-#: src/features/tasks/components/EvidenceCamera.tsx:109
+#: src/features/evidence/components/EvidenceCamera.tsx:109
 msgid "Cần quyền camera để chụp bằng chứng tại chỗ."
 msgstr "Cần quyền camera để chụp bằng chứng tại chỗ."
 
@@ -1153,7 +1153,7 @@ msgstr "Cần quyền camera để chụp chứng từ."
 msgid "Cần quyền camera để chụp da bò."
 msgstr "Cần quyền camera để chụp da bò."
 
-#: src/features/scan/screens/ScanScreen.tsx:113
+#: src/features/scan/screens/ScanScreen.tsx:121
 msgid "Cần quyền camera để chụp vùng da của bò."
 msgstr "Cần quyền camera để chụp vùng da của bò."
 
@@ -1211,11 +1211,11 @@ msgstr "Cấp quyền trên điện thoại này"
 msgid "Cắt móng"
 msgstr "Cắt móng"
 
-#: src/features/assistant/components/AssistantSheet.tsx:259
+#: src/features/assistant/components/AssistantSheet.tsx:260
 msgid "Câu hỏi chưa hợp lệ"
 msgstr "Câu hỏi chưa hợp lệ"
 
-#: src/features/assistant/components/AssistantSheet.tsx:254
+#: src/features/assistant/components/AssistantSheet.tsx:255
 msgid "Câu hỏi quá dài"
 msgstr "Câu hỏi quá dài"
 
@@ -1283,7 +1283,7 @@ msgstr "Chào,"
 msgid "Checklist công việc,"
 msgstr "Checklist công việc,"
 
-#: src/features/tasks/components/EvidenceCamera.tsx:223
+#: src/features/evidence/components/EvidenceCamera.tsx:223
 msgid "Chỉ chụp tại chỗ, không chọn ảnh có sẵn"
 msgstr "Chỉ chụp tại chỗ, không chọn ảnh có sẵn"
 
@@ -1295,7 +1295,7 @@ msgstr "Chỉ lưu số đo, không mở ca"
 msgid "Chi tiết điểm"
 msgstr "Chi tiết điểm"
 
-#: src/features/assistant/components/Turns.tsx:301
+#: src/features/assistant/components/Turns.tsx:275
 msgid "Chi tiết theo chuồng hoặc lô chưa đầy đủ."
 msgstr "Chi tiết theo chuồng hoặc lô chưa đầy đủ."
 
@@ -1371,7 +1371,7 @@ msgid "Chọn ảnh"
 msgstr "Chọn ảnh"
 
 #: src/features/health/components/SkinSetCamera.tsx:175
-#: src/features/scan/screens/ScanScreen.tsx:200
+#: src/features/scan/screens/ScanScreen.tsx:208
 #: src/features/tasks/components/PageCamera.tsx:199
 msgid "Chọn ảnh có sẵn"
 msgstr "Chọn ảnh có sẵn"
@@ -1389,8 +1389,8 @@ msgstr "Chọn ảnh khác"
 #: src/features/health/screens/ReadingsScreen.tsx:106
 #: src/features/health/screens/ReadingsScreen.tsx:112
 #: src/features/health/screens/ReadingsScreen.tsx:138
-#: src/features/scan/screens/ScanScreen.tsx:134
-#: src/features/scan/screens/ScanScreen.tsx:163
+#: src/features/scan/screens/ScanScreen.tsx:142
+#: src/features/scan/screens/ScanScreen.tsx:171
 msgid "Chọn bò"
 msgstr "Chọn bò"
 
@@ -1648,7 +1648,7 @@ msgstr "Chưa lưu được. Kiểm tra mạng rồi thử lại."
 msgid "Chưa lưu được. Thử lại."
 msgstr "Chưa lưu được. Thử lại."
 
-#: src/features/assistant/components/AssistantSheet.tsx:249
+#: src/features/assistant/components/AssistantSheet.tsx:250
 msgid "Chưa mở tính năng"
 msgstr "Chưa mở tính năng"
 
@@ -1741,7 +1741,7 @@ msgstr "Chưa tải được yêu cầu"
 msgid "Chưa tải được. Kéo xuống để thử lại."
 msgstr "Chưa tải được. Kéo xuống để thử lại."
 
-#: src/features/assistant/components/Turns.tsx:193
+#: src/features/assistant/components/Turns.tsx:167
 msgid "Chưa tính được"
 msgstr "Chưa tính được"
 
@@ -1806,11 +1806,11 @@ msgstr "Chuồng này chưa có bò"
 msgid "Chuồng và bò"
 msgstr "Chuồng và bò"
 
+#: src/features/evidence/components/EvidenceCamera.tsx:228
 #: src/features/health/components/Separate.tsx:166
 #: src/features/health/components/SkinSetCamera.tsx:194
 #: src/features/health/screens/ReportScreen.tsx:209
-#: src/features/scan/screens/ScanScreen.tsx:208
-#: src/features/tasks/components/EvidenceCamera.tsx:228
+#: src/features/scan/screens/ScanScreen.tsx:216
 msgid "Chụp"
 msgstr "Chụp"
 
@@ -1848,7 +1848,7 @@ msgstr "Chụp các bao đã đổ"
 msgid "Chụp da bò để AI sàng lọc viêm da nổi cục ngay tại chuồng."
 msgstr "Chụp da bò để AI sàng lọc viêm da nổi cục ngay tại chuồng."
 
-#: src/features/scan/screens/ScanScreen.tsx:330
+#: src/features/scan/screens/ScanScreen.tsx:338
 msgid "Chụp gần chỗ da bất thường, cách 30–50 cm, đủ sáng"
 msgstr "Chụp gần chỗ da bất thường, cách 30–50 cm, đủ sáng"
 
@@ -1918,7 +1918,7 @@ msgstr "Chuyển chế độ giao diện"
 msgid "CN"
 msgstr "CN"
 
-#: src/features/assistant/components/Turns.tsx:127
+#: src/features/assistant/components/Turns.tsx:101
 msgid "Có"
 msgstr "Có"
 
@@ -1958,7 +1958,7 @@ msgstr "Có mã mời làm việc?"
 msgid "Có mã từ chủ trại? Nhập mã"
 msgstr "Có mã từ chủ trại? Nhập mã"
 
-#: src/features/assistant/components/AssistantSheet.tsx:264
+#: src/features/assistant/components/AssistantSheet.tsx:265
 msgid "Có thông tin nhạy cảm"
 msgstr "Có thông tin nhạy cảm"
 
@@ -2561,7 +2561,7 @@ msgstr "Đang xử lý"
 msgid "Đang xử lý"
 msgstr "Đang xử lý"
 
-#: src/features/assistant/components/AssistantSheet.tsx:279
+#: src/features/assistant/components/AssistantSheet.tsx:280
 msgid "Đang xử lý câu trước"
 msgstr "Đang xử lý câu trước"
 
@@ -2667,7 +2667,7 @@ msgstr "Đọc mã QR hoặc mã vạch in trên thẻ"
 msgid "Đổi"
 msgstr "Đổi"
 
-#: src/features/scan/screens/ScanScreen.tsx:236
+#: src/features/scan/screens/ScanScreen.tsx:244
 msgid "Đổi camera"
 msgstr "Đổi camera"
 
@@ -2709,10 +2709,10 @@ msgstr "Đổi vị trí"
 
 #: src/components/ui/Sheet.tsx:97
 #: src/components/ui/Sheet.tsx:122
-#: src/features/assistant/components/AssistantSheet.tsx:862
+#: src/features/assistant/components/AssistantSheet.tsx:863
 #: src/features/scan/components/CowPicker.tsx:80
 #: src/features/scan/components/CowPicker.tsx:122
-#: src/features/scan/screens/ScanScreen.tsx:182
+#: src/features/scan/screens/ScanScreen.tsx:190
 #: src/features/tasks/components/IntakeParts.tsx:148
 #: src/features/tasks/components/IntakeParts.tsx:207
 #: src/features/tasks/components/IntakeParts.tsx:355
@@ -2729,8 +2729,8 @@ msgstr "Đóng"
 msgid "Đóng ảnh"
 msgstr "Đóng ảnh"
 
+#: src/features/evidence/components/EvidenceCamera.tsx:172
 #: src/features/health/components/SkinSetCamera.tsx:123
-#: src/features/tasks/components/EvidenceCamera.tsx:172
 #: src/features/tasks/components/PageCamera.tsx:166
 #: src/features/tasks/components/TagScanner.tsx:174
 msgid "Đóng camera"
@@ -2744,7 +2744,7 @@ msgstr "Đóng hướng dẫn"
 msgid "Đóng mà không đánh giá"
 msgstr "Đóng mà không đánh giá"
 
-#: src/features/assistant/components/AssistantSheet.tsx:616
+#: src/features/assistant/components/AssistantSheet.tsx:617
 msgid "Đóng trợ lý"
 msgstr "Đóng trợ lý"
 
@@ -2925,7 +2925,7 @@ msgstr "Gõ mã thẻ tai để tìm nhanh một con."
 msgid "Gõ số thẻ tai"
 msgstr "Gõ số thẻ tai"
 
-#: src/features/assistant/components/AssistantSheet.tsx:250
+#: src/features/assistant/components/AssistantSheet.tsx:251
 msgid "Gói hiện tại của trại chưa có Trợ lý AI."
 msgstr "Gói hiện tại của trại chưa có Trợ lý AI."
 
@@ -2995,7 +2995,7 @@ msgstr "Gửi duyệt"
 msgid "Gửi duyệt"
 msgstr "Gửi duyệt"
 
-#: src/features/assistant/components/AssistantSheet.tsx:289
+#: src/features/assistant/components/AssistantSheet.tsx:290
 msgid "Gửi hơi nhanh"
 msgstr "Gửi hơi nhanh"
 
@@ -3003,7 +3003,7 @@ msgstr "Gửi hơi nhanh"
 msgid "Gửi kết quả kiểm tra"
 msgstr "Gửi kết quả kiểm tra"
 
-#: src/features/assistant/components/AssistantSheet.tsx:419
+#: src/features/assistant/components/AssistantSheet.tsx:420
 #: src/features/health/components/SkinSetCapture.tsx:374
 #: src/features/health/screens/ReportScreen.tsx:531
 #: src/features/tasks/components/OutboxSheet.tsx:89
@@ -3066,7 +3066,7 @@ msgstr "Hạn"
 msgid "Hạn mức chung · {hours} giờ"
 msgstr "Hạn mức chung · {hours} giờ"
 
-#: src/features/assistant/components/AssistantSheet.tsx:265
+#: src/features/assistant/components/AssistantSheet.tsx:266
 msgid "Hãy bỏ thông tin đăng nhập hoặc thanh toán khỏi câu trước khi gửi lại."
 msgstr "Hãy bỏ thông tin đăng nhập hoặc thanh toán khỏi câu trước khi gửi lại."
 
@@ -3078,11 +3078,11 @@ msgstr "Hãy cấp quyền camera để chụp ảnh."
 msgid "Hãy đặt mật khẩu khác mật khẩu hiện tại."
 msgstr "Hãy đặt mật khẩu khác mật khẩu hiện tại."
 
-#: src/features/assistant/components/AssistantSheet.tsx:260
+#: src/features/assistant/components/AssistantSheet.tsx:261
 msgid "Hãy kiểm tra lại nội dung rồi sửa câu trước khi gửi lại."
 msgstr "Hãy kiểm tra lại nội dung rồi sửa câu trước khi gửi lại."
 
-#: src/features/assistant/components/AssistantSheet.tsx:270
+#: src/features/assistant/components/AssistantSheet.tsx:271
 msgid "Hãy xem lại hội thoại và kiểm tra yêu cầu trước khi gửi lại."
 msgstr "Hãy xem lại hội thoại và kiểm tra yêu cầu trước khi gửi lại."
 
@@ -3106,7 +3106,7 @@ msgstr "Hết"
 msgid "Hết nước"
 msgstr "Hết nước"
 
-#: src/features/assistant/components/AssistantSheet.tsx:244
+#: src/features/assistant/components/AssistantSheet.tsx:245
 msgid "Hết phiên đăng nhập"
 msgstr "Hết phiên đăng nhập"
 
@@ -3173,20 +3173,20 @@ msgstr "Hoàng hôn"
 msgid "Hỏi AI"
 msgstr "Hỏi AI"
 
-#: src/features/assistant/components/AssistantSheet.tsx:274
+#: src/features/assistant/components/AssistantSheet.tsx:275
 msgid "Hội thoại đã đầy"
 msgstr "Hội thoại đã đầy"
 
-#: src/features/assistant/components/AssistantSheet.tsx:439
-#: src/features/assistant/components/AssistantSheet.tsx:599
+#: src/features/assistant/components/AssistantSheet.tsx:440
+#: src/features/assistant/components/AssistantSheet.tsx:600
 msgid "Hội thoại mới"
 msgstr "Hội thoại mới"
 
-#: src/features/assistant/components/AssistantSheet.tsx:275
+#: src/features/assistant/components/AssistantSheet.tsx:276
 msgid "Hội thoại này đã đạt giới hạn. Mở hội thoại mới để tiếp tục."
 msgstr "Hội thoại này đã đạt giới hạn. Mở hội thoại mới để tiếp tục."
 
-#: src/features/assistant/components/AssistantSheet.tsx:230
+#: src/features/assistant/components/AssistantSheet.tsx:231
 msgid "Hội thoại này không còn tồn tại. Mở hội thoại mới để tiếp tục."
 msgstr "Hội thoại này không còn tồn tại. Mở hội thoại mới để tiếp tục."
 
@@ -3321,7 +3321,7 @@ msgstr "Khoẻ"
 msgid "field.states.recovered"
 msgstr "Khỏi"
 
-#: src/features/assistant/components/Turns.tsx:127
+#: src/features/assistant/components/Turns.tsx:101
 msgid "Không"
 msgstr "Không"
 
@@ -3342,7 +3342,7 @@ msgstr "Không có con bò nào khớp."
 msgid "Không có con nào khớp"
 msgstr "Không có con nào khớp"
 
-#: src/features/assistant/components/Turns.tsx:178
+#: src/features/assistant/components/Turns.tsx:152
 msgid "Không có dữ liệu nào khớp."
 msgstr "Không có dữ liệu nào khớp."
 
@@ -3359,7 +3359,7 @@ msgstr "Không có mạng. Cần có mạng để đăng nhập."
 msgid "Không có ở chuồng"
 msgstr "Không có ở chuồng"
 
-#: src/features/assistant/components/AssistantSheet.tsx:239
+#: src/features/assistant/components/AssistantSheet.tsx:240
 msgid "Không có quyền"
 msgstr "Không có quyền"
 
@@ -3558,15 +3558,15 @@ msgstr "Không thấy yêu cầu nào khớp"
 msgid "Không tiêm được"
 msgstr "Không tiêm được"
 
-#: src/features/assistant/components/AssistantSheet.tsx:224
+#: src/features/assistant/components/AssistantSheet.tsx:225
 msgid "Không tìm thấy dữ liệu"
 msgstr "Không tìm thấy dữ liệu"
 
-#: src/features/assistant/components/AssistantSheet.tsx:229
+#: src/features/assistant/components/AssistantSheet.tsx:230
 msgid "Không tìm thấy hội thoại"
 msgstr "Không tìm thấy hội thoại"
 
-#: src/features/assistant/components/AssistantSheet.tsx:225
+#: src/features/assistant/components/AssistantSheet.tsx:226
 msgid "Không tìm thấy mã bò hoặc dữ liệu bạn hỏi trong trang trại hiện tại. Kiểm tra lại mã bò rồi sửa câu hỏi."
 msgstr "Không tìm thấy mã bò hoặc dữ liệu bạn hỏi trong trang trại hiện tại. Kiểm tra lại mã bò rồi sửa câu hỏi."
 
@@ -3602,7 +3602,7 @@ msgstr "Kiểm tra\n"
 "email"
 
 #. js-lingui-explicit-id
-#: src/features/tasks/utils/stepPhotoUpload.ts:81
+#: src/features/evidence/utils/stepPhotoUpload.ts:81
 msgid "field.stepPhotoUpload.timeout"
 msgstr "Kiểm tra ảnh quá thời gian chờ."
 
@@ -3754,7 +3754,7 @@ msgstr "Lịch sử hỗ trợ"
 msgid "Lịch tháng"
 msgstr "Lịch tháng"
 
-#: src/features/assistant/components/AssistantSheet.tsx:785
+#: src/features/assistant/components/AssistantSheet.tsx:786
 msgid "Lịch tiêm tuần này"
 msgstr "Lịch tiêm tuần này"
 
@@ -3888,11 +3888,11 @@ msgstr "Mã"
 msgid "Mã bò"
 msgstr "Mã bò"
 
-#: src/features/assistant/components/AssistantSheet.tsx:234
+#: src/features/assistant/components/AssistantSheet.tsx:235
 msgid "Mã bò bị trùng"
 msgstr "Mã bò bị trùng"
 
-#: src/features/assistant/components/AssistantSheet.tsx:235
+#: src/features/assistant/components/AssistantSheet.tsx:236
 msgid "Mã bò khớp nhiều bản ghi khác nhau. Nhập chính xác mã bò rồi sửa câu hỏi."
 msgstr "Mã bò khớp nhiều bản ghi khác nhau. Nhập chính xác mã bò rồi sửa câu hỏi."
 
@@ -3976,7 +3976,7 @@ msgstr "Mặt {sideLabel}, chạm để xem"
 msgid "Mặt của ảnh cận"
 msgstr "Mặt của ảnh cận"
 
-#: src/features/assistant/components/AssistantSheet.tsx:304
+#: src/features/assistant/components/AssistantSheet.tsx:305
 msgid "Mất kết nối"
 msgstr "Mất kết nối"
 
@@ -4075,11 +4075,11 @@ msgstr "Máy chủ chưa gửi được email. Thử lại sau."
 msgid "field.readings.busy"
 msgstr "Máy chủ đang bận. Thử gửi lại sau vài giây."
 
-#: src/features/assistant/components/AssistantSheet.tsx:299
+#: src/features/assistant/components/AssistantSheet.tsx:300
 msgid "Máy chủ gặp lỗi"
 msgstr "Máy chủ gặp lỗi"
 
-#: src/features/assistant/components/AssistantSheet.tsx:300
+#: src/features/assistant/components/AssistantSheet.tsx:301
 msgid "Máy chủ gặp lỗi khi xử lý yêu cầu. Thử lại sau ít phút."
 msgstr "Máy chủ gặp lỗi khi xử lý yêu cầu. Thử lại sau ít phút."
 
@@ -4123,7 +4123,7 @@ msgstr "Mở lại phiếu"
 msgid "Mở lúc {openingTime}"
 msgstr "Mở lúc {openingTime}"
 
-#: src/features/assistant/components/AssistantSheet.tsx:551
+#: src/features/assistant/components/AssistantSheet.tsx:552
 msgid "Mở rộng trợ lý"
 msgstr "Mở rộng trợ lý"
 
@@ -4157,7 +4157,7 @@ msgid "Mọi điện thoại đang đăng nhập đã bị đăng xuất. Đăng
 msgstr "Mọi điện thoại đang đăng nhập đã bị đăng xuất. Đăng nhập lại bằng mật khẩu mới."
 
 #. placeholder {0}: i + 1
-#: src/features/assistant/components/Turns.tsx:187
+#: src/features/assistant/components/Turns.tsx:161
 msgid "Mục {0}"
 msgstr "Mục {0}"
 
@@ -4446,7 +4446,7 @@ msgstr "Nhiệt, cân, quét da AI"
 msgid "Nhờ chủ trại tạo “Mã đặt lại mật khẩu” trong mục Nhân viên, rồi nhập mã đó cùng mật khẩu mới."
 msgstr "Nhờ chủ trại tạo “Mã đặt lại mật khẩu” trong mục Nhân viên, rồi nhập mã đó cùng mật khẩu mới."
 
-#: src/features/assistant/components/AssistantSheet.tsx:255
+#: src/features/assistant/components/AssistantSheet.tsx:256
 msgid "Nội dung quá dài. Rút gọn lại rồi gửi lại."
 msgstr "Nội dung quá dài. Rút gọn lại rồi gửi lại."
 
@@ -4521,7 +4521,7 @@ msgstr "Phải"
 msgid "Phản ứng"
 msgstr "Phản ứng"
 
-#: src/features/assistant/components/AssistantSheet.tsx:245
+#: src/features/assistant/components/AssistantSheet.tsx:246
 msgid "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục."
 msgstr "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục."
 
@@ -4642,7 +4642,7 @@ msgstr "Quét thẻ trên tai"
 msgid "Quyền camera đang tắt. Mở Cài đặt để bật camera quét mã QR, hoặc nhập mã 8 ký tự bên dưới."
 msgstr "Quyền camera đang tắt. Mở Cài đặt để bật camera quét mã QR, hoặc nhập mã 8 ký tự bên dưới."
 
-#: src/features/scan/screens/ScanScreen.tsx:112
+#: src/features/scan/screens/ScanScreen.tsx:120
 msgid "Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc chọn ảnh có sẵn từ thư viện."
 msgstr "Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc chọn ảnh có sẵn từ thư viện."
 
@@ -4650,7 +4650,7 @@ msgstr "Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc 
 msgid "Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc gõ mã thẻ tai bên dưới."
 msgstr "Quyền camera đang tắt. Mở Cài đặt để bật camera, hoặc gõ mã thẻ tai bên dưới."
 
-#: src/features/tasks/components/EvidenceCamera.tsx:108
+#: src/features/evidence/components/EvidenceCamera.tsx:108
 msgid "Quyền camera đang tắt. Mở Cài đặt để cho phép chụp ảnh bằng chứng."
 msgstr "Quyền camera đang tắt. Mở Cài đặt để cho phép chụp ảnh bằng chứng."
 
@@ -4813,7 +4813,7 @@ msgstr "Sốt cao"
 msgid "Sửa {tag}"
 msgstr "Sửa {tag}"
 
-#: src/features/assistant/components/AssistantSheet.tsx:469
+#: src/features/assistant/components/AssistantSheet.tsx:470
 msgid "Sửa câu"
 msgstr "Sửa câu"
 
@@ -4964,12 +4964,12 @@ msgstr "Tất cả"
 msgid "Tất cả ca trực hiện trường đang ở trạng thái sẵn sàng"
 msgstr "Tất cả ca trực hiện trường đang ở trạng thái sẵn sàng"
 
-#: src/features/scan/screens/ScanScreen.tsx:171
+#: src/features/scan/screens/ScanScreen.tsx:179
 msgid "Tắt đèn"
 msgstr "Tắt đèn"
 
 #: src/features/auth/screens/ActivateScreen.tsx:409
-#: src/features/tasks/components/EvidenceCamera.tsx:151
+#: src/features/evidence/components/EvidenceCamera.tsx:151
 #: src/features/tasks/components/TagScanner.tsx:153
 msgid "Tắt đèn pin"
 msgstr "Tắt đèn pin"
@@ -5245,7 +5245,7 @@ msgstr "Tiến độ"
 msgid "Tiếp"
 msgstr "Tiếp"
 
-#: src/features/assistant/components/AssistantSheet.tsx:375
+#: src/features/assistant/components/AssistantSheet.tsx:376
 #: src/features/tasks/components/UpcomingTaskList.tsx:66
 #: src/features/tasks/screens/HomeScreen.tsx:387
 msgid "Tiếp theo"
@@ -5447,7 +5447,7 @@ msgstr "Trễ hạn · đang làm"
 msgid "Triệu chứng"
 msgstr "Triệu chứng"
 
-#: src/features/assistant/components/AssistantSheet.tsx:594
+#: src/features/assistant/components/AssistantSheet.tsx:595
 #: src/features/onboarding/utils/fieldGuideSteps.ts:64
 #: src/features/onboarding/utils/fieldGuideSteps.ts:95
 #: src/features/tasks/components/SmartMascotBubble.tsx:470
@@ -5462,19 +5462,19 @@ msgstr "Trợ lý AI đã sẵn sàng"
 msgid "Trợ lý AI, {badgeCount} thông báo"
 msgstr "Trợ lý AI, {badgeCount} thông báo"
 
-#: src/features/assistant/components/AssistantSheet.tsx:294
+#: src/features/assistant/components/AssistantSheet.tsx:295
 msgid "Trợ lý đang tạm nghỉ"
 msgstr "Trợ lý đang tạm nghỉ"
 
-#: src/features/assistant/components/AssistantSheet.tsx:295
+#: src/features/assistant/components/AssistantSheet.tsx:296
 msgid "Trợ lý đang tạm nghỉ. Thử lại sau ít phút."
 msgstr "Trợ lý đang tạm nghỉ. Thử lại sau ít phút."
 
-#: src/features/assistant/components/AssistantSheet.tsx:495
+#: src/features/assistant/components/AssistantSheet.tsx:496
 msgid "Trợ lý đang trả lời"
 msgstr "Trợ lý đang trả lời"
 
-#: src/features/assistant/components/AssistantSheet.tsx:280
+#: src/features/assistant/components/AssistantSheet.tsx:281
 msgid "Trợ lý đang trả lời câu trước, chờ một chút."
 msgstr "Trợ lý đang trả lời câu trước, chờ một chút."
 
@@ -5655,7 +5655,7 @@ msgid "Vị trí"
 msgstr "Vị trí"
 
 #. js-lingui-explicit-id
-#: src/features/health/utils/skinSet.ts:176
+#: src/features/health/utils/skinSet.ts:175
 msgid "field.skinSet.pin"
 msgstr "Vị trí ảnh AI"
 
@@ -5776,7 +5776,7 @@ msgstr "Xem chi tiết"
 msgid "Xem chi tiết điểm · {monthLabel}"
 msgstr "Xem chi tiết điểm · {monthLabel}"
 
-#: src/features/assistant/components/Turns.tsx:170
+#: src/features/assistant/components/Turns.tsx:144
 msgid "Xem hiệu quả thức ăn"
 msgstr "Xem hiệu quả thức ăn"
 
@@ -5880,7 +5880,7 @@ msgstr "Yếu"
 msgid "Yêu cầu"
 msgstr "Yêu cầu"
 
-#: src/features/assistant/components/AssistantSheet.tsx:269
+#: src/features/assistant/components/AssistantSheet.tsx:270
 msgid "Yêu cầu bị xung đột"
 msgstr "Yêu cầu bị xung đột"
 
@@ -5889,7 +5889,7 @@ msgstr "Yêu cầu bị xung đột"
 msgid "Yêu cầu đã đóng"
 msgstr "Yêu cầu đã đóng"
 
-#: src/features/assistant/components/AssistantSheet.tsx:284
+#: src/features/assistant/components/AssistantSheet.tsx:285
 msgid "Yêu cầu đã hết hạn"
 msgstr "Yêu cầu đã hết hạn"
 
@@ -5906,6 +5906,6 @@ msgstr "Yêu cầu đang mở: {0}"
 msgid "Yêu cầu sẽ được đóng. Đánh giá không sửa được sau khi gửi."
 msgstr "Yêu cầu sẽ được đóng. Đánh giá không sửa được sau khi gửi."
 
-#: src/features/assistant/components/AssistantSheet.tsx:285
+#: src/features/assistant/components/AssistantSheet.tsx:286
 msgid "Yêu cầu trước đã hết hạn. Gửi lại bằng lượt mới."
 msgstr "Yêu cầu trước đã hết hạn. Gửi lại bằng lượt mới."
