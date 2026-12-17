@@ -2,65 +2,65 @@
 name: SmartCattle Field
 description: Sổ tay hiện trường cho Android và iOS
 colors:
-  brand: "#00875a"
-  brand-ink: "#00704a"
-  ink: "#111412"
-  surface: "#ffffff"
-  fill: "#f3f4f3"
-  line: "#e6e8e6"
-  danger: "#be123c"
+  brand: '#00875a'
+  brand-ink: '#00704a'
+  ink: '#111412'
+  surface: '#ffffff'
+  fill: '#f3f4f3'
+  line: '#e6e8e6'
+  danger: '#be123c'
 typography:
   display:
-    fontSize: "34px"
+    fontSize: '34px'
     fontWeight: 700
-    lineHeight: "41px"
+    lineHeight: '41px'
   title:
-    fontSize: "22px"
+    fontSize: '22px'
     fontWeight: 600
-    lineHeight: "28px"
+    lineHeight: '28px'
   headline:
-    fontSize: "17px"
+    fontSize: '17px'
     fontWeight: 600
-    lineHeight: "22px"
+    lineHeight: '22px'
   body:
-    fontSize: "17px"
+    fontSize: '17px'
     fontWeight: 400
-    lineHeight: "22px"
+    lineHeight: '22px'
   label:
-    fontSize: "15px"
+    fontSize: '15px'
     fontWeight: 600
-    lineHeight: "20px"
+    lineHeight: '20px'
 rounded:
-  secondary: "12px"
-  field: "14px"
-  card: "16px"
+  secondary: '12px'
+  field: '14px'
+  card: '16px'
 spacing:
-  gap: "8px"
-  inset: "16px"
+  gap: '8px'
+  inset: '16px'
 components:
   button-primary:
-    backgroundColor: "{colors.brand}"
-    textColor: "{colors.surface}"
-    rounded: "{rounded.card}"
-    padding: "8px 12px"
+    backgroundColor: '{colors.brand}'
+    textColor: '{colors.surface}'
+    rounded: '{rounded.card}'
+    padding: '8px 12px'
   button-secondary:
-    backgroundColor: "{colors.fill}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.secondary}"
-    padding: "8px 16px"
+    backgroundColor: '{colors.fill}'
+    textColor: '{colors.ink}'
+    rounded: '{rounded.secondary}'
+    padding: '8px 16px'
   field:
-    backgroundColor: "{colors.surface}"
-    rounded: "{rounded.field}"
-    padding: "12px 16px"
+    backgroundColor: '{colors.surface}'
+    rounded: '{rounded.field}'
+    padding: '12px 16px'
   card:
-    backgroundColor: "{colors.surface}"
-    rounded: "{rounded.card}"
-    padding: "16px"
+    backgroundColor: '{colors.surface}'
+    rounded: '{rounded.card}'
+    padding: '16px'
   tab-active:
-    textColor: "{colors.brand-ink}"
+    textColor: '{colors.brand-ink}'
   count:
-    backgroundColor: "{colors.brand}"
-    textColor: "{colors.surface}"
+    backgroundColor: '{colors.brand}'
+    textColor: '{colors.surface}'
 ---
 
 # Design System: SmartCattle Field
@@ -74,6 +74,7 @@ Mở hồ sơ là thấy mã bò và việc cần làm. Đặt số đo cạnh �
 Khi chụp ảnh, để người dùng xem lại vùng da trước khi quyết định chụp lại hay cập nhật thông số. Khung kết quả phải đọc được trên cả ảnh sáng và ảnh tối.
 
 **Key Characteristics:**
+
 - Một hành động chính dễ nhận ra.
 - Nhãn ngắn, đủ dấu và đơn vị.
 - Trạng thái gửi, chờ duyệt và lỗi có lời giải thích.
@@ -83,10 +84,12 @@ Khi chụp ảnh, để người dùng xem lại vùng da trước khi quyết �
 Dùng các vai trò màu trong `src/theme/colors.ts`. Bảng trên mô tả nền sáng của app hiện tại.
 
 ### Primary
+
 - **Xanh SmartCattle** (brand) dành cho nút chính; xanh đậm (brandInk) dành cho chữ tương tác trên nền sáng.
 - **Đỏ cảnh báo** (danger) đi cùng nội dung lỗi. Không dùng màu đỏ để biểu thị mọi trạng thái chưa hoàn tất.
 
 ### Neutral
+
 - **Trắng** (surface) cho thẻ và ô nhập, **xám lá nhạt** (fill) cho nút phụ, **đen ánh lá** (ink) cho nội dung.
 
 ## Typography
@@ -119,9 +122,11 @@ Bo góc thẻ và nút chính 16, ô nhập 14, nút phụ 12. Số đếm một
 ## Do's and Don'ts
 
 ### Do:
+
 - **Do** Thử “Cập nhật thông số”, “Chụp lại” và bản tiếng Anh ở khổ hẹp, chữ lớn và khi bàn phím mở.
 - **Do** So sánh 1, 11, 12 và 99+ theo cả hai trục trên thiết bị hoặc trình giả lập tương ứng.
 
 ### Don't:
+
 - **Don't** Để mất chữ cuối, dấu tiếng Việt hoặc đơn vị vì cố giữ chiều cao cố định.
 - **Don't** Dùng ảnh trình duyệt làm bằng chứng đã kiểm tra bố cục native.

@@ -59,7 +59,10 @@ export function monthPointsView(
   fetchStatus: 'fetching' | 'paused' | 'idle',
 ) {
   if (data != null) {
-    return { status: failed || fetchStatus === 'paused' ? 'cached' : 'ready', total: data.total } as const;
+    return {
+      status: failed || fetchStatus === 'paused' ? 'cached' : 'ready',
+      total: data.total,
+    } as const;
   }
   if (fetchStatus === 'paused') return { status: 'offline', total: null } as const;
   if (fetchStatus === 'fetching') return { status: 'loading', total: null } as const;
@@ -251,21 +254,15 @@ export function describePointLine(
       ? 'Points refunded · Re-check confirmed the cow is healthy'
       : 'Hoàn điểm · Kết quả kiểm tra lại xác nhận bò khoẻ';
   } else if (line.kind === 'READINGS_OK') {
-    explanation = en
-      ? 'Owner approved readings update'
-      : 'Chủ trại đã duyệt cập nhật thông số';
+    explanation = en ? 'Owner approved readings update' : 'Chủ trại đã duyệt cập nhật thông số';
   } else if (line.kind === 'URGENT_CONFIRMED') {
     explanation = en
       ? 'Accurate urgent alert — confirmed by owner'
       : 'Báo khẩn chính xác — chủ trại đã xác nhận';
   } else if (line.kind === 'RECHECK_CONFIRMED') {
-    explanation = en
-      ? 'Re-check confirmed accurately'
-      : 'Kiểm tra lại xác nhận chính xác';
+    explanation = en ? 'Re-check confirmed accurately' : 'Kiểm tra lại xác nhận chính xác';
   } else if (line.kind === 'OTHER_WORK_OK') {
-    explanation = en
-      ? 'Owner approved extra field work'
-      : 'Chủ trại đã duyệt việc khác';
+    explanation = en ? 'Owner approved extra field work' : 'Chủ trại đã duyệt việc khác';
   }
 
   return {

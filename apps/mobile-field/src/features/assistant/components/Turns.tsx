@@ -173,7 +173,11 @@ function ReadAnswer({
   if (view.items.length === 0 && view.facts.length === 0 && !view.fcrUnavailable)
     return (
       <AssistantTurn label={label}>
-        <AssistantText text={answer || (view.total === 0 && message.content.trim()) || t`Không có dữ liệu nào khớp.`} />
+        <AssistantText
+          text={
+            answer || (view.total === 0 && message.content.trim()) || t`Không có dữ liệu nào khớp.`
+          }
+        />
       </AssistantTurn>
     );
   const rows =

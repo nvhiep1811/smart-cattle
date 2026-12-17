@@ -7,11 +7,5 @@ export default function ActRoute() {
     code?: string;
     barnName?: string;
   }>();
-  return (
-    <PickWorkScreen
-      cattleId={p.cattleId || undefined}
-      code={p.code}
-      barnName={p.barnName}
-    />
-  );
+  return <PickWorkScreen cattleId={p.cattleId || undefined} code={p.code} barnName={p.barnName} />;
 }

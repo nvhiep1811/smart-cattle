@@ -127,19 +127,10 @@ test('a pin is a point on the photo, three decimals, inside it', () => {
 
 test('isPreviewExpired detects elapsed or about-to-expire temporary AI previews', () => {
   const now = Date.parse('2026-12-02T08:30:00Z');
-  assert.equal(
-    isPreviewExpired({ id: 'p1', expiresAt: '2026-12-02T08:40:00Z' }, now),
-    false,
-  );
+  assert.equal(isPreviewExpired({ id: 'p1', expiresAt: '2026-12-02T08:40:00Z' }, now), false);
   // Within 30s safety buffer counts as expired so submit refreshes cleanly before racing server TTL.
-  assert.equal(
-    isPreviewExpired({ id: 'p1', expiresAt: '2026-12-02T08:30:20Z' }, now),
-    true,
-  );
-  assert.equal(
-    isPreviewExpired({ id: 'p1', expiresAt: '2026-12-02T08:15:00Z' }, now),
-    true,
-  );
+  assert.equal(isPreviewExpired({ id: 'p1', expiresAt: '2026-12-02T08:30:20Z' }, now), true);
+  assert.equal(isPreviewExpired({ id: 'p1', expiresAt: '2026-12-02T08:15:00Z' }, now), true);
   assert.equal(isPreviewExpired({ id: 'p1', expiresAt: null }, now), false);
   assert.equal(isPreviewExpired({ id: null, expiresAt: '2026-12-02T08:00:00Z' }, now), false);
 });

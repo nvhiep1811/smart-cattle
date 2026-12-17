@@ -74,12 +74,7 @@ export function evaluatePasswordChange(
 
 export type PasswordStrengthLevel = 'weak' | 'fair' | 'good' | 'strong';
 export type PasswordStrengthHint =
-  | 'short'
-  | 'contains_account'
-  | 'common'
-  | 'simple'
-  | 'good'
-  | 'strong';
+  'short' | 'contains_account' | 'common' | 'simple' | 'good' | 'strong';
 
 export interface PasswordStrength {
   level: PasswordStrengthLevel;
@@ -146,11 +141,7 @@ export function evaluatePasswordStrength(
     return { level: 'weak', score: 1, hint: 'contains_account' };
   }
 
-  if (
-    COMMON_PASSWORDS.has(lower) ||
-    isSingleRepeatedChar(trimmed) ||
-    isSequentialDigits(trimmed)
-  ) {
+  if (COMMON_PASSWORDS.has(lower) || isSingleRepeatedChar(trimmed) || isSequentialDigits(trimmed)) {
     return { level: 'weak', score: 1, hint: 'common' };
   }
 

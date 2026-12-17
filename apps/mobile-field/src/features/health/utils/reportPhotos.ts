@@ -26,7 +26,11 @@ async function upload(farmId: string, recordId: string, photo: Photo): Promise<s
   );
   if (!meta.uploadPath || !meta.statusPath) throw new Error('Upload path missing');
   await putContent(farmId, meta.uploadPath, bytes, 'image/jpeg');
-  for (let attempt = 0, delay = 250; attempt < 65; attempt++, delay = Math.min(Math.round(delay * 1.4), 1000)) {
+  for (
+    let attempt = 0, delay = 250;
+    attempt < 65;
+    attempt++, delay = Math.min(Math.round(delay * 1.4), 1000)
+  ) {
     const status = await getAttachment(farmId, meta.statusPath);
     if (status.state === 'READY' || status.state === 'BOUND') return meta.id;
     if (status.state === 'REJECTED' || status.state === 'DELETED')

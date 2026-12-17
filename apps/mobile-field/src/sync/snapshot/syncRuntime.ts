@@ -29,7 +29,10 @@ export const syncEngine = createSyncEngine({
   acknowledgeSync,
 });
 
-type SyncRequestHandler = (trigger: SyncEventKind, itemsSent?: number) => Promise<SyncResult | void>;
+type SyncRequestHandler = (
+  trigger: SyncEventKind,
+  itemsSent?: number,
+) => Promise<SyncResult | void>;
 let activeSyncHandler: SyncRequestHandler | null = null;
 
 /** Registered by SyncRunner while a worker is signed in. */
@@ -38,10 +41,7 @@ export function setFarmSyncHandler(handler: SyncRequestHandler | null): void {
 }
 
 /** Triggers a farm sync (e.g. from OutboxRunner after flushing offline work, or HomeScreen pull-to-refresh). */
-export function requestFarmSync(
-  trigger: SyncEventKind,
-  itemsSent = 0,
-): Promise<SyncResult | void> {
+export function requestFarmSync(trigger: SyncEventKind, itemsSent = 0): Promise<SyncResult | void> {
   if (!activeSyncHandler) return Promise.resolve();
   return activeSyncHandler(trigger, itemsSent);
 }

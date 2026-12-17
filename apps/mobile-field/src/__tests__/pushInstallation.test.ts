@@ -363,7 +363,9 @@ test('device registration is deduplicated and never writes notification preferen
 test('failed device registration does not cache a completed sync', async () => {
   const h = createSyncHarness();
   const register = h.deps.installation.register;
-  h.deps.installation.register = async () => { throw fail(503); };
+  h.deps.installation.register = async () => {
+    throw fail(503);
+  };
   await assert.rejects(syncPushRegistration({ userId: 'u1', device }, h.deps));
   assert.equal(h.syncState, null);
   h.deps.installation.register = register;

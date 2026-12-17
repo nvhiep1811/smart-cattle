@@ -101,7 +101,8 @@ export function SwipeSteps({
         .onUpdate((e) => {
           'worklet';
           if (leavingSV.get()) return;
-          const allowed = (e.translationX > 0 && canPrevSV.get()) || (e.translationX < 0 && canNextSV.get());
+          const allowed =
+            (e.translationX > 0 && canPrevSV.get()) || (e.translationX < 0 && canNextSV.get());
           translateX.set(allowed ? e.translationX : e.translationX * 0.22);
         })
         .onEnd((e) => {

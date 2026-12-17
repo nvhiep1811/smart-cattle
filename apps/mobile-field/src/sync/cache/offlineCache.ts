@@ -27,7 +27,12 @@ export function toStored(data: unknown): string | null {
   let plain = true;
   const text = JSON.stringify(data, function (this: Record<string, unknown>, key, value) {
     const raw = this[key];
-    if (raw instanceof Map || raw instanceof Set || raw instanceof Date || typeof raw === 'function')
+    if (
+      raw instanceof Map ||
+      raw instanceof Set ||
+      raw instanceof Date ||
+      typeof raw === 'function'
+    )
       plain = false;
     return value;
   });

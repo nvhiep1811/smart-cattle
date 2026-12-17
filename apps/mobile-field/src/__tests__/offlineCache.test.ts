@@ -35,7 +35,10 @@ describe("the screens' last answers kept on the phone", () => {
     const store = memoryStore();
     const online = newClient();
     const stop = keepQueriesOffline(online, store, 'bao', { delayMs: 5 });
-    await online.fetchQuery({ queryKey: today, queryFn: async () => [{ id: 't1', title: 'Kiểm tra đàn' }] });
+    await online.fetchQuery({
+      queryKey: today,
+      queryFn: async () => [{ id: 't1', title: 'Kiểm tra đàn' }],
+    });
     await tick(20);
     stop();
     const readAt = online.getQueryState(today)?.dataUpdatedAt;

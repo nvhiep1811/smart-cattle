@@ -57,7 +57,7 @@ msgid "{0} chuồng · {1} con"
 msgstr "{0} chuồng · {1} con"
 
 #. placeholder {0}: format.number(f.value)
-#: src/features/assistant/components/Turns.tsx:196
+#: src/features/assistant/components/Turns.tsx:200
 msgid "{0} con"
 msgstr "{0} con"
 
@@ -257,7 +257,7 @@ msgstr "{look} con cần để ý"
 msgid "{m} phút"
 msgstr "{m} phút"
 
-#: src/components/ui/ValueRows.tsx:64
+#: src/components/ui/ValueRows.tsx:74
 msgid "{n} ảnh"
 msgstr "{n} ảnh"
 
@@ -683,7 +683,7 @@ msgstr "Bạn không có quyền xem dữ liệu hoặc thực hiện yêu cầu
 msgid "field.skyAtmosphere.day"
 msgstr "Ban ngày"
 
-#: src/features/assistant/components/Turns.tsx:407
+#: src/features/assistant/components/Turns.tsx:411
 msgid "Bản nháp đã dừng"
 msgstr "Bản nháp đã dừng"
 
@@ -933,7 +933,7 @@ msgstr "Bước {stepNo} trên {total}"
 msgid "Bước {stepNum} ({label}) chưa hợp lệ. Kiểm tra lại rồi thử lại."
 msgstr "Bước {stepNum} ({label}) chưa hợp lệ. Kiểm tra lại rồi thử lại."
 
-#: src/components/ui/RunHeader.tsx:105
+#: src/components/ui/RunHeader.tsx:126
 msgid "Bước {stepNumber}"
 msgstr "Bước {stepNumber}"
 
@@ -1295,7 +1295,7 @@ msgstr "Chỉ lưu số đo, không mở ca"
 msgid "Chi tiết điểm"
 msgstr "Chi tiết điểm"
 
-#: src/features/assistant/components/Turns.tsx:297
+#: src/features/assistant/components/Turns.tsx:301
 msgid "Chi tiết theo chuồng hoặc lô chưa đầy đủ."
 msgstr "Chi tiết theo chuồng hoặc lô chưa đầy đủ."
 
@@ -1741,7 +1741,7 @@ msgstr "Chưa tải được yêu cầu"
 msgid "Chưa tải được. Kéo xuống để thử lại."
 msgstr "Chưa tải được. Kéo xuống để thử lại."
 
-#: src/features/assistant/components/Turns.tsx:189
+#: src/features/assistant/components/Turns.tsx:193
 msgid "Chưa tính được"
 msgstr "Chưa tính được"
 
@@ -2676,8 +2676,8 @@ msgid "Đổi chuồng"
 msgstr "Đổi chuồng"
 
 #: src/features/auth/screens/ChangePasswordScreen.tsx:168
-#: src/features/profile/components/ProfileSettingsMenu.tsx:118
-#: src/features/profile/components/ProfileSettingsMenu.tsx:134
+#: src/features/profile/components/ProfileSettingsMenu.tsx:120
+#: src/features/profile/components/ProfileSettingsMenu.tsx:136
 msgid "Đổi mật khẩu"
 msgstr "Đổi mật khẩu"
 
@@ -3342,7 +3342,7 @@ msgstr "Không có con bò nào khớp."
 msgid "Không có con nào khớp"
 msgstr "Không có con nào khớp"
 
-#: src/features/assistant/components/Turns.tsx:176
+#: src/features/assistant/components/Turns.tsx:178
 msgid "Không có dữ liệu nào khớp."
 msgstr "Không có dữ liệu nào khớp."
 
@@ -4157,7 +4157,7 @@ msgid "Mọi điện thoại đang đăng nhập đã bị đăng xuất. Đăng
 msgstr "Mọi điện thoại đang đăng nhập đã bị đăng xuất. Đăng nhập lại bằng mật khẩu mới."
 
 #. placeholder {0}: i + 1
-#: src/features/assistant/components/Turns.tsx:183
+#: src/features/assistant/components/Turns.tsx:187
 msgid "Mục {0}"
 msgstr "Mục {0}"
 
@@ -4565,7 +4565,7 @@ msgstr "quây góc, buộc riêng"
 #: src/components/ui/BackButton.tsx:14
 #: src/components/ui/Guide.tsx:376
 #: src/components/ui/RunHeader.tsx:51
-#: src/components/ui/ScreenHeader.tsx:53
+#: src/components/ui/ScreenHeader.tsx:59
 #: src/features/tasks/screens/FeedRunScreen.tsx:240
 #: src/features/tasks/screens/StepRunScreen.tsx:177
 #: src/features/tasks/screens/VaccRunScreen.tsx:160
@@ -4687,7 +4687,7 @@ msgid "Sắp hết giờ làm"
 msgstr "Sắp hết giờ làm"
 
 #. js-lingui-explicit-id
-#: src/features/support/utils/timeFormat.ts:59
+#: src/features/support/utils/timeFormat.ts:60
 msgid "field.timeFormat.closing"
 msgstr "sắp tự đóng"
 
@@ -5567,7 +5567,7 @@ msgid "Tuỳ chọn · hoá đơn, hợp đồng, kiểm dịch"
 msgstr "Tuỳ chọn · hoá đơn, hợp đồng, kiểm dịch"
 
 #: src/features/profile/components/ProfileSettingsMenu.tsx:94
-#: src/features/profile/components/ProfileSettingsMenu.tsx:110
+#: src/features/profile/components/ProfileSettingsMenu.tsx:112
 #: src/features/profile/screens/NotificationPreferencesScreen.tsx:88
 msgid "Tùy chọn thông báo"
 msgstr "Tùy chọn thông báo"

@@ -15,3 +15,12 @@ infrastructure/
 docs/thesis/
 # Generated from docs/api OpenAPI contracts (pnpm --filter web-admin gen:api)
 apps/web-admin/src/api/generated/
+
+# Lingui compiler output (the .po catalogs remain the translation source)
+apps/mobile-field/src/i18n/locales/*.ts
+apps/web-admin/src/locales/*.ts
+
+# Vendor configuration and map datasets, consumed as supplied
+apps/mobile-field/google-services.json
+apps/web-admin/public/geo/vn-provinces.json
+apps/web-admin/public/globe/countries.json

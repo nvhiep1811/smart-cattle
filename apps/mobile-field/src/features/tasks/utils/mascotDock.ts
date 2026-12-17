@@ -71,7 +71,10 @@ export function mascotBounds(input: MascotBoundsInput): MascotBounds {
   };
 }
 
-export function resolveMascotPosition(dock: MascotDock, bounds: MascotBounds): { x: number; y: number } {
+export function resolveMascotPosition(
+  dock: MascotDock,
+  bounds: MascotBounds,
+): { x: number; y: number } {
   'worklet';
   const ratio = Number.isFinite(dock.yRatio) ? clampNumber(dock.yRatio, 0, 1) : 1;
   return {

@@ -41,17 +41,11 @@ test('needsEvidenceCompression skips double-encoding already-compressed evidence
     true,
   );
   assert.equal(
-    needsEvidenceCompression(
-      { uri: 'file:///cache/picked.heic', width: 1000, height: 800 },
-      1280,
-    ),
+    needsEvidenceCompression({ uri: 'file:///cache/picked.heic', width: 1000, height: 800 }, 1280),
     true,
   );
   assert.equal(
-    needsEvidenceCompression(
-      { uri: 'file:///cache/picked.jpg', width: 0, height: 0 },
-      1280,
-    ),
+    needsEvidenceCompression({ uri: 'file:///cache/picked.jpg', width: 0, height: 0 }, 1280),
     true,
   );
 });

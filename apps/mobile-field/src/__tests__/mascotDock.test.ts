@@ -169,12 +169,21 @@ test('mascotVisibleForPath shows floating mascot only on lookup/coordination rou
 
 test('mascotVisibleForPath keeps assigned work rows free of a floating launcher', () => {
   for (const path of ['/', '/home', '/home/', '/home?tab=1']) {
-    assert.equal(mascotVisibleForPath(path), false, `no floating launcher over task rows on ${path}`);
+    assert.equal(
+      mascotVisibleForPath(path),
+      false,
+      `no floating launcher over task rows on ${path}`,
+    );
   }
 });
 
 test('mascotVisibleForPath keeps the pinned submit button on request forms unobstructed', () => {
-  for (const path of ['/ask', '/ask?type=SUPPLY', '/ask/?type=CATTLE_MOVE', '/ask?type=ISOLATION']) {
+  for (const path of [
+    '/ask',
+    '/ask?type=SUPPLY',
+    '/ask/?type=CATTLE_MOVE',
+    '/ask?type=ISOLATION',
+  ]) {
     assert.equal(mascotVisibleForPath(path), false, `expected hidden on ${path}`);
   }
 });

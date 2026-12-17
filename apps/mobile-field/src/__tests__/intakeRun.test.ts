@@ -160,7 +160,13 @@ describe('an intake, cow by cow', () => {
   it('ranks near-matching farm ear tags across exact, tail, prefix, contains, and zero-trimmed shorthand', () => {
     const codes = ['BL-001', 'BL-010', 'BL-011', 'BL-012', 'SC-28003', 'VN-1001'];
     // Exact -> tail -> contains (so typing "01" still shows BL-010, BL-011, BL-012 after tail matches).
-    assert.deepEqual(searchFarmTags('01', codes), ['BL-001', 'VN-1001', 'BL-010', 'BL-011', 'BL-012']);
+    assert.deepEqual(searchFarmTags('01', codes), [
+      'BL-001',
+      'VN-1001',
+      'BL-010',
+      'BL-011',
+      'BL-012',
+    ]);
     // Exact match comes first.
     assert.deepEqual(searchFarmTags('bl-010', codes), ['BL-010']);
     // Shorthand skipping leading zeros ("BL1" -> BL-001 first, then subsequence matches).

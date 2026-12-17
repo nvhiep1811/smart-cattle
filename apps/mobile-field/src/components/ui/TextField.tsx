@@ -1,5 +1,12 @@
 import { forwardRef } from 'react';
-import { Platform, Text, TextInput, View, type TextInputProps, type TextInputInstance } from 'react-native';
+import {
+  Platform,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+  type TextInputInstance,
+} from 'react-native';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { KEYBOARD_DONE_ID } from './KeyboardDoneBar';

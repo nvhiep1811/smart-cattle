@@ -4,7 +4,11 @@ import { taskFacts } from '../features/tasks/utils/taskFacts.ts';
 
 test('a feeding splits into one fact a line, the lot keeping its own dot', () => {
   assert.deepEqual(
-    taskFacts('Chuồng A · Brahman lai · 20/11 · 5 con · Cám hỗn hợp tăng trọng · 1 bao/con', 'Cho ăn sáng', 'feed'),
+    taskFacts(
+      'Chuồng A · Brahman lai · 20/11 · 5 con · Cám hỗn hợp tăng trọng · 1 bao/con',
+      'Cho ăn sáng',
+      'feed',
+    ),
     {
       place: 'Chuồng A',
       facts: [
@@ -18,7 +22,11 @@ test('a feeding splits into one fact a line, the lot keeping its own dot', () =>
 });
 
 test('a vaccine names its vaccine without saying vắc-xin twice, and its dose', () => {
-  const { facts } = taskFacts('Chuồng A · Brahman lai · 20/11 · 5 con · Vắc-xin LMLM · 1 liều/con', 'Tiêm LMLM', 'vacc');
+  const { facts } = taskFacts(
+    'Chuồng A · Brahman lai · 20/11 · 5 con · Vắc-xin LMLM · 1 liều/con',
+    'Tiêm LMLM',
+    'vacc',
+  );
   assert.deepEqual(facts.slice(2), [
     { label: 'Vắc-xin', value: 'LMLM' },
     { label: 'Liều', value: '1 liều/con' },

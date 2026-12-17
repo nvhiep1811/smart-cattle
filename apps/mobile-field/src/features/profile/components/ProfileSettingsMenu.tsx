@@ -105,8 +105,10 @@ export const ProfileSettingsMenu = memo(function ProfileSettingsMenu({
         }}
       >
         <Bell size={u(20)} color={colors.brand} />
-        <Text maxFontSizeMultiplier={MAX_SCALE}
-          style={{ flex: 1, fontSize: u(15), color: colors.ink }}>
+        <Text
+          maxFontSizeMultiplier={MAX_SCALE}
+          style={{ flex: 1, fontSize: u(15), color: colors.ink }}
+        >
           {t`Tùy chọn thông báo`}
         </Text>
         <ChevronRight size={u(18)} color={colors.faint} />

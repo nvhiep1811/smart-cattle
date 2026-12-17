@@ -31,16 +31,28 @@ const base = (overrides: Partial<RawPointLine>): RawPointLine => ({
 
 describe('worker points user-facing view helpers', () => {
   it('withholds the score until the API confirms a record for the member', () => {
-    assert.deepEqual(monthPointsView(undefined, false, 'fetching'), { status: 'loading', total: null });
-    assert.deepEqual(monthPointsView(undefined, false, 'paused'), { status: 'offline', total: null });
-    assert.deepEqual(monthPointsView(undefined, true, 'idle'), { status: 'unavailable', total: null });
+    assert.deepEqual(monthPointsView(undefined, false, 'fetching'), {
+      status: 'loading',
+      total: null,
+    });
+    assert.deepEqual(monthPointsView(undefined, false, 'paused'), {
+      status: 'offline',
+      total: null,
+    });
+    assert.deepEqual(monthPointsView(undefined, true, 'idle'), {
+      status: 'unavailable',
+      total: null,
+    });
     assert.deepEqual(monthPointsView(null, false, 'idle'), { status: 'unavailable', total: null });
     assert.deepEqual(monthPointsView({ total: 0 }, false, 'idle'), { status: 'ready', total: 0 });
   });
 
   it('keeps confirmed points visible when a refresh fails or is waiting for connectivity', () => {
     assert.deepEqual(monthPointsView({ total: -3 }, true, 'idle'), { status: 'cached', total: -3 });
-    assert.deepEqual(monthPointsView({ total: 2 }, false, 'paused'), { status: 'cached', total: 2 });
+    assert.deepEqual(monthPointsView({ total: 2 }, false, 'paused'), {
+      status: 'cached',
+      total: 2,
+    });
   });
   it('formats delay minutes into natural Vietnamese durations', () => {
     assert.equal(formatDelayMinutes(0), null);
@@ -52,10 +64,35 @@ describe('worker points user-facing view helpers', () => {
 
   it('summarizes earned, deducted, net total, and active overdue count excluding excused tasks', () => {
     const lines: RawPointLine[] = [
-      base({ id: 'p-excuse', kind: 'LATE_EXCUSED', points: 1, reversesId: 'p-late-1', reason: 'Miễn tính trễ: Mưa bão' }),
-      base({ id: 'p-late-1', kind: 'LATE_NORMAL', points: -1, workTaskId: 't1', taskTitle: 'Máng nước' }),
-      base({ id: 'p-late-2', kind: 'LATE_URGENT', points: -2, workTaskId: 't2', taskTitle: 'Kiểm tra bò sốt' }),
-      base({ id: 'p-ok', kind: 'READINGS_OK', points: 1, workTaskId: 't3', taskTitle: 'Cập nhật thông số', cattleCode: 'BL-004' }),
+      base({
+        id: 'p-excuse',
+        kind: 'LATE_EXCUSED',
+        points: 1,
+        reversesId: 'p-late-1',
+        reason: 'Miễn tính trễ: Mưa bão',
+      }),
+      base({
+        id: 'p-late-1',
+        kind: 'LATE_NORMAL',
+        points: -1,
+        workTaskId: 't1',
+        taskTitle: 'Máng nước',
+      }),
+      base({
+        id: 'p-late-2',
+        kind: 'LATE_URGENT',
+        points: -2,
+        workTaskId: 't2',
+        taskTitle: 'Kiểm tra bò sốt',
+      }),
+      base({
+        id: 'p-ok',
+        kind: 'READINGS_OK',
+        points: 1,
+        workTaskId: 't3',
+        taskTitle: 'Cập nhật thông số',
+        cattleCode: 'BL-004',
+      }),
     ];
 
     const summary = summarizePoints(lines);

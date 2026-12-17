@@ -77,14 +77,22 @@ test('draftUsable rejects handed-in, accepted, completed, stale baseHandedInAt, 
     ),
     false,
   );
-  assert.equal(draftUsable({ ...draft, taskId: 'other-task' }, feedSpec, 'IN_PROGRESS', NOW_MS), false);
+  assert.equal(
+    draftUsable({ ...draft, taskId: 'other-task' }, feedSpec, 'IN_PROGRESS', NOW_MS),
+    false,
+  );
   // Draft older than 7 days is rejected.
   assert.equal(draftUsable(draft, feedSpec, 'IN_PROGRESS', NOW_MS + DRAFT_MAX_AGE_MS + 1), false);
 });
 
 test('draftExpired and shouldPruneDraft drop drafts that are missing, older than 7 days, or not open for this worker', () => {
   const fresh = emptyDraft('t-open', feedSpec, 0, NOW_ISO);
-  const old = emptyDraft('t-old', feedSpec, 0, new Date(NOW_MS - DRAFT_MAX_AGE_MS - 1000).toISOString());
+  const old = emptyDraft(
+    't-old',
+    feedSpec,
+    0,
+    new Date(NOW_MS - DRAFT_MAX_AGE_MS - 1000).toISOString(),
+  );
   const openIds = new Set(['t-open', 't-old']);
 
   assert.equal(draftExpired(fresh, NOW_MS), false);

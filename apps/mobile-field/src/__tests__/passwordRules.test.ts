@@ -49,7 +49,10 @@ test('evaluateNewPassword mirrors backend PasswordServiceTest boundaries', () =>
 
 test('evaluatePasswordChange enforces @NotBlank current, difference, and confirm match', () => {
   assert.equal(evaluatePasswordChange('   ', 'NewPass123', 'NewPass123').hasCurrent, false);
-  assert.equal(evaluatePasswordChange('SamePass1', 'SamePass1', 'SamePass1').differsFromCurrent, false);
+  assert.equal(
+    evaluatePasswordChange('SamePass1', 'SamePass1', 'SamePass1').differsFromCurrent,
+    false,
+  );
   assert.equal(evaluatePasswordChange('OldPass12', 'NewPass12', 'OtherPass').matchesConfirm, false);
   assert.equal(evaluatePasswordChange('OldPass12', 'NewPass12', 'NewPass12').valid, true);
 });

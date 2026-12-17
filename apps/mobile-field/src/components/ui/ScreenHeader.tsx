@@ -24,7 +24,13 @@ type Props = {
 };
 
 export function ScreenHeader({
-  title, subtitle, wrapSubtitle, back, actions, titleLines = 2, compact = false,
+  title,
+  subtitle,
+  wrapSubtitle,
+  back,
+  actions,
+  titleLines = 2,
+  compact = false,
 }: Props) {
   const { t } = useLingui();
   const { u } = useDesign();

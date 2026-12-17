@@ -17,11 +17,7 @@ export type EntityType =
   | 'WORK_TASK';
 
 export type SyncEventKind =
-  | 'INITIAL_SYNC'
-  | 'APP_OPEN'
-  | 'ONLINE_RECOVERY'
-  | 'OUTBOX_FLUSH'
-  | 'MANUAL_REFRESH';
+  'INITIAL_SYNC' | 'APP_OPEN' | 'ONLINE_RECOVERY' | 'OUTBOX_FLUSH' | 'MANUAL_REFRESH';
 
 export type SnapshotItem = {
   entityType: EntityType;
@@ -77,12 +73,8 @@ export const startSnapshot = (farmId: string, deviceId: string) =>
 export const readSnapshotPage = (farmId: string, deviceId: string, cursor: string) =>
   api<SnapshotPage>('/sync/bootstrap', { farmId, query: { deviceId, cursor, limit: 200 } });
 
-export const readChangesPage = (
-  farmId: string,
-  deviceId: string,
-  cursor: string,
-  limit = 200,
-) => api<ChangesPage>('/sync/changes', { farmId, query: { deviceId, cursor, limit } });
+export const readChangesPage = (farmId: string, deviceId: string, cursor: string, limit = 200) =>
+  api<ChangesPage>('/sync/changes', { farmId, query: { deviceId, cursor, limit } });
 
 export const acknowledgeSync = (
   farmId: string,

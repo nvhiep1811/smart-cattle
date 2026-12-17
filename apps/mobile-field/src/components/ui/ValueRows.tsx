@@ -22,12 +22,22 @@ const TONE: Record<ValueTone, string> = {
 };
 
 /** A grouped panel of rows split by edge-to-edge hairlines; `white` when it sits inside another panel. */
-export function Rows({ children, tone = 'fill' }: { children: ReactNode; tone?: 'fill' | 'white' }) {
+export function Rows({
+  children,
+  tone = 'fill',
+}: {
+  children: ReactNode;
+  tone?: 'fill' | 'white';
+}) {
   const { u } = useDesign();
   const rows = Children.toArray(children).filter(isValidElement);
   return (
     <View
-      style={{ borderRadius: u(16), backgroundColor: tone === 'white' ? colors.surface : colors.fill, overflow: 'hidden' }}
+      style={{
+        borderRadius: u(16),
+        backgroundColor: tone === 'white' ? colors.surface : colors.fill,
+        overflow: 'hidden',
+      }}
     >
       {rows.map((row, i) => (
         <Fragment key={row.key ?? i}>
@@ -78,7 +88,11 @@ export function PhotoPile({
         }}
       >
         {top ? (
-          <Image source={{ uri: top }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+          <Image
+            source={{ uri: top }}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="cover"
+          />
         ) : cover ? (
           cover
         ) : (
@@ -102,7 +116,10 @@ export function PhotoPile({
             borderColor: colors.fill,
           }}
         >
-          <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(10), fontWeight: '700', color: '#fff' }}>
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE}
+            style={{ fontSize: u(10), fontWeight: '700', color: '#fff' }}
+          >
             {n}
           </Text>
         </View>

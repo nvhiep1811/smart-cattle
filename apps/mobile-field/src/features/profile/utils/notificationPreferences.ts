@@ -5,6 +5,8 @@ export function withPushChoice(current: NoticePreferences, enabled: boolean): No
   if (current.channels.includes('PUSH') === enabled) return current;
   return {
     ...current,
-    channels: enabled ? [...current.channels, 'PUSH'] : current.channels.filter((c) => c !== 'PUSH'),
+    channels: enabled
+      ? [...current.channels, 'PUSH']
+      : current.channels.filter((c) => c !== 'PUSH'),
   };
 }

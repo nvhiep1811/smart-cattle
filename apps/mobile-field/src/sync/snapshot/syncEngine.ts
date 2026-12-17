@@ -49,9 +49,17 @@ export interface SyncEngineDeps {
   ensureFreshSession: () => Promise<void>;
   rotateInstallationId?: () => Promise<string>;
   registerDevice: (farmId: string) => Promise<SyncDevice>;
-  startSnapshot: (farmId: string, deviceId: string) => Promise<{ snapshotCursor: string; expiresAt: string }>;
+  startSnapshot: (
+    farmId: string,
+    deviceId: string,
+  ) => Promise<{ snapshotCursor: string; expiresAt: string }>;
   readSnapshotPage: (farmId: string, deviceId: string, cursor: string) => Promise<SnapshotPage>;
-  readChangesPage: (farmId: string, deviceId: string, cursor: string, limit?: number) => Promise<ChangesPage>;
+  readChangesPage: (
+    farmId: string,
+    deviceId: string,
+    cursor: string,
+    limit?: number,
+  ) => Promise<ChangesPage>;
   acknowledgeSync: (
     farmId: string,
     deviceId: string,
@@ -80,7 +88,10 @@ function errorCodeOf(err: unknown): string | undefined {
 }
 
 function errorStatusOf(err: unknown): number | undefined {
-  return typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number'
+  return typeof err === 'object' &&
+    err !== null &&
+    'status' in err &&
+    typeof err.status === 'number'
     ? err.status
     : undefined;
 }
@@ -260,7 +271,10 @@ export function createSyncEngine(deps: SyncEngineDeps) {
         backoffUntilMs.set(owner, now() + RATE_LIMIT_BACKOFF_MS);
         return { status: 'error', appliedChanges: 0, error: err };
       }
-      if (!retriedBootstrap && (status === 409 || status === 410 || (code && RESET_CURSOR_CODES.has(code)))) {
+      if (
+        !retriedBootstrap &&
+        (status === 409 || status === 410 || (code && RESET_CURSOR_CODES.has(code)))
+      ) {
         await Promise.resolve(deps.kv.removeItem(stateKey(owner))).catch(() => undefined);
         return runBootstrapCore(params);
       }
