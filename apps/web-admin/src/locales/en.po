@@ -9826,7 +9826,7 @@ msgid "Hiển thị {shown} trong {total} kết quả"
 msgstr "Showing {shown} of {total} results"
 
 #: src/modules/platform/tickets/components/TicketHistory.tsx:283
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:294
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:295
 msgid "Hiển thị <0>{first}–{last}</0> trên <1>{total}</1> đơn"
 msgstr "Showing <0>{first}–{last}</0> of <1>{total}</1> requests"
 
@@ -18059,7 +18059,7 @@ msgstr "Farms using AI the most"
 msgid "Trang chủ"
 msgstr "Home"
 
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:320
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:324
 #: src/modules/platform/users/components/LogBoard.tsx:125
 #: src/modules/platform/users/components/network/FarmsBoard.tsx:394
 msgid "Trang sau"
@@ -18161,7 +18161,7 @@ msgid "Trang trại này chưa có hội thoại"
 msgstr "This farm has no conversations yet"
 
 #: src/modules/platform/tickets/components/TicketHistory.tsx:298
-#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:309
+#: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:313
 #: src/modules/platform/users/components/LogBoard.tsx:116
 #: src/modules/platform/users/components/network/FarmsBoard.tsx:383
 msgid "Trang trước"

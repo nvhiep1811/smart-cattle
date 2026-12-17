@@ -291,13 +291,17 @@ export const FarmTicketsPage: React.FC = () => {
 
         <div className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-6 py-3 text-[13px] text-ink-muted">
           <span>
-            <Trans>
-              Hiển thị{' '}
-              <strong className="tabular-nums text-ink">
-                {first}–{last}
-              </strong>{' '}
-              trên <strong className="tabular-nums text-ink">{total}</strong> đơn
-            </Trans>
+            {data ? (
+              <Trans>
+                Hiển thị{' '}
+                <strong className="tabular-nums text-ink">
+                  {first}–{last}
+                </strong>{' '}
+                trên <strong className="tabular-nums text-ink">{total}</strong> đơn
+              </Trans>
+            ) : (
+              '—'
+            )}
           </span>
           <span className="flex items-center gap-4">
             <button
