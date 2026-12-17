@@ -142,7 +142,7 @@ export function useTaskTypes() {
 
 /** One of my tasks with its spec, for the task screen. */
 export function useTaskRun(id: string) {
-  const { farmId } = useProfile();
+  const { farmId, userId } = useProfile();
   const queryClient = useQueryClient();
   const { tasks, isLoading, startTaskAsync, completeTaskAsync } = useWorkTasks();
   // Today's list first; a task of another day (late work opened from its own day) is read by id.
@@ -238,10 +238,12 @@ export function useTaskRun(id: string) {
   const sendPhoto = useCallback<SendPhoto>(
     async (step, photo, uploaded) => {
       const key = Crypto.randomUUID();
+      const worker = outbox.forWorker(userId, farmId);
       let scanId: string | undefined;
       const enqueue = async (attachmentId?: string): Promise<'queued'> => {
         await outbox.add({
           id: key,
+          owner: worker.owner,
           farmId,
           kind: 'step-photo',
           label: task?.title ?? '',
@@ -265,7 +267,7 @@ export function useTaskRun(id: string) {
       };
 
       await outbox.load();
-      if (!onlineManager.isOnline() || outbox.waiting(farmId)) {
+      if (!worker.isCurrent() || !onlineManager.isOnline() || outbox.waiting(farmId)) {
         return enqueue(photo.attachmentId);
       }
 
@@ -280,7 +282,9 @@ export function useTaskRun(id: string) {
           scanId = undefined;
           uploaded(attachmentId);
         }
+        if (!worker.isCurrent()) return enqueue(attachmentId);
         const next = await bindStepPhotos(farmId, id, step, [attachmentId], key, photo.takenAt);
+        if (!worker.isCurrent()) return 'sent';
         queryClient.setQueryData(keys.spec(farmId, id), next);
         void queryClient.invalidateQueries({ queryKey: ['work-tasks', farmId, 'step-files', id] });
         return 'sent';
@@ -291,7 +295,7 @@ export function useTaskRun(id: string) {
         throw err;
       }
     },
-    [farmId, id, queryClient, task?.title],
+    [farmId, id, queryClient, task?.title, userId],
   );
   const unsendPhoto = useCallback(
     async (attachmentId: string) => {

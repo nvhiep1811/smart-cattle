@@ -1,5 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { File, Paths } from 'expo-file-system';
 import { StatusBar } from 'expo-status-bar';
 import { X, Zap, ZapOff } from 'lucide-react-native';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -13,6 +14,17 @@ import { tapFeedback } from '@/utils/motion';
 import { captureSession } from '../utils/captureSession';
 
 const pad = (n: number) => String(n).padStart(2, '0');
+
+function discardCapture(uri: string) {
+  if (!uri.startsWith('file://')) return;
+  try {
+    const file = new File(uri);
+    const cache = Paths.cache.uri.replace(/\/$/, '');
+    if (file.uri.startsWith(`${cache}/`) && file.exists) file.delete();
+  } catch {
+    // A cancelled camera shot is temporary; the OS may already have evicted it.
+  }
+}
 
 /**
  * Full-screen camera for one step (design TaskRun): what to shoot on top, a guide frame, the place and time it will
@@ -56,7 +68,7 @@ function OpenCamera({ title, place, onShot, onClose }: CameraProps) {
 
   // The stamp's clock runs while the camera is open.
   useLayoutEffect(() => {
-    session.current = captureSession();
+    session.current = captureSession(discardCapture);
     const t = setInterval(() => setNow(new Date()), 15_000);
     return () => {
       session.current?.close();

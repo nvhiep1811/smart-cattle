@@ -15,6 +15,31 @@ test('close during capture ignores the result and does not start compression', a
   assert.equal(await result, null);
 });
 
+test('releases only abandoned files, including when compression returns the raw shot', async () => {
+  const removed: string[] = [];
+  const session = captureSession((uri) => removed.push(uri));
+  const compressed = { ...photo, uri: 'file:///small.jpg' };
+  assert.equal(
+    await session.take(
+      async () => photo,
+      async () => compressed,
+    ),
+    compressed,
+  );
+  assert.equal(removed.length, 0);
+  for (const result of [compressed, photo]) {
+    const attempt = captureSession((uri) => removed.push(uri));
+    await attempt.take(
+      async () => photo,
+      async () => {
+        attempt.close();
+        return result;
+      },
+    );
+  }
+  assert.deepEqual(removed, [photo.uri, compressed.uri, photo.uri]);
+});
+
 test('a late compression cannot deliver into a reopened camera or unlock a second shot', async () => {
   const session = captureSession();
   const result = session.take(

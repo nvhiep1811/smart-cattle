@@ -1,6 +1,6 @@
 type Shot = { uri: string; width: number; height: number };
 
-export function captureSession() {
+export function captureSession(discard?: (uri: string) => void) {
   let closed = false;
   let taking = false;
   return {
@@ -13,16 +13,22 @@ export function captureSession() {
     ): Promise<Shot | 'failed' | null> {
       if (closed || taking) return null;
       taking = true;
+      let photo: Shot | undefined;
+      let result: Shot | undefined;
       try {
-        const photo = await capture();
+        photo = await capture();
         if (closed) return null;
         if (!photo?.uri) return 'failed';
-        const result = await compress(photo);
+        result = await compress(photo);
         return closed ? null : result;
       } catch {
         return closed ? null : 'failed';
       } finally {
         taking = false;
+        if (closed && photo?.uri) {
+          discard?.(photo.uri);
+          if (result?.uri && result.uri !== photo.uri) discard?.(result.uri);
+        }
       }
     },
   };

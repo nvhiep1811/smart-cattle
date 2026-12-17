@@ -23,7 +23,7 @@ import {
 
 const EVERY_MS = 15_000;
 
-const send = async (item: OutboxItem, isCurrent: () => boolean) => {
+const send = async (item: OutboxItem, isCurrent: () => boolean): Promise<void | 'skipped'> => {
   try {
     if (item.kind === 'step-photo' && item.photo && item.taskId) {
       const { localUri, step, width, height, takenAt } = item.photo;
@@ -44,7 +44,7 @@ const send = async (item: OutboxItem, isCurrent: () => boolean) => {
         );
         await outbox.updatePhotoAttachment(item.id, attachmentId);
       }
-      if (!isCurrent()) return;
+      if (!isCurrent()) return 'skipped';
       await bindStepPhotos(item.farmId, item.taskId, step, [attachmentId], item.id, takenAt);
       markStepPhotoSent(item.taskId, step, localUri, attachmentId);
       noteAnswer();
@@ -54,7 +54,7 @@ const send = async (item: OutboxItem, isCurrent: () => boolean) => {
     if (item.kind === 'cow-photo' && item.cowPhoto && item.taskId) {
       const attachmentIds: string[] = [];
       for (const p of item.cowPhoto.photos) {
-        if (!isCurrent()) return;
+        if (!isCurrent()) return 'skipped';
         let attachmentId = p.attachmentId;
         if (!attachmentId) {
           attachmentId = await uploadStepPhoto(
@@ -74,7 +74,7 @@ const send = async (item: OutboxItem, isCurrent: () => boolean) => {
         }
         attachmentIds.push(attachmentId);
       }
-      if (!isCurrent()) return;
+      if (!isCurrent()) return 'skipped';
       await photographTarget(
         item.farmId,
         item.taskId,
@@ -97,7 +97,7 @@ const send = async (item: OutboxItem, isCurrent: () => boolean) => {
     }
     noteAnswer();
   } catch (e: unknown) {
-    if (!isCurrent()) return;
+    if (!isCurrent()) return 'skipped';
     if (item.kind === 'step-photo' && item.photo && item.taskId && !isRetryable(e)) {
       markStepPhotoFailed(item.taskId, item.photo.step, item.photo.localUri);
     }
@@ -118,10 +118,12 @@ export function OutboxRunner() {
   const { state } = useSession();
   const client = useQueryClient();
   const farmId = state.status === 'signedIn' ? state.profile.farmId : undefined;
+  const userId = state.status === 'signedIn' ? state.profile.userId : undefined;
   const { waiting } = useOutbox(farmId);
 
   const flush = useCallback(async () => {
-    if (!farmId || !outbox.waiting(farmId)) return;
+    if (!farmId || !userId || !outbox.waiting(farmId)) return;
+    const worker = outbox.forWorker(userId, farmId);
     // Renew the session first, then sync: an expired token never costs a refused send.
     try {
       await ensureFreshSession();
@@ -129,12 +131,14 @@ export function OutboxRunner() {
       noteFailure(e);
       return; // no answer: tried again later; session ended: the work stays for the same person
     }
+    if (!worker.isCurrent()) return;
     const result = await outbox.flush(send, describe);
+    if (!worker.isCurrent()) return;
     if (result.sent > 0) {
       void requestFarmSync('OUTBOX_FLUSH', result.sent);
     }
     if (result.sent > 0 || result.failed > 0) void client.invalidateQueries();
-  }, [client, farmId]);
+  }, [client, farmId, userId]);
 
   useEffect(() => {
     void outbox.load().then(flush);

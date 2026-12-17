@@ -59,10 +59,67 @@ it('keeps pending work for its owner if sign-out interrupts scanning', async () 
   const result = await box.flush(async (_, isCurrent) => {
     box.setOwner(null);
     canBind = isCurrent();
+    if (!canBind) return 'skipped';
   }, String);
   assert.equal(canBind, false);
   assert.equal(result.sent, 0);
   assert.equal(owned(box).items()[0].state, 'waiting');
+});
+
+it('retires acknowledged work after switching owners, without sending the remaining items', async () => {
+  const storage = memory();
+  const box = owned(new Outbox(storage));
+  await box.add(item('accepted'));
+  await box.add(item('later'));
+  const result = await box.flush(async (entry) => {
+    assert.equal(entry.id, 'accepted');
+    box.setOwner('an:farm');
+  }, String);
+  assert.equal(result.sent, 1);
+  const reopened = owned(new Outbox(storage));
+  await reopened.load();
+  assert.deepEqual(
+    reopened.items().map((i) => i.id),
+    ['later'],
+  );
+});
+
+it('keeps a delayed upload with the worker who started it even if queued after logout', async () => {
+  const box = owned(new Outbox(memory()));
+  const upload = box.forWorker('bao', 'farm');
+  assert.equal(upload.isCurrent(), true);
+  box.setOwner(null);
+  assert.equal(upload.isCurrent(), false);
+  await box.add({ ...item('one'), owner: upload.owner });
+  box.setOwner('an:farm');
+  assert.equal(upload.isCurrent(), false);
+  await box.add({ ...item('two'), owner: upload.owner });
+  assert.deepEqual(box.items(), []);
+  box.setOwner('bao:other');
+  assert.equal(upload.isCurrent(), false);
+  box.setOwner('bao:farm');
+  assert.deepEqual(
+    box.items().map((i) => i.id),
+    ['one', 'two'],
+  );
+});
+
+it('keeps a pending scan in memory when writing the checkpoint fails', async () => {
+  const box = owned(
+    new Outbox({
+      ...memory(),
+      setItem: () => {
+        throw new Error('full');
+      },
+    }),
+  );
+  await box.add({
+    ...item('step'),
+    kind: 'step-photo',
+    photo: { localUri: 'local', width: 10, height: 10, step: 0, takenAt: '2026-12-17T10:00:00Z' },
+  });
+  await box.markPhotoScanning('step', 'local', 'scan');
+  assert.equal(box.items()[0].photo?.scanId, 'scan');
 });
 
 it('resumes a pending scan after restart without treating its id as ready', async () => {
@@ -90,6 +147,8 @@ it('resumes a pending scan after restart without treating its id as ready', asyn
   assert.equal(cow.cowPhoto?.photos[1].scanId, undefined);
   await next.updatePhotoAttachment('step', 's');
   await next.updateCowPhotoAttachment('cow', photo.localUri, 'c');
+  await next.markPhotoScanning('step', photo.localUri, 'late');
+  await next.markPhotoScanning('cow', photo.localUri, 'late');
   assert.equal(next.items()[0].photo?.scanId, undefined);
   assert.equal(next.items()[1].cowPhoto?.photos[0].scanId, undefined);
 });

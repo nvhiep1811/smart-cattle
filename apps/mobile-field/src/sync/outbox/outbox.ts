@@ -126,6 +126,12 @@ export class Outbox {
     this.emit();
   }
 
+  /** Bind delayed photo work to the initiating profile, not the session at timeout. */
+  forWorker(userId: string, farmId: string) {
+    const owner = `${userId}:${farmId}`;
+    return { owner, isCurrent: () => this.owner === owner };
+  }
+
   /** Owner is "account:farm"; an item kept before farms were part of it belongs to its own farm. */
   private mine(i: OutboxItem) {
     if (this.owner === null) return false;
@@ -186,10 +192,11 @@ export class Outbox {
     await this.load();
     this.list = this.list.map((item) => {
       if (item.id !== id) return item;
-      if (item.photo?.localUri === localUri) return { ...item, photo: { ...item.photo, scanId } };
+      if (item.photo?.localUri === localUri && !item.photo.attachmentId)
+        return { ...item, photo: { ...item.photo, scanId } };
       if (!item.cowPhoto) return item;
       const photos = item.cowPhoto.photos.map((p) =>
-        p.localUri === localUri ? { ...p, scanId } : p,
+        p.localUri === localUri && !p.attachmentId ? { ...p, scanId } : p,
       );
       return { ...item, cowPhoto: { ...item.cowPhoto, photos } };
     });
@@ -238,7 +245,7 @@ export class Outbox {
    * one the server refuses is marked failed and the run goes on. Only one run at a time.
    */
   flush(
-    send: (item: OutboxItem, isCurrent: () => boolean) => Promise<void>,
+    send: (item: OutboxItem, isCurrent: () => boolean) => Promise<void | 'skipped'>,
     describe: (e: unknown) => string,
   ): Promise<FlushResult> {
     this.flushing ??= (async () => {
@@ -252,8 +259,10 @@ export class Outbox {
           this.list.some((i) => i.id === item.id && i.state === 'waiting' && this.mine(i));
         if (item.state !== 'waiting' || !isCurrent()) continue;
         try {
-          await send(item, isCurrent);
-          if (!isCurrent()) continue;
+          // Cancellation before binding is not a receipt. An acknowledged send, however,
+          // must leave the queue even if its owner signed out while it was in flight.
+          if ((await send(item, isCurrent)) === 'skipped') continue;
+          if (!this.list.some((i) => i.id === item.id)) continue;
           this.list = this.list.filter((i) => i.id !== item.id);
           result.sent++;
         } catch (e) {
