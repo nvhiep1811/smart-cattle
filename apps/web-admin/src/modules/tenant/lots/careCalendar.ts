@@ -342,7 +342,7 @@ export const cellLines = (tasks: CareTask[], day: number): CellLine[] => {
     kind: list[0].kind,
     times:
       list.length > 2
-        ? t`×${list.length}`
+        ? t`×${{ count: list.length }}`
         : `${list.map((t) => Number(hhmm(t.time).slice(0, 2))).join('·')}h`,
   }));
 };
@@ -409,7 +409,7 @@ export const chainPhases = (rows: PhaseRow[], length: number): CarePhase[] => {
     if (from > length) break;
     const to = i === rows.length - 1 ? length : Math.max(from, Math.min(r.toDay, length));
     out.push({
-      name: r.name.trim() || t`Giai đoạn ${i + 1}`,
+      name: r.name.trim() || t`Giai đoạn ${{ number: i + 1 }}`,
       fromDay: from,
       toDay: to,
       color: r.color ?? null,

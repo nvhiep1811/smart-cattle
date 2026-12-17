@@ -11,7 +11,7 @@ export const PERIODS: { key: PeriodKey; label: string }[] = [
   {
     key: 'thisYear',
     get label() {
-      return t`Năm ${new Date().getFullYear()}`;
+      return t`Năm ${{ year: new Date().getFullYear() }}`;
     },
   },
   {

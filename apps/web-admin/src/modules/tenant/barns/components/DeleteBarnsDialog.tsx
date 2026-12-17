@@ -14,7 +14,7 @@ export const DeleteBarnsDialog: React.FC<{
   const { t } = useLingui();
   return (
     <Dialog
-      title={t`Xoá ${names.length} chuồng?`}
+      title={t`Xoá ${{ nameCount: names.length }} chuồng?`}
       description={t`Chỉ xoá được chuồng chưa từng dùng. Chuồng đã có bò hay lịch sử sẽ được giữ lại để tạm ngưng.`}
       onClose={onClose}
       width="460px"

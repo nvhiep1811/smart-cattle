@@ -62,7 +62,7 @@ export const runOutText = (item: StockItem, today: string) => {
   if (item.runsOutOn == null)
     return item.planNeed != null ? t`Đủ cho lịch lô` : t`Chưa có lịch dùng`;
   if (u === 'ok') return t`Đủ hơn 3 tuần`;
-  return t`Hết ${dayLabel(item.runsOutOn)}`;
+  return t`Hết ${{ runsOutOn: dayLabel(item.runsOutOn) }}`;
 };
 
 // Units, one rule everywhere: feed is counted in kg (or in its pack, "bao 50 kg", with the kg beside it); a medicine
@@ -97,23 +97,24 @@ export const doseText = (item: StockItem, c: Consumer) => {
   if (c.perHead == null || c.heads == null) return null;
   // Units are stored as "bao/con"; only the per-head word is shown in the reader's language.
   const unit = (c.doseUnit ?? `${item.unit}/con`).replace(/\/con$/, `/${t`con`}`);
-  const times = c.times && c.times > 1 ? t` × ${c.times} lần` : '';
+  const times = c.times && c.times > 1 ? t` × ${{ times: c.times }} lần` : '';
   const each = c.times && c.times > 1 ? c.perHead / c.times : c.perHead;
   const total = c.perHead * c.heads;
   const stockUnit = unit.split('/')[0] || item.unit;
-  return t`${qty(each, 2)} ${unit}${times} × ${c.heads} con = ${qty(total)} ${stockUnit}`;
+  return t`${{ each: qty(each, 2) }} ${unit}${times} × ${{ heads: c.heads }} con = ${{ total: qty(total) }} ${stockUnit}`;
 };
 
 /** "Đang dùng": the day's use, or the plans' next use and when. */
 export const usageText = (item: StockItem, today: string) => {
-  if (item.dailyUse != null && item.dailyUse > 0) return t`${qty(item.dailyUse)} ${item.unit}/ngày`;
+  if (item.dailyUse != null && item.dailyUse > 0)
+    return t`${{ dailyUse: qty(item.dailyUse) }} ${{ unit: item.unit }}/ngày`;
   if (item.nextUseOn && item.nextUseOn !== today) {
     const next = item.consumers
       .filter((c) => c.nextUseOn === item.nextUseOn && c.perHead != null && c.heads != null)
       .reduce((n, c) => n + (c.perHead ?? 0) * (c.heads ?? 0), 0);
     return next
       ? `${qty(next)} ${item.unit} · ${dayLabel(item.nextUseOn)}`
-      : t`Dùng ${dayLabel(item.nextUseOn)}`;
+      : t`Dùng ${{ nextUse: dayLabel(item.nextUseOn) }}`;
   }
   return '—';
 };

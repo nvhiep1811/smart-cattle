@@ -1,11 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getBarnOverview, getBarnSlots } from '@/api/tenant/barns';
-import {
-  addLotBarn,
-  listAllCattle,
-  listProductionBatches,
-  removeLotBarn,
-} from '@/api/tenant/herd';
+import { addLotBarn, listAllCattle, listProductionBatches, removeLotBarn } from '@/api/tenant/herd';
 import { getCowLog, getLotLog } from '@/api/tenant/history';
 import { getLotEconomics, getLotHerd } from '@/api/tenant/lotEconomics';
 import {

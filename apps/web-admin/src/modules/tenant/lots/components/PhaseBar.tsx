@@ -18,7 +18,7 @@ export const PhaseStrip: React.FC<{ phases: CarePhase[] }> = ({ phases }) => {
       {phases.map((p, i) => (
         <span
           key={`${p.name}-${p.fromDay}`}
-          title={t`${p.name} · ngày ${p.fromDay}–${p.toDay}`}
+          title={t`${{ name: p.name }} · ngày ${{ fromDay: p.fromDay }}–${{ toDay: p.toDay }}`}
           className="flex min-w-0 flex-col gap-1.5"
           style={{ flex: `${p.toDay - p.fromDay + 1} 1 0` }}
         >
@@ -154,7 +154,7 @@ export const PhaseDialog: React.FC<{
           <span className="min-w-0 flex-1 truncate text-sm text-ink-muted">
             {length < lastTaskDay
               ? t`Việc sau ngày ${length} sẽ bị bỏ`
-              : t`${phases.length} giai đoạn · liền mạch ngày 1 → ${length}`}
+              : t`${{ phaseCount: phases.length }} giai đoạn · liền mạch ngày 1 → ${length}`}
           </span>
           <Button variant="secondary" size="compact" onClick={closeDialog}>
             <Trans>Huỷ</Trans>
@@ -212,7 +212,7 @@ export const PhaseDialog: React.FC<{
           const end = i === phases.length - 1;
           // Leave at least a day for each phase after this one.
           const maxEnd = length - (phases.length - 1 - i);
-          const label = p.name || t`giai đoạn ${i + 1}`;
+          const label = p.name || t`giai đoạn ${{ number: i + 1 }}`;
           return (
             <div key={i} className="flex gap-4 px-4 py-4">
               <Swatch
@@ -228,13 +228,13 @@ export const PhaseDialog: React.FC<{
                   <input
                     value={p.name}
                     maxLength={60}
-                    placeholder={t`Giai đoạn ${i + 1}`}
+                    placeholder={t`Giai đoạn ${{ number: i + 1 }}`}
                     onChange={(e) =>
                       setPhases(
                         phases.map((q, j) => (j === i ? { ...q, name: e.target.value } : q)),
                       )
                     }
-                    aria-label={t`Tên giai đoạn ${i + 1}`}
+                    aria-label={t`Tên giai đoạn ${{ number: i + 1 }}`}
                     className={`${fieldClass} flex-1 font-bold`}
                   />
                   <button

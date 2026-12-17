@@ -194,7 +194,7 @@ export const DashboardPage: React.FC = () => {
                 {o ? formatNumber(o.totalFarms) : '—'}
               </b>
               <span className={`text-[12.5px] font-semibold ${GREEN}`}>
-                {o ? t`+${o.newFarms} trại mới trong kỳ` : ''}
+                {o ? t`+${{ newFarms: o.newFarms }} trại mới trong kỳ` : ''}
               </span>
             </section>
             <section
@@ -236,7 +236,9 @@ export const DashboardPage: React.FC = () => {
                 </div>
               ))}
             </section>
-            <section className={`${GLASS} flex min-h-0 flex-1 flex-col justify-center gap-3 px-5 py-4`}>
+            <section
+              className={`${GLASS} flex min-h-0 flex-1 flex-col justify-center gap-3 px-5 py-4`}
+            >
               <div className="flex items-center justify-between gap-2">
                 <Link
                   to="/users"
@@ -395,7 +397,7 @@ export const DashboardPage: React.FC = () => {
                     {o ? formatNumber(o.pendingOrders) : '—'}
                   </b>
                   <span className={`text-[12px] font-semibold ${AMBER}`}>
-                    {t`${o?.reconciliationOrders ?? 0} cần đối soát`}
+                    {t`${{ reconciliationOrders: o?.reconciliationOrders ?? 0 }} cần đối soát`}
                   </span>
                 </span>
                 <span aria-hidden className="w-px self-stretch bg-white/10" />
@@ -503,7 +505,7 @@ export const DashboardPage: React.FC = () => {
                 {plans.map((p, i) => (
                   <div
                     key={p.planName}
-                    title={t`${p.planName}: ${p.farms} trại`}
+                    title={t`${{ planName: p.planName }}: ${{ farmCount: p.farms }} trại`}
                     className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
                   >
                     <span className="text-[12px] font-bold text-ink">

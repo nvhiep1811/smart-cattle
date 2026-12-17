@@ -46,7 +46,7 @@ export const CaseCullSection: React.FC<{ item: CaseSummary }> = ({ item }) => {
         </div>
       ) : (
         // Only after a hand-out failed: the case's footer offers Giao tiêu huỷ (never a button here).
-        <IosRow label={t`Tiêu huỷ ${item.cattleCode}`}>{t`Chưa giao`}</IosRow>
+        <IosRow label={t`Tiêu huỷ ${{ cattleCode: item.cattleCode }}`}>{t`Chưa giao`}</IosRow>
       )}
     </IosSection>
   );

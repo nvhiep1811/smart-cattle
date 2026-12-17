@@ -51,7 +51,10 @@ export const lotBarnIds = (lot: Pick<ProductionBatch, 'barnId' | 'barnIds'>): st
 
 /** Owner only: one more barn for a running lot; animals standing there join it. */
 export const addLotBarn = (farmId: string, lotId: string, barnId: string) =>
-  apiRequest<ProductionBatch>(`/production-batches/${lotId}/barns/${barnId}`, { method: 'PUT', farmId });
+  apiRequest<ProductionBatch>(`/production-batches/${lotId}/barns/${barnId}`, {
+    method: 'PUT',
+    farmId,
+  });
 
 /** Owner only: a barn the running lot no longer uses (none of its animals there, and not its only barn). */
 export const removeLotBarn = (farmId: string, lotId: string, barnId: string) =>

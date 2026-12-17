@@ -36,7 +36,11 @@ export const HistoryTab: React.FC<{ farmId: string | null }> = ({ farmId }) => {
         : t`Mua ${plan}`;
   };
   const state = (e: PaymentEntry) =>
-    dotOf(e) === 'ok' ? t`Đã nhận` : dotOf(e) === 'bad' ? t`Không thành công` : t`Đang chờ xác nhận`;
+    dotOf(e) === 'ok'
+      ? t`Đã nhận`
+      : dotOf(e) === 'bad'
+        ? t`Không thành công`
+        : t`Đang chờ xác nhận`;
 
   return (
     <div className="flex min-h-0 flex-1 px-4 pb-4 md:pl-[calc(1rem+var(--platform-pill-inset,0px))]">
@@ -64,10 +68,16 @@ export const HistoryTab: React.FC<{ farmId: string | null }> = ({ farmId }) => {
                   key={e.id}
                   className="grid min-h-14 grid-cols-[170px_minmax(0,1fr)_140px_170px] items-center gap-4 px-6 py-2 text-sm max-md:grid-cols-[minmax(0,1fr)_auto]"
                 >
-                  <span className="text-ink-muted max-md:hidden">{formatDateTime(e.recordedAt)}</span>
+                  <span className="text-ink-muted max-md:hidden">
+                    {formatDateTime(e.recordedAt)}
+                  </span>
                   <span className="truncate font-semibold text-ink">{what(e)}</span>
-                  <span className="text-right font-bold tabular-nums text-ink">{formatVnd(e.amount)}</span>
-                  <span className={`flex items-center justify-end gap-2 font-semibold max-md:hidden ${INK[dot]}`}>
+                  <span className="text-right font-bold tabular-nums text-ink">
+                    {formatVnd(e.amount)}
+                  </span>
+                  <span
+                    className={`flex items-center justify-end gap-2 font-semibold max-md:hidden ${INK[dot]}`}
+                  >
                     <span aria-hidden className={`h-2 w-2 rounded-full ${DOT[dot]}`} />
                     {state(e)}
                   </span>

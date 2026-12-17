@@ -128,7 +128,9 @@ export const SelfIntakeDrawer: React.FC<{
     const herd = herdQuery.data?.cattle ?? [];
     const templates = templatesQuery.data ?? [];
     return [
-      ...new Set([...herd.map((c) => c.breed), ...templates.map((m) => m.breed ?? '')].filter(Boolean)),
+      ...new Set(
+        [...herd.map((c) => c.breed), ...templates.map((m) => m.breed ?? '')].filter(Boolean),
+      ),
     ].sort();
   }, [herdQuery.data, templatesQuery.data]);
 
@@ -283,7 +285,15 @@ export const SelfIntakeDrawer: React.FC<{
       if (err.problem !== 'required') blockingNonRequired.add(`row-${err.key}`);
     }
     return issues.filter((issue) => blockingNonRequired.has(issue.id));
-  }, [attempted, issues, plan.short, newBarnInvalid, serverBarnError, serverKeeperError, mergedRowErrors]);
+  }, [
+    attempted,
+    issues,
+    plan.short,
+    newBarnInvalid,
+    serverBarnError,
+    serverKeeperError,
+    mergedRowErrors,
+  ]);
 
   const isDirty = useMemo(() => {
     if (
@@ -490,7 +500,9 @@ export const SelfIntakeDrawer: React.FC<{
           source: source.trim() || null,
           barnId: barn.id,
           moreBarnIds: usedMoreBarns,
-          newBarn: usesNewBarn ? { name: parsedNewBarn.name, capacity: parsedNewBarn.capacity } : null,
+          newBarn: usesNewBarn
+            ? { name: parsedNewBarn.name, capacity: parsedNewBarn.capacity }
+            : null,
           keeperMembershipIds: keeperIds,
           cows: toRequestCows(rows),
           documentDraftId: hasPapers ? papers.draftId : null,
@@ -582,331 +594,354 @@ export const SelfIntakeDrawer: React.FC<{
             </div>
           </div>
         ) : (
-        <form onSubmit={(e) => void handleSubmit(e)} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-5 py-4">
-            {/* General info group (iOS grouped rows, 56px min height) */}
-            <section className="flex flex-col gap-1.5">
-              <h3 className="m-0 px-1 text-[13px] font-semibold text-ink-muted">
-                {t`Thông tin chung`}
-              </h3>
-              <div className={groupedListClass}>
-                {/* Giống */}
-                <div className="flex min-h-14 flex-col justify-center gap-1 px-4 py-2">
-                  <div className="flex items-center justify-between gap-4">
-                    <label htmlFor="self-intake-breed" className="shrink-0 text-[14px] text-ink-muted">
-                      {t`Giống`}
-                    </label>
-                    <input
-                      id="self-intake-breed"
-                      list="self-intake-breed-list"
-                      type="text"
-                      maxLength={100}
-                      value={breed}
-                      aria-invalid={(attempted && breedBad) || undefined}
-                      onChange={(e) => {
-                        clearServerErrors();
-                        setBreed(e.target.value);
-                      }}
-                      placeholder={t`Nhập tên giống`}
-                      className={`h-9 w-[280px] rounded-lg border bg-surface px-3 text-[14px] font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-placeholder focus:border-focus ${
-                        attempted && breedBad ? 'border-danger' : 'border-line-strong'
-                      }`}
-                    />
-                    <datalist id="self-intake-breed-list">
-                      {breeds.map((b) => (
-                        <option key={b} value={b} />
-                      ))}
-                    </datalist>
-                  </div>
-                  {attempted && breedBad && (
-                    <p className="m-0 text-right text-[12px] font-medium text-danger">
-                      {t`Nhập tên giống bò`}
-                    </p>
-                  )}
-                </div>
-
-                {/* Phương pháp */}
-                <div className="flex min-h-14 items-center justify-between gap-4 px-4 py-2">
-                  <label htmlFor="self-intake-method" className="shrink-0 text-[14px] text-ink-muted">
-                    {t`Phương pháp`}
-                  </label>
-                  <Select
-                    id="self-intake-method"
-                    value={careTemplateId}
-                    onChange={setCareTemplateId}
-                    placeholder={t`Chọn phương pháp`}
-                    options={[
-                      ...(careTemplateId ? [{ value: '', label: t`Không chọn` }] : []),
-                      ...methods.map((m) => ({ value: m.id, label: m.name })),
-                    ]}
-                    size="sm"
-                    className="h-9 w-[280px] rounded-lg px-3 text-[14px] font-semibold"
-                  />
-                </div>
-
-                {/* Tuổi & Giới tính */}
-                <div className="grid min-h-14 grid-cols-2 divide-x divide-line">
-                  <div className="flex flex-col justify-center gap-1 px-4 py-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <label htmlFor="self-intake-age" className="shrink-0 text-[14px] text-ink-muted">
-                        {t`Tuổi (tháng)`}
+          <form onSubmit={(e) => void handleSubmit(e)} className="flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-5 py-4">
+              {/* General info group (iOS grouped rows, 56px min height) */}
+              <section className="flex flex-col gap-1.5">
+                <h3 className="m-0 px-1 text-[13px] font-semibold text-ink-muted">
+                  {t`Thông tin chung`}
+                </h3>
+                <div className={groupedListClass}>
+                  {/* Giống */}
+                  <div className="flex min-h-14 flex-col justify-center gap-1 px-4 py-2">
+                    <div className="flex items-center justify-between gap-4">
+                      <label
+                        htmlFor="self-intake-breed"
+                        className="shrink-0 text-[14px] text-ink-muted"
+                      >
+                        {t`Giống`}
                       </label>
                       <input
-                        id="self-intake-age"
+                        id="self-intake-breed"
+                        list="self-intake-breed-list"
                         type="text"
-                        inputMode="numeric"
-                        maxLength={3}
-                        value={ageText}
-                        aria-invalid={(attempted && ageBad) || undefined}
+                        maxLength={100}
+                        value={breed}
+                        aria-invalid={(attempted && breedBad) || undefined}
                         onChange={(e) => {
                           clearServerErrors();
-                          setAgeText(e.target.value.replace(/\D/g, '').slice(0, 3));
+                          setBreed(e.target.value);
                         }}
-                        placeholder={t`Nhập số tháng`}
-                        className={`h-9 w-[130px] rounded-lg border bg-surface px-3 text-right text-[14px] font-semibold text-ink tabular-nums outline-none placeholder:font-normal placeholder:text-ink-placeholder focus:border-focus ${
-                          attempted && ageBad ? 'border-danger' : 'border-line-strong'
+                        placeholder={t`Nhập tên giống`}
+                        className={`h-9 w-[280px] rounded-lg border bg-surface px-3 text-[14px] font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-placeholder focus:border-focus ${
+                          attempted && breedBad ? 'border-danger' : 'border-line-strong'
                         }`}
                       />
+                      <datalist id="self-intake-breed-list">
+                        {breeds.map((b) => (
+                          <option key={b} value={b} />
+                        ))}
+                      </datalist>
                     </div>
-                    {attempted && ageBad && (
+                    {attempted && breedBad && (
                       <p className="m-0 text-right text-[12px] font-medium text-danger">
-                        {t`Từ 0 đến 240 tháng`}
+                        {t`Nhập tên giống bò`}
                       </p>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-3 px-4 py-2">
-                    <span className="shrink-0 text-[14px] text-ink-muted">{t`Giới tính`}</span>
-                    <div className="inline-flex rounded-lg bg-surface-sunken p-0.5">
-                      <button
-                        type="button"
-                        aria-pressed={sex === 'MALE'}
-                        onClick={() => setSex('MALE')}
-                        className={`h-8 cursor-pointer rounded-md border-0 px-3 text-[13.5px] font-semibold ${
-                          sex === 'MALE'
-                            ? 'bg-surface text-brand-ink shadow-xs'
-                            : 'bg-transparent text-ink-muted hover:text-ink'
-                        }`}
-                      >
-                        {t`Đực`}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={sex === 'FEMALE'}
-                        onClick={() => setSex('FEMALE')}
-                        className={`h-8 cursor-pointer rounded-md border-0 px-3 text-[13.5px] font-semibold ${
-                          sex === 'FEMALE'
-                            ? 'bg-surface text-brand-ink shadow-xs'
-                            : 'bg-transparent text-ink-muted hover:text-ink'
-                        }`}
-                      >
-                        {t`Cái`}
-                      </button>
+                  {/* Phương pháp */}
+                  <div className="flex min-h-14 items-center justify-between gap-4 px-4 py-2">
+                    <label
+                      htmlFor="self-intake-method"
+                      className="shrink-0 text-[14px] text-ink-muted"
+                    >
+                      {t`Phương pháp`}
+                    </label>
+                    <Select
+                      id="self-intake-method"
+                      value={careTemplateId}
+                      onChange={setCareTemplateId}
+                      placeholder={t`Chọn phương pháp`}
+                      options={[
+                        ...(careTemplateId ? [{ value: '', label: t`Không chọn` }] : []),
+                        ...methods.map((m) => ({ value: m.id, label: m.name })),
+                      ]}
+                      size="sm"
+                      className="h-9 w-[280px] rounded-lg px-3 text-[14px] font-semibold"
+                    />
+                  </div>
+
+                  {/* Tuổi & Giới tính */}
+                  <div className="grid min-h-14 grid-cols-2 divide-x divide-line">
+                    <div className="flex flex-col justify-center gap-1 px-4 py-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <label
+                          htmlFor="self-intake-age"
+                          className="shrink-0 text-[14px] text-ink-muted"
+                        >
+                          {t`Tuổi (tháng)`}
+                        </label>
+                        <input
+                          id="self-intake-age"
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={3}
+                          value={ageText}
+                          aria-invalid={(attempted && ageBad) || undefined}
+                          onChange={(e) => {
+                            clearServerErrors();
+                            setAgeText(e.target.value.replace(/\D/g, '').slice(0, 3));
+                          }}
+                          placeholder={t`Nhập số tháng`}
+                          className={`h-9 w-[130px] rounded-lg border bg-surface px-3 text-right text-[14px] font-semibold text-ink tabular-nums outline-none placeholder:font-normal placeholder:text-ink-placeholder focus:border-focus ${
+                            attempted && ageBad ? 'border-danger' : 'border-line-strong'
+                          }`}
+                        />
+                      </div>
+                      {attempted && ageBad && (
+                        <p className="m-0 text-right text-[12px] font-medium text-danger">
+                          {t`Từ 0 đến 240 tháng`}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 px-4 py-2">
+                      <span className="shrink-0 text-[14px] text-ink-muted">{t`Giới tính`}</span>
+                      <div className="inline-flex rounded-lg bg-surface-sunken p-0.5">
+                        <button
+                          type="button"
+                          aria-pressed={sex === 'MALE'}
+                          onClick={() => setSex('MALE')}
+                          className={`h-8 cursor-pointer rounded-md border-0 px-3 text-[13.5px] font-semibold ${
+                            sex === 'MALE'
+                              ? 'bg-surface text-brand-ink shadow-xs'
+                              : 'bg-transparent text-ink-muted hover:text-ink'
+                          }`}
+                        >
+                          {t`Đực`}
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={sex === 'FEMALE'}
+                          onClick={() => setSex('FEMALE')}
+                          className={`h-8 cursor-pointer rounded-md border-0 px-3 text-[13.5px] font-semibold ${
+                            sex === 'FEMALE'
+                              ? 'bg-surface text-brand-ink shadow-xs'
+                              : 'bg-transparent text-ink-muted hover:text-ink'
+                          }`}
+                        >
+                          {t`Cái`}
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Giá mỗi con */}
-                <div className="flex min-h-14 flex-col justify-center gap-1 px-4 py-2">
-                  <div className="flex items-center justify-between gap-4">
-                    <label htmlFor="self-intake-price" className="shrink-0 text-[14px] text-ink-muted">
-                      {t`Giá mỗi con (đ)`}
+                  {/* Giá mỗi con */}
+                  <div className="flex min-h-14 flex-col justify-center gap-1 px-4 py-2">
+                    <div className="flex items-center justify-between gap-4">
+                      <label
+                        htmlFor="self-intake-price"
+                        className="shrink-0 text-[14px] text-ink-muted"
+                      >
+                        {t`Giá mỗi con (đ)`}
+                      </label>
+                      <input
+                        id="self-intake-price"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={16}
+                        value={priceText ? Number(priceText).toLocaleString('vi-VN') : ''}
+                        aria-invalid={(attempted && priceBad) || undefined}
+                        onChange={(e) => {
+                          clearServerErrors();
+                          setPriceText(e.target.value.replace(/\D/g, '').slice(0, 12));
+                        }}
+                        placeholder={t`Nhập giá mỗi con`}
+                        className={`h-9 w-[280px] rounded-lg border bg-surface px-3 text-right text-[14px] font-semibold text-ink tabular-nums outline-none placeholder:font-normal placeholder:text-ink-placeholder focus:border-focus ${
+                          attempted && priceBad ? 'border-danger' : 'border-line-strong'
+                        }`}
+                      />
+                    </div>
+                    {attempted && priceBad && (
+                      <p className="m-0 text-right text-[12px] font-medium text-danger">
+                        {t`Nhập giá mua mỗi con (0 nếu tặng)`}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Nguồn */}
+                  <div className="flex min-h-14 items-center justify-between gap-4 px-4 py-2">
+                    <label
+                      htmlFor="self-intake-source"
+                      className="shrink-0 text-[14px] text-ink-muted"
+                    >
+                      {t`Nguồn`}
                     </label>
                     <input
-                      id="self-intake-price"
+                      id="self-intake-source"
                       type="text"
-                      inputMode="numeric"
-                      maxLength={16}
-                      value={priceText ? Number(priceText).toLocaleString('vi-VN') : ''}
-                      aria-invalid={(attempted && priceBad) || undefined}
-                      onChange={(e) => {
-                        clearServerErrors();
-                        setPriceText(e.target.value.replace(/\D/g, '').slice(0, 12));
-                      }}
-                      placeholder={t`Nhập giá mỗi con`}
-                      className={`h-9 w-[280px] rounded-lg border bg-surface px-3 text-right text-[14px] font-semibold text-ink tabular-nums outline-none placeholder:font-normal placeholder:text-ink-placeholder focus:border-focus ${
-                        attempted && priceBad ? 'border-danger' : 'border-line-strong'
-                      }`}
+                      maxLength={200}
+                      value={source}
+                      onChange={(e) => setSource(e.target.value)}
+                      placeholder={t`Nhập tên bên bán`}
+                      className="h-9 w-[280px] rounded-lg border border-line-strong bg-surface px-3 text-[14px] font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-placeholder focus:border-focus"
                     />
                   </div>
-                  {attempted && priceBad && (
-                    <p className="m-0 text-right text-[12px] font-medium text-danger">
-                      {t`Nhập giá mua mỗi con (0 nếu tặng)`}
-                    </p>
-                  )}
-                </div>
 
-                {/* Nguồn */}
-                <div className="flex min-h-14 items-center justify-between gap-4 px-4 py-2">
-                  <label htmlFor="self-intake-source" className="shrink-0 text-[14px] text-ink-muted">
-                    {t`Nguồn`}
-                  </label>
-                  <input
-                    id="self-intake-source"
-                    type="text"
-                    maxLength={200}
-                    value={source}
-                    onChange={(e) => setSource(e.target.value)}
-                    placeholder={t`Nhập tên bên bán`}
-                    className="h-9 w-[280px] rounded-lg border border-line-strong bg-surface px-3 text-[14px] font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-placeholder focus:border-focus"
-                  />
-                </div>
-
-                {/* Người quản lý lô (0-2) */}
-                <div id="self-intake-keepers" className="flex min-h-14 flex-col justify-center gap-2 px-4 py-2.5">
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="shrink-0 text-[14px] text-ink-muted">{t`Người quản lý lô`}</span>
-                    <span className="text-[12.5px] font-semibold text-ink-muted">
-                      {(() => {
-                        const selected = keeperIds.length;
-                        return selected > 0 ? t`Đã chọn ${selected}/2` : t`Chọn 0–2 nhân viên`;
-                      })()}
-                    </span>
-                  </div>
-                  {activeWorkers.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {activeWorkers.map((w) => {
-                        const membershipId = w.id;
-                        const on = keeperIds.includes(membershipId);
-                        const otherLot = busyKeeperLot.get(membershipId);
-                        const locked = !on && (!!otherLot || keeperIds.length >= 2);
-                        const workerName = w.farmDisplayName || w.displayName || w.username;
-                        const btn = (
-                          <button
-                            key={membershipId}
-                            type="button"
-                            role="checkbox"
-                            aria-checked={on}
-                            disabled={locked}
-                            onClick={() => toggleKeeper(membershipId)}
-                            className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                              on
-                                ? 'border-brand bg-surface text-brand-ink'
-                                : 'border-line-strong bg-surface text-ink hover:bg-surface-sunken'
-                            }`}
-                          >
-                            {on && <Check className="h-3.5 w-3.5 shrink-0 text-brand-ink" aria-hidden />}
-                            <span className="max-w-[160px] truncate">{workerName}</span>
-                          </button>
-                        );
-                        return otherLot ? (
-                          <Tooltip key={membershipId} label={t`Đang giữ lô ${otherLot}`}>
-                            <span>{btn}</span>
-                          </Tooltip>
-                        ) : (
-                          btn
-                        );
-                      })}
+                  {/* Người quản lý lô (0-2) */}
+                  <div
+                    id="self-intake-keepers"
+                    className="flex min-h-14 flex-col justify-center gap-2 px-4 py-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="shrink-0 text-[14px] text-ink-muted">{t`Người quản lý lô`}</span>
+                      <span className="text-[12.5px] font-semibold text-ink-muted">
+                        {(() => {
+                          const selected = keeperIds.length;
+                          return selected > 0 ? t`Đã chọn ${selected}/2` : t`Chọn 0–2 nhân viên`;
+                        })()}
+                      </span>
                     </div>
-                  )}
-                  {serverKeeperError && (
-                    <p role="alert" className="m-0 text-[12px] font-semibold text-danger">
-                      {serverKeeperError}
-                    </p>
-                  )}
-                </div>
-
-                {/* Chuồng + BarnShortage */}
-                <div className="flex flex-col">
-                  <div className="flex min-h-14 items-center justify-between gap-4 px-4 py-2">
-                    <span className="shrink-0 text-[14px] text-ink-muted">{t`Chuồng`}</span>
-                    <span className="text-[14px] font-semibold text-ink">
-                      {t`${barnName} · còn ${freeSpaces} chỗ`}
-                    </span>
+                    {activeWorkers.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {activeWorkers.map((w) => {
+                          const membershipId = w.id;
+                          const on = keeperIds.includes(membershipId);
+                          const otherLot = busyKeeperLot.get(membershipId);
+                          const locked = !on && (!!otherLot || keeperIds.length >= 2);
+                          const workerName = w.farmDisplayName || w.displayName || w.username;
+                          const btn = (
+                            <button
+                              key={membershipId}
+                              type="button"
+                              role="checkbox"
+                              aria-checked={on}
+                              disabled={locked}
+                              onClick={() => toggleKeeper(membershipId)}
+                              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                                on
+                                  ? 'border-brand bg-surface text-brand-ink'
+                                  : 'border-line-strong bg-surface text-ink hover:bg-surface-sunken'
+                              }`}
+                            >
+                              {on && (
+                                <Check
+                                  className="h-3.5 w-3.5 shrink-0 text-brand-ink"
+                                  aria-hidden
+                                />
+                              )}
+                              <span className="max-w-[160px] truncate">{workerName}</span>
+                            </button>
+                          );
+                          return otherLot ? (
+                            <Tooltip key={membershipId} label={t`Đang giữ lô ${otherLot}`}>
+                              <span>{btn}</span>
+                            </Tooltip>
+                          ) : (
+                            btn
+                          );
+                        })}
+                      </div>
+                    )}
+                    {serverKeeperError && (
+                      <p role="alert" className="m-0 text-[12px] font-semibold text-danger">
+                        {serverKeeperError}
+                      </p>
+                    )}
                   </div>
-                  {showShortageBlock && (
-                    <BarnShortage
-                      need={lotNeed}
-                      plan={plan}
-                      spare={spareBarns}
-                      more={moreBarnIds}
-                      onMore={(ids) => {
-                        clearServerErrors();
-                        setMoreBarnIds(ids);
-                      }}
-                      newBarn={newBarn}
-                      onNewBarn={(v) => {
-                        clearServerErrors();
-                        setNewBarn(v);
-                      }}
-                      error={serverBarnError ?? undefined}
-                      primaryName={barnName}
-                      primaryFree={freeSpaces}
-                    />
-                  )}
+
+                  {/* Chuồng + BarnShortage */}
+                  <div className="flex flex-col">
+                    <div className="flex min-h-14 items-center justify-between gap-4 px-4 py-2">
+                      <span className="shrink-0 text-[14px] text-ink-muted">{t`Chuồng`}</span>
+                      <span className="text-[14px] font-semibold text-ink">
+                        {t`${barnName} · còn ${freeSpaces} chỗ`}
+                      </span>
+                    </div>
+                    {showShortageBlock && (
+                      <BarnShortage
+                        need={lotNeed}
+                        plan={plan}
+                        spare={spareBarns}
+                        more={moreBarnIds}
+                        onMore={(ids) => {
+                          clearServerErrors();
+                          setMoreBarnIds(ids);
+                        }}
+                        newBarn={newBarn}
+                        onNewBarn={(v) => {
+                          clearServerErrors();
+                          setNewBarn(v);
+                        }}
+                        error={serverBarnError ?? undefined}
+                        primaryName={barnName}
+                        primaryFree={freeSpaces}
+                      />
+                    )}
+                  </div>
                 </div>
-              </div>
-            </section>
+              </section>
 
-            {/* Per-cow table */}
-            <section className="flex flex-col gap-1.5">
-              <div className="flex items-baseline justify-between px-1">
-                <h3 className="m-0 text-[13px] font-semibold text-ink-muted">
-                  {t`Danh sách từng con theo giấy bên bán`}
-                </h3>
-                <span className="text-[12.5px] font-semibold text-ink-muted tabular-nums">
-                  {t`${cowCount} con`}
-                </span>
-              </div>
-              <SelfIntakeTable
-                rows={rows}
-                freeTags={freeTags}
-                isolationBarns={isolationBarns}
-                errors={mergedRowErrors}
-                lotCapacity={totalLotCapacity}
-                showRequired={attempted}
-                importNotice={importNotice}
-                onChangeRow={handleChangeRow}
-                onRemoveRow={handleRemoveRow}
-                onAddRow={handleAddRow}
-                onPasteGrid={handlePasteGrid}
-                onImportCsv={handleImportCsv}
-                onJumpToShortage={() => focusElement('self-intake-barn-shortage')}
-              />
-            </section>
-          </div>
-
-          {/* Sticky footer: error counter + jump buttons on left, primary submit on right */}
-          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-5 py-3">
-            <div className="min-w-0 flex-1">
-              {visibleCount > 0 ? (
-                <p
-                  role="alert"
-                  className="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] font-semibold text-danger"
-                >
-                  <span>{t`Còn ${visibleCount} chỗ cần sửa:`}</span>
-                  {visibleIssues.map((issue, idx) => (
-                    <React.Fragment key={issue.id}>
-                      {idx > 0 && <span aria-hidden>·</span>}
-                      <button
-                        type="button"
-                        onClick={() => focusElement(issue.targetId)}
-                        className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-danger underline decoration-danger/40 underline-offset-2 hover:decoration-danger focus-visible:outline-2 focus-visible:outline-focus"
-                      >
-                        {issue.label}
-                      </button>
-                    </React.Fragment>
-                  ))}
-                </p>
-              ) : serverFormError ? (
-                <p role="alert" className="m-0 text-[13px] font-semibold text-danger">
-                  {serverFormError}
-                </p>
-              ) : (
-                <span className="text-[13px] font-medium text-ink-muted">
-                  {t`Bò sẽ vào đàn và mở lô mới ngay khi lưu`}
-                </span>
-              )}
+              {/* Per-cow table */}
+              <section className="flex flex-col gap-1.5">
+                <div className="flex items-baseline justify-between px-1">
+                  <h3 className="m-0 text-[13px] font-semibold text-ink-muted">
+                    {t`Danh sách từng con theo giấy bên bán`}
+                  </h3>
+                  <span className="text-[12.5px] font-semibold text-ink-muted tabular-nums">
+                    {t`${cowCount} con`}
+                  </span>
+                </div>
+                <SelfIntakeTable
+                  rows={rows}
+                  freeTags={freeTags}
+                  isolationBarns={isolationBarns}
+                  errors={mergedRowErrors}
+                  lotCapacity={totalLotCapacity}
+                  showRequired={attempted}
+                  importNotice={importNotice}
+                  onChangeRow={handleChangeRow}
+                  onRemoveRow={handleRemoveRow}
+                  onAddRow={handleAddRow}
+                  onPasteGrid={handlePasteGrid}
+                  onImportCsv={handleImportCsv}
+                  onJumpToShortage={() => focusElement('self-intake-barn-shortage')}
+                />
+              </section>
             </div>
-            <Button type="submit" variant="brand" size="compact" disabled={disableSave}>
-              {enter.isPending
-                ? t`Đang lưu…`
-                : uploadingPapers
-                  ? t`Đang tải file…`
-                  : t`Lưu · nhập ${cowCount} con`}
-            </Button>
-          </footer>
-        </form>
+
+            {/* Sticky footer: error counter + jump buttons on left, primary submit on right */}
+            <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-5 py-3">
+              <div className="min-w-0 flex-1">
+                {visibleCount > 0 ? (
+                  <p
+                    role="alert"
+                    className="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] font-semibold text-danger"
+                  >
+                    <span>{t`Còn ${visibleCount} chỗ cần sửa:`}</span>
+                    {visibleIssues.map((issue, idx) => (
+                      <React.Fragment key={issue.id}>
+                        {idx > 0 && <span aria-hidden>·</span>}
+                        <button
+                          type="button"
+                          onClick={() => focusElement(issue.targetId)}
+                          className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-danger underline decoration-danger/40 underline-offset-2 hover:decoration-danger focus-visible:outline-2 focus-visible:outline-focus"
+                        >
+                          {issue.label}
+                        </button>
+                      </React.Fragment>
+                    ))}
+                  </p>
+                ) : serverFormError ? (
+                  <p role="alert" className="m-0 text-[13px] font-semibold text-danger">
+                    {serverFormError}
+                  </p>
+                ) : (
+                  <span className="text-[13px] font-medium text-ink-muted">
+                    {t`Bò sẽ vào đàn và mở lô mới ngay khi lưu`}
+                  </span>
+                )}
+              </div>
+              <Button type="submit" variant="brand" size="compact" disabled={disableSave}>
+                {enter.isPending
+                  ? t`Đang lưu…`
+                  : uploadingPapers
+                    ? t`Đang tải file…`
+                    : t`Lưu · nhập ${cowCount} con`}
+              </Button>
+            </footer>
+          </form>
         )}
       </PanelDrawer>
 

@@ -199,7 +199,7 @@ export const ReviewPanel: React.FC<{
           // Only the decision up here; how early or late it was handed in sits in Thông tin, beside the times.
           sub={
             review.state === 'RETURNED' && review.redoDueAt
-              ? t`Hạn làm lại ${whenOf(review.redoDueAt, today)}`
+              ? t`Hạn làm lại ${{ redoDue: whenOf(review.redoDueAt, today) }}`
               : (flag?.text ?? undefined)
           }
           subColor={

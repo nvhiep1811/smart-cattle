@@ -378,7 +378,7 @@ const OverviewTab: React.FC<{
                           {purposeLabel(info?.layout.purpose) ?? barnTitle(b.name)}
                         </span>
                         <span className="text-xs text-ink-muted tabular-nums">
-                          {info ? t`${info.occupancy} con` : b.name}
+                          {info ? t`${{ occupancy: info.occupancy }} con` : b.name}
                         </span>
                       </span>
                     </Link>
@@ -495,12 +495,13 @@ const OverviewTab: React.FC<{
                     </span>
                     <span className="flex min-w-0 flex-col">
                       <span className="text-[15px] font-bold text-ink">
-                        {d.platform === 'IOS' ? 'iPhone' : 'Android'} · {t`Phiên bản ${d.appVersion}`}
+                        {d.platform === 'IOS' ? 'iPhone' : 'Android'} ·{' '}
+                        {t`Phiên bản ${{ appVersion: d.appVersion }}`}
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-muted">
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden />
                         {d.lastSyncAt
-                          ? t`Cập nhật ${formatInboxTime(d.lastSyncAt)}`
+                          ? t`Cập nhật ${{ lastSync: formatInboxTime(d.lastSyncAt) }}`
                           : t`Chưa cập nhật`}
                       </span>
                     </span>
@@ -693,7 +694,7 @@ export const StaffProfilePage: React.FC = () => {
                   <Kpi
                     icon={CalendarDays}
                     value={`${m.value}${m.unit ? ` ${m.unit}` : ''}`}
-                    label={t`Làm việc từ ${fullDate(since)}`}
+                    label={t`Làm việc từ ${{ since: fullDate(since) }}`}
                   />
                 );
               })()}

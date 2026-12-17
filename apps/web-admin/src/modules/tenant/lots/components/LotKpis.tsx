@@ -93,8 +93,7 @@ export const LotKpis: React.FC<{ totals: LotTotals; owner: boolean }> = ({ total
           : t`Các lô đã xong hoà vốn`;
 
   const spentParts = totals.spent != null ? moneyParts(totals.spent) : null;
-  const finishedParts =
-    totals.finished != null ? moneyParts(totals.finished, true) : moneyParts(0);
+  const finishedParts = totals.finished != null ? moneyParts(totals.finished, true) : moneyParts(0);
 
   return (
     <div className="grid shrink-0 grid-cols-2 gap-3 px-4 pb-0 pt-4 xl:grid-cols-4">
@@ -122,10 +121,7 @@ export const LotKpis: React.FC<{ totals: LotTotals; owner: boolean }> = ({ total
             statusLabel={spentTip}
             icon={SPENT_ICON[kpi.spent.icon]}
           >
-            <StatValue
-              value={spentParts ? spentParts.value : '…'}
-              unit={spentParts?.unit}
-            />
+            <StatValue value={spentParts ? spentParts.value : '…'} unit={spentParts?.unit} />
           </GlassStat>
           <GlassStat
             label={t`Thu − chi các lô đã xong`}

@@ -51,9 +51,7 @@ export const DeleteLotDialog: React.FC<{
       onClose();
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
-        setError(
-          t`Chưa kết thúc được lô: kiểm tra còn bò đang nuôi hoặc phiếu bán chưa đóng.`,
-        );
+        setError(t`Chưa kết thúc được lô: kiểm tra còn bò đang nuôi hoặc phiếu bán chưa đóng.`);
       } else if (e instanceof ApiError && e.status === 403) {
         setError(t`Chỉ chủ trại được kết thúc lô.`);
       } else {
@@ -109,7 +107,10 @@ export const DeleteLotDialog: React.FC<{
           </p>
         )}
         {error && (
-          <p role="alert" className="m-0 rounded-xl bg-danger-soft px-3.5 py-2.5 text-xs font-semibold text-danger">
+          <p
+            role="alert"
+            className="m-0 rounded-xl bg-danger-soft px-3.5 py-2.5 text-xs font-semibold text-danger"
+          >
             {error}
           </p>
         )}

@@ -15,11 +15,7 @@ import {
   type BarnInput,
   type MovementInput,
 } from '@/api/tenant/barns';
-import {
-  getCattleHistory,
-  listActiveCattle,
-  listProductionBatches,
-} from '@/api/tenant/herd';
+import { getCattleHistory, listActiveCattle, listProductionBatches } from '@/api/tenant/herd';
 import { listPendingMoves, putTaskSpec, putTaskTargets } from '@/api/tenant/taskAcceptance';
 import { createWorkTask, type NewWorkTask } from '@/api/tenant/workTasks';
 import { useFarmSession } from '@/hooks/useFarmSession';

@@ -215,7 +215,7 @@ export const TenantDashboardPage: React.FC = () => {
                   {cases.data.length > 0 ? (
                     <>
                       <b className="font-semibold" style={{ color: 'var(--ov-amber)' }}>
-                        {t`${cases.data.length} con`}
+                        {t`${{ caseCount: cases.data.length }} con`}
                       </b>{' '}
                       {t`cần xem`}
                     </>
@@ -234,8 +234,8 @@ export const TenantDashboardPage: React.FC = () => {
                         }}
                       >
                         {diff < 0
-                          ? t`âm ${millions(format, -diff)} triệu`
-                          : t`dương ${millions(format, diff)} triệu`}
+                          ? t`âm ${{ decrease: millions(format, -diff) }} triệu`
+                          : t`dương ${{ increase: millions(format, diff) }} triệu`}
                       </b>
                       .
                     </>

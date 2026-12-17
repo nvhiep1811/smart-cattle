@@ -6,11 +6,11 @@ import { formatNumber } from '@/utils/format';
 import { COW_STEP, MAX_SELF_BUY_COWS } from '../accountModel';
 
 /** "Xem giá cho − N con +": the herd size the prices are read for, in steps; sits in a green head band. */
-export const HerdStepper: React.FC<{ cows: number; min: number; onChange: (cows: number) => void }> = ({
-  cows,
-  min,
-  onChange,
-}) => {
+export const HerdStepper: React.FC<{
+  cows: number;
+  min: number;
+  onChange: (cows: number) => void;
+}> = ({ cows, min, onChange }) => {
   const { t } = useLingui();
   const step = COW_STEP;
   const cowsText = formatNumber(cows);

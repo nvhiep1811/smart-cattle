@@ -113,7 +113,7 @@ const BarnsPage: React.FC = () => {
   // Occupied barns can be neither paused nor deleted (the server refuses both); paused ones are already paused.
   const blockedFor = (b: BarnSummary) =>
     b.occupancy > 0
-      ? t`Còn ${b.occupancy} con`
+      ? t`Còn ${{ occupancy: b.occupancy }} con`
       : picking === 'pause' && b.status === 'INACTIVE'
         ? t`Đã tạm ngưng`
         : null;
@@ -146,9 +146,9 @@ const BarnsPage: React.FC = () => {
                 (action === 'delete' ? t`Đã xoá ${done} chuồng.` : t`Đã tạm ngưng ${done} chuồng.`),
               kept.length > 0 &&
                 (action === 'delete'
-                  ? t`${names(kept)} đã có lịch sử nên được giữ lại, hãy chọn Tạm ngưng.`
-                  : t`${names(kept)} vừa có bò nên chưa tạm ngưng được.`),
-              failed.length > 0 && t`${names(failed)} chưa xong, thử lại sau.`,
+                  ? t`${{ keptNames: names(kept) }} đã có lịch sử nên được giữ lại, hãy chọn Tạm ngưng.`
+                  : t`${{ keptNames: names(kept) }} vừa có bò nên chưa tạm ngưng được.`),
+              failed.length > 0 && t`${{ failedNames: names(failed) }} chưa xong, thử lại sau.`,
             ]
               .filter(Boolean)
               .join(' '),

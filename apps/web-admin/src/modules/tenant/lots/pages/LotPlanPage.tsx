@@ -109,13 +109,13 @@ const LotPicker: React.FC<{
     if (!p) return t`Chưa có lịch`;
     const day = daysBetween(p.startDate, today) + 1;
     return day < 1
-      ? t`${p.templateName} · bắt đầu ${dayMonth(p.startDate)}`
+      ? t`${{ templateName: p.templateName }} · bắt đầu ${{ startDate: dayMonth(p.startDate) }}`
       : day > p.lengthDays
         ? // Past its last day with cows left: the daily care goes on (Quá hạn phương pháp); ended, it is done.
           r.done || r.heads === 0
-          ? t`${p.templateName} · đã xong`
-          : t`${p.templateName} · quá hạn phương pháp`
-        : t`${p.templateName} · ngày ${day}/${p.lengthDays}`;
+          ? t`${{ templateName: p.templateName }} · đã xong`
+          : t`${{ templateName: p.templateName }} · quá hạn phương pháp`
+        : t`${{ templateName: p.templateName }} · ngày ${day}/${{ lengthDays: p.lengthDays }}`;
   };
   return (
     <details ref={ref} onToggle={onToggle} className="relative shrink-0">
@@ -217,7 +217,7 @@ const ApplyPanel: React.FC<{
       <CarePanelHeader
         tile={<BookOpen className="h-[22px] w-[22px]" aria-hidden />}
         title={t`Áp dụng phương pháp`}
-        sub={`${lot.lot.name} · ${t`${lot.heads} con`}`}
+        sub={`${lot.lot.name} · ${t`${{ heads: lot.heads }} con`}`}
       />
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-5 pt-4">
         <IosSection title={t`Phương pháp`}>
@@ -298,12 +298,14 @@ const ApplyPanel: React.FC<{
               ? t`Lịch này đã qua hết.`
               : day >= 1
                 ? t`Hôm nay là ngày ${day}.`
-                : t`Bắt đầu sau ${1 - day} ngày.`}{' '}
+                : t`Bắt đầu sau ${{ offset: 1 - day }} ngày.`}{' '}
             <Trans>Việc được giao từng ngày ở “Giao việc hôm nay”.</Trans>
           </p>
         )}
         {method && lines.length > 0 && check.data && (
-          <IosSection title={t`Vật tư cho ${check.data.days} ngày · ${check.data.heads} con`}>
+          <IosSection
+            title={t`Vật tư cho ${{ days: check.data.days }} ngày · ${{ heads: check.data.heads }} con`}
+          >
             {lines.map((x) => {
               const full = x.coveredDays >= check.data!.days;
               return (
@@ -363,7 +365,7 @@ const ApplyPanel: React.FC<{
               {blocked
                 ? t`Chưa áp được: kho thiếu ngay ngày đầu`
                 : short.length
-                  ? t`Kho đủ ${reach}/${check.data.days} ngày · phiếu mua gợi ý`
+                  ? t`Kho đủ ${reach}/${{ days: check.data.days }} ngày · phiếu mua gợi ý`
                   : t`Kho đủ cho cả lịch`}
             </strong>
             {buy.length > 0 && (
@@ -602,7 +604,8 @@ const LotPlanPage: React.FC = () => {
         <>
           <strong className="text-ink">{task.title}</strong>{' '}
           <Trans>
-            từ Ngày {from} đến Ngày {task.toDay}. Việc chưa làm trong những ngày đó sẽ được huỷ.
+            từ Ngày {from} đến Ngày {{ toDay: task.toDay }}. Việc chưa làm trong những ngày đó sẽ
+            được huỷ.
           </Trans>
         </>
       ),
@@ -659,12 +662,12 @@ const LotPlanPage: React.FC = () => {
   const status = !plan
     ? t`Chưa có lịch`
     : todayDay < 1
-      ? t`Bắt đầu ${dateLabel(plan.startDate)}`
+      ? t`Bắt đầu ${{ startDate: dateLabel(plan.startDate) }}`
       : todayDay > plan.lengthDays
         ? lot && !lot.done && lot.heads > 0
           ? t`Quá hạn phương pháp`
           : t`Đã hết lịch`
-        : t`Ngày ${todayDay}/${plan.lengthDays}`;
+        : t`Ngày ${todayDay}/${{ lengthDays: plan.lengthDays }}`;
 
   return (
     <section
@@ -718,8 +721,8 @@ const LotPlanPage: React.FC = () => {
                   </strong>
                   <span className="truncate text-[12.5px] text-ink-muted">
                     {lot.heads} {t`con`}
-                    {lot.barnIds.length > 0 && t` · ${lot.barnIds.length} chuồng`}
-                    {lot.lot.startDate && t` · nhận ${dayMonth(lot.lot.startDate)}`}
+                    {lot.barnIds.length > 0 && t` · ${{ barnCount: lot.barnIds.length }} chuồng`}
+                    {lot.lot.startDate && t` · nhận ${{ startDate: dayMonth(lot.lot.startDate) }}`}
                   </span>
                 </span>
                 <span className="ml-auto flex shrink-0 items-center gap-1.5">
@@ -755,7 +758,7 @@ const LotPlanPage: React.FC = () => {
                   sub={
                     shown
                       ? (choosing ? t`Xem trước · ` : '') +
-                        t`${shown.lengthDays} ngày · ${shown.phases.length} giai đoạn · ${totals(shown).work} việc`
+                        t`${{ lengthDays: shown.lengthDays }} ngày · ${{ phaseCount: shown.phases.length }} giai đoạn · ${{ workCount: totals(shown).work }} việc`
                       : t`Chọn phương pháp ở bên phải`
                   }
                   actions={

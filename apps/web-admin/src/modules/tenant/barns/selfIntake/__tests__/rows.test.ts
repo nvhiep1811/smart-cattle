@@ -93,7 +93,10 @@ test('stockTagMustBeFreeAndOwnTagMustBeNew', () => {
 
 test('serverRowErrorPointsAtTheRow', () => {
   const rows = [newRow('r0'), newRow('r1')];
-  const err = serverRowError('cows[1].healthy: A cow showing signs of illness is not healthy', rows);
+  const err = serverRowError(
+    'cows[1].healthy: A cow showing signs of illness is not healthy',
+    rows,
+  );
   assert.deepEqual(err, {
     key: 'r1',
     field: 'healthy',
@@ -108,16 +111,13 @@ test('barnPlanFillsInOrderAndReportsShortage', () => {
     rows: [{ id: 'A', name: 'A', cows: 3 }],
     short: 2,
   });
-  assert.deepEqual(
-    barnPlan(5, [{ id: 'A', name: 'A', free: 3 }], { name: 'E', capacity: 2 }),
-    {
-      rows: [
-        { id: 'A', name: 'A', cows: 3 },
-        { id: 'new', name: 'E', cows: 2 },
-      ],
-      short: 0,
-    },
-  );
+  assert.deepEqual(barnPlan(5, [{ id: 'A', name: 'A', free: 3 }], { name: 'E', capacity: 2 }), {
+    rows: [
+      { id: 'A', name: 'A', cows: 3 },
+      { id: 'new', name: 'E', cows: 2 },
+    ],
+    short: 0,
+  });
   // Extra barn receiving 0 cows is omitted from rows.
   assert.deepEqual(
     barnPlan(

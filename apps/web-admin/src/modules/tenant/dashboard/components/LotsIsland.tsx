@@ -23,7 +23,9 @@ export const LotsIsland: React.FC<{ lots: Lots | null; today: string }> = ({ lot
     >
       <div className="mb-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
         <h2 className="ov-h shrink-0">{t`Các lô đang nuôi`}</h2>
-        {lots && <span className="ov-k ov-n">{t`${lots.rows.length} lô · ${lots.cows} con`}</span>}
+        {lots && (
+          <span className="ov-k ov-n">{t`${{ lotCount: lots.rows.length }} lô · ${{ cattleCount: lots.cows }} con`}</span>
+        )}
         <span className="flex-1" />
         <span
           className="ov-legend flex flex-wrap gap-x-4 text-[11.5px]"

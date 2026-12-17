@@ -37,10 +37,14 @@ export const MedicationDialog: React.FC<{ medication?: Medication; onClose: () =
   const [name, setName] = draft.useField('name', medication?.name ?? '');
   const [form, setForm] = draft.useField('form', medication?.dosageForm ?? '');
   const [unit, setUnit] = draft.useField('unit', medication?.unit ?? '');
-  const [days, setDays] = draft.useField('days',
+  const [days, setDays] = draft.useField(
+    'days',
     medication != null ? String(medication.withdrawalPeriodDays) : '',
   );
-  const [price, setPrice] = draft.useField('price', medication != null ? String(medication.referencePrice) : '');
+  const [price, setPrice] = draft.useField(
+    'price',
+    medication != null ? String(medication.referencePrice) : '',
+  );
   const [use, setUse] = draft.useField('use', medication?.basicInstructions ?? '');
   const [confirmJump, setConfirmJump] = useState(false);
 

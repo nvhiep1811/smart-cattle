@@ -59,7 +59,7 @@ export const SimilarCases: React.FC<{ caseId: string; onOpen: (c: SimilarCase) =
                 key={c.id}
                 type="button"
                 title={why}
-                aria-label={`${t`${c.percent}% giống: bò ${c.cattleCode}`}, ${c.diagnosis ?? t`chưa chẩn đoán`}. ${why}`}
+                aria-label={`${t`${{ percent: c.percent }}% giống: bò ${{ cattleCode: c.cattleCode }}`}, ${c.diagnosis ?? t`chưa chẩn đoán`}. ${why}`}
                 onClick={() => onOpen(c)}
                 className="flex w-full cursor-pointer items-center gap-3 border-0 border-b border-line bg-transparent px-4 py-2.5 text-left last:border-b-0 hover:bg-surface-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
               >

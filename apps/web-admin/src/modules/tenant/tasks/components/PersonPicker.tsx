@@ -160,11 +160,11 @@ export const PersonPicker: React.FC<{
                     <span className="truncate text-[14px] font-semibold">{p.name}</span>
                     <span className="truncate text-[12px] text-ink-muted">
                       {clash
-                        ? t`Trùng giờ: ${clash.task.title ?? t`việc khác`} ${clock(clash.from)}`
+                        ? t`Trùng giờ: ${{ conflictTitle: clash.task.title ?? t`việc khác` }} ${{ conflictStart: clock(clash.from) }}`
                         : p === suggested
                           ? t`Gợi ý · người phụ trách chuồng`
                           : p.tasks.length
-                            ? t`${p.tasks.length} việc trong ngày`
+                            ? t`${{ taskCount: p.tasks.length }} việc trong ngày`
                             : t`Chưa có việc`}
                     </span>
                   </span>
@@ -173,7 +173,7 @@ export const PersonPicker: React.FC<{
                   )}
                   {win.from < win.to && (
                     <span className="shrink-0 text-[13px] font-semibold text-ink-muted tabular-nums">
-                      {t`Rảnh ${duration(freeOf(p, win))}`}
+                      {t`Rảnh ${{ freeTime: duration(freeOf(p, win)) }}`}
                     </span>
                   )}
                 </button>

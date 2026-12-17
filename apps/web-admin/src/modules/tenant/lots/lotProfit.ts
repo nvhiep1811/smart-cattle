@@ -186,7 +186,7 @@ export const trOf = (v: number) => {
   const a = Math.abs(v) / 1e6;
   const n =
     a >= 1000
-      ? t`${(a / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} tỷ`
+      ? t`${{ thousands: (a / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) }} tỷ`
       : `${a.toLocaleString('vi-VN', { maximumFractionDigits: a >= 100 ? 0 : 1 })} tr`;
   return `${v < 0 ? '−' : ''}${n}`;
 };

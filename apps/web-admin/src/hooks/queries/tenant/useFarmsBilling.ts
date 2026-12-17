@@ -1,6 +1,10 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import { listServicePlans, listSubscriptionOrders, type SubscriptionOrder } from '@/api/tenant/subscription';
+import {
+  listServicePlans,
+  listSubscriptionOrders,
+  type SubscriptionOrder,
+} from '@/api/tenant/subscription';
 import { isOpenOrder } from '@/modules/tenant/billing/billingModel';
 import { accountKeys } from './useAccount';
 
@@ -49,7 +53,9 @@ export const useRefreshBilling = () => {
   return useCallback(
     (farmId?: string) =>
       Promise.all([
-        client.invalidateQueries({ queryKey: farmId ? billingKeys.orders(farmId) : billingKeys.all }),
+        client.invalidateQueries({
+          queryKey: farmId ? billingKeys.orders(farmId) : billingKeys.all,
+        }),
         client.invalidateQueries({ queryKey: billingKeys.plans }),
         client.invalidateQueries({ queryKey: ['billing', 'checkout'] }),
         client.invalidateQueries({ queryKey: ['billing', 'order'] }),

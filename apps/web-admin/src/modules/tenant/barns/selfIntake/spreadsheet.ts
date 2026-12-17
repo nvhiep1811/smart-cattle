@@ -142,8 +142,7 @@ export const applyGridToRows = (
   freeTagSet: ReadonlySet<string>,
   nextKey: () => string,
 ): GridApplyResult => {
-  const data =
-    startCol === 0 && grid.length > 0 && isHeaderRow(grid[0]) ? grid.slice(1) : grid;
+  const data = startCol === 0 && grid.length > 0 && isHeaderRow(grid[0]) ? grid.slice(1) : grid;
   if (data.length === 0) {
     return { rows: current, appliedCount: 0, truncated: false, ignoredConditionCount: 0 };
   }

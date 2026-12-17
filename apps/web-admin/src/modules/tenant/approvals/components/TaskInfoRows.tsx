@@ -28,10 +28,10 @@ export const TaskInfoRows: React.FC<{
   const review = item.spec.review;
   const self = isSelfMade(item);
   const selfNote = self
-    ? (item.description?.trim() ||
-        item.events.find((e) => (e.event as string) === 'SELF_REPORT')?.note?.trim() ||
-        item.events.find((e) => (e.event as string) === 'HAND_IN')?.note?.trim() ||
-        null)
+    ? item.description?.trim() ||
+      item.events.find((e) => (e.event as string) === 'SELF_REPORT')?.note?.trim() ||
+      item.events.find((e) => (e.event as string) === 'HAND_IN')?.note?.trim() ||
+      null
     : null;
   const when = self ? null : punctuality(item);
   // The phone had no signal: the hand-in reached the server well after the work was done.

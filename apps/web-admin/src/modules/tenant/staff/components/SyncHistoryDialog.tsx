@@ -245,10 +245,7 @@ export const SyncHistoryDialog: React.FC<{
                           const Icon = style.icon;
                           const version = ev.appVersion;
                           return (
-                            <li
-                              key={ev.id}
-                              className="flex items-center gap-3 px-3.5 py-2.5"
-                            >
+                            <li key={ev.id} className="flex items-center gap-3 px-3.5 py-2.5">
                               <span
                                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${style.bg} ${style.fg}`}
                               >

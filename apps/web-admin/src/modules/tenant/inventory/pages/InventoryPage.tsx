@@ -189,7 +189,7 @@ const InventoryPage: React.FC = () => {
               tile={<span className="text-[17px] tabular-nums">{shown.length}</span>}
               title={t`Tồn kho`}
               sub={[
-                short.length ? t`${short.length} cần nhập` : t`Đủ dùng`,
+                short.length ? t`${{ shortCount: short.length }} cần nhập` : t`Đủ dùng`,
                 planned ? t`${planned} theo lịch lô` : null,
               ]
                 .filter(Boolean)

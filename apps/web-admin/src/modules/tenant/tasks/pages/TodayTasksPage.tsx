@@ -193,7 +193,7 @@ const ItemRow: React.FC<{
   const { t } = useLingui();
   const look = typeLook(catalog, item.taskType);
   const handIn = item.evidence
-    .map((e) => (e.optional ? t`${e.label} (tuỳ chọn)` : e.label))
+    .map((e) => (e.optional ? t`${{ label: e.label }} (tuỳ chọn)` : e.label))
     .join(', ');
   const reviewLevel = REVIEW_LABEL[item.reviewLevel];
   const Icon = TYPE_ICON[item.taskType] ?? TYPE_ICON.other;
@@ -228,13 +228,15 @@ const ItemRow: React.FC<{
   const missed = item.catchUp?.[0]?.missedOn;
   const held = item.heldCodes ?? [];
   const detail = sick
-    ? [t`Ngày ${sick.day}/${sick.lengthDays}`, dose, item.lotName].filter(Boolean).join(' · ')
+    ? [t`Ngày ${{ day: sick.day }}/${{ lengthDays: sick.lengthDays }}`, dose, item.lotName]
+        .filter(Boolean)
+        .join(' · ')
     : item.catchUp
-      ? [item.lotName, dose, missed ? t`nhỡ ngày ${dayMonth(missed)}` : null]
+      ? [item.lotName, dose, missed ? t`nhỡ ngày ${{ missedDate: dayMonth(missed) }}` : null]
           .filter(Boolean)
           .join(' · ')
-      : `${look.name} · ${dose ? t`${dose} × ${item.heads} con` : t`${item.heads} con`} · ${t`${item.durationMinutes} phút`}${
-          held.length ? t` · hoãn ${held.join(', ')}` : ''
+      : `${look.name} · ${dose ? t`${dose} × ${{ heads: item.heads }} con` : t`${{ heads: item.heads }} con`} · ${t`${{ minutes: item.durationMinutes }} phút`}${
+          held.length ? t` · hoãn ${{ heldNames: held.join(', ') }}` : ''
         }`;
   return (
     <div className={`flex min-h-[66px] items-center gap-4 px-5 py-2.5 ${done ? 'opacity-55' : ''}`}>
@@ -263,7 +265,7 @@ const ItemRow: React.FC<{
           <span className="flex min-w-0 items-center gap-1.5">
             <Link
               to={`/app/health?id=${sick.caseId}`}
-              title={t`Mở ca trong Sổ bệnh · ${sick.planName ?? t`phác đồ`}`}
+              title={t`Mở ca trong Sổ bệnh · ${{ planName: sick.planName ?? t`phác đồ` }}`}
               className="truncate text-[15.5px] font-semibold text-ink no-underline hover:underline"
             >
               {item.title}
@@ -359,7 +361,7 @@ const ItemRow: React.FC<{
           nowMin={nowMin}
           primary={primary}
           busy={busy}
-          label={t`Giao ${item.title} lúc ${item.time.slice(0, 5)}`}
+          label={t`Giao ${{ title: item.title }} lúc ${{ time: item.time.slice(0, 5) }}`}
           onPick={onAssign}
         />
       ) : (
@@ -411,9 +413,7 @@ const TodayTasksPage: React.FC = () => {
   const lotCattleIds = useMemo(
     () =>
       forLot
-        ? (herd.data?.cattle ?? [])
-            .filter((c) => c.productionBatchId === forLot)
-            .map((c) => c.id)
+        ? (herd.data?.cattle ?? []).filter((c) => c.productionBatchId === forLot).map((c) => c.id)
         : [],
     [forLot, herd.data],
   );
@@ -748,7 +748,9 @@ const TodayTasksPage: React.FC = () => {
   let lineAt = nowMin == null ? -1 : entries.findIndex((e) => e.min > nowMin);
   if (nowMin != null && lineAt < 0) lineAt = entries.length;
   const nowLabel =
-    nowMin != null ? t`Bây giờ ${pad(Math.floor(nowMin / 60))}:${pad(nowMin % 60)}` : '';
+    nowMin != null
+      ? t`Bây giờ ${{ hours: pad(Math.floor(nowMin / 60)) }}:${{ minutes: pad(nowMin % 60) }}`
+      : '';
 
   return (
     <section
@@ -857,7 +859,7 @@ const TodayTasksPage: React.FC = () => {
                 role="status"
                 className="px-1 text-[13px] font-semibold text-ink-muted tabular-nums"
               >
-                {t`Đang giao ${bulk.done}/${bulk.of}`}
+                {t`Đang giao ${{ completed: bulk.done }}/${{ total: bulk.of }}`}
               </span>
             )}
             {owner && (
@@ -877,7 +879,7 @@ const TodayTasksPage: React.FC = () => {
                     ? [
                         {
                           key: 'bulk',
-                          label: t`Giao hết theo gợi ý · ${ready.length}`,
+                          label: t`Giao hết theo gợi ý · ${{ readyCount: ready.length }}`,
                           icon: Sparkles,
                           disabled: !!bulk,
                           onSelect: () => void handOutAll(ready),
@@ -915,7 +917,7 @@ const TodayTasksPage: React.FC = () => {
                   <span className="truncate text-[13px] text-white/80">
                     {people.length} <Trans>người ·</Trans>{' '}
                     {open.length
-                      ? t`${open.length} việc theo lịch chưa có người`
+                      ? t`${{ openCount: open.length }} việc theo lịch chưa có người`
                       : t`mọi việc theo lịch đã có người`}
                   </span>
                 </span>

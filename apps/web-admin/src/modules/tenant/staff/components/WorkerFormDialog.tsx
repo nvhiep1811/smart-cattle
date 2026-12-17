@@ -841,7 +841,7 @@ export const WorkerFormDialog: React.FC<{
                       }
                       title={
                         others.length
-                          ? t`Đang phụ trách: ${others.join(', ')}`
+                          ? t`Đang phụ trách: ${{ otherNames: others.join(', ') }}`
                           : on
                             ? undefined
                             : t`Chưa ai phụ trách chuồng này`

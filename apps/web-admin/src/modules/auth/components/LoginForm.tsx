@@ -32,9 +32,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
   const { t } = useLingui();
   const navigate = useNavigate();
   const rawFrom = routeState?.from;
-  const candidateFrom = rawFrom?.pathname
-    ? `${rawFrom.pathname}${rawFrom.search ?? ''}`
-    : '/app';
+  const candidateFrom = rawFrom?.pathname ? `${rawFrom.pathname}${rawFrom.search ?? ''}` : '/app';
   const from =
     candidateFrom.startsWith('/') &&
     !candidateFrom.startsWith('//') &&

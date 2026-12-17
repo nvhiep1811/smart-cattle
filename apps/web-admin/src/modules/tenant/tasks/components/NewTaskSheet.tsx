@@ -297,9 +297,7 @@ export const NewTaskSheet: React.FC<{
   const s0 = saved?.fields;
   // A start already gone falls back to the next free quarter hour, like a fresh sheet.
   const timeGone = !!s0 && s0.start < earliest;
-  const [type, setType] = useState(
-    type0 ?? s0?.type ?? (cattleIds?.length ? 'readings' : 'other'),
-  );
+  const [type, setType] = useState(type0 ?? s0?.type ?? (cattleIds?.length ? 'readings' : 'other'));
   const [cows, setCows] = useState<string[]>(s0?.cows ?? cattleIds ?? []);
   const [cowQuery, setCowQuery] = useState('');
   const [toBarnId, setToBarnId] = useState(s0?.toBarnId ?? toBarn0 ?? '');
@@ -551,7 +549,9 @@ export const NewTaskSheet: React.FC<{
   const toBarn = barns.find((b) => b.id === toBarnId);
   const keepersOf = (lot: string | null | undefined) =>
     lot
-      ? people.filter((p) => keeping?.some((k) => k.productionBatchId === lot && k.membershipId === p.id))
+      ? people.filter((p) =>
+          keeping?.some((k) => k.productionBatchId === lot && k.membershipId === p.id),
+        )
       : [];
   const pickedLots = new Set(picked.map((c) => c.productionBatchId).filter(Boolean));
   // A move takes cows of one lot, to a barn of that lot or an empty one (1 chuồng = 1 lô).
@@ -604,8 +604,7 @@ export const NewTaskSheet: React.FC<{
     setEvidence(null);
   };
   const moveReady =
-    !isMove ||
-    (picked.length > 0 && !mixedLots && moveTargets.some((x) => x.barn.id === toBarnId));
+    !isMove || (picked.length > 0 && !mixedLots && moveTargets.some((x) => x.barn.id === toBarnId));
   // A check of cows names at least one.
   const isMedicine = MEDICINE_TYPES.has(type);
   const isStockIn = type === 'stockin';
@@ -619,7 +618,7 @@ export const NewTaskSheet: React.FC<{
       kind: 'num' as EvidenceKind,
       // The unit in the label: the worker counts bags, bottles… without seeing the order.
       label: stockOf(l.itemId)
-        ? t`Số lượng nhận (${stockOf(l.itemId)!.unit}) · ${stockOf(l.itemId)!.name}`
+        ? t`Số lượng nhận (${{ unit: stockOf(l.itemId)!.unit }}) · ${{ itemName: stockOf(l.itemId)!.name }}`
         : t`Số lượng nhận`,
       optional: false,
     })),
@@ -678,15 +677,15 @@ export const NewTaskSheet: React.FC<{
     tagMode !== 'OWN'
       ? null
       : ownBad.length > 0
-        ? t`Số thẻ chỉ gồm chữ, số, gạch ngang: ${ownBad.slice(0, 3).join(', ')}`
+        ? t`Số thẻ chỉ gồm chữ, số, gạch ngang: ${{ invalidTags: ownBad.slice(0, 3).join(', ') }}`
         : ownTwice.length > 0
-          ? t`Số thẻ ghi hai lần: ${[...new Set(ownTwice)].slice(0, 3).join(', ')}`
+          ? t`Số thẻ ghi hai lần: ${{ duplicateTags: [...new Set(ownTwice)].slice(0, 3).join(', ') }}`
           : ownKnown.length > 0
-            ? t`Trại đã có số này: ${ownKnown.slice(0, 3).join(', ')}`
+            ? t`Trại đã có số này: ${{ knownTags: ownKnown.slice(0, 3).join(', ') }}`
             : ownList.length > count
-              ? t`Nhiều số thẻ hơn số con (${ownList.length}/${count}).`
+              ? t`Nhiều số thẻ hơn số con (${{ tagCount: ownList.length }}/${count}).`
               : restFromStock && ownRest > (freeTags ?? []).length
-                ? t`Kho chỉ còn ${(freeTags ?? []).length} thẻ trống cho ${ownRest} con.`
+                ? t`Kho chỉ còn ${{ availableTags: (freeTags ?? []).length }} thẻ trống cho ${ownRest} con.`
                 : null;
   const stockCodes =
     tagMode === 'STOCK'
@@ -721,14 +720,17 @@ export const NewTaskSheet: React.FC<{
     newBarn != null
       ? {
           name: newBarn.name.trim(),
-          capacity: Number.isInteger(newBarnCap) && newBarnCap >= 1 && newBarnCap <= 1000 ? newBarnCap : 0,
+          capacity:
+            Number.isInteger(newBarnCap) && newBarnCap >= 1 && newBarnCap <= 1000 ? newBarnCap : 0,
         }
       : null;
   // The barns the cows fill in turn (existing empty barns, then optional new barn); unused barns drop off.
   const penPlan = (() => {
     const rooms = (pen ? [pen.id, ...moreBarns] : []).flatMap((id) => {
       const b = lotBarns.find((x) => x.id === id);
-      return b && !taken(b) ? [{ id: b.id, name: b.name, free: roomOf(b), capacity: b.capacity }] : [];
+      return b && !taken(b)
+        ? [{ id: b.id, name: b.name, free: roomOf(b), capacity: b.capacity }]
+        : [];
     });
     const byId = new Map(rooms.map((r) => [r.id, r]));
     const planned = barnPlan(need, rooms, parsedNewBarn);
@@ -775,7 +777,8 @@ export const NewTaskSheet: React.FC<{
       (newBarn == null || newBarnValid) &&
       penPlan.short === 0);
   const uploadingPapers = isIntake && papers.files.some((f) => f.status === 'uploading');
-  const busy = create.isPending || give.isPending || decide.isPending || giveCull.isPending || uploadingPapers;
+  const busy =
+    create.isPending || give.isPending || decide.isPending || giveCull.isPending || uploadingPapers;
   const canSave =
     !!who &&
     end > start &&
@@ -808,7 +811,7 @@ export const NewTaskSheet: React.FC<{
         });
         cull.onDone?.(detail.summary);
         onDone?.(
-          t`Đã giao tiêu huỷ ${cull.item.cattleCode} cho ${person?.short ?? ''} lúc ${clock(start)}.`,
+          t`Đã giao tiêu huỷ ${{ cattleCode: cull.item.cattleCode }} cho ${{ person: person?.short ?? '' }} lúc ${{ startTime: clock(start) }}.`,
         );
         document.querySelector<HTMLDialogElement>('dialog[open]')?.close();
       } catch {
@@ -852,7 +855,9 @@ export const NewTaskSheet: React.FC<{
         });
         given();
         const n = head;
-        onDone?.(t`Đã giao nhập ${n} bò cho ${person?.short ?? ''} lúc ${clock(start)}.`);
+        onDone?.(
+          t`Đã giao nhập ${n} bò cho ${{ person: person?.short ?? '' }} lúc ${{ startTime: clock(start) }}.`,
+        );
         document.querySelector<HTMLDialogElement>('dialog[open]')?.close();
       } catch {
         // Shown above the button from give.error.
@@ -901,7 +906,9 @@ export const NewTaskSheet: React.FC<{
           : undefined,
       });
       given();
-      onDone?.(t`Đã giao “${name}” cho ${person?.short ?? ''} lúc ${clock(start)}.`);
+      onDone?.(
+        t`Đã giao “${name}” cho ${{ person: person?.short ?? '' }} lúc ${{ startTime: clock(start) }}.`,
+      );
       document.querySelector<HTMLDialogElement>('dialog[open]')?.close();
     } catch {
       // Shown above the button from create.error.
@@ -921,7 +928,7 @@ export const NewTaskSheet: React.FC<{
           <span className="inline-flex h-7 max-w-full items-center gap-1.5 truncate rounded-full bg-white/15 px-2.5 text-[13px] font-semibold text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.22)]">
             <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden />
             <span className="truncate">
-              {nowMin != null ? t`Hôm nay · ${dayMonth(date)}` : dayMonth(date)}
+              {nowMin != null ? t`Hôm nay · ${{ date: dayMonth(date) }}` : dayMonth(date)}
             </span>
           </span>
           {isIntake && (
@@ -1129,7 +1136,7 @@ export const NewTaskSheet: React.FC<{
               // An intake is named by the server from what comes in ("Nhập 10 bò Brahman lai").
               placeholder={
                 cull
-                  ? t`Tiêu huỷ ${cull.item.cattleCode}`
+                  ? t`Tiêu huỷ ${{ cattleCode: cull.item.cattleCode }}`
                   : isIntake
                     ? `${t`Nhập`} ${head} ${t`bò`} ${breed.trim()}`.trim()
                     : name
@@ -1165,7 +1172,7 @@ export const NewTaskSheet: React.FC<{
             <section className="grid grid-cols-[112px_1fr] items-start gap-4">
               <span className="flex flex-col pt-2.5 text-[14px] text-ink-muted">
                 <Trans>Bò</Trans>
-                <span className="text-[12.5px] tabular-nums">{t`${picked.length} con`}</span>
+                <span className="text-[12.5px] tabular-nums">{t`${{ selectedCount: picked.length }} con`}</span>
               </span>
               <div className={listBox}>
                 {picked.map((c) => {
@@ -1192,7 +1199,7 @@ export const NewTaskSheet: React.FC<{
                         <button
                           type="button"
                           onClick={() => setCows((list) => list.filter((id) => id !== c.id))}
-                          aria-label={t`Bỏ ${c.code}`}
+                          aria-label={t`Bỏ ${{ code: c.code }}`}
                           className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-ink-muted hover:text-[#d70015]"
                         >
                           <X className="h-4 w-4" aria-hidden />
@@ -1293,35 +1300,37 @@ export const NewTaskSheet: React.FC<{
                 >
                   {moveTargets.length === 0 && (
                     <span className="block px-3 py-2.5 text-[13px] text-ink-muted">
-                      {mixedLots ? t`Bò phải cùng một lô` : t`Không còn chuồng của lô hay chuồng trống`}
+                      {mixedLots
+                        ? t`Bò phải cùng một lô`
+                        : t`Không còn chuồng của lô hay chuồng trống`}
                     </span>
                   )}
                   {moveTargets.map(({ barn: b, empty }) => {
-                      const free = b.capacity - b.occupancy;
-                      const full = free < Math.max(1, picked.length);
-                      return (
-                        <button
-                          key={b.id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={b.id === toBarnId}
-                          disabled={full}
-                          onClick={() => {
-                            closeTo();
-                            setToBarnId(b.id);
-                          }}
-                          className={`${menuItemClass} bg-transparent text-ink disabled:cursor-not-allowed disabled:opacity-45`}
-                        >
-                          <span className="flex-1 truncate">{b.name}</span>
-                          <span className="text-xs text-ink-muted tabular-nums">
-                            {full ? t`đầy` : empty ? t`trống · ${free} chỗ` : t`còn ${free} chỗ`}
-                          </span>
-                          {b.id === toBarnId && (
-                            <Check className="h-4 w-4 text-brand-ink" aria-hidden />
-                          )}
-                        </button>
-                      );
-                    })}
+                    const free = b.capacity - b.occupancy;
+                    const full = free < Math.max(1, picked.length);
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={b.id === toBarnId}
+                        disabled={full}
+                        onClick={() => {
+                          closeTo();
+                          setToBarnId(b.id);
+                        }}
+                        className={`${menuItemClass} bg-transparent text-ink disabled:cursor-not-allowed disabled:opacity-45`}
+                      >
+                        <span className="flex-1 truncate">{b.name}</span>
+                        <span className="text-xs text-ink-muted tabular-nums">
+                          {full ? t`đầy` : empty ? t`trống · ${free} chỗ` : t`còn ${free} chỗ`}
+                        </span>
+                        {b.id === toBarnId && (
+                          <Check className="h-4 w-4 text-brand-ink" aria-hidden />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </details>
             </div>
@@ -1531,7 +1540,7 @@ export const NewTaskSheet: React.FC<{
                                 ? `${chosenTags[0]} → ${chosenTags[chosenTags.length - 1]}`
                                 : chosenTags.length === 1
                                   ? chosenTags[0]
-                                  : t`${chosenTags.length} thẻ đã chọn`}
+                                  : t`${{ chosenCount: chosenTags.length }} thẻ đã chọn`}
                           </strong>
                           <span
                             className={`text-[12.5px] ${free.length < count && !tagPick ? 'font-semibold text-[#b45309] dark:text-[#fbbf24]' : 'text-ink-muted'}`}
@@ -1539,8 +1548,8 @@ export const NewTaskSheet: React.FC<{
                             {free.length === 0
                               ? t`Kho hết thẻ trống`
                               : free.length < count && !tagPick
-                                ? t`Kho chỉ còn ${free.length} thẻ`
-                                : `${consecutive ? t`${chosenTags.length} thẻ liên tiếp` : t`${chosenTags.length} thẻ`} · ${t`kho còn ${tagsLeft} trống`}`}
+                                ? t`Kho chỉ còn ${{ availableCount: free.length }} thẻ`
+                                : `${consecutive ? t`${{ chosenCount: chosenTags.length }} thẻ liên tiếp` : t`${{ chosenCount: chosenTags.length }} thẻ`} · ${t`kho còn ${tagsLeft} trống`}`}
                           </span>
                         </span>
                         <ChevronDown
@@ -1644,7 +1653,7 @@ export const NewTaskSheet: React.FC<{
                       <span className="flex items-baseline justify-between text-[15px] text-ink">
                         <Trans>Số thẻ trên bò</Trans>
                         <span className="text-[12.5px] text-ink-muted tabular-nums">
-                          {t`${ownList.length}/${count} con đã biết số`}
+                          {t`${{ tagCount: ownList.length }}/${count} con đã biết số`}
                         </span>
                       </span>
                       <textarea
@@ -1767,7 +1776,7 @@ export const NewTaskSheet: React.FC<{
                                   ? t`đang nuôi`
                                   : !fits
                                     ? t`${room} chỗ · thêm chuồng`
-                                    : t`trống · ${b.capacity} chỗ`}
+                                    : t`trống · ${{ capacity: b.capacity }} chỗ`}
                               </span>
                             </button>
                           );
@@ -1831,8 +1840,8 @@ export const NewTaskSheet: React.FC<{
                             >
                               <Plus className="h-3.5 w-3.5" aria-hidden />
                               {spareBarns.length
-                                ? t`Thêm chuồng cho ${penPlan.short} con còn lại`
-                                : t`Thiếu ${penPlan.short} chỗ · không còn chuồng trống`}
+                                ? t`Thêm chuồng cho ${{ shortage: penPlan.short }} con còn lại`
+                                : t`Thiếu ${{ shortage: penPlan.short }} chỗ · không còn chuồng trống`}
                             </summary>
                             {spareBarns.length > 0 && (
                               <div
@@ -1855,7 +1864,7 @@ export const NewTaskSheet: React.FC<{
                                       {b.name}
                                     </span>
                                     <span className="text-[12.5px] font-bold text-brand-ink">
-                                      {t`trống · ${roomOf(b)} chỗ`}
+                                      {t`trống · ${{ room: roomOf(b) }} chỗ`}
                                     </span>
                                   </button>
                                 ))}
@@ -1880,8 +1889,8 @@ export const NewTaskSheet: React.FC<{
                       <span className="inline-flex items-center gap-1 text-[13px] font-bold text-brand-ink">
                         <Check className="h-3.5 w-3.5" aria-hidden />
                         {penPlan.rows.length > 1
-                          ? t`Một lô mới “${newLotName}” ở ${penPlan.rows.length} chuồng`
-                          : t`Chuồng trống · lô mới “${newLotName}” · còn ${roomOf(pen) - need} chỗ`}
+                          ? t`Một lô mới “${newLotName}” ở ${{ penCount: penPlan.rows.length }} chuồng`
+                          : t`Chuồng trống · lô mới “${newLotName}” · còn ${{ remaining: roomOf(pen) - need }} chỗ`}
                       </span>
                     )}
                     {newBarn != null && (
@@ -1998,7 +2007,7 @@ export const NewTaskSheet: React.FC<{
                                 : l.price,
                           })
                         }
-                        aria-label={t`Mặt hàng ${n + 1}`}
+                        aria-label={t`Mặt hàng ${{ number: n + 1 }}`}
                         className="w-full min-w-0"
                         placeholder={t`Chọn thức ăn, thuốc trong kho`}
                         options={stockItems
@@ -2040,12 +2049,12 @@ export const NewTaskSheet: React.FC<{
                           className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-semibold text-ink outline-none tabular-nums placeholder:font-normal placeholder:text-ink-muted"
                         />
                         {item && (
-                          <span className="text-[13px] text-ink-muted">{t`đ/${item.unit}`}</span>
+                          <span className="text-[13px] text-ink-muted">{t`đ/${{ unit: item.unit }}`}</span>
                         )}
                       </span>
                       <button
                         type="button"
-                        aria-label={t`Bỏ dòng ${n + 1}`}
+                        aria-label={t`Bỏ dòng ${{ number: n + 1 }}`}
                         disabled={stockLines.length === 1}
                         onClick={() => setStockLines((all) => all.filter((_, i) => i !== n))}
                         className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-ink-muted hover:text-ink disabled:invisible"
@@ -2074,7 +2083,11 @@ export const NewTaskSheet: React.FC<{
             <>
               <Row
                 label={t`Thuốc`}
-                side={medicine?.onHand != null ? t`kho ${medicine.onHand}` : undefined}
+                side={
+                  medicine?.onHand != null
+                    ? t`kho ${{ medicineStock: medicine.onHand }}`
+                    : undefined
+                }
               >
                 <Select
                   value={medicineId}
@@ -2227,7 +2240,7 @@ export const NewTaskSheet: React.FC<{
                         <span className="truncate">{p.name}</span>
                         {win.from < win.to && (
                           <span className="shrink-0 text-[13px] font-semibold text-ink-muted tabular-nums">
-                            {t`Rảnh ${duration(freeOf(p, win))}`}
+                            {t`Rảnh ${{ freeTime: duration(freeOf(p, win)) }}`}
                           </span>
                         )}
                       </span>
@@ -2235,8 +2248,8 @@ export const NewTaskSheet: React.FC<{
                         {clashOf(p, start, end)
                           ? t`Trùng giờ đang chọn`
                           : isKeeper(p)
-                            ? t`Phụ trách chuồng này · ${p.tasks.length} việc`
-                            : t`${p.tasks.length} việc trong ngày`}
+                            ? t`Phụ trách chuồng này · ${{ taskCount: p.tasks.length }} việc`
+                            : t`${{ taskCount: p.tasks.length }} việc trong ngày`}
                       </span>
                     </span>
                   </button>
@@ -2256,10 +2269,10 @@ export const NewTaskSheet: React.FC<{
                   }
                 >
                   {clash
-                    ? t`Trùng: ${clash.task.title ?? t`việc khác`} ${clock(clash.from)}–${clock(clash.to)}`
+                    ? t`Trùng: ${{ conflictTitle: clash.task.title ?? t`việc khác` }} ${{ conflictStart: clock(clash.from) }}–${{ conflictEnd: clock(clash.to) }}`
                     : win.from >= win.to
                       ? t`Hết giờ làm hôm nay`
-                      : t`Còn rảnh ${duration(freeOf(person, win))} đến 18:00`}
+                      : t`Còn rảnh ${{ freeTime: duration(freeOf(person, win)) }} đến 18:00`}
                 </span>
               </span>
               <span aria-hidden className="relative block h-3 rounded-full bg-surface-sunken">
@@ -2321,7 +2334,7 @@ export const NewTaskSheet: React.FC<{
                     >
                       <span className="flex-1 truncate">{b.name}</span>
                       {b.occupancy != null && (
-                        <span className="text-xs text-ink-muted tabular-nums">{t`${b.occupancy} con`}</span>
+                        <span className="text-xs text-ink-muted tabular-nums">{t`${{ occupancy: b.occupancy }} con`}</span>
                       )}
                       {b.id === barnId && <Check className="h-4 w-4 text-brand-ink" aria-hidden />}
                     </button>

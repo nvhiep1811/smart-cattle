@@ -1,6 +1,13 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useMemo, useState } from 'react';
-import { Layers, MousePointerClick, Pencil, Settings, ShieldPlus, TriangleAlert } from 'lucide-react';
+import {
+  Layers,
+  MousePointerClick,
+  Pencil,
+  Settings,
+  ShieldPlus,
+  TriangleAlert,
+} from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { FilterMenu, type FilterOption } from '@/components/ui/FilterMenu';
@@ -145,7 +152,7 @@ const BarnDetailPage: React.FC = () => {
                   {barn.layout.purpose !== 'ISOLATION' && barn.isolated > 0 && (
                     <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-danger">
                       <ShieldPlus className="h-3.5 w-3.5" aria-hidden />
-                      {t`Đang cách ly · ${barn.isolated} con`}
+                      {t`Đang cách ly · ${{ isolated: barn.isolated }} con`}
                     </span>
                   )}
                   <span className="hidden text-[13px] font-semibold text-ink-muted sm:inline">

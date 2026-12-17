@@ -45,11 +45,11 @@ export const ChangeSlotDialog: React.FC<ChangeSlotDialogProps> = ({ cow, barn, o
 
   return (
     <Dialog
-      title={t`Đổi ô cho bò ${cow.code}`}
+      title={t`Đổi ô cho bò ${{ cattleCode: cow.code }}`}
       description={
         <>
           {barn.name}
-          {cow.slotNo != null && t` · đang ở ô ${cow.slotNo}`}
+          {cow.slotNo != null && t` · đang ở ô ${{ slot: cow.slotNo }}`}
         </>
       }
       onClose={onClose}
@@ -84,7 +84,7 @@ export const ChangeSlotDialog: React.FC<ChangeSlotDialogProps> = ({ cow, barn, o
       }
     >
       <SlotPicker
-        label={t`Ô trong ${barn.name}`}
+        label={t`Ô trong ${{ barnName: barn.name }}`}
         rowCount={barn.layout.rowCount ?? 1}
         slotsPerRow={barn.layout.slotsPerRow ?? barn.capacity}
         occupied={occupied}

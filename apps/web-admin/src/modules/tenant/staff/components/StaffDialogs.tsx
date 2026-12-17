@@ -327,7 +327,7 @@ export const ResetCodeDialog: React.FC<{ worker: Worker; onClose: () => void }> 
             )}
           </button>
           <span className="text-[13px] text-ink-muted">
-            {t`Dùng một lần, hết hạn lúc ${format.date(code.expiresAt, 'dateTime')}.`}
+            {t`Dùng một lần, hết hạn lúc ${{ expiresAt: format.date(code.expiresAt, 'dateTime') }}.`}
           </span>
           <p className="m-0 text-[14px] leading-[21px] text-ink">
             {t`Nhân viên mở app SmartCattle → Quên mật khẩu? → nhập mã này và mật khẩu mới. Mọi điện thoại đang đăng nhập sẽ bị đăng xuất.`}

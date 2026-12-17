@@ -1,5 +1,13 @@
 import { useLingui } from '@lingui/react/macro';
-import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Plus, X } from 'lucide-react';
 import type { StockItem } from '@/api/tenant/inventory';
@@ -24,9 +32,7 @@ const boxesFixed = (el: Element) => {
   );
 };
 
-export type ItemSelection =
-  | { kind: 'existing'; itemId: string }
-  | { kind: 'new'; name: string };
+export type ItemSelection = { kind: 'existing'; itemId: string } | { kind: 'new'; name: string };
 
 interface ItemComboboxProps {
   id: string;

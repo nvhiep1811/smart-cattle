@@ -10,7 +10,6 @@ export type SubscriptionOrder = Orders['schemas']['Order'];
 export type Checkout = Orders['schemas']['Checkout'];
 export type OrderOperation = SubscriptionOrder['operation'];
 
-
 export const listServicePlans = () =>
   apiRequest<ServicePlan[]>('/service-plans', { anonymous: true });
 

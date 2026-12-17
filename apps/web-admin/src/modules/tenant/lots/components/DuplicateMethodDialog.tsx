@@ -24,7 +24,7 @@ export const DuplicateMethodDialog: React.FC<{
   const [name, setName] = draft.useField('name', () => {
     const free = (n: string) =>
       !taken.some((t) => t.trim().toLocaleLowerCase('vi') === n.toLocaleLowerCase('vi'));
-    const base = t`${source.trim()} (bản sao)`;
+    const base = t`${{ source: source.trim() }} (bản sao)`;
     for (let i = 2; !free(base) && i < 100; i++) if (free(`${base} ${i}`)) return `${base} ${i}`;
     return base;
   });

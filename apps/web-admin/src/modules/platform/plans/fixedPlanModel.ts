@@ -54,8 +54,15 @@ const roundHalfUp = (numerator: number, denominator: number): number =>
   Math.floor((numerator * 2 + denominator) / (2 * denominator));
 
 /** Mirrors backend FixedPlanPricing.savings(monthly, yearly) using exact integer VND math. */
-export const computePeriodSavings = (monthlyPriceVnd: number, yearlyPriceVnd: number): FixedPeriodSavings => {
-  if (!Number.isInteger(monthlyPriceVnd) || monthlyPriceVnd < 0 || monthlyPriceVnd > MAX_PRICE_VND) {
+export const computePeriodSavings = (
+  monthlyPriceVnd: number,
+  yearlyPriceVnd: number,
+): FixedPeriodSavings => {
+  if (
+    !Number.isInteger(monthlyPriceVnd) ||
+    monthlyPriceVnd < 0 ||
+    monthlyPriceVnd > MAX_PRICE_VND
+  ) {
     throw new RangeError('monthlyPriceVnd out of range');
   }
   if (!Number.isInteger(yearlyPriceVnd) || yearlyPriceVnd < 0 || yearlyPriceVnd > MAX_PRICE_VND) {
@@ -124,7 +131,10 @@ export interface ParsedFixedDraft {
   policy: FixedPolicyState | null;
 }
 
-export const parseFixedDraft = (draft: FixedPlanDraft, isDefaultPlan: boolean): ParsedFixedDraft => {
+export const parseFixedDraft = (
+  draft: FixedPlanDraft,
+  isDefaultPlan: boolean,
+): ParsedFixedDraft => {
   const errors: Partial<Record<FixedFieldKey, string>> = {};
 
   let tierRank: number | null = null;

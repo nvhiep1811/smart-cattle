@@ -67,8 +67,17 @@ export const MedicalStatusIcon: React.FC<{
       : '';
 
   return (
-    <span {...a11y} className={`inline-flex shrink-0 items-center justify-center ${blink} ${className}`}>
-      <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden className="block overflow-visible">
+    <span
+      {...a11y}
+      className={`inline-flex shrink-0 items-center justify-center ${blink} ${className}`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width={size}
+        height={size}
+        aria-hidden
+        className="block overflow-visible"
+      >
         <path
           d={CROSS}
           fill={fill}

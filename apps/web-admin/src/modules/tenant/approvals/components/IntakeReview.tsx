@@ -73,9 +73,9 @@ export const IntakeReview: React.FC<{ taskId: string }> = ({ taskId }) => {
         iso,
         title: iso ? t`Cách ly` : (rows[0]?.barnName ?? order.barnName ?? ''),
         sub: iso
-          ? t`${rows.length} · ${who} chuyển`
+          ? t`${{ rowCount: rows.length }} · ${who} chuyển`
           : rows.every((r) => r.barnId === order.barnId)
-            ? t`${rows.length} · như phiếu`
+            ? t`${{ rowCount: rows.length }} · như phiếu`
             : `${rows.length}`,
         rows,
       };
@@ -97,7 +97,7 @@ export const IntakeReview: React.FC<{ taskId: string }> = ({ taskId }) => {
             <Trans>Đối soát</Trans>
           </strong>
           <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink-muted tabular-nums">
-            {t`${lines.length}/${lines.length} thẻ`}{' '}
+            {t`${{ lineCount: lines.length }}/${{ lineCount: lines.length }} thẻ`}{' '}
             <span className="font-extrabold text-brand-ink">✓</span>
             {` · ${kg(total)} kg`}
             {price != null
@@ -114,20 +114,20 @@ export const IntakeReview: React.FC<{ taskId: string }> = ({ taskId }) => {
             [
               t`Thẻ tai`,
               ownTags > 0
-                ? t`${order.lines.length - ownTags} thẻ kho · ${ownTags} thẻ có sẵn`
+                ? t`${{ missingTags: order.lines.length - ownTags }} thẻ kho · ${ownTags} thẻ có sẵn`
                 : `${first} → ${last}`,
-              t`${lines.length}/${lines.length} ✓`,
+              t`${{ lineCount: lines.length }}/${{ lineCount: lines.length }} ✓`,
             ],
             [
               t`Tổng cân`,
-              t`${kg(total)} kg · TB ${kg(weights.length ? Math.round(total / weights.length) : null)}`,
+              t`${{ totalWeight: kg(total) }} kg · TB ${{ averageWeight: kg(weights.length ? Math.round(total / weights.length) : null) }}`,
               weights.length ? `${kg(Math.min(...weights))} – ${kg(Math.max(...weights))}` : '',
             ],
             ...(price != null
               ? [
                   [
                     t`Tiền`,
-                    t`${lines.length} × ${kg(price / 1e6)} tr = ${(price * lines.length).toLocaleString('vi-VN')} đ`,
+                    t`${{ lineCount: lines.length }} × ${{ priceMillions: kg(price / 1e6) }} tr = ${{ totalPrice: (price * lines.length).toLocaleString('vi-VN') }} đ`,
                     '',
                   ],
                 ]
@@ -152,7 +152,7 @@ export const IntakeReview: React.FC<{ taskId: string }> = ({ taskId }) => {
                 <Trans>Chứng từ</Trans>
               </span>
               <span className={papers.length ? 'text-ink' : 'text-ink-muted'}>
-                {papers.length ? t`${papers.length} tài liệu` : t`Chưa có tài liệu`}
+                {papers.length ? t`${{ paperCount: papers.length }} tài liệu` : t`Chưa có tài liệu`}
               </span>
             </span>
             {papers.length > 0 && (
@@ -166,12 +166,12 @@ export const IntakeReview: React.FC<{ taskId: string }> = ({ taskId }) => {
 
       <section className="flex flex-col gap-1.5">
         <div className="flex justify-between px-4 text-[13px] font-semibold text-ink-muted">
-          <span>{t`${lines.length} con`}</span>
+          <span>{t`${{ lineCount: lines.length }} con`}</span>
           {look > 0 && <span className="text-danger">{t`${look} cần xem`}</span>}
         </div>
         <div
           role="listbox"
-          aria-label={t`${lines.length} con`}
+          aria-label={t`${{ lineCount: lines.length }} con`}
           className="overflow-hidden rounded-xl bg-surface shadow-[0_0_0_1px_var(--color-line)]"
         >
           {groups.map((g, gi) => (
@@ -342,7 +342,7 @@ const CowFrame: React.FC<{
               {line.earTagCode ?? t`Chưa có số`}
             </strong>
             <span className="truncate text-[13px] text-white/85">
-              {t`Con ${line.position + 1} / ${order.lines.length}`}
+              {t`Con ${{ position: line.position + 1 }} / ${{ orderSize: order.lines.length }}`}
               {` · ${line.tagSource === 'ON_COW' ? t`thẻ có sẵn` : t`thẻ kho`}`}
               {line.recordedAt ? ` · ${t`ghi`} ${line.recordedAt.slice(11, 16)}` : ''}
               {line.recordedByName ? ` · ${line.recordedByName}` : ''}
@@ -371,7 +371,7 @@ const CowFrame: React.FC<{
                 {image.url && (
                   <img
                     src={image.url}
-                    alt={t`Ảnh da ${line.earTagCode}`}
+                    alt={t`Ảnh da ${{ earTag: line.earTagCode }}`}
                     className="h-full w-full object-cover"
                   />
                 )}
@@ -404,7 +404,7 @@ const CowFrame: React.FC<{
                   <button
                     key={s.id}
                     type="button"
-                    aria-label={t`Ảnh ${i + 1}`}
+                    aria-label={t`Ảnh ${{ number: i + 1 }}`}
                     onClick={() => setShot({ cow: position, at: i })}
                     className={`cursor-pointer rounded-[10px] border-2 bg-transparent p-0.5 ${i === index ? VERDICT_TONE[scanVerdict(s)].border : 'border-transparent'}`}
                   >
@@ -425,7 +425,7 @@ const CowFrame: React.FC<{
                 <Trans>Ảnh thường</Trans>
               </strong>
               <span className="ml-auto text-[12.5px] text-ink-muted tabular-nums">
-                {t`ảnh ${index + 1} · ${scan.takenAt.slice(11, 16)}`}
+                {t`ảnh ${{ index: index + 1 }} · ${{ scanTime: scan.takenAt.slice(11, 16) }}`}
               </span>
             </div>
           )}
@@ -442,7 +442,7 @@ const CowFrame: React.FC<{
                     {said.title}
                   </strong>
                   <span className="ml-auto text-[12.5px] text-ink-muted tabular-nums">
-                    {t`ảnh ${index + 1} · ${scan.takenAt.slice(11, 16)}`}
+                    {t`ảnh ${{ index: index + 1 }} · ${{ scanTime: scan.takenAt.slice(11, 16) }}`}
                   </span>
                 </div>
                 <p className="m-0 text-[14.5px] leading-[1.45] text-ink">{said.body}</p>
@@ -458,7 +458,7 @@ const CowFrame: React.FC<{
               <span className="w-[92px] shrink-0 text-ink-muted">
                 <Trans>Cân</Trans>
               </span>
-              <b className="tabular-nums">{t`${kg(line.weightKg)} kg`}</b>
+              <b className="tabular-nums">{t`${{ weight: kg(line.weightKg) }} kg`}</b>
             </div>
             <div className="flex min-h-[46px] items-center gap-3 border-t border-line px-4 text-[14.5px]">
               <span className="w-[92px] shrink-0 text-ink-muted">
@@ -529,7 +529,7 @@ const CowFrame: React.FC<{
                     <Trans>Cách ly</Trans>
                   </b>
                   <span className="ml-auto truncate text-[13px] text-ink-muted">
-                    {t`${line.recordedByName ?? ''} chuyển · phiếu là ${order.barnName ?? ''}`}
+                    {t`${{ recorder: line.recordedByName ?? '' }} chuyển · phiếu là ${{ barnName: order.barnName ?? '' }}`}
                   </span>
                 </>
               ) : (
@@ -553,7 +553,7 @@ const CowFrame: React.FC<{
             onClick={() => go(next)}
             className="inline-flex h-[46px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border-0 bg-ink text-[14.5px] font-extrabold text-surface"
           >
-            {t`Con sau · ${next.earTagCode ?? t`chưa có số`}`}
+            {t`Con sau · ${{ nextTag: next.earTagCode ?? t`chưa có số` }}`}
             <ChevronRight className="h-4 w-4" aria-hidden />
           </button>
         </footer>

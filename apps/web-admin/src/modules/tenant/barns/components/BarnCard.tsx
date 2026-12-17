@@ -163,7 +163,7 @@ export const BarnCard: React.FC<BarnCardProps> = ({
             <button
               type="button"
               onClick={onSetup}
-              aria-label={t`Thiết lập ${barn.name}`}
+              aria-label={t`Thiết lập ${{ barnName: barn.name }}`}
               title={t`Thiết lập chuồng`}
               className={`${glassIconButtonClass} relative z-40`}
             >
@@ -176,8 +176,10 @@ export const BarnCard: React.FC<BarnCardProps> = ({
       <div
         role="img"
         aria-label={
-          t`${barn.occupancy} trên ${barn.capacity} chỗ, ${barn.attention.length} con cần chú ý` +
-          (herd ? `, ${herd.lots.map((l) => `${l.name} ${t`${l.count} con`}`).join(', ')}` : '')
+          t`${{ occupancy: barn.occupancy }} trên ${{ capacity: barn.capacity }} chỗ, ${{ attentionCount: barn.attention.length }} con cần chú ý` +
+          (herd
+            ? `, ${herd.lots.map((l) => `${l.name} ${t`${{ count: l.count }} con`}`).join(', ')}`
+            : '')
         }
         className="relative flex flex-1 flex-col justify-center border-y border-line bg-white bg-[linear-gradient(rgba(15,23,42,0.045)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.045)_1px,transparent_1px)] bg-[size:24px_24px] py-3.5 pl-8 pr-6 dark:bg-[#04100b] dark:bg-[linear-gradient(rgba(52,211,153,0.07)_1px,transparent_1px),linear-gradient(90deg,rgba(52,211,153,0.07)_1px,transparent_1px)]"
       >

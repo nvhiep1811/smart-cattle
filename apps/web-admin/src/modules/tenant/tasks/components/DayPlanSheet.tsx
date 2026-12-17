@@ -55,7 +55,9 @@ export const DayPlanSheet: React.FC<{
   // The lot the person keeps (one worker, one lot), from the lots' keepers rather than barns given to people.
   const keeping = useRunningLotKeepers().data;
   const mine = workerId
-    ? lots.find((l) => keeping?.some((k) => k.membershipId === workerId && k.productionBatchId === l.id))
+    ? lots.find((l) =>
+        keeping?.some((k) => k.membershipId === workerId && k.productionBatchId === l.id),
+      )
     : undefined;
   const [lotId, setLotId] = useState<string | null>(null);
   const lot = lots.find((l) => l.id === lotId) ?? mine ?? lots[0];
@@ -70,7 +72,7 @@ export const DayPlanSheet: React.FC<{
 
   const earliest =
     nowMin != null ? clock(Math.min(Math.ceil(nowMin / 15) * 15, 23 * 60 + 45)) : undefined;
-  const label = nowMin != null ? t`Hôm nay · ${dayMonth(date)}` : dayMonth(date);
+  const label = nowMin != null ? t`Hôm nay · ${{ date: dayMonth(date) }}` : dayMonth(date);
 
   // One edit per time of day, in turn; the first that splits the lot off asks for the new method's name.
   const send = async (changes: CarePlanEdit[], newMethodName?: string) => {

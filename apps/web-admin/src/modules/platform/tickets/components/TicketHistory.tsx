@@ -203,7 +203,7 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({ filters, onFilters
             searching
               ? {
                   title: t`Không có đơn khớp`,
-                  description: t`Không tìm thấy “${filters.q.trim()}”.`,
+                  description: t`Không tìm thấy “${{ query: filters.q.trim() }}”.`,
                 }
               : { title: t`Không có đơn nào khớp bộ lọc` }
           }

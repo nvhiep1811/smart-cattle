@@ -69,7 +69,11 @@ export const CaseReturnSection: React.FC<{ item: CaseSummary; today: string }> =
   return (
     <IosSection title={t`Về chuồng`}>
       {live ? (
-        <IosRow label={item.homeBarnName ? t`Đưa về ${item.homeBarnName}` : t`Đưa về chuồng`}>
+        <IosRow
+          label={
+            item.homeBarnName ? t`Đưa về ${{ homeBarn: item.homeBarnName }}` : t`Đưa về chuồng`
+          }
+        >
           {item.returnAssignee ?? '—'} · {item.returnAt?.slice(11, 16)} ·{' '}
           {item.returnReview === 'SUBMITTED'
             ? t`đã đưa về, chờ bạn duyệt`
@@ -96,7 +100,7 @@ export const CaseReturnSection: React.FC<{ item: CaseSummary; today: string }> =
               options={choices.map((b) => ({
                 value: b.id,
                 label: b.name,
-                description: t`còn ${b.capacity - b.occupancy} chỗ`,
+                description: t`còn ${{ available: b.capacity - b.occupancy }} chỗ`,
               }))}
             />
           )}
@@ -116,7 +120,7 @@ export const CaseReturnSection: React.FC<{ item: CaseSummary; today: string }> =
               nowMin={now.getHours() * 60 + now.getMinutes()}
               primary
               busy={give.isPending}
-              label={t`Giao đưa ${item.cattleCode} về chuồng lúc ${time}`}
+              label={t`Giao đưa ${{ cattleCode: item.cattleCode }} về chuồng lúc ${time}`}
               onPick={(membershipId) =>
                 give.mutate({
                   id: item.id,

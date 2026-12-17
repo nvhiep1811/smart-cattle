@@ -423,7 +423,9 @@ const Funnel: React.FC<{
                 aria-selected={on}
                 onClick={() => setScope(key)}
                 className={`cursor-pointer rounded-full border-0 px-2.5 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-focus ${
-                  on ? 'bg-surface font-bold text-ink shadow-xs' : 'bg-transparent text-ink-muted hover:text-ink'
+                  on
+                    ? 'bg-surface font-bold text-ink shadow-xs'
+                    : 'bg-transparent text-ink-muted hover:text-ink'
                 }`}
               >
                 {label}

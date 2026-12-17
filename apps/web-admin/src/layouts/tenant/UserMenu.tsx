@@ -106,7 +106,9 @@ export const UserMenu = () => {
               <span className="flex min-w-0 flex-1 flex-col">
                 <span>{t`Tài khoản`}</span>
                 {planLine && (
-                  <span className="truncate text-[12.5px] font-medium text-ink-muted">{planLine}</span>
+                  <span className="truncate text-[12.5px] font-medium text-ink-muted">
+                    {planLine}
+                  </span>
                 )}
               </span>
             </button>

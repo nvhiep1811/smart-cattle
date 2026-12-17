@@ -1,9 +1,5 @@
 export type SyncEventKind =
-  | 'INITIAL_SYNC'
-  | 'APP_OPEN'
-  | 'ONLINE_RECOVERY'
-  | 'OUTBOX_FLUSH'
-  | 'MANUAL_REFRESH';
+  'INITIAL_SYNC' | 'APP_OPEN' | 'ONLINE_RECOVERY' | 'OUTBOX_FLUSH' | 'MANUAL_REFRESH';
 
 export type SyncEventLabelKey =
   | 'initial_sync'

@@ -81,7 +81,11 @@ export const SelfIntakeTable: React.FC<SelfIntakeTableProps> = ({
     onImportCsv(text);
   };
 
-  const maybeHandlePaste = (e: React.ClipboardEvent<HTMLElement>, rowIdx: number, col: 0 | 1 | 2) => {
+  const maybeHandlePaste = (
+    e: React.ClipboardEvent<HTMLElement>,
+    rowIdx: number,
+    col: 0 | 1 | 2,
+  ) => {
     if (!onPasteGrid || e.defaultPrevented) return;
     const text = e.clipboardData.getData('text/plain');
     if (!isGridPaste(text)) return;
@@ -199,7 +203,10 @@ export const SelfIntakeTable: React.FC<SelfIntakeTableProps> = ({
       )}
 
       {importNotice && (
-        <p role="status" className="m-0 text-[12.5px] font-medium text-[#b45309] dark:text-[#fbbf24]">
+        <p
+          role="status"
+          className="m-0 text-[12.5px] font-medium text-[#b45309] dark:text-[#fbbf24]"
+        >
           {importNotice}
         </p>
       )}

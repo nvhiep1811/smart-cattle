@@ -195,7 +195,7 @@ export const PeopleBoard: React.FC<{
                   nowMin={nowMin}
                   primary={false}
                   busy={pending.has(keyOf(i))}
-                  label={t`Giao ${i.title} lúc ${clock(from)}`}
+                  label={t`Giao ${{ title: i.title }} lúc ${{ startTime: clock(from) }}`}
                   compact
                   onPick={(m) => onAssign(i, m)}
                 />
@@ -251,127 +251,127 @@ export const PeopleBoard: React.FC<{
                 scrollX.left ? 'shadow-[inset_-1px_0_0_var(--color-line)]' : ''
               }`}
             />
-          <div className="flex flex-col gap-1.5 border-l border-line bg-[color-mix(in_srgb,#ff9500_6%,var(--color-surface))] px-3 py-2.5">
-            <span className="flex items-center gap-2.5">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface-sunken text-ink-muted">
-                <Users className="h-[18px] w-[18px]" aria-hidden />
-              </span>
-              <span className="flex min-w-0 flex-col">
-                <strong className="text-[15px] text-ink">
-                  <Trans>Chưa có người</Trans>
-                </strong>
-                <span
-                  className={`text-[12.5px] ${open.length ? 'font-semibold text-[#c93400] dark:text-[#ffb340]' : 'text-ink-muted'}`}
-                >
-                  {open.length ? t`${open.length} việc cần người` : t`Đã giao hết`}
+            <div className="flex flex-col gap-1.5 border-l border-line bg-[color-mix(in_srgb,#ff9500_6%,var(--color-surface))] px-3 py-2.5">
+              <span className="flex items-center gap-2.5">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface-sunken text-ink-muted">
+                  <Users className="h-[18px] w-[18px]" aria-hidden />
                 </span>
-              </span>
-            </span>
-            <span className="block h-1 rounded-full bg-surface-sunken" />
-          </div>
-          {cols.map((p) => {
-            const status = statusOf(p, nowMin, phases);
-            const held = p.spans.reduce((n, s) => n + (s.to - s.from), 0);
-            const done = p.spans
-              .filter((s) => s.task.status === 'COMPLETED')
-              .reduce((n, s) => n + (s.to - s.from), 0);
-            return (
-              <div key={p.id} className="flex flex-col gap-1.5 border-l border-line px-3 py-2.5">
-                <span className="flex items-center gap-2.5">
-                  <PersonMark person={p} size={36} busy={status.busy} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <strong className="truncate text-[15px] text-ink">{p.short}</strong>
-                    <span
-                      className={`truncate text-[12.5px] ${status.busy ? 'font-semibold text-brand-ink' : status.waiting ? 'font-semibold text-[#b45309] dark:text-[#fbbf24]' : 'text-ink-muted'}`}
-                    >
-                      {status.text}
-                    </span>
-                  </span>
-                  <strong
-                    className="shrink-0 text-[14px] text-ink-muted tabular-nums"
-                    title={t`Giờ đã nhận trong ngày`}
-                  >
-                    {gio(held)}
+                <span className="flex min-w-0 flex-col">
+                  <strong className="text-[15px] text-ink">
+                    <Trans>Chưa có người</Trans>
                   </strong>
-                </span>
-                <span className="block h-1 overflow-hidden rounded-full bg-surface-sunken">
                   <span
-                    className="block h-full rounded-full bg-brand"
-                    style={{ width: `${held ? (done / held) * 100 : 0}%` }}
-                  />
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="relative grid" style={{ ...grid, height }}>
-          {/* Hour labels stay pinned on the left when scrolling horizontally across columns. */}
-          <div
-            className={`sticky left-0 z-10 bg-surface ${
-              scrollX.left ? 'shadow-[inset_-1px_0_0_var(--color-line)]' : ''
-            }`}
-          >
-            {hours.map((h) => (
-              <span
-                key={h}
-                className="absolute right-2 -translate-y-1/2 text-[12px] font-semibold text-ink-muted tabular-nums"
-                style={{ top: y(h) + 8 }}
-              >
-                {clock(h)}
-              </span>
-            ))}
-            {nowMin != null && nowMin >= top0 && nowMin <= end && (
-              <span
-                className="pointer-events-none absolute left-1 z-20 -translate-y-1/2 rounded-full bg-[#d70015] px-1.5 text-[11px] font-bold leading-5 text-white tabular-nums"
-                style={{ top: y(nowMin) + 8 }}
-              >
-                {clock(nowMin)}
-              </span>
-            )}
-          </div>
-          {[null, ...cols].map((p) => (
-            <div
-              key={p?.id ?? 'open'}
-              className={`relative border-l border-line ${p ? '' : 'bg-[color-mix(in_srgb,#ff9500_4%,var(--color-surface))]'}`}
-              style={{
-                backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR}px)`,
-                backgroundPositionY: 8,
-              }}
-            >
-              {!p &&
-                openBlocks.map((b) => (
-                  <div
-                    key={b.key}
-                    className="absolute inset-x-1.5 z-[1]"
-                    style={{ top: b.top + 8 }}
+                    className={`text-[12.5px] ${open.length ? 'font-semibold text-[#c93400] dark:text-[#ffb340]' : 'text-ink-muted'}`}
                   >
-                    {b.node(b.h)}
-                  </div>
-                ))}
-              {p && (
-                <PersonColumn
-                  person={p}
-                  top0={top0}
-                  nowMin={nowMin}
-                  free={win}
-                  owner={owner}
-                  colorOf={colorOf}
-                  reviews={reviews}
-                  onGive={onGive}
-                />
+                    {open.length ? t`${{ openCount: open.length }} việc cần người` : t`Đã giao hết`}
+                  </span>
+                </span>
+              </span>
+              <span className="block h-1 rounded-full bg-surface-sunken" />
+            </div>
+            {cols.map((p) => {
+              const status = statusOf(p, nowMin, phases);
+              const held = p.spans.reduce((n, s) => n + (s.to - s.from), 0);
+              const done = p.spans
+                .filter((s) => s.task.status === 'COMPLETED')
+                .reduce((n, s) => n + (s.to - s.from), 0);
+              return (
+                <div key={p.id} className="flex flex-col gap-1.5 border-l border-line px-3 py-2.5">
+                  <span className="flex items-center gap-2.5">
+                    <PersonMark person={p} size={36} busy={status.busy} />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <strong className="truncate text-[15px] text-ink">{p.short}</strong>
+                      <span
+                        className={`truncate text-[12.5px] ${status.busy ? 'font-semibold text-brand-ink' : status.waiting ? 'font-semibold text-[#b45309] dark:text-[#fbbf24]' : 'text-ink-muted'}`}
+                      >
+                        {status.text}
+                      </span>
+                    </span>
+                    <strong
+                      className="shrink-0 text-[14px] text-ink-muted tabular-nums"
+                      title={t`Giờ đã nhận trong ngày`}
+                    >
+                      {gio(held)}
+                    </strong>
+                  </span>
+                  <span className="block h-1 overflow-hidden rounded-full bg-surface-sunken">
+                    <span
+                      className="block h-full rounded-full bg-brand"
+                      style={{ width: `${held ? (done / held) * 100 : 0}%` }}
+                    />
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="relative grid" style={{ ...grid, height }}>
+            {/* Hour labels stay pinned on the left when scrolling horizontally across columns. */}
+            <div
+              className={`sticky left-0 z-10 bg-surface ${
+                scrollX.left ? 'shadow-[inset_-1px_0_0_var(--color-line)]' : ''
+              }`}
+            >
+              {hours.map((h) => (
+                <span
+                  key={h}
+                  className="absolute right-2 -translate-y-1/2 text-[12px] font-semibold text-ink-muted tabular-nums"
+                  style={{ top: y(h) + 8 }}
+                >
+                  {clock(h)}
+                </span>
+              ))}
+              {nowMin != null && nowMin >= top0 && nowMin <= end && (
+                <span
+                  className="pointer-events-none absolute left-1 z-20 -translate-y-1/2 rounded-full bg-[#d70015] px-1.5 text-[11px] font-bold leading-5 text-white tabular-nums"
+                  style={{ top: y(nowMin) + 8 }}
+                >
+                  {clock(nowMin)}
+                </span>
               )}
             </div>
-          ))}
-          {nowMin != null && nowMin >= top0 && nowMin <= end && (
-            <div
-              className="pointer-events-none absolute inset-x-0 z-[5]"
-              style={{ top: y(nowMin) + 8 }}
-            >
-              <span className="absolute left-[60px] right-0 h-0.5 -translate-y-1/2 bg-[#d70015]" />
-            </div>
-          )}
-        </div>
+            {[null, ...cols].map((p) => (
+              <div
+                key={p?.id ?? 'open'}
+                className={`relative border-l border-line ${p ? '' : 'bg-[color-mix(in_srgb,#ff9500_4%,var(--color-surface))]'}`}
+                style={{
+                  backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR}px)`,
+                  backgroundPositionY: 8,
+                }}
+              >
+                {!p &&
+                  openBlocks.map((b) => (
+                    <div
+                      key={b.key}
+                      className="absolute inset-x-1.5 z-[1]"
+                      style={{ top: b.top + 8 }}
+                    >
+                      {b.node(b.h)}
+                    </div>
+                  ))}
+                {p && (
+                  <PersonColumn
+                    person={p}
+                    top0={top0}
+                    nowMin={nowMin}
+                    free={win}
+                    owner={owner}
+                    colorOf={colorOf}
+                    reviews={reviews}
+                    onGive={onGive}
+                  />
+                )}
+              </div>
+            ))}
+            {nowMin != null && nowMin >= top0 && nowMin <= end && (
+              <div
+                className="pointer-events-none absolute inset-x-0 z-[5]"
+                style={{ top: y(nowMin) + 8 }}
+              >
+                <span className="absolute left-[60px] right-0 h-0.5 -translate-y-1/2 bg-[#d70015]" />
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -484,7 +484,7 @@ const TaskBlock: React.FC<{
         boxShadow: `0 0 0 1px color-mix(in srgb, ${color} ${done ? 16 : 30}%, transparent)`,
       }}
       className={`relative flex flex-col justify-between overflow-hidden rounded-[10px] px-2.5 py-2 ${done ? 'opacity-70' : ''}`}
-      title={`${task.title ?? ''} · ${clock(from)}–${clock(to)}${due != null ? t` · hạn ${clock(due)}` : ''}`}
+      title={`${task.title ?? ''} · ${clock(from)}–${clock(to)}${due != null ? t` · hạn ${{ deadline: clock(due) }}` : ''}`}
     >
       <span className="flex min-w-0 items-center gap-1.5">
         <span

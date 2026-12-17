@@ -145,7 +145,9 @@ export const WorkerPanel: React.FC<{
     return {
       id: b.id,
       name: b.name,
-      sub: [info ? t`${info.occupancy} con` : null, lot?.name].filter(Boolean).join(' · '),
+      sub: [info ? t`${{ occupancy: info.occupancy }} con` : null, lot?.name]
+        .filter(Boolean)
+        .join(' · '),
     };
   });
 
@@ -230,12 +232,12 @@ export const WorkerPanel: React.FC<{
                 tasks.isLoading
                   ? '…'
                   : today.list.length
-                    ? t`${today.done}/${today.list.length} việc xong · ${duration(today.minutes)}`
+                    ? t`${{ done: today.done }}/${{ total: today.list.length }} việc xong · ${{ duration: duration(today.minutes) }}`
                     : t`Chưa có việc`
               }
               sub={
                 today.next
-                  ? t`Tiếp theo ${hhmm(today.next.scheduledAt)}` +
+                  ? t`Tiếp theo ${{ nextTime: hhmm(today.next.scheduledAt) }}` +
                     ` · ${today.next.title ?? t`Việc theo lịch`}`
                   : undefined
               }
@@ -270,12 +272,12 @@ export const WorkerPanel: React.FC<{
               icon={w.employmentType === 'SEASONAL' ? Leaf : Briefcase}
               color="#7c3aed"
               label={t`Hợp đồng`}
-              value={`${employment.label}${w.startDate ? t` · từ ${fullDate(w.startDate)}` : ''}`}
+              value={`${employment.label}${w.startDate ? t` · từ ${{ startDate: fullDate(w.startDate) }}` : ''}`}
               sub={
                 left != null
                   ? left < 0
-                    ? t`Đã hết hạn ${fullDate(w.endDate)}`
-                    : t`Còn ${left} ngày · đến ${fullDate(w.endDate)}`
+                    ? t`Đã hết hạn ${{ endDate: fullDate(w.endDate) }}`
+                    : t`Còn ${left} ngày · đến ${{ endDate: fullDate(w.endDate) }}`
                   : undefined
               }
               tone={left != null && left <= 30 ? 'text-[#c2410c] dark:text-[#fdba74]' : 'text-ink'}
@@ -291,8 +293,8 @@ export const WorkerPanel: React.FC<{
               sub={
                 w.invitation?.expiresAt
                   ? w.state === 'INVITED'
-                    ? t`Hết hạn ${formatInboxTime(w.invitation.expiresAt)}`
-                    : t`Hết hạn lúc ${formatInboxTime(w.invitation.expiresAt)}`
+                    ? t`Hết hạn ${{ expiresAt: formatInboxTime(w.invitation.expiresAt) }}`
+                    : t`Hết hạn lúc ${{ expiresAt: formatInboxTime(w.invitation.expiresAt) }}`
                   : t`Tạo mã kích hoạt để nhân viên vào app`
               }
             />
@@ -307,7 +309,7 @@ export const WorkerPanel: React.FC<{
                 w.lastSyncAt
                   ? sync != null && sync >= STALE_SYNC_DAYS
                     ? t`Chưa cập nhật ${sync} ngày`
-                    : t`Cập nhật ${formatInboxTime(w.lastSyncAt)}`
+                    : t`Cập nhật ${{ lastSync: formatInboxTime(w.lastSyncAt) }}`
                   : t`Chưa cập nhật lần nào`
               }
               sub={
@@ -334,8 +336,8 @@ export const WorkerPanel: React.FC<{
               icon={Trophy}
               color="#ca8a04"
               label={t`Đã làm`}
-              value={t`${summary.data.tasksCompleted}/${summary.data.tasksAssigned} việc hoàn thành`}
-              sub={t`${summary.data.healthRecords} lần ghi sức khoẻ · ${summary.data.vaccinations} mũi tiêm`}
+              value={t`${{ completed: summary.data.tasksCompleted }}/${{ assigned: summary.data.tasksAssigned }} việc hoàn thành`}
+              sub={t`${{ healthRecords: summary.data.healthRecords }} lần ghi sức khoẻ · ${{ vaccinations: summary.data.vaccinations }} mũi tiêm`}
             />
           )}
         </IosSection>
