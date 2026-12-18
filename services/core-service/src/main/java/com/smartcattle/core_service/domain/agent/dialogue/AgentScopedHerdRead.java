@@ -39,15 +39,22 @@ final class AgentScopedHerdRead {
         if (before.matches(".*\\b(?:theo(?: tung)?|by|per|moi|tung|each)") && after.isEmpty()) {
             return Optional.empty();
         }
-        boolean barn = dimension.group().matches("chuong|barn");
+        String scope = dimension.group();
+        boolean barn = scope.matches("chuong|barn");
         boolean vi = "vi".equals(locale.getLanguage());
         String name = AFTER_NAME.split(after, 2)[0].strip();
         boolean followUp = isFollowUp(before, text);
         boolean counting = HEADCOUNT.matcher(text).find() || (followUp && followsCount(history));
-        boolean multiple = dimension.find() && !text.substring(dimension.end()).strip().matches("do(?: .*|)");
-        if (!counting || multiple
-                || OTHER_MEASURE.matcher(text).find() || name.isBlank() || name.matches("do|nay|kia")) {
+        if (!counting || OTHER_MEASURE.matcher(text).find() || name.isBlank() || name.matches("do|nay|kia")) {
             return Optional.of(clarify(vi, null));
+        }
+        // Only an explicit restriction such as "chỉ trả lời cho lô đó" refers back to the first group.
+        while (dimension.find()) {
+            if (!scope.equals(dimension.group())
+                    || !text.substring(0, dimension.start()).matches(".*\\b(?:chi|rieng) (?:tra loi )?(?:cho )?")
+                    || !text.substring(dimension.end()).matches(" do(?: .*)?")) {
+                return Optional.of(clarify(vi, null));
+            }
         }
         var groups = counts.matching(farmId, name);
         var exact = groups.stream().filter(group -> group.barn() == barn)

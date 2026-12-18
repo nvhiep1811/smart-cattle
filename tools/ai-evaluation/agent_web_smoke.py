@@ -369,8 +369,11 @@ class AgentBrowserSmoke(unittest.TestCase):
 
     def test_back_during_validation_does_not_leave_a_pending_turn(self):
         history = self.page.get_by_role("navigation", name="Hội thoại")
-        history.get_by_role("button", name="Hội thoại thứ hai", exact=True).click()
-        expect(self.page).to_have_url(re.compile(NEXT))
+        second = history.get_by_role("button", name="Hội thoại thứ hai", exact=True)
+        second.click()
+        expect(second).to_have_attribute("aria-current", "page")
+        # The empty conversation mounts a new composer after its messages load.
+        expect(self.page.get_by_text("Hôm nay muốn xem gì ở")).to_be_visible()
         probes = []
         self.page.route("**/cattle?*search=SC-26001*", lambda route: probes.append(route))
         prompt = "Bò SC-26001 đang thế nào?"
@@ -480,6 +483,7 @@ class AgentBrowserSmoke(unittest.TestCase):
         expect(card.first.get_by_role("button")).to_have_count(0)
         expect(card.last.get_by_text(re.compile("20:30"))).to_be_visible()
         expect(card.last.get_by_role("button", name="Xác nhận", exact=True)).to_be_enabled()
+        expect(self.composer).to_be_focused()
         self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("action-drafts", EDIT_ON_WIRE)])
         revised = self.proposals[-1]["proposal"]["proposalId"]
         self.assertNotEqual(revised, PROPOSAL)
@@ -489,6 +493,20 @@ class AgentBrowserSmoke(unittest.TestCase):
         card.last.get_by_role("button", name="Giao việc", exact=True).click()
         expect(card.last.get_by_text("Đã tạo xong")).to_be_visible()
         self.assertEqual(self.posts[2:], [("confirm", revised), ("execute", revised)])
+
+    def test_failed_inline_edit_is_recoverable_without_another_write(self):
+        self.send(REQUEST)
+        self.page.get_by_role("button", name="Soạn đề xuất", exact=True).click()
+        card = self.page.get_by_role("article", name=re.compile("Giao việc"))
+        card.get_by_role("button", name="Sửa: Hạn", exact=True).click()
+        card.get_by_label("Hạn", exact=True).fill("2026-12-08T20:30")
+        self.fail_next = True
+        card.get_by_role("button", name="Cập nhật đề xuất", exact=True).click()
+        expect(self.page.get_by_role("alert")).to_be_visible()
+        self.page.get_by_role("button", name="Sửa câu", exact=True).click()
+        expect(self.composer).to_have_value(EDIT_ON_WIRE)
+        expect(self.composer).to_be_focused()
+        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("action-drafts", EDIT_ON_WIRE)])
 
     def test_expired_proposal_cannot_be_confirmed(self):
         self.draft(CONV, expired=True)

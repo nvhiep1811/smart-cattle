@@ -596,6 +596,8 @@ const AssistantPage: React.FC = () => {
     latest?.toolName === 'work_task.create' && proposalState(latest, now) === 'pending';
   const editField = (field: WorkEdit, value: string, person?: Person) => {
     if (text.trim() || !hasRevisableProposal) return;
+    // Submitting replaces the editor and its trigger; keep keyboard focus in the conversation.
+    setFocusKey((k) => k + 1);
     void submit(workEditText(field, value, i18n.locale), 'act', undefined, person ? [person] : []);
   };
   const answer =

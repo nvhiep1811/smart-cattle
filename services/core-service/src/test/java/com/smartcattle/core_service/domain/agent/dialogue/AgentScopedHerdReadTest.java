@@ -73,6 +73,17 @@ class AgentScopedHerdReadTest {
         }
     }
 
+    @Test void aReferenceToTheSameLotCannotHideAnotherTarget() {
+        when(counts.matching(farm, "brahman 09 12")).thenReturn(List.of(lot));
+        for (String suffix : List.of("Và chuồng đó?", "Chỉ lô đó và lô Angus.",
+                "Và lô Đỏ đang nuôi bao nhiêu con?", "And barn Do?")) {
+            var turn = reader.resolve(farm, "Lô Brahman 09/12 có bao nhiêu con? " + suffix,
+                    List.of(), VI).orElseThrow();
+            assertThat(turn.kind()).as(suffix).isEqualTo(ReplyKind.CLARIFICATION);
+            assertThat(turn.data()).isNull();
+        }
+    }
+
     @Test void aBareFollowUpCannotAssumeHeadcountFromACapacityQuestion() {
         when(counts.matching(farm, "vo beo b2")).thenReturn(List.of(barn));
         var turn = reader.resolve(farm, "Còn chuồng Vỗ béo B2?",
