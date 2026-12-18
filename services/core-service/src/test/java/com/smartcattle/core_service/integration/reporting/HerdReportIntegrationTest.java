@@ -6,6 +6,7 @@ import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
+import com.smartcattle.core_service.domain.reporting.repository.HerdReportRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -42,6 +43,7 @@ class HerdReportIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired UserRepository users;
     @Autowired JwtService tokens;
+    @Autowired HerdReportRepository reports;
 
     record Actor(UUID user, UUID farm, String bearer) { }
 
@@ -82,6 +84,16 @@ class HerdReportIntegrationTest {
         String body = mvc.perform(request).andExpect(status().is(expected)).andReturn()
                 .getResponse().getContentAsString();
         return json.readTree(body).path("data");
+    }
+
+    @Test
+    void scopedLookupPreservesNonLatinNamesAndFarmBoundaries() throws Exception {
+        Actor actor = owner();
+        batch(actor, "A");
+        UUID target = batch(actor, "Lô 北 A");
+        batch(owner(), "Lô 北 A");
+        assertThat(reports.matchingActiveGroups(actor.farm(), "北 a"))
+                .extracting(group -> group.id()).containsExactly(target);
     }
 
     private UUID barn(Actor actor, String name) {

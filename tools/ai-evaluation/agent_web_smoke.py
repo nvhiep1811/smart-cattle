@@ -294,6 +294,28 @@ class AgentBrowserSmoke(unittest.TestCase):
         expect(self.page.get_by_text("Không có dữ liệu nào khớp.", exact=True)).to_be_visible()
         self.assertEqual(self.posts, [("messages", prompt) for prompt in (HERD, WORK, FEEDING)])
 
+    def test_wait_for_history_before_repeating_a_failed_question(self):
+        self.turn(NEXT, HERD, "FAILURE", None, None)["content"] = "Lỗi trước đó."
+        loading = []
+        self.page.route(f"**/agent/conversations/{NEXT}", lambda route: loading.append(route), times=1)
+        history = self.page.get_by_role("navigation", name="Hội thoại")
+        with self.page.expect_request(f"**/agent/conversations/{NEXT}"):
+            history.get_by_role("button", name="Hội thoại thứ hai", exact=True).click()
+        expect(self.page.get_by_text("Đang tải hội thoại…")).to_be_visible()
+        self.composer.fill(HERD)
+        send = self.page.get_by_role("button", name="Gửi", exact=True)
+        expect(send).to_be_disabled()
+        self.composer.press("Enter")
+        self.respond(loading[0])
+        expect(send).to_be_enabled()
+        expect(self.composer).to_have_value(HERD)
+        self.assertEqual(self.posts, [])
+        self.fail_next = True
+        send.click()
+        expect(self.page.get_by_role("alert")).to_be_visible()
+        expect(self.page.get_by_text(HERD, exact=True)).to_have_count(2)
+        self.assertEqual(self.posts, [("messages", HERD)])
+
     def test_retry_read_stays_read_only(self):
         self.fail_next = True
         self.send(HERD)

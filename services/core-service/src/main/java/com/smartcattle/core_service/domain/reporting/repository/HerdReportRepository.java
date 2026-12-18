@@ -33,7 +33,7 @@ public class HerdReportRepository {
                 ), candidates AS (
                     SELECT * FROM active_groups
                     WHERE position((' ' || ? || ' ') in
-                          (' ' || regexp_replace(fold_vi(normalize(name, NFC)), '[^a-z0-9]+', ' ', 'g') || ' ')) > 0
+                          (' ' || regexp_replace(fold_vi(normalize(name, NFC)), '[^[:alnum:]]+', ' ', 'g') || ' ')) > 0
                     LIMIT 51
                 )
                 SELECT g.barn, g.id, g.name, count(c.id) AS cattle_count

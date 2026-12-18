@@ -91,6 +91,19 @@ class AgentScopedHerdReadTest {
                 .orElseThrow().reply()).contains("A Hiền", "4 con");
     }
 
+    @Test void aNonLatinNameCannotCollapseToAnotherLot() {
+        var ascii = new Group(false, UUID.randomUUID(), "A", 9);
+        var mixed = new Group(false, UUID.randomUUID(), "北 A", 2);
+        var east = new Group(false, UUID.randomUUID(), "東", 3);
+        when(counts.matching(farm, "a")).thenReturn(List.of(ascii));
+        when(counts.matching(farm, "北 a")).thenReturn(List.of(mixed));
+        when(counts.matching(farm, "東")).thenReturn(List.of(east));
+        assertThat(reader.resolve(farm, "Lô 北 A có mấy con?", List.of(), VI)
+                .orElseThrow().reply()).contains("北 A", "2 con");
+        assertThat(reader.resolve(farm, "How many cattle in lot 東?", List.of(), Locale.ENGLISH)
+                .orElseThrow().reply()).contains("東", "3 head");
+    }
+
     @Test void aReferenceToTheSameLotCannotHideAnotherTarget() {
         when(counts.matching(farm, "brahman 09 12")).thenReturn(List.of(lot));
         for (String suffix : List.of("Và chuồng đó?", "Chỉ lô đó và lô Angus.",

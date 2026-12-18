@@ -94,8 +94,10 @@ final class AgentScopedHerdRead {
     }
 
     private static String normalize(String value) {
-        return Normalizer.normalize(value, Normalizer.Form.NFD).replaceAll("\\p{M}+", "")
-                .toLowerCase(Locale.ROOT).replace('đ', 'd').replaceAll("[^a-z0-9]+", " ").strip();
+        String folded = Normalizer.normalize(value, Normalizer.Form.NFD)
+                .replaceAll("(?<=\\p{IsLatin})\\p{M}+", "");
+        return Normalizer.normalize(folded, Normalizer.Form.NFC)
+                .toLowerCase(Locale.ROOT).replace('đ', 'd').replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
     }
 
     private static AgentTurn answer(Group group, Locale locale) {

@@ -305,6 +305,8 @@ const AssistantPage: React.FC = () => {
   const quota = useAssistantQuota();
   const conversations = useConversations();
   const conversation = useConversation(current);
+  // An existing conversation needs its last message ID before we can distinguish retries.
+  const waitingForHistory = !!current && conversation.isPending;
   const proposals = useProposals();
   const create = useCreateConversation();
   const send = useSendToAgent();
@@ -509,7 +511,7 @@ const AssistantPage: React.FC = () => {
         ? toServer(prepared.trim(), people, selected)
         : selected.reduce((t, p) => t.split(`@${p.name}`).join(p.name), prepared.trim());
     setAmbiguousDraft(body == null ? draftKey : null);
-    if (!body || send.isPending || create.isPending || validating) return;
+    if (!body || waitingForHistory || send.isPending || create.isPending || validating) return;
 
     setChoice(null);
     await dispatch({
@@ -797,7 +799,7 @@ const AssistantPage: React.FC = () => {
                 shortAnswerField,
               })
         }
-        busy={busy}
+        busy={busy || waitingForHistory}
         suggestions={suggestions}
         people={people}
         onMention={mention}
