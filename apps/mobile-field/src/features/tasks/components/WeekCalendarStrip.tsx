@@ -5,6 +5,7 @@ import { FlatList, Platform, Pressable, Text, View, type LayoutChangeEvent } fro
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import { useI18n } from '@/i18n';
 import type { DayWeather } from '../types';
+import { CalendarDayNumber } from './CalendarDayNumber';
 
 /** Weeks reachable by swiping, either side of this week. */
 const RANGE = 52;
@@ -265,17 +266,7 @@ function WeekRow({
               {shortWeekday}
             </Text>
 
-            {/* Day Number Circle */}
-            <View
-              style={{
-                width: circleSize,
-                height: circleSize,
-                borderRadius: circleSize / 2,
-                backgroundColor: isSelected ? '#111412' : 'transparent',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
+            <CalendarDayNumber size={circleSize} selected={isSelected}>
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={{
@@ -294,7 +285,7 @@ function WeekRow({
               >
                 {item.dayNumber}
               </Text>
-            </View>
+            </CalendarDayNumber>
           </Pressable>
         );
       })}

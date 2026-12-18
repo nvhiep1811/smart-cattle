@@ -8,6 +8,7 @@ import { ScreenHeader } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { colors, MAX_SCALE, useDesign } from '@/theme';
 import { formatClock } from '@/utils/formatClock';
+import { CalendarDayNumber } from '../components/CalendarDayNumber';
 import { WorkDataNotice } from '../components/WorkDataNotice';
 import { useMonthTasks } from '../hooks/useMonthTasks';
 import { isCarried } from '../utils/carry';
@@ -395,16 +396,7 @@ function DayCell({
       hitSlop={2}
       style={{ alignItems: 'center', height: size + u(12) }}
     >
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: selected ? '#111412' : 'transparent',
-        }}
-      >
+      <CalendarDayNumber size={size} selected={selected}>
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
           style={{
@@ -433,7 +425,7 @@ function DayCell({
         >
           {number}
         </Text>
-      </View>
+      </CalendarDayNumber>
       {done ? (
         <Check size={u(11)} strokeWidth={3.2} color={colors.brand} style={{ marginTop: u(1) }} />
       ) : null}
