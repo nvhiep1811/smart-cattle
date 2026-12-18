@@ -357,12 +357,32 @@ export interface components {
         farms?: number | null;
       };
     };
+    /** @description Fixed-period plan. Operational caps are shared; AI quotas use a time window. */
+    EntitlementPolicyV4: {
+      /** @constant */
+      schemaVersion: 4;
+      capabilities: ('AI_AGENT' | 'AI_VISION' | 'FCR_REPORT' | 'LOT_PROFIT' | 'SUPPORT_PRIORITY')[];
+      limits: {
+        /** Format: int64 */
+        activeCattle?: number | null;
+        /** Format: int64 */
+        workerSeats?: number | null;
+        /** Format: int64 */
+        farms?: number | null;
+        /** Format: int64 */
+        aiAgentWindowLimit: number;
+        /** Format: int64 */
+        aiVisionWindowLimit: number;
+        aiWindowHours: number;
+      };
+    };
     OwnerPolicySnapshot: {
       /** Format: uuid */
       planId: string;
       /** Format: int64 */
       policyRevision: number;
-      policy: components['schemas']['EntitlementPolicyV3'];
+      policy:
+        components['schemas']['EntitlementPolicyV3'] | components['schemas']['EntitlementPolicyV4'];
     };
     NullableSnapshot:
       components['schemas']['PolicySnapshot'] | components['schemas']['OwnerPolicySnapshot'] | null;
