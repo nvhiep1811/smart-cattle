@@ -127,22 +127,33 @@ public class AgentActionDraftPersistence {
                                                 String content, DraftDecision decision, Admission admission,
                                                 AgentDraftContext draftContext) {
         if (!actorId.equals(proposals.actor(farmId))) throw new AgentConversationNotFoundException();
+        UUID replaced = decision.kind() == Kind.PROPOSAL && draftContext != null
+                ? draftContext.revisableProposalId() : null;
         UUID assistantId = conversations.saveDraftExchange(farmId, actorId, conversationId, content,
-                decision.message(), historyOutcome(draftContext, decision.kind()));
+                decision.message(), historyOutcome(draftContext, decision.kind()), replaced);
+        var original = draftContext != null && draftContext.isProposalRevision()
+                ? proposals.lockEditable(farmId, conversationId, draftContext.revisableProposalId()) : null;
         ProposalResponse proposal = null;
         if (decision.kind() == Kind.PROPOSAL) {
             proposal = decision.action() == null
                     ? proposals.createAdmittedDraft(farmId, conversationId, decision.request(), admission)
                     : proposals.createTypedAdmittedDraft(farmId, conversationId, decision.toolName(), decision.action(), admission);
-            if (draftContext != null && draftContext.isProposalRevision()) {
-                proposals.supersede(farmId, draftContext.revisableProposalId(), proposal.toolName());
-            }
+            if (original != null) proposals.supersede(original, proposal.toolName());
         }
         if (draftContext != null) {
+            WorkRevision validated = null;
+            if (decision.action() != null && decision.action().command() instanceof BusinessActionCommand.WorkTask work) {
+                validated = new WorkRevision(work.payload(), null);
+            } else if (decision.kind() == Kind.CLARIFICATION && draftContext.revision() != null
+                    && original != null && original.proposedChanges() instanceof BusinessActionCommand.WorkTask work) {
+                // A fully parsed edit awaiting only its deadline is revalidated on the next turn.
+                // Source/domain failures instead roll the working copy back to the approved inputs.
+                var edit = draftContext.revision();
+                validated = "deadline-early".equals(edit.question()) ? edit
+                        : new WorkRevision(work.payload(), edit.question());
+            }
             draftContexts.recordOutcome(draftContext, decision.kind(), 2, proposal == null ? null : proposal.proposalId(),
-                    decision.awaitsWorkFinish(), decision.action() != null
-                            && decision.action().command() instanceof BusinessActionCommand.WorkTask work
-                            ? new WorkRevision(work.payload(), null) : null);
+                    decision.awaitsWorkFinish(), validated);
         }
         return new AiCompletion<>(new DraftResponse(decision.kind(), decision.message(), proposal),
                 new AiResultRef(AiOperationKind.AGENT_DRAFT, assistantId, decision.kind().name(),

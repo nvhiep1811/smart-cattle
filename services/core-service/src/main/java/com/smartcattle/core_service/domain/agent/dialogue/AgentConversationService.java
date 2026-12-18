@@ -12,6 +12,10 @@ import org.springframework.context.MessageSource;
 import com.smartcattle.core_service.domain.agent.planning.AgentIntentPlanner;
 
 import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
+import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.Generation;
+import com.smartcattle.core_service.domain.business_tool.read.OperationsReadTools;
+import org.springframework.beans.factory.annotation.Autowired;
+import java.util.regex.Pattern;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessReadAuthorization;
 
 import com.smartcattle.core_service.common.exception.AppException;
@@ -75,6 +79,18 @@ public class AgentConversationService {
     private final AgentConversationPresentation presentation;
     /** Writes READ answers in the user's words, locked to the tool's values; absent where no gateway is set up. */
     private AgentReadAnswerComposer readAnswers;
+    private AgentScopedHerdRead scopedHerd;
+    private OperationsReadTools operations;
+    private static final Pattern TODAY = Pattern.compile("(?iu)\\b(?:hôm nay|hom nay|today)\\b");
+    private static final Pattern GREETING = Pattern.compile("(?iu)(?:hi|hello|xin chào|chào bạn)[.!? ]*");
+    private static final Pattern SMALL_LIMIT = Pattern.compile(
+            "(?iu)\\b(1|one|một|2|two|hai)\\s+(?:công\\s+)?(?:việc|tasks?|jobs?)\\b");
+
+    @Autowired
+    void setScopedReads(AgentScopedHerdRead scopedHerd, OperationsReadTools operations) {
+        this.scopedHerd = scopedHerd;
+        this.operations = operations;
+    }
     /** Optional BOLA-checked active-screen context resolver; absent only in lightweight unit tests without JDBC. */
     private AgentScreenContextResolver screenContexts;
 
@@ -208,6 +224,7 @@ public class AgentConversationService {
             if (continuation) {
                 intent = new AgentIntent(ReplyKind.ADVICE, "none", null, null, null, null, null, null);
             } else {
+                AgentTurnTelemetry.phase("planning");
                 evidence = AiFailureEvidence.UNKNOWN;
                 intent = screenContextHints.isEmpty()
                         ? planner.plan(invocation, prompt, history)
@@ -218,22 +235,30 @@ public class AgentConversationService {
                 throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner returned no safe intent");
             }
             plannerFinished = true;
+            AgentTurnTelemetry.phase("lookup");
             AgentTurn turn;
-            if (intent.kind() == ReplyKind.ADVICE) {
+            if (GREETING.matcher(prompt).matches()) {
+                turn = new AgentTurn(ReplyKind.CLARIFICATION, null, text(negotiated, "agent.greeting"),
+                        null, List.of(), null, negotiated.getLanguage(), null);
+            } else if (intent.kind() == ReplyKind.ADVICE) {
                 var context = advice.prepare(farmId, userId, intent);
                 invocations.requireCurrent(invocation, null);
                 evidence = AiFailureEvidence.UNKNOWN;
+                AgentTurnTelemetry.phase("advice");
                 var result = continuation
                         ? advice.continueGeneral(invocation, question, adviceLocale, context)
                         : advice.generate(invocation, prompt, adviceLocale, context);
+                if (result.data().generation() == Generation.FALLBACK) AgentTurnTelemetry.fallback();
                 turn = new AgentTurn(ReplyKind.ADVICE, null, result.content(), result.data(), result.sources(),
                         null, adviceLocale, null);
             } else {
-                turn = turn(farmId, userId, owner, intent, negotiated, request.wantsActionSuggestion());
-                if (turn.kind() == ReplyKind.READ && readAnswers != null && turn.data() != null) {
+                turn = turn(farmId, userId, owner, intent, negotiated, request.wantsActionSuggestion(), prompt, history);
+                if (turn.kind() == ReplyKind.READ && readAnswers != null && turn.data() != null
+                        && !Integer.valueOf(AgentReadPresentation.COMPOSED_VERSION).equals(turn.presentationVersion())) {
                     // A second model call on the same admission: its outcome is unknown until it returns.
                     evidence = AiFailureEvidence.UNKNOWN;
                     invocations.requireCurrent(invocation, null);
+                    AgentTurnTelemetry.phase("composition");
                     var answer = readAnswers.compose(invocation, prompt, turn.toolName(), turn.data(), negotiated,
                             history.isEmpty() ? null : history.getLast());
                     if (answer.isPresent())
@@ -241,6 +266,7 @@ public class AgentConversationService {
                                 turn.suggestedToolName(), turn.replyLocale(), AgentReadPresentation.COMPOSED_VERSION);
                 }
             }
+            AgentTurnTelemetry.phase("validation_save");
             user(farmId);
             invocations.requireCurrent(invocation, null);
             return persistence.complete(handle, conversationId, prompt, turn, invocation);
@@ -254,13 +280,18 @@ public class AgentConversationService {
     }
 
     private AgentTurn turn(UUID farmId, UUID userId, boolean owner, AgentIntent intent, Locale locale,
-                           boolean includeActionSuggestion) {
+                           boolean includeActionSuggestion, String prompt, List<String> history) {
         return switch (intent.kind()) {
             case READ -> {
                 readAuthorization.authorizeAgentRead(farmId, userId, intent.toolName());
+                if ("herd.report".equals(intent.toolName())) {
+                    var scoped = scopedHerd.resolve(farmId, prompt, history, locale);
+                    if (scoped.isPresent()) yield scoped.get();
+                }
+                boolean agenda = "work.list".equals(intent.toolName()) && TODAY.matcher(prompt).find();
                 BusinessReadOperations.Result executed;
                 try {
-                    executed = executeRead(farmId, userId, intent);
+                    executed = agenda ? operations.openToday(farmId, agendaLimit(prompt)) : executeRead(farmId, userId, intent);
                 } catch (CattleNotFoundException | OperationsNotFoundException missing) {
                     // Still a 404 with nothing stored or metered, which is the same for a missing and a foreign-farm
                     // id; only the message tells the user what to check.
@@ -269,6 +300,24 @@ public class AgentConversationService {
                 BusinessReadOperations.Result result = presentation.minimize(executed, owner);
                 String formatted = readPresentation.format(result, locale);
                 String suggestedTool = includeActionSuggestion ? readPresentation.suggestTool(result.toolName(), owner) : null;
+                String answer = null;
+                if (agenda && executed.data() instanceof PageResponse<?> page) {
+                    answer = page.items().isEmpty() ? text(locale, "agent.today.empty")
+                            : text(locale, "agent.today.open", page.items().size(), page.page().totalElements());
+                } else if ("cattle.growth".equals(intent.toolName()) && "cattle.get".equals(result.toolName())
+                        && result.data() instanceof Map<?, ?> profile) {
+                    Object kg = profile.get("initialWeightKg");
+                    answer = kg == null ? text(locale, "agent.weight.empty") : text(locale, "agent.weight.intake", kg);
+                }
+                if (result.data() instanceof Map<?, ?> data) {
+                    Object summary = "fcr.summary".equals(result.toolName()) ? data
+                            : "fattening.summary".equals(result.toolName()) ? data.get("fcr") : null;
+                    if (summary instanceof Map<?, ?> values && values.get("fcr") == null)
+                        answer = text(locale, "agent.advice.fcr.missing");
+                }
+                if (answer != null)
+                    yield new AgentTurn(ReplyKind.READ, result.toolName(), answer, result.data(), result.sources(),
+                            suggestedTool, locale.getLanguage(), AgentReadPresentation.COMPOSED_VERSION);
                 yield new AgentTurn(ReplyKind.READ, result.toolName(), formatted, result.data(), result.sources(),
                         suggestedTool, locale.getLanguage(), AgentReadPresentation.CURRENT_VERSION);
             }
@@ -280,6 +329,12 @@ public class AgentConversationService {
                     "Agent planner returned an invalid reply kind");
         };
 
+    }
+
+    private static int agendaLimit(String prompt) {
+        var limit = SMALL_LIMIT.matcher(prompt);
+        if (!limit.find()) return 3;
+        return limit.group(1).matches("(?iu)1|one|một") ? 1 : 2;
     }
 
     private BusinessReadOperations.Result executeRead(UUID farmId, UUID userId, AgentIntent intent) {

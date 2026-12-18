@@ -180,6 +180,29 @@ class AgentAnimalScopedReadIntegrationTest extends AiMeteredAgentHttpTestDatabas
     }
 
     @Test
+    void aGreetingIsNotARetryEvenIfThePlannerRequestsAdvice() throws Exception {
+        when(planner.plan(anyString(), anyList())).thenReturn(new AgentIntent(
+                ReplyKind.ADVICE, "none", null, null, null, null, null, null));
+        for (String prompt : new String[]{"Hi", "Xin chào!"}) {
+            var result = message(key(), prompt, 201).path("data");
+            assertThat(result.path("kind").asText()).isEqualTo("CLARIFICATION");
+            assertThat(result.path("content").asText()).containsAnyOf("Chào bạn!", "Hello!");
+            assertThat(result.hasNonNull("data")).isFalse();
+        }
+    }
+
+    @Test
+    void intakeWeightIsNotANewWeighIn() throws Exception {
+        cattle(actor, "GROW-13", "ACTIVE", null);
+        when(planner.plan(anyString(), anyList())).thenReturn(new AgentIntent(
+                ReplyKind.READ, "cattle.growth", null, null, null, null, null, null, "GROW-13"));
+        var result = message(key(), "latest weight GROW-13", 201).path("data");
+        assertThat(result.path("answered").asBoolean()).isTrue();
+        assertThat(result.path("content").asText()).contains("100", "kg").containsAnyOf("lúc nhập", "at intake")
+                .containsAnyOf("Chưa có lần cân", "No subsequent weigh");
+    }
+
+    @Test
     void cattleGrowthAgentReturnsLatestDescWhileRestGrowthRemainsAscAndQueriesStayBounded() throws Exception {
         UUID cattleId = cattle(actor, "GROW-12", "ACTIVE", null);
         for (int i = 0; i < 12; i++) {

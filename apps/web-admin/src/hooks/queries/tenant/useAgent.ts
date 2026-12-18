@@ -99,7 +99,7 @@ export const useSendToAgent = () => {
   });
 };
 
-/** Confirm then create, reject; every outcome refreshes the proposals and the farm's data. */
+/** One deliberate click per transition. Confirmation alone never creates a business record. */
 export const useDecideProposal = () => {
   const farmId = useFarmId();
   const client = useQueryClient();
@@ -115,7 +115,7 @@ export const useDecideProposal = () => {
     }) => {
       if (!accept) return rejectProposal(farmId, id);
       // A confirmed proposal whose creation failed goes straight to "Tạo lịch" again.
-      if (!confirmed) await confirmProposal(farmId, id);
+      if (!confirmed) return confirmProposal(farmId, id);
       return executeProposal(farmId, id);
     },
     onSettled: () =>

@@ -1,5 +1,6 @@
 """Exercise the real Agent page in Chromium with deterministic, local-only API fixtures."""
 import argparse
+import hashlib
 import json
 import re
 import unittest
@@ -12,7 +13,6 @@ from playwright.sync_api import expect, sync_playwright
 
 ORIGIN = "http://127.0.0.1:4188"
 FARM, ACTOR, CONV, NEXT, MEMBER = (str(uuid4()) for _ in range(5))
-PROPOSAL = str(uuid4())
 HERD = "Đàn bò hiện có bao nhiêu con?"
 WORK = "Sáng nay có việc gì?"
 FEEDING = "Có lịch cho ăn nào mai không?"
@@ -26,6 +26,7 @@ REQUEST_ON_WIRE = REQUEST.replace("Lô Văn A", f"thành viên {MEMBER}")
 FINISH_REQUEST = "Giao việc Dọn máng ăn cho Lô Văn A, bắt đầu 2026-12-10 5:00, hạn 2026-12-10 8:00."
 FINISH_REQUEST_ON_WIRE = FINISH_REQUEST.replace("Lô Văn A", f"thành viên {MEMBER}")
 FINISH_ON_WIRE = "bận đến 06:45"
+EDIT_ON_WIRE = "Đổi hạn sang 08/12/2026 20:30"
 STOP_DRAFT = "Thôi."
 STOPPED = "Đã dừng bản nháp. Không có đề xuất mới được tạo."
 
@@ -74,6 +75,7 @@ class AgentBrowserSmoke(unittest.TestCase):
         self.messages = {CONV: [], NEXT: []}
         self.proposals = []
         self.posts = []
+        self.keys = []
         self.unhandled = []
         self.errors = []
         self.fail_next = False
@@ -142,9 +144,16 @@ class AgentBrowserSmoke(unittest.TestCase):
             if method == "POST" and suffix in {"messages", "action-drafts"}:
                 content = route.request.post_data_json["content"]
                 self.posts.append((suffix, content))
+                self.keys.append(route.request.headers.get("idempotency-key"))
                 if self.fail_next:
                     self.fail_next = False
+                    entry = self.turn(conv, content, "FAILURE", None, None)
+                    entry["content"] = "Lỗi đã lưu."
                     return route.fulfill(status=503, json={"success": False, "code": "SERVICE_UNAVAILABLE", "message": ""})
+                if suffix == "messages" and content == REQUEST:
+                    entry = self.turn(conv, content, "UNSUPPORTED", None, None)
+                    entry["content"] = "Chưa tạo đề xuất."
+                    return ok(entry, 201)
                 if suffix == "messages" and content == RESTRICTED:
                     return route.fulfill(status=403, json={"success": False, "code": "FORBIDDEN", "message": ""})
                 if suffix == "messages" and content in READ_REPLIES:
@@ -169,6 +178,15 @@ class AgentBrowserSmoke(unittest.TestCase):
                     reply = self.turn(conv, content, "READ", tool, data)
                     return ok(reply, 201)
                 if suffix == "action-drafts":
+                    if content == EDIT_ON_WIRE:
+                        old = next(item["proposal"] for item in reversed(self.proposals)
+                                   if item["proposal"]["conversationId"] == conv)
+                        self.assertEqual(old["confirmationStatus"], "PENDING")
+                        old.update(confirmationStatus="REJECTED", superseded=True)
+                        draft = self.draft(conv, content=content, changes={
+                            **old["proposedChanges"], "dueAt": "2026-12-08T20:30:00",
+                        })
+                        return ok(draft, 201)
                     if content == REQUEST_ON_WIRE:
                         return ok(self.draft(conv), 201)
                     if content == FINISH_REQUEST_ON_WIRE:
@@ -185,14 +203,18 @@ class AgentBrowserSmoke(unittest.TestCase):
                             "busyUntil": "2026-12-10T06:45:00", "dueAt": "2026-12-10T08:00:00",
                             "assignedMembershipId": MEMBER,
                         }), 201)
-        match = re.fullmatch(rf"/agent/action-proposals/{PROPOSAL}/(confirm|execute)", path)
+        match = re.fullmatch(r"/agent/action-proposals/([^/]+)/(confirm|execute)", path)
         if match and method == "POST" and self.proposals:
-            operation = match[1]
-            self.posts.append((operation, PROPOSAL))
-            proposal = self.proposals[0]["proposal"]
-            if operation == "confirm":
+            proposal_id, operation = match.groups()
+            self.posts.append((operation, proposal_id))
+            proposal = next((item["proposal"] for item in self.proposals
+                             if item["proposal"]["proposalId"] == proposal_id), None)
+            if not proposal or proposal.get("superseded"):
+                self.unhandled.append(("unknown or superseded proposal", path))
+                return route.fulfill(status=409)
+            if operation == "confirm" and proposal["confirmationStatus"] == "PENDING":
                 proposal["confirmationStatus"] = "CONFIRMED_PENDING_EXECUTION"
-            elif proposal["confirmationStatus"] == "CONFIRMED_PENDING_EXECUTION":
+            elif operation == "execute" and proposal["confirmationStatus"] == "CONFIRMED_PENDING_EXECUTION":
                 proposal["executionStatus"] = "SUCCEEDED"
                 proposal["executionResult"] = {"resourceType": "WORK_TASK", "resourceId": str(uuid4())}
             else:
@@ -221,7 +243,7 @@ class AgentBrowserSmoke(unittest.TestCase):
     def draft(self, conv, expired=False, *, content=REQUEST_ON_WIRE, message="Đề xuất giao việc", changes=None):
         reply = self.turn(conv, content, None, "work_task.create", None)
         reply["content"] = message
-        proposal = {"proposalId": PROPOSAL, "conversationId": conv, "toolName": "work_task.create", "confirmationStatus": "PENDING",
+        proposal = {"proposalId": str(uuid4()), "conversationId": conv, "toolName": "work_task.create", "confirmationStatus": "PENDING",
                     "executionStatus": "NOT_EXECUTED", "expiresAt": stamp(timedelta(minutes=-1 if expired else 5)),
                     "proposedChanges": changes or {"title": "Tắm bò", "scheduledAt": "2026-12-08T19:00:00",
                                         "busyUntil": "2026-12-08T19:30:00", "dueAt": "2026-12-08T20:00:00",
@@ -272,12 +294,52 @@ class AgentBrowserSmoke(unittest.TestCase):
         expect(self.page.get_by_text("Không có dữ liệu nào khớp.", exact=True)).to_be_visible()
         self.assertEqual(self.posts, [("messages", prompt) for prompt in (HERD, WORK, FEEDING)])
 
+    def test_wait_for_history_before_repeating_a_failed_question(self):
+        self.turn(NEXT, HERD, "FAILURE", None, None)["content"] = "Lỗi trước đó."
+        loading = []
+        self.page.route(f"**/agent/conversations/{NEXT}", lambda route: loading.append(route), times=1)
+        history = self.page.get_by_role("navigation", name="Hội thoại")
+        with self.page.expect_request(f"**/agent/conversations/{NEXT}"):
+            history.get_by_role("button", name="Hội thoại thứ hai", exact=True).click()
+        expect(self.page.get_by_text("Đang tải hội thoại…")).to_be_visible()
+        self.composer.fill(HERD)
+        send = self.page.get_by_role("button", name="Gửi", exact=True)
+        expect(send).to_be_disabled()
+        self.composer.press("Enter")
+        self.respond(loading[0])
+        expect(send).to_be_enabled()
+        expect(self.composer).to_have_value(HERD)
+        self.assertEqual(self.posts, [])
+        self.fail_next = True
+        send.click()
+        expect(self.page.get_by_role("alert")).to_be_visible()
+        expect(self.page.get_by_text(HERD, exact=True)).to_have_count(2)
+        self.assertEqual(self.posts, [("messages", HERD)])
+
     def test_retry_read_stays_read_only(self):
         self.fail_next = True
         self.send(HERD)
+        expect(self.page.get_by_role("alert")).to_have_count(1)
+        expect(self.page.get_by_text("Lỗi đã lưu.", exact=True)).to_have_count(0)
+        expect(self.page.get_by_text(HERD, exact=True)).to_have_count(1)
         self.page.get_by_role("button", name="Thử lại", exact=True).click()
         expect(self.page.get_by_text("7 con", exact=True)).to_be_visible()
         self.assertEqual(self.posts, [("messages", HERD)] * 2)
+        self.assertTrue(self.keys[0])
+        self.assertEqual(self.keys[0], self.keys[1])
+
+    def test_support_reference_can_arrive_after_the_error(self):
+        self.page.evaluate("""() => {
+            const digest = crypto.subtle.digest.bind(crypto.subtle);
+            const gate = new Promise(resolve => { window.releaseDigest = resolve; });
+            crypto.subtle.digest = (...args) => gate.then(() => digest(...args));
+        }""")
+        self.fail_next = True
+        self.send(HERD)
+        alert = self.page.get_by_role("alert")
+        expect(alert).to_be_visible()
+        self.page.evaluate("window.releaseDigest()")
+        expect(alert).to_contain_text(hashlib.sha256(self.keys[0].encode()).hexdigest()[:12])
 
     def test_capacity_answer_and_follow_up_are_visible_and_read_only(self):
         for prompt, barn, capacity in ((CAPACITY, "Chuồng Vàng", 14), (CAPACITY_FOLLOW_UP, "Chuồng Xanh", 10)):
@@ -327,21 +389,54 @@ class AgentBrowserSmoke(unittest.TestCase):
         expect(self.composer).to_have_value("Tra cứu đàn bò")
         self.assertEqual(self.posts, [])
 
+    def test_back_during_validation_does_not_leave_a_pending_turn(self):
+        history = self.page.get_by_role("navigation", name="Hội thoại")
+        second = history.get_by_role("button", name="Hội thoại thứ hai", exact=True)
+        second.click()
+        expect(second).to_have_attribute("aria-current", "page")
+        # The empty conversation mounts a new composer after its messages load.
+        expect(self.page.get_by_text("Hôm nay muốn xem gì ở")).to_be_visible()
+        probes = []
+        self.page.route("**/cattle?*search=SC-26001*", lambda route: probes.append(route))
+        prompt = "Bò SC-26001 đang thế nào?"
+        with self.page.expect_request("**/cattle?*search=SC-26001*"):
+            self.send(prompt)
+        self.page.go_back()
+        expect(self.page).to_have_url(re.compile(CONV))
+        expect(self.composer).to_have_value("")
+        probes[0].fulfill(json={"success": True, "data": listing([])})
+        self.composer.fill(HERD)
+        expect(self.page.get_by_role("button", name="Gửi", exact=True)).to_be_enabled()
+        self.page.go_forward()
+        expect(self.composer).to_have_value(prompt)
+        expect(self.page.get_by_role("status", name="Đang trả lời")).to_have_count(0)
+        self.assertEqual(self.posts, [])
+
     def test_proposal_uses_confirm_then_execute_only_after_click(self):
+        other = self.draft(NEXT)["proposal"]
         self.page.get_by_role("radio", name="Nhờ làm", exact=True).click()
         self.send(REQUEST)
         card = self.page.get_by_role("article", name=re.compile("Giao việc"))
         expect(card.get_by_text("Đề xuất, chưa tạo gì")).to_be_visible()
+        current = self.proposals[-1]["proposal"]["proposalId"]
+        self.assertNotEqual(current, other["proposalId"])
         self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE)])
         card.get_by_role("button", name="Xác nhận", exact=True).click()
+        expect(card.get_by_text("Đã xác nhận, chưa tạo")).to_be_visible()
+        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("confirm", current)])
+        card.get_by_role("button", name="Giao việc", exact=True).click()
         expect(card.get_by_text("Đã tạo xong")).to_be_visible()
-        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("confirm", PROPOSAL), ("execute", PROPOSAL)])
+        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("confirm", current), ("execute", current)])
+        self.assertEqual(other["confirmationStatus"], "PENDING")
 
     def test_work_finish_followup_shows_all_times_before_confirmation(self):
         self.page.set_viewport_size({"width": 1280, "height": 800})
         # A clear request and its short follow-up must work without switching out of Ask.
         expect(self.page.get_by_role("radio", name="Hỏi", exact=True)).to_be_checked()
         self.send(FINISH_REQUEST)
+        expect(self.page.get_by_role("button", name="Chỉ hỏi", exact=True)).to_be_visible()
+        self.assertEqual(self.posts, [])
+        self.page.get_by_role("button", name="Soạn đề xuất", exact=True).click()
         expect(self.page.get_by_text(FINISH_REPLIES[0], exact=True)).to_be_visible()
         card = self.page.get_by_role("article", name=re.compile("Giao việc"))
         expect(card).to_have_count(0)
@@ -373,6 +468,7 @@ class AgentBrowserSmoke(unittest.TestCase):
     def test_stop_in_ask_mode_closes_only_the_unfinished_draft(self):
         expect(self.page.get_by_role("radio", name="Hỏi", exact=True)).to_be_checked()
         self.send(FINISH_REQUEST)
+        self.page.get_by_role("button", name="Soạn đề xuất", exact=True).click()
         expect(self.page.get_by_text(FINISH_REPLIES[0], exact=True)).to_be_visible()
         self.send(STOP_DRAFT)
         expect(self.page.get_by_text("Bản nháp đã dừng", exact=True)).to_be_visible()
@@ -383,6 +479,61 @@ class AgentBrowserSmoke(unittest.TestCase):
         self.send(HERD)
         expect(self.page.get_by_text("7 con", exact=True)).to_be_visible()
         self.assertEqual(self.posts, [("action-drafts", FINISH_REQUEST_ON_WIRE), ("action-drafts", STOP_DRAFT), ("messages", HERD)])
+
+    def test_declining_the_draft_choice_stays_read_only(self):
+        self.send(REQUEST)
+        self.page.get_by_role("button", name="Chỉ hỏi", exact=True).click()
+        expect(self.page.get_by_text("Chưa tạo đề xuất.", exact=True)).to_be_visible()
+        self.assertEqual(self.posts, [("messages", REQUEST)])
+
+    def test_inline_work_edit_does_not_confirm_or_execute(self):
+        self.page.set_viewport_size({"width": 1440, "height": 1080})
+        self.send(REQUEST)
+        self.page.get_by_role("button", name="Soạn đề xuất", exact=True).click()
+        card = self.page.get_by_role("article", name=re.compile("Giao việc"))
+        for field in ("Người làm", "Bắt đầu", "Ngày giờ kết thúc dự kiến", "Hạn"):
+            edit = card.get_by_role("button", name=f"Sửa: {field}", exact=True)
+            edit.click()
+            control = card.get_by_label(field, exact=True)
+            expect(control).to_be_focused()
+            expect(card.get_by_role("button", name="Xác nhận", exact=True)).to_be_disabled()
+            control.press("Escape")
+            expect(edit).to_be_focused()
+        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE)])
+        card.get_by_role("button", name="Sửa: Hạn", exact=True).click()
+        card.get_by_label("Hạn", exact=True).fill("2026-12-08T20:30")
+        if OPTIONS.evidence:
+            card.screenshot(path=OPTIONS.evidence / "agent-edit-deadline.png")
+        card.get_by_role("button", name="Cập nhật đề xuất", exact=True).click()
+        expect(card.first.get_by_text("Đã thay bằng đề xuất mới")).to_be_visible()
+        expect(card.first.get_by_text("Không tạo gì", exact=True)).to_have_count(0)
+        expect(card.first.get_by_role("button")).to_have_count(0)
+        expect(card.last.get_by_text(re.compile("20:30"))).to_be_visible()
+        expect(card.last.get_by_role("button", name="Xác nhận", exact=True)).to_be_enabled()
+        expect(self.composer).to_be_focused()
+        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("action-drafts", EDIT_ON_WIRE)])
+        revised = self.proposals[-1]["proposal"]["proposalId"]
+        self.assertNotEqual(revised, self.proposals[0]["proposal"]["proposalId"])
+        card.last.get_by_role("button", name="Xác nhận", exact=True).click()
+        expect(card.last.get_by_text("Đã xác nhận, chưa tạo")).to_be_visible()
+        self.assertEqual(self.posts[2:], [("confirm", revised)])
+        card.last.get_by_role("button", name="Giao việc", exact=True).click()
+        expect(card.last.get_by_text("Đã tạo xong")).to_be_visible()
+        self.assertEqual(self.posts[2:], [("confirm", revised), ("execute", revised)])
+
+    def test_failed_inline_edit_is_recoverable_without_another_write(self):
+        self.send(REQUEST)
+        self.page.get_by_role("button", name="Soạn đề xuất", exact=True).click()
+        card = self.page.get_by_role("article", name=re.compile("Giao việc"))
+        card.get_by_role("button", name="Sửa: Hạn", exact=True).click()
+        card.get_by_label("Hạn", exact=True).fill("2026-12-08T20:30")
+        self.fail_next = True
+        card.get_by_role("button", name="Cập nhật đề xuất", exact=True).click()
+        expect(self.page.get_by_role("alert")).to_be_visible()
+        self.page.get_by_role("button", name="Sửa câu", exact=True).click()
+        expect(self.composer).to_have_value(EDIT_ON_WIRE)
+        expect(self.composer).to_be_focused()
+        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("action-drafts", EDIT_ON_WIRE)])
 
     def test_expired_proposal_cannot_be_confirmed(self):
         self.draft(CONV, expired=True)

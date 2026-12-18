@@ -10,8 +10,46 @@ import {
   type ShortAnswerField,
 } from './quickAnswers.ts';
 
+import type { components } from '../../../api/generated/agent.ts';
+
 type AgentSendMode = 'ask' | 'act';
+
+type ProposalSnapshot = Pick<
+  components['schemas']['Proposal'],
+  'confirmationStatus' | 'executionStatus' | 'expiresAt' | 'superseded'
+>;
+
+export type ProposalState =
+  'pending' | 'confirmed' | 'done' | 'rejected' | 'expired' | 'superseded';
+export const proposalState = (p: ProposalSnapshot, now: number): ProposalState => {
+  if (p.executionStatus === 'SUCCEEDED') return 'done';
+  if (p.superseded) return 'superseded';
+  if (p.confirmationStatus === 'REJECTED') return 'rejected';
+  if (p.confirmationStatus === 'EXPIRED' || p.executionStatus === 'EXPIRED') return 'expired';
+  if (new Date(p.expiresAt).getTime() <= now) return 'expired';
+  return p.confirmationStatus === 'CONFIRMED_PENDING_EXECUTION' ? 'confirmed' : 'pending';
+};
+
 type Member = { id: string; name: string };
+
+/** The local failure offers Retry. Hide only its freshly persisted copy, never older identical turns. */
+export function visibleHistory<
+  T extends { id: string; role: string; content: string; kind?: string | null },
+>(messages: T[], pending: { previousId?: string; content: string } | null) {
+  if (!pending) return messages;
+  const start = pending.previousId ? messages.findIndex((m) => m.id === pending.previousId) + 1 : 0;
+  if (pending.previousId && !start) return messages;
+  let end = start;
+  while (
+    messages[end]?.role === 'USER' &&
+    messages[end].content === pending.content &&
+    messages[end + 1]?.role === 'ASSISTANT' &&
+    messages[end + 1].kind === 'FAILURE'
+  ) {
+    end += 2;
+  }
+  return end === start ? messages : [...messages.slice(0, start), ...messages.slice(end)];
+}
 
 /** Only a deliberate @ selection disambiguates namesakes. Never match part of a word. */
 export function bindMentions(text: string, people: Member[], selected: Member[]): string | null {
@@ -116,6 +154,14 @@ export type WorkEdit = keyof typeof workEdits;
 export const editCommand = (field: WorkEdit, locale: string) =>
   workEdits[field][/^en(?:-|$)/i.test(locale) ? 1 : 0];
 
+export function workEditText(field: WorkEdit, value: string, locale: string) {
+  const prefix = editCommand(field, locale);
+  if (field === 'assignee') return prefix + '@' + value;
+  if (field === 'task') return prefix + value;
+  // Keep the farm's local time even if the browser is in a different time zone.
+  return prefix + value.replace(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})$/, '$3/$2/$1 $4');
+}
+
 const EDIT_WORK =
   /^(?:(?:à|actually),?\s+)?(?:(?:đổi|sửa|thay|chuyển)\s+(?:(?:giờ\s+)?(?:bắt đầu|kết thúc|hạn(?: chót)?|người làm|người thực hiện|công việc|việc|thời lượng)\s+)?(?:sang|thành|bằng)|change\s+(?:the\s+)?(?:start|end|finish|deadline|assignee|task|duration)(?: time)?\s+to|reassign\s+to)\s+\S/iu;
 const OFFSET_REPLY =
@@ -171,16 +217,36 @@ export const resolveAgentSendMode = (
     : 'ask';
 };
 
+// Evaluate without draft context so a short reply or explicit edit never opens the mode chooser.
+export const offerDraftChoice = (content: string, mode: AgentSendMode) =>
+  mode === 'ask' && resolveAgentSendMode(content, 'ask') === 'act';
+
+const DEADLINE_UPDATE =
+  /^(?:(?:vậy|thế|then|so),?\s+)?(?:(?:đặt\s+)?hạn(?:\s+chót)?(?:\s+(?:là|vào))?|(?:set\s+)?(?:the\s+)?deadline(?:\s+(?:is|to))?|due)\s+(.+?)(?:\s+(?:nhé|please))?[.!]?$/iu;
+
 export const prepareAgentTurn = (
   content: string,
   mode: AgentSendMode,
   followup?: DraftFollowup,
   locale = 'vi',
 ): { mode: AgentSendMode; content: string } => {
+  const input = content.trim().normalize('NFC');
+  const english = /^en(?:-|$)/i.test(locale);
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- Core deadline protocol
+  const deadlineCue = english ? 'deadline ' : 'hạn ';
+  if (
+    followup?.hasRevisableProposal ||
+    (followup?.hasDraftClarification && followup.shortAnswerField === 'deadline')
+  ) {
+    const match = DEADLINE_UPDATE.exec(input);
+    const time = match && (shortDateTimeAnswer(match[1]) ?? clockReply(match[1]));
+    if (time) {
+      const cue = followup.hasRevisableProposal ? editCommand('deadline', locale) : deadlineCue;
+      return { mode: 'act', content: cue + time };
+    }
+  }
   if (followup?.hasDraftClarification) {
-    const input = content.trim().normalize('NFC');
     /* eslint-disable lingui/no-unlocalized-strings -- request text parsed by Core */
-    const english = /^en(?:-|$)/i.test(locale);
     const finishCue = english ? 'finish at' : 'bận đến';
     if (followup.shortAnswerField === 'reschedule' || followup.shortAnswerField === 'workDate') {
       const replacement = shortDateTimeAnswer(input);
@@ -199,19 +265,16 @@ export const prepareAgentTurn = (
       return { mode: 'act', content: input };
     }
     if (followup.shortAnswerField === 'deadline') {
-      const cue = english ? 'deadline ' : 'hạn ';
       const full = shortDateTimeAnswer(input);
-      if (full) return { mode: 'act', content: cue + full };
+      if (full) return { mode: 'act', content: deadlineCue + full };
       const time = clockReply(input);
-      if (time) return { mode: 'act', content: cue + time };
+      if (time) return { mode: 'act', content: deadlineCue + time };
       if (
         OFFSET_REPLY.test(input) ||
         /^(?:hạn )?(?:bằng (?:giờ |lúc )?(?:kết thúc|xong)|same as (?:the )?(?:finish|end)(?: time)?)[.!]?$/iu.test(
           input,
         )
       )
-        return { mode: 'act', content: input };
-      if (/^(?:hạn|deadline|due)\s+(?:lúc\s+|at\s+)?\d{1,2}[:h]\d{2}$/iu.test(input))
         return { mode: 'act', content: input };
     }
     if (followup.shortAnswerField === 'feedingFrequency') {

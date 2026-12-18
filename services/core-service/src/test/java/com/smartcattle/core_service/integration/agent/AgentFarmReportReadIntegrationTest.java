@@ -38,6 +38,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AgentFarmReportReadIntegrationTest {
+    private static final String LOT_COUNT =
+            "Lô Brahman · 09/12 đang nuôi bao nhiêu con? Chỉ trả lời cho lô đó, đừng cộng cả trại.";
+    private static final String WRONG_DIMENSION = "Lô Vỗ béo có mấy con bò?";
+    private static final String BARN_FOLLOW_UP = "Còn chuồng Vỗ béo B2 thì sao?";
+    private static final String UNKNOWN_LOT = "How many cattle are in lot Z99?";
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     @DynamicPropertySource static void ownedSchema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
     @AfterAll static void cleanupSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
@@ -60,7 +65,8 @@ class AgentFarmReportReadIntegrationTest {
                         null, "2026-01-01", "2026-02-01", null, null);
                 case "finance without dates" -> new AgentIntent(ReplyKind.READ, "finance.summary", null,
                         null, null, null, null, null);
-                case "herd report" -> new AgentIntent(ReplyKind.READ, "herd.report", null,
+                case "herd report", LOT_COUNT, WRONG_DIMENSION, BARN_FOLLOW_UP, UNKNOWN_LOT ->
+                        new AgentIntent(ReplyKind.READ, "herd.report", null,
                         null, null, null, null, null);
                 case "health report" -> new AgentIntent(ReplyKind.READ, "health.report", null,
                         null, "2026-01-01", "2026-02-01", null, null);
@@ -274,6 +280,53 @@ class AgentFarmReportReadIntegrationTest {
         assertThat(ask(worker, conversation(worker), "fcr summary " + batch, 201).at("/data/data"))
                 .isEqualTo(fcr);
         ask(owner, conversation, "fcr summary", 400);
+    }
+
+    @Test
+    void scopedHeadcountNeverIncludesFarmTotals() throws Exception {
+        Actor owner = owner();
+        Actor foreign = owner();
+        Actor worker = worker(owner);
+        UUID conversation = conversation(owner);
+        UUID barn = UUID.randomUUID();
+        jdbc.update("INSERT INTO barns(id,farm_id,name,capacity,status) VALUES (?,?,?,10,'ACTIVE')",
+                barn, owner.farm(), "Vỗ béo B2");
+        String batchSql = """
+                INSERT INTO production_batches(id,farm_id,name,start_date,status)
+                VALUES (?,?,?,'2026-01-01','ACTIVE')
+                """;
+        jdbc.update(batchSql, UUID.randomUUID(), foreign.farm(), "Z99");
+        jdbc.update(batchSql, UUID.randomUUID(), foreign.farm(), "Lô Brahman · 09/12");
+        // The ordinary report orders by batch UUID and truncates before this eleventh group.
+        UUID lot = UUID.randomUUID();
+        for (int i = 0; i <= 10; i++) {
+            UUID batch = i < 10 ? new UUID(0, i + 1) : lot;
+            jdbc.update(batchSql, batch, owner.farm(), i < 10 ? "Other " + i : "Lô Brahman · 09/12");
+            jdbc.update("UPDATE cattle SET production_batch_id=? WHERE farm_id=? AND id=?",
+                    batch, owner.farm(), cattle(owner));
+        }
+        jdbc.update("UPDATE cattle SET production_batch_id=?,deleted_at=now() WHERE farm_id=? AND id=?",
+                lot, owner.farm(), cattle(owner));
+
+        JsonNode answer = ask(owner, conversation, LOT_COUNT, 201).path("data");
+        assertThat(answer.path("kind").asText()).isEqualTo("READ");
+        assertThat(answer.path("answered").asBoolean()).isTrue();
+        assertThat(answer.at("/data/byProductionBatch").size()).isOne();
+        assertThat(answer.at("/data/byProductionBatch/0/id").asText()).isEqualTo(lot.toString());
+        assertThat(answer.at("/data/byProductionBatch/0/cattleCount").asLong()).isOne();
+        assertThat(answer.path("data").has("activeCattleCount")).isFalse();
+        assertThat(answer.path("data").has("totalCattleCount")).isFalse();
+
+        JsonNode wrong = ask(owner, conversation, WRONG_DIMENSION, 201).path("data");
+        assertThat(wrong.path("kind").asText()).isEqualTo("CLARIFICATION");
+        assertThat(wrong.path("content").asText()).contains("B2");
+        assertThat(wrong.hasNonNull("data")).isFalse();
+        JsonNode empty = ask(owner, conversation, BARN_FOLLOW_UP, 201).at("/data/data/byBarn/0");
+        assertThat(empty.path("id").asText()).isEqualTo(barn.toString());
+        assertThat(empty.path("cattleCount").asLong(-1)).isZero();
+        assertThat(ask(owner, conversation, UNKNOWN_LOT, 201).at("/data/kind").asText())
+                .isEqualTo("CLARIFICATION");
+        ask(worker, conversation(worker), LOT_COUNT, 403);
     }
 
     @Test

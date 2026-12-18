@@ -1,6 +1,6 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { Check, CircleCheck, Loader2, Tag, Timer, WandSparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Proposal } from '@/api/tenant/agent';
@@ -16,6 +16,7 @@ import {
 } from '../agentLabels';
 import { useNow } from '../useNow';
 import type { WorkEdit } from '../assistantFeedback';
+import type { Person } from './Composer';
 
 const SUB: Record<ReturnType<typeof proposalState>, string> = {
   get pending() {
@@ -29,6 +30,9 @@ const SUB: Record<ReturnType<typeof proposalState>, string> = {
   },
   get rejected() {
     return t`Bạn đã từ chối`;
+  },
+  get superseded() {
+    return t`Đã thay bằng đề xuất mới`;
   },
   get expired() {
     return t`Hết hạn, chưa tạo gì`;
@@ -73,16 +77,36 @@ const failText = (e: unknown) => {
   return t`Chưa tạo được. Thử lại sau ít phút.`;
 };
 
-/**
- * "Lịch tiêm phòng · 3 con / Đề xuất, chưa tạo gì" (design Assistant): the green head with the minutes left to
- * decide, the fields in names, then two steps — Xác nhận, then the record is created — with Từ chối beside.
- */
-export const ProposalCard: React.FC<{
-  proposal: Proposal;
-  names: Names;
-  onEdit?: (field: WorkEdit) => void;
-}> = ({ proposal, names, onEdit }) => {
+export interface ProposalEditing {
+  onEdit?: (field: WorkEdit, value: string, person?: Person) => void;
+  editPeople?: Person[];
+  busy?: boolean;
+}
+
+const editKeys = {
+  start: 'scheduledAt',
+  finish: 'busyUntil',
+  deadline: 'dueAt',
+  assignee: 'assignedMembershipId',
+} as const;
+
+export const ProposalCard: React.FC<
+  {
+    proposal: Proposal;
+    names: Names;
+  } & ProposalEditing
+> = ({ proposal, names, onEdit, editPeople = [], busy }) => {
   const { t } = useLingui();
+  const [editing, setEditing] = useState<{
+    field: WorkEdit;
+    initial: string;
+    value: string;
+  } | null>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const cancelEdit = () => {
+    setEditing(null);
+    requestAnimationFrame(() => trigger.current?.focus());
+  };
   const fields = new Map<string, WorkEdit>([
     [t`Việc`, 'task'],
     [t`Bắt đầu`, 'start'],
@@ -103,6 +127,10 @@ export const ProposalCard: React.FC<{
   const verb = proposalVerb(proposal.toolName);
   const rows = proposalRows(proposal, names);
   const target = OPEN[proposal.toolName];
+  const canEdit = state === 'pending' && onEdit && proposal.toolName === 'work_task.create';
+  const locked = busy || decide.isPending || (canEdit && !!editing);
+  const inputClass =
+    'h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-2 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus';
 
   return (
     <article
@@ -123,7 +151,7 @@ export const ProposalCard: React.FC<{
           <strong className="break-words text-[16px] font-bold leading-6">
             {proposalHeadline(proposal, names)}
           </strong>
-          <span className="break-words text-[13px] text-white/80">{SUB[state]}</span>
+          <span className="break-words text-[13px] text-white">{SUB[state]}</span>
         </span>
         {left && (
           <span
@@ -144,20 +172,29 @@ export const ProposalCard: React.FC<{
           >
             <dt className="text-[13.5px] text-ink-muted">
               {r.label}
-              {state === 'pending' &&
-                onEdit &&
-                proposal.toolName === 'work_task.create' &&
-                fields.has(r.label) && (
-                  <button
-                    type="button"
-                    disabled={decide.isPending}
-                    aria-label={`${t`Sửa`}: ${r.label}`}
-                    className="ms-1 min-h-9 cursor-pointer rounded-md px-2 font-semibold text-brand-ink hover:bg-surface-sunken focus-visible:outline-2"
-                    onClick={() => onEdit(fields.get(r.label)!)}
-                  >
-                    <Trans>Sửa</Trans>
-                  </button>
-                )}
+              {canEdit && fields.has(r.label) && (
+                <button
+                  type="button"
+                  disabled={!!locked}
+                  aria-label={`${t`Sửa`}: ${r.label}`}
+                  className="ms-1 min-h-9 cursor-pointer rounded-md px-2 font-semibold text-brand-ink hover:bg-surface-sunken focus-visible:outline-2"
+                  onClick={(event) => {
+                    const field = fields.get(r.label)!;
+                    const changes = proposal.proposedChanges as Record<string, unknown>;
+                    const current = field === 'task' ? r.value : changes[editKeys[field]];
+                    const initial =
+                      typeof current === 'string'
+                        ? field === 'task' || field === 'assignee'
+                          ? current
+                          : current.slice(0, 16)
+                        : '';
+                    trigger.current = event.currentTarget;
+                    setEditing({ field, initial, value: initial });
+                  }}
+                >
+                  <Trans>Sửa</Trans>
+                </button>
+              )}
             </dt>
             <dd className="m-0 min-w-0 text-[14px] font-semibold text-ink">
               {r.tags ? (
@@ -176,30 +213,100 @@ export const ProposalCard: React.FC<{
                 <span className="break-words">{r.value}</span>
               )}
             </dd>
+            {canEdit && editing && fields.get(r.label) === editing.field && (
+              <dd className="col-span-full m-0 min-w-0">
+                <form
+                  className="flex min-w-0 flex-wrap items-center gap-2"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      cancelEdit();
+                    }
+                  }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const { field, value, initial } = editing;
+                    if (busy || value.trim() === initial || !value.trim()) return;
+                    const person =
+                      field === 'assignee' ? editPeople.find((p) => p.id === value) : undefined;
+                    if (field === 'assignee' && !person) return;
+                    onEdit(field, person?.name ?? value.trim(), person);
+                    setEditing(null);
+                  }}
+                >
+                  {editing.field === 'assignee' ? (
+                    <select
+                      autoFocus
+                      required
+                      aria-label={r.label}
+                      className={inputClass}
+                      value={editing.value}
+                      onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+                    >
+                      <option value="" disabled>{t`Chọn người`}</option>
+                      {editPeople.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                          {p.code ? ' · ' + p.code : ''}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      autoFocus
+                      required
+                      aria-label={r.label}
+                      className={inputClass}
+                      type={editing.field === 'task' ? 'text' : 'datetime-local'}
+                      value={editing.value}
+                      onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+                    />
+                  )}
+                  <button
+                    type="submit"
+                    disabled={
+                      busy || !editing.value.trim() || editing.value.trim() === editing.initial
+                    }
+                    className="min-h-10 cursor-pointer rounded-xl bg-brand px-3 text-sm font-bold text-white hover:bg-brand-hover focus-visible:outline-2 disabled:cursor-default disabled:opacity-60"
+                  >
+                    <Trans>Cập nhật đề xuất</Trans>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelEdit}
+                    className="min-h-10 cursor-pointer rounded-xl px-3 text-sm font-semibold text-ink hover:bg-surface-sunken focus-visible:outline-2"
+                  >
+                    <Trans>Hủy</Trans>
+                  </button>
+                </form>
+              </dd>
+            )}
           </div>
         ))}
       </dl>
 
       <footer className="flex flex-wrap items-center gap-3 border-t border-line bg-[color-mix(in_srgb,var(--color-surface-sunken)_50%,var(--color-surface))] px-4 py-3">
-        <ol
-          aria-label={t`Các bước`}
-          className="m-0 flex min-w-[180px] flex-1 list-none items-center gap-2 p-0"
-        >
-          <Step
-            n={1}
-            label={t`Xác nhận`}
-            done={state === 'confirmed' || state === 'done'}
-            active={state === 'pending'}
-          />
-          <span aria-hidden className="h-px min-w-6 flex-1 bg-line-strong" />
-          <Step n={2} label={verb} done={state === 'done'} active={state === 'confirmed'} />
-        </ol>
+        {(open || state === 'done') && (
+          <ol
+            aria-label={t`Các bước`}
+            className="m-0 flex min-w-[180px] flex-1 list-none items-center gap-2 p-0"
+          >
+            <Step
+              n={1}
+              label={t`Xác nhận`}
+              done={state === 'confirmed' || state === 'done'}
+              active={state === 'pending'}
+            />
+            <span aria-hidden className="h-px min-w-6 flex-1 bg-line-strong" />
+            <Step n={2} label={verb} done={state === 'done'} active={state === 'confirmed'} />
+          </ol>
+        )}
         {open ? (
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-2">
             {state === 'pending' && (
               <button
                 type="button"
-                disabled={decide.isPending}
+                disabled={!!locked}
                 onClick={() => decide.mutate({ id: proposal.proposalId, accept: false })}
                 className="h-9 cursor-pointer rounded-[10px] border-0 bg-transparent px-3 text-[14px] font-semibold text-ink-muted hover:bg-surface-sunken hover:text-ink disabled:cursor-default disabled:opacity-50"
               >
@@ -208,7 +315,7 @@ export const ProposalCard: React.FC<{
             )}
             <button
               type="button"
-              disabled={decide.isPending}
+              disabled={!!locked}
               onClick={() =>
                 decide.mutate({
                   id: proposal.proposalId,

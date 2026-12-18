@@ -48,7 +48,9 @@ import { useNow } from '../useNow';
 import { shortAnswerFieldOf } from '../quickAnswers';
 import {
   buildSuggestionSpecs,
-  editCommand,
+  workEditText,
+  offerDraftChoice,
+  visibleHistory,
   type WorkEdit,
   bindMentions,
   classifyAgentFailure,
@@ -63,12 +65,17 @@ import {
 } from '../assistantFeedback';
 import { QuotaNotice } from '../components/QuotaNotice';
 import { useAssistantQuota } from '../useAssistantQuota';
+import { useAgentTiming } from '../agentTiming';
+import { adviceUnavailable } from '../agentResult';
 import { AssistantPanel, type PanelTab } from '../components/AssistantPanel';
 import { glassBackdropClass, glassCardClass } from '@/components/ui/classes';
 import { Composer, type Person, type Suggestion } from '../components/Composer';
 import { AssistantMessage, AssistantTurn, Mascot, UserBubble } from '../components/MessageItem';
 
 interface Pending {
+  previousId?: string;
+  original: string;
+  mentions: Person[];
   farmId: string;
   conversationId: string;
   content: string;
@@ -285,6 +292,8 @@ const AssistantPage: React.FC = () => {
   const [focusKey, setFocusKey] = useState(0);
   const [pending, setPending] = useState<Pending | null>(null);
   const [validating, setValidating] = useState(false);
+  const [choice, setChoice] = useState<string | null>(null);
+  const [slowKey, setSlowKey] = useState<string | null>(null);
   const [ambiguousDraft, setAmbiguousDraft] = useState<string | null>(null);
   const [panelTab, setPanelTab] = useState<PanelTab>('activity');
   const mention = (p: Person) =>
@@ -296,6 +305,8 @@ const AssistantPage: React.FC = () => {
   const quota = useAssistantQuota();
   const conversations = useConversations();
   const conversation = useConversation(current);
+  // An existing conversation needs its last message ID before we can distinguish retries.
+  const waitingForHistory = !!current && conversation.isPending;
   const proposals = useProposals();
   const create = useCreateConversation();
   const send = useSendToAgent();
@@ -367,7 +378,13 @@ const AssistantPage: React.FC = () => {
   })();
   const pendingInFarm = pending && pending.farmId === (currentFarmId ?? '') ? pending : null;
   const pendingHere =
-    pendingInFarm && pendingInFarm.conversationId === current ? pendingInFarm : null;
+    pendingInFarm && pendingInFarm.conversationId === (current ?? '') ? pendingInFarm : null;
+  const waitingKey = pendingHere && !pendingHere.failure ? pendingHere.key : null;
+  useEffect(() => {
+    if (!waitingKey) return;
+    const timer = window.setTimeout(() => setSlowKey(waitingKey), 8000);
+    return () => window.clearTimeout(timer);
+  }, [waitingKey]);
 
   // Keeps the newest turn in view.
   const end = useRef<HTMLDivElement>(null);
@@ -376,6 +393,7 @@ const AssistantPage: React.FC = () => {
   }, [messages.length, pendingHere?.content, pendingHere?.failure, current]);
 
   const open = (id: string | null) => {
+    setChoice(null);
     setPending(null);
     setParams(id ? { c: id } : {});
     setFocusKey((k) => k + 1);
@@ -449,18 +467,22 @@ const AssistantPage: React.FC = () => {
   };
 
   const retry = (p: Pending) => {
-    if (!p.failure?.retryable) return;
-    if (!p.conversationId) {
-      void submit(forReader(p.content, names.people), p.mode);
-      return;
-    }
+    if (!p.failure?.retryable || busy) return;
     const nextKey = p.failure.freshKeyOnRetry ? newAiKey() : p.key;
-    void run({ ...p, key: nextKey, failure: null });
+    const replay = { ...p, key: nextKey, failure: null };
+    if (p.conversationId) {
+      // A retry must address the same conversation even if a subsequent history refresh failed.
+      setSlowKey(null);
+      timing.start(p.mode, nextKey);
+      void run(replay);
+    } else {
+      void dispatch(replay);
+    }
   };
 
   const editFailed = (p: Pending) => {
     // The failed request's route is for Retry; an edit keeps the user's current composer mode.
-    updateDraft((draft) => ({ ...draft, text: forReader(p.content, names.people) }));
+    updateDraft((draft) => ({ ...draft, text: p.original, mentions: p.mentions }));
     setPending(null);
     setFocusKey((k) => k + 1);
   };
@@ -470,82 +492,88 @@ const AssistantPage: React.FC = () => {
     else editFailed(p);
   };
 
-  const submit = async (content: string, asked: SendMode, followup?: DraftFollowup) => {
+  const submit = async (
+    content: string,
+    asked: SendMode,
+    followup?: DraftFollowup,
+    selected = mentions,
+    readOnly = false,
+  ) => {
     // Route this turn only. Do not persist an inferred route as the user's selected mode.
     const replyingWithPerson =
       followup?.shortAnswerField === 'assignee' &&
       people.some((p) => [p.name, '@' + p.name].includes(content.trim()));
-    const { mode: how, content: prepared } = prepareAgentTurn(
-      content,
-      replyingWithPerson ? 'act' : asked,
-      followup,
-      i18n.locale,
-    );
+    const { mode: how, content: prepared } = readOnly
+      ? { mode: 'ask' as const, content }
+      : prepareAgentTurn(content, replyingWithPerson ? 'act' : asked, followup, i18n.locale);
     const body =
       how === 'act'
-        ? toServer(prepared.trim(), people, mentions)
-        : mentions.reduce((t, p) => t.split(`@${p.name}`).join(p.name), prepared.trim());
+        ? toServer(prepared.trim(), people, selected)
+        : selected.reduce((t, p) => t.split(`@${p.name}`).join(p.name), prepared.trim());
     setAmbiguousDraft(body == null ? draftKey : null);
-    if (!body || send.isPending || create.isPending || validating) return;
+    if (!body || waitingForHistory || send.isPending || create.isPending || validating) return;
 
-    // Start fresh if the URL points at a missing/errored conversation instead of posting 404 to it.
-    let id = conversation.isError ? null : current;
-    const farmKey = currentFarmId ?? '';
-    const clearSubmittedText = () =>
-      updateDraft((draft) => (draft.text === text ? { ...draft, text: '', mentions: [] } : draft));
-
-    setValidating(true);
-    try {
-      const precheckFailure = await validateCattleCodes(body, how);
-      if (activeDraftKey.current !== draftKey) return;
-      if (precheckFailure) {
-        setPending({
-          farmId: farmKey,
-          conversationId: id ?? '',
-          content: body,
-          mode: how,
-          key: '',
-          failure: precheckFailure,
-        });
-        if (id) clearSubmittedText();
-        return;
-      }
-    } finally {
-      setValidating(false);
-    }
-
-    if (!id) {
-      try {
-        id = (await create.mutateAsync()).id;
-      } catch (e) {
-        if (activeDraftKey.current !== draftKey) return;
-        setPending({
-          farmId: farmKey,
-          conversationId: '',
-          content: body,
-          mode: how,
-          key: '',
-          failure: classifyAgentFailure(e, { activeCattleCount }),
-        });
-        return;
-      }
-      if (activeDraftKey.current !== draftKey) return;
-      const createdDraftKey = JSON.stringify([user?.id, currentFarmId, id]);
-      setDrafts((all) => ({
-        ...all,
-        [createdDraftKey]: { ...EMPTY_COMPOSER_DRAFT, mode: all[draftKey]?.mode ?? mode },
-      }));
-      setParams({ c: id });
-    }
-    clearSubmittedText();
-    await run({
-      farmId: farmKey,
-      conversationId: id,
+    setChoice(null);
+    await dispatch({
+      previousId: messages.at(-1)?.id,
+      original: content,
+      mentions: selected,
+      farmId: currentFarmId ?? '',
+      conversationId: current ?? '',
       content: body,
       mode: how,
       key: newAiKey(),
       failure: null,
     });
+  };
+
+  const dispatch = async (turn: Pending) => {
+    const leftConversation = () => {
+      if (activeDraftKey.current === draftKey) return false;
+      // Browser history can switch conversations without going through open().
+      setPending((pending) => (pending === turn ? null : pending));
+      return true;
+    };
+    setSlowKey(null);
+    setPending(turn);
+    timing.start(turn.mode, turn.key);
+    setValidating(true);
+    try {
+      const failure = await validateCattleCodes(turn.content, turn.mode);
+      if (leftConversation()) return;
+      const clearSubmittedText = () =>
+        updateDraft((draft) =>
+          draft.text === turn.original ? { ...draft, text: '', mentions: [] } : draft,
+        );
+      if (failure) {
+        clearSubmittedText();
+        setPending({ ...turn, failure });
+        return;
+      }
+      let id = turn.conversationId;
+      if (!id || conversation.isError) {
+        try {
+          id = (await create.mutateAsync()).id;
+        } catch (e) {
+          if (leftConversation()) return;
+          clearSubmittedText();
+          setPending({ ...turn, failure: classifyAgentFailure(e, { activeCattleCount }) });
+          return;
+        }
+        if (leftConversation()) return;
+        const createdDraftKey = JSON.stringify([user?.id, currentFarmId, id]);
+        setDrafts((all) => ({
+          ...all,
+          [createdDraftKey]: { ...EMPTY_COMPOSER_DRAFT, mode: all[draftKey]?.mode ?? mode },
+        }));
+        setParams({ c: id });
+      }
+      clearSubmittedText();
+      setValidating(false);
+      await run({ ...turn, conversationId: id });
+    } finally {
+      setValidating(false);
+    }
   };
 
   // For draft clarifications (last.kind is null), the server already keeps multi-turn draft context open,
@@ -566,11 +594,13 @@ const AssistantPage: React.FC = () => {
     missingOf(last.content) === 'busyUntil';
   const latest = last?.role === 'ASSISTANT' && !pendingHere ? paired.get(last.id) : undefined;
   const now = useNow(latest?.confirmationStatus === 'PENDING');
-  const hasRevisableProposal = !!latest && proposalState(latest, now) === 'pending';
-  const editField = (field: WorkEdit) => {
-    if (text.trim()) return;
-    updateDraft(() => ({ text: editCommand(field, i18n.locale), mode: 'act', mentions: [] }));
-    setFocusKey((key) => key + 1);
+  const hasRevisableProposal =
+    latest?.toolName === 'work_task.create' && proposalState(latest, now) === 'pending';
+  const editField = (field: WorkEdit, value: string, person?: Person) => {
+    if (text.trim() || !hasRevisableProposal) return;
+    // Submitting replaces the editor and its trigger; keep keyboard focus in the conversation.
+    setFocusKey((k) => k + 1);
+    void submit(workEditText(field, value, i18n.locale), 'act', undefined, person ? [person] : []);
   };
   const answer =
     last && last.role === 'ASSISTANT' && !cancelled && lastUser && !pendingHere
@@ -705,6 +735,14 @@ const AssistantPage: React.FC = () => {
   };
 
   const busy = send.isPending || create.isPending || validating;
+  const timing = useAgentTiming(
+    busy,
+    pendingHere?.failure != null ||
+      last?.kind === 'FAILURE' ||
+      (last?.kind === 'ADVICE' && adviceUnavailable(last.data)),
+    draftKey,
+  );
+  const chooseMode = choice === draftKey && !busy;
   const composer = (
     <>
       {ambiguousDraft === draftKey && (
@@ -712,10 +750,33 @@ const AssistantPage: React.FC = () => {
           {tr`Có nhiều nhân viên trùng tên. Gõ @ rồi chọn đúng mã nhân viên.`}
         </p>
       )}
+      {chooseMode && (
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-ink">
+          <span role="status">
+            <Trans>Bạn muốn soạn đề xuất cho yêu cầu này?</Trans>
+          </span>
+          <button
+            type="button"
+            autoFocus
+            onClick={() => void submit(text, 'ask', undefined, mentions, true)}
+            className="min-h-10 cursor-pointer rounded-xl border border-line bg-surface px-3 font-semibold focus-visible:outline-2"
+          >
+            <Trans>Chỉ hỏi</Trans>
+          </button>
+          <button
+            type="button"
+            onClick={() => void submit(text, 'act')}
+            className="min-h-10 cursor-pointer rounded-xl bg-brand px-3 font-semibold text-white hover:bg-brand-hover focus-visible:outline-2"
+          >
+            <Trans>Soạn đề xuất</Trans>
+          </button>
+        </div>
+      )}
       <Composer
         key={draftKey}
         value={text}
         onChange={(value) => {
+          setChoice(null);
           setAmbiguousDraft(null);
           updateDraft((draft) => ({
             ...draft,
@@ -724,16 +785,21 @@ const AssistantPage: React.FC = () => {
           }));
         }}
         mode={mode}
-        onMode={(value) => updateDraft((draft) => ({ ...draft, mode: value }))}
+        onMode={(value) => {
+          setChoice(null);
+          updateDraft((draft) => ({ ...draft, mode: value }));
+        }}
         onSend={() =>
-          void submit(text, mode, {
-            awaitingDraftFinish,
-            hasRevisableProposal,
-            hasDraftClarification,
-            shortAnswerField,
-          })
+          offerDraftChoice(text, mode)
+            ? setChoice(draftKey)
+            : void submit(text, mode, {
+                awaitingDraftFinish,
+                hasRevisableProposal,
+                hasDraftClarification,
+                shortAnswerField,
+              })
         }
-        busy={busy}
+        busy={busy || waitingForHistory}
         suggestions={suggestions}
         people={people}
         onMention={mention}
@@ -881,52 +947,6 @@ const AssistantPage: React.FC = () => {
                 <Trans>Hôm nay muốn xem gì ở</Trans> {currentFarm?.name ?? tr`trại`}?
               </p>
               <div className="mt-7 w-full">{composer}</div>
-              {pendingInFarm &&
-                !pendingInFarm.conversationId &&
-                pendingInFarm.failure &&
-                (() => {
-                  if (pendingInFarm.failure.kind === 'usage_limit_exceeded') {
-                    return (
-                      <QuotaNotice
-                        quota={quota}
-                        owner={owner}
-                        onDismiss={() => deferQuestion(pendingInFarm)}
-                      />
-                    );
-                  }
-                  const copy = failureCopy(pendingInFarm.failure);
-                  return (
-                    <div
-                      role="alert"
-                      className="mt-3 flex w-full flex-col gap-2 rounded-2xl border border-[#d70015]/25 bg-surface px-4 py-3 text-left shadow-sm dark:border-[#ff6961]/30"
-                    >
-                      <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#d70015] dark:text-[#ff6961]">
-                        <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
-                        {copy.label}
-                      </span>
-                      <p className="m-0 text-[14px] leading-5 text-ink">{copy.text}</p>
-                      <span className="flex flex-wrap gap-2">
-                        {pendingInFarm.failure.retryable && (
-                          <button
-                            type="button"
-                            onClick={() => retry(pendingInFarm)}
-                            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[9px] border-0 bg-brand px-3 text-[13.5px] font-bold text-white hover:bg-brand-hover"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-                            <Trans>Thử lại</Trans>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => editFailed(pendingInFarm)}
-                          className="inline-flex h-8 cursor-pointer items-center rounded-[9px] border-0 bg-surface-sunken px-3 text-[13.5px] font-semibold text-ink hover:bg-line"
-                        >
-                          <Trans>Sửa câu</Trans>
-                        </button>
-                      </span>
-                    </div>
-                  );
-                })()}
               <ul className="m-0 mt-5 grid w-full list-none grid-cols-1 gap-3 p-0 sm:grid-cols-3">
                 {suggestions.map((s) => {
                   const Icon = s.icon;
@@ -965,12 +985,12 @@ const AssistantPage: React.FC = () => {
           <>
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-4 py-6">
-                {conversation.isLoading && (
+                {conversation.isLoading && !pendingHere && (
                   <p className="m-0 text-center text-[13.5px] text-ink-muted">
                     <Trans>Đang tải hội thoại…</Trans>
                   </p>
                 )}
-                {conversation.isError && (
+                {conversation.isError && !pendingHere && (
                   <div
                     role="alert"
                     className="mx-auto flex max-w-[460px] flex-col items-center gap-2 rounded-2xl bg-surface px-4 py-4 text-center shadow-[0_0_0_1px_var(--color-line)]"
@@ -988,7 +1008,7 @@ const AssistantPage: React.FC = () => {
                     </button>
                   </div>
                 )}
-                {messages.map((m, i) =>
+                {visibleHistory(messages, pendingHere).map((m, i) =>
                   m.role === 'USER' ? (
                     <UserBubble key={m.id} text={forReader(m.content, names.people)} />
                   ) : (
@@ -997,6 +1017,8 @@ const AssistantPage: React.FC = () => {
                       message={m}
                       proposal={paired.get(m.id) ?? null}
                       names={names}
+                      busy={busy}
+                      editPeople={people}
                       lastUserText={lastUser?.content}
                       onAnswer={i === messages.length - 1 ? answer : undefined}
                       onEdit={
@@ -1010,10 +1032,7 @@ const AssistantPage: React.FC = () => {
                 )}
                 {pendingHere && (
                   <>
-                    <UserBubble
-                      text={forReader(pendingHere.content, names.people)}
-                      faded={!pendingHere.failure}
-                    />
+                    <UserBubble text={pendingHere.original} faded={!pendingHere.failure} />
                     {pendingHere.failure ? (
                       (() => {
                         const copy = failureCopy(pendingHere.failure);
@@ -1038,6 +1057,11 @@ const AssistantPage: React.FC = () => {
                               className="m-0 max-w-[620px] rounded-[18px] rounded-tl-[6px] bg-surface px-4 py-3 text-[15px] leading-6 text-ink shadow-[0_0_0_1px_var(--color-line)]"
                             >
                               {copy.text}
+                              {timing.reference && (
+                                <span className="mt-1 block text-sm text-ink-muted">
+                                  <Trans>Mã hỗ trợ</Trans>: {timing.reference}
+                                </span>
+                              )}
                             </p>
                             <span className="flex flex-wrap gap-2">
                               {pendingHere.failure.retryable && (
@@ -1078,25 +1102,33 @@ const AssistantPage: React.FC = () => {
                     ) : (
                       <AssistantTurn
                         label={
-                          pendingHere.mode === 'ask'
-                            ? tr`Đang xem dữ liệu trại`
-                            : tr`Đang soạn đề xuất`
+                          validating
+                            ? tr`Đang kiểm tra yêu cầu`
+                            : pendingHere.mode === 'ask'
+                              ? tr`Đang xem dữ liệu trại`
+                              : tr`Đang soạn đề xuất`
                         }
                         icon={Loader2}
                       >
-                        <span
-                          className="inline-flex h-11 w-[72px] items-center justify-center gap-1.5 rounded-[18px] rounded-tl-[6px] bg-surface shadow-[0_0_0_1px_var(--color-line)]"
-                          role="status"
-                          aria-label={tr`Đang trả lời`}
-                        >
-                          {[0, 1, 2].map((d) => (
-                            <span
-                              key={d}
-                              className="h-1.5 w-1.5 rounded-full bg-ink-muted motion-safe:animate-pulse"
-                              style={{ animationDelay: `${d * 140}ms` }}
-                            />
-                          ))}
-                        </span>
+                        {slowKey === waitingKey ? (
+                          <span role="status" className="text-sm text-ink">
+                            <Trans>Trợ lý vẫn đang xử lý. Bạn không cần gửi lại.</Trans>
+                          </span>
+                        ) : (
+                          <span
+                            className="inline-flex h-11 w-[72px] items-center justify-center gap-1.5 rounded-[18px] rounded-tl-[6px] bg-surface shadow-[0_0_0_1px_var(--color-line)]"
+                            role="status"
+                            aria-label={tr`Đang trả lời`}
+                          >
+                            {[0, 1, 2].map((d) => (
+                              <span
+                                key={d}
+                                className="h-1.5 w-1.5 rounded-full bg-ink-muted motion-safe:animate-pulse"
+                                style={{ animationDelay: `${d * 140}ms` }}
+                              />
+                            ))}
+                          </span>
+                        )}
                       </AssistantTurn>
                     )}
                   </>
@@ -1114,10 +1146,6 @@ const AssistantPage: React.FC = () => {
       <div className="hidden min-h-0 xl:flex xl:flex-col">
         <AssistantPanel
           quota={quota}
-          conversations={list.map((c) => ({
-            ...c,
-            title: c.title ? forReader(c.title, names.people) : c.title,
-          }))}
           proposals={allProposals}
           names={names}
           owner={owner}

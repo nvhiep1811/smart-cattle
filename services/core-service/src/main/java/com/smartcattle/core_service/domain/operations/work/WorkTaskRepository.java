@@ -93,6 +93,9 @@ public class WorkTaskRepository {
                 Boolean.class,farm,task,member));
     }
     public PageResponse<WorkTask> list(UUID farm,int page,int size,UUID assignee,Filter filter) {
+        return list(farm,page,size,assignee,filter,false);
+    }
+    PageResponse<WorkTask> list(UUID farm,int page,int size,UUID assignee,Filter filter,boolean openAgenda) {
         PageResponse.validate(page,size);var args=new ArrayList<Object>();args.add(farm);String where=" where farm_id=?";
         // A worker's work: assigned to them, or shared with them as a lot's second keeper.
         if(assignee!=null){where+=" and (assigned_membership_id=? or id in (select work_task_id from work_task_specs where farm_id=? and ?=any(helper_membership_ids)))";
@@ -100,10 +103,12 @@ public class WorkTaskRepository {
         if(filter.status()!=null){where+=" and status=?";args.add(filter.status().name());}
         if(filter.sourceType()!=null){where+=" and source_type=?";args.add(filter.sourceType().name());}
         if(filter.from()!=null){where+=" and scheduled_at>=?";args.add(filter.from());}
-        if(filter.to()!=null){where+=" and scheduled_at<=?";args.add(filter.to());}
+        if(filter.to()!=null){where+=openAgenda?" and scheduled_at<?":" and scheduled_at<=?";args.add(filter.to());}
+        if(openAgenda)where+=" and status in ('PLANNED','IN_PROGRESS')";
         long total=jdbc.queryForObject("select count(*) from work_tasks"+where,Long.class,args.toArray());
         args.add(size);args.add((long)page*size);
-        var result=jdbc.query("select row_to_json(t)::text from work_tasks t"+where+" order by created_at,id limit ? offset ?",
+        String order= openAgenda ? "scheduled_at,id" : "created_at,id";
+        var result=jdbc.query("select row_to_json(t)::text from work_tasks t"+where+" order by "+order+" limit ? offset ?",
                 (r,n)->rows.readValue(r.getString(1),WorkTask.class),args.toArray());
         return PageResponse.of(result,page,size,total);
     }

@@ -367,9 +367,16 @@ public class OperationsReadTools {
 
     private Result listWork(UUID farmId, ReadArguments intent) {
         requireList(intent, false);
-        PageResponse<WorkTask> page = work.list(farmId, 0, 10);
-        return new Result(intent.toolName(), "Work tasks retrieved.",
-                PageResponse.of(page.items().stream().map(this::workTask).toList(), 0, 10,
+        return workPage(work.list(farmId, 0, 10), 10);
+    }
+
+    public Result openToday(UUID farmId, int limit) {
+        return workPage(work.openToday(farmId, limit), limit);
+    }
+
+    private Result workPage(PageResponse<WorkTask> page, int limit) {
+        return new Result("work.list", "Work tasks retrieved.",
+                PageResponse.of(page.items().stream().map(this::workTask).toList(), 0, limit,
                         page.page().totalElements()),
                 page.items().stream().map(item -> new SourceRef("WORK_TASK", item.id())).toList());
     }

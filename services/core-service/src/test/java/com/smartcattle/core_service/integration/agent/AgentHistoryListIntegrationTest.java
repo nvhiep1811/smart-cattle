@@ -1,5 +1,11 @@
 package com.smartcattle.core_service.integration.agent;
 
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.junit.jupiter.api.AfterAll;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
@@ -23,14 +29,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {
-        "spring.flyway.default-schema=agent_history_verify",
-        "spring.jpa.properties.hibernate.default_schema=agent_history_verify",
-        "spring.datasource.hikari.schema=agent_history_verify",
-        "APP_AGENT_ACTIONS_ENABLED=true"})
+@SpringBootTest(properties = "APP_AGENT_ACTIONS_ENABLED=true")
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Transactional
 class AgentHistoryListIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void ownedSchema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanupSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     private static final AtomicInteger IP_SEQUENCE = new AtomicInteger();
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;

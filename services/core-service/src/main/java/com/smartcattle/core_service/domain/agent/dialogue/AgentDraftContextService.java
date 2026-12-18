@@ -170,8 +170,8 @@ class AgentDraftContextService {
         boolean keepOpen = outcomeKind == Kind.CLARIFICATION || proposed;
         List<TurnEntry> nextActive = keepOpen ? appendBounded(context.activeTurns(), current) : List.of();
         boolean editing = outcomeKind == Kind.CLARIFICATION && context.revision() != null;
-        if (proposed && validated != null && validated.task().busyUntil() != null) {
-            nextActive = List.of(new TurnEntry(current.text(), current.anchorAt(), current.anchorZone(), validated));
+        if ((proposed || editing) && validated != null && validated.task().busyUntil() != null) {
+            nextActive = List.of(new TurnEntry(clip(validated.evidence()), current.anchorAt(), current.anchorZone(), validated));
         } else if (editing || outcomeKind == Kind.CLARIFICATION && WorkDraftChecks.deadlineProblem(context) != null) {
             nextActive = context.activeTurns();
         }

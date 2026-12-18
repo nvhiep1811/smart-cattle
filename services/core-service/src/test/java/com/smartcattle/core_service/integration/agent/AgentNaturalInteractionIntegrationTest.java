@@ -141,6 +141,50 @@ class AgentNaturalInteractionIntegrationTest extends DelegatedProposalTestDataba
     }
 
     @Test
+    void correctingAnEarlyDeadlineKeepsTheLastValidatedRevisionAndMarksOnlyItsPredecessorsSuperseded() throws Exception {
+        Worker worker = namedWorker();
+        LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
+        String vn = "%02d/%02d/%d".formatted(date.getDayOfMonth(), date.getMonthValue(), date.getYear());
+        when(drafts.plan(anyString())).thenReturn(new ProposeTyped("work_task.create", providerJson.valueToTree(Map.of(
+                "title", TITLE, "assignedMembershipId", worker.membership().toString(),
+                "scheduledAt", date.atTime(16, 30).toString(), "dueAt", date.atTime(17, 15).toString(),
+                "busyUntil", date.atTime(17, 0).toString(), "priority", "NORMAL"))));
+        String open = "Giao việc Dọn máng ăn cho @Lô Văn A, bắt đầu " + date + " 16:30, hạn "
+                + date + " 17:15, bận đến " + date + " 17:00";
+        String original = draft(key(), open, 201).at("/data/proposal/proposalId").asString();
+        String renamed = draft(key(), "Đổi tên việc thành rửa máng uống", 201).at("/data/proposal/proposalId").asString();
+        assertThat(draft(key(), "Đổi hạn chót thành 16:00", 201).at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        assertThat(status(renamed)).isEqualTo("PENDING");
+        String prompt = "Vậy hạn chót là 17:30 ngày " + vn + " nhé";
+        String retryKey = key();
+        var proposal = draft(retryKey, prompt, 201).at("/data/proposal");
+        assertThat(proposal.path("confirmationStatus").asString()).isEqualTo("PENDING");
+        var changes = proposal.path("proposedChanges");
+        assertThat(changes.path("title").asString()).isEqualTo("rửa máng uống");
+        assertThat(changes.path("assignedMembershipId").asString()).isEqualTo(worker.membership().toString());
+        assertThat(time(changes, "scheduledAt")).isEqualTo(date.atTime(16, 30));
+        assertThat(time(changes, "busyUntil")).isEqualTo(date.atTime(17, 0));
+        assertThat(time(changes, "dueAt")).isEqualTo(date.atTime(17, 30));
+        assertThat(draft(retryKey, prompt, 201).at("/data/proposal/proposalId")).isEqualTo(proposal.path("proposalId"));
+        for (String previous : List.of(original, renamed)) {
+            var prior = call(as(get("/agent/action-proposals/{id}", previous), actor), null, 200).path("data");
+            assertThat(prior.path("confirmationStatus").asString()).isEqualTo("REJECTED");
+            assertThat(prior.path("superseded").asBoolean()).isTrue();
+        }
+        var rejected = call(as(post("/agent/action-proposals/{id}/reject", proposal.path("proposalId").asString()),
+                actor), null, 200).path("data");
+        assertThat(rejected.path("confirmationStatus").asString()).isEqualTo("REJECTED");
+        assertThat(rejected.path("superseded").asBoolean(false)).isFalse();
+        var history = call(as(get("/agent/action-proposals?conversationId=" + conversation), actor),
+                null, 200).at("/data/items");
+        assertThat(history.size()).isEqualTo(3);
+        assertThat(history.at("/0/proposal/superseded").asBoolean(false)).isFalse();
+        assertThat(history.at("/1/proposal/superseded").asBoolean()).isTrue();
+        assertThat(history.at("/2/proposal/superseded").asBoolean()).isTrue();
+        assertThat(workCount()).isZero();
+    }
+
+    @Test
     void editingAfterTheProposalWasApprovedNeverRejectsAnotherPendingProposal() throws Exception {
         Worker worker = namedWorker();
         LocalDate date = LocalDate.now(FARM_ZONE).plusDays(2);
@@ -152,9 +196,11 @@ class AgentNaturalInteractionIntegrationTest extends DelegatedProposalTestDataba
         call(as(post("/agent/action-proposals/{id}/confirm", approved), actor), null, 200);
 
         when(drafts.plan(anyString())).thenReturn(workCandidate(worker, date, 6, 45));
-        JsonNode edited = draft(key(), "À, đổi giờ kết thúc sang 6h45", 201).path("data");
-        assertThat(edited.path("kind").asString()).isEqualTo("PROPOSAL");
-        assertThat(status(edited.at("/proposal/proposalId").asString())).isEqualTo("PENDING");
+        draft(key(), "À, đổi giờ kết thúc sang 6h45", 409);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=?",
+                Long.class, actor.farm())).isEqualTo(2L);
+        var independent = draft(key(), request.replace("5:45", "6:45"), 201);
+        assertThat(independent.at("/data/proposal/confirmationStatus").asString()).isEqualTo("PENDING");
         assertThat(status(approved)).isEqualTo("CONFIRMED_PENDING_EXECUTION");
         assertThat(status(older)).isEqualTo("PENDING");
     }

@@ -1,4 +1,6 @@
 import { useLingui, Trans } from '@lingui/react/macro';
+import { Link } from 'react-router-dom';
+import { adviceUnavailable, scopedHerd } from '../agentResult';
 import React, { useRef, useState } from 'react';
 import {
   Ban,
@@ -27,9 +29,9 @@ import {
   turnLabel,
   type Names,
 } from '../agentLabels';
-import { isCancelledDraft, isDraftClarification, type WorkEdit } from '../assistantFeedback';
+import { isCancelledDraft, isDraftClarification } from '../assistantFeedback';
 import { FEED_ONCE, feedingDailyAnswer, shortAnswerFieldOf } from '../quickAnswers';
-import { ProposalCard } from './ProposalCard';
+import { ProposalCard, type ProposalEditing } from './ProposalCard';
 
 /** The cow mascot as the assistant's round avatar. */
 export const Mascot: React.FC<{ size?: number; className?: string }> = ({
@@ -84,18 +86,19 @@ export const AssistantTurn: React.FC<{
 const bubble =
   'm-0 max-w-[620px] whitespace-pre-wrap break-words rounded-[18px] rounded-tl-[6px] bg-surface px-4 py-3 text-[15px] leading-6 text-ink shadow-[0_0_0_1px_var(--color-line)]';
 
-export const AssistantMessage: React.FC<{
-  message: AgentMessage;
-  proposal: Proposal | null;
-  names: Names;
-  /** The last user prompt, used to anchor planned-finish quick answers. */
-  lastUserText?: string;
-  /** The last turn only: quick answers under a question back. */
-  onAnswer?: (addition: string) => void;
-  onEdit?: (field: WorkEdit) => void;
-  /** Opens "Làm được gì" in the side panel. */
-  onAbilities?: () => void;
-}> = ({ message, proposal, names, lastUserText, onAnswer, onEdit, onAbilities }) => {
+export const AssistantMessage: React.FC<
+  {
+    message: AgentMessage;
+    proposal: Proposal | null;
+    names: Names;
+    /** The last user prompt, used to anchor planned-finish quick answers. */
+    lastUserText?: string;
+    /** The last turn only: quick answers under a question back. */
+    onAnswer?: (addition: string) => void;
+    /** Opens "Làm được gì" in the side panel. */
+    onAbilities?: () => void;
+  } & ProposalEditing
+> = ({ message, proposal, names, lastUserText, onAnswer, onAbilities, ...editing }) => {
   const { t } = useLingui();
   if (isCancelledDraft(message))
     return (
@@ -108,16 +111,25 @@ export const AssistantMessage: React.FC<{
     return (
       <AssistantTurn label={label} icon={WandSparkles}>
         <div className="max-w-[620px]">
-          <ProposalCard proposal={proposal} names={names} onEdit={onEdit} />
+          <ProposalCard proposal={proposal} names={names} {...editing} />
         </div>
       </AssistantTurn>
     );
   if (message.kind === 'READ') return <ReadAnswer message={message} names={names} label={label} />;
-  const facts = message.kind === 'ADVICE' ? adviceFacts(message) : [];
+  // A fallback already includes its recorded facts in the server-owned text.
+  const fallback = message.kind === 'ADVICE' && adviceUnavailable(message.data);
+  const facts = message.kind === 'ADVICE' && !fallback ? adviceFacts(message) : [];
   const question = !message.kind || message.kind === 'CLARIFICATION';
   return (
     <AssistantTurn label={label} icon={ICON[message.kind ?? 'CLARIFICATION'] ?? CircleHelp}>
-      <p className={bubble}>{message.content}</p>
+      <p role={fallback ? 'status' : undefined} className={bubble}>
+        {message.content}
+      </p>
+      {fallback && (
+        <small className="text-ink-muted">
+          <Trans>Mã tin nhắn</Trans>: {message.id}
+        </small>
+      )}
       {facts.length > 0 && (
         <dl className="m-0 grid max-w-[620px] grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-1 text-[13.5px]">
           {facts.map((f, index) => (
@@ -181,6 +193,28 @@ const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string 
   label,
 }) => {
   const view = readView(message, names);
+  const group = message.toolName === 'herd.report' ? scopedHerd(message.data) : null;
+  const data = message.data as Record<string, unknown> | null;
+  const animal = message.toolName === 'cattle.get' && typeof data?.id === 'string' ? data.id : null;
+  const linkStyle =
+    'inline-flex min-h-11 items-center font-semibold text-brand-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus';
+  if (group) {
+    return (
+      <AssistantTurn label={label} icon={Eye}>
+        <p className={bubble}>{message.content}</p>
+        <Link
+          className={linkStyle}
+          to={
+            group.barn
+              ? `/app/barns/${encodeURIComponent(group.id)}`
+              : `/app/lots/plan/${encodeURIComponent(group.id)}`
+          }
+        >
+          {group.barn ? <Trans>Mở chuồng</Trans> : <Trans>Mở kế hoạch lô</Trans>}
+        </Link>
+      </AssistantTurn>
+    );
+  }
   const empty = view.items.length === 0 && view.rows.length === 0 && !view.sections?.length;
   const answer = message.answered ? message.content.trim() : '';
   return (
@@ -255,6 +289,16 @@ const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string 
         </p>
       )}
       <ReadNotes notes={view.notes} />
+      {message.toolName === 'work.list' && (
+        <Link to="/app/tasks" className={linkStyle}>
+          <Trans>Mở Việc hôm nay</Trans>
+        </Link>
+      )}
+      {animal && (
+        <Link to={`/app/cattle/${encodeURIComponent(animal)}`} className={linkStyle}>
+          <Trans>Mở hồ sơ bò</Trans>
+        </Link>
+      )}
     </AssistantTurn>
   );
 };

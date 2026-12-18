@@ -73,6 +73,38 @@ class AgentDialogueRegressionTest {
     }
 
     @Test
+    void deadlineClarificationRetainsOnlyValidatedFieldsAndAcceptsNaturalCorrections() {
+        var day = NOW.toLocalDate().plusDays(2);
+        var task = new CreateRequest("rửa máng uống", "Chuồng A", day.atTime(16, 30),
+                day.atTime(17, 15), Priority.NORMAL, MEMBER, day.atTime(17, 0));
+        var pending = new WorkRevision(task, null).apply("Đổi hạn chót thành 16:00", NOW, unused -> null);
+        assertThat(pending.question()).isEqualTo("deadline-early");
+        for (var reply : List.of("Vậy hạn chót là 17:30 ngày 18/12/2026 nhé",
+                "Then set the deadline to 17:30.", "17:30", "Vậy 17:30 nhé")) {
+            assertThat(pending.accepts(reply)).as(reply).isTrue();
+            var edited = pending.apply(reply, NOW, unused -> null);
+            assertThat(edited.question()).as(reply).isNull();
+            assertThat(edited.task()).isEqualTo(new CreateRequest("rửa máng uống", "Chuồng A",
+                    day.atTime(16, 30), day.atTime(17, 30), Priority.NORMAL, MEMBER, day.atTime(17, 0)));
+        }
+        assertThat(pending.task()).isEqualTo(task);
+        assertThat(pending.accepts("Vậy giao việc mới cho An lúc 17:30")).isFalse();
+        assertThat(pending.accepts("Then assign Alice to check water")).isFalse();
+    }
+
+    @Test
+    void invalidTimelineCannotSmuggleOtherFieldChangesIntoTheNextEdit() {
+        var task = new CreateRequest("Check gate", null, NOW.plusHours(1), NOW.plusHours(3),
+                Priority.NORMAL, MEMBER, NOW.plusHours(2));
+        var invalid = new WorkRevision(task, null).apply(
+                "Change title to Inspect gate, finish 12:30", NOW, unused -> null);
+        assertThat(invalid.task()).isEqualTo(task);
+        var corrected = invalid.apply("deadline 15:30", NOW, unused -> null);
+        assertThat(corrected.task().title()).isEqualTo("Check gate");
+        assertThat(corrected.task().dueAt()).isEqualTo(NOW.plusMinutes(210));
+    }
+
+    @Test
     void relativeDeadlineNeedsAnAnchorNotAnotherGenericDeadlineQuestion() {
         for (String text : List.of("hạn 50 phút", "deadline in 50 minutes", "50 phút")) {
             var q = WorkDraftChecks.nextQuestion(reply(text), true);

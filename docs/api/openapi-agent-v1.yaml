@@ -807,6 +807,9 @@ components:
         confirmationStatus:
           type: string
           enum: [PENDING, CONFIRMED_PENDING_EXECUTION, REJECTED, EXPIRED]
+        superseded:
+          type: boolean
+          description: True only when a new revision replaced this proposal. Its confirmationStatus remains REJECTED for compatibility.
         executionStatus: {type: string, enum: [NOT_EXECUTED, SUCCEEDED, EXPIRED]}
         expiresAt: {type: string, format: date-time}
         auditReference: {type: string, format: uuid}

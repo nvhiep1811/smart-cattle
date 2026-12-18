@@ -266,14 +266,7 @@ export const countdown = (until: string, now: number) => {
 };
 
 /** Where a proposal stands, as one status for the card, the steps and the activity list. */
-export type ProposalState = 'pending' | 'confirmed' | 'done' | 'rejected' | 'expired';
-export const proposalState = (p: Proposal, now: number): ProposalState => {
-  if (p.executionStatus === 'SUCCEEDED') return 'done';
-  if (p.confirmationStatus === 'REJECTED') return 'rejected';
-  if (p.confirmationStatus === 'EXPIRED' || p.executionStatus === 'EXPIRED') return 'expired';
-  if (new Date(p.expiresAt).getTime() <= now) return 'expired';
-  return p.confirmationStatus === 'CONFIRMED_PENDING_EXECUTION' ? 'confirmed' : 'pending';
-};
+export { proposalState, type ProposalState } from './assistantFeedback';
 
 const PRIORITY: Record<string, string> = {
   get LOW() {

@@ -24,6 +24,7 @@ import com.smartcattle.core_service.domain.agent.dialogue.AgentActionDraftServic
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capability;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
 import com.smartcattle.core_service.domain.business_tool.api.HumanProposalDecisions;
+import java.util.List;
 import java.util.UUID;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
@@ -150,17 +151,22 @@ public class AgentActionProposalService {
         return response(proposals.findOwned(farmId, actorId, row.id()));
     }
 
-    /** Rejects the proposal an edit replaces, but only while it is still pending; a decided one is left alone. */
-    @Transactional
-    public void supersede(UUID farmId, UUID proposalId, String replacementTool) {
+    /** Must hold this lock through creation of the replacement or recording the clarification. */
+    ProposalSnapshot lockEditable(UUID farmId, UUID conversationId, UUID proposalId) {
         UUID actorId = actor(farmId);
         ProposalSnapshot row = proposals.lockOwned(farmId, actorId, proposalId);
-        // An already approved task stays untouched. Its independent new proposal still needs confirmation.
-        if ("CONFIRMED_PENDING_EXECUTION".equals(row.confirmationStatus())) return;
-        if (!"PENDING".equals(row.confirmationStatus()) || row.expired() || !row.toolName().equals(replacementTool)) {
+        requireToolRole(farmId, row);
+        if (!conversationId.equals(row.conversationId()) || !"PENDING".equals(row.confirmationStatus()) || row.expired()) {
             throw new AppException(ErrorCode.CONFLICT, "The proposal is no longer editable");
         }
-        lifecycle.reject(row, actorId);
+        return row;
+    }
+
+    void supersede(ProposalSnapshot original, String replacementTool) {
+        if (!original.toolName().equals(replacementTool)) {
+            throw new AppException(ErrorCode.CONFLICT, "The proposal tool changed");
+        }
+        lifecycle.reject(original, original.createdBy());
     }
 
     UUID owner(UUID farmId) {
@@ -187,6 +193,12 @@ public class AgentActionProposalService {
     }
 
     ProposalResponse response(ProposalSnapshot row) {
+        boolean superseded = "REJECTED".equals(row.confirmationStatus())
+                && conversations.supersededProposals(row.farmId(), row.createdBy(), List.of(row.id())).contains(row.id());
+        return response(row, superseded);
+    }
+
+    ProposalResponse response(ProposalSnapshot row, boolean superseded) {
         String status = "PENDING".equals(row.confirmationStatus()) && row.expired()
                 ? "EXPIRED" : row.confirmationStatus();
         String executionStatus = "CONFIRMED_PENDING_EXECUTION".equals(status)
@@ -197,7 +209,7 @@ public class AgentActionProposalService {
         return new ProposalResponse(row.id(), row.conversationId(), row.farmId(), row.toolName(),
                 new TargetResource(row.targetKind(), row.targetId()), CattleActionPayloads.supports(row.toolName())
                         ? CattleActionPayloads.preview(row.proposedChanges(), row.executionBasis()) : row.proposedChanges().payload(), status,
-                executionStatus, row.expiresAt(), row.auditReference(), result);
+                executionStatus, row.expiresAt(), row.auditReference(), result, superseded);
     }
 
     private String resultType(String toolName) {

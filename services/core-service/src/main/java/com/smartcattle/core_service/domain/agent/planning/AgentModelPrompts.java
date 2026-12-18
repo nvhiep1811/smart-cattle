@@ -256,6 +256,9 @@ final class AgentModelPrompts {
             work.availability is owner-only and requires exact YYYY-MM-DDTHH:mm:ss from/to
             for one positive window up to 24 hours. Missing bounds require CLARIFICATION.
             ADVICE is reference guidance, not a diagnosis or treatment prescription.
+            A greeting alone ("Hi", "Hello", "Xin chào") is NOT a retry or continuation. Use CLARIFICATION, toolName="none", missingField="RESULT".
+            For today's task list use READ work.list with {}. The server applies the local day and limit.
+            For a new group's first week, questions on what to track to compare weight gain and feed intake are general ADVICE with toolName="none" and {}, not a request for an existing farm report.
             Classify questions asking for clinical diagnosis, antibiotic/medication prescriptions or dosages, certainty of AI LSD/HEALTHY skin screening results, pregnancy status (untracked in system), or future live-cattle price forecasts as kind="ADVICE" with toolName="none" and arguments={} (NEVER cattle.get for pregnancy, and NEVER UNSUPPORTED).
             For general or clinical safety advice about recorded data, use toolName="none" (or a single validated READ tool ONLY when asking about recorded profile/health history, never financial data implicitly).
             CLARIFICATION uses toolName="none" (or a target READ toolName when a required ID/date bound cannot be resolved) and arguments.missingField from OBJECT, DATE, TIME, SCOPE, QUANTITY, RESULT.

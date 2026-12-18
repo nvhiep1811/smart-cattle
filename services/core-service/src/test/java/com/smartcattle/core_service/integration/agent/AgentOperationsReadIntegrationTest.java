@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.agent.api.AgentIntent;
+import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.domain.agent.planning.AgentIntentPlanner;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
@@ -59,7 +60,8 @@ class AgentOperationsReadIntegrationTest {
                 if (prompt.startsWith("care record ")) return read("care.record.get", prompt.substring(12));
                 if (prompt.equals("vaccination records")) return read("vaccination.record.list", null);
                 if (prompt.startsWith("vaccination record ")) return read("vaccination.record.get", prompt.substring(19));
-                if (prompt.equals("work list")) return read("work.list", null);
+                if (prompt.equals("work list") || prompt.contains("hôm nay") || prompt.contains("today"))
+                    return read("work.list", null);
                 if (prompt.startsWith("work get ")) return read("work.get", prompt.substring(9));
                 if (prompt.equals("all feeding")) return new AgentIntent(ReplyKind.READ,
                         "feeding.schedule.list", null, "all", null, null, null, null);
@@ -228,6 +230,31 @@ class AgentOperationsReadIntegrationTest {
         assertThat(listed.at("/data/items").size()).isEqualTo(10);
         assertThat(listed.path("sources").size()).isEqualTo(10);
         ask(owner, conversation, "all feeding", 400);
+    }
+
+    @Test
+    void todayFiltersBeforeTheLimitAndPreservesWorkerVisibility(@Autowired OperationsClock clock) throws Exception {
+        Actor owner = owner();
+        Actor worker = worker(owner);
+        UUID chat = conversation(worker);
+        var day = clock.now().toLocalDate().atStartOfDay();
+        for (int i = 0; i < 12; i++) {
+            UUID id = workTask(owner, worker.membership());
+            jdbc.update("update work_tasks set scheduled_at=?, due_at=? where id=?", day.minusDays(1), day.minusHours(1), id);
+        }
+        assertThat(ask(worker, chat, "Việc hôm nay", 201).at("/data/data/items").size()).isZero();
+        for (int hour : new int[]{15, 14, 13, 12, 24, 1}) {
+            UUID id = workTask(owner, hour == 1 ? owner.membership() : worker.membership());
+            jdbc.update("update work_tasks set title=?, scheduled_at=?, due_at=? where id=?",
+                    "Check " + hour, day.plusHours(hour), day.plusHours(hour + 1), id);
+        }
+        for (String question : new String[]{"Tối đa ba việc hôm nay", "Show at most 3 tasks today"}) {
+            var result = ask(worker, chat, question, 201).at("/data");
+            assertThat(result.at("/data/items").size()).isEqualTo(3);
+            assertThat(result.at("/data/items/0/title").asText()).isEqualTo("Check 12");
+            assertThat(result.at("/data/page/totalElements").asInt()).isEqualTo(4);
+            assertThat(result.path("sources").size()).isEqualTo(3);
+        }
     }
 
     @Test

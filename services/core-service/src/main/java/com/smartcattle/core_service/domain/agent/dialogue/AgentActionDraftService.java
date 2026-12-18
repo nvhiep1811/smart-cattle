@@ -187,6 +187,7 @@ public class AgentActionDraftService {
             if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
             invocations.requireCurrent(invocation, null);
             boolean selfOwner = requester == null && proposals.isOwner(farmId);
+            AgentTurnTelemetry.phase("lookup");
             AgentDraftContext draftContext = draftContexts.capture(
                     farmId, actorId, conversationId, selfOwner, requester != null, prompt);
             AgentActionDraftChoice choice;
@@ -206,12 +207,14 @@ public class AgentActionDraftService {
                 evidence = AiFailureEvidence.UNKNOWN;
                 // The model reads the same normalised text the source checks later compare its answer with.
                 String modelPrompt = draftContext == null ? prompt : draftContext.currentText();
+                AgentTurnTelemetry.phase("planning");
                 choice = promptContext.isEmpty()
                         ? planner.plan(invocation, modelPrompt)
                         : planner.plan(invocation, modelPrompt, promptContext);
                 evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
             }
             plannerFinished = true;
+            AgentTurnTelemetry.phase("validation_save");
             reauthorize(farmId, actorId, conversationId, sourceMessageId);
             if (requester != null) delegatedAuthorization.requireCurrent(requester);
             invocations.requireCurrent(invocation, null);

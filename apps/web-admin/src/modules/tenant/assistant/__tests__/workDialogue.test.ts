@@ -5,6 +5,104 @@ import { resolveAgentSendMode, prepareAgentTurn } from '../assistantFeedback.ts'
 import { missingOf, shortAnswerFieldOf } from '../quickAnswers.ts';
 import * as feedback from '../assistantFeedback.ts';
 
+test('only suppress persisted failures for this exact pending turn, not an earlier identical question', () => {
+  const old = [
+    { id: '1', role: 'USER', content: 'Q' },
+    { id: '2', role: 'ASSISTANT', content: 'F', kind: 'FAILURE' },
+  ];
+  const pending = { previousId: '2', content: 'Q' };
+  const request = { id: '3', role: 'USER', content: 'Q' };
+  const failure = { id: '4', role: 'ASSISTANT', content: 'F', kind: 'FAILURE' };
+  const history = [...old, request, failure];
+  assert.deepEqual(feedback.visibleHistory(history, pending), old);
+  assert.deepEqual(feedback.visibleHistory(old, pending), old);
+  assert.deepEqual(feedback.visibleHistory(history, { ...pending, content: 'Other' }), history);
+  assert.deepEqual(feedback.visibleHistory(history, null), history);
+  const success = [...old, request, { ...failure, kind: 'READ' }];
+  assert.deepEqual(feedback.visibleHistory(success, pending), success);
+});
+
+test('replaced drafts are not rejected or actionable, confirmed drafts still await execution', () => {
+  const now = Date.now();
+  const proposal = {
+    confirmationStatus: 'REJECTED' as const,
+    executionStatus: 'NOT_EXECUTED' as const,
+    expiresAt: new Date(now + 60_000).toISOString(),
+  };
+  assert.equal(feedback.proposalState(proposal, now), 'rejected');
+  assert.equal(feedback.proposalState({ ...proposal, superseded: true }, now), 'superseded');
+  assert.equal(
+    feedback.proposalState({ ...proposal, confirmationStatus: 'CONFIRMED_PENDING_EXECUTION' }, now),
+    'confirmed',
+  );
+  assert.equal(
+    feedback.proposalState({ ...proposal, confirmationStatus: 'PENDING' }, now),
+    'pending',
+  );
+});
+
+test('conversational deadlines only update a matching draft, never questions or mixed requests', () => {
+  for (const [input, locale, value] of [
+    ['Vậy hạn chót là 17:30 ngày 18/12/2026 nhé', 'vi', '17:30 ngày 18/12/2026'],
+    ['Then set the deadline to 17:30', 'en', '17:30'],
+  ]) {
+    assert.deepEqual(
+      prepareAgentTurn(
+        input,
+        'ask',
+        {
+          hasDraftClarification: true,
+          shortAnswerField: 'deadline',
+        },
+        locale,
+      ),
+      { mode: 'act', content: (locale === 'vi' ? 'hạn ' : 'deadline ') + value },
+    );
+    assert.deepEqual(prepareAgentTurn(input, 'ask', { hasRevisableProposal: true }, locale), {
+      mode: 'act',
+      content: (locale === 'vi' ? 'Đổi hạn sang ' : 'Change deadline to ') + value,
+    });
+    assert.equal(prepareAgentTurn(input, 'ask').mode, 'ask');
+  }
+  for (const input of [
+    'Vậy hạn chót là 17:30 được không?',
+    'Then set the deadline to 17:30 and show me tasks',
+    'Vậy hạn chót là 25:00 nhé',
+    'Hạn chót là 17:30 ngày 31/02/2026',
+    'What is the deadline?',
+    'Tra cứu hạn chót lúc 17:30',
+    'Do not set the deadline to 17:30',
+  ]) {
+    assert.equal(prepareAgentTurn(input, 'ask', { hasRevisableProposal: true }).mode, 'ask', input);
+  }
+});
+
+test('Ask offers an explicit draft choice only for a new assignment', () => {
+  assert.equal(feedback.offerDraftChoice('Giao việc cho An dọn máng', 'ask'), true);
+  assert.equal(feedback.offerDraftChoice('Assign An to clean the barn', 'act'), false);
+  assert.equal(feedback.offerDraftChoice('Who is assigned today?', 'ask'), false);
+  assert.equal(feedback.offerDraftChoice('Đổi hạn sang 17:30', 'ask'), false);
+});
+
+test('inline edits use the farm wall clock and the selected worker, not an inferred namesake', () => {
+  const worker = { id: 'b', name: 'An' };
+  for (const [field, prefix] of [
+    ['start', 'Change start to '],
+    ['finish', 'Change finish to '],
+    ['deadline', 'Change deadline to '],
+  ] as const) {
+    assert.equal(
+      feedback.workEditText(field, '2026-12-18T17:30', 'en'),
+      prefix + '18/12/2026 17:30',
+    );
+  }
+  const command = feedback.workEditText('assignee', worker.name, 'vi');
+  assert.equal(
+    feedback.bindMentions(command, [{ id: 'a', name: 'An' }, worker], [worker]),
+    'Đổi người làm sang thành viên b',
+  );
+});
+
 test('deadline answers and explicit edits stay in their draft; questions stay in Ask', () => {
   for (const locale of ['vi', 'en-US']) {
     for (const field of ['start', 'finish', 'task', 'assignee', 'deadline'] as const) {
