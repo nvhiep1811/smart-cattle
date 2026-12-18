@@ -53,12 +53,14 @@ public class AgentAdviceService {
     public RenderedAdvice generate(String prompt, String locale, Grounding context) {
         AdviceRequest request = new AdviceRequest(prompt, locale, context);
         try { return renderer.generated(request, generator.generate(request)); }
-        catch (AiProviderFailure unavailable) { return renderer.fallback(request); }
+        catch (AiProviderFailure unavailable) { return renderer.fallback(request,
+                unavailable.getErrorCode() == ErrorCode.AI_PROVIDER_RATE_LIMITED); }
     }
     public RenderedAdvice generate(AiInvocationContext invocation, String prompt, String locale, Grounding context) {
         AdviceRequest request = new AdviceRequest(prompt, locale, context);
         try { return renderer.generated(request, generator.generate(invocation, request)); }
-        catch (AiProviderFailure unavailable) { return renderer.fallback(request); }
+        catch (AiProviderFailure unavailable) { return renderer.fallback(request,
+                unavailable.getErrorCode() == ErrorCode.AI_PROVIDER_RATE_LIMITED); }
     }
 
     /** No planner ran: preserve the sole provider call's failure evidence for quota settlement. */

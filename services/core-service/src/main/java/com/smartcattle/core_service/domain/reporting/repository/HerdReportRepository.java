@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.reporting.repository;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.reporting.api.ScopedHerdCounts.Group;
 import com.smartcattle.core_service.domain.reporting.dto.HerdReportDtos.GroupCount;
 import com.smartcattle.core_service.domain.reporting.dto.HerdReportDtos.Report;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,28 @@ public class HerdReportRepository {
     private static final int GROUP_QUERY_LIMIT = MAX_GROUPS + 1;
 
     private final JdbcTemplate jdbc;
+
+    /** Resolve active catalog entries before counting: an empty group has no row in the normal snapshot. */
+    public List<Group> matchingActiveGroups(UUID farm, String normalizedName) {
+        return jdbc.query("""
+                WITH active_groups AS (
+                    SELECT farm_id, id, name, true AS barn FROM barns WHERE farm_id = ? AND status = 'ACTIVE'
+                    UNION ALL
+                    SELECT farm_id, id, name, false FROM production_batches WHERE farm_id = ? AND status = 'ACTIVE'
+                ), candidates AS (
+                    SELECT * FROM active_groups
+                    WHERE position((' ' || ? || ' ') in
+                          (' ' || regexp_replace(fold_vi(normalize(name, NFC)), '[^a-z0-9]+', ' ', 'g') || ' ')) > 0
+                    LIMIT 51
+                )
+                SELECT g.barn, g.id, g.name, count(c.id) AS cattle_count
+                FROM candidates g LEFT JOIN cattle c
+                  ON c.farm_id = g.farm_id AND c.status = 'ACTIVE' AND c.deleted_at IS NULL
+                 AND ((g.barn AND c.barn_id = g.id) OR (NOT g.barn AND c.production_batch_id = g.id))
+                GROUP BY g.barn, g.id, g.name
+                """, (row, number) -> new Group(row.getBoolean("barn"), row.getObject("id", UUID.class),
+                row.getString("name"), row.getLong("cattle_count")), farm, farm, normalizedName);
+    }
 
     public Report snapshot(UUID farm) {
         LifecycleSnapshot lifecycle = jdbc.queryForObject("""

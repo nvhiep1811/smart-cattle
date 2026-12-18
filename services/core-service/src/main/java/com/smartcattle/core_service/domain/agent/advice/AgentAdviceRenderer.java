@@ -20,6 +20,21 @@ import java.util.regex.Pattern;
 @Component
 public class AgentAdviceRenderer {
     private static final int MAX_CONTENT_LENGTH = 2000;
+    private static final Pattern NEW_LOT = Pattern.compile(
+            "(?iu)\\b(?:lô (?:bò )?mới|new (?:cattle )?(?:lot|batch))\\b");
+    private static final Pattern MONITOR = Pattern.compile(
+            "(?iu)\\b(?:theo dõi|quan sát|kiểm tra|monitor|track|check|watch)\\b");
+    private static final Pattern FIRST_WEEK = Pattern.compile("(?iu)\\b(?:tuần đầu|first week|week one|week 1)\\b");
+    private static final Pattern GAIN = Pattern.compile("(?iu)\\b(?:tăng trọng|tăng cân|weight gain|growth)\\b");
+    private static final Pattern INTAKE = Pattern.compile("(?iu)\\b(?:lượng ăn|thức ăn|feed|intake)\\b");
+
+    private static boolean firstWeekRecords(AdviceRequest request) {
+        String prompt = request.prompt();
+        return request.grounding().contextStatus() == ContextStatus.GENERAL
+                && FIRST_WEEK.matcher(prompt).find() && MONITOR.matcher(prompt).find()
+                && GAIN.matcher(prompt).find() && INTAKE.matcher(prompt).find();
+    }
+    private static final Pattern FCR = Pattern.compile("(?iu)\\bFCR\\b|feed conversion|hệ số chuyển (?:đổi|hóa) thức ăn");
     // Count function words in provider prose only; Vietnamese names in substituted facts are valid in English.
     private static final Pattern VI_WORD = Pattern.compile("(?iU)\\b(?:việc|của|nên|và|giữ|sẽ|để|được|cần|hãy|bạn|giúp|trong|cho|với|trại|các)\\b");
     private static final Pattern EN_WORD = Pattern.compile("(?iU)\\b(?:the|your|with|should|can|you|keep|and|from|this|that|are|have)\\b");
@@ -42,6 +57,15 @@ public class AgentAdviceRenderer {
 
     public RenderedAdvice generated(AdviceRequest request, GeneratedAdvice advice) {
         Locale locale = locale(request);
+        boolean fcr = FCR.matcher(request.prompt()).find();
+        if (firstWeekRecords(request)) {
+            return rendered(request, Generation.GENERATED,
+                    text("agent.advice.first-week", locale) + "\n\n" + warnings(request, locale));
+        }
+        if (fcr && request.grounding().facts().stream().anyMatch(f -> "reason".equals(f.field()))) {
+            return rendered(request, Generation.GENERATED,
+                    text("agent.advice.fcr.missing", locale) + "\n\n" + warnings(request, locale));
+        }
         List<String> paragraphs = new ArrayList<>();
         if ("diagnosis.history".equals(request.grounding().contextTool()) && !request.grounding().facts().isEmpty()) {
             // Valid image placeholders can still become medical claims in provider-owned prose.
@@ -63,6 +87,7 @@ public class AgentAdviceRenderer {
                 paragraphs.replaceAll(p -> p.replace(token, value));
             }
         }
+        if (fcr) paragraphs.add(text("agent.advice.fcr.inputs", locale));
         for (GuidanceCode code : advice.guidanceCodes()) {
             paragraphs.add(text("agent.advice.guidance." + code.name(), locale));
         }
@@ -95,10 +120,22 @@ public class AgentAdviceRenderer {
     }
 
     public RenderedAdvice fallback(AdviceRequest request) {
+        return fallback(request, false);
+    }
+
+    RenderedAdvice fallback(AdviceRequest request, boolean rateLimited) {
         Locale locale = locale(request);
         boolean general = request.grounding().contextStatus() == ContextStatus.GENERAL;
-        StringBuilder content = new StringBuilder(text(general
-                ? "agent.advice.fallback.general" : "agent.advice.fallback.header", locale));
+        String key = general ? "agent.advice.fallback.general" : "agent.advice.fallback.header";
+        if (rateLimited) key = "agent.advice.provider.busy";
+        else if (firstWeekRecords(request)) key = "agent.advice.first-week";
+        else if (general && NEW_LOT.matcher(request.prompt()).find() && MONITOR.matcher(request.prompt()).find())
+            key = "agent.advice.new-lot";
+        StringBuilder content = new StringBuilder(text(key, locale));
+        if (rateLimited && firstWeekRecords(request))
+            content.append("\n\n").append(text("agent.advice.first-week", locale));
+        if (FCR.matcher(request.prompt()).find())
+            content.append("\n\n").append(text("agent.advice.fcr.inputs", locale));
         String warnings = warnings(request, locale);
         if (!general && request.grounding().facts().isEmpty()) {
             content.append(' ').append(text("agent.advice.fallback.no-data", locale));

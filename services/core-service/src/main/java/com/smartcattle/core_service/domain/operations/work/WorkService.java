@@ -46,6 +46,14 @@ public class WorkService {
     }
     @Transactional(readOnly=true)
     public PageResponse<WorkTask> list(UUID farm,int page,int size,Filter filter) {
+        return list(farm,page,size,filter,false);
+    }
+    @Transactional(readOnly=true)
+    public PageResponse<WorkTask> openToday(UUID farm,int limit) {
+        var start=clock.now().toLocalDate().atStartOfDay();
+        return list(farm,0,limit,new Filter(null,null,null,start,start.plusDays(1)),true);
+    }
+    private PageResponse<WorkTask> list(UUID farm,int page,int size,Filter filter,boolean openAgenda) {
         guard.authorize(farm,false);
         OperationsPolicy.valid(filter.from()==null||filter.to()==null||!filter.from().isAfter(filter.to()),"from must not exceed to");
         UUID assignee=filter.assignedMembershipId();
@@ -53,7 +61,8 @@ public class WorkService {
             if(assignee!=null&&!assignee.equals(tenant.getMembershipId()))throw new AppException(ErrorCode.FORBIDDEN);
             assignee=tenant.getMembershipId();
         }
-        var result=tasks.list(farm,page,size,assignee,filter);var now=clock.now();
+        var result=openAgenda ? tasks.list(farm,page,size,assignee,filter,true) : tasks.list(farm,page,size,assignee,filter);
+        var now=clock.now();
         return new PageResponse<>(result.items().stream().map(task->evaluated(task,now)).toList(),result.page());
     }
     @Transactional(readOnly=true)

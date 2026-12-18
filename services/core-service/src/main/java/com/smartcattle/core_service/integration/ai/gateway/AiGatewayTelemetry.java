@@ -6,6 +6,8 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.Timer;
+import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -20,6 +22,7 @@ import java.util.stream.Stream;
 import static com.smartcattle.core_service.integration.ai.gateway.AiGatewayDtos.*;
 
 /** Metadata only. All unknown usage/cost remains explicit; amounts are reported-token estimates, not invoices. */
+@Slf4j
 public final class AiGatewayTelemetry implements AiAttemptObserver {
     private static final Set<String> OUTCOMES = Stream.concat(Stream.of("SUCCESS"), Arrays.stream(FailureKind.values()).map(Enum::name))
             .collect(Collectors.toUnmodifiableSet());
@@ -44,6 +47,10 @@ public final class AiGatewayTelemetry implements AiAttemptObserver {
     private void recordTags(Tags routeTags, Route route, long elapsedNanos, String outcome, GenerationOutput output) {
         Tags tags = routeTags.and("outcome", outcome != null && OUTCOMES.contains(outcome) ? outcome : "INTERNAL");
         registry.counter("smartcattle.ai.provider.attempts", tags).increment();
+        String ref = MDC.get("agentRef");
+        if (ref != null) log.info("Agent ref={} provider={} outcome={} elapsedMs={}", ref, route.provider(),
+                outcome != null && OUTCOMES.contains(outcome) ? outcome : "INTERNAL",
+                TimeUnit.NANOSECONDS.toMillis(elapsedNanos));
         Timer.builder("smartcattle.ai.provider.latency").tags(tags).publishPercentileHistogram()
                 .minimumExpectedValue(Duration.ofMillis(1)).maximumExpectedValue(Duration.ofSeconds(60))
                 .serviceLevelObjectives(Duration.ofMillis(1), Duration.ofMillis(10), Duration.ofMillis(50),
