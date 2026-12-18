@@ -6,6 +6,7 @@ import com.smartcattle.core_service.domain.agent.planning.AgentReadAnswerCompose
 
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceService;
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourcePolicy;
+import com.smartcattle.core_service.domain.agent.advice.FcrAdvice;
 import com.smartcattle.core_service.domain.agent.api.AgentIntent;
 import com.smartcattle.core_service.common.i18n.UiLocale;
 import org.springframework.context.MessageSource;
@@ -208,7 +209,7 @@ public class AgentConversationService {
             var invocation = invocations.begin(farmId, userId);
             if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
             String question = prompt;
-            if (screenContextHints.isEmpty() && AgentAdviceContext.follows(prompt)) {
+            if (screenContextHints.isEmpty() ? AgentAdviceContext.follows(prompt) : FcrAdvice.gainQuestion(prompt)) {
                 var prior = conversations.listStoredMessages(farmId, userId, conversationId, 1, 0);
                 if (!prior.isEmpty()) {
                     var answer = prior.getFirst().message();

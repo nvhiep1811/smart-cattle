@@ -234,6 +234,11 @@ export const readView = (m: AgentMessage): ReadView => {
   return { total: null, items: [], facts: factsOf(data).slice(0, 10) };
 };
 
+/** Older responses without Core's safety footer still need the local reminder. */
+export function needsAdviceReminder(content: string): boolean {
+  return !/không thay thế chẩn đoán|\bnot a (?:veterinary )?diagnosis\b/iu.test(content);
+}
+
 /** The recorded facts an advice was grounded on. */
 export const adviceFacts = (m: AgentMessage) => {
   const data = m.data as {

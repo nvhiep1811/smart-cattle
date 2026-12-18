@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
+import com.smartcattle.core_service.domain.agent.advice.FcrAdvice;
 import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.GuidanceCode;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Message;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
@@ -26,7 +27,7 @@ final class AgentAdviceContext {
         if (prompt == null) return false;
         String normalized = Normalizer.normalize(prompt.strip(), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "").replace('đ', 'd').replace('Đ', 'D').replaceAll("\\s+", " ");
-        return FOLLOW_UP.matcher(normalized).matches();
+        return FOLLOW_UP.matcher(normalized).matches() || FcrAdvice.gainQuestion(prompt);
     }
 
     static String extend(String prompt, Message prior, MessageSource messages) {
@@ -36,6 +37,13 @@ final class AgentAdviceContext {
                 || !(prior.data() instanceof Map<?, ?> data) || !"GENERAL".equals(data.get("contextStatus"))
                 || !"GENERATED".equals(data.get("generation"))
                 || AgentPromptPrivacyPolicy.containsSensitiveData(prior.content())) return prompt;
+        if (FcrAdvice.gainQuestion(prompt)) {
+            if (!(data.get("locale") instanceof String language)) return prompt;
+            String rule = messages.getMessage("agent.advice.fcr.inputs", null, Locale.forLanguageTag(language));
+            // Carry only the topic, never model prose or facts from the previous answer.
+            return prior.content().contains("\n\n" + rule + "\n\n") || prior.content().startsWith(rule + "\n\n")
+                    ? "FCR: " + prompt : prompt;
+        }
         // Strip only renderer-owned suffixes in the original locale. They aren't steps in the answer.
         String body = prior.content();
         if (data.get("locale") instanceof String language) {
