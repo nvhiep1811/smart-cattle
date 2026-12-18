@@ -27,9 +27,13 @@ export default function AskRoute() {
     : undefined;
   return (
     <AskScreen
-      key={
-        initialSupplyName ? JSON.stringify([initialSupplyName, initialSupplyMeasure]) : undefined
-      }
+      key={JSON.stringify([
+        type,
+        p.cattleId,
+        p.fromBarnId,
+        initialSupplyName,
+        initialSupplyMeasure,
+      ])}
       type={type}
       cattleId={p.cattleId || undefined}
       code={p.code}

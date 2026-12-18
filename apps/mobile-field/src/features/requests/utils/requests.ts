@@ -3,7 +3,40 @@ import { i18n, translate } from '@smartcattle/i18n';
 // Field requests as the worker words them; checkRequest mirrors FieldRequestService.validate so the form says what is
 // missing before the server refuses it.
 
-import type { FieldRequest, NewFieldRequest, RequestStatus } from '../../../api/requests.api';
+import type {
+  FieldRequest,
+  NewFieldRequest,
+  RequestStatus,
+  RequestType,
+  Urgency,
+} from '../../../api/requests.api';
+import type { SupplyMeasure } from '../../../lib/supplyMeasure';
+
+export function initialRequestForm(type: RequestType, name?: string, measure?: SupplyMeasure) {
+  return {
+    toBarnId: null as string | null,
+    moved: false,
+    urgency: (type === 'ISOLATION' ? 'HIGH' : 'NORMAL') as Urgency,
+    reason: '',
+    supplyName: name ?? '',
+    quantity: measure?.quantity ?? '',
+    unit: measure?.unit ?? (name ? '' : undefined),
+  };
+}
+
+type RequestForm = ReturnType<typeof initialRequestForm>;
+
+/** Only the untouched default follows the locale. Never translate user or handoff data. */
+export function requestUnit(unit: string | undefined, locale: string) {
+  return unit ?? (locale === 'en' ? 'bag' : 'bao');
+}
+
+export function requestFormReducer(
+  state: RequestForm,
+  change: Partial<RequestForm> | { reset: RequestForm },
+) {
+  return 'reset' in change ? change.reset : { ...state, ...change };
+}
 
 interface TargetBarn {
   id: string;
