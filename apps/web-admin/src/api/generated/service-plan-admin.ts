@@ -198,7 +198,50 @@ export interface components {
     };
     EntitlementPolicy:
       components['schemas']['EntitlementPolicyV1'] | components['schemas']['EntitlementPolicyV2'];
-    NullablePolicy: components['schemas']['EntitlementPolicy'] | null;
+    EntitlementPolicyV3: {
+      /** @constant */
+      schemaVersion: 3;
+      capabilities: ('AI_AGENT' | 'AI_VISION' | 'FCR_REPORT' | 'LOT_PROFIT')[];
+      limits: {
+        /** Format: int64 */
+        activeCattle: number | null;
+        /** Format: int64 */
+        workerSeats: number | null;
+        /** Format: int64 */
+        aiAgentMonthly: number;
+        /** Format: int64 */
+        aiVisionMonthly: number;
+        /**
+         * Format: int64
+         * @description An absent value means unlimited.
+         */
+        farms?: number | null;
+      };
+    };
+    /** @description Fixed-period plan. Operational caps are shared; AI quotas use a time window. */
+    EntitlementPolicyV4: {
+      /** @constant */
+      schemaVersion: 4;
+      capabilities: ('AI_AGENT' | 'AI_VISION' | 'FCR_REPORT' | 'LOT_PROFIT' | 'SUPPORT_PRIORITY')[];
+      limits: {
+        /** Format: int64 */
+        activeCattle?: number | null;
+        /** Format: int64 */
+        workerSeats?: number | null;
+        /** Format: int64 */
+        farms?: number | null;
+        /** Format: int64 */
+        aiAgentWindowLimit: number;
+        /** Format: int64 */
+        aiVisionWindowLimit: number;
+        aiWindowHours: number;
+      };
+    };
+    NullablePolicy:
+      | components['schemas']['EntitlementPolicy']
+      | components['schemas']['EntitlementPolicyV3']
+      | components['schemas']['EntitlementPolicyV4']
+      | null;
     'schemas-AdminPlan': {
       /** @enum {string} */
       status: 'ACTIVE' | 'DISABLED';
