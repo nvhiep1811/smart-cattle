@@ -15,7 +15,6 @@ import {
   Gauge,
   List,
   LockKeyhole,
-  MessagesSquare,
   ShieldCheck,
   Stethoscope,
   Timer,
@@ -23,7 +22,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import type { ConversationSummary, Proposal, ProposalSummary } from '@/api/tenant/agent';
+import type { Proposal, ProposalSummary } from '@/api/tenant/agent';
 import { useAiSettings } from '@/hooks/queries/tenant/useAgent';
 import type { AssistantQuota } from '../useAssistantQuota';
 import {
@@ -151,18 +150,17 @@ const TONE = {
 
 /**
  * "Trợ lý AI" (design Assistant, right): the mascot and whether the assistant is on, then three views — what it
- * did (proposals and questions by day, each opening its conversation), its safety rules, and the current allowance.
+ * did (proposals by day), its safety rules, and the current allowance. Conversations have their own list.
  */
 export const AssistantPanel: React.FC<{
   quota: AssistantQuota;
-  conversations: ConversationSummary[];
   proposals: ProposalSummary[];
   names: Names;
   owner: boolean;
   tab: PanelTab;
   onTab: (tab: PanelTab) => void;
   onOpen: (conversationId: string) => void;
-}> = ({ quota, conversations, proposals, names, owner, tab, onTab: setTab, onOpen }) => {
+}> = ({ quota, proposals, names, owner, tab, onTab: setTab, onOpen }) => {
   const { t } = useLingui();
   const { agent, unit, resetLabel, on, isLoading } = quota;
   const ai = useAiSettings(owner);
@@ -200,22 +198,16 @@ export const AssistantPanel: React.FC<{
         at: decidedAt ?? createdAt,
         icon: X,
         tone: TONE.off,
-        sub: state === 'rejected' ? t`Bạn đã từ chối` : t`Hết hạn, quá 10 phút chưa xác nhận`,
+        sub:
+          state === 'superseded'
+            ? t`Đã thay bằng đề xuất mới`
+            : state === 'rejected'
+              ? t`Bạn đã từ chối`
+              : t`Hết hạn, chưa tạo gì`,
       };
     });
-    for (const c of conversations)
-      if (c.title)
-        rows.push({
-          key: c.id,
-          at: c.updatedAt,
-          conversationId: c.id,
-          icon: MessagesSquare,
-          tone: TONE.ask,
-          title: c.title,
-          sub: t`Hội thoại`,
-        });
     return rows.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40);
-  }, [proposals, conversations, names, now, t]);
+  }, [proposals, names, now, t]);
 
   const groups = dayGroups()
     .map((g) => ({
@@ -253,7 +245,7 @@ export const AssistantPanel: React.FC<{
 
       <div
         role="tablist"
-        aria-label="Xem"
+        aria-label={t`Xem`}
         className={`mx-4 grid shrink-0 rounded-xl bg-surface-sunken/80 backdrop-blur-sm p-0.5 ring-1 ring-inset ring-black/[0.04] dark:bg-black/30 dark:ring-white/10 ${tabs.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}
       >
         {tabs.map((t) => {
@@ -387,7 +379,7 @@ export const AssistantPanel: React.FC<{
                 {[
                   {
                     icon: WandSparkles,
-                    text: t`Không tự làm: mọi việc là đề xuất, bạn bấm Xác nhận mới tạo.`,
+                    text: t`Xác nhận trước, sau đó bấm tạo để thực hiện.`,
                   },
                   { icon: Timer, text: t`Đề xuất hết hạn sau 10 phút.` },
                   { icon: Eye, text: t`Chỉ đọc dữ liệu bạn được xem trong trại này.` },
