@@ -526,13 +526,19 @@ const AssistantPage: React.FC = () => {
   };
 
   const dispatch = async (turn: Pending) => {
+    const leftConversation = () => {
+      if (activeDraftKey.current === draftKey) return false;
+      // Browser history can switch conversations without going through open().
+      setPending((pending) => (pending === turn ? null : pending));
+      return true;
+    };
     setSlowKey(null);
     setPending(turn);
     timing.start(turn.mode, turn.key);
     setValidating(true);
     try {
       const failure = await validateCattleCodes(turn.content, turn.mode);
-      if (activeDraftKey.current !== draftKey) return;
+      if (leftConversation()) return;
       const clearSubmittedText = () =>
         updateDraft((draft) =>
           draft.text === turn.original ? { ...draft, text: '', mentions: [] } : draft,
@@ -547,12 +553,12 @@ const AssistantPage: React.FC = () => {
         try {
           id = (await create.mutateAsync()).id;
         } catch (e) {
-          if (activeDraftKey.current !== draftKey) return;
+          if (leftConversation()) return;
           clearSubmittedText();
           setPending({ ...turn, failure: classifyAgentFailure(e, { activeCattleCount }) });
           return;
         }
-        if (activeDraftKey.current !== draftKey) return;
+        if (leftConversation()) return;
         const createdDraftKey = JSON.stringify([user?.id, currentFarmId, id]);
         setDrafts((all) => ({
           ...all,

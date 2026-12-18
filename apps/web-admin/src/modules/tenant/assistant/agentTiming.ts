@@ -11,6 +11,7 @@ type Sample = {
 // Record commit-to-screen phases, not network time alone. Never include prompts or credentials.
 export function useAgentTiming(busy: boolean, failed: boolean, draftKey: string) {
   const current = useRef<Sample | null>(null);
+  const latestReference = useRef<Promise<string> | null>(null);
   const [reference, setReference] = useState('');
   useEffect(() => {
     const sample = current.current;
@@ -31,6 +32,7 @@ export function useAgentTiming(busy: boolean, failed: boolean, draftKey: string)
   useEffect(
     () => () => {
       current.current = null;
+      latestReference.current = null;
     },
     [],
   );
@@ -38,10 +40,12 @@ export function useAgentTiming(busy: boolean, failed: boolean, draftKey: string)
     reference,
     start(mode: 'act' | 'ask', key: string) {
       const id = turnReference(key).catch(() => '');
+      // A fast error can finish the timing sample before the digest is ready.
+      latestReference.current = id;
       current.current = { start: performance.now(), mode, reference: id };
       setReference('');
       void id.then((value) => {
-        if (current.current?.reference === id) setReference(value);
+        if (latestReference.current === id) setReference(value);
       });
     },
   };

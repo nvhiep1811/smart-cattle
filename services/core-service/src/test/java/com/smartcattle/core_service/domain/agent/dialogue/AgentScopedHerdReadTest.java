@@ -80,6 +80,19 @@ class AgentScopedHerdReadTest {
         assertThat(turn.kind()).isEqualTo(ReplyKind.CLARIFICATION);
     }
 
+    @Test void aChangeOfTopicEndsTheCountEvenWhenTheNewQuestionMentionsABarn() {
+        when(counts.matching(farm, "vo beo b2")).thenReturn(List.of(barn));
+        for (String other : List.of("Ai phụ trách chuồng A?", "When was barn A cleaned?")) {
+            var turn = reader.resolve(farm, "What about barn Vo beo B2?", List.of(QUESTION, other),
+                    Locale.ENGLISH).orElseThrow();
+            assertThat(turn.kind()).isEqualTo(ReplyKind.CLARIFICATION);
+            assertThat(turn.data()).isNull();
+        }
+        var continued = reader.resolve(farm, "Vậy chuồng Vỗ béo B2 thì sao?",
+                List.of(QUESTION, "What about barn A?"), VI).orElseThrow();
+        assertThat(continued.kind()).isEqualTo(ReplyKind.READ);
+    }
+
     @Test void unscopedReadsStillUseTheRegularReport() {
         for (String prompt : List.of("Cả trại có bao nhiêu con?", "Thống kê đàn bò theo từng lô",
                 "Break down the herd by barn", "How many cattle are active?")) {

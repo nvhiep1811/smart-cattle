@@ -42,7 +42,7 @@ final class AgentScopedHerdRead {
         boolean barn = dimension.group().matches("chuong|barn");
         boolean vi = "vi".equals(locale.getLanguage());
         String name = AFTER_NAME.split(after, 2)[0].strip();
-        boolean followUp = before.matches("(?:the |vay )?con|(?:what|how) about") || text.endsWith(" thi sao");
+        boolean followUp = isFollowUp(before, text);
         boolean counting = HEADCOUNT.matcher(text).find() || (followUp && followsCount(history));
         boolean multiple = dimension.find() && !text.substring(dimension.end()).strip().matches("do(?: .*|)");
         if (!counting || multiple
@@ -61,9 +61,14 @@ final class AgentScopedHerdRead {
             String text = normalize(previous);
             if (OTHER_MEASURE.matcher(text).find()) return false;
             if (HEADCOUNT.matcher(text).find()) return true;
-            if (!DIMENSION.matcher(text).find()) return false;
+            var dimension = DIMENSION.matcher(text);
+            if (!dimension.find() || !isFollowUp(text.substring(0, dimension.start()).strip(), text)) return false;
         }
         return false;
+    }
+
+    private static boolean isFollowUp(String before, String text) {
+        return before.matches("(?:the |vay )?con|(?:what|how) about") || text.endsWith(" thi sao");
     }
 
     private static String label(Group group) {

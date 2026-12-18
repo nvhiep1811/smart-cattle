@@ -1,5 +1,6 @@
 """Exercise the real Agent page in Chromium with deterministic, local-only API fixtures."""
 import argparse
+import hashlib
 import json
 import re
 import unittest
@@ -202,14 +203,18 @@ class AgentBrowserSmoke(unittest.TestCase):
                             "busyUntil": "2026-12-10T06:45:00", "dueAt": "2026-12-10T08:00:00",
                             "assignedMembershipId": MEMBER,
                         }), 201)
-        match = re.fullmatch(rf"/agent/action-proposals/{PROPOSAL}/(confirm|execute)", path)
+        match = re.fullmatch(r"/agent/action-proposals/([^/]+)/(confirm|execute)", path)
         if match and method == "POST" and self.proposals:
-            operation = match[1]
-            self.posts.append((operation, PROPOSAL))
-            proposal = self.proposals[0]["proposal"]
-            if operation == "confirm":
+            proposal_id, operation = match.groups()
+            self.posts.append((operation, proposal_id))
+            proposal = next((item["proposal"] for item in self.proposals
+                             if item["proposal"]["proposalId"] == proposal_id), None)
+            if not proposal or proposal.get("superseded"):
+                self.unhandled.append(("unknown or superseded proposal", path))
+                return route.fulfill(status=409)
+            if operation == "confirm" and proposal["confirmationStatus"] == "PENDING":
                 proposal["confirmationStatus"] = "CONFIRMED_PENDING_EXECUTION"
-            elif proposal["confirmationStatus"] == "CONFIRMED_PENDING_EXECUTION":
+            elif operation == "execute" and proposal["confirmationStatus"] == "CONFIRMED_PENDING_EXECUTION":
                 proposal["executionStatus"] = "SUCCEEDED"
                 proposal["executionResult"] = {"resourceType": "WORK_TASK", "resourceId": str(uuid4())}
             else:
@@ -301,6 +306,19 @@ class AgentBrowserSmoke(unittest.TestCase):
         self.assertTrue(self.keys[0])
         self.assertEqual(self.keys[0], self.keys[1])
 
+    def test_support_reference_can_arrive_after_the_error(self):
+        self.page.evaluate("""() => {
+            const digest = crypto.subtle.digest.bind(crypto.subtle);
+            const gate = new Promise(resolve => { window.releaseDigest = resolve; });
+            crypto.subtle.digest = (...args) => gate.then(() => digest(...args));
+        }""")
+        self.fail_next = True
+        self.send(HERD)
+        alert = self.page.get_by_role("alert")
+        expect(alert).to_be_visible()
+        self.page.evaluate("window.releaseDigest()")
+        expect(alert).to_contain_text(hashlib.sha256(self.keys[0].encode()).hexdigest()[:12])
+
     def test_capacity_answer_and_follow_up_are_visible_and_read_only(self):
         for prompt, barn, capacity in ((CAPACITY, "Chuồng Vàng", 14), (CAPACITY_FOLLOW_UP, "Chuồng Xanh", 10)):
             self.send(prompt)
@@ -347,6 +365,26 @@ class AgentBrowserSmoke(unittest.TestCase):
         expect(self.composer).to_have_value("")
         history.get_by_role("button", name="Tra cứu trại mẫu", exact=True).click()
         expect(self.composer).to_have_value("Tra cứu đàn bò")
+        self.assertEqual(self.posts, [])
+
+    def test_back_during_validation_does_not_leave_a_pending_turn(self):
+        history = self.page.get_by_role("navigation", name="Hội thoại")
+        history.get_by_role("button", name="Hội thoại thứ hai", exact=True).click()
+        expect(self.page).to_have_url(re.compile(NEXT))
+        probes = []
+        self.page.route("**/cattle?*search=SC-26001*", lambda route: probes.append(route))
+        prompt = "Bò SC-26001 đang thế nào?"
+        with self.page.expect_request("**/cattle?*search=SC-26001*"):
+            self.send(prompt)
+        self.page.go_back()
+        expect(self.page).to_have_url(re.compile(CONV))
+        expect(self.composer).to_have_value("")
+        probes[0].fulfill(json={"success": True, "data": listing([])})
+        self.composer.fill(HERD)
+        expect(self.page.get_by_role("button", name="Gửi", exact=True)).to_be_enabled()
+        self.page.go_forward()
+        expect(self.composer).to_have_value(prompt)
+        expect(self.page.get_by_role("status", name="Đang trả lời")).to_have_count(0)
         self.assertEqual(self.posts, [])
 
     def test_proposal_uses_confirm_then_execute_only_after_click(self):
@@ -443,6 +481,14 @@ class AgentBrowserSmoke(unittest.TestCase):
         expect(card.last.get_by_text(re.compile("20:30"))).to_be_visible()
         expect(card.last.get_by_role("button", name="Xác nhận", exact=True)).to_be_enabled()
         self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("action-drafts", EDIT_ON_WIRE)])
+        revised = self.proposals[-1]["proposal"]["proposalId"]
+        self.assertNotEqual(revised, PROPOSAL)
+        card.last.get_by_role("button", name="Xác nhận", exact=True).click()
+        expect(card.last.get_by_text("Đã xác nhận, chưa tạo")).to_be_visible()
+        self.assertEqual(self.posts[2:], [("confirm", revised)])
+        card.last.get_by_role("button", name="Giao việc", exact=True).click()
+        expect(card.last.get_by_text("Đã tạo xong")).to_be_visible()
+        self.assertEqual(self.posts[2:], [("confirm", revised), ("execute", revised)])
 
     def test_expired_proposal_cannot_be_confirmed(self):
         self.draft(CONV, expired=True)
