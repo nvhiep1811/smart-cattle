@@ -13,7 +13,6 @@ from playwright.sync_api import expect, sync_playwright
 
 ORIGIN = "http://127.0.0.1:4188"
 FARM, ACTOR, CONV, NEXT, MEMBER = (str(uuid4()) for _ in range(5))
-PROPOSAL = str(uuid4())
 HERD = "Đàn bò hiện có bao nhiêu con?"
 WORK = "Sáng nay có việc gì?"
 FEEDING = "Có lịch cho ăn nào mai không?"
@@ -187,7 +186,6 @@ class AgentBrowserSmoke(unittest.TestCase):
                         draft = self.draft(conv, content=content, changes={
                             **old["proposedChanges"], "dueAt": "2026-12-08T20:30:00",
                         })
-                        draft["proposal"]["proposalId"] = str(uuid4())
                         return ok(draft, 201)
                     if content == REQUEST_ON_WIRE:
                         return ok(self.draft(conv), 201)
@@ -245,7 +243,7 @@ class AgentBrowserSmoke(unittest.TestCase):
     def draft(self, conv, expired=False, *, content=REQUEST_ON_WIRE, message="Đề xuất giao việc", changes=None):
         reply = self.turn(conv, content, None, "work_task.create", None)
         reply["content"] = message
-        proposal = {"proposalId": PROPOSAL, "conversationId": conv, "toolName": "work_task.create", "confirmationStatus": "PENDING",
+        proposal = {"proposalId": str(uuid4()), "conversationId": conv, "toolName": "work_task.create", "confirmationStatus": "PENDING",
                     "executionStatus": "NOT_EXECUTED", "expiresAt": stamp(timedelta(minutes=-1 if expired else 5)),
                     "proposedChanges": changes or {"title": "Tắm bò", "scheduledAt": "2026-12-08T19:00:00",
                                         "busyUntil": "2026-12-08T19:30:00", "dueAt": "2026-12-08T20:00:00",
@@ -393,17 +391,21 @@ class AgentBrowserSmoke(unittest.TestCase):
         self.assertEqual(self.posts, [])
 
     def test_proposal_uses_confirm_then_execute_only_after_click(self):
+        other = self.draft(NEXT)["proposal"]
         self.page.get_by_role("radio", name="Nhờ làm", exact=True).click()
         self.send(REQUEST)
         card = self.page.get_by_role("article", name=re.compile("Giao việc"))
         expect(card.get_by_text("Đề xuất, chưa tạo gì")).to_be_visible()
+        current = self.proposals[-1]["proposal"]["proposalId"]
+        self.assertNotEqual(current, other["proposalId"])
         self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE)])
         card.get_by_role("button", name="Xác nhận", exact=True).click()
         expect(card.get_by_text("Đã xác nhận, chưa tạo")).to_be_visible()
-        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("confirm", PROPOSAL)])
+        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("confirm", current)])
         card.get_by_role("button", name="Giao việc", exact=True).click()
         expect(card.get_by_text("Đã tạo xong")).to_be_visible()
-        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("confirm", PROPOSAL), ("execute", PROPOSAL)])
+        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("confirm", current), ("execute", current)])
+        self.assertEqual(other["confirmationStatus"], "PENDING")
 
     def test_work_finish_followup_shows_all_times_before_confirmation(self):
         self.page.set_viewport_size({"width": 1280, "height": 800})
@@ -489,7 +491,7 @@ class AgentBrowserSmoke(unittest.TestCase):
         expect(self.composer).to_be_focused()
         self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("action-drafts", EDIT_ON_WIRE)])
         revised = self.proposals[-1]["proposal"]["proposalId"]
-        self.assertNotEqual(revised, PROPOSAL)
+        self.assertNotEqual(revised, self.proposals[0]["proposal"]["proposalId"])
         card.last.get_by_role("button", name="Xác nhận", exact=True).click()
         expect(card.last.get_by_text("Đã xác nhận, chưa tạo")).to_be_visible()
         self.assertEqual(self.posts[2:], [("confirm", revised)])
