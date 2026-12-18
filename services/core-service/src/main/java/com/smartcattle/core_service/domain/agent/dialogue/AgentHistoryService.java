@@ -22,6 +22,7 @@ public class AgentHistoryService {
     private final TenantAccessPolicy access;
     private final ProposalRepository proposals;
     private final AgentActionProposalService proposalService;
+    private final AgentConversationRepository conversations;
 
     @Transactional(readOnly = true)
     public PageResponse<ProposalSummary> proposals(UUID farmId, UUID conversationId, ProposalStatusFilter status,
@@ -32,8 +33,13 @@ public class AgentHistoryService {
         UUID actor = membership.getUser().getId();
         Set<String> tools = AgentProposalToolRoles.toolsFor(membership.getFarmRole() == FarmRole.FARM_OWNER);
         String filter = status == null ? null : status.name();
-        var rows = proposals.listOwned(farmId, actor, tools, conversationId, filter, page, size).stream()
-                .map(row -> new ProposalSummary(proposalService.response(row.proposal()), row.createdAt(), row.decidedAt()))
+        var pageRows = proposals.listOwned(farmId, actor, tools, conversationId, filter, page, size);
+        var superseded = conversations.supersededProposals(farmId, actor, pageRows.stream()
+                .filter(row -> "REJECTED".equals(row.proposal().confirmationStatus()))
+                .map(row -> row.proposal().id()).toList());
+        var rows = pageRows.stream()
+                .map(row -> new ProposalSummary(proposalService.response(row.proposal(), superseded.contains(row.proposal().id())),
+                        row.createdAt(), row.decidedAt()))
                 .toList();
         return PageResponse.of(rows, page, size, proposals.countOwned(farmId, actor, tools, conversationId, filter));
     }

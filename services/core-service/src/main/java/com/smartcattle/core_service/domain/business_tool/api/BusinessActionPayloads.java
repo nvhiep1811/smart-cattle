@@ -25,5 +25,6 @@ public final class BusinessActionPayloads {
     public record ProposalResponse(UUID proposalId, UUID conversationId, UUID farmId, String toolName,
                                    TargetResource targetResource, Object proposedChanges,
                                    String confirmationStatus, String executionStatus, Instant expiresAt,
-                                   UUID auditReference, ExecutionResult executionResult) { }
+                                   UUID auditReference, ExecutionResult executionResult,
+                                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean superseded) { }
 }

@@ -21,16 +21,18 @@ record WorkRevision(CreateRequest task, String question) {
     private static final Pattern DIVIDER = Pattern.compile("(?iu)\\s*(?:[,;]|\\s+(?:và|and)\\s+(?=(?:"
             + VERB + " )?(?:the )?" + FIELD + "\\b))\\s*");
     private static final DateTimeFormatter ISO = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
+    private static final Pattern CLOCK_REPLY = Pattern.compile(
+            "(?iu)(?:lúc |at |by )?\\d{1,2}:\\d{2}(?:\\s*(?:am|pm))?(?:\\s+(?:nhé|please))?[.!]?");
 
     boolean accepts(String text) {
         if (text != null) text = command(text);
         return text != null && !text.contains("?") && (text.matches("(?iu)^(?:" + VERB + "|reassign)\\s+.+")
                 || PART.matcher(text).matches() && !WorkDraftChecks.isAssignment(text)
-                || question != null && text.matches("\\d{1,2}:\\d{2}"));
+                || "deadline-early".equals(question) && CLOCK_REPLY.matcher(text).matches());
     }
 
     private static String command(String text) {
-        return text.strip().replaceFirst("(?iu)^(?:à|actually),?\\s+", "");
+        return text.strip().replaceFirst("(?iu)^(?:à|actually|vậy|then),?\\s+", "");
     }
 
     WorkRevision apply(String edit, LocalDateTime now, Function<String, UUID> member) {
@@ -42,8 +44,11 @@ record WorkRevision(CreateRequest task, String question) {
         Integer duration = null;
         var seen = new HashSet<String>();
         var invalid = new WorkRevision(task, "edit");
-        if ("deadline-early".equals(question) && edit.matches("\\d{1,2}:\\d{2}")) edit = "deadline " + edit;
-        for (String part : DIVIDER.split(command(edit), -1)) {
+        String normalized = command(edit);
+        if ("deadline-early".equals(question) && CLOCK_REPLY.matcher(normalized).matches()) {
+            normalized = "deadline " + normalized;
+        }
+        for (String part : DIVIDER.split(normalized, -1)) {
             var match = PART.matcher(part);
             if (!match.matches()) return invalid;
             String key = match.group(1).toLowerCase(Locale.ROOT);
@@ -79,7 +84,13 @@ record WorkRevision(CreateRequest task, String question) {
         if (duration != null) end = start.plusMinutes(duration);
         String problem = !start.isAfter(now) ? "past" : !end.isAfter(start) ? "conflict"
                 : due.isBefore(end) ? "deadline-early" : null;
-        return new WorkRevision(new CreateRequest(title, task.description(), start, due, task.priority(), id, end), problem);
+        if ("deadline-early".equals(problem)) {
+            // Only the working copy carries the user's explicit changes. Never adopt the invalid deadline.
+            return new WorkRevision(new CreateRequest(title, task.description(), start, task.dueAt(),
+                    task.priority(), id, end), problem);
+        }
+        if (problem != null) return new WorkRevision(task, problem);
+        return new WorkRevision(new CreateRequest(title, task.description(), start, due, task.priority(), id, end), null);
     }
 
     String evidence() {

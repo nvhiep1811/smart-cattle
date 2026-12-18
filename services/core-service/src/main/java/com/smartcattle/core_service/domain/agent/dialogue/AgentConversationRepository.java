@@ -24,6 +24,7 @@ import java.util.Collections;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Repository
@@ -258,14 +259,23 @@ public class AgentConversationRepository {
     @Transactional
     UUID saveDraftExchange(UUID farmId, UUID userId, UUID conversationId,
                            String prompt, String safeReply, DraftHistoryOutcome outcome) {
+        return saveDraftExchange(farmId, userId, conversationId, prompt, safeReply, outcome, null);
+    }
+
+    @Transactional
+    UUID saveDraftExchange(UUID farmId, UUID userId, UUID conversationId,
+                           String prompt, String safeReply, DraftHistoryOutcome outcome, UUID supersededProposalId) {
         lockForTwoMessages(farmId, userId, conversationId);
         touch(farmId, userId, conversationId, prompt);
         boolean failed = outcome == DraftHistoryOutcome.FAILED;
+        // USER metadata is private and written in the same transaction as the proposal replacement.
+        String metadata = failed ? encode(Map.of("draftOutcome", outcome.name()))
+                : supersededProposalId == null ? null : encode(Map.of("supersededProposalId", supersededProposalId));
         jdbc.update("""
                 INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,tool_result,created_at)
                 VALUES (?,?,?,'USER',?,CAST(? AS jsonb),clock_timestamp())
                 """, UUID.randomUUID(), conversationId, farmId, prompt,
-                failed ? encode(Map.of("draftOutcome", outcome.name())) : null);
+                metadata);
         UUID assistantId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,tool_result,created_at)
@@ -273,6 +283,17 @@ public class AgentConversationRepository {
                 """, assistantId, conversationId, farmId, safeReply,
                 outcome == null || failed ? null : encode(Map.of("draftOutcome", outcome.name())));
         return assistantId;
+    }
+
+    Set<UUID> supersededProposals(UUID farmId, UUID actorId, List<UUID> proposalIds) {
+        if (proposalIds.isEmpty()) return Set.of();
+        return Set.copyOf(jdbc.query("""
+                SELECT p.id FROM agent_action_proposals p
+                JOIN agent_messages m ON m.farm_id=p.farm_id AND m.conversation_id=p.conversation_id
+                WHERE p.farm_id=? AND p.created_by=? AND p.id=ANY(?::uuid[])
+                  AND p.confirmation_status='REJECTED' AND p.approval_mode='SELF'
+                  AND m.role='USER' AND m.tool_result->>'supersededProposalId'=p.id::text
+                """, (row, n) -> row.getObject("id", UUID.class), farmId, actorId, proposalIds.toArray(UUID[]::new)));
     }
 
     @Transactional(readOnly = true)

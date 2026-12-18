@@ -603,6 +603,8 @@ export interface components {
         | components['schemas']['CattleMovementProposalChanges'];
       /** @enum {string} */
       confirmationStatus: 'PENDING' | 'CONFIRMED_PENDING_EXECUTION' | 'REJECTED' | 'EXPIRED';
+      /** @description True only when a new revision replaced this proposal. Its confirmationStatus remains REJECTED for compatibility. */
+      superseded?: boolean;
       /** @enum {string} */
       executionStatus: 'NOT_EXECUTED' | 'SUCCEEDED' | 'EXPIRED';
       /** Format: date-time */
