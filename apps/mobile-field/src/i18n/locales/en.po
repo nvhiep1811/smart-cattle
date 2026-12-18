@@ -51,7 +51,7 @@ msgid "{0} chuồng · {1} con"
 msgstr "{0} barns · {1} head"
 
 #. placeholder {0}: format.number(f.value)
-#: src/features/assistant/components/Turns.tsx:174
+#: src/features/assistant/components/Turns.tsx:181
 msgid "{0} con"
 msgstr "{0} head"
 
@@ -61,7 +61,7 @@ msgid "{0} độ"
 msgstr "{0} degrees"
 
 #. placeholder {0}: view.total
-#: src/features/assistant/components/Turns.tsx:142
+#: src/features/assistant/components/Turns.tsx:149
 msgid "{0} kết quả"
 msgstr "{0, plural, one {# result} other {# results}}"
 
@@ -153,7 +153,7 @@ msgstr "{0}/{1} head · isolation"
 msgid "{ago} ngày"
 msgstr "{ago, plural, one {# day} other {# days}}"
 
-#: src/features/tasks/screens/MonthScreen.tsx:107
+#: src/features/tasks/screens/MonthScreen.tsx:108
 msgid "{ahead} việc còn lại"
 msgstr "{ahead, plural, one {# task left} other {# tasks left}}"
 
@@ -213,11 +213,11 @@ msgstr "{documentCount, plural, one {# document} other {# documents}} · view lo
 #~ msgid "{doneCount}/{0} xong"
 #~ msgstr "{doneCount}/{0} done"
 
-#: src/features/tasks/screens/MonthScreen.tsx:271
+#: src/features/tasks/screens/MonthScreen.tsx:272
 msgid "{doneCount}/{taskCount} xong"
 msgstr "{doneCount}/{taskCount} done"
 
-#: src/features/tasks/screens/MonthScreen.tsx:108
+#: src/features/tasks/screens/MonthScreen.tsx:109
 msgid "{doneDays} ngày xong"
 msgstr "{doneDays, plural, one {# day completed} other {# days completed}}"
 
@@ -238,13 +238,13 @@ msgstr "{h} hr {m} min"
 msgid "{heads} con"
 msgstr "{heads} head"
 
-#: src/features/tasks/screens/MonthScreen.tsx:106
+#: src/features/tasks/screens/MonthScreen.tsx:107
 msgid "{late} trễ hạn"
 msgstr "{late} overdue"
 
 #: src/features/cattle/components/BarnCard.tsx:78
 msgid "{look} con cần để ý"
-msgstr "{look} need attention"
+msgstr "{look, plural, one {# needs attention} other {# need attention}}"
 
 #: src/components/AiQuotaNotice.tsx:23
 #: src/features/tasks/screens/HomeScreen.tsx:210
@@ -275,11 +275,11 @@ msgstr "{overdueCount, plural, one {# overdue task} other {# overdue tasks}}"
 msgid "{value} trên 5 sao"
 msgstr "{value} out of 5 stars"
 
-#: src/features/tasks/components/WeekCalendarStrip.tsx:245
+#: src/features/tasks/components/WeekCalendarStrip.tsx:246
 msgid "{weekday}, {dateLabel}"
 msgstr "{weekday}, {dateLabel}"
 
-#: src/features/tasks/components/WeekCalendarStrip.tsx:245
+#: src/features/tasks/components/WeekCalendarStrip.tsx:246
 msgid "{weekday}, {dateLabel}, còn việc trễ"
 msgstr "{weekday}, {dateLabel}, overdue work"
 
@@ -287,7 +287,7 @@ msgstr "{weekday}, {dateLabel}, overdue work"
 msgid "{workedCount}/{totalCount} việc hôm nay"
 msgstr "{workedCount}/{totalCount} tasks today"
 
-#: src/features/tasks/components/WeekCalendarStrip.tsx:120
+#: src/features/tasks/components/WeekCalendarStrip.tsx:121
 msgid "{workedDays}/{totalDays} ngày công"
 msgstr "{workedDays}/{totalDays} days worked"
 
@@ -374,7 +374,7 @@ msgstr "AI skin scans,"
 msgid "Ẩn {name}"
 msgstr "Hide {name}"
 
-#: src/features/auth/screens/LoginScreen.tsx:485
+#: src/features/auth/screens/LoginScreen.tsx:487
 #: src/features/auth/screens/ResetPasswordScreen.tsx:272
 #: src/features/auth/screens/SetPasswordScreen.tsx:274
 msgid "Ẩn mật khẩu"
@@ -679,7 +679,7 @@ msgstr "You do not have permission to view this data or perform this request."
 msgid "field.skyAtmosphere.day"
 msgstr "Daytime"
 
-#: src/features/assistant/components/Turns.tsx:385
+#: src/features/assistant/components/Turns.tsx:392
 msgid "Bản nháp đã dừng"
 msgstr "Draft cancelled"
 
@@ -721,7 +721,7 @@ msgstr "REPORT NOW"
 msgid "Báo sự cố kèm ảnh để chủ trại xử lý."
 msgstr "Report a problem with photos for the owner to handle."
 
-#: src/features/auth/screens/LoginScreen.tsx:60
+#: src/features/auth/screens/LoginScreen.tsx:64
 msgid "Bật"
 msgstr "Enable"
 
@@ -729,7 +729,7 @@ msgstr "Enable"
 msgid "Bật camera"
 msgstr "Enable camera"
 
-#: src/features/auth/utils/biometric.ts:66
+#: src/features/auth/utils/biometric.ts:64
 msgid "Bật đăng nhập nhanh SmartCattle"
 msgstr "Enable SmartCattle quick login"
 
@@ -774,7 +774,7 @@ msgid "Bị trừ"
 msgstr "Deducted"
 
 #. js-lingui-explicit-id
-#: src/features/requests/utils/requests.ts:105
+#: src/features/requests/utils/requests.ts:138
 msgid "field.requests.rejected"
 msgstr "Rejected"
 
@@ -853,7 +853,7 @@ msgstr "SKIN PHOTOS"
 msgid "Bộ ảnh da · {setDay}"
 msgstr "Skin set · {setDay}"
 
-#: src/features/tasks/screens/MonthScreen.tsx:94
+#: src/features/tasks/screens/MonthScreen.tsx:95
 msgid "Bỏ lỡ · chủ trại xử lý"
 msgstr "Missed · for the owner"
 
@@ -960,7 +960,7 @@ msgstr "Fit the entire animal in the frame"
 msgid "Ca làm hôm nay"
 msgstr "Today's shift"
 
-#: src/features/tasks/components/WeekCalendarStrip.tsx:146
+#: src/features/tasks/components/WeekCalendarStrip.tsx:147
 msgid "Cả tháng"
 msgstr "Full month"
 
@@ -1291,7 +1291,7 @@ msgstr "Save readings only, without opening a case"
 msgid "Chi tiết điểm"
 msgstr "Points details"
 
-#: src/features/assistant/components/Turns.tsx:275
+#: src/features/assistant/components/Turns.tsx:282
 msgid "Chi tiết theo chuồng hoặc lô chưa đầy đủ."
 msgstr "The breakdown by barn or batch is incomplete."
 
@@ -1308,7 +1308,7 @@ msgid "Chờ bạn xác nhận"
 msgstr "Awaiting your confirmation"
 
 #. js-lingui-explicit-id
-#: src/features/requests/utils/requests.ts:85
+#: src/features/requests/utils/requests.ts:118
 msgid "field.requests.waiting"
 msgstr "Awaiting owner review"
 
@@ -1414,7 +1414,7 @@ msgstr "Choose a star rating first"
 msgid "Chủ trại · không đạt"
 msgstr "Owner · not passed"
 
-#: src/features/auth/screens/LoginScreen.tsx:350
+#: src/features/auth/screens/LoginScreen.tsx:352
 msgid "Chủ trại đã đăng xuất máy này"
 msgstr "The farm owner signed this device out"
 
@@ -1444,7 +1444,7 @@ msgstr "Owner decides within 2 hours"
 msgid "chủ trại trả lại"
 msgstr "returned by the farm owner"
 
-#: src/features/tasks/screens/MonthScreen.tsx:90
+#: src/features/tasks/screens/MonthScreen.tsx:91
 msgid "Chủ trại trả lại · làm lại"
 msgstr "Sent back · redo"
 
@@ -1554,7 +1554,7 @@ msgstr "No notifications yet"
 msgid "Chưa có việc nào xong trong tháng này"
 msgstr "Nothing done this month yet"
 
-#: src/features/tasks/screens/MonthScreen.tsx:192
+#: src/features/tasks/screens/MonthScreen.tsx:193
 msgid "Chưa có việc tháng này"
 msgstr "No work this month"
 
@@ -1607,7 +1607,7 @@ msgid "Chưa kiểm tra được quyền thông báo của điện thoại. Vui 
 msgstr "Could not check notification permission on this phone. Try again."
 
 #: src/features/assistant/components/labels.ts:113
-#: src/features/tasks/screens/MonthScreen.tsx:101
+#: src/features/tasks/screens/MonthScreen.tsx:102
 msgid "Chưa làm"
 msgstr "Not started"
 
@@ -1648,7 +1648,7 @@ msgstr "Could not save. Try again."
 msgid "Chưa mở tính năng"
 msgstr "Feature not included"
 
-#: src/features/auth/screens/LoginScreen.tsx:162
+#: src/features/auth/screens/LoginScreen.tsx:164
 msgid "Chưa nhận được lời mời. Kiểm tra tài khoản, mã mời và thời hạn của mã."
 msgstr "Couldn't accept the invitation. Check the account, code and expiry date."
 
@@ -1737,7 +1737,7 @@ msgstr "Couldn’t load requests"
 msgid "Chưa tải được. Kéo xuống để thử lại."
 msgstr "Unable to load. Pull down to try again."
 
-#: src/features/assistant/components/Turns.tsx:167
+#: src/features/assistant/components/Turns.tsx:174
 msgid "Chưa tính được"
 msgstr "Not available"
 
@@ -1757,7 +1757,7 @@ msgstr "Couldn't confirm the change. Check your setting and try again."
 msgid "chưa xong"
 msgstr "not done"
 
-#: src/features/auth/screens/LoginScreen.tsx:160
+#: src/features/auth/screens/LoginScreen.tsx:162
 msgid "Chức năng nhận lời mời chưa được bật."
 msgstr "Invitation acceptance is not enabled."
 
@@ -1910,11 +1910,11 @@ msgstr "Photograph the affected skin"
 msgid "Chuyển chế độ giao diện"
 msgstr "Switch theme"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "CN"
 msgstr "Sun"
 
-#: src/features/assistant/components/Turns.tsx:101
+#: src/features/assistant/components/Turns.tsx:108
 msgid "Có"
 msgstr "Yes"
 
@@ -1946,7 +1946,7 @@ msgstr "Something went wrong"
 msgid "Có lượt mới sau {time}"
 msgstr "Resets in {time}"
 
-#: src/features/auth/screens/LoginScreen.tsx:547
+#: src/features/auth/screens/LoginScreen.tsx:549
 msgid "Có mã mời làm việc?"
 msgstr "Have a work invitation code?"
 
@@ -2082,7 +2082,7 @@ msgstr "Still needed: {missing}"
 msgid "Còn thức ăn"
 msgstr "Feed left"
 
-#: src/features/tasks/screens/MonthScreen.tsx:234
+#: src/features/tasks/screens/MonthScreen.tsx:235
 msgid "còn việc trễ"
 msgstr "work still late"
 
@@ -2096,7 +2096,7 @@ msgid "Cộng +{earned}"
 msgstr "Earned +{earned}"
 
 #: src/features/tasks/screens/HistoryScreen.tsx:206
-#: src/features/tasks/screens/MonthScreen.tsx:318
+#: src/features/tasks/screens/MonthScreen.tsx:319
 #: src/features/tasks/screens/RunScreen.tsx:34
 #: src/features/tasks/screens/StepRunScreen.tsx:105
 #: src/features/tasks/screens/TaskRunScreen.tsx:101
@@ -2158,7 +2158,7 @@ msgstr "Password\n"
 msgid "Đã đọc hết"
 msgstr "You're all caught up"
 
-#: src/features/auth/screens/LoginScreen.tsx:375
+#: src/features/auth/screens/LoginScreen.tsx:377
 msgid "Đã đổi mật khẩu · Đăng nhập lại bằng mật khẩu mới"
 msgstr "Password changed · Sign in again with your new password"
 
@@ -2183,7 +2183,7 @@ msgid "field.states.closed"
 msgstr "Case closed"
 
 #. js-lingui-explicit-id
-#: src/features/requests/utils/requests.ts:92
+#: src/features/requests/utils/requests.ts:125
 msgid "field.requests.assigned"
 msgstr "Approved, task assigned"
 
@@ -2236,12 +2236,12 @@ msgid "Đã hoàn thành"
 msgstr "Completed"
 
 #: src/features/assistant/components/labels.ts:116
-#: src/features/tasks/screens/MonthScreen.tsx:79
+#: src/features/tasks/screens/MonthScreen.tsx:80
 msgid "Đã huỷ"
 msgstr "Cancelled"
 
 #. js-lingui-explicit-id
-#: src/features/requests/utils/requests.ts:111
+#: src/features/requests/utils/requests.ts:144
 msgid "field.requests.cancelled"
 msgstr "Cancelled"
 
@@ -2250,7 +2250,7 @@ msgstr "Cancelled"
 #~ msgid "Đã huỷ · {0}"
 #~ msgstr "Cancelled · {0}"
 
-#: src/features/tasks/screens/MonthScreen.tsx:79
+#: src/features/tasks/screens/MonthScreen.tsx:80
 msgid "Đã huỷ · {cancellationReason}"
 msgstr "Cancelled · {cancellationReason}"
 
@@ -2272,7 +2272,7 @@ msgstr "Done"
 msgid "Đã làm"
 msgstr "Done"
 
-#: src/features/auth/screens/LoginScreen.tsx:156
+#: src/features/auth/screens/LoginScreen.tsx:158
 msgid "Đã nhận lời mời. Đăng nhập lại để cập nhật trang trại."
 msgstr "Invitation accepted. Sign in again to refresh your farm."
 
@@ -2304,7 +2304,7 @@ msgstr "Handed in"
 msgid "Đã nộp · chờ duyệt"
 msgstr "Submitted · awaiting review"
 
-#: src/features/tasks/screens/MonthScreen.tsx:88
+#: src/features/tasks/screens/MonthScreen.tsx:89
 msgid "Đã nộp {at}"
 msgstr "Handed in {at}"
 
@@ -2340,11 +2340,11 @@ msgstr "Changed trough water"
 #~ msgid "Đã xác nhận"
 #~ msgstr "Confirmed"
 
-#: src/features/tasks/screens/MonthScreen.tsx:235
+#: src/features/tasks/screens/MonthScreen.tsx:236
 msgid "đã xong"
 msgstr "done"
 
-#: src/features/tasks/screens/MonthScreen.tsx:83
+#: src/features/tasks/screens/MonthScreen.tsx:84
 msgid "Đã xong"
 msgstr "Done"
 
@@ -2430,7 +2430,7 @@ msgstr "Checking usage…"
 
 #: src/features/assistant/components/labels.ts:114
 #: src/features/tasks/components/UpcomingTaskList.tsx:285
-#: src/features/tasks/screens/MonthScreen.tsx:101
+#: src/features/tasks/screens/MonthScreen.tsx:102
 #: src/features/tasks/screens/TaskRunScreen.tsx:427
 msgid "Đang làm"
 msgstr "In progress"
@@ -2459,13 +2459,13 @@ msgstr "Offline · Items waiting to sync: {pendingCount}"
 msgid "đang nhập"
 msgstr "recording"
 
-#: src/features/auth/screens/LoginScreen.tsx:580
+#: src/features/auth/screens/LoginScreen.tsx:582
 #: src/features/onboarding/screens/OnboardingScreen.tsx:177
 msgid "Đăng nhập"
 msgstr "Sign in"
 
-#. placeholder {0}: bio.label
-#: src/features/auth/screens/LoginScreen.tsx:613
+#. placeholder {0}: bio.label()
+#: src/features/auth/screens/LoginScreen.tsx:615
 msgid "Đăng nhập bằng {0}"
 msgstr "Sign in with {0}"
 
@@ -2473,15 +2473,15 @@ msgstr "Sign in with {0}"
 msgid "Đang nhập mã kích hoạt 8 ký tự"
 msgstr "Entering the 8-character activation code"
 
-#: src/features/auth/screens/LoginScreen.tsx:57
+#: src/features/auth/screens/LoginScreen.tsx:61
 msgid "Đăng nhập nhanh, không phải gõ mật khẩu."
 msgstr "Sign in quickly without typing your password."
 
-#: src/features/auth/utils/biometric.ts:88
+#: src/features/auth/utils/biometric.ts:86
 msgid "Đăng nhập SmartCattle"
 msgstr "Sign in to SmartCattle"
 
-#: src/features/auth/screens/LoginScreen.tsx:580
+#: src/features/auth/screens/LoginScreen.tsx:582
 msgid "Đăng nhập và nhận lời mời"
 msgstr "Sign in and accept invitation"
 
@@ -2609,7 +2609,7 @@ msgstr "SYMPTOMS"
 msgid "Đầy {0} phần trăm"
 msgstr "{0} percent full"
 
-#: src/features/auth/screens/LoginScreen.tsx:58
+#: src/features/auth/screens/LoginScreen.tsx:62
 msgid "Để sau"
 msgstr "Later"
 
@@ -2766,7 +2766,7 @@ msgstr "Back to draft"
 msgid "Đực"
 msgstr "Male"
 
-#: src/features/auth/screens/LoginScreen.tsx:57
+#: src/features/auth/screens/LoginScreen.tsx:61
 msgid "Dùng {label} cho lần sau?"
 msgstr "Use {label} next time?"
 
@@ -2889,7 +2889,7 @@ msgstr "Document"
 msgid "Giờ"
 msgstr "Time"
 
-#: src/features/auth/screens/LoginScreen.tsx:654
+#: src/features/auth/screens/LoginScreen.tsx:656
 msgid "Giới thiệu"
 msgstr "Introduction"
 
@@ -3038,7 +3038,7 @@ msgstr "Send and reopen request"
 msgid "field.actions.ticket"
 msgstr "Send a support ticket with photos"
 
-#: src/features/requests/screens/AskScreen.tsx:327
+#: src/features/requests/screens/AskScreen.tsx:343
 #: src/features/support/screens/SupportNewScreen.tsx:253
 #: src/features/tasks/components/OutboxSheet.tsx:39
 msgid "Gửi yêu cầu"
@@ -3123,7 +3123,7 @@ msgstr "Show {name}"
 msgid "Hiện còn {pendingCount} mục chưa gửi lên hệ thống. Nếu đăng xuất ngay, dữ liệu vẫn được giữ trên máy và sẽ tự gửi khi bạn đăng nhập lại."
 msgstr "Items waiting to sync: {pendingCount}. They will stay on this device and sync when you sign back in."
 
-#: src/features/auth/screens/LoginScreen.tsx:485
+#: src/features/auth/screens/LoginScreen.tsx:487
 #: src/features/auth/screens/ResetPasswordScreen.tsx:272
 #: src/features/auth/screens/SetPasswordScreen.tsx:274
 msgid "Hiện mật khẩu"
@@ -3213,8 +3213,8 @@ msgstr "Guide for this screen"
 msgid "Hướng dẫn sử dụng"
 msgstr "User guide"
 
-#: src/features/auth/utils/biometric.ts:67
-#: src/features/auth/utils/biometric.ts:89
+#: src/features/auth/utils/biometric.ts:65
+#: src/features/auth/utils/biometric.ts:87
 #: src/features/support/screens/SupportTicketScreen.tsx:569
 msgid "Huỷ"
 msgstr "Cancel"
@@ -3317,7 +3317,7 @@ msgstr "Healthy"
 msgid "field.states.recovered"
 msgstr "Recovered"
 
-#: src/features/assistant/components/Turns.tsx:101
+#: src/features/assistant/components/Turns.tsx:108
 msgid "Không"
 msgstr "No"
 
@@ -3342,7 +3342,7 @@ msgstr "No cattle match your search."
 msgid "Không có con nào khớp"
 msgstr "No matching cattle"
 
-#: src/features/assistant/components/Turns.tsx:152
+#: src/features/assistant/components/Turns.tsx:159
 msgid "Không có dữ liệu nào khớp."
 msgstr "Nothing matches."
 
@@ -3384,7 +3384,7 @@ msgstr "No deducted tasks"
 msgid "Không có việc khớp “{query}”"
 msgstr "No tasks match “{query}”"
 
-#: src/features/tasks/screens/MonthScreen.tsx:351
+#: src/features/tasks/screens/MonthScreen.tsx:352
 msgid "Không có việc ngày này"
 msgstr "No work this day"
 
@@ -3424,7 +3424,7 @@ msgstr "Could not read this photo"
 msgid "Không đổi được"
 msgstr "Could not change"
 
-#: src/features/auth/screens/LoginScreen.tsx:547
+#: src/features/auth/screens/LoginScreen.tsx:549
 msgid "Không dùng mã mời"
 msgstr "Sign in without a code"
 
@@ -3583,7 +3583,7 @@ msgstr "Page not found"
 msgid "scan.error.uncertain"
 msgstr "The image does not clearly show cattle skin. Try a closer, sharper photo."
 
-#: src/features/auth/utils/biometric.ts:48
+#: src/features/auth/utils/biometric.ts:46
 msgid "Khuôn mặt"
 msgstr "Face"
 
@@ -3688,7 +3688,7 @@ msgstr "Work with"
 #~ msgid "Làm xong bước trước"
 #~ msgstr "Finish the previous step"
 
-#: src/features/auth/screens/LoginScreen.tsx:630
+#: src/features/auth/screens/LoginScreen.tsx:632
 msgid "Lần đầu? Kích hoạt bằng mã"
 msgstr "First time? Activate with a code"
 
@@ -3913,11 +3913,11 @@ msgstr "Code invalid, used or expired. Ask the owner for a new one."
 msgid "Mã kích hoạt"
 msgstr "Activation code"
 
-#: src/features/auth/screens/LoginScreen.tsx:500
+#: src/features/auth/screens/LoginScreen.tsx:502
 msgid "Mã mời làm việc"
 msgstr "Work invitation code"
 
-#: src/features/auth/screens/LoginScreen.tsx:501
+#: src/features/auth/screens/LoginScreen.tsx:503
 msgid "Mã mời làm việc (XXXX-XXXX)"
 msgstr "Work invitation code (XXXX-XXXX)"
 
@@ -3980,8 +3980,8 @@ msgstr "Side shown in the close-up"
 msgid "Mất kết nối"
 msgstr "Connection lost"
 
-#: src/features/auth/screens/LoginScreen.tsx:458
-#: src/features/auth/screens/LoginScreen.tsx:462
+#: src/features/auth/screens/LoginScreen.tsx:460
+#: src/features/auth/screens/LoginScreen.tsx:464
 msgid "Mật khẩu"
 msgstr "Password"
 
@@ -4157,7 +4157,7 @@ msgid "Mọi điện thoại đang đăng nhập đã bị đăng xuất. Đăng
 msgstr "All phones have been signed out. Sign in again with your new password."
 
 #. placeholder {0}: i + 1
-#: src/features/assistant/components/Turns.tsx:161
+#: src/features/assistant/components/Turns.tsx:168
 msgid "Mục {0}"
 msgstr "Item {0}"
 
@@ -4302,7 +4302,7 @@ msgstr "Enter your sign-in email or phone number. We’ll send a reset link to y
 #: src/features/act/screens/SelfDoneScreen.tsx:422
 #: src/features/health/screens/ReadingsScreen.tsx:575
 #: src/features/health/screens/ReportScreen.tsx:490
-#: src/features/requests/screens/AskScreen.tsx:321
+#: src/features/requests/screens/AskScreen.tsx:337
 #: src/features/tasks/components/BlockedSheet.tsx:101
 msgid "Nhập ghi chú"
 msgstr "Enter a note"
@@ -4335,7 +4335,7 @@ msgstr "Enter a reason"
 msgid "Nhập lý do cho chủ trại"
 msgstr "Enter the reason for the owner"
 
-#: src/features/auth/screens/LoginScreen.tsx:131
+#: src/features/auth/screens/LoginScreen.tsx:135
 msgid "Nhập mã mời 8 ký tự do chủ trại cung cấp."
 msgstr "Enter the 8-character code from the farm owner."
 
@@ -4347,7 +4347,7 @@ msgstr "Enter the 8-character code from the farm owner."
 msgid "Nhập mã thẻ"
 msgstr "Enter tag code"
 
-#: src/features/auth/screens/LoginScreen.tsx:464
+#: src/features/auth/screens/LoginScreen.tsx:466
 msgid "Nhập mật khẩu"
 msgstr "Enter password"
 
@@ -4377,7 +4377,7 @@ msgstr "Enter batch number"
 msgid "Nhập số thẻ"
 msgstr "Enter tag number"
 
-#: src/features/auth/screens/LoginScreen.tsx:129
+#: src/features/auth/screens/LoginScreen.tsx:133
 msgid "Nhập tài khoản và mật khẩu."
 msgstr "Enter your username and password."
 
@@ -4595,7 +4595,7 @@ msgid "Quên\n"
 msgstr "Forgot\n"
 "password"
 
-#: src/features/auth/screens/LoginScreen.tsx:564
+#: src/features/auth/screens/LoginScreen.tsx:566
 msgid "Quên mật khẩu?"
 msgstr "Forgot password?"
 
@@ -4709,7 +4709,7 @@ msgstr "After changing your password, sign in again on all devices."
 msgid "SẼ MỞ LẠI PHIẾU"
 msgstr "TICKET WILL REOPEN"
 
-#: src/features/auth/utils/biometric.ts:49
+#: src/features/auth/utils/biometric.ts:47
 msgid "Sinh trắc học"
 msgstr "Biometrics"
 
@@ -4834,27 +4834,27 @@ msgstr "Health"
 msgid "Sức khoẻ lúc nhập"
 msgstr "Health on arrival"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "T2"
 msgstr "Mon"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "T3"
 msgstr "Tue"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "T4"
 msgstr "Wed"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "T5"
 msgstr "Thu"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "T6"
 msgstr "Fri"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "T7"
 msgstr "Sat"
 
@@ -4890,8 +4890,8 @@ msgstr "In place"
 msgid "Tại chỗ"
 msgstr "In place"
 
-#: src/features/auth/screens/LoginScreen.tsx:407
-#: src/features/auth/screens/LoginScreen.tsx:410
+#: src/features/auth/screens/LoginScreen.tsx:409
+#: src/features/auth/screens/LoginScreen.tsx:412
 #: src/features/support/screens/SupportTicketScreen.tsx:357
 msgid "Tài khoản"
 msgstr "Account"
@@ -4986,7 +4986,7 @@ msgstr "Avg."
 msgid "Tên"
 msgstr "Name"
 
-#: src/features/auth/screens/LoginScreen.tsx:426
+#: src/features/auth/screens/LoginScreen.tsx:428
 msgid "Tên đăng nhập / SĐT"
 msgstr "Username / phone"
 
@@ -5004,13 +5004,13 @@ msgstr "File failed validation. Remove it and choose another."
 
 #: src/features/profile/screens/PointsDetailScreen.tsx:130
 #: src/features/tasks/screens/HistoryScreen.tsx:105
-#: src/features/tasks/screens/MonthScreen.tsx:158
+#: src/features/tasks/screens/MonthScreen.tsx:159
 msgid "Tháng sau"
 msgstr "Next month"
 
 #: src/features/profile/screens/PointsDetailScreen.tsx:106
 #: src/features/tasks/screens/HistoryScreen.tsx:103
-#: src/features/tasks/screens/MonthScreen.tsx:156
+#: src/features/tasks/screens/MonthScreen.tsx:157
 msgid "Tháng trước"
 msgstr "Previous month"
 
@@ -5434,12 +5434,12 @@ msgstr "MESSAGES AND UPDATES"
 msgid "Trễ hạn"
 msgstr "Overdue"
 
-#: src/features/tasks/screens/MonthScreen.tsx:93
-#: src/features/tasks/screens/MonthScreen.tsx:99
+#: src/features/tasks/screens/MonthScreen.tsx:94
+#: src/features/tasks/screens/MonthScreen.tsx:100
 msgid "Trễ hạn · chưa làm"
 msgstr "Late · not done"
 
-#: src/features/tasks/screens/MonthScreen.tsx:99
+#: src/features/tasks/screens/MonthScreen.tsx:100
 msgid "Trễ hạn · đang làm"
 msgstr "Overdue · in progress"
 
@@ -5620,7 +5620,7 @@ msgstr "Still having trouble?"
 msgid "Vấn đề về"
 msgstr "Issue with"
 
-#: src/features/auth/utils/biometric.ts:47
+#: src/features/auth/utils/biometric.ts:45
 msgid "Vân tay"
 msgstr "Fingerprint"
 
@@ -5686,7 +5686,7 @@ msgstr "Today’s tasks"
 #: src/features/cattle/components/StartSheet.tsx:38
 #: src/features/cattle/components/WorkButtons.tsx:50
 #: src/features/cattle/screens/CowScreen.tsx:319
-#: src/features/tasks/components/WeekCalendarStrip.tsx:128
+#: src/features/tasks/components/WeekCalendarStrip.tsx:129
 #: src/features/tasks/screens/HomeScreen.tsx:361
 msgid "Việc khác"
 msgstr "Other work"
@@ -5776,7 +5776,7 @@ msgstr "View details"
 msgid "Xem chi tiết điểm · {monthLabel}"
 msgstr "View points for {monthLabel}"
 
-#: src/features/assistant/components/Turns.tsx:144
+#: src/features/assistant/components/Turns.tsx:151
 msgid "Xem hiệu quả thức ăn"
 msgstr "View feed efficiency"
 
@@ -5819,7 +5819,7 @@ msgstr "Clear & retake"
 msgid "Xoá bộ lọc"
 msgstr "Clear filter"
 
-#: src/features/auth/screens/LoginScreen.tsx:435
+#: src/features/auth/screens/LoginScreen.tsx:437
 msgid "Xoá tài khoản"
 msgstr "Clear username"
 
@@ -5850,11 +5850,11 @@ msgid "Xong"
 msgstr "Done"
 
 #. js-lingui-explicit-id
-#: src/features/requests/utils/requests.ts:99
+#: src/features/requests/utils/requests.ts:132
 msgid "field.requests.done"
 msgstr "Done"
 
-#: src/features/tasks/screens/MonthScreen.tsx:83
+#: src/features/tasks/screens/MonthScreen.tsx:84
 msgid "Xong {at}"
 msgstr "Done {at}"
 

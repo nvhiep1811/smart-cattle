@@ -20,16 +20,14 @@ type Credentials = { username: string; password: string };
 export type BiometricKind = 'face' | 'fingerprint';
 
 export interface BiometricInfo {
-  label: string;
+  // Sign-in can activate a different account locale before the opt-in dialog opens.
+  label: () => string;
   kind: BiometricKind;
   enabled: boolean;
 }
 
 /** Platform-appropriate label & kind ("Face ID" / "Touch ID" on iOS; "Vân tay" / "Sinh trắc học" on Android). */
-export async function biometricCapability(): Promise<{
-  label: string;
-  kind: BiometricKind;
-} | null> {
+export async function biometricCapability(): Promise<Omit<BiometricInfo, 'enabled'> | null> {
   if (Platform.OS === 'web') return null;
   const [hardware, enrolled] = await Promise.all([
     LocalAuthentication.hasHardwareAsync(),
@@ -41,17 +39,17 @@ export async function biometricCapability(): Promise<{
   const hasFinger = kinds.includes(LocalAuthentication.AuthenticationType.FINGERPRINT);
   if (Platform.OS === 'ios') {
     return hasFace
-      ? { label: 'Face ID', kind: 'face' }
-      : { label: 'Touch ID', kind: 'fingerprint' };
+      ? { label: () => 'Face ID', kind: 'face' }
+      : { label: () => 'Touch ID', kind: 'fingerprint' };
   }
-  if (hasFinger) return { label: ui`Vân tay`, kind: 'fingerprint' };
-  if (hasFace) return { label: ui`Khuôn mặt`, kind: 'face' };
-  return { label: ui`Sinh trắc học`, kind: 'fingerprint' };
+  if (hasFinger) return { label: () => ui`Vân tay`, kind: 'fingerprint' };
+  if (hasFace) return { label: () => ui`Khuôn mặt`, kind: 'face' };
+  return { label: () => ui`Sinh trắc học`, kind: 'fingerprint' };
 }
 
 export async function biometricLabel(): Promise<string | null> {
   const cap = await biometricCapability();
-  return cap?.label ?? null;
+  return cap?.label() ?? null;
 }
 
 export async function biometricEnabled(): Promise<boolean> {

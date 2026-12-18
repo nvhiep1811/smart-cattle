@@ -52,8 +52,12 @@ import { useSession } from '../hooks/session';
 const IDLE_MS = 3 * 60 * 1000;
 
 /** Offers Face ID / fingerprint setup cleanly after landing on Home without blocking the sign-in transition. */
-function scheduleBiometricOffer(label: string, creds: { username: string; password: string }) {
+function scheduleBiometricOffer(
+  resolveLabel: BiometricInfo['label'],
+  creds: { username: string; password: string },
+) {
   setTimeout(() => {
+    const label = resolveLabel();
     Alert.alert(ui`Dùng ${label} cho lần sau?`, ui`Đăng nhập nhanh, không phải gõ mật khẩu.`, [
       { text: ui`Để sau`, style: 'cancel' },
       {
@@ -132,8 +136,6 @@ export function LoginScreen() {
     Keyboard.dismiss();
     setBusy(true);
     setError(null);
-    const shouldOfferBio = Boolean(bio && !bio.enabled);
-    const bioName = bio?.label;
     try {
       await runTransition(
         async () => {
@@ -145,8 +147,8 @@ export function LoginScreen() {
         // Auth call enforces its own 8s timeout; prefetch caps at 1.8s so overlay never stalls.
         { maxHoldMs: 10_000, propagateError: true, hapticOnRelease: true },
       );
-      if (shouldOfferBio && bioName) {
-        scheduleBiometricOffer(bioName, { username, password });
+      if (bio && !bio.enabled) {
+        scheduleBiometricOffer(bio.label, { username, password });
       }
     } catch (err) {
       errorFeedback();
@@ -610,7 +612,7 @@ export function LoginScreen() {
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[type(u, 16, 20), { fontWeight: '600', color: colors.brandDeep }]}
               >
-                {tr`Đăng nhập bằng ${bio.label}`}
+                {tr`Đăng nhập bằng ${bio.label()}`}
               </Text>
             </Pressable>
           )}
