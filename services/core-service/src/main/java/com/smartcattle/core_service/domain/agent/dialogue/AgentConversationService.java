@@ -221,10 +221,10 @@ public class AgentConversationService {
                     .filter(message -> !AgentPromptPrivacyPolicy.containsSensitiveData(message)).toList();
             invocations.requireCurrent(invocation, null);
             AgentIntent intent;
-            AgentTurnTelemetry.phase("planning");
             if (continuation) {
                 intent = new AgentIntent(ReplyKind.ADVICE, "none", null, null, null, null, null, null);
             } else {
+                AgentTurnTelemetry.phase("planning");
                 evidence = AiFailureEvidence.UNKNOWN;
                 intent = screenContextHints.isEmpty()
                         ? planner.plan(invocation, prompt, history)

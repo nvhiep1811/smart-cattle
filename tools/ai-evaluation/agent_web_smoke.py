@@ -180,7 +180,9 @@ class AgentBrowserSmoke(unittest.TestCase):
                     return ok(reply, 201)
                 if suffix == "action-drafts":
                     if content == EDIT_ON_WIRE:
-                        old = self.proposals[0]["proposal"]
+                        old = next(item["proposal"] for item in reversed(self.proposals)
+                                   if item["proposal"]["conversationId"] == conv)
+                        self.assertEqual(old["confirmationStatus"], "PENDING")
                         old.update(confirmationStatus="REJECTED", superseded=True)
                         draft = self.draft(conv, content=content, changes={
                             **old["proposedChanges"], "dueAt": "2026-12-08T20:30:00",
@@ -480,6 +482,7 @@ class AgentBrowserSmoke(unittest.TestCase):
             card.screenshot(path=OPTIONS.evidence / "agent-edit-deadline.png")
         card.get_by_role("button", name="Cập nhật đề xuất", exact=True).click()
         expect(card.first.get_by_text("Đã thay bằng đề xuất mới")).to_be_visible()
+        expect(card.first.get_by_text("Không tạo gì", exact=True)).to_have_count(0)
         expect(card.first.get_by_role("button")).to_have_count(0)
         expect(card.last.get_by_text(re.compile("20:30"))).to_be_visible()
         expect(card.last.get_by_role("button", name="Xác nhận", exact=True)).to_be_enabled()

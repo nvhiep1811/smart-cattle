@@ -73,6 +73,24 @@ class AgentScopedHerdReadTest {
         }
     }
 
+    @Test void namesThatContainQueryWordsCannotResolveToAShorterNeighbour() {
+        var grass = new Group(false, UUID.randomUUID(), "Lô Cỏ Xanh", 3);
+        var longName = new Group(true, UUID.randomUUID(), "A Hiền", 4);
+        var shortName = new Group(true, UUID.randomUUID(), "A", 9);
+        when(counts.matching(farm, "co xanh")).thenReturn(List.of(grass));
+        when(counts.matching(farm, "a hien")).thenReturn(List.of(longName));
+        when(counts.matching(farm, "a")).thenReturn(List.of(shortName, longName));
+        assertThat(reader.resolve(farm, "Lô Cỏ Xanh có mấy con?", List.of(), VI)
+                .orElseThrow().reply()).contains("Cỏ Xanh", "3 con");
+        assertThat(reader.resolve(farm, "How many cows are in barn A Hien?", List.of(), Locale.ENGLISH)
+                .orElseThrow().reply()).contains("A Hiền", "4 head");
+        assertThat(reader.resolve(farm, "Chuồng A Hiền có mấy con?", List.of(), VI)
+                .orElseThrow().kind()).isEqualTo(ReplyKind.CLARIFICATION);
+        when(counts.matching(farm, "a")).thenReturn(List.of(longName));
+        assertThat(reader.resolve(farm, "Chuồng A Hiền có mấy con?", List.of(), VI)
+                .orElseThrow().reply()).contains("A Hiền", "4 con");
+    }
+
     @Test void aReferenceToTheSameLotCannotHideAnotherTarget() {
         when(counts.matching(farm, "brahman 09 12")).thenReturn(List.of(lot));
         for (String suffix : List.of("Và chuồng đó?", "Chỉ lô đó và lô Angus.",
@@ -106,7 +124,8 @@ class AgentScopedHerdReadTest {
 
     @Test void unscopedReadsStillUseTheRegularReport() {
         for (String prompt : List.of("Cả trại có bao nhiêu con?", "Thống kê đàn bò theo từng lô",
-                "Break down the herd by barn", "How many cattle are active?")) {
+                "Break down the herd by barn", "How many cattle are active?",
+                "Which barn has the most cattle?", "Lô nào có nhiều bò nhất?")) {
             assertThat(reader.resolve(farm, prompt, List.of(), VI)).isEmpty();
         }
     }

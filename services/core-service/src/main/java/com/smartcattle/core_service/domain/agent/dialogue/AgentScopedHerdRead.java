@@ -24,8 +24,11 @@ final class AgentScopedHerdRead {
                     + "|how many (?:head|cattle|cows|animals)|number of (?:cattle|cows)|headcount|cattle count)\\b");
     private static final Pattern OTHER_MEASURE = Pattern.compile(
             "\\b(?:suc chua|toi da|capacity|can nang|weight|da ban|sold|exited|da xuat|hom qua|yesterday)\\b");
+    // Folding accents makes Cỏ, Đặng and Hiền indistinguishable from common query words.
+    // Require a predicate, not just a single ambiguous syllable, to end a name.
     private static final Pattern AFTER_NAME = Pattern.compile(
-            "\\b(?:hien(?: tai)?|dang|co|nuoi|con bao nhieu|con may|bao nhieu|may con|thi sao|"
+            "\\b(?:hien tai|hien(?= (?:co|dang) )|co(?= (?:bao nhieu|may|tat ca|tong cong) )|"
+                    + "nuoi|con bao nhieu|con may|bao nhieu|may con|thi sao|"
                     + "dang nuoi|la bao nhieu|chi tra loi|dung cong|right now|currently|today|only|now|please)\\b");
 
     private final ScopedHerdCounts counts;
@@ -36,7 +39,9 @@ final class AgentScopedHerdRead {
         if (!dimension.find()) return Optional.empty();
         String before = text.substring(0, dimension.start()).strip();
         String after = text.substring(dimension.end()).strip();
-        if (before.matches(".*\\b(?:theo(?: tung)?|by|per|moi|tung|each)") && after.isEmpty()) {
+        if ((before.matches(".*\\b(?:theo(?: tung)?|by|per|moi|tung|each)") && after.isEmpty())
+                || (before.matches("which|what") && after.matches("has the (?:most|fewest) (?:cattle|cows|animals)"))
+                || (before.isEmpty() && after.matches("nao (?:co |nuoi )?(?:nhieu|it) (?:con |con bo |bo )nhat"))) {
             return Optional.empty();
         }
         String scope = dimension.group();
@@ -58,7 +63,13 @@ final class AgentScopedHerdRead {
         }
         var groups = counts.matching(farmId, name);
         var exact = groups.stream().filter(group -> group.barn() == barn)
-                .filter(group -> label(group).equals(name)).toList();
+                .filter(group -> {
+                    String candidate = label(group);
+                    if (candidate.equals(name)) return true;
+                    // "A Hiền có ..." also parses as "A hiện có ...". Never prefer A when both fit.
+                    return candidate.startsWith(name + " ") && after.startsWith(candidate + " ")
+                            && AFTER_NAME.matcher(after.substring(candidate.length() + 1)).lookingAt();
+                }).toList();
         if (exact.size() == 1) return Optional.of(answer(exact.getFirst(), locale));
         return Optional.of(clarify(vi, groups.size() == 1 ? groups.getFirst() : null));
     }

@@ -340,7 +340,7 @@ export const ProposalCard: React.FC<
           >
             {target.label}
           </Link>
-        ) : !open && state !== 'done' ? (
+        ) : state === 'rejected' || state === 'expired' ? (
           <span className="inline-flex items-center gap-1.5 text-[13.5px] text-ink-muted">
             <X className="h-4 w-4" aria-hidden />
 
