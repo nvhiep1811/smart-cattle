@@ -7,7 +7,14 @@ import { Pressable, Text, View } from 'react-native';
 import type { AgentMessage } from '@/api/agent.api';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
-import { adviceFacts, isCancelledDraft, readView, whenText, type Fact } from '../utils/agentView';
+import {
+  adviceFacts,
+  isCancelledDraft,
+  needsAdviceReminder,
+  readView,
+  whenText,
+  type Fact,
+} from '../utils/agentView';
 import {
   formatAnswerTimestamps,
   readItemLink,
@@ -403,7 +410,7 @@ export function AssistantMessage({
           ))}
         </View>
       )}
-      {message.kind === 'ADVICE' && (
+      {message.kind === 'ADVICE' && needsAdviceReminder(message.content) && (
         <View
           style={{
             flexDirection: 'row',

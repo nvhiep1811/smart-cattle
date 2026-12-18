@@ -58,6 +58,17 @@ public class AgentAdviceRenderer {
     public RenderedAdvice generated(AdviceRequest request, GeneratedAdvice advice) {
         Locale locale = locale(request);
         boolean fcr = FCR.matcher(request.prompt()).find();
+        if (fcr && request.grounding().contextStatus() == ContextStatus.GENERAL
+                && FcrAdvice.formulaQuestion(request.prompt())) {
+            // Offered feed can exceed intake. Do not prepend contradictory provider arithmetic.
+            return rendered(request, Generation.GENERATED, text("agent.advice.fcr.formula", locale) + "\n\n"
+                    + text("agent.advice.fcr.inputs", locale) + "\n\n" + warnings(request, locale));
+        }
+        if (request.grounding().contextStatus() == ContextStatus.GENERAL && fcr
+                && FcrAdvice.gainQuestion(request.prompt().replaceFirst("(?i)^FCR: ", ""))) {
+            return rendered(request, Generation.GENERATED,
+                    text("agent.advice.fcr.inputs", locale) + "\n\n" + warnings(request, locale));
+        }
         if (firstWeekRecords(request)) {
             return rendered(request, Generation.GENERATED,
                     text("agent.advice.first-week", locale) + "\n\n" + warnings(request, locale));
@@ -89,6 +100,8 @@ public class AgentAdviceRenderer {
         }
         if (fcr) paragraphs.add(text("agent.advice.fcr.inputs", locale));
         for (GuidanceCode code : advice.guidanceCodes()) {
+            // The mandatory footer already asks the worker to consult a veterinarian.
+            if (code == GuidanceCode.CONSULT_VETERINARIAN) continue;
             paragraphs.add(text("agent.advice.guidance." + code.name(), locale));
         }
         String content = String.join("\n\n", paragraphs) + "\n\n" + warnings(request, locale);

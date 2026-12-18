@@ -2,7 +2,7 @@ import { useLingui } from '@lingui/react/macro';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Lock, Package, ShieldAlert, Tag, Warehouse, Zap } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useMemo, useReducer, useRef, useState } from 'react';
 import { Platform, Switch, Text, TextInput, View } from 'react-native';
 import { ApiError } from '@/api/errors';
 import type { RequestType, Urgency } from '@/api/requests.api';
@@ -24,7 +24,13 @@ import type { SupplyMeasure } from '@/lib/supplyMeasure';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { useAsk, useTargetBarns } from '../hooks/useRequests';
-import { checkRequest, moveTargets } from '../utils/requests';
+import {
+  checkRequest,
+  initialRequestForm,
+  moveTargets,
+  requestFormReducer,
+  requestUnit,
+} from '../utils/requests';
 
 const TITLE: Record<RequestType, string> = {
   CATTLE_MOVE: 'Xin chuyển chuồng',
@@ -70,16 +76,12 @@ export function AskScreen({
   const { u } = useDesign();
   const barns = useTargetBarns();
   const ask = useAsk();
-  const [toBarnId, setToBarnId] = useState<string | null>(null);
+  const initial = initialRequestForm(type, initialSupplyName, initialSupplyMeasure);
+  const [form, update] = useReducer(requestFormReducer, initial);
+  const { toBarnId, moved, urgency, reason, supplyName, quantity } = form;
+  const unit = requestUnit(form.unit, i18n.locale);
   const [picking, setPicking] = useState(false);
-  const [moved, setMoved] = useState(false);
-  const [urgency, setUrgency] = useState<Urgency>(type === 'ISOLATION' ? 'HIGH' : 'NORMAL');
-  const [reason, setReason] = useState('');
-  const [supplyName, setSupplyName] = useState(initialSupplyName ?? '');
-  const [quantity, setQuantity] = useState(initialSupplyMeasure?.quantity ?? '');
-  const [unit, setUnit] = useState(
-    initialSupplyMeasure?.unit ?? (initialSupplyName ? '' : en ? 'bag' : 'bao'),
-  );
+  const sending = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const options = useMemo(
@@ -125,11 +127,20 @@ export function AskScreen({
   };
 
   const send = () => {
+    if (sending.current) return;
     const missing = checkRequest(body, i18n.locale);
     if (missing) return setError(missing);
+    sending.current = true;
     setError(null);
     ask.mutate(body, {
-      onSuccess: () => router.replace({ pathname: '/bell', params: { tab: 'requests' } }),
+      onSuccess: () => {
+        // This tab stays mounted. A queued request is already owned by the outbox.
+        update({ reset: initial });
+        router.replace({ pathname: '/bell', params: { tab: 'requests' } });
+      },
+      onSettled: () => {
+        sending.current = false;
+      },
       onError: (e) =>
         setError(
           e instanceof ApiError && e.status === 409
@@ -196,10 +207,15 @@ export function AskScreen({
                 }}
               >
                 <IconTile icon={Package} />
-                {field(supplyName, setSupplyName, en ? 'Enter the item name' : 'Nhập tên vật tư', {
-                  accessibilityLabel: en ? 'Item name' : 'Tên vật tư',
-                  maxLength: 120,
-                })}
+                {field(
+                  supplyName,
+                  (supplyName) => update({ supplyName }),
+                  en ? 'Enter the item name' : 'Nhập tên vật tư',
+                  {
+                    accessibilityLabel: en ? 'Item name' : 'Tên vật tư',
+                    maxLength: 120,
+                  },
+                )}
               </View>
               <View
                 style={{
@@ -215,14 +231,14 @@ export function AskScreen({
                 >
                   {en ? 'Qty' : 'SL'}
                 </Text>
-                {field(quantity, setQuantity, '0', {
+                {field(quantity, (quantity) => update({ quantity }), '0', {
                   accessibilityLabel: en ? 'Quantity' : 'Số lượng',
                   keyboardType: 'decimal-pad',
                   inputAccessoryViewID: Platform.OS === 'ios' ? KEYBOARD_DONE_ID : undefined,
                   maxLength: 9,
                 })}
                 <View style={{ width: u(104) }}>
-                  {field(unit, setUnit, en ? 'Unit' : 'Đơn vị', {
+                  {field(unit, (unit) => update({ unit }), en ? 'Unit' : 'Đơn vị', {
                     accessibilityLabel: en ? 'Unit' : 'Đơn vị',
                     maxLength: 20,
                     textAlign: 'right',
@@ -285,7 +301,7 @@ export function AskScreen({
                 right={
                   <Switch
                     value={moved}
-                    onValueChange={setMoved}
+                    onValueChange={(moved) => update({ moved })}
                     trackColor={{ true: colors.brand, false: colors.lineStrong }}
                     accessibilityLabel={en ? 'Already moved' : 'Đã dắt sang rồi'}
                   />
@@ -308,14 +324,14 @@ export function AskScreen({
                 : URGENCY
             }
             value={urgency}
-            onChange={setUrgency}
+            onChange={(urgency) => update({ urgency })}
           />
         </View>
 
         <TextField
           label={en ? 'Reason' : 'Lý do'}
           value={reason}
-          onChangeText={setReason}
+          onChangeText={(reason) => update({ reason })}
           maxLength={500}
           multiline
           placeholder={t`Nhập ghi chú`}
@@ -345,7 +361,7 @@ export function AskScreen({
         }
         options={options}
         selected={toBarnId}
-        onPick={setToBarnId}
+        onPick={(toBarnId) => update({ toBarnId })}
         onClose={() => setPicking(false)}
       />
     </KeyboardAwareView>

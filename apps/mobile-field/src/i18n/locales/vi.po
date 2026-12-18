@@ -57,7 +57,7 @@ msgid "{0} chuồng · {1} con"
 msgstr "{0} chuồng · {1} con"
 
 #. placeholder {0}: format.number(f.value)
-#: src/features/assistant/components/Turns.tsx:174
+#: src/features/assistant/components/Turns.tsx:181
 msgid "{0} con"
 msgstr "{0} con"
 
@@ -67,7 +67,7 @@ msgid "{0} độ"
 msgstr "{0} độ"
 
 #. placeholder {0}: view.total
-#: src/features/assistant/components/Turns.tsx:142
+#: src/features/assistant/components/Turns.tsx:149
 msgid "{0} kết quả"
 msgstr "{0} kết quả"
 
@@ -159,7 +159,7 @@ msgstr "{0}/{1} con · cách ly"
 msgid "{ago} ngày"
 msgstr "{ago} ngày"
 
-#: src/features/tasks/screens/MonthScreen.tsx:107
+#: src/features/tasks/screens/MonthScreen.tsx:108
 msgid "{ahead} việc còn lại"
 msgstr "{ahead} việc còn lại"
 
@@ -219,11 +219,11 @@ msgstr "{documentCount} tài liệu · vào hồ sơ lô"
 #~ msgid "{doneCount}/{0} xong"
 #~ msgstr "{doneCount}/{0} xong"
 
-#: src/features/tasks/screens/MonthScreen.tsx:271
+#: src/features/tasks/screens/MonthScreen.tsx:272
 msgid "{doneCount}/{taskCount} xong"
 msgstr "{doneCount}/{taskCount} xong"
 
-#: src/features/tasks/screens/MonthScreen.tsx:108
+#: src/features/tasks/screens/MonthScreen.tsx:109
 msgid "{doneDays} ngày xong"
 msgstr "{doneDays} ngày xong"
 
@@ -244,7 +244,7 @@ msgstr "{h} giờ {m} phút"
 msgid "{heads} con"
 msgstr "{heads} con"
 
-#: src/features/tasks/screens/MonthScreen.tsx:106
+#: src/features/tasks/screens/MonthScreen.tsx:107
 msgid "{late} trễ hạn"
 msgstr "{late} trễ hạn"
 
@@ -281,11 +281,11 @@ msgstr "{overdueCount} việc quá hạn"
 msgid "{value} trên 5 sao"
 msgstr "{value} trên 5 sao"
 
-#: src/features/tasks/components/WeekCalendarStrip.tsx:245
+#: src/features/tasks/components/WeekCalendarStrip.tsx:246
 msgid "{weekday}, {dateLabel}"
 msgstr "{weekday}, {dateLabel}"
 
-#: src/features/tasks/components/WeekCalendarStrip.tsx:245
+#: src/features/tasks/components/WeekCalendarStrip.tsx:246
 msgid "{weekday}, {dateLabel}, còn việc trễ"
 msgstr "{weekday}, {dateLabel}, còn việc trễ"
 
@@ -293,7 +293,7 @@ msgstr "{weekday}, {dateLabel}, còn việc trễ"
 msgid "{workedCount}/{totalCount} việc hôm nay"
 msgstr "{workedCount}/{totalCount} việc hôm nay"
 
-#: src/features/tasks/components/WeekCalendarStrip.tsx:120
+#: src/features/tasks/components/WeekCalendarStrip.tsx:121
 msgid "{workedDays}/{totalDays} ngày công"
 msgstr "{workedDays}/{totalDays} ngày công"
 
@@ -380,7 +380,7 @@ msgstr "AI quét da,"
 msgid "Ẩn {name}"
 msgstr "Ẩn {name}"
 
-#: src/features/auth/screens/LoginScreen.tsx:485
+#: src/features/auth/screens/LoginScreen.tsx:487
 #: src/features/auth/screens/ResetPasswordScreen.tsx:272
 #: src/features/auth/screens/SetPasswordScreen.tsx:274
 msgid "Ẩn mật khẩu"
@@ -685,7 +685,7 @@ msgstr "Bạn không có quyền xem dữ liệu hoặc thực hiện yêu cầu
 msgid "field.skyAtmosphere.day"
 msgstr "Ban ngày"
 
-#: src/features/assistant/components/Turns.tsx:385
+#: src/features/assistant/components/Turns.tsx:392
 msgid "Bản nháp đã dừng"
 msgstr "Bản nháp đã dừng"
 
@@ -727,7 +727,7 @@ msgstr "BÁO NGAY"
 msgid "Báo sự cố kèm ảnh để chủ trại xử lý."
 msgstr "Báo sự cố kèm ảnh để chủ trại xử lý."
 
-#: src/features/auth/screens/LoginScreen.tsx:60
+#: src/features/auth/screens/LoginScreen.tsx:64
 msgid "Bật"
 msgstr "Bật"
 
@@ -735,7 +735,7 @@ msgstr "Bật"
 msgid "Bật camera"
 msgstr "Bật camera"
 
-#: src/features/auth/utils/biometric.ts:66
+#: src/features/auth/utils/biometric.ts:64
 msgid "Bật đăng nhập nhanh SmartCattle"
 msgstr "Bật đăng nhập nhanh SmartCattle"
 
@@ -780,7 +780,7 @@ msgid "Bị trừ"
 msgstr "Bị trừ"
 
 #. js-lingui-explicit-id
-#: src/features/requests/utils/requests.ts:105
+#: src/features/requests/utils/requests.ts:138
 msgid "field.requests.rejected"
 msgstr "Bị từ chối"
 
@@ -859,7 +859,7 @@ msgstr "BỘ ẢNH DA"
 msgid "Bộ ảnh da · {setDay}"
 msgstr "Bộ ảnh da · {setDay}"
 
-#: src/features/tasks/screens/MonthScreen.tsx:94
+#: src/features/tasks/screens/MonthScreen.tsx:95
 msgid "Bỏ lỡ · chủ trại xử lý"
 msgstr "Bỏ lỡ · chủ trại xử lý"
 
@@ -966,7 +966,7 @@ msgstr "Cả con bò trong khung"
 msgid "Ca làm hôm nay"
 msgstr "Ca làm hôm nay"
 
-#: src/features/tasks/components/WeekCalendarStrip.tsx:146
+#: src/features/tasks/components/WeekCalendarStrip.tsx:147
 msgid "Cả tháng"
 msgstr "Cả tháng"
 
@@ -1297,7 +1297,7 @@ msgstr "Chỉ lưu số đo, không mở ca"
 msgid "Chi tiết điểm"
 msgstr "Chi tiết điểm"
 
-#: src/features/assistant/components/Turns.tsx:275
+#: src/features/assistant/components/Turns.tsx:282
 msgid "Chi tiết theo chuồng hoặc lô chưa đầy đủ."
 msgstr "Chi tiết theo chuồng hoặc lô chưa đầy đủ."
 
@@ -1314,7 +1314,7 @@ msgid "Chờ bạn xác nhận"
 msgstr "Chờ bạn xác nhận"
 
 #. js-lingui-explicit-id
-#: src/features/requests/utils/requests.ts:85
+#: src/features/requests/utils/requests.ts:118
 msgid "field.requests.waiting"
 msgstr "Chờ chủ trại"
 
@@ -1420,7 +1420,7 @@ msgstr "Chọn số sao trước"
 msgid "Chủ trại · không đạt"
 msgstr "Chủ trại · không đạt"
 
-#: src/features/auth/screens/LoginScreen.tsx:350
+#: src/features/auth/screens/LoginScreen.tsx:352
 msgid "Chủ trại đã đăng xuất máy này"
 msgstr "Chủ trại đã đăng xuất máy này"
 
@@ -1450,7 +1450,7 @@ msgstr "Chủ trại quyết trong 2 giờ"
 msgid "chủ trại trả lại"
 msgstr "chủ trại trả lại"
 
-#: src/features/tasks/screens/MonthScreen.tsx:90
+#: src/features/tasks/screens/MonthScreen.tsx:91
 msgid "Chủ trại trả lại · làm lại"
 msgstr "Chủ trại trả lại · làm lại"
 
@@ -1560,7 +1560,7 @@ msgstr "Chưa có thông báo"
 msgid "Chưa có việc nào xong trong tháng này"
 msgstr "Chưa có việc nào xong trong tháng này"
 
-#: src/features/tasks/screens/MonthScreen.tsx:192
+#: src/features/tasks/screens/MonthScreen.tsx:193
 msgid "Chưa có việc tháng này"
 msgstr "Chưa có việc tháng này"
 
@@ -1613,7 +1613,7 @@ msgid "Chưa kiểm tra được quyền thông báo của điện thoại. Vui 
 msgstr "Chưa kiểm tra được quyền thông báo của điện thoại. Vui lòng thử lại."
 
 #: src/features/assistant/components/labels.ts:113
-#: src/features/tasks/screens/MonthScreen.tsx:101
+#: src/features/tasks/screens/MonthScreen.tsx:102
 msgid "Chưa làm"
 msgstr "Chưa làm"
 
@@ -1654,7 +1654,7 @@ msgstr "Chưa lưu được. Thử lại."
 msgid "Chưa mở tính năng"
 msgstr "Chưa mở tính năng"
 
-#: src/features/auth/screens/LoginScreen.tsx:162
+#: src/features/auth/screens/LoginScreen.tsx:164
 msgid "Chưa nhận được lời mời. Kiểm tra tài khoản, mã mời và thời hạn của mã."
 msgstr "Chưa nhận được lời mời. Kiểm tra tài khoản, mã mời và thời hạn của mã."
 
@@ -1743,7 +1743,7 @@ msgstr "Chưa tải được yêu cầu"
 msgid "Chưa tải được. Kéo xuống để thử lại."
 msgstr "Chưa tải được. Kéo xuống để thử lại."
 
-#: src/features/assistant/components/Turns.tsx:167
+#: src/features/assistant/components/Turns.tsx:174
 msgid "Chưa tính được"
 msgstr "Chưa tính được"
 
@@ -1763,7 +1763,7 @@ msgstr "Chưa xác nhận được thay đổi. Hãy kiểm tra lựa chọn và
 msgid "chưa xong"
 msgstr "chưa xong"
 
-#: src/features/auth/screens/LoginScreen.tsx:160
+#: src/features/auth/screens/LoginScreen.tsx:162
 msgid "Chức năng nhận lời mời chưa được bật."
 msgstr "Chức năng nhận lời mời chưa được bật."
 
@@ -1916,11 +1916,11 @@ msgstr "Chụp vùng da nghi bệnh"
 msgid "Chuyển chế độ giao diện"
 msgstr "Chuyển chế độ giao diện"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "CN"
 msgstr "CN"
 
-#: src/features/assistant/components/Turns.tsx:101
+#: src/features/assistant/components/Turns.tsx:108
 msgid "Có"
 msgstr "Có"
 
@@ -1952,7 +1952,7 @@ msgstr "Có lỗi"
 msgid "Có lượt mới sau {time}"
 msgstr "Có lượt mới sau {time}"
 
-#: src/features/auth/screens/LoginScreen.tsx:547
+#: src/features/auth/screens/LoginScreen.tsx:549
 msgid "Có mã mời làm việc?"
 msgstr "Có mã mời làm việc?"
 
@@ -2088,7 +2088,7 @@ msgstr "Còn thiếu: {missing}"
 msgid "Còn thức ăn"
 msgstr "Còn thức ăn"
 
-#: src/features/tasks/screens/MonthScreen.tsx:234
+#: src/features/tasks/screens/MonthScreen.tsx:235
 msgid "còn việc trễ"
 msgstr "còn việc trễ"
 
@@ -2102,7 +2102,7 @@ msgid "Cộng +{earned}"
 msgstr "Cộng +{earned}"
 
 #: src/features/tasks/screens/HistoryScreen.tsx:206
-#: src/features/tasks/screens/MonthScreen.tsx:318
+#: src/features/tasks/screens/MonthScreen.tsx:319
 #: src/features/tasks/screens/RunScreen.tsx:34
 #: src/features/tasks/screens/StepRunScreen.tsx:105
 #: src/features/tasks/screens/TaskRunScreen.tsx:101
@@ -2164,7 +2164,7 @@ msgstr "Đã đặt\n"
 msgid "Đã đọc hết"
 msgstr "Đã đọc hết"
 
-#: src/features/auth/screens/LoginScreen.tsx:375
+#: src/features/auth/screens/LoginScreen.tsx:377
 msgid "Đã đổi mật khẩu · Đăng nhập lại bằng mật khẩu mới"
 msgstr "Đã đổi mật khẩu · Đăng nhập lại bằng mật khẩu mới"
 
@@ -2189,7 +2189,7 @@ msgid "field.states.closed"
 msgstr "Đã đóng ca"
 
 #. js-lingui-explicit-id
-#: src/features/requests/utils/requests.ts:92
+#: src/features/requests/utils/requests.ts:125
 msgid "field.requests.assigned"
 msgstr "Đã duyệt, có việc giao"
 
@@ -2242,12 +2242,12 @@ msgid "Đã hoàn thành"
 msgstr "Đã hoàn thành"
 
 #: src/features/assistant/components/labels.ts:116
-#: src/features/tasks/screens/MonthScreen.tsx:79
+#: src/features/tasks/screens/MonthScreen.tsx:80
 msgid "Đã huỷ"
 msgstr "Đã huỷ"
 
 #. js-lingui-explicit-id
-#: src/features/requests/utils/requests.ts:111
+#: src/features/requests/utils/requests.ts:144
 msgid "field.requests.cancelled"
 msgstr "Đã huỷ"
 
@@ -2256,7 +2256,7 @@ msgstr "Đã huỷ"
 #~ msgid "Đã huỷ · {0}"
 #~ msgstr "Đã huỷ · {0}"
 
-#: src/features/tasks/screens/MonthScreen.tsx:79
+#: src/features/tasks/screens/MonthScreen.tsx:80
 msgid "Đã huỷ · {cancellationReason}"
 msgstr "Đã huỷ · {cancellationReason}"
 
@@ -2278,7 +2278,7 @@ msgstr "Đã làm"
 msgid "Đã làm"
 msgstr "Đã làm"
 
-#: src/features/auth/screens/LoginScreen.tsx:156
+#: src/features/auth/screens/LoginScreen.tsx:158
 msgid "Đã nhận lời mời. Đăng nhập lại để cập nhật trang trại."
 msgstr "Đã nhận lời mời. Đăng nhập lại để cập nhật trang trại."
 
@@ -2310,7 +2310,7 @@ msgstr "Đã nộp"
 msgid "Đã nộp · chờ duyệt"
 msgstr "Đã nộp · chờ duyệt"
 
-#: src/features/tasks/screens/MonthScreen.tsx:88
+#: src/features/tasks/screens/MonthScreen.tsx:89
 msgid "Đã nộp {at}"
 msgstr "Đã nộp {at}"
 
@@ -2346,11 +2346,11 @@ msgstr "Đã thay nước máng"
 #~ msgid "Đã xác nhận"
 #~ msgstr "Đã xác nhận"
 
-#: src/features/tasks/screens/MonthScreen.tsx:235
+#: src/features/tasks/screens/MonthScreen.tsx:236
 msgid "đã xong"
 msgstr "đã xong"
 
-#: src/features/tasks/screens/MonthScreen.tsx:83
+#: src/features/tasks/screens/MonthScreen.tsx:84
 msgid "Đã xong"
 msgstr "Đã xong"
 
@@ -2436,7 +2436,7 @@ msgstr "Đang kiểm tra hạn mức…"
 
 #: src/features/assistant/components/labels.ts:114
 #: src/features/tasks/components/UpcomingTaskList.tsx:285
-#: src/features/tasks/screens/MonthScreen.tsx:101
+#: src/features/tasks/screens/MonthScreen.tsx:102
 #: src/features/tasks/screens/TaskRunScreen.tsx:427
 msgid "Đang làm"
 msgstr "Đang làm"
@@ -2465,13 +2465,13 @@ msgstr "Đang ngoại tuyến · Mục chờ gửi: {pendingCount}"
 msgid "đang nhập"
 msgstr "đang nhập"
 
-#: src/features/auth/screens/LoginScreen.tsx:580
+#: src/features/auth/screens/LoginScreen.tsx:582
 #: src/features/onboarding/screens/OnboardingScreen.tsx:177
 msgid "Đăng nhập"
 msgstr "Đăng nhập"
 
-#. placeholder {0}: bio.label
-#: src/features/auth/screens/LoginScreen.tsx:613
+#. placeholder {0}: bio.label()
+#: src/features/auth/screens/LoginScreen.tsx:615
 msgid "Đăng nhập bằng {0}"
 msgstr "Đăng nhập bằng {0}"
 
@@ -2479,15 +2479,15 @@ msgstr "Đăng nhập bằng {0}"
 msgid "Đang nhập mã kích hoạt 8 ký tự"
 msgstr "Đang nhập mã kích hoạt 8 ký tự"
 
-#: src/features/auth/screens/LoginScreen.tsx:57
+#: src/features/auth/screens/LoginScreen.tsx:61
 msgid "Đăng nhập nhanh, không phải gõ mật khẩu."
 msgstr "Đăng nhập nhanh, không phải gõ mật khẩu."
 
-#: src/features/auth/utils/biometric.ts:88
+#: src/features/auth/utils/biometric.ts:86
 msgid "Đăng nhập SmartCattle"
 msgstr "Đăng nhập SmartCattle"
 
-#: src/features/auth/screens/LoginScreen.tsx:580
+#: src/features/auth/screens/LoginScreen.tsx:582
 msgid "Đăng nhập và nhận lời mời"
 msgstr "Đăng nhập và nhận lời mời"
 
@@ -2615,7 +2615,7 @@ msgstr "DẤU HIỆU"
 msgid "Đầy {0} phần trăm"
 msgstr "Đầy {0} phần trăm"
 
-#: src/features/auth/screens/LoginScreen.tsx:58
+#: src/features/auth/screens/LoginScreen.tsx:62
 msgid "Để sau"
 msgstr "Để sau"
 
@@ -2772,7 +2772,7 @@ msgstr "Đưa về ô soạn"
 msgid "Đực"
 msgstr "Đực"
 
-#: src/features/auth/screens/LoginScreen.tsx:57
+#: src/features/auth/screens/LoginScreen.tsx:61
 msgid "Dùng {label} cho lần sau?"
 msgstr "Dùng {label} cho lần sau?"
 
@@ -2895,7 +2895,7 @@ msgstr "Giấy tờ"
 msgid "Giờ"
 msgstr "Giờ"
 
-#: src/features/auth/screens/LoginScreen.tsx:654
+#: src/features/auth/screens/LoginScreen.tsx:656
 msgid "Giới thiệu"
 msgstr "Giới thiệu"
 
@@ -3044,7 +3044,7 @@ msgstr "Gửi và mở lại yêu cầu"
 msgid "field.actions.ticket"
 msgstr "Gửi vé hỗ trợ kèm ảnh"
 
-#: src/features/requests/screens/AskScreen.tsx:327
+#: src/features/requests/screens/AskScreen.tsx:343
 #: src/features/support/screens/SupportNewScreen.tsx:253
 #: src/features/tasks/components/OutboxSheet.tsx:39
 msgid "Gửi yêu cầu"
@@ -3129,7 +3129,7 @@ msgstr "Hiện {name}"
 msgid "Hiện còn {pendingCount} mục chưa gửi lên hệ thống. Nếu đăng xuất ngay, dữ liệu vẫn được giữ trên máy và sẽ tự gửi khi bạn đăng nhập lại."
 msgstr "Hiện còn {pendingCount} mục chưa gửi lên hệ thống. Nếu đăng xuất ngay, dữ liệu vẫn được giữ trên máy và sẽ tự gửi khi bạn đăng nhập lại."
 
-#: src/features/auth/screens/LoginScreen.tsx:485
+#: src/features/auth/screens/LoginScreen.tsx:487
 #: src/features/auth/screens/ResetPasswordScreen.tsx:272
 #: src/features/auth/screens/SetPasswordScreen.tsx:274
 msgid "Hiện mật khẩu"
@@ -3219,8 +3219,8 @@ msgstr "Hướng dẫn màn này"
 msgid "Hướng dẫn sử dụng"
 msgstr "Hướng dẫn sử dụng"
 
-#: src/features/auth/utils/biometric.ts:67
-#: src/features/auth/utils/biometric.ts:89
+#: src/features/auth/utils/biometric.ts:65
+#: src/features/auth/utils/biometric.ts:87
 #: src/features/support/screens/SupportTicketScreen.tsx:569
 msgid "Huỷ"
 msgstr "Huỷ"
@@ -3323,7 +3323,7 @@ msgstr "Khoẻ"
 msgid "field.states.recovered"
 msgstr "Khỏi"
 
-#: src/features/assistant/components/Turns.tsx:101
+#: src/features/assistant/components/Turns.tsx:108
 msgid "Không"
 msgstr "Không"
 
@@ -3348,7 +3348,7 @@ msgstr "Không có con bò nào khớp."
 msgid "Không có con nào khớp"
 msgstr "Không có con nào khớp"
 
-#: src/features/assistant/components/Turns.tsx:152
+#: src/features/assistant/components/Turns.tsx:159
 msgid "Không có dữ liệu nào khớp."
 msgstr "Không có dữ liệu nào khớp."
 
@@ -3390,7 +3390,7 @@ msgstr "Không có việc bị trừ điểm"
 msgid "Không có việc khớp “{query}”"
 msgstr "Không có việc khớp “{query}”"
 
-#: src/features/tasks/screens/MonthScreen.tsx:351
+#: src/features/tasks/screens/MonthScreen.tsx:352
 msgid "Không có việc ngày này"
 msgstr "Không có việc ngày này"
 
@@ -3430,7 +3430,7 @@ msgstr "Không đọc được ảnh này"
 msgid "Không đổi được"
 msgstr "Không đổi được"
 
-#: src/features/auth/screens/LoginScreen.tsx:547
+#: src/features/auth/screens/LoginScreen.tsx:549
 msgid "Không dùng mã mời"
 msgstr "Không dùng mã mời"
 
@@ -3589,7 +3589,7 @@ msgstr "Không tìm thấy trang"
 msgid "scan.error.uncertain"
 msgstr "Không xác định rõ vùng da bò trong ảnh. Vui lòng chụp lại gần và rõ hơn."
 
-#: src/features/auth/utils/biometric.ts:48
+#: src/features/auth/utils/biometric.ts:46
 msgid "Khuôn mặt"
 msgstr "Khuôn mặt"
 
@@ -3694,7 +3694,7 @@ msgstr "Làm với"
 #~ msgid "Làm xong bước trước"
 #~ msgstr "Làm xong bước trước"
 
-#: src/features/auth/screens/LoginScreen.tsx:630
+#: src/features/auth/screens/LoginScreen.tsx:632
 msgid "Lần đầu? Kích hoạt bằng mã"
 msgstr "Lần đầu? Kích hoạt bằng mã"
 
@@ -3919,11 +3919,11 @@ msgstr "Mã không đúng, đã dùng hoặc đã hết hạn. Nhờ chủ trạ
 msgid "Mã kích hoạt"
 msgstr "Mã kích hoạt"
 
-#: src/features/auth/screens/LoginScreen.tsx:500
+#: src/features/auth/screens/LoginScreen.tsx:502
 msgid "Mã mời làm việc"
 msgstr "Mã mời làm việc"
 
-#: src/features/auth/screens/LoginScreen.tsx:501
+#: src/features/auth/screens/LoginScreen.tsx:503
 msgid "Mã mời làm việc (XXXX-XXXX)"
 msgstr "Mã mời làm việc (XXXX-XXXX)"
 
@@ -3986,8 +3986,8 @@ msgstr "Mặt của ảnh cận"
 msgid "Mất kết nối"
 msgstr "Mất kết nối"
 
-#: src/features/auth/screens/LoginScreen.tsx:458
-#: src/features/auth/screens/LoginScreen.tsx:462
+#: src/features/auth/screens/LoginScreen.tsx:460
+#: src/features/auth/screens/LoginScreen.tsx:464
 msgid "Mật khẩu"
 msgstr "Mật khẩu"
 
@@ -4163,7 +4163,7 @@ msgid "Mọi điện thoại đang đăng nhập đã bị đăng xuất. Đăng
 msgstr "Mọi điện thoại đang đăng nhập đã bị đăng xuất. Đăng nhập lại bằng mật khẩu mới."
 
 #. placeholder {0}: i + 1
-#: src/features/assistant/components/Turns.tsx:161
+#: src/features/assistant/components/Turns.tsx:168
 msgid "Mục {0}"
 msgstr "Mục {0}"
 
@@ -4308,7 +4308,7 @@ msgstr "Nhập email hoặc số điện thoại đăng nhập. Liên kết đ�
 #: src/features/act/screens/SelfDoneScreen.tsx:422
 #: src/features/health/screens/ReadingsScreen.tsx:575
 #: src/features/health/screens/ReportScreen.tsx:490
-#: src/features/requests/screens/AskScreen.tsx:321
+#: src/features/requests/screens/AskScreen.tsx:337
 #: src/features/tasks/components/BlockedSheet.tsx:101
 msgid "Nhập ghi chú"
 msgstr "Nhập ghi chú"
@@ -4341,7 +4341,7 @@ msgstr "Nhập lý do"
 msgid "Nhập lý do cho chủ trại"
 msgstr "Nhập lý do cho chủ trại"
 
-#: src/features/auth/screens/LoginScreen.tsx:131
+#: src/features/auth/screens/LoginScreen.tsx:135
 msgid "Nhập mã mời 8 ký tự do chủ trại cung cấp."
 msgstr "Nhập mã mời 8 ký tự do chủ trại cung cấp."
 
@@ -4353,7 +4353,7 @@ msgstr "Nhập mã mời 8 ký tự do chủ trại cung cấp."
 msgid "Nhập mã thẻ"
 msgstr "Nhập mã thẻ"
 
-#: src/features/auth/screens/LoginScreen.tsx:464
+#: src/features/auth/screens/LoginScreen.tsx:466
 msgid "Nhập mật khẩu"
 msgstr "Nhập mật khẩu"
 
@@ -4383,7 +4383,7 @@ msgstr "Nhập số lô"
 msgid "Nhập số thẻ"
 msgstr "Nhập số thẻ"
 
-#: src/features/auth/screens/LoginScreen.tsx:129
+#: src/features/auth/screens/LoginScreen.tsx:133
 msgid "Nhập tài khoản và mật khẩu."
 msgstr "Nhập tài khoản và mật khẩu."
 
@@ -4601,7 +4601,7 @@ msgid "Quên\n"
 msgstr "Quên\n"
 "mật khẩu"
 
-#: src/features/auth/screens/LoginScreen.tsx:564
+#: src/features/auth/screens/LoginScreen.tsx:566
 msgid "Quên mật khẩu?"
 msgstr "Quên mật khẩu?"
 
@@ -4715,7 +4715,7 @@ msgstr "Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên mọi
 msgid "SẼ MỞ LẠI PHIẾU"
 msgstr "SẼ MỞ LẠI PHIẾU"
 
-#: src/features/auth/utils/biometric.ts:49
+#: src/features/auth/utils/biometric.ts:47
 msgid "Sinh trắc học"
 msgstr "Sinh trắc học"
 
@@ -4840,27 +4840,27 @@ msgstr "Sức khoẻ"
 msgid "Sức khoẻ lúc nhập"
 msgstr "Sức khoẻ lúc nhập"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "T2"
 msgstr "T2"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "T3"
 msgstr "T3"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "T4"
 msgstr "T4"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "T5"
 msgstr "T5"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "T6"
 msgstr "T6"
 
-#: src/features/tasks/screens/MonthScreen.tsx:72
+#: src/features/tasks/screens/MonthScreen.tsx:73
 msgid "T7"
 msgstr "T7"
 
@@ -4896,8 +4896,8 @@ msgstr "Tại chỗ"
 msgid "Tại chỗ"
 msgstr "Tại chỗ"
 
-#: src/features/auth/screens/LoginScreen.tsx:407
-#: src/features/auth/screens/LoginScreen.tsx:410
+#: src/features/auth/screens/LoginScreen.tsx:409
+#: src/features/auth/screens/LoginScreen.tsx:412
 #: src/features/support/screens/SupportTicketScreen.tsx:357
 msgid "Tài khoản"
 msgstr "Tài khoản"
@@ -4992,7 +4992,7 @@ msgstr "TB"
 msgid "Tên"
 msgstr "Tên"
 
-#: src/features/auth/screens/LoginScreen.tsx:426
+#: src/features/auth/screens/LoginScreen.tsx:428
 msgid "Tên đăng nhập / SĐT"
 msgstr "Tên đăng nhập / SĐT"
 
@@ -5010,13 +5010,13 @@ msgstr "Tệp không qua kiểm tra. Hãy bỏ tệp và chọn lại."
 
 #: src/features/profile/screens/PointsDetailScreen.tsx:130
 #: src/features/tasks/screens/HistoryScreen.tsx:105
-#: src/features/tasks/screens/MonthScreen.tsx:158
+#: src/features/tasks/screens/MonthScreen.tsx:159
 msgid "Tháng sau"
 msgstr "Tháng sau"
 
 #: src/features/profile/screens/PointsDetailScreen.tsx:106
 #: src/features/tasks/screens/HistoryScreen.tsx:103
-#: src/features/tasks/screens/MonthScreen.tsx:156
+#: src/features/tasks/screens/MonthScreen.tsx:157
 msgid "Tháng trước"
 msgstr "Tháng trước"
 
@@ -5440,12 +5440,12 @@ msgstr "TRAO ĐỔI VÀ CẬP NHẬT"
 msgid "Trễ hạn"
 msgstr "Trễ hạn"
 
-#: src/features/tasks/screens/MonthScreen.tsx:93
-#: src/features/tasks/screens/MonthScreen.tsx:99
+#: src/features/tasks/screens/MonthScreen.tsx:94
+#: src/features/tasks/screens/MonthScreen.tsx:100
 msgid "Trễ hạn · chưa làm"
 msgstr "Trễ hạn · chưa làm"
 
-#: src/features/tasks/screens/MonthScreen.tsx:99
+#: src/features/tasks/screens/MonthScreen.tsx:100
 msgid "Trễ hạn · đang làm"
 msgstr "Trễ hạn · đang làm"
 
@@ -5626,7 +5626,7 @@ msgstr "Vấn đề vẫn còn?"
 msgid "Vấn đề về"
 msgstr "Vấn đề về"
 
-#: src/features/auth/utils/biometric.ts:47
+#: src/features/auth/utils/biometric.ts:45
 msgid "Vân tay"
 msgstr "Vân tay"
 
@@ -5692,7 +5692,7 @@ msgstr "Việc hôm nay"
 #: src/features/cattle/components/StartSheet.tsx:38
 #: src/features/cattle/components/WorkButtons.tsx:50
 #: src/features/cattle/screens/CowScreen.tsx:319
-#: src/features/tasks/components/WeekCalendarStrip.tsx:128
+#: src/features/tasks/components/WeekCalendarStrip.tsx:129
 #: src/features/tasks/screens/HomeScreen.tsx:361
 msgid "Việc khác"
 msgstr "Việc khác"
@@ -5782,7 +5782,7 @@ msgstr "Xem chi tiết"
 msgid "Xem chi tiết điểm · {monthLabel}"
 msgstr "Xem chi tiết điểm · {monthLabel}"
 
-#: src/features/assistant/components/Turns.tsx:144
+#: src/features/assistant/components/Turns.tsx:151
 msgid "Xem hiệu quả thức ăn"
 msgstr "Xem hiệu quả thức ăn"
 
@@ -5825,7 +5825,7 @@ msgstr "Xoá & chụp mới"
 msgid "Xoá bộ lọc"
 msgstr "Xoá bộ lọc"
 
-#: src/features/auth/screens/LoginScreen.tsx:435
+#: src/features/auth/screens/LoginScreen.tsx:437
 msgid "Xoá tài khoản"
 msgstr "Xoá tài khoản"
 
@@ -5856,11 +5856,11 @@ msgid "Xong"
 msgstr "Xong"
 
 #. js-lingui-explicit-id
-#: src/features/requests/utils/requests.ts:99
+#: src/features/requests/utils/requests.ts:132
 msgid "field.requests.done"
 msgstr "Xong"
 
-#: src/features/tasks/screens/MonthScreen.tsx:83
+#: src/features/tasks/screens/MonthScreen.tsx:84
 msgid "Xong {at}"
 msgstr "Xong {at}"
 
