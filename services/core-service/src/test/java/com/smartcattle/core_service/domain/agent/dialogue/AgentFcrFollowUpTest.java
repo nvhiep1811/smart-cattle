@@ -32,6 +32,17 @@ class AgentFcrFollowUpTest {
                 ReplyKind.ADVICE, List.of(), null, null, null);
     }
 
+    @Test void routesOnlyExplicitGeneralFormulaQuestionsToAdvice() {
+        for (String request : List.of("Tính FCR cho lô bò mới thế nào?", "Tinh FCR cho lo bo moi the nao?",
+                "How do I calculate FCR for a new lot?", "Công thức tính FCR?")) {
+            assertThat(AgentLocalRequest.classify(request).name()).as(request).isEqualTo("FORMULA");
+        }
+        for (String request : List.of("Tính FCR cho lô", "Tính FCR cho lô A thế nào?", "Tính FCR tháng này",
+                "What about leftover feed?", "How do I calculate FCR for lot A?", "FCR: Còn thức ăn thừa?")) {
+            assertThat(AgentLocalRequest.classify(request)).as(request).isEqualTo(AgentLocalRequest.OTHER);
+        }
+    }
+
     @Test void carriesOnlyTheMetricAcrossSuccessiveGeneralQuestions() {
         for (String locale : List.of("vi", "en")) {
             boolean vi = locale.equals("vi");
@@ -76,6 +87,28 @@ class AgentFcrFollowUpTest {
         }
         var other = renderer.generated(new AdviceRequest("How can I improve FCR?", "en", general), generic);
         assertThat(other.content()).contains("Water.");
+    }
+
+    @Test void lotFormulaAndLeftoversUseActualIntakeOnlyInFcrContext() {
+        for (String locale : List.of("en", "vi")) {
+            boolean vi = locale.equals("vi");
+            String question = vi ? "Tính FCR cho lô bò mới thế nào?" : "How do I calculate FCR for a new lot?";
+            String reply = renderer.generated(new AdviceRequest(question, locale, general), generic).content();
+            String exclusion = vi ? "Không tính phần thức ăn thừa" : "Exclude uneaten feed";
+            assertThat(reply).contains("FCR =", exclusion).doesNotContain("Water.");
+            for (String next : vi ? List.of("Còn thức ăn thừa thì sao?", "Neu bo an du thi sao?")
+                    : List.of("What if they left some of it uneaten", "What about leftover feed?")) {
+                String extended = AgentAdviceContext.extend(next, prior(reply, locale, "GENERAL", "GENERATED"), messages);
+                assertThat(extended).isEqualTo("FCR: " + next);
+                assertThat(renderer.generated(new AdviceRequest(extended, locale, general), generic).content())
+                        .contains(exclusion).doesNotContain("Water.");
+                assertThat(AgentAdviceContext.extend(next, prior("Water.", locale, "GENERAL", "GENERATED"), messages))
+                        .isEqualTo(next);
+            }
+            String named = vi ? "Còn thức ăn thừa của lô A?" : "What about leftover feed for lot A?";
+            assertThat(AgentAdviceContext.extend(named, prior(reply, locale, "GENERAL", "GENERATED"), messages))
+                    .isEqualTo(named);
+        }
     }
 
     @Test void veterinaryCautionIsPresentOnlyOnce() {

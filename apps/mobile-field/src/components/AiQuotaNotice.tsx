@@ -15,7 +15,7 @@ type Props = {
 export function AiQuotaNotice({ meter, onDismiss, onRetry }: Props) {
   const { t, i18n } = useLingui();
   const { u } = useDesign();
-  const { ready, used, limit, hours, minutes, isFetching, refresh } = useAiQuota(meter);
+  const { ready, used, reserved, limit, hours, minutes, isFetching, refresh } = useAiQuota(meter);
   const scan = meter === 'VISION';
   const Icon = scan ? ScanLine : MessageCircle;
   const h = Math.floor((minutes ?? 0) / 60);
@@ -95,6 +95,14 @@ export function AiQuotaNotice({ meter, onDismiss, onRetry }: Props) {
               {scan ? t`${count} ảnh` : t`${count} lượt`}
             </Text>
           </View>
+          {reserved > 0 && (
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={[type(u, 14, 19), { color: colors.inkMuted }]}
+            >
+              {t`Số lượt đang tạm giữ: ${reserved}`}
+            </Text>
+          )}
           <View style={{ height: u(6), borderRadius: u(4), backgroundColor: colors.line }}>
             <View
               style={{

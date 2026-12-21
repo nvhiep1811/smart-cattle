@@ -41,6 +41,8 @@ final class AgentInputNormalizer {
     // Spoken fractions and durations.
     private static final Pattern HALF_HOUR_CLOCK = Pattern.compile(
             NOT_WORD + "(\\d{1,2})\\s*(?:giờ|h|g)\\s*rưỡi" + END_WORD, FLAGS);
+    private static final Pattern SHORT_HALF_CLOCK = Pattern.compile(
+            NOT_WORD + "(\\d{1,2})\\s+(?:rưỡi|ruoi)(?=\\s+(?:sáng|trưa|chiều|tối|đêm|sang|trua|chieu|toi|dem)" + END_WORD + ")", FLAGS);
     private static final Pattern QUARTER_TO_CLOCK = Pattern.compile(
             NOT_WORD + "(\\d{1,2})\\s*(?:giờ|h|g)\\s*kém\\s*(\\d{1,2})" + END_WORD, FLAGS);
     private static final Pattern HALF_UNIT = Pattern.compile(
@@ -48,7 +50,7 @@ final class AgentInputNormalizer {
     private static final Pattern HALF_KG = Pattern.compile(NOT_WORD + "nửa\\s*(ký|kí|kg)" + END_WORD, FLAGS);
     private static final Pattern HOURS_AND_HALF = Pattern.compile(
             NOT_WORD + "(\\d+)\\s*tiếng\\s*rưỡi" + END_WORD, FLAGS);
-    private static final Pattern HALF_HOUR = Pattern.compile(NOT_WORD + "nửa\\s*tiếng" + END_WORD, FLAGS);
+    private static final Pattern HALF_HOUR = Pattern.compile(NOT_WORD + "(?:nửa\\s*tiếng|nua\\s+tieng)" + END_WORD, FLAGS);
     private static final Pattern HOURS_LONG = Pattern.compile(NOT_WORD + "(\\d+)\\s*tiếng(?!\\s*\\d)" + END_WORD, FLAGS);
     private static final Pattern DOTTED_PERIOD = Pattern.compile("(?<=\\d)\\h*([ap])\\.\\h*m\\.?" + END_WORD, FLAGS);
     private static final Pattern REDUNDANT_PM = Pattern.compile(NOT_WORD + "((?:1[3-9]|2[0-3]):[0-5]\\d)\\h*pm" + END_WORD, FLAGS);
@@ -62,7 +64,7 @@ final class AgentInputNormalizer {
             "(?:không|một|mốt|hai|ba|bốn|tư|năm|lăm|nhăm|sáu|bảy|tám|chín|mười|mươi|chục|trăm|lẻ|linh)";
     private static final Pattern SPOKEN_RUN = Pattern.compile(
             NOT_WORD + NUMBER_WORD + "(?:\\s+" + NUMBER_WORD + ")*" + END_WORD, FLAGS);
-    private static final Pattern UNIT_AFTER = Pattern.compile("^\\s*(?:giờ|phút|ký|kí|kg|tiếng|p)" + END_WORD, FLAGS);
+    private static final Pattern UNIT_AFTER = Pattern.compile("^\\s*(?:giờ|phút|ký|kí|kg|tiếng|p|rưỡi(?=\\s+(?:sáng|trưa|chiều|tối|đêm)))" + END_WORD, FLAGS);
     private static final Pattern HOUR_BEFORE = Pattern.compile("(?:giờ|h)\\s*$", FLAGS);
     private static final java.util.Map<String, Integer> DIGIT = java.util.Map.ofEntries(
             java.util.Map.entry("không", 0), java.util.Map.entry("một", 1), java.util.Map.entry("mốt", 1),
@@ -97,7 +99,7 @@ final class AgentInputNormalizer {
             "(?<![\\p{L}\\p{N}_/.-])((?:\\d{1,2}/\\d{1,2}|lúc|từ|from|at)\\h+"
                     + "(?:[01]?\\d|2[0-3]):[0-5]\\d)\\h*[-–—]\\h*(?=(?:[01]?\\d|2[0-3]):[0-5]\\d\\b)", FLAGS);
     private static final Pattern TIME_THEN_DONE = Pattern.compile(
-            NOT_WORD + "(" + CLOCK_TEXT + ")\\s+xong" + END_WORD, FLAGS);
+            NOT_WORD + "(" + CLOCK_TEXT + ")\\s+(?:làm\\s+)?xong" + END_WORD, FLAGS);
 
     private static final Pattern CAN_BEFORE_TAG = Pattern.compile(NOT_WORD + "can(?=\\s+bo\\s*[-_]?\\s*\\d)", FLAGS);
     private static final Pattern AN_BEFORE_AMOUNT = Pattern.compile(
@@ -219,6 +221,7 @@ final class AgentInputNormalizer {
         s = replaceGroup(s, KY, "$1$2ký");
         s = replaceGroup(s, TIENG, "$1$2tiếng");
         s = replaceGroup(s, RUOI, "$1rưỡi");
+        s = SHORT_HALF_CLOCK.matcher(s).replaceAll("$1 giờ 30");
         s = replaceGroup(s, NGAY_DAY, null, m -> "ngày" + m.group(1) + restoreDayWord(m.group(2)));
         s = replaceGroup(s, HOM_DAY, "hôm$1$2");
         s = replaceGroup(s, PART_THEN_DAY, null, m -> restorePart(m.group(1)) + m.group(2) + m.group(3));

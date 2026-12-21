@@ -37,6 +37,7 @@ import {
   type Names,
 } from '../agentLabels';
 import { useNow } from '../useNow';
+import { proposalStatus } from '../proposalStatus';
 import { Mascot } from './MessageItem';
 import { ModelSettings } from './ModelSettings';
 
@@ -103,7 +104,14 @@ const ASK: { icon: LucideIcon; label: string; owner?: boolean }[] = [
   {
     icon: ClipboardList,
     get label() {
-      return t`Việc, ai đang rảnh`;
+      return t`Công việc`;
+    },
+  },
+  {
+    icon: Clock,
+    owner: true,
+    get label() {
+      return t`Lịch nhân viên`;
     },
   },
   {
@@ -155,24 +163,26 @@ const TONE = {
 export const AssistantPanel: React.FC<{
   quota: AssistantQuota;
   proposals: ProposalSummary[];
+  unverified: ReadonlySet<string>;
   names: Names;
   owner: boolean;
   tab: PanelTab;
   onTab: (tab: PanelTab) => void;
   onOpen: (conversationId: string) => void;
-}> = ({ quota, proposals, names, owner, tab, onTab: setTab, onOpen }) => {
+}> = ({ quota, proposals, unverified, names, owner, tab, onTab: setTab, onOpen }) => {
   const { t } = useLingui();
   const { agent, unit, resetLabel, on, isLoading } = quota;
   const ai = useAiSettings(owner);
   const botCount = agent?.remaining;
   const modeLabel = ai.data && MODE_LABEL[ai.data.mode];
   const tabs = TABS.filter((t) => owner || !t.owner);
-  const now = useNow(proposals.some((p) => p.proposal.confirmationStatus === 'PENDING'));
+  const now = useNow(proposals.some((p) => p.proposal.executionStatus === 'NOT_EXECUTED'));
 
   const activity = useMemo(() => {
     const rows: Activity[] = proposals.map(({ proposal: p, createdAt, decidedAt }) => {
       const state = proposalState(p, now);
       const title = proposalHeadline(p, names);
+      const status = proposalStatus(p, state, unverified.has(p.proposalId));
       const left = countdown(p.expiresAt, now);
       const base = { key: p.proposalId, conversationId: p.conversationId, title };
       if (state === 'pending' || state === 'confirmed')
@@ -181,9 +191,7 @@ export const AssistantPanel: React.FC<{
           at: createdAt,
           icon: Clock,
           tone: TONE.wait,
-          sub:
-            (state === 'pending' ? t`Chờ bạn xác nhận` : t`Chờ bạn tạo`) +
-            (left ? t` · còn ${left}` : ''),
+          sub: status + (left && !unverified.has(p.proposalId) ? t` · còn ${left}` : ''),
         };
       if (state === 'done')
         return {
@@ -191,23 +199,18 @@ export const AssistantPanel: React.FC<{
           at: decidedAt ?? createdAt,
           icon: CircleCheck,
           tone: TONE.done,
-          sub: t`Đã tạo`,
+          sub: status,
         };
       return {
         ...base,
         at: decidedAt ?? createdAt,
         icon: X,
         tone: TONE.off,
-        sub:
-          state === 'superseded'
-            ? t`Đã thay bằng đề xuất mới`
-            : state === 'rejected'
-              ? t`Bạn đã từ chối`
-              : t`Hết hạn, chưa tạo gì`,
+        sub: status,
       };
     });
     return rows.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40);
-  }, [proposals, names, now, t]);
+  }, [proposals, unverified, names, now, t]);
 
   const groups = dayGroups()
     .map((g) => ({
@@ -303,7 +306,7 @@ export const AssistantPanel: React.FC<{
                           </span>
                           <span className="flex min-w-0 flex-1 flex-col">
                             <strong className="truncate text-[14px] text-ink">{a.title}</strong>
-                            <span className="truncate text-[12.5px] text-ink-muted tabular-nums">
+                            <span className="text-[12.5px] text-ink-muted tabular-nums">
                               {a.sub}
                             </span>
                             <span className="text-[12px] text-ink-muted tabular-nums">

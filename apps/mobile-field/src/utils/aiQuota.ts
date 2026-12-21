@@ -5,6 +5,7 @@ export type MeterUsage = {
   meter: AiMeter;
   limit: number | null;
   used: number;
+  reserved?: number;
   remaining: number | null;
   windowHours?: number | null;
   windowResetsAt?: string | null;
@@ -27,6 +28,7 @@ export function quotaState(meters: MeterUsage[] | undefined, meter: AiMeter, now
   return {
     ready,
     used: usage?.used,
+    reserved: usage?.reserved ?? 0,
     limit: usage?.limit,
     hours: usage?.windowHours,
     reset,

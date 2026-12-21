@@ -1,5 +1,6 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { Link } from 'react-router-dom';
+import type { AvailableSlot } from '../assistantFeedback';
 import { adviceUnavailable, scopedHerd } from '../agentResult';
 import React, { useRef, useState } from 'react';
 import {
@@ -27,9 +28,10 @@ import {
   nextDays,
   readView,
   turnLabel,
+  whenText,
   type Names,
 } from '../agentLabels';
-import { isCancelledDraft, isDraftClarification } from '../assistantFeedback';
+import { deadlineDifference, isCancelledDraft, isDraftClarification } from '../assistantFeedback';
 import { FEED_ONCE, feedingDailyAnswer, shortAnswerFieldOf } from '../quickAnswers';
 import { ProposalCard, type ProposalEditing } from './ProposalCard';
 
@@ -71,7 +73,7 @@ export const AssistantTurn: React.FC<{
   icon: LucideIcon;
   children: React.ReactNode;
 }> = ({ label, icon: Icon, children }) => (
-  <div className="flex gap-3 pr-10">
+  <div className="flex gap-2 sm:gap-3 sm:pr-10">
     <Mascot className="mt-0.5" />
     <div className="flex min-w-0 flex-1 flex-col gap-2">
       <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-muted">
@@ -86,10 +88,14 @@ export const AssistantTurn: React.FC<{
 const bubble =
   'm-0 max-w-[620px] whitespace-pre-wrap break-words rounded-[18px] rounded-tl-[6px] bg-surface px-4 py-3 text-[15px] leading-6 text-ink shadow-[0_0_0_1px_var(--color-line)]';
 
+type ScheduleAction = (id: string, slot: AvailableSlot) => React.ReactNode;
+
 export const AssistantMessage: React.FC<
   {
     message: AgentMessage;
+    scheduleAction?: ScheduleAction;
     proposal: Proposal | null;
+    previousProposal?: Proposal;
     names: Names;
     /** The last user prompt, used to anchor planned-finish quick answers. */
     lastUserText?: string;
@@ -98,7 +104,17 @@ export const AssistantMessage: React.FC<
     /** Opens "Làm được gì" in the side panel. */
     onAbilities?: () => void;
   } & ProposalEditing
-> = ({ message, proposal, names, lastUserText, onAnswer, onAbilities, ...editing }) => {
+> = ({
+  message,
+  proposal,
+  previousProposal,
+  names,
+  lastUserText,
+  onAnswer,
+  onAbilities,
+  scheduleAction,
+  ...editing
+}) => {
   const { t } = useLingui();
   if (isCancelledDraft(message))
     return (
@@ -107,19 +123,44 @@ export const AssistantMessage: React.FC<
       </AssistantTurn>
     );
   const label = turnLabel(message, proposal);
-  if (proposal)
+  if (proposal) {
+    const diff =
+      previousProposal?.superseded &&
+      !proposal.superseded &&
+      proposal.toolName === 'work_task.create' &&
+      previousProposal.toolName === proposal.toolName &&
+      previousProposal.conversationId === proposal.conversationId &&
+      previousProposal.proposedChanges &&
+      proposal.proposedChanges
+        ? deadlineDifference(
+            previousProposal.proposedChanges as Record<string, unknown>,
+            proposal.proposedChanges as Record<string, unknown>,
+          )
+        : null;
+    const sameDay = diff && diff[0].slice(0, 10) === diff[1].slice(0, 10);
     return (
       <AssistantTurn label={label} icon={WandSparkles}>
         <div className="max-w-[620px]">
+          {diff && (
+            <p className="mb-2 text-sm font-semibold text-ink">
+              <Trans>Chỉ đổi hạn:</Trans> {sameDay ? diff[0].slice(11, 16) : whenText(diff[0])} →{' '}
+              {sameDay ? diff[1].slice(11, 16) : whenText(diff[1])}
+            </p>
+          )}
           <ProposalCard proposal={proposal} names={names} {...editing} />
         </div>
       </AssistantTurn>
     );
-  if (message.kind === 'READ') return <ReadAnswer message={message} names={names} label={label} />;
+  }
+  if (message.kind === 'READ')
+    return (
+      <ReadAnswer message={message} names={names} label={label} scheduleAction={scheduleAction} />
+    );
   // A fallback already includes its recorded facts in the server-owned text.
   const fallback = message.kind === 'ADVICE' && adviceUnavailable(message.data);
   const facts = message.kind === 'ADVICE' && !fallback ? adviceFacts(message) : [];
-  const question = !message.kind || message.kind === 'CLARIFICATION';
+  const question =
+    !message.kind || (message.kind === 'CLARIFICATION' && message.toolName !== 'assistant.help');
   return (
     <AssistantTurn label={label} icon={ICON[message.kind ?? 'CLARIFICATION'] ?? CircleHelp}>
       <p role={fallback ? 'status' : undefined} className={bubble}>
@@ -187,11 +228,12 @@ const ReadNotes = ({ notes }: { notes?: string[] }) =>
   );
 
 /** Records the assistant looked up: a short list, a record, or a grouped report. */
-const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string }> = ({
-  message,
-  names,
-  label,
-}) => {
+const ReadAnswer: React.FC<{
+  message: AgentMessage;
+  names: Names;
+  label: string;
+  scheduleAction?: ScheduleAction;
+}> = ({ message, names, label, scheduleAction }) => {
   const view = readView(message, names);
   const group = message.toolName === 'herd.report' ? scopedHerd(message.data) : null;
   const data = message.data as Record<string, unknown> | null;
@@ -237,14 +279,11 @@ const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string 
                   className="flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
                 >
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <strong
-                      className={`${item.details ? 'break-words' : 'truncate'} text-[14.5px] text-ink`}
-                    >
-                      {item.title}
-                    </strong>
+                    <strong className="break-words text-[14.5px] text-ink">{item.title}</strong>
                     {item.sub && (
                       <span className="truncate text-[13px] text-ink-muted">{item.sub}</span>
                     )}
+                    {item.slot && scheduleAction?.(item.key, item.slot)}
                     {!!item.details?.length && (
                       <dl className="m-0 mt-1 space-y-0.5 text-[13px]">
                         {item.details.map(({ label, value }) => (

@@ -130,9 +130,14 @@ export const Composer: React.FC<{
   useEffect(() => {
     const el = field.current;
     if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 156)}px`;
-  }, [value]);
+    const resize = () => {
+      el.style.height = 'auto';
+      el.style.height = `${Math.min(el.scrollHeight, 156)}px`;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [value, mode]);
   useEffect(() => field.current?.focus(), [focusKey]);
 
   const ready = value.trim().length > 0 && !busy;

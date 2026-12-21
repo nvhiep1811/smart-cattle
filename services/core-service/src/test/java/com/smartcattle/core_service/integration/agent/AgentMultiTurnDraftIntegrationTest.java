@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -446,6 +447,40 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
         assertThat(jdbc.queryForObject(
                 "SELECT status FROM agent_draft_contexts WHERE conversation_id = ?",
                 String.class, conversation)).isEqualTo("OPEN");
+    }
+
+    @Test
+    void webAssignmentCanBePostponedAndCorrectedWithoutLosingThePendingProposal() throws Exception {
+        var id = worker().membership().toString();
+        var date = LocalDate.now(VN_ZONE).plusDays(1);
+        var day = date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        var candidate = providerJson.valueToTree(Map.of(
+                "title", "dọn máng ăn", "assignedMembershipId", id, "priority", "NORMAL",
+                "scheduledAt", date + "T07:00:00", "busyUntil", date + "T07:45:00", "dueAt", date + "T08:00:00"));
+        when(drafts.plan(anyString())).thenReturn(new ProposeTyped("work_task.create", candidate));
+        var original = draft(key(), "Nhờ thành viên " + id + " dọn máng ăn, bắt đầu " + day
+                + " lúc 07:00, dự kiến xong " + day + " lúc 07:45, hạn " + day + " lúc 08:00.", 201);
+        assertThat(original.at("/data/kind").asString()).isEqualTo("PROPOSAL");
+        var first = UUID.fromString(original.at("/data/proposal/proposalId").asString());
+        var edit = draft(key(), "Khoan, dời hạn chót thêm 15 phút thôi, mấy cái kia giữ nguyên nha.", 201);
+        var changes = edit.at("/data/proposal/proposedChanges");
+        assertThat(changes.path("dueAt").asString()).startsWith(date + "T08:15");
+        assertThat(changes.path("assignedMembershipId").asString()).isEqualTo(id);
+        assertThat(changes.path("scheduledAt").asString()).startsWith(date + "T07:00");
+        assertThat(changes.path("busyUntil").asString()).startsWith(date + "T07:45");
+        assertThat(changes.path("title").asString()).isEqualTo("dọn máng ăn");
+        var second = UUID.fromString(edit.at("/data/proposal/proposalId").asString());
+        assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?",
+                String.class, first)).isEqualTo("REJECTED");
+        assertThat(draft(key(), "Hạn 07:15", 201).at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?",
+                String.class, second)).isEqualTo("PENDING");
+        var fixed = draft(key(), "08:30", 201);
+        assertThat(fixed.at("/data/proposal/proposedChanges/dueAt").asString()).startsWith(date + "T08:30");
+        assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?",
+                String.class, second)).isEqualTo("REJECTED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM work_tasks WHERE farm_id=?", Long.class, actor.farm()))
+                .isZero();
     }
 
     @Test

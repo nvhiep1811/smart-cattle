@@ -547,7 +547,14 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertThat(counter("reserved")).isZero();
         if (kind == ReplyKind.READ) {
             if (cattle != null) assertPage(saved.path("data"), 3, 3);
-            else assertThat(memberRow(saved.path("data"), membership(actor)).path("state").asString()).isEqualTo("AVAILABLE");
+            else {
+                assertThat(memberRow(saved.path("data"), membership(actor)).path("state").asString()).isEqualTo("AVAILABLE");
+                assertThat(saved.path("content").asString()).contains("02/01/2090 08:00", "02/01/2090 09:00");
+                assertThat(saved.at("/data/windowFrom").asString()).isEqualTo(WORK_FROM);
+                assertThat(saved.at("/data/windowTo").asString()).isEqualTo(WORK_TO);
+                assertThat(saved.at("/data/viewerMembershipId").asString()).isEqualTo(membership(actor).toString());
+                assertThat(saved.path("answered").asBoolean()).isTrue();
+            }
         } else {
             boolean hasRecordedValue = false;
             for (JsonNode fact : saved.at("/data/facts")) {
@@ -565,6 +572,27 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertThat(message(requestKey, prompt, 201).path("data")).isEqualTo(saved);
         assertThat(messages()).isEqualTo(2); // replay must not write a second exchange
         assertThat(counter("used")).isEqualTo(1);
+    }
+
+    @Test
+    void rosterNamesAreOwnerOnlyIncludingHistoryAndReplay() throws Exception {
+        UUID member = membership(worker(actor));
+        String prompt = "Cho tôi xem danh sách người có thể nhận việc";
+        String requestKey = key();
+        JsonNode saved = message(requestKey, prompt, 201).path("data");
+        assertThat(saved.path("toolName").asString()).isEqualTo("work.assignee.list");
+        assertThat(saved.path("answered").asBoolean()).isTrue();
+        assertPage(saved.path("data"), 2, 2);
+        var employee = memberRow(saved.path("data"), member);
+        assertThat(employee.path("displayName").asString()).isEqualTo("PRIVATE_MEMBER_NAME");
+        assertThat(employee.propertyNames()).containsExactlyInAnyOrder("membershipId", "displayName");
+        assertThat(memberRow(saved.path("data"), membership(actor)).hasNonNull("displayName")).isFalse();
+        agentHistory(200);
+        demoteActorKeepingFarmEligible();
+        message(key(), prompt, 403);
+        message(requestKey, prompt, 403);
+        agentHistory(403);
+        assertThat(messages()).isEqualTo(2);
     }
 
     @ParameterizedTest

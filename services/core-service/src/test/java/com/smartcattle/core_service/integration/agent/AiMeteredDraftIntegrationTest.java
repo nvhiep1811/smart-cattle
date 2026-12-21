@@ -103,6 +103,7 @@ class AiMeteredDraftIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertThat(counter("used")).isZero();
         assertThat(counter("reserved")).isZero();
         assertThat(messages()).isEqualTo(2);
+        assertFailedReply();
         verify(drafts, times(1)).plan(anyString());
     }
 
@@ -115,7 +116,14 @@ class AiMeteredDraftIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertThat(counter("used")).isZero();
         assertThat(counter("reserved")).isEqualTo(1);
         assertThat(messages()).isEqualTo(2);
+        assertFailedReply();
         verify(drafts, times(1)).plan(anyString());
+    }
+
+    private void assertFailedReply() {
+        assertThat(jdbc.queryForObject(
+                "SELECT reply_kind FROM agent_messages WHERE farm_id=? AND role='ASSISTANT'",
+                String.class, actor.farm())).isEqualTo("FAILURE");
     }
 
     @Test void draftRevocationDuringPlanningPreventsAllBusinessPersistence() throws Exception {

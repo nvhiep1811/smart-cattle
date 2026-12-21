@@ -201,7 +201,12 @@ public final class BusinessToolOutputPolicy implements BusinessReadProjection {
         }
         Set<String> pagedAllowed = PAGED_FIELDS.get(toolName);
         if (pagedAllowed != null) {
-            return projectPage(data, row -> scalarFields(row, pagedAllowed));
+            ObjectNode page = projectPage(data, row -> scalarFields(row, pagedAllowed));
+            // Only owner Agent read snapshots carry this metadata. MCP and advice never add it.
+            if (owner && "work.availability".equals(toolName) && data.has("windowFrom")) {
+                page.setAll(scalarFields(data, Set.of("windowFrom", "windowTo", "viewerMembershipId")));
+            }
+            return page;
         }
         return switch (toolName) {
             case "cattle.history" -> projectPage(data, this::projectHistoryRow);

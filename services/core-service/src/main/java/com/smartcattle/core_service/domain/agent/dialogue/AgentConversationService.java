@@ -16,7 +16,6 @@ import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperati
 import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.Generation;
 import com.smartcattle.core_service.domain.business_tool.read.OperationsReadTools;
 import org.springframework.beans.factory.annotation.Autowired;
-import java.util.regex.Pattern;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessReadAuthorization;
 
 import com.smartcattle.core_service.common.exception.AppException;
@@ -52,6 +51,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
 import tools.jackson.databind.JsonNode;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -82,10 +83,7 @@ public class AgentConversationService {
     private AgentReadAnswerComposer readAnswers;
     private AgentScopedHerdRead scopedHerd;
     private OperationsReadTools operations;
-    private static final Pattern TODAY = Pattern.compile("(?iu)\\b(?:hôm nay|hom nay|today)\\b");
-    private static final Pattern GREETING = Pattern.compile("(?iu)(?:hi|hello|xin chào|chào bạn)[.!? ]*");
-    private static final Pattern SMALL_LIMIT = Pattern.compile(
-            "(?iu)\\b(1|one|một|2|two|hai)\\s+(?:công\\s+)?(?:việc|tasks?|jobs?)\\b");
+    private static final DateTimeFormatter WINDOW_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     @Autowired
     void setScopedReads(AgentScopedHerdRead scopedHerd, OperationsReadTools operations) {
@@ -208,8 +206,11 @@ public class AgentConversationService {
             conversations.requireRoomForExchange(farmId, userId, conversationId);
             var invocation = invocations.begin(farmId, userId);
             if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
+            var local = AgentLocalRequest.classify(prompt);
+            if (local == AgentLocalRequest.FORMULA && !screenContextHints.isEmpty()) local = AgentLocalRequest.OTHER;
             String question = prompt;
-            if (screenContextHints.isEmpty() ? AgentAdviceContext.follows(prompt) : FcrAdvice.gainQuestion(prompt)) {
+            if (local == AgentLocalRequest.OTHER
+                    && (screenContextHints.isEmpty() ? AgentAdviceContext.follows(prompt) : FcrAdvice.followUpQuestion(prompt))) {
                 var prior = conversations.listStoredMessages(farmId, userId, conversationId, 1, 0);
                 if (!prior.isEmpty()) {
                     var answer = prior.getFirst().message();
@@ -218,11 +219,18 @@ public class AgentConversationService {
                 }
             }
             boolean continuation = !question.equals(prompt);
-            List<String> history = continuation ? List.of() : conversations.recentUserText(farmId, userId, conversationId).stream()
+            List<String> history = continuation || local != AgentLocalRequest.OTHER ? List.of()
+                    : conversations.recentUserText(farmId, userId, conversationId).stream()
                     .filter(message -> !AgentPromptPrivacyPolicy.containsSensitiveData(message)).toList();
             invocations.requireCurrent(invocation, null);
             AgentIntent intent;
-            if (continuation) {
+            if (local == AgentLocalRequest.HELP) {
+                intent = new AgentIntent(ReplyKind.CLARIFICATION, "assistant.help", null, null, null, null, null, null);
+            } else if (local == AgentLocalRequest.ASSIGNEES) {
+                intent = new AgentIntent("work.assignee.list", null, null);
+            } else if (AgentTaskAgenda.explicitLookup(prompt)) {
+                intent = new AgentIntent("work.list", null, null);
+            } else if (continuation || local == AgentLocalRequest.FORMULA) {
                 intent = new AgentIntent(ReplyKind.ADVICE, "none", null, null, null, null, null, null);
             } else {
                 AgentTurnTelemetry.phase("planning");
@@ -238,8 +246,9 @@ public class AgentConversationService {
             plannerFinished = true;
             AgentTurnTelemetry.phase("lookup");
             AgentTurn turn;
-            if (GREETING.matcher(prompt).matches()) {
-                turn = new AgentTurn(ReplyKind.CLARIFICATION, null, text(negotiated, "agent.greeting"),
+            if (local == AgentLocalRequest.HELP) {
+                turn = new AgentTurn(ReplyKind.CLARIFICATION, intent.toolName(),
+                        text(negotiated, owner ? "agent.help.owner" : "agent.help.worker"),
                         null, List.of(), null, negotiated.getLanguage(), null);
             } else if (intent.kind() == ReplyKind.ADVICE) {
                 var context = advice.prepare(farmId, userId, intent);
@@ -284,15 +293,25 @@ public class AgentConversationService {
                            boolean includeActionSuggestion, String prompt, List<String> history) {
         return switch (intent.kind()) {
             case READ -> {
-                readAuthorization.authorizeAgentRead(farmId, userId, intent.toolName());
+                var reader = readAuthorization.authorizeAgentRead(farmId, userId, intent.toolName());
                 if ("herd.report".equals(intent.toolName())) {
                     var scoped = scopedHerd.resolve(farmId, prompt, history, locale);
                     if (scoped.isPresent()) yield scoped.get();
                 }
-                boolean agenda = "work.list".equals(intent.toolName()) && TODAY.matcher(prompt).find();
+                var agenda = "work.list".equals(intent.toolName()) ? AgentTaskAgenda.parse(prompt) : null;
+                if (agenda == null && "work.list".equals(intent.toolName()) && AgentTaskAgenda.hasScope(prompt)) {
+                    yield new AgentTurn(ReplyKind.UNSUPPORTED, null, text(locale, "agent.agenda.unsupported"),
+                            null, List.of(), null, locale.getLanguage(), null);
+                }
+                OperationsReadTools.AgendaPage agendaPage = null;
                 BusinessReadOperations.Result executed;
                 try {
-                    executed = agenda ? operations.openToday(farmId, agendaLimit(prompt)) : executeRead(farmId, userId, intent);
+                    if (agenda != null) {
+                        agendaPage = operations.openAgenda(farmId, agenda.today(), agenda.overdue(), agenda.priority(), agenda.limit());
+                        executed = agendaPage.result();
+                    } else {
+                        executed = executeRead(farmId, userId, intent);
+                    }
                 } catch (CattleNotFoundException | OperationsNotFoundException missing) {
                     // Still a 404 with nothing stored or metered, which is the same for a missing and a foreign-farm
                     // id; only the message tells the user what to check.
@@ -302,9 +321,22 @@ public class AgentConversationService {
                 String formatted = readPresentation.format(result, locale);
                 String suggestedTool = includeActionSuggestion ? readPresentation.suggestTool(result.toolName(), owner) : null;
                 String answer = null;
-                if (agenda && executed.data() instanceof PageResponse<?> page) {
-                    answer = page.items().isEmpty() ? text(locale, "agent.today.empty")
-                            : text(locale, "agent.today.open", page.items().size(), page.page().totalElements());
+                if (agendaPage != null && executed.data() instanceof PageResponse<?> page) {
+                    String scope = agenda.overdue() ? (agenda.today() ? "today-overdue" : "overdue") : "today";
+                    String order = agenda.priority() ? "priority" : agenda.overdue() ? "due" : "start";
+                    String date = agendaPage.date().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+                    answer = text(locale, page.items().isEmpty() ? "agent.agenda.empty" : "agent.agenda.open",
+                            text(locale, "agent.agenda." + scope, date), page.items().size(), page.page().totalElements(),
+                            text(locale, "agent.agenda." + order));
+                } else if ("work.assignee.list".equals(result.toolName())) {
+                    // Names belong to the owner's card, never to the model's answer composer.
+                    answer = text(locale, "agent.assignees");
+                } else if ("work.availability".equals(result.toolName())) {
+                    // Use the exact validated query, not the wording of an answer or a suggested next slot.
+                    result = presentation.withAvailabilityWindow(result, intent.from(), intent.to(), reader.getId());
+                    answer = text(locale, "agent.availability.window",
+                            LocalDateTime.parse(intent.from()).format(WINDOW_TIME),
+                            LocalDateTime.parse(intent.to()).format(WINDOW_TIME));
                 } else if ("cattle.growth".equals(intent.toolName()) && "cattle.get".equals(result.toolName())
                         && result.data() instanceof Map<?, ?> profile) {
                     Object kg = profile.get("initialWeightKg");
@@ -330,12 +362,6 @@ public class AgentConversationService {
                     "Agent planner returned an invalid reply kind");
         };
 
-    }
-
-    private static int agendaLimit(String prompt) {
-        var limit = SMALL_LIMIT.matcher(prompt);
-        if (!limit.find()) return 3;
-        return limit.group(1).matches("(?iu)1|one|một") ? 1 : 2;
     }
 
     private BusinessReadOperations.Result executeRead(UUID farmId, UUID userId, AgentIntent intent) {

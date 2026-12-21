@@ -53,6 +53,15 @@ export function visibleHistory<
 
 /** Only a deliberate @ selection disambiguates namesakes. Never match part of a word. */
 export function bindMentions(text: string, people: Member[], selected: Member[]): string | null {
+  // Recheck the picked identity before a now-unique namesake can win by text alone.
+  if (
+    selected.some(
+      (p) =>
+        text.includes('@' + p.name) &&
+        !people.some((current) => current.id === p.id && current.name === p.name),
+    )
+  )
+    return null;
   const byName = new Map<string, Member[]>();
   for (const p of people) {
     const name = p.name.trim().normalize('NFC').toLowerCase();
@@ -162,6 +171,9 @@ export function workEditText(field: WorkEdit, value: string, locale: string) {
   return prefix + value.replace(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})$/, '$3/$2/$1 $4');
 }
 
+const DEADLINE_SHIFT =
+  /^(?:(?:à|vậy|khoan|actually|then),?\s+)?(?:(?:dời|lùi|doi|đổi|sửa|extend|move)\s+)?(?:the\s+)?(?:hạn(?: chót)?|han(?: chot)?|deadline|due)\s*(?:thêm\s+|them\s+|by\s+|\+\s*)\d{1,4}\s*(?:phút|phut|minutes?|mins?)(?:\s+thôi)?(?:\s*,?\s*(?:mấy cái kia|các mục khác|còn lại|các phần khác) giữ nguyên)?(?:\s+(?:nha|nhé|please))?[.!]?$/iu;
+
 const EDIT_WORK =
   /^(?:(?:à|actually),?\s+)?(?:(?:đổi|sửa|thay|chuyển)\s+(?:(?:giờ\s+)?(?:bắt đầu|kết thúc|hạn(?: chót)?|người làm|người thực hiện|công việc|việc|thời lượng)\s+)?(?:sang|thành|bằng)|change\s+(?:the\s+)?(?:start|end|finish|deadline|assignee|task|duration)(?: time)?\s+to|reassign\s+to)\s+\S/iu;
 const OFFSET_REPLY =
@@ -194,6 +206,8 @@ export const resolveAgentSendMode = (
 ): AgentSendMode => {
   if (asked === 'act') return asked;
   const text = content.trim().normalize('NFC');
+  // A complete edit can contain “mấy cái kia giữ nguyên”; that is not a question.
+  if (hasRevisableProposal && DEADLINE_SHIFT.test(text)) return 'act';
   if (ASSIGNMENT_QUESTION.test(text)) return 'ask';
   if (hasDraftClarification && DRAFT_CANCELLATION.test(text)) return 'act';
   if (LATER_HOLD_OR_LOOKUP.test(text)) return 'ask';
@@ -349,6 +363,50 @@ const workLocalDate = (value: unknown): Date | null => {
     : null;
 };
 
+export const deadlineDifference = (
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+) => {
+  if (!before.assignedMembershipId || !before.title || !before.scheduledAt || !before.busyUntil)
+    return null;
+  const from = before.dueAt;
+  const to = after.dueAt;
+  if (
+    typeof from !== 'string' ||
+    typeof to !== 'string' ||
+    !workLocalDate(from) ||
+    !workLocalDate(to) ||
+    from.slice(0, 16) === to.slice(0, 16)
+  )
+    return null;
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (key !== 'dueAt' && before[key] !== after[key]) return null;
+  }
+  return [from, to] as const;
+};
+
+export type AvailableSlot = {
+  start: string;
+  startTime: string;
+  end: string;
+  endTime: string;
+};
+
+export const availableSlot = (
+  page: Record<string, unknown>,
+  row: Record<string, unknown>,
+): AvailableSlot | null => {
+  if (!row.membershipId || row.availabilityVerified !== true || row.state !== 'AVAILABLE')
+    return null;
+  const start = workLocalDate(page.windowFrom);
+  const end = workLocalDate(page.windowTo);
+  if (!start || !end || end <= start || end.getTime() - start.getTime() > 86_400_000) return null;
+  if (start.getTime() % 60_000 || end.getTime() % 60_000) return null;
+  const date = (d: Date) => d.toISOString().slice(0, 10).split('-').reverse().join('/');
+  const time = (d: Date) => d.toISOString().slice(11, 16);
+  return { start: date(start), startTime: time(start), end: date(end), endTime: time(end) };
+};
+
 export const workReadFacts = ({
   scheduledAt,
   dueAt,
@@ -413,6 +471,8 @@ export type AgentFailureKind =
   | 'sensitive_input'
   | 'request_too_large'
   | 'ambiguous_cattle'
+  | 'time_conflict'
+  | 'time_unverified'
   | 'conflict'
   | 'conversation_full'
   | 'feature_not_included'
@@ -561,6 +621,14 @@ export const classifyAgentFailure = (
     };
   }
   if (code === 'CONFLICT' || status === 409) {
+    if (code === 'WORK_TASK_TIME_CONFLICT' || code === 'WORK_TASK_TIME_UNVERIFIED') {
+      return {
+        kind: code === 'WORK_TASK_TIME_CONFLICT' ? 'time_conflict' : 'time_unverified',
+        retryable: false,
+        freshKeyOnRetry: false,
+        suggestNewConversation: false,
+      };
+    }
     if (/ambiguous\s+cattle/i.test(serverMessage)) {
       return {
         kind: 'ambiguous_cattle',

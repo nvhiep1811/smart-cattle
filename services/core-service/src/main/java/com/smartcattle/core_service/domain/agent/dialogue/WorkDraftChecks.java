@@ -9,11 +9,13 @@ import java.util.regex.Pattern;
 /** Interpret only user-supplied work details. Never resolve membership outside the captured farm. */
 final class WorkDraftChecks {
     private static final Pattern ASSIGN = Pattern.compile(
-            "(?iu)^(?:(?:hãy|nhờ bạn|giúp tôi|vui lòng|làm ơn|please)\\s+)?(?:giao|phân công|tạo (?:công )?việc|assign)\\s+");
+            "(?iu)^(?:(?:hãy|nhờ bạn|giúp tôi|vui lòng|làm ơn|please)\\s+)?"
+                    + "(?:giao|phân công|tạo (?:công )?việc|assign|(?:(?:ngày )?mai )?nhờ(?= (?:thành viên|@|anh |chị |em )))\\s+");
     private static final Pattern MEMBER = Pattern.compile("(?i)\\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\\b");
     private static final Pattern LENGTH = Pattern.compile(
-            "(?iu)\\b(?:mất|trong|kéo dài|for|duration|lasts?)\\s+(\\d{1,4})\\s*(?:phút|minutes?|mins?)\\b");
-    private static final Pattern DUE = Pattern.compile("(?iu)\\b(?:hạn|deadline|due)\\b");
+            "(?iu)(?:\\b(?:mất|trong|làm|kéo dài|for|duration|lasts?)\\s+|(?<=\\d{1,2}:\\d{2}|giờ \\d{2}|chiều|sáng|tối),\\s*)"
+                    + "(\\d{1,4})\\s*(?:phút|minutes?|mins?)\\b");
+    private static final Pattern DUE = Pattern.compile("(?iu)\\b(?:hạn|chậm nhất|deadline|due)\\b");
 
     private WorkDraftChecks() {}
 

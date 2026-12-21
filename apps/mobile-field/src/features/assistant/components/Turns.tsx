@@ -388,9 +388,11 @@ export function AssistantMessage({
   return (
     <AssistantTurn
       label={
-        isCancelledDraft(message)
-          ? t`Bản nháp đã dừng`
-          : i18n._(KIND_LABEL[message.kind ?? 'CLARIFICATION'])
+        message.kind === 'CLARIFICATION' && message.toolName === 'assistant.help'
+          ? t`Trợ lý AI`
+          : isCancelledDraft(message)
+            ? t`Bản nháp đã dừng`
+            : i18n._(KIND_LABEL[message.kind ?? 'CLARIFICATION'])
       }
     >
       <AssistantText text={message.content} />

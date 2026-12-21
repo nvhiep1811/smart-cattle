@@ -51,6 +51,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -180,15 +181,25 @@ class AgentAnimalScopedReadIntegrationTest extends AiMeteredAgentHttpTestDatabas
     }
 
     @Test
-    void aGreetingIsNotARetryEvenIfThePlannerRequestsAdvice() throws Exception {
-        when(planner.plan(anyString(), anyList())).thenReturn(new AgentIntent(
-                ReplyKind.ADVICE, "none", null, null, null, null, null, null));
-        for (String prompt : new String[]{"Hi", "Xin chào!"}) {
+    void aGreetingOrHelpRequestNeedsNoModel() throws Exception {
+        for (String prompt : new String[]{"Hi", "Xin chào!", "Bạn làm được gì?"}) {
             var result = message(key(), prompt, 201).path("data");
             assertThat(result.path("kind").asText()).isEqualTo("CLARIFICATION");
+            assertThat(result.path("toolName").asText()).isEqualTo("assistant.help");
             assertThat(result.path("content").asText()).containsAnyOf("Chào bạn!", "Hello!");
             assertThat(result.hasNonNull("data")).isFalse();
         }
+        verifyNoInteractions(planner);
+    }
+
+    @Test
+    void anAssignableMemberLookupDoesNotInferAvailabilityOrCallThePlanner() throws Exception {
+        var result = message(key(), "Ai có thể được giao việc?", 201).path("data");
+        assertThat(result.path("kind").asText()).isEqualTo("READ");
+        assertThat(result.path("toolName").asText()).isEqualTo("work.assignee.list");
+        assertThat(result.path("data").path("items").isArray()).isTrue();
+        assertThat(result.toString()).doesNotContain("availabilityVerified", "email", "phone");
+        verifyNoInteractions(planner);
     }
 
     @Test

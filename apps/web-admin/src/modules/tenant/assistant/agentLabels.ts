@@ -8,6 +8,8 @@ import {
   herdReadFacts,
   visibleReadPage,
   workReadFacts,
+  availableSlot,
+  type AvailableSlot,
 } from './assistantFeedback';
 import {
   busyUntilAnswer,
@@ -165,7 +167,10 @@ const READ_TITLES: Record<string, string> = {
     return tr`Xem lịch tiêm`;
   },
   get 'work.availability'() {
-    return tr`Xem ai đang rảnh`;
+    return tr`Đối chiếu lịch làm việc`;
+  },
+  get 'work.assignee.list'() {
+    return tr`Người có thể nhận việc`;
   },
   get 'work.get'() {
     return tr`Xem việc`;
@@ -222,6 +227,8 @@ export const proposalVerb = (tool: Proposal['toolName']) =>
 
 /** The small line above an assistant turn: what it did or why it stopped. */
 export const turnLabel = (m: AgentMessage, proposal: Proposal | null) => {
+  if (m.kind === 'CLARIFICATION' && m.toolName === 'assistant.help') return tr`Cách dùng trợ lý`;
+  if (proposal?.toolName === 'work_task.create') return tr`Đề xuất giao việc`;
   if (proposal) return tr`Soạn đề xuất ${PROPOSAL_TITLES[proposal.toolName].toLowerCase()}`;
   if (m.kind === 'READ' && m.toolName) return READ_TITLES[m.toolName] ?? tr`Tra cứu dữ liệu trại`;
   if (m.kind === 'ADVICE') return tr`Gợi ý tham khảo`;
@@ -706,7 +713,14 @@ export interface ReadView {
   /** Localized count for lists, including how many are shown when partial. */
   count: string | null;
   /** A list answer: one line per record. */
-  items: { key: string; title: string; sub?: string; extra?: string | null; details?: Row[] }[];
+  items: {
+    key: string;
+    title: string;
+    sub?: string;
+    extra?: string | null;
+    details?: Row[];
+    slot?: AvailableSlot | null;
+  }[];
   /** A one-record or summary answer. */
   rows: Row[];
   truncated?: boolean;
@@ -945,6 +959,23 @@ export const readView = (m: AgentMessage, names: Names): ReadView => {
           ? tr`Hiển thị ${shown} trong ${total} kết quả`
           : tr`${total} kết quả`,
       items: items.map((item, i) => {
+        if (m.toolName === 'work.availability' || m.toolName === 'work.assignee.list') {
+          const id = str(item.membershipId);
+          const title =
+            str(item.displayName)?.trim() ||
+            (id && names.people.get(id)) ||
+            (id && id === data.viewerMembershipId ? tr`Bạn` : tr`Chưa có tên thành viên`);
+          const key = id || String(i);
+          if (m.toolName === 'work.assignee.list') return { key, title };
+          const verified = item.availabilityVerified === true;
+          const sub =
+            verified && item.state === 'AVAILABLE'
+              ? tr`Không trùng lịch`
+              : verified && item.state === 'CONFLICT'
+                ? tr`Trùng lịch`
+                : tr`Chưa xác minh lịch`;
+          return { key, title, sub, slot: id ? availableSlot(data, item) : null };
+        }
         if (m.toolName === 'feeding.schedule.list') {
           return {
             key: String(item.id ?? i),

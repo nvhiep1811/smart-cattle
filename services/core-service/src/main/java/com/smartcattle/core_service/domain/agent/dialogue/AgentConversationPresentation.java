@@ -16,6 +16,8 @@ import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Component;
 
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 
 /** Localizes titles, safe READ summaries, and role-checked action hints across history and replay. */
 @Component
@@ -51,6 +53,13 @@ final class AgentConversationPresentation {
     Result minimize(Result result, boolean owner) {
         if (result == null || result.data() == null || result.toolName() == null) return result;
         return projection.project(result, owner);
+    }
+
+    Result withAvailabilityWindow(Result result, String from, String to, UUID viewer) {
+        if (!(result.data() instanceof Map<?, ?> page)) return result;
+        return new Result(result.toolName(), result.reply(), Map.of(
+                "items", page.get("items"), "page", page.get("page"),
+                "windowFrom", from, "windowTo", to, "viewerMembershipId", viewer.toString()), result.sources());
     }
 
     Message present(Message message) {
