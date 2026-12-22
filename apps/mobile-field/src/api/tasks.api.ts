@@ -1,5 +1,5 @@
 import type { Phases } from '@smartcattle/task-core';
-import { api } from './client';
+import { api, ApiError } from './client';
 
 export type WorkTaskStatus = 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 export type WorkTaskSourceType = 'STANDALONE' | 'FEEDING' | 'CARE' | 'VACCINATION';
@@ -73,18 +73,22 @@ export const startWorkTask = (farmId: string, id: string, version: number, key: 
     headers: { 'Idempotency-Key': key },
   });
 
-export const updateTaskProgress = (
+export const updateTaskProgress = async (
   farmId: string,
   id: string,
   data: { expectedVersion: number; progressPercent: number; progressNote?: string },
   key: string,
-) =>
-  api<WorkTask>(`/work-tasks/${id}/progress`, {
+) => {
+  const receipt = await api<WorkTask>(`/work-tasks/${id}/progress`, {
     method: 'PATCH',
     farmId,
     body: data,
     headers: { 'Idempotency-Key': key },
   });
+  if (receipt?.id !== id || receipt.farmId !== farmId)
+    throw new ApiError(0, 'NETWORK', 'Missing or mismatched progress receipt');
+  return receipt;
+};
 
 export const completeWorkTask = (
   farmId: string,
