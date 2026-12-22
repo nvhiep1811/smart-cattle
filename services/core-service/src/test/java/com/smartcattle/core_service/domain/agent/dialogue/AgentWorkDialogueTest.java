@@ -54,6 +54,63 @@ class AgentWorkDialogueTest {
         assertThat(open.accepts("A task for the new worker")).isFalse();
     }
 
+    @Test
+    void restatingTheSameWorkerEditsOnlyTheDeadlineAndNeverReassigns() {
+        var day = NOW.toLocalDate().plusDays(10);
+        var task = new CreateRequest("Dọn máng", "Chuồng B", day.atTime(15, 0), day.atTime(17, 0),
+                Priority.NORMAL, member, day.atTime(15, 30));
+        var open = new WorkRevision(task, null);
+        for (var edit : List.of("Vẫn Lô Văn A, chỉ đổi hạn hoàn thành thành 17:15 ngày 23/12/2026 thôi",
+                "Van Lo Van A, chi doi han chot sang 17h15 ngay 23/12/2026 nhe")) {
+            assertThat(open.accepts(edit)).as(edit).isTrue();
+            var revised = open.apply(edit, NOW, name -> new Candidate(member, "Lô Văn A"));
+            assertThat(revised.question()).isNull();
+            assertThat(revised.task()).isEqualTo(new CreateRequest("Dọn máng", "Chuồng B",
+                    day.atTime(15, 0), day.atTime(17, 15), Priority.NORMAL, member, day.atTime(15, 30)));
+            var mismatch = open.apply(edit, NOW, name -> new Candidate(UUID.randomUUID(), "Lô Văn A"));
+            assertThat(mismatch.task()).isEqualTo(task);
+            assertThat(mismatch.question()).isNotNull();
+            assertThat(open.apply(edit, NOW, name -> null).question()).isNotNull();
+        }
+        var tomorrow = open.apply("Chỉ đổi hạn thành 17:15 ngày 24/12/2026", NOW, unused -> null);
+        assertThat(tomorrow.task().dueAt()).isEqualTo(day.plusDays(1).atTime(17, 15));
+        for (var bad : List.of("Chỉ đổi hạn thành 17:15 ngày 31/02/2027",
+                "Chỉ đổi hạn thành 17:15 ngày 23/12/2026, 18:00")) {
+            var refused = open.apply(bad, NOW, unused -> null);
+            assertThat(refused.question()).as(bad).isNotNull();
+            assertThat(refused.task()).isEqualTo(task);
+        }
+    }
+
+    @Test
+    void shortSpokenFinishUsesTheStartPeriodButStillRequiresADeadline() {
+        var text = "Giao việc dọn máng cho An ngày mai, bắt đầu lúc 3 giờ chiều, dự kiến xong lúc 3 rưỡi";
+        var draft = new AgentDraftContext(null, null, null, true, false, NOW, ZONE, 0L, 0, "OPEN",
+                List.of(), List.of(), text, List.of(), List.of(), List.of(), List.of(),
+                List.of(new Candidate(member, "An")));
+        var question = WorkDraftChecks.nextQuestion(draft, true);
+        assertThat(question.key()).isEqualTo("deadline");
+        assertThat(question.args()).contains("15:30, 14/12/2026");
+        assertThat(WorkDraftChecks.deadlineReply(draft, "16:00")).isEqualTo("deadline 16:00");
+    }
+
+    @Test
+    void shortFinishNeedsAnAdjacentStartPeriodAndDoesNotOverrideExplicitClocks() {
+        for (var phrase : List.of("bat dau luc 3 gio chieu, du kien xong luc 3 ruoi",
+                "bắt đầu 3 giờ chiều, kết thúc 3 rưỡi")) {
+            var parsed = AgentRelativeTimeParser.parse(AgentInputNormalizer.normalize(phrase), NOW);
+            assertThat(parsed.times()).extracting(t -> t.time().toString()).containsExactly("15:00", "15:30");
+        }
+        for (var ambiguous : List.of("bắt đầu 3 giờ, xong 3 rưỡi", "bắt đầu 3 giờ chiều. Xong 3 rưỡi",
+                "bắt đầu 3 giờ chiều, xong 3 rưỡi kg")) {
+            var parsed = AgentRelativeTimeParser.parse(AgentInputNormalizer.normalize(ambiguous), NOW);
+            assertThat(parsed.times()).as(ambiguous).hasSize(1);
+        }
+        var explicit = AgentInputNormalizer.normalize("bắt đầu 3 giờ chiều, xong 3 rưỡi sáng");
+        assertThat(AgentRelativeTimeParser.parse(explicit, NOW).times())
+                .extracting(t -> t.time().toString()).containsExactly("15:00", "03:30");
+    }
+
     private ProposeTyped work(String end) {
         return new ProposeTyped("work_task.create", new ObjectMapper().valueToTree(Map.of(
                 "title", "Tắm bò", "priority", "NORMAL", "assignedMembershipId", member.toString(),
