@@ -300,10 +300,22 @@ class TaskAcceptanceIntegrationTest {
     }
 
     /** Today's own plan items called off, so work moved into today's hours never meets them, whatever the hour the test runs. */
-    void cancelTodaysItems(Actor a) {
-        jdbc.update("""
-                update work_tasks set status='CANCELLED', cancellation_reason='test' where farm_id=?
-                  and id in (select work_task_id from work_task_specs where farm_id=? and plan_date=?)""", a.farm(), a.farm(), today());
+    void cancelTodaysItems(Actor a) throws Exception {
+        // A status-only update leaves reservations behind when the test runs during a planned shift.
+        var tasks = jdbc.queryForList("""
+                select t.id from work_tasks t join work_task_specs s on s.farm_id=t.farm_id and s.work_task_id=t.id
+                where t.farm_id=? and s.plan_date=? and t.status='PLANNED'
+                """, UUID.class, a.farm(), today());
+        for (UUID id : tasks) {
+            call(write(post("/work-tasks/" + id + "/cancel"), a),
+                    Map.of("expectedVersion", version(a, id.toString()), "reason", "Test handover"), 200);
+        }
+        assertThat(jdbc.queryForObject("""
+                select count(*) from work_time_slots slot
+                join work_tasks t on t.farm_id=slot.farm_id and t.time_slot_id=slot.id
+                join work_task_specs s on s.farm_id=t.farm_id and s.work_task_id=t.id
+                where t.farm_id=? and s.plan_date=? and slot.state='RESERVED'
+                """, Long.class, a.farm(), today())).isZero();
     }
 
     String assignee(Actor a, String task) throws Exception { return read(a, "/work-tasks/" + task).path("assignedMembershipId").asText(); }
