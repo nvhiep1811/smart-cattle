@@ -9,12 +9,16 @@ import java.util.regex.Pattern;
 enum AgentLocalRequest {
     HELP, ASSIGNEES, FORMULA, OTHER;
 
+    private static final String HELLO = "(?:(?:xin )?chao(?: ban| tro ly)?|hi|hello|hey)";
+    private static final String IDENTITY = "(?:(?:ban|tro ly) la ai|who are you)";
     private static final Pattern HELP_QUERY = Pattern.compile(
-            "(?:(?:xin )?chao(?: ban| tro ly)?|hi|hello|hey|help|huong dan(?: su dung)?"
-            + "|(?:ban|tro ly) (?:la ai|(?:co the )?lam (?:duoc )?gi|giup (?:toi |minh )?(?:duoc )?gi)"
+            "(?:" + HELLO + " )?(?:" + IDENTITY + " (?:(?:and|va) )?)?"
+            + "(?:" + HELLO + "|" + IDENTITY + "|help|huong dan(?: su dung)?"
+            + "|(?:(?:ban|tro ly) (?:co the )?)?giup (?:toi |minh |em )?(?:lam |duoc )?(?:nhung )?gi(?: o trai)?"
+            + "|(?:ban|tro ly) (?:co the )?lam (?:duoc )?gi"
             + "|(?:(?:toi|minh|em) moi (?:dung|su dung) )?(?:nen )?bat dau tu dau"
             + "|(?:lam sao (?:de )?giao viec|giao viec (?:the nao|nhu the nao))"
-            + "|who are you|what can you do|how (?:do|can) i (?:start|get started|assign (?:a task|tasks)))");
+            + "|what can you do|how (?:do|can) i (?:start|get started|assign (?:a task|tasks)))");
     private static final Pattern ASSIGNEE_QUERY = Pattern.compile(
             "(?:(?:cho (?:toi|minh|em) (?:xem )?)?(?:trai (?:minh |toi )?)?(?:hien )?(?:co )?"
             + "(?:danh sach (?:nhung )?nguoi (?:co the |du dieu kien )?(?:(?:duoc )?giao|nhan)"
