@@ -235,7 +235,11 @@ export const Composer: React.FC<{
           track(e.target);
         }}
         onSelect={(e) => track(e.currentTarget)}
-        onBlur={() => window.setTimeout(() => setTyping(null), 120)}
+        onBlur={() =>
+          window.setTimeout(() => {
+            if (document.activeElement !== field.current) setTyping(null);
+          }, 120)
+        }
         onKeyDown={(e) => {
           if (listing) {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

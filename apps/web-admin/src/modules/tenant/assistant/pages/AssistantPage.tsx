@@ -385,19 +385,22 @@ const AssistantPage: React.FC = () => {
   const stock = useInventory(owner);
   const members = useMemo(
     () =>
-      (workers.data?.items ?? []).flatMap((w) => {
-        const name = w.farmDisplayName?.trim() || w.displayName?.trim();
-        if (!name || name === w.username) return [];
-        return [
-          {
-            id: w.id,
-            name,
-            code: w.employeeCode,
-            active: w.status === 'ACTIVE' && !w.invitationPending,
-          },
-        ];
+      (workers.data?.items ?? []).map((w) => {
+        const privateLabels = [w.username, w.email, w.phone].map((s) => s?.trim().toLowerCase());
+        const safeLabel = (s?: string | null) => {
+          const value = s?.trim();
+          return value && !privateLabels.includes(value.toLowerCase()) ? value : undefined;
+        };
+        const name = safeLabel(w.farmDisplayName) || safeLabel(w.displayName);
+        const code = safeLabel(w.employeeCode);
+        return {
+          id: w.id,
+          name: name || `${tr`Thành viên trại`} · ${code || w.id.slice(-8)}`,
+          code: name ? code : undefined,
+          active: w.status === 'ACTIVE' && !w.invitationPending,
+        };
       }),
-    [workers.data],
+    [workers.data, tr],
   );
   const names = useMemo<Names>(
     () => ({
@@ -670,7 +673,9 @@ const AssistantPage: React.FC = () => {
   const latest = last?.role === 'ASSISTANT' && !pendingHere ? paired.get(last.id) : undefined;
   const now = useNow(latest?.confirmationStatus === 'PENDING');
   const hasRevisableProposal =
-    latest?.toolName === 'work_task.create' && proposalState(latest, now) === 'pending';
+    latest?.toolName === 'work_task.create' &&
+    !unverified.has(latest.proposalId) &&
+    proposalState(latest, now) === 'pending';
   const editField = (field: WorkEdit, value: string, person?: Person) => {
     if (text.trim() || !hasRevisableProposal) return;
     // Submitting replaces the editor and its trigger; keep keyboard focus in the conversation.

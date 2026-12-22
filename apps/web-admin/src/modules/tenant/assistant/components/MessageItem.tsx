@@ -1,6 +1,5 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { Link } from 'react-router-dom';
-import type { AvailableSlot } from '../assistantFeedback';
 import { adviceUnavailable, scopedHerd } from '../agentResult';
 import React, { useRef, useState } from 'react';
 import {
@@ -31,7 +30,12 @@ import {
   whenText,
   type Names,
 } from '../agentLabels';
-import { deadlineDifference, isCancelledDraft, isDraftClarification } from '../assistantFeedback';
+import {
+  type AvailableSlot,
+  deadlineDifference,
+  isCancelledDraft,
+  isDraftClarification,
+} from '../assistantFeedback';
 import { FEED_ONCE, feedingDailyAnswer, shortAnswerFieldOf } from '../quickAnswers';
 import { ProposalCard, type ProposalEditing } from './ProposalCard';
 

@@ -17,7 +17,7 @@ import {
 import { useNow } from '../useNow';
 import type { WorkEdit } from '../assistantFeedback';
 import type { Person } from './Composer';
-import { proposalStatus } from '../proposalStatus';
+import { needsProposalCheck, proposalStatus } from '../proposalStatus';
 
 /** Where the created record shows up in the portal. */
 const OPEN: Partial<Record<Proposal['toolName'], { to: string; label: string }>> = {
@@ -116,13 +116,13 @@ export const ProposalCard: React.FC<
         proposal.confirmationStatus === 'CONFIRMED_PENDING_EXECUTION'),
   );
   const state = proposalState(proposal, now);
-  const uncertain = state !== 'done' && unverified.has(proposal.proposalId);
+  const uncertain = needsProposalCheck(proposal, unverified);
   const open = !uncertain && (state === 'pending' || state === 'confirmed');
   const left = open ? countdown(proposal.expiresAt, now) : null;
   const verb = proposalVerb(proposal.toolName);
   const rows = proposalRows(proposal, names);
   const target = OPEN[proposal.toolName];
-  const canEdit = state === 'pending' && onEdit && proposal.toolName === 'work_task.create';
+  const canEdit = open && state === 'pending' && onEdit && proposal.toolName === 'work_task.create';
   const locked = busy || decide.isPending || (canEdit && !!editing);
   const inputClass =
     'h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-2 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus';

@@ -37,7 +37,7 @@ import {
   type Names,
 } from '../agentLabels';
 import { useNow } from '../useNow';
-import { proposalStatus } from '../proposalStatus';
+import { needsProposalCheck, proposalStatus } from '../proposalStatus';
 import { Mascot } from './MessageItem';
 import { ModelSettings } from './ModelSettings';
 
@@ -182,16 +182,17 @@ export const AssistantPanel: React.FC<{
     const rows: Activity[] = proposals.map(({ proposal: p, createdAt, decidedAt }) => {
       const state = proposalState(p, now);
       const title = proposalHeadline(p, names);
-      const status = proposalStatus(p, state, unverified.has(p.proposalId));
+      const uncertain = needsProposalCheck(p, unverified);
+      const status = proposalStatus(p, state, uncertain);
       const left = countdown(p.expiresAt, now);
       const base = { key: p.proposalId, conversationId: p.conversationId, title };
-      if (state === 'pending' || state === 'confirmed')
+      if (uncertain || state === 'pending' || state === 'confirmed')
         return {
           ...base,
           at: createdAt,
           icon: Clock,
           tone: TONE.wait,
-          sub: status + (left && !unverified.has(p.proposalId) ? t` · còn ${left}` : ''),
+          sub: status + (left && !uncertain ? t` · còn ${left}` : ''),
         };
       if (state === 'done')
         return {
