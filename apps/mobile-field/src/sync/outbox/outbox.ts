@@ -83,6 +83,21 @@ export type OutboxItem = {
 
 export type FlushResult = { sent: number; failed: number; offline: boolean };
 
+// A replay can omit server checkpoints added since enqueue, but cannot replace them.
+function samePhoto(
+  stored?: OutboxCowPhotoPayload['photos'][number],
+  incoming?: OutboxCowPhotoPayload['photos'][number],
+) {
+  if (!stored || !incoming) return stored === incoming;
+  return (
+    stored.localUri === incoming.localUri &&
+    stored.width === incoming.width &&
+    stored.height === incoming.height &&
+    (incoming.scanId === undefined || incoming.scanId === stored.scanId) &&
+    (incoming.attachmentId === undefined || incoming.attachmentId === stored.attachmentId)
+  );
+}
+
 /** No answer at all (no signal, server unreachable) or a busy server: try again later, unchanged. */
 export const isRetryable = (e: unknown) => {
   const status = (e as { status?: unknown } | null)?.status;
@@ -283,11 +298,25 @@ export class Outbox {
     await this.change((rows) => {
       const existing = rows.find((i) => i.id === item.id);
       if (existing) {
+        const receipt = item.observation?.receipt;
         if (
           existing.owner !== owner ||
           existing.farmId !== item.farmId ||
+          existing.kind !== item.kind ||
+          existing.taskId !== item.taskId ||
           JSON.stringify(existing.request) !== JSON.stringify(item.request) ||
-          existing.observation?.weightKg !== item.observation?.weightKg
+          existing.observation?.weightKg !== item.observation?.weightKg ||
+          existing.observation?.readings?.observedAt !== item.observation?.readings?.observedAt ||
+          existing.observation?.readings?.proof !== item.observation?.readings?.proof ||
+          (receipt &&
+            (receipt.id !== existing.observation?.receipt?.id ||
+              receipt.kind !== existing.observation?.receipt?.kind)) ||
+          existing.photo?.step !== item.photo?.step ||
+          existing.photo?.takenAt !== item.photo?.takenAt ||
+          !samePhoto(existing.photo, item.photo) ||
+          existing.cowPhoto?.cattleId !== item.cowPhoto?.cattleId ||
+          existing.cowPhoto?.photos.length !== item.cowPhoto?.photos.length ||
+          item.cowPhoto?.photos.some((p, index) => !samePhoto(existing.cowPhoto?.photos[index], p))
         )
           throw new Error('OUTBOX_KEY');
         return rows;
@@ -552,8 +581,7 @@ export class Outbox {
   }
 
   /**
-   * Sends the waiting items in order. One that gets no answer stops the run (still no signal: the rest wait behind it);
-   * one the server refuses is marked failed and the run goes on. Only one run at a time.
+   * Keep task order when one item stalls. Transport failures and server backoff pause the whole run.
    */
   flush(
     send: (item: OutboxItem, isCurrent: () => boolean) => Promise<void | 'skipped'>,
@@ -573,12 +601,14 @@ export class Outbox {
     this.flushing = (async () => {
       await this.load();
       const result: FlushResult = { sent: 0, failed: 0, offline: false };
+      const deferredTasks = new Set<string>();
       for (const item of [...this.list]) {
         // A scan can outlive a retake or sign-out. Check by id: checkpoints replace the object.
         const isCurrent = () =>
           owner === this.owner &&
           this.list.some((i) => i.id === item.id && i.state === 'waiting' && this.mine(i));
         if (item.state !== 'waiting' || !isCurrent()) continue;
+        if (item.taskId && deferredTasks.has(item.taskId)) continue;
         if (this.blocked(item)) {
           await this.change((rows) =>
             rows.map((i) =>
@@ -593,6 +623,7 @@ export class Outbox {
         } catch (e) {
           if (e instanceof OutboxStorageError) throw e;
           const issue = classifyIssue(e, item);
+          const code = (e as { code?: unknown } | null)?.code;
           if (isRetryable(e)) {
             if (isCurrent())
               await this.change((rows) =>
@@ -602,11 +633,15 @@ export class Outbox {
                     : i,
                 ),
               );
+            // An unreadable file, missing receipt or pending scan does not imply loss of connectivity.
+            if (!issue || code === 'PHOTO_SCAN_TIMEOUT') {
+              if (item.taskId && isCurrent()) deferredTasks.add(item.taskId);
+              continue;
+            }
             result.offline = true;
             break;
           }
           if (!isCurrent()) continue;
-          const code = (e as { code?: unknown }).code;
           const retake =
             (item.kind === 'step-photo' ||
               item.kind === 'cow-photo' ||

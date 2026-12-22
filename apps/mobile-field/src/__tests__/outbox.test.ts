@@ -257,6 +257,106 @@ it('S02: uncertain replies replay the same key and body, not a version repair', 
   assert.deepEqual(seen[0].request, progress('b', 'original').request);
   assert.deepEqual(box.items(), []);
 });
+it('isolates an unreadable photo across restarts without sending its hand-in ahead of it', async () => {
+  const storage = memory();
+  const box = owned(new Outbox(storage));
+  const photo = {
+    localUri: 'file:///evidence/task/1.jpg',
+    step: 0,
+    width: 600,
+    height: 450,
+    takenAt: '2026-12-22T07:00:00Z',
+  };
+  await box.add({ ...item('photo'), kind: 'step-photo', taskId: 'task', photo });
+  await box.add({ ...item('submit'), kind: 'hand-in', taskId: 'task' });
+  const sent: string[] = [];
+  for (const id of ['other', 'after-restart']) {
+    const runner = owned(new Outbox(storage));
+    await runner.add({ ...progress(id, 'independent'), taskId: id });
+    const result = await runner.flush(async (i) => {
+      if (i.id === 'photo') throw new Error('File read failed');
+      sent.push(i.id);
+    }, String);
+    assert.deepEqual(result, { sent: 1, failed: 0, offline: false });
+    assert.deepEqual(
+      runner.items().map((i) => [i.id, i.state]),
+      [
+        ['photo', 'waiting'],
+        ['submit', 'waiting'],
+      ],
+    );
+  }
+  const recovered = owned(new Outbox(storage));
+  await recovered.flush(async (i) => {
+    if (i.id === 'photo') assert.deepEqual(i.photo, photo);
+    sent.push(i.id);
+  }, String);
+  assert.deepEqual(sent, ['other', 'after-restart', 'photo', 'submit']);
+  assert.deepEqual(recovered.items(), []);
+});
+
+it('keeps a pending scan local to its task and rejects a changed step under the same key', async () => {
+  const box = owned(new Outbox(memory()));
+  const photo = {
+    localUri: 'file:///proof.jpg',
+    width: 600,
+    height: 450,
+    takenAt: '2026-12-22T07:00:00Z',
+    step: 1,
+  };
+  const entry = { ...item('scan'), kind: 'step-photo' as const, taskId: 'job', photo };
+  await box.add(entry);
+  await box.add(progress('other', 'done'));
+  const result = await box.flush(async (i) => {
+    if (i.id !== 'scan') return;
+    await box.markPhotoScanning(i.id, photo.localUri, 'pending');
+    throw { status: 504, code: 'PHOTO_SCAN_TIMEOUT' };
+  }, String);
+  assert.deepEqual(result, { sent: 1, failed: 0, offline: false });
+  await box.add(entry);
+  await assert.rejects(box.add({ ...entry, photo: { ...photo, step: 2 } }), /OUTBOX_KEY/);
+  assert.equal(box.items()[0].photo?.scanId, 'pending');
+});
+
+it('rejects a reused readings key with changed inputs but preserves delivery checkpoints on replay', async () => {
+  const box = owned(new Outbox(memory()));
+  const readings = { observedAt: '2026-12-22T08:00:00', proof: true };
+  const observation = { weightKg: 310, readings };
+  const photo = { localUri: 'file:///proof.jpg', width: 600, height: 450 };
+  const entry = {
+    ...item('read'),
+    kind: 'health-report' as const,
+    request: {
+      method: 'POST' as const,
+      path: '/work-tasks/readings',
+      body: { cattleId: 'cow', photos: 1 },
+    },
+    observation,
+    cowPhoto: { cattleId: 'cow', photos: [photo] },
+  };
+  await box.add(entry);
+  const receipt = { kind: 'normal' as const, id: 'task' };
+  await box.recordHealthReceipt(entry.id, receipt);
+  await box.updateCowPhotoAttachment(entry.id, photo.localUri, 'proof');
+  const before = box.items();
+  await box.add(entry);
+  for (const change of [
+    { observation: { ...observation, readings: { ...readings, proof: false } } },
+    {
+      observation: { ...observation, readings: { ...readings, observedAt: '2026-12-22T09:00:00' } },
+    },
+    { observation: { ...observation, receipt: { ...receipt, id: 'other' } } },
+    { cowPhoto: { cattleId: 'cow', photos: [{ ...photo, localUri: 'file:///other.jpg' }] } },
+    { kind: 'cow-photo' as const },
+    { taskId: 'other' },
+  ]) {
+    await assert.rejects(box.add({ ...entry, ...change }), /OUTBOX_KEY/);
+  }
+  assert.deepEqual(box.items(), before);
+  assert.equal(box.items()[0].cowPhoto?.photos[0].attachmentId, 'proof');
+  assert.deepEqual(box.items()[0].observation?.receipt, receipt);
+});
+
 it('S05: evidence refusal blocks only its dependent hand-in, not other tasks', async () => {
   const box = owned(new Outbox(memory()));
   await box.add({ ...item('proof'), taskId: 'task', kind: 'step-evidence' });
