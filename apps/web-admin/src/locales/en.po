@@ -2420,7 +2420,7 @@ msgstr "FCR report"
 msgid "Báo cáo FCR và lời lỗ theo lô"
 msgstr "FCR and per-lot profit reports"
 
-#: src/modules/tenant/health/components/LateReports.tsx:66
+#: src/modules/tenant/health/components/LateReports.tsx:83
 msgid "Báo cáo sau bán"
 msgstr "Reports after sale"
 
@@ -3741,7 +3741,7 @@ msgstr "other costs"
 msgid "Chỉ lô này"
 msgstr "This lot only"
 
-#: src/modules/tenant/health/components/LateReports.tsx:90
+#: src/modules/tenant/health/components/LateReports.tsx:107
 msgid "Chỉ lưu để đối chiếu. Bò vẫn ở trạng thái đã bán, sổ bệnh và giao dịch không thay đổi."
 msgstr "For review only. The animal remains sold. The health record and sale are unchanged."
 
@@ -3928,7 +3928,7 @@ msgstr "to review"
 msgid "Chờ đánh giá"
 msgstr "Awaiting assessment"
 
-#: src/modules/tenant/health/components/LateReports.tsx:103
+#: src/modules/tenant/health/components/LateReports.tsx:120
 msgid "Chờ đối chiếu"
 msgstr "Awaiting review"
 
@@ -5354,7 +5354,7 @@ msgstr "Outcome not verified yet"
 msgid "Chưa xác minh lịch"
 msgstr "Schedule not verified"
 
-#: src/modules/tenant/health/components/LateReports.tsx:190
+#: src/modules/tenant/health/components/LateReports.tsx:213
 msgid "Chưa xác nhận được kết quả. Hãy làm mới danh sách."
 msgstr "Review not confirmed. Refresh the list."
 
@@ -5679,7 +5679,7 @@ msgstr "The transfer was short. Contact Support to resolve it."
 #: src/modules/tenant/assistant/agentLabels.ts:212
 #: src/modules/tenant/assistant/agentLabels.ts:620
 #: src/modules/tenant/barns/components/BarnCattleSheet.tsx:113
-#: src/modules/tenant/health/components/LateReports.tsx:152
+#: src/modules/tenant/health/components/LateReports.tsx:175
 msgid "Chuyển chuồng"
 msgstr "Move barn"
 
@@ -6341,7 +6341,7 @@ msgstr "sold"
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:473
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:617
 #: src/modules/tenant/dashboard/components/LotsIsland.tsx:40
-#: src/modules/tenant/health/components/LateReports.tsx:126
+#: src/modules/tenant/health/components/LateReports.tsx:149
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:49
 #: src/modules/tenant/lots/pages/LotsPage.tsx:146
 msgid "Đã bán"
@@ -6466,7 +6466,7 @@ msgstr "Full"
 msgid "Đã đọc hết, không còn gì mới."
 msgstr "All caught up."
 
-#: src/modules/tenant/health/components/LateReports.tsx:103
+#: src/modules/tenant/health/components/LateReports.tsx:120
 msgid "Đã đối chiếu"
 msgstr "Reviewed"
 
@@ -7485,7 +7485,7 @@ msgstr "Loading farm…"
 #: src/modules/tenant/dashboard/components/TodayIsland.tsx:82
 #: src/modules/tenant/dashboard/components/TodayIsland.tsx:130
 #: src/modules/tenant/health/components/LateReports.tsx:30
-#: src/modules/tenant/health/components/LateReports.tsx:111
+#: src/modules/tenant/health/components/LateReports.tsx:134
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:322
 #: src/modules/tenant/lots/components/LotPapers.tsx:200
 #: src/modules/tenant/staff/components/PerformanceTab.tsx:167
@@ -8786,7 +8786,7 @@ msgstr "Record cattle care"
 msgid "Ghi nhận chăm sóc bò {cow} lúc {0} 07:00 nội dung kiểm tra móng, kết quả bình thường"
 msgstr "Record care for cow {cow} on {0} 07:00: hoof check, result normal"
 
-#: src/modules/tenant/health/components/LateReports.tsx:188
+#: src/modules/tenant/health/components/LateReports.tsx:211
 msgid "Ghi nhận đã đối chiếu"
 msgstr "Complete review"
 
@@ -9135,7 +9135,7 @@ msgstr "Assign barn"
 msgid "Giao chuyển sang {targetName}"
 msgstr "Assign move to {targetName}"
 
-#: src/modules/tenant/health/components/LateReports.tsx:136
+#: src/modules/tenant/health/components/LateReports.tsx:159
 msgid "Giao dịch bán"
 msgstr "Sale"
 
@@ -10480,8 +10480,8 @@ msgstr "Results for “{q}” · <0>Clear filter</0>"
 msgid "Kết quả chờ duyệt, ca bệnh cần quyết và kho sắp hết nằm ở đây."
 msgstr "Results to review, cases to decide and low stock show up here."
 
-#: src/modules/tenant/health/components/LateReports.tsx:160
-#: src/modules/tenant/health/components/LateReports.tsx:176
+#: src/modules/tenant/health/components/LateReports.tsx:183
+#: src/modules/tenant/health/components/LateReports.tsx:199
 msgid "Kết quả đối chiếu"
 msgstr "Review notes"
 
@@ -10935,7 +10935,7 @@ msgstr "Couldn't move. Try again later."
 msgid "Không có"
 msgstr "None"
 
-#: src/modules/tenant/health/components/LateReports.tsx:113
+#: src/modules/tenant/health/components/LateReports.tsx:136
 msgid "Không có báo cáo trên trang này."
 msgstr "No reports on this page."
 
@@ -11327,7 +11327,7 @@ msgstr "Couldn't load the photo"
 msgid "Không tải được ảnh. Thử lại"
 msgstr "Couldn't load photos. Try again"
 
-#: src/modules/tenant/health/components/LateReports.tsx:109
+#: src/modules/tenant/health/components/LateReports.tsx:132
 msgid "Không tải được báo cáo. Hãy thử lại."
 msgstr "Could not load reports. Try again."
 
@@ -11678,7 +11678,7 @@ msgstr "What it can do"
 msgid "Làm lại"
 msgstr "Redo"
 
-#: src/modules/tenant/health/components/LateReports.tsx:106
+#: src/modules/tenant/health/components/LateReports.tsx:129
 msgid "Làm mới"
 msgstr "Refresh"
 
@@ -12717,7 +12717,7 @@ msgstr "New code"
 msgid "Mã này đã có"
 msgstr "This code exists"
 
-#: src/modules/tenant/health/components/LateReports.tsx:139
+#: src/modules/tenant/health/components/LateReports.tsx:162
 msgid "Mã phiếu"
 msgstr "Report ID"
 
@@ -15400,7 +15400,7 @@ msgstr "Beef farm management: web for owners, a field app for workers, AI screen
 msgid "Quản lý trang trại khách hàng, gói dịch vụ và hỗ trợ trên toàn nền tảng."
 msgstr "Manage customer farms, plans and support across the whole platform."
 
-#: src/modules/tenant/health/components/LateReports.tsx:126
+#: src/modules/tenant/health/components/LateReports.tsx:149
 msgid "Quan sát"
 msgstr "Observed"
 
@@ -16189,7 +16189,7 @@ msgstr "Separation"
 msgid "Tách ngay khỏi đàn"
 msgstr "Separate from the herd now"
 
-#: src/modules/tenant/health/components/LateReports.tsx:151
+#: src/modules/tenant/health/components/LateReports.tsx:174
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:397
 msgid "Tách tại chỗ"
 msgstr "Isolate in place"
@@ -17753,7 +17753,7 @@ msgstr "Request progress"
 msgid "Tiếp"
 msgstr "Next"
 
-#: src/modules/tenant/health/components/LateReports.tsx:130
+#: src/modules/tenant/health/components/LateReports.tsx:153
 msgid "Tiếp nhận"
 msgstr "Received"
 
@@ -18320,7 +18320,7 @@ msgstr "Home"
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:324
 #: src/modules/platform/users/components/LogBoard.tsx:125
 #: src/modules/platform/users/components/network/FarmsBoard.tsx:394
-#: src/modules/tenant/health/components/LateReports.tsx:208
+#: src/modules/tenant/health/components/LateReports.tsx:231
 msgid "Trang sau"
 msgstr "Next page"
 
@@ -18423,7 +18423,7 @@ msgstr "This farm has no conversations yet"
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:313
 #: src/modules/platform/users/components/LogBoard.tsx:116
 #: src/modules/platform/users/components/network/FarmsBoard.tsx:383
-#: src/modules/tenant/health/components/LateReports.tsx:203
+#: src/modules/tenant/health/components/LateReports.tsx:226
 msgid "Trang trước"
 msgstr "Previous page"
 

@@ -46,11 +46,25 @@ export function LateReports({ farmId }: { farmId: string }) {
   const [page, setPage] = useState(0);
   const client = useQueryClient();
   const scope = ['tenant', 'late-health-reports', farmId] as const;
-  const reports = useQuery({
-    queryKey: [...scope, reviewed, page],
+  const reportPage = (pageIndex: number) => ({
+    queryKey: [...scope, reviewed, pageIndex],
     queryFn: () =>
-      apiRequest<Report[]>(path, { farmId, query: { reviewed: String(reviewed), page } }),
+      apiRequest<Report[]>(path, {
+        farmId,
+        query: { reviewed: String(reviewed), page: pageIndex },
+      }),
+  });
+  const reports = useQuery({
+    ...reportPage(page),
     refetchInterval: open ? false : 60000,
+    staleTime: 0,
+  });
+  // Core returns up to 20 rows and no total. Look ahead only while the dialog is open.
+  const fullPage = reports.data?.length === 20;
+  const next = useQuery({
+    ...reportPage(page + 1),
+    enabled: open && fullPage,
+    retry: false,
     staleTime: 0,
   });
   const submit = useMutation({
@@ -61,6 +75,9 @@ export function LateReports({ farmId }: { farmId: string }) {
         body: { note },
         idempotencyKey: newIdempotencyKey(),
       }),
+    onSuccess: () => {
+      if (!reviewed && page > 0 && reports.data?.length === 1) setPage(page - 1);
+    },
     onSettled: () => client.invalidateQueries({ queryKey: scope }),
   });
   const label = t`Báo cáo sau bán`;
@@ -103,7 +120,13 @@ export function LateReports({ farmId }: { farmId: string }) {
                 {value ? t`Đã đối chiếu` : t`Chờ đối chiếu`}
               </button>
             ))}
-            <button type="button" onClick={() => void reports.refetch()}>{t`Làm mới`}</button>
+            <button
+              type="button"
+              onClick={() => {
+                void reports.refetch();
+                if (fullPage) void next.refetch();
+              }}
+            >{t`Làm mới`}</button>
           </div>
           {reports.isError ? (
             <p role="alert">{t`Không tải được báo cáo. Hãy thử lại.`}</p>
@@ -203,7 +226,7 @@ export function LateReports({ farmId }: { farmId: string }) {
             >{t`Trang trước`}</button>
             <button
               type="button"
-              disabled={reports.data?.length !== 20}
+              disabled={!fullPage || next.isFetching || (!next.isError && !next.data?.length)}
               onClick={() => setPage(page + 1)}
             >{t`Trang sau`}</button>
           </div>
