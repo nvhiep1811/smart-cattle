@@ -19,14 +19,18 @@ record WorkRevision(CreateRequest task, String question) {
     private static final String DUE_PREFIX =
             "(?:chi )?(?:(?:cho|gia|doi|lui|sua|chinh|extend|move) )?(?:the )?(?:han(?: chot| hoan thanh)?|deadline|due)";
     private static final String END = "(?: (?:nua|thoi))?"
+            + "(?:(?: nhe)?,? giu nguyen (?:gio lam|ban nhap(?: vua tao)?|(?:cac )?thong tin con lai))?"
             + "(?:,? (?:may cai kia|(?:cac )?(?:thong tin|muc|phan|truong) (?:khac|con lai)|con lai) giu nguyen)?"
             + "(?: (?:giup|cho) (?:minh|toi|em))?(?: (?:nha|nhe|please))?[.!]?";
     private static final Pattern DUE_SHIFT = Pattern.compile(
             "(?:(?:doi|lui) han(?: chot)? |" + DUE_PREFIX + " *(?:them |by |\\+ *))"
                     + "(\\d{1,4}) *(?:phut|minutes?|mins?)" + END);
+    private static final String CLOCK = "\\d{1,2}:\\d{2}(?::\\d{2})?";
+    private static final String SPOKEN_CLOCK = "\\d{1,2} *(?:gio|h|g)(?: *\\d{1,2}(?: *phut)?)?";
+    private static final String LOCAL_CLOCK = "(?:" + CLOCK + "|" + SPOKEN_CLOCK + ")(?: (?:sang|trua|chieu|toi|dem))?";
     private static final Pattern DUE_TIME = Pattern.compile(
-            DUE_PREFIX + "(?: *: *| )(?:(?:sang|thanh|la|luc|to|at) )?(\\d{1,2}[:h]\\d{2})"
-                    + "(?: (?:ngay )?(\\d{1,2}/\\d{1,2}/\\d{4}))?" + END);
+            DUE_PREFIX + "(?: *: *| )(?:(?:sang|thanh|la|luc|to|at) )?(" + LOCAL_CLOCK + ")"
+                    + "(?: (?:ngay )?(\\d{1,2}/\\d{1,2}(?:/\\d{4})?))?" + END);
     private static final Pattern DUE_ATTEMPT = Pattern.compile(
             "^" + DUE_PREFIX + "(?: *(?:them |by |\\+)| (?:thanh|sang|la|luc) \\d)");
     private static final String FIELD = "(?:người làm|người nhận|người thực hiện|giao cho|assignee|reassign|"
@@ -39,7 +43,7 @@ record WorkRevision(CreateRequest task, String question) {
             + VERB + " )?(?:the )?" + FIELD + "\\b))\\s*");
     private static final DateTimeFormatter ISO = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
     private static final Pattern CLOCK_REPLY = Pattern.compile(
-            "(?iu)(?:lúc |at |by )?\\d{1,2}:\\d{2}(?:\\s*(?:am|pm))?(?:\\s+(?:nhé|please))?[.!]?");
+            "(?:luc |at |by )?(" + CLOCK + " *(?:am|pm)|" + LOCAL_CLOCK + ")(?: (?:nhe|please))?[.!]?");
 
     boolean accepts(String text) {
         if (text != null) text = command(text);
@@ -50,11 +54,32 @@ record WorkRevision(CreateRequest task, String question) {
                 || DUE_SHIFT.matcher(folded).matches() || DUE_TIME.matcher(folded).matches()
                 || DUE_ATTEMPT.matcher(folded).find()
                 || PART.matcher(text).matches() && !WorkDraftChecks.isAssignment(text)
-                || "deadline-early".equals(question) && CLOCK_REPLY.matcher(text).matches();
+                || "deadline-early".equals(question) && CLOCK_REPLY.matcher(folded).matches();
     }
 
     private static String foldDeadline(String text) {
-        return fold(text).replaceFirst("^a,? ", "");
+        return fold(AgentInputNormalizer.normalize(text)).replaceFirst("^(?:a|thoi),? ", "");
+    }
+
+    // Only normalize an entire matched clock. The shared parser still validates the time and date.
+    private static String deadlineClock(String clock) {
+        return clock.replace("gio", "giờ").replace("phut", "phút")
+                .replace("sang", "sáng").replace("trua", "trưa").replace("chieu", "chiều")
+                .replace("toi", "tối").replace("dem", "đêm");
+    }
+
+    // A missing date can inherit the draft day; an unread date or clock fragment cannot.
+    private static boolean fullyParsed(String value, AgentRelativeTimeParser.ParsedTurnTime parsed) {
+        var remainder = new StringBuilder(value);
+        var time = parsed.times().getFirst();
+        // A combined date/time mention may give both fields the same span.
+        remainder.replace(time.start(), time.end(), " ".repeat(time.end() - time.start()));
+        for (var date : parsed.dates()) {
+            remainder.replace(date.start(), date.end(), " ".repeat(date.end() - date.start()));
+        }
+        String rest = fold(remainder.toString()).strip();
+        return rest.matches("(?:(?:luc|at) )?(?:nhe|please)?[.!]?")
+                || !parsed.dates().isEmpty() && rest.matches("(?:(?:ngay|on|at|luc) ?)*(?:nhe|please)?[.!]?");
     }
 
     private static String fold(String text) {
@@ -89,6 +114,7 @@ record WorkRevision(CreateRequest task, String question) {
         var folded = foldDeadline(repeated ? worker.group(2) : normalized);
         var shift = DUE_SHIFT.matcher(folded);
         var absolute = DUE_TIME.matcher(folded);
+        var reply = CLOCK_REPLY.matcher(folded);
         // “Vẫn …” asserts the existing assignee. It is never a request to reassign.
         if (repeated && !sameWorker(worker.group(1), member.apply(worker.group(1)))) return invalid;
         if (shift.matches()) {
@@ -96,13 +122,12 @@ record WorkRevision(CreateRequest task, String question) {
             if (delta < 1 || delta > 1440) return invalid;
             normalized = "deadline " + ISO.format(task.dueAt().plusMinutes(delta));
         } else if (absolute.matches()) {
-            normalized = "deadline " + absolute.group(1).replace('h', ':')
+            normalized = "deadline " + deadlineClock(absolute.group(1))
                     + (absolute.group(2) == null ? "" : " ngày " + absolute.group(2));
+        } else if ("deadline-early".equals(question) && reply.matches()) {
+            normalized = "deadline " + deadlineClock(reply.group(1));
         } else if (repeated) {
             return invalid;
-        }
-        if ("deadline-early".equals(question) && CLOCK_REPLY.matcher(normalized).matches()) {
-            normalized = "deadline " + normalized;
         }
         for (String part : DIVIDER.split(normalized, -1)) {
             var match = PART.matcher(part);
@@ -123,9 +148,10 @@ record WorkRevision(CreateRequest task, String question) {
                 if (duration == null || duration < 1 || duration > 1440) return invalid;
             } else {
                 if (value.matches("(?iu)(?:thêm|them|by|\\+).*")) return invalid;
+                value = AgentInputNormalizer.normalize(value);
                 var parsed = AgentRelativeTimeParser.parse(value, now);
                 if (parsed.ambiguous() || parsed.contradiction() || parsed.times().size() != 1
-                        || parsed.dates().size() > 1) return invalid;
+                        || parsed.dates().size() > 1 || !fullyParsed(value, parsed)) return invalid;
                 String slot = key.matches(".*bắt đầu|start.*") ? "start"
                         : key.matches("hạn.*|deadline|due.*") ? "due" : "finish";
                 if (!seen.add(slot)) return invalid;

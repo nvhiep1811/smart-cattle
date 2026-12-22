@@ -172,8 +172,18 @@ export function workEditText(field: WorkEdit, value: string, locale: string) {
 }
 
 // Route only whole edits. Keep the original text for Core to validate against the saved proposal.
-const DEADLINE_EDIT =
-  /^(?:(?:a|vay|khoan|actually|then),? )?(?:chi )?(?:(?:cho|gia|doi|lui|sua|chinh|extend|move) )?(?:the )?(?:han(?: chot| hoan thanh)?|deadline|due)(?: *(?:them |by |\+ *)\d{1,4} *(?:phut|minutes?|mins?)|(?: *: *| )(?:(?:sang|thanh|la|luc|to|at) )?(?:[01]?\d|2[0-3])[:h][0-5]\d(?: (?:ngay )?(?<date>\d{1,2}\/\d{1,2}\/\d{4}))?)(?: (?:nua|thoi))?(?:,? (?:may cai kia|(?:cac )?(?:thong tin|muc|phan|truong) (?:khac|con lai)|con lai) giu nguyen)?(?: (?:giup|cho) (?:minh|toi|em))?(?: (?:nha|nhe|please))?[.!]?$/u;
+const DEADLINE_CLOCK = String.raw`(?:[01]?\d|2[0-3])(?::[0-5]\d(?::[0-5]\d)?| *(?:gio|h|g)(?: *(?:[0-5]?\d(?: *(?:phut|p))?|ruoi|kem [0-5]?\d))?)(?: (?:sang|trua|chieu|toi|dem))?`;
+const SPOKEN_DEADLINE_REPLY = new RegExp(
+  String.raw`^(?:luc |at |by )?${DEADLINE_CLOCK}(?: (?:nhe|please))?[.!]?$`,
+  'u',
+);
+const DEADLINE_EDIT = new RegExp(
+  String.raw`^(?:(?:a|vay|khoan|thoi|actually|then),? )?(?:chi )?(?:(?:cho|gia|doi|lui|sua|chinh|extend|move) )?(?:the )?(?:han(?: chot| hoan thanh)?|deadline|due)` +
+    String.raw`(?: *(?:them |by |\+ *)\d{1,4} *(?:phut|minutes?|mins?)|(?: *: *| )(?:(?:sang|thanh|la|luc|to|at) )?${DEADLINE_CLOCK}(?: (?:ngay )?(?<date>\d{1,2}/\d{1,2}(?:/\d{4})?))?)` +
+    String.raw`(?: (?:nua|thoi))?(?:(?: nhe)?,? giu nguyen (?:gio lam|ban nhap(?: vua tao)?|(?:cac )?thong tin con lai))?` +
+    String.raw`(?:,? (?:may cai kia|(?:cac )?(?:thong tin|muc|phan|truong) (?:khac|con lai)|con lai) giu nguyen)?(?: (?:giup|cho) (?:minh|toi|em))?(?: (?:nha|nhe|please))?[.!]?$`,
+  'u',
+);
 const SAME_WORKER = /^van @?[\p{L}\d .'-]+? *[,;] */u;
 
 const EDIT_WORK =
@@ -222,6 +232,12 @@ export const resolveAgentSendMode = (
       .replace(/đ/gu, 'd')
       .replace(/\s+/gu, ' ');
     const edit = folded.replace(SAME_WORKER, '');
+    if (
+      hasDraftClarification &&
+      shortAnswerField === 'deadline' &&
+      SPOKEN_DEADLINE_REPLY.test(folded)
+    )
+      return 'act';
     const deadline = DEADLINE_EDIT.exec(edit);
     // A named deadline can resume a work edit even when a clarification is now the last message.
     if (
