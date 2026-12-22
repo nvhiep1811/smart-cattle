@@ -55,6 +55,58 @@ class AgentWorkDialogueTest {
     }
 
     @Test
+    void conversationalDeadlineEditRejectsEarlyTimeWithoutDiscardingTheProposal() {
+        var day = NOW.toLocalDate().plusDays(10);
+        var task = new CreateRequest("Dọn máng", "Chuồng B", day.atTime(15, 0), day.atTime(17, 15),
+                Priority.NORMAL, member, day.atTime(15, 30));
+        var open = new WorkRevision(task, null);
+        for (var edit : List.of("Thôi, đổi hạn chót thành 15:15 ngày 23/12 nhé, giữ nguyên giờ làm.",
+                "Thoi, doi han chot thanh 15:15 ngay 23/12 nhe, giu nguyen gio lam.")) {
+            assertThat(open.accepts(edit)).as(edit).isTrue();
+            assertThat(open.apply(edit, NOW, unused -> null)).as(edit)
+                    .isEqualTo(new WorkRevision(task, "deadline-early"));
+        }
+    }
+
+    @Test
+    void preservingTheRestOfTheDraftChangesOnlyTheRequestedDeadline() {
+        var day = NOW.toLocalDate().plusDays(10);
+        var task = new CreateRequest("Dọn máng", "Chuồng B", day.atTime(15, 0), day.atTime(17, 15),
+                Priority.NORMAL, member, day.atTime(15, 30));
+        var open = new WorkRevision(task, null);
+        var edit = "Khoan, chỉ sửa hạn chót thành 16:45 thôi, giữ nguyên bản nháp vừa tạo nhé.";
+        assertThat(open.accepts(edit)).isTrue();
+        assertThat(open.apply(edit, NOW, unused -> null)).isEqualTo(new WorkRevision(
+                new CreateRequest("Dọn máng", "Chuồng B", day.atTime(15, 0), day.atTime(16, 45),
+                        Priority.NORMAL, member, day.atTime(15, 30)), null));
+        for (var bad : List.of("Chỉ sửa hạn chót thành 16:45 thôi, giữ nguyên giờ làm, đổi người làm",
+                "Chỉ sửa hạn chót thành 16:45, giữ nguyên giờ làm 17:30",
+                "Chỉ đổi hạn thành 16:30 ngày 31/02 nhé, giữ nguyên giờ làm.")) {
+            assertThat(open.apply(bad, NOW, unused -> null).task()).as(bad).isEqualTo(task);
+        }
+    }
+
+    @Test
+    void spokenClockIsBoundToTheAwaitedDeadlineOnly() {
+        var day = NOW.toLocalDate().plusDays(10);
+        var task = new CreateRequest("Dọn máng", "Chuồng B", day.atTime(15, 0), day.atTime(16, 45),
+                Priority.NORMAL, member, day.atTime(15, 30));
+        var waiting = new WorkRevision(task, "deadline-early");
+        for (var reply : List.of("Vậy cho hạn 16 giờ 30 nhé.", "16 giờ 30", "Vay cho han 16 gio 30 nhe",
+                "16 gio 30 phut", "16h30", "16:30")) {
+            assertThat(waiting.accepts(reply)).as(reply).isTrue();
+            assertThat(waiting.apply(reply, NOW, unused -> null)).as(reply).isEqualTo(new WorkRevision(
+                    new CreateRequest("Dọn máng", "Chuồng B", day.atTime(15, 0), day.atTime(16, 30),
+                            Priority.NORMAL, member, day.atTime(15, 30)), null));
+        }
+        assertThat(new WorkRevision(task, null).accepts("16 giờ 30")).isFalse();
+        assertThat(waiting.accepts("4 giờ 30 pm")).isFalse();
+        assertThat(waiting.accepts("16 giờ 30 hay 17 giờ 30?")).isFalse();
+        assertThat(waiting.accepts("Mai giao Bình dọn chuồng lúc 16 giờ 30")).isFalse();
+        assertThat(waiting.apply("Cho hạn 16 giờ 75 nhé", NOW, unused -> null).task()).isEqualTo(task);
+    }
+
+    @Test
     void restatingTheSameWorkerEditsOnlyTheDeadlineAndNeverReassigns() {
         var day = NOW.toLocalDate().plusDays(10);
         var task = new CreateRequest("Dọn máng", "Chuồng B", day.atTime(15, 0), day.atTime(17, 0),

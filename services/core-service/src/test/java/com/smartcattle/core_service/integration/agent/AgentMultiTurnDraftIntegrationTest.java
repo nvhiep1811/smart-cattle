@@ -538,6 +538,53 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
     }
 
     @Test
+    void deadlineCorrectionsStayOnTheActiveProposalWithoutAnotherProviderCall() throws Exception {
+        var id = worker().membership().toString();
+        var date = LocalDate.now(VN_ZONE).plusDays(1);
+        var day = date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        var candidate = providerJson.valueToTree(Map.of(
+                "title", "dọn máng ăn", "assignedMembershipId", id, "priority", "NORMAL",
+                "scheduledAt", date + "T15:00:00", "busyUntil", date + "T15:30:00", "dueAt", date + "T17:15:00"));
+        when(drafts.plan(anyString())).thenReturn(new ProposeTyped("work_task.create", candidate));
+        var original = draft(key(), "Nhờ thành viên " + id + " dọn máng ăn, bắt đầu " + day
+                + " lúc 15:00, dự kiến xong " + day + " lúc 15:30, hạn " + day + " lúc 17:15.", 201);
+        var first = UUID.fromString(original.at("/data/proposal/proposalId").asString());
+        Mockito.clearInvocations(drafts);
+        var early = draft(key(), "Thôi, đổi hạn chót thành 15:15 ngày " + day.substring(0, 5)
+                + " nhé, giữ nguyên giờ làm.", 201);
+        assertThat(early.at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        assertThat(early.at("/data/message").asString()).contains("15:30");
+        assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?",
+                String.class, first)).isEqualTo("PENDING");
+
+        var revised = draft(key(), "Khoan, chỉ sửa hạn chót thành 16:45 thôi, giữ nguyên bản nháp vừa tạo nhé.", 201);
+        assertThat(revised.at("/data/proposal/proposedChanges/dueAt").asString()).startsWith(date + "T16:45");
+        var second = UUID.fromString(revised.at("/data/proposal/proposalId").asString());
+        assertThat(draft(key(), "Đổi hạn chót sang 15:15 ngày " + day, 201)
+                .at("/data/message").asString()).contains("15:30");
+        var replyKey = key();
+        var reply = "Vậy cho hạn 16 giờ 30 nhé.";
+        var fixed = draft(replyKey, reply, 201);
+        var changes = fixed.at("/data/proposal/proposedChanges");
+        assertThat(changes.path("dueAt").asString()).startsWith(date + "T16:30");
+        assertThat(changes.path("scheduledAt").asString()).startsWith(date + "T15:00");
+        assertThat(changes.path("busyUntil").asString()).startsWith(date + "T15:30");
+        assertThat(changes.path("title").asString()).isEqualTo("dọn máng ăn");
+        assertThat(changes.path("assignedMembershipId").asString()).isEqualTo(id);
+        assertThat(draft(replyKey, reply, 201).at("/data/proposal/proposalId"))
+                .isEqualTo(fixed.at("/data/proposal/proposalId"));
+        Mockito.verifyNoInteractions(drafts);
+        for (var replaced : List.of(first, second)) {
+            assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?",
+                    String.class, replaced)).isEqualTo("REJECTED");
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE conversation_id=? AND confirmation_status='PENDING'",
+                Long.class, conversation)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM work_tasks WHERE farm_id=?", Long.class, actor.farm()))
+                .isZero();
+    }
+
+    @Test
     void deadlineClarificationAndMultiFieldRevisionLeaveOnePendingProposal() throws Exception {
         var first = worker().membership();
         var second = worker().membership();
