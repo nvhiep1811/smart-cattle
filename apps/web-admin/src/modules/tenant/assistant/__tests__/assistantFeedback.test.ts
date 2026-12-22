@@ -1,6 +1,7 @@
 /* eslint-disable lingui/no-unlocalized-strings -- unit test inputs and assertions */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { missingOf, shortAnswerFieldOf } from '../quickAnswers.ts';
 import {
   buildSuggestionSpecs,
   classifyAgentFailure,
@@ -468,6 +469,43 @@ test('absolute deadline edits with and without accents preserve the requested ti
     assert.equal(edit.mode, 'act', text);
     assert.match(edit.content, /16:15/);
   }
+});
+
+test('a repeated assignee and dated deadline stay intact on the way to the editor', () => {
+  for (const content of [
+    'Vẫn Lô Văn A, chỉ đổi hạn hoàn thành thành 17:15 ngày 23/12/2026 thôi',
+    'Van Lo Van A, chi doi han chot sang 17h15 ngay 23/12/2026 nhe',
+    'Chỉ sửa hạn hoàn thành thành 17:15',
+  ]) {
+    assert.equal(prepareAgentTurn(content, 'ask').mode, 'ask');
+    for (const followup of [{ hasRevisableProposal: true }, { hasDraftClarification: true }]) {
+      assert.deepEqual(prepareAgentTurn(content, 'ask', followup), { mode: 'act', content });
+    }
+  }
+});
+
+test('a work edit clarification still accepts a short named deadline, not an unlabelled clock', () => {
+  for (const [prompt, content] of [
+    [
+      'Bạn muốn sửa thông tin nào? Ví dụ: đổi giờ bắt đầu sang 16:00, kết thúc 16:45, hạn 17:30.',
+      'Hạn 17:15',
+    ],
+    ['Bạn muốn sửa thông tin nào?', 'Cho hạn thêm 15 phút'],
+    ['Which details should I change? For example: change the start to 16:00.', 'Deadline 17:15'],
+    ['Hạn hoàn thành không thể sớm hơn giờ kết thúc dự kiến.', 'Hạn hoàn thành 17:15'],
+  ] as const) {
+    const followup = { hasDraftClarification: true, shortAnswerField: shortAnswerFieldOf(prompt) };
+    assert.equal(missingOf(prompt), null);
+    assert.deepEqual(prepareAgentTurn(content, 'ask', followup), { mode: 'act', content });
+    assert.equal(prepareAgentTurn('Hạn 17:15 có trùng lịch không?', 'ask', followup).mode, 'ask');
+    if (followup.shortAnswerField !== 'deadline')
+      assert.equal(prepareAgentTurn('17:15', 'ask', followup).mode, 'ask');
+  }
+  for (const shortAnswerField of [null, 'assignee', 'feedingFrequency'] as const)
+    assert.equal(
+      prepareAgentTurn('Hạn 17:15', 'ask', { hasDraftClarification: true, shortAnswerField }).mode,
+      'ask',
+    );
 });
 
 test('a pending proposal does not turn a question or a new assignment into a deadline edit', () => {
