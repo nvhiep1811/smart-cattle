@@ -11,7 +11,14 @@ import java.util.regex.Pattern;
 
 /** Only server-validated owner proposals can seed a revision. Never apply a partial parse. */
 record WorkRevision(CreateRequest task, String question) {
-    private static final String VERB = "(?:đổi|sửa|thay|chỉnh|change|update|set|move|edit)";
+    private static final String VERB = "(?:đổi|sửa|thay|chỉnh|dời|lùi|extend|change|update|set|move|edit)";
+    private static final Pattern DUE_SHIFT = Pattern.compile(
+            "(?iu)(?:(?:dời|lùi)\\s+hạn(?: chót)?\\s+"
+                    + "|(?:(?:dời|lùi|doi|đổi|sửa|extend|move)\\s+)?(?:the\\s+)?(?:hạn(?: chót)?|han(?: chot)?|deadline|due)"
+                    + "\\s*(?:thêm\\s+|them\\s+|by\\s+|\\+\\s*))"
+                    + "(\\d{1,4})\\s*(?:phút|phut|minutes?|mins?)(?:\\s+thôi)?"
+                    + "(?:\\s*,?\\s*(?:mấy cái kia|các mục khác|còn lại|các phần khác) giữ nguyên)?"
+                    + "(?:\\s+(?:nha|nhé|please))?[.!]?");
     private static final String FIELD = "(?:người làm|người nhận|người thực hiện|giao cho|assignee|reassign|"
             + "công việc|tên việc|việc|title|task|(?:giờ )?bắt đầu|start(?: time)?|"
             + "(?:giờ )?kết thúc|xong|finish(?: time)?|end(?: time)?|hạn(?: chót)?|deadline|due(?: date)?|"
@@ -27,12 +34,13 @@ record WorkRevision(CreateRequest task, String question) {
     boolean accepts(String text) {
         if (text != null) text = command(text);
         return text != null && !text.contains("?") && (text.matches("(?iu)^(?:" + VERB + "|reassign)\\s+.+")
+                || DUE_SHIFT.matcher(text).matches()
                 || PART.matcher(text).matches() && !WorkDraftChecks.isAssignment(text)
                 || "deadline-early".equals(question) && CLOCK_REPLY.matcher(text).matches());
     }
 
     private static String command(String text) {
-        return text.strip().replaceFirst("(?iu)^(?:à|actually|vậy|then),?\\s+", "");
+        return text.strip().replaceFirst("(?iu)^(?:à|actually|vậy|then|khoan),?\\s+", "");
     }
 
     WorkRevision apply(String edit, LocalDateTime now, Function<String, UUID> member) {
@@ -45,6 +53,12 @@ record WorkRevision(CreateRequest task, String question) {
         var seen = new HashSet<String>();
         var invalid = new WorkRevision(task, "edit");
         String normalized = command(edit);
+        var shift = DUE_SHIFT.matcher(normalized);
+        if (shift.matches()) {
+            int delta = Integer.parseInt(shift.group(1));
+            if (delta < 1 || delta > 1440) return invalid;
+            normalized = "deadline " + ISO.format(task.dueAt().plusMinutes(delta));
+        }
         if ("deadline-early".equals(question) && CLOCK_REPLY.matcher(normalized).matches()) {
             normalized = "deadline " + normalized;
         }
@@ -65,6 +79,7 @@ record WorkRevision(CreateRequest task, String question) {
                 duration = WorkDraftChecks.minutes("for " + value);
                 if (duration == null || duration < 1 || duration > 1440) return invalid;
             } else {
+                if (value.matches("(?iu)(?:thêm|them|by|\\+).*")) return invalid;
                 var parsed = AgentRelativeTimeParser.parse(value, now);
                 if (parsed.ambiguous() || parsed.contradiction() || parsed.times().size() != 1
                         || parsed.dates().size() > 1) return invalid;

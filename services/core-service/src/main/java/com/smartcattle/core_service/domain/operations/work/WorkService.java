@@ -46,14 +46,16 @@ public class WorkService {
     }
     @Transactional(readOnly=true)
     public PageResponse<WorkTask> list(UUID farm,int page,int size,Filter filter) {
-        return list(farm,page,size,filter,false);
+        return list(farm,page,size,filter,null);
     }
+    public record Agenda(LocalDateTime now, boolean today, boolean overdue, boolean priority, int limit) {}
+
     @Transactional(readOnly=true)
-    public PageResponse<WorkTask> openToday(UUID farm,int limit) {
-        var start=clock.now().toLocalDate().atStartOfDay();
-        return list(farm,0,limit,new Filter(null,null,null,start,start.plusDays(1)),true);
+    public PageResponse<WorkTask> openAgenda(UUID farm, Agenda agenda) {
+        var start=agenda.today() ? agenda.now().toLocalDate().atStartOfDay() : null;
+        return list(farm,0,agenda.limit(),new Filter(null,null,null,start,start==null ? null : start.plusDays(1)),agenda);
     }
-    private PageResponse<WorkTask> list(UUID farm,int page,int size,Filter filter,boolean openAgenda) {
+    private PageResponse<WorkTask> list(UUID farm,int page,int size,Filter filter,Agenda agenda) {
         guard.authorize(farm,false);
         OperationsPolicy.valid(filter.from()==null||filter.to()==null||!filter.from().isAfter(filter.to()),"from must not exceed to");
         UUID assignee=filter.assignedMembershipId();
@@ -61,8 +63,8 @@ public class WorkService {
             if(assignee!=null&&!assignee.equals(tenant.getMembershipId()))throw new AppException(ErrorCode.FORBIDDEN);
             assignee=tenant.getMembershipId();
         }
-        var result=openAgenda ? tasks.list(farm,page,size,assignee,filter,true) : tasks.list(farm,page,size,assignee,filter);
-        var now=clock.now();
+        var result=agenda!=null ? tasks.list(farm,page,size,assignee,filter,agenda) : tasks.list(farm,page,size,assignee,filter);
+        var now=agenda!=null ? agenda.now() : clock.now();
         return new PageResponse<>(result.items().stream().map(task->evaluated(task,now)).toList(),result.page());
     }
     @Transactional(readOnly=true)

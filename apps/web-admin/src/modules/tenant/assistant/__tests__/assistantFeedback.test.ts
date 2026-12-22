@@ -539,6 +539,20 @@ test('classifyAgentFailure never blames the network for 4xx/404/quota errors and
   assert.equal(quotaOut.retryable, false);
 });
 
+test('scheduling conflicts need an edit, never a blind retry or a new conversation', () => {
+  for (const [code, kind] of [
+    ['WORK_TASK_TIME_CONFLICT', 'time_conflict'],
+    ['WORK_TASK_TIME_UNVERIFIED', 'time_unverified'],
+  ]) {
+    assert.deepEqual(classifyAgentFailure({ status: 409, code }), {
+      kind,
+      retryable: false,
+      freshKeyOnRetry: false,
+      suggestNewConversation: false,
+    });
+  }
+});
+
 test('only a known full conversation suggests a new one after a conflict', () => {
   for (const serverMessage of [
     'Conversation changed while planning action draft',

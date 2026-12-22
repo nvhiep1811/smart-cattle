@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@/api/http';
 import {
   askAgent,
   confirmProposal,
@@ -100,7 +101,7 @@ export const useSendToAgent = () => {
 };
 
 /** One deliberate click per transition. Confirmation alone never creates a business record. */
-export const useDecideProposal = () => {
+export const useDecideProposal = (onUnverified: (id: string) => void) => {
   const farmId = useFarmId();
   const client = useQueryClient();
   return useMutation({
@@ -117,6 +118,23 @@ export const useDecideProposal = () => {
       // A confirmed proposal whose creation failed goes straight to "Tạo lịch" again.
       if (!confirmed) return confirmProposal(farmId, id);
       return executeProposal(farmId, id);
+    },
+    onSuccess: (proposal) => {
+      // A successful command remains authoritative even if refreshing the activity list fails.
+      client.setQueryData<Awaited<ReturnType<typeof listProposals>>>(
+        agentKeys.proposals(farmId),
+        (page) =>
+          page && {
+            ...page,
+            items: page.items.map((item) =>
+              item.proposal.proposalId === proposal.proposalId ? { ...item, proposal } : item,
+            ),
+          },
+      );
+    },
+    onError: (error, { id, confirmed }) => {
+      if (confirmed && (!(error instanceof ApiError) || error.status >= 500 || !error.status))
+        onUnverified(id);
     },
     onSettled: () =>
       Promise.all([

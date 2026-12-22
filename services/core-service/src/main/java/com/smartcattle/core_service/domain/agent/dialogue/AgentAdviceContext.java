@@ -27,7 +27,7 @@ final class AgentAdviceContext {
         if (prompt == null) return false;
         String normalized = Normalizer.normalize(prompt.strip(), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "").replace('đ', 'd').replace('Đ', 'D').replaceAll("\\s+", " ");
-        return FOLLOW_UP.matcher(normalized).matches() || FcrAdvice.gainQuestion(prompt);
+        return FOLLOW_UP.matcher(normalized).matches() || FcrAdvice.followUpQuestion(prompt);
     }
 
     static String extend(String prompt, Message prior, MessageSource messages) {
@@ -37,7 +37,7 @@ final class AgentAdviceContext {
                 || !(prior.data() instanceof Map<?, ?> data) || !"GENERAL".equals(data.get("contextStatus"))
                 || !"GENERATED".equals(data.get("generation"))
                 || AgentPromptPrivacyPolicy.containsSensitiveData(prior.content())) return prompt;
-        if (FcrAdvice.gainQuestion(prompt)) {
+        if (FcrAdvice.followUpQuestion(prompt)) {
             if (!(data.get("locale") instanceof String language)) return prompt;
             String rule = messages.getMessage("agent.advice.fcr.inputs", null, Locale.forLanguageTag(language));
             // Carry only the topic, never model prose or facts from the previous answer.

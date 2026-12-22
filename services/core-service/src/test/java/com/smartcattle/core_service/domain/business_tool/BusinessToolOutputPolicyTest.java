@@ -33,13 +33,15 @@ class BusinessToolOutputPolicyTest {
     private final BusinessToolCatalog catalog = new BusinessToolCatalog(json);
 
     @Test
-    void policyRegistryMatchesMcpCatalogWithoutExposingProposalLookupsToAgent() {
+    void policyRegistryMatchesMcpCatalogAndKeepsAssigneeLookupOwnerOnly() {
         List<Definition> mcpDefinitions = catalog.readDefinitions();
         Set<String> mcpCatalogNames = mcpDefinitions.stream().map(Definition::name).collect(Collectors.toSet());
 
         assertThat(ReadToolAccessPolicy.allToolNames()).hasSize(48);
         assertThat(ReadToolAccessPolicy.mcpToolNames()).isEqualTo(mcpCatalogNames);
-        assertThat(ReadToolAccessPolicy.agentToolNames()).hasSize(46).doesNotContain("feed.type.list", "work.assignee.list");
+        assertThat(ReadToolAccessPolicy.agentToolNames()).hasSize(47).contains("work.assignee.list")
+                .doesNotContain("feed.type.list");
+        assertThat(ReadToolAccessPolicy.isOwnerOnly("work.assignee.list")).isTrue();
 
         for (Definition definition : mcpDefinitions) {
             assertThat(ReadToolAccessPolicy.isOwnerOnly(definition.name()))

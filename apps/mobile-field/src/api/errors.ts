@@ -9,13 +9,23 @@ export class ApiError extends Error {
   readonly code: string | undefined;
   readonly serverMessage: string;
   readonly data: unknown;
+  readonly agentReference?: string;
 
-  constructor(status: number, code: string | undefined, serverMessage = '', data?: unknown) {
+  constructor(
+    status: number,
+    code: string | undefined,
+    serverMessage = '',
+    data?: unknown,
+    agentReference?: string | null,
+  ) {
     super(errorMessage(code, status));
     this.status = status;
     this.code = code;
     this.serverMessage = serverMessage;
     this.data = data ?? null;
+    if (agentReference && /^[a-f0-9]{12}$/.test(agentReference)) {
+      this.agentReference = agentReference;
+    }
   }
 }
 

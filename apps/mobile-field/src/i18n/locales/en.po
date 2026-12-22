@@ -634,11 +634,11 @@ msgstr "What do you need help with?"
 msgid "Bạn có chắc chắn muốn đăng xuất khỏi ứng dụng?"
 msgstr "Are you sure you want to sign out?"
 
-#: src/components/AiQuotaNotice.tsx:132
+#: src/components/AiQuotaNotice.tsx:140
 msgid "Bạn có thể gửi lại câu hỏi."
 msgstr "You can send your question again."
 
-#: src/components/AiQuotaNotice.tsx:131
+#: src/components/AiQuotaNotice.tsx:139
 msgid "Bạn có thể quét lại ảnh."
 msgstr "You can scan the photo again."
 
@@ -667,7 +667,7 @@ msgstr "You already have 3 open requests. Reply to an existing one."
 msgid "Bạn đánh giá thế nào về hỗ trợ lần này?"
 msgstr "How was the support you received?"
 
-#: src/features/assistant/components/AssistantSheet.tsx:291
+#: src/features/assistant/components/AssistantSheet.tsx:292
 msgid "Bạn hỏi nhanh quá, đợi một chút rồi gửi lại."
 msgstr "You're asking too fast. Wait a moment, then send again."
 
@@ -676,7 +676,7 @@ msgstr "You're asking too fast. Wait a moment, then send again."
 msgid "field.readings.forbidden"
 msgstr "You cannot submit this report or the AI photo has expired. Check and try again."
 
-#: src/features/assistant/components/AssistantSheet.tsx:241
+#: src/features/assistant/components/AssistantSheet.tsx:242
 msgid "Bạn không có quyền xem dữ liệu hoặc thực hiện yêu cầu này."
 msgstr "You do not have permission to view this data or perform this request."
 
@@ -686,7 +686,7 @@ msgstr "You do not have permission to view this data or perform this request."
 msgid "field.skyAtmosphere.day"
 msgstr "Daytime"
 
-#: src/features/assistant/components/Turns.tsx:392
+#: src/features/assistant/components/Turns.tsx:394
 msgid "Bản nháp đã dừng"
 msgstr "Draft cancelled"
 
@@ -814,7 +814,7 @@ msgstr "Normal"
 msgid "Bò"
 msgstr "Cattle"
 
-#: src/features/assistant/components/AssistantSheet.tsx:486
+#: src/features/assistant/components/AssistantSheet.tsx:492
 #: src/features/tasks/components/OutboxSheet.tsx:130
 #: src/features/tasks/components/OutboxSheet.tsx:136
 #: src/features/tasks/components/PaperSheet.tsx:123
@@ -1097,7 +1097,7 @@ msgstr "Weigh & load"
 msgid "Cần có mạng để dùng trợ lý"
 msgstr "The assistant needs a connection"
 
-#: src/features/assistant/components/AssistantSheet.tsx:306
+#: src/features/assistant/components/AssistantSheet.tsx:307
 msgid "Cần có mạng để hỏi trợ lý."
 msgstr "A connection is needed to ask the assistant."
 
@@ -1251,11 +1251,11 @@ msgstr "Allow notifications on this phone"
 msgid "Cắt móng"
 msgstr "Hoof trimming"
 
-#: src/features/assistant/components/AssistantSheet.tsx:260
+#: src/features/assistant/components/AssistantSheet.tsx:261
 msgid "Câu hỏi chưa hợp lệ"
 msgstr "Invalid question"
 
-#: src/features/assistant/components/AssistantSheet.tsx:255
+#: src/features/assistant/components/AssistantSheet.tsx:256
 msgid "Câu hỏi quá dài"
 msgstr "Message too long"
 
@@ -1565,7 +1565,7 @@ msgstr "No records yet"
 msgid "Chưa có ghi nhận điểm trong tháng này"
 msgstr "No point records this month"
 
-#: src/components/AiQuotaNotice.tsx:137
+#: src/components/AiQuotaNotice.tsx:145
 msgid "Chưa có giờ hồi lượt. Vui lòng thử lại sau."
 msgstr "Reset time unavailable. Try again later."
 
@@ -1724,7 +1724,7 @@ msgstr "Not saved. Check the connection and try again."
 msgid "Chưa lưu được. Thử lại."
 msgstr "Could not save. Try again."
 
-#: src/features/assistant/components/AssistantSheet.tsx:250
+#: src/features/assistant/components/AssistantSheet.tsx:251
 msgid "Chưa mở tính năng"
 msgstr "Feature not included"
 
@@ -2042,7 +2042,7 @@ msgstr "A scheduled feeding has not been recorded."
 msgid "Có lỗi"
 msgstr "Something went wrong"
 
-#: src/components/AiQuotaNotice.tsx:134
+#: src/components/AiQuotaNotice.tsx:142
 msgid "Có lượt mới sau {time}"
 msgstr "Resets in {time}"
 
@@ -2054,7 +2054,7 @@ msgstr "Have a work invitation code?"
 msgid "Có mã từ chủ trại? Nhập mã"
 msgstr "Have a code from the owner? Enter it"
 
-#: src/features/assistant/components/AssistantSheet.tsx:265
+#: src/features/assistant/components/AssistantSheet.tsx:266
 msgid "Có thông tin nhạy cảm"
 msgstr "Sensitive information detected"
 
@@ -2343,7 +2343,7 @@ msgstr "The scan limit has been reached. Wait a moment and try again."
 msgid "Đã hết lượt Trợ lý AI"
 msgstr "AI assistant limit reached"
 
-#: src/components/AiQuotaNotice.tsx:154
+#: src/components/AiQuotaNotice.tsx:162
 msgid "Đã hiểu"
 msgstr "Got it"
 
@@ -2564,7 +2564,7 @@ msgstr "Submitting for review…"
 msgid "Đang hiển thị điểm đã tải trước đó."
 msgstr "Showing your last downloaded points."
 
-#: src/components/AiQuotaNotice.tsx:136
+#: src/components/AiQuotaNotice.tsx:144
 msgid "Đang kiểm tra hạn mức…"
 msgstr "Checking usage…"
 
@@ -2705,7 +2705,7 @@ msgstr "In progress"
 msgid "Đang xử lý"
 msgstr "In progress"
 
-#: src/features/assistant/components/AssistantSheet.tsx:280
+#: src/features/assistant/components/AssistantSheet.tsx:281
 msgid "Đang xử lý câu trước"
 msgstr "Previous turn in progress"
 
@@ -2857,7 +2857,7 @@ msgstr "Change location"
 
 #: src/components/ui/Sheet.tsx:97
 #: src/components/ui/Sheet.tsx:122
-#: src/features/assistant/components/AssistantSheet.tsx:863
+#: src/features/assistant/components/AssistantSheet.tsx:869
 #: src/features/scan/components/CowPicker.tsx:80
 #: src/features/scan/components/CowPicker.tsx:122
 #: src/features/scan/screens/ScanScreen.tsx:190
@@ -2892,7 +2892,7 @@ msgstr "Close guide"
 msgid "Đóng mà không đánh giá"
 msgstr "Close without rating"
 
-#: src/features/assistant/components/AssistantSheet.tsx:617
+#: src/features/assistant/components/AssistantSheet.tsx:623
 msgid "Đóng trợ lý"
 msgstr "Close assistant"
 
@@ -2917,7 +2917,7 @@ msgstr "Put the code on the ear tag inside the frame"
 msgid "Đưa nhãn lọ vào khung"
 msgstr "Fit the vial label in the frame"
 
-#: src/components/AiQuotaNotice.tsx:154
+#: src/components/AiQuotaNotice.tsx:162
 msgid "Đưa về ô soạn"
 msgstr "Back to draft"
 
@@ -3086,7 +3086,7 @@ msgstr "Type an ear tag code to find an animal fast."
 msgid "Gõ số thẻ tai"
 msgstr "Type the ear tag number"
 
-#: src/features/assistant/components/AssistantSheet.tsx:251
+#: src/features/assistant/components/AssistantSheet.tsx:252
 msgid "Gói hiện tại của trại chưa có Trợ lý AI."
 msgstr "Your farm's current plan does not include the AI Assistant."
 
@@ -3156,7 +3156,7 @@ msgstr "Submit for review"
 msgid "Gửi duyệt"
 msgstr "Submit for review"
 
-#: src/features/assistant/components/AssistantSheet.tsx:290
+#: src/features/assistant/components/AssistantSheet.tsx:291
 msgid "Gửi hơi nhanh"
 msgstr "Too many requests"
 
@@ -3164,7 +3164,7 @@ msgstr "Too many requests"
 msgid "Gửi kết quả kiểm tra"
 msgstr "Send inspection results"
 
-#: src/features/assistant/components/AssistantSheet.tsx:420
+#: src/features/assistant/components/AssistantSheet.tsx:426
 #: src/features/health/components/PreviewRecovery.tsx:46
 #: src/features/health/components/SkinSetCapture.tsx:374
 #: src/features/tasks/components/OutboxSheet.tsx:153
@@ -3227,7 +3227,7 @@ msgstr "Due"
 msgid "Hạn mức chung · {hours} giờ"
 msgstr "Shared limit · {hours} hr"
 
-#: src/features/assistant/components/AssistantSheet.tsx:266
+#: src/features/assistant/components/AssistantSheet.tsx:267
 msgid "Hãy bỏ thông tin đăng nhập hoặc thanh toán khỏi câu trước khi gửi lại."
 msgstr "Remove sign-in or payment details before sending again."
 
@@ -3239,11 +3239,15 @@ msgstr "Allow camera access to take photos."
 msgid "Hãy đặt mật khẩu khác mật khẩu hiện tại."
 msgstr "Choose a password different from your current one."
 
-#: src/features/assistant/components/AssistantSheet.tsx:261
+#: src/features/assistant/components/AssistantSheet.tsx:262
 msgid "Hãy kiểm tra lại nội dung rồi sửa câu trước khi gửi lại."
 msgstr "Check your message and edit it before sending again."
 
-#: src/features/assistant/components/AssistantSheet.tsx:271
+#: src/features/assistant/components/AssistantSheet.tsx:297
+msgid "Hãy thử lại sau ít phút."
+msgstr "Try again in a few minutes."
+
+#: src/features/assistant/components/AssistantSheet.tsx:272
 msgid "Hãy xem lại hội thoại và kiểm tra yêu cầu trước khi gửi lại."
 msgstr "Review the conversation and check your request before sending again."
 
@@ -3267,7 +3271,7 @@ msgstr "Empty"
 msgid "Hết nước"
 msgstr "Out of water"
 
-#: src/features/assistant/components/AssistantSheet.tsx:245
+#: src/features/assistant/components/AssistantSheet.tsx:246
 msgid "Hết phiên đăng nhập"
 msgstr "Session expired"
 
@@ -3334,20 +3338,20 @@ msgstr "Sunset"
 msgid "Hỏi AI"
 msgstr "Ask AI"
 
-#: src/features/assistant/components/AssistantSheet.tsx:275
+#: src/features/assistant/components/AssistantSheet.tsx:276
 msgid "Hội thoại đã đầy"
 msgstr "Conversation full"
 
-#: src/features/assistant/components/AssistantSheet.tsx:440
-#: src/features/assistant/components/AssistantSheet.tsx:600
+#: src/features/assistant/components/AssistantSheet.tsx:446
+#: src/features/assistant/components/AssistantSheet.tsx:606
 msgid "Hội thoại mới"
 msgstr "New conversation"
 
-#: src/features/assistant/components/AssistantSheet.tsx:276
+#: src/features/assistant/components/AssistantSheet.tsx:277
 msgid "Hội thoại này đã đạt giới hạn. Mở hội thoại mới để tiếp tục."
 msgstr "This conversation has reached its limit. Start a new conversation to continue."
 
-#: src/features/assistant/components/AssistantSheet.tsx:231
+#: src/features/assistant/components/AssistantSheet.tsx:232
 msgid "Hội thoại này không còn tồn tại. Mở hội thoại mới để tiếp tục."
 msgstr "This conversation no longer exists. Start a new conversation to continue."
 
@@ -3539,7 +3543,7 @@ msgstr "You need an internet connection to sign in."
 msgid "Không có ở chuồng"
 msgstr "Not in the barn"
 
-#: src/features/assistant/components/AssistantSheet.tsx:240
+#: src/features/assistant/components/AssistantSheet.tsx:241
 msgid "Không có quyền"
 msgstr "Access denied"
 
@@ -3755,15 +3759,15 @@ msgstr "Could not vaccinate"
 msgid "field.readings.missing"
 msgstr "Animal or attachment not found. Check the animal’s record and photos."
 
-#: src/features/assistant/components/AssistantSheet.tsx:225
+#: src/features/assistant/components/AssistantSheet.tsx:226
 msgid "Không tìm thấy dữ liệu"
 msgstr "Data not found"
 
-#: src/features/assistant/components/AssistantSheet.tsx:230
+#: src/features/assistant/components/AssistantSheet.tsx:231
 msgid "Không tìm thấy hội thoại"
 msgstr "Conversation not found"
 
-#: src/features/assistant/components/AssistantSheet.tsx:226
+#: src/features/assistant/components/AssistantSheet.tsx:227
 msgid "Không tìm thấy mã bò hoặc dữ liệu bạn hỏi trong trang trại hiện tại. Kiểm tra lại mã bò rồi sửa câu hỏi."
 msgstr "The cattle code or data you asked about was not found in the current farm. Check the ear tag and edit your question."
 
@@ -3807,7 +3811,7 @@ msgstr "Photo verification timed out."
 msgid "Kiểm tra đàn"
 msgstr "Herd check"
 
-#: src/components/AiQuotaNotice.tsx:150
+#: src/components/AiQuotaNotice.tsx:158
 #: src/features/health/screens/ReadingsScreen.tsx:504
 msgid "Kiểm tra lại"
 msgstr "Recheck"
@@ -3951,7 +3955,7 @@ msgstr "Support history"
 msgid "Lịch tháng"
 msgstr "Month calendar"
 
-#: src/features/assistant/components/AssistantSheet.tsx:786
+#: src/features/assistant/components/AssistantSheet.tsx:792
 msgid "Lịch tiêm tuần này"
 msgstr "Vaccinations this week"
 
@@ -4089,11 +4093,11 @@ msgstr "Code"
 msgid "Mã bò"
 msgstr "Ear tag"
 
-#: src/features/assistant/components/AssistantSheet.tsx:235
+#: src/features/assistant/components/AssistantSheet.tsx:236
 msgid "Mã bò bị trùng"
 msgstr "Ambiguous cattle code"
 
-#: src/features/assistant/components/AssistantSheet.tsx:236
+#: src/features/assistant/components/AssistantSheet.tsx:237
 msgid "Mã bò khớp nhiều bản ghi khác nhau. Nhập chính xác mã bò rồi sửa câu hỏi."
 msgstr "The cattle code matches multiple records. Enter the exact cattle code and edit your question."
 
@@ -4108,6 +4112,10 @@ msgstr "Password reset code"
 #: src/features/tasks/components/OutboxSheet.tsx:82
 msgid "Mã gửi đã được dùng cho nội dung khác."
 msgstr "This key was already used for different content."
+
+#: src/features/assistant/components/AssistantSheet.tsx:404
+msgid "Mã hỗ trợ"
+msgstr "Support ID"
 
 #: src/features/auth/screens/ActivateScreen.tsx:31
 #: src/features/auth/screens/ResetPasswordScreen.tsx:40
@@ -4185,7 +4193,7 @@ msgstr "{sideLabel} side, tap to view"
 msgid "Mặt của ảnh cận"
 msgstr "Side shown in the close-up"
 
-#: src/features/assistant/components/AssistantSheet.tsx:305
+#: src/features/assistant/components/AssistantSheet.tsx:306
 msgid "Mất kết nối"
 msgstr "Connection lost"
 
@@ -4289,11 +4297,11 @@ msgstr "Not yet confirmed by the server. Check the outbox."
 msgid "field.readings.busy"
 msgstr "Server busy. Retry in a few seconds."
 
-#: src/features/assistant/components/AssistantSheet.tsx:300
+#: src/features/assistant/components/AssistantSheet.tsx:301
 msgid "Máy chủ gặp lỗi"
 msgstr "Server error"
 
-#: src/features/assistant/components/AssistantSheet.tsx:301
+#: src/features/assistant/components/AssistantSheet.tsx:302
 msgid "Máy chủ gặp lỗi khi xử lý yêu cầu. Thử lại sau ít phút."
 msgstr "The server ran into an error while processing your request. Try again in a few minutes."
 
@@ -4337,7 +4345,7 @@ msgstr "Reopen ticket"
 msgid "Mở lúc {openingTime}"
 msgstr "Opens at {openingTime}"
 
-#: src/features/assistant/components/AssistantSheet.tsx:552
+#: src/features/assistant/components/AssistantSheet.tsx:558
 msgid "Mở rộng trợ lý"
 msgstr "Expand assistant"
 
@@ -4664,7 +4672,7 @@ msgstr "Temperature, weight, AI skin scan"
 msgid "Nhờ chủ trại tạo “Mã đặt lại mật khẩu” trong mục Nhân viên, rồi nhập mã đó cùng mật khẩu mới."
 msgstr "Ask the owner to generate a password reset code under Staff, then enter the code and your new password."
 
-#: src/features/assistant/components/AssistantSheet.tsx:256
+#: src/features/assistant/components/AssistantSheet.tsx:257
 msgid "Nội dung quá dài. Rút gọn lại rồi gửi lại."
 msgstr "Message is too long. Shorten it and try again."
 
@@ -4739,7 +4747,7 @@ msgstr "Right"
 msgid "Phản ứng"
 msgstr "Reaction"
 
-#: src/features/assistant/components/AssistantSheet.tsx:246
+#: src/features/assistant/components/AssistantSheet.tsx:247
 msgid "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục."
 msgstr "Your session has expired. Sign in again to continue."
 
@@ -4828,7 +4836,7 @@ msgstr "Scan again"
 msgid "Quét lại 2 ảnh"
 msgstr "Rescan 2 photos"
 
-#: src/components/AiQuotaNotice.tsx:154
+#: src/components/AiQuotaNotice.tsx:162
 msgid "Quét lại ảnh"
 msgstr "Scan again"
 
@@ -4989,6 +4997,10 @@ msgstr "Vaccine lot"
 msgid "Số lượng"
 msgstr "Quantity"
 
+#: src/components/AiQuotaNotice.tsx:103
+msgid "Số lượt đang tạm giữ: {reserved}"
+msgstr "Requests on hold: {reserved}"
+
 #: src/features/tasks/components/TagPanel.tsx:55
 msgid "Số thẻ"
 msgstr "Tag number"
@@ -5030,7 +5042,7 @@ msgstr "High fever"
 msgid "Sửa {tag}"
 msgstr "Edit {tag}"
 
-#: src/features/assistant/components/AssistantSheet.tsx:470
+#: src/features/assistant/components/AssistantSheet.tsx:476
 msgid "Sửa câu"
 msgstr "Edit message"
 
@@ -5467,7 +5479,7 @@ msgstr "Progress (%)"
 msgid "Tiếp"
 msgstr "Next"
 
-#: src/features/assistant/components/AssistantSheet.tsx:376
+#: src/features/assistant/components/AssistantSheet.tsx:377
 #: src/features/tasks/components/UpcomingTaskList.tsx:66
 #: src/features/tasks/screens/HomeScreen.tsx:387
 msgid "Tiếp theo"
@@ -5673,7 +5685,8 @@ msgstr "Overdue · in progress"
 msgid "Triệu chứng"
 msgstr "Signs"
 
-#: src/features/assistant/components/AssistantSheet.tsx:595
+#: src/features/assistant/components/AssistantSheet.tsx:601
+#: src/features/assistant/components/Turns.tsx:392
 #: src/features/onboarding/utils/fieldGuideSteps.ts:64
 #: src/features/onboarding/utils/fieldGuideSteps.ts:95
 #: src/features/tasks/components/SmartMascotBubble.tsx:470
@@ -5688,19 +5701,19 @@ msgstr "AI assistant available"
 msgid "Trợ lý AI, {badgeCount} thông báo"
 msgstr "AI assistant, notifications: {badgeCount}"
 
-#: src/features/assistant/components/AssistantSheet.tsx:295
+#: src/features/assistant/components/AssistantSheet.tsx:296
 msgid "Trợ lý đang tạm nghỉ"
 msgstr "Assistant temporarily unavailable"
 
 #: src/features/assistant/components/AssistantSheet.tsx:296
-msgid "Trợ lý đang tạm nghỉ. Thử lại sau ít phút."
-msgstr "The assistant is unavailable. Try again in a few minutes."
+#~ msgid "Trợ lý đang tạm nghỉ. Thử lại sau ít phút."
+#~ msgstr "The assistant is unavailable. Try again in a few minutes."
 
-#: src/features/assistant/components/AssistantSheet.tsx:496
+#: src/features/assistant/components/AssistantSheet.tsx:502
 msgid "Trợ lý đang trả lời"
 msgstr "Assistant is answering"
 
-#: src/features/assistant/components/AssistantSheet.tsx:281
+#: src/features/assistant/components/AssistantSheet.tsx:282
 msgid "Trợ lý đang trả lời câu trước, chờ một chút."
 msgstr "The assistant is still answering your last question. Wait a moment."
 
@@ -6114,7 +6127,7 @@ msgstr "Weak"
 msgid "Yêu cầu"
 msgstr "Requests"
 
-#: src/features/assistant/components/AssistantSheet.tsx:270
+#: src/features/assistant/components/AssistantSheet.tsx:271
 msgid "Yêu cầu bị xung đột"
 msgstr "Request conflict"
 
@@ -6123,7 +6136,7 @@ msgstr "Request conflict"
 msgid "Yêu cầu đã đóng"
 msgstr "Closed requests"
 
-#: src/features/assistant/components/AssistantSheet.tsx:285
+#: src/features/assistant/components/AssistantSheet.tsx:286
 msgid "Yêu cầu đã hết hạn"
 msgstr "Request expired"
 
@@ -6140,6 +6153,6 @@ msgstr "Open requests: {0}"
 msgid "Yêu cầu sẽ được đóng. Đánh giá không sửa được sau khi gửi."
 msgstr "This closes the request. You can’t change your rating after submitting it."
 
-#: src/features/assistant/components/AssistantSheet.tsx:286
+#: src/features/assistant/components/AssistantSheet.tsx:287
 msgid "Yêu cầu trước đã hết hạn. Gửi lại bằng lượt mới."
 msgstr "The previous request expired. Send again as a new turn."

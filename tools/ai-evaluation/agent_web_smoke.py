@@ -412,20 +412,79 @@ class AgentBrowserSmoke(unittest.TestCase):
         expect(self.page.get_by_role("status", name="Đang trả lời")).to_have_count(0)
         self.assertEqual(self.posts, [])
 
+    def test_mentions_keep_active_workers_without_exposing_login_identifiers(self):
+        workers = [
+            {"id": MEMBER, "status": "ACTIVE", "username": "0900000001",
+             "displayName": "0900000001", "employeeCode": "NV-007"},
+            {"id": str(uuid4()), "status": "ACTIVE", "username": "0900000002"},
+            {"id": str(uuid4()), "status": "DISABLED", "employeeCode": "NV-008"},
+            {"id": str(uuid4()), "status": "ACTIVE", "invitationPending": True, "employeeCode": "NV-009"},
+        ]
+        self.page.route("**/workers?*", lambda route: route.fulfill(
+            json={"success": True, "data": listing(workers)}))
+        with self.page.expect_response(f"{ORIGIN}/api/v1/farms/{FARM}/workers?*"):
+            self.page.reload()
+        self.page.get_by_role("radio", name="Nhờ làm", exact=True).click()
+        self.composer.fill("Giao việc Tắm bò cho @")
+        choices = self.page.get_by_role("listbox", name="Chọn người")
+        expect(choices.get_by_role("option")).to_have_count(2)
+        expect(choices).not_to_contain_text(re.compile(r"090000000|NV-00[89]"))
+        choices.get_by_role("option").filter(has_text="NV-007").click()
+        expect(self.composer).not_to_have_value(re.compile("0900000001"))
+        self.send(self.composer.input_value().rstrip() + ", bắt đầu 19:00, xong 19:30, hạn 20:00")
+        expect(self.page.get_by_role("article", name=re.compile("Giao việc"))).to_be_visible()
+        self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE)])
+        expect(self.page.locator("body")).not_to_contain_text(re.compile(f"090000000|{MEMBER}"))
+
+    def lose_execution(self, **snapshot):
+        proposal = self.draft(CONV)["proposal"]
+        proposal["confirmationStatus"] = "CONFIRMED_PENDING_EXECUTION"
+        self.page.reload()
+        card = self.page.get_by_role("article", name=re.compile("Giao việc"))
+
+        def lost_reply(route):
+            proposal.update(snapshot)
+            route.fulfill(status=503, json={"success": False, "code": "SERVICE_UNAVAILABLE"})
+
+        self.page.route("**/action-proposals/*/execute", lost_reply, times=1)
+        with self.page.expect_response(f"{ORIGIN}/api/v1/agent/action-proposals*"):
+            card.get_by_role("button", name="Giao việc", exact=True).click()
+        return card, proposal
+
+    def test_unverified_execution_locks_edits_until_authoritative_status(self):
+        card, proposal = self.lose_execution(confirmationStatus="PENDING")
+        expect(card.get_by_role("alert")).to_contain_text("Chưa xác minh")
+        expect(card.get_by_role("button", name=re.compile("^Sửa:"))).to_have_count(0)
+        expect(card.get_by_role("button", name="Xác nhận", exact=True)).to_have_count(0)
+        proposal.update(confirmationStatus="CONFIRMED_PENDING_EXECUTION", executionStatus="SUCCEEDED")
+        card.get_by_role("button", name="Kiểm tra trạng thái").click()
+        expect(card.get_by_role("status")).to_have_text("Đã giao")
+        self.assertEqual(self.posts, [])
+
+    def test_clock_expiry_is_not_proof_of_failed_execution(self):
+        card, _ = self.lose_execution(expiresAt=stamp(timedelta(minutes=-1)))
+        expect(card.get_by_role("alert")).to_contain_text("Chưa xác minh")
+        expect(card.get_by_role("button", name="Kiểm tra trạng thái")).to_be_enabled()
+
+    def test_server_expiry_resolves_uncertain_execution(self):
+        card, _ = self.lose_execution(executionStatus="EXPIRED")
+        expect(card.get_by_role("status")).to_have_text("Đề xuất đã hết hạn, chưa giao")
+        expect(card.get_by_role("button", name="Kiểm tra trạng thái")).to_have_count(0)
+
     def test_proposal_uses_confirm_then_execute_only_after_click(self):
         other = self.draft(NEXT)["proposal"]
         self.page.get_by_role("radio", name="Nhờ làm", exact=True).click()
         self.send(REQUEST)
         card = self.page.get_by_role("article", name=re.compile("Giao việc"))
-        expect(card.get_by_text("Đề xuất, chưa tạo gì")).to_be_visible()
+        expect(card.get_by_role("status")).to_have_text("Bản nháp, chưa giao")
         current = self.proposals[-1]["proposal"]["proposalId"]
         self.assertNotEqual(current, other["proposalId"])
         self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE)])
         card.get_by_role("button", name="Xác nhận", exact=True).click()
-        expect(card.get_by_text("Đã xác nhận, chưa tạo")).to_be_visible()
+        expect(card.get_by_role("status")).to_have_text("Đã xác nhận, chưa giao")
         self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("confirm", current)])
         card.get_by_role("button", name="Giao việc", exact=True).click()
-        expect(card.get_by_text("Đã tạo xong")).to_be_visible()
+        expect(card.get_by_role("status")).to_have_text("Đã giao")
         self.assertEqual(self.posts, [("action-drafts", REQUEST_ON_WIRE), ("confirm", current), ("execute", current)])
         self.assertEqual(other["confirmationStatus"], "PENDING")
 
@@ -441,7 +500,7 @@ class AgentBrowserSmoke(unittest.TestCase):
         card = self.page.get_by_role("article", name=re.compile("Giao việc"))
         expect(card).to_have_count(0)
         self.send("Lúc 6:45.")
-        expect(card.get_by_text("Đề xuất, chưa tạo gì")).to_be_visible()
+        expect(card.get_by_role("status")).to_have_text("Bản nháp, chưa giao")
         expect(card.get_by_text("Dọn máng ăn", exact=True)).to_be_visible()
         # Each term also contains an edit button. Match its accessible name and check only that row.
         for width, height in ((1280, 800), (390, 844)):
@@ -458,7 +517,7 @@ class AgentBrowserSmoke(unittest.TestCase):
                 self.page.screenshot(path=OPTIONS.evidence / "agent-work-finish-desktop.png")
         self.assertEqual(self.posts, [("action-drafts", FINISH_REQUEST_ON_WIRE), ("action-drafts", FINISH_ON_WIRE)])
         expect(card.get_by_role("button", name="Xác nhận", exact=True)).to_be_enabled()
-        for text in ("Giao việc · Lô Văn A", "Đề xuất, chưa tạo gì"):
+        for text in ("Giao việc · Lô Văn A", "Bản nháp, chưa giao"):
             label = card.locator("header").get_by_text(text, exact=True)
             expect(label).to_be_visible()
             self.assertTrue(label.evaluate("(el) => el.scrollWidth <= el.clientWidth"), f"Clipped at 390px: {text}")
@@ -515,10 +574,10 @@ class AgentBrowserSmoke(unittest.TestCase):
         revised = self.proposals[-1]["proposal"]["proposalId"]
         self.assertNotEqual(revised, self.proposals[0]["proposal"]["proposalId"])
         card.last.get_by_role("button", name="Xác nhận", exact=True).click()
-        expect(card.last.get_by_text("Đã xác nhận, chưa tạo")).to_be_visible()
+        expect(card.last.get_by_role("status")).to_have_text("Đã xác nhận, chưa giao")
         self.assertEqual(self.posts[2:], [("confirm", revised)])
         card.last.get_by_role("button", name="Giao việc", exact=True).click()
-        expect(card.last.get_by_text("Đã tạo xong")).to_be_visible()
+        expect(card.last.get_by_role("status")).to_have_text("Đã giao")
         self.assertEqual(self.posts[2:], [("confirm", revised), ("execute", revised)])
 
     def test_failed_inline_edit_is_recoverable_without_another_write(self):
@@ -539,7 +598,7 @@ class AgentBrowserSmoke(unittest.TestCase):
         self.draft(CONV, expired=True)
         self.page.reload()
         card = self.page.get_by_role("article", name=re.compile("Giao việc"))
-        expect(card.get_by_text("Hết hạn, chưa tạo gì")).to_be_visible()
+        expect(card.get_by_role("status")).to_have_text("Đề xuất đã hết hạn, chưa giao")
         expect(card.get_by_role("button", name="Xác nhận", exact=True)).to_have_count(0)
         self.assertEqual(self.posts, [])
         if OPTIONS.evidence:

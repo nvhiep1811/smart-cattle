@@ -130,9 +130,14 @@ export const Composer: React.FC<{
   useEffect(() => {
     const el = field.current;
     if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 156)}px`;
-  }, [value]);
+    const resize = () => {
+      el.style.height = 'auto';
+      el.style.height = `${Math.min(el.scrollHeight, 156)}px`;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [value, mode]);
   useEffect(() => field.current?.focus(), [focusKey]);
 
   const ready = value.trim().length > 0 && !busy;
@@ -230,7 +235,11 @@ export const Composer: React.FC<{
           track(e.target);
         }}
         onSelect={(e) => track(e.currentTarget)}
-        onBlur={() => window.setTimeout(() => setTyping(null), 120)}
+        onBlur={() =>
+          window.setTimeout(() => {
+            if (document.activeElement !== field.current) setTyping(null);
+          }, 120)
+        }
         onKeyDown={(e) => {
           if (listing) {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

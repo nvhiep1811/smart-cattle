@@ -22,7 +22,7 @@ final class AgentRelativeTimeParser {
     private static final Pattern ISO_DT = Pattern.compile(
             "(?<![0-9])([0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2})[ T]([0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9:.+Z-])");
     private static final Pattern VN_DT = Pattern.compile(
-            "(?<![0-9/.-])([0-9]{1,2}[-/.][0-9]{1,2}[-/.][0-9]{4})\\s+(?:lúc\\s+)?([0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9:.+Z-])",
+            "(?<![0-9/.-])([0-9]{1,2}[-/.][0-9]{1,2}[-/.][0-9]{4})\\s+(?:lúc\\s+)?([0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9:+Z-]|\\.[0-9])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern ISO_DATE = Pattern.compile(
             "(?<![A-Za-z0-9])([0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2})(?![A-Za-z0-9])");
