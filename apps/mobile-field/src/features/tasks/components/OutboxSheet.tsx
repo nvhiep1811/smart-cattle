@@ -1,4 +1,4 @@
-import { PreviewRecovery, releaseObservationPhotos } from '@/features/health';
+import { PreviewRecovery, ReportPhotoRecovery, releaseObservationPhotos } from '@/features/health';
 import { ConflictReview } from './ProgressEditor';
 import { queuedRequestLabel } from '@/features/requests';
 import { useLingui } from '@lingui/react/macro';
@@ -148,6 +148,7 @@ export function OutboxSheet({
                     }
                   />
                   {i.issue === 'preview' && !received && <PreviewRecovery item={i} />}
+                  {i.retake && received && <ReportPhotoRecovery item={i} />}
                   {!i.retake && (!i.issue || (i.issue === 'dependency' && !outbox.blocked(i))) && (
                     <SecondaryButton
                       label={t`Gửi lại`}

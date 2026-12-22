@@ -1698,6 +1698,7 @@ msgstr "Could not save the paper"
 msgid "Chưa lưu được tên hiển thị. Vui lòng thử lại."
 msgstr "Couldn't save your display name. Try again."
 
+#: src/features/health/components/ReportPhotoRecovery.tsx:33
 #: src/features/tasks/components/OutboxSheet.tsx:47
 msgid "Chưa lưu được thay đổi trên máy. Kiểm tra bộ nhớ rồi thử lại."
 msgstr "Could not save changes on this device. Check storage and try again."
@@ -1952,6 +1953,7 @@ msgstr "Photograph the affected area from 30–50 cm away in good light."
 msgid "Chụp gần vùng da cần soi, rõ nét"
 msgstr "Take a sharp close-up of the skin"
 
+#: src/features/health/components/ReportPhotoRecovery.tsx:17
 #: src/features/health/components/SkinSetCapture.tsx:356
 #: src/features/tasks/components/PhotoSheet.tsx:324
 #: src/features/tasks/screens/FeedRunScreen.tsx:364
@@ -3167,7 +3169,7 @@ msgstr "Send inspection results"
 #: src/features/assistant/components/AssistantSheet.tsx:426
 #: src/features/health/components/PreviewRecovery.tsx:46
 #: src/features/health/components/SkinSetCapture.tsx:374
-#: src/features/tasks/components/OutboxSheet.tsx:153
+#: src/features/tasks/components/OutboxSheet.tsx:154
 #: src/features/tasks/components/PhotoSheet.tsx:312
 #: src/features/tasks/screens/FeedRunScreen.tsx:364
 msgid "Gửi lại"
@@ -3182,7 +3184,7 @@ msgid "Gửi lý do cho chủ trại"
 msgstr "Send reason to owner"
 
 #: src/features/health/screens/ReportScreen.tsx:563
-#: src/features/tasks/components/OutboxSheet.tsx:166
+#: src/features/tasks/components/OutboxSheet.tsx:167
 msgid "Gửi ngay"
 msgstr "Send now"
 

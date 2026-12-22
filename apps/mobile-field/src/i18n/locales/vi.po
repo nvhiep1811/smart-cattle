@@ -1704,6 +1704,7 @@ msgstr "Chưa lưu được tài liệu"
 msgid "Chưa lưu được tên hiển thị. Vui lòng thử lại."
 msgstr "Chưa lưu được tên hiển thị. Vui lòng thử lại."
 
+#: src/features/health/components/ReportPhotoRecovery.tsx:33
 #: src/features/tasks/components/OutboxSheet.tsx:47
 msgid "Chưa lưu được thay đổi trên máy. Kiểm tra bộ nhớ rồi thử lại."
 msgstr "Chưa lưu được thay đổi trên máy. Kiểm tra bộ nhớ rồi thử lại."
@@ -1958,6 +1959,7 @@ msgstr "Chụp gần chỗ da bất thường, cách 30–50 cm, đủ sáng"
 msgid "Chụp gần vùng da cần soi, rõ nét"
 msgstr "Chụp gần vùng da cần soi, rõ nét"
 
+#: src/features/health/components/ReportPhotoRecovery.tsx:17
 #: src/features/health/components/SkinSetCapture.tsx:356
 #: src/features/tasks/components/PhotoSheet.tsx:324
 #: src/features/tasks/screens/FeedRunScreen.tsx:364
@@ -3173,7 +3175,7 @@ msgstr "Gửi kết quả kiểm tra"
 #: src/features/assistant/components/AssistantSheet.tsx:426
 #: src/features/health/components/PreviewRecovery.tsx:46
 #: src/features/health/components/SkinSetCapture.tsx:374
-#: src/features/tasks/components/OutboxSheet.tsx:153
+#: src/features/tasks/components/OutboxSheet.tsx:154
 #: src/features/tasks/components/PhotoSheet.tsx:312
 #: src/features/tasks/screens/FeedRunScreen.tsx:364
 msgid "Gửi lại"
@@ -3188,7 +3190,7 @@ msgid "Gửi lý do cho chủ trại"
 msgstr "Gửi lý do cho chủ trại"
 
 #: src/features/health/screens/ReportScreen.tsx:563
-#: src/features/tasks/components/OutboxSheet.tsx:166
+#: src/features/tasks/components/OutboxSheet.tsx:167
 msgid "Gửi ngay"
 msgstr "Gửi ngay"
 

@@ -483,6 +483,59 @@ export class Outbox {
     );
   }
 
+  // Delivery checkpoints each photo in order. Normal readings upload only the
+  // last (separation proof) photo; their skin photos belong to the original scan.
+  healthPhotoToRetake(item: OutboxItem) {
+    const photos = item.cowPhoto?.photos;
+    const { receipt, readings } = item.observation ?? {};
+    if (
+      item.kind !== 'health-report' ||
+      item.state !== 'failed' ||
+      !item.retake ||
+      !receipt?.id ||
+      !photos ||
+      !this.mine(item) ||
+      !this.list.includes(item)
+    )
+      return;
+    if (receipt.kind === 'normal' && readings) {
+      const proof = photos.at(-1);
+      return readings.proof && !proof?.attachmentId ? proof : undefined;
+    }
+    return photos.find((photo) => !photo.attachmentId);
+  }
+
+  async replaceHealthPhoto(
+    item: OutboxItem,
+    shot: Pick<OutboxCowPhotoPayload['photos'][number], 'localUri' | 'width' | 'height'>,
+  ) {
+    await this.change((rows) => {
+      const old = this.healthPhotoToRetake(item);
+      if (
+        !old ||
+        !item.cowPhoto ||
+        !shot.localUri ||
+        item.cowPhoto.photos.some((p) => p.localUri === shot.localUri)
+      )
+        throw new Error('OUTBOX_STALE');
+      const { localUri, width, height } = shot;
+      const photos = item.cowPhoto.photos.map((p) => (p === old ? { localUri, width, height } : p));
+      const cowPhoto = { ...item.cowPhoto, photos };
+      return rows.map((row) =>
+        row !== item
+          ? row
+          : {
+              ...row,
+              cowPhoto,
+              state: 'waiting',
+              issue: undefined,
+              error: undefined,
+              retake: undefined,
+            },
+      );
+    });
+  }
+
   /** A refused item, sent again by hand (after the worker fixed what was wrong elsewhere). */
   async retry(id: string) {
     await this.change((rows) =>

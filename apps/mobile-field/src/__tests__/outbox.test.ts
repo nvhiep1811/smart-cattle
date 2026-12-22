@@ -78,6 +78,86 @@ it('S08: a cold start resumes the accepted report and the scanned photo, only fo
   await assert.rejects(retry.add({ ...payload, observation: { weightKg: 311 } }), /OUTBOX_KEY/);
 });
 
+const shot = (localUri: string) => ({ localUri, width: 600, height: 450 });
+async function failedReport(
+  code: 'PHOTO_REJECTED' | 'LOCAL_FILE_MISSING',
+  readings?: { proof: boolean; observedAt: string },
+) {
+  const disk = memory();
+  const box = owned(new Outbox(disk));
+  await box.add({
+    ...item('report'),
+    kind: 'health-report',
+    request: {
+      method: 'POST',
+      path: readings ? '/work-tasks/readings' : '/health-records',
+      body: { cattleId: 'cow' },
+    },
+    observation: { weightKg: null, readings },
+    cowPhoto: {
+      cattleId: 'cow',
+      photos: [shot('first'), shot('second'), shot('third')],
+    },
+  });
+  await box.flush(async () => {
+    await box.recordHealthReceipt('report', { kind: readings ? 'normal' : 'late', id: 'receipt' });
+    if (!readings) await box.updateCowPhotoAttachment('report', 'first', 'approved');
+    if (code === 'PHOTO_REJECTED') await box.markPhotoScanning('report', 'second', 'rejected');
+    throw { status: code === 'PHOTO_REJECTED' ? 422 : 410, code };
+  }, String);
+  const reopened = owned(new Outbox(disk));
+  await reopened.load();
+  return { disk, reopened, row: reopened.items()[0] };
+}
+
+it('S08: replace only the rejected file and resume the same late report after restart', async () => {
+  const { disk, reopened, row } = await failedReport('PHOTO_REJECTED');
+  assert.equal(row.retake, 'PHOTO_REJECTED');
+  await reopened.replaceHealthPhoto(row, shot('fresh'));
+  const next = owned(new Outbox(disk));
+  await next.load();
+  const [saved] = next.items();
+  assert.equal(saved.id, 'report');
+  assert.equal(saved.state, 'waiting');
+  assert.equal(saved.retake, undefined);
+  assert.deepEqual(saved.request, row.request);
+  assert.deepEqual(saved.observation?.receipt, { kind: 'late', id: 'receipt' });
+  assert.deepEqual(saved.cowPhoto?.photos, [
+    { ...shot('first'), attachmentId: 'approved' },
+    shot('fresh'),
+    shot('third'),
+  ]);
+  await assert.rejects(reopened.replaceHealthPhoto(row, shot('extra')), /OUTBOX_STALE/);
+});
+
+it('S08: missing proof on a normal reading must not replace skin photos', async () => {
+  const { reopened, row } = await failedReport('LOCAL_FILE_MISSING', {
+    proof: true,
+    observedAt: '2026-12-22T09:00:00',
+  });
+  await reopened.replaceHealthPhoto(row, shot('new-proof'));
+  assert.deepEqual(reopened.items()[0].cowPhoto?.photos, [
+    shot('first'),
+    shot('second'),
+    shot('new-proof'),
+  ]);
+});
+
+it('S08: a stale camera, different worker or failed write cannot consume a retake', async () => {
+  const { disk, reopened, row } = await failedReport('LOCAL_FILE_MISSING');
+  reopened.setOwner('other:farm');
+  await assert.rejects(reopened.replaceHealthPhoto(row, shot('foreign')), /OUTBOX_STALE/);
+  reopened.setOwner('bao:farm');
+  disk.setItem = () => {
+    throw new Error('disk full');
+  };
+  await assert.rejects(reopened.replaceHealthPhoto(row, shot('lost')), /OUTBOX_STORAGE_ERROR/);
+  assert.equal(reopened.items()[0], row);
+  const next = owned(new Outbox(disk));
+  await next.load();
+  assert.deepEqual(next.items()[0], row);
+});
+
 it('S04: a pending read is not an empty queue, even if two screens load it', async () => {
   let resolve!: (data: string) => void;
   const read = new Promise<string>((done) => {
