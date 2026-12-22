@@ -448,6 +448,41 @@ test('an assignment may contain several duties without turning into a lookup', (
   assert.deepEqual(prepareAgentTurn(explicit, 'act'), { mode: 'act', content: explicit });
 });
 
+test('natural deadline extensions in Ask require a revisable proposal', () => {
+  for (const [text, minutes] of [
+    ['Cho hạn thêm 15 phút nữa, các thông tin còn lại giữ nguyên nhé', /\b15\b/],
+    ['Cho han them 15 phut nua, cac thong tin con lai giu nguyen nhe', /\b15\b/],
+    ['Dời hạn chót thêm 25 phút nữa nhé.', /\b25\b/],
+  ] as const) {
+    assert.equal(prepareAgentTurn(text, 'ask').mode, 'ask', text);
+    const edit = prepareAgentTurn(text, 'ask', { hasRevisableProposal: true });
+    assert.equal(edit.mode, 'act', text);
+    assert.match(edit.content, minutes);
+  }
+});
+
+test('absolute deadline edits with and without accents preserve the requested time', () => {
+  for (const text of ['Đổi hạn chót thành 16:15', 'Doi han chot thanh 16:15']) {
+    assert.equal(prepareAgentTurn(text, 'ask').mode, 'ask', text);
+    const edit = prepareAgentTurn(text, 'ask', { hasRevisableProposal: true });
+    assert.equal(edit.mode, 'act', text);
+    assert.match(edit.content, /16:15/);
+  }
+});
+
+test('a pending proposal does not turn a question or a new assignment into a deadline edit', () => {
+  const pending = { hasRevisableProposal: true };
+  for (const content of [
+    'Cho hạn thêm 15 phút nữa được không?',
+    'Dời hạn thêm 15 phút thì có trùng lịch không?',
+    'Cho han them 15 phut roi cho minh xem lich hom nay',
+  ]) {
+    assert.deepEqual(prepareAgentTurn(content, 'ask', pending), { mode: 'ask', content });
+  }
+  const content = 'Giao việc dọn máng cho anh A lúc 15:00, hạn chót 16:15';
+  assert.deepEqual(prepareAgentTurn(content, 'ask', pending), { mode: 'act', content });
+});
+
 test('the explicit proposal mode remains selected for a short draft clarification', () => {
   assert.equal(resolveAgentSendMode('À, đổi giờ kết thúc sang 6h45', 'act'), 'act');
   assert.equal(resolveAgentSendMode('À, đổi giờ kết thúc sang 6h45', 'ask'), 'ask');

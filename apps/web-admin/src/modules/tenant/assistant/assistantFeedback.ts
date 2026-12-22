@@ -171,8 +171,9 @@ export function workEditText(field: WorkEdit, value: string, locale: string) {
   return prefix + value.replace(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})$/, '$3/$2/$1 $4');
 }
 
-const DEADLINE_SHIFT =
-  /^(?:(?:à|vậy|khoan|actually|then),?\s+)?(?:(?:dời|lùi|doi|đổi|sửa|extend|move)\s+)?(?:the\s+)?(?:hạn(?: chót)?|han(?: chot)?|deadline|due)\s*(?:thêm\s+|them\s+|by\s+|\+\s*)\d{1,4}\s*(?:phút|phut|minutes?|mins?)(?:\s+thôi)?(?:\s*,?\s*(?:mấy cái kia|các mục khác|còn lại|các phần khác) giữ nguyên)?(?:\s+(?:nha|nhé|please))?[.!]?$/iu;
+// Route only whole edits. Keep the original text for Core to validate against the saved proposal.
+const DEADLINE_EDIT =
+  /^(?:(?:a|vay|khoan|actually|then),? )?(?:(?:cho|gia|doi|lui|sua|chinh|extend|move) )?(?:the )?(?:han(?: chot)?|deadline|due)(?: *(?:them |by |\+ *)\d{1,4} *(?:phut|minutes?|mins?)|(?: *: *| )(?:(?:sang|thanh|la|luc|to|at) )?(?:[01]?\d|2[0-3])[:h][0-5]\d)(?: (?:nua|thoi))?(?:,? (?:may cai kia|(?:cac )?(?:thong tin|muc|phan|truong) (?:khac|con lai)|con lai) giu nguyen)?(?: (?:giup|cho) (?:minh|toi|em))?(?: (?:nha|nhe|please))?[.!]?$/u;
 
 const EDIT_WORK =
   /^(?:(?:à|actually),?\s+)?(?:(?:đổi|sửa|thay|chuyển)\s+(?:(?:giờ\s+)?(?:bắt đầu|kết thúc|hạn(?: chót)?|người làm|người thực hiện|công việc|việc|thời lượng)\s+)?(?:sang|thành|bằng)|change\s+(?:the\s+)?(?:start|end|finish|deadline|assignee|task|duration)(?: time)?\s+to|reassign\s+to)\s+\S/iu;
@@ -207,7 +208,15 @@ export const resolveAgentSendMode = (
   if (asked === 'act') return asked;
   const text = content.trim().normalize('NFC');
   // A complete edit can contain “mấy cái kia giữ nguyên”; that is not a question.
-  if (hasRevisableProposal && DEADLINE_SHIFT.test(text)) return 'act';
+  if (hasRevisableProposal) {
+    const folded = text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{M}+/gu, '')
+      .replace(/đ/gu, 'd')
+      .replace(/\s+/gu, ' ');
+    if (DEADLINE_EDIT.test(folded)) return 'act';
+  }
   if (ASSIGNMENT_QUESTION.test(text)) return 'ask';
   if (hasDraftClarification && DRAFT_CANCELLATION.test(text)) return 'act';
   if (LATER_HOLD_OR_LOOKUP.test(text)) return 'ask';
