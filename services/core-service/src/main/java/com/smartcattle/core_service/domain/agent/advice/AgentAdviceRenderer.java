@@ -139,20 +139,22 @@ public class AgentAdviceRenderer {
     RenderedAdvice fallback(AdviceRequest request, boolean rateLimited) {
         Locale locale = locale(request);
         boolean general = request.grounding().contextStatus() == ContextStatus.GENERAL;
+        boolean fcr = FCR.matcher(request.prompt()).find();
         String prompt = FcrAdvice.normalize(request.prompt());
         String key = general ? "agent.advice.fallback.general" : "agent.advice.fallback.header";
         if (rateLimited) key = "agent.advice.provider.busy";
         else if (firstWeekRecords(request)) key = "agent.advice.first-week";
+        else if (fcr) key = "agent.advice.fcr.fallback";
         else if (general && NEW_LOT.matcher(prompt).find() && MONITOR.matcher(prompt).find())
             key = "agent.advice.new-lot";
         StringBuilder content = new StringBuilder(text(key, locale));
         if (rateLimited && firstWeekRecords(request))
             content.append("\n\n").append(text("agent.advice.first-week", locale));
-        if (FCR.matcher(request.prompt()).find())
+        if (fcr)
             content.append("\n\n").append(text("agent.advice.fcr.inputs", locale));
         String warnings = warnings(request, locale);
         if (!general && request.grounding().facts().isEmpty()) {
-            content.append(' ').append(text("agent.advice.fallback.no-data", locale));
+            content.append("\n\n").append(text("agent.advice.fallback.no-data", locale));
         }
         for (Fact fact : request.grounding().facts()) {
             String line = "\n" + factLabel(fact, locale) + ": " + factValue(fact, locale);

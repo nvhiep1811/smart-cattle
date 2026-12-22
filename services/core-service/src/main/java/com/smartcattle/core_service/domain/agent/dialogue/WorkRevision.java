@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CreateRequest;
+import java.text.Normalizer;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashSet;
@@ -12,13 +13,19 @@ import java.util.regex.Pattern;
 /** Only server-validated owner proposals can seed a revision. Never apply a partial parse. */
 record WorkRevision(CreateRequest task, String question) {
     private static final String VERB = "(?:đổi|sửa|thay|chỉnh|dời|lùi|extend|change|update|set|move|edit)";
+    // Only fold deadline syntax, never worker names or task titles.
+    private static final String DUE_PREFIX =
+            "(?:(?:cho|gia|doi|lui|sua|chinh|extend|move) )?(?:the )?(?:han(?: chot)?|deadline|due)";
+    private static final String END = "(?: (?:nua|thoi))?"
+            + "(?:,? (?:may cai kia|(?:cac )?(?:thong tin|muc|phan|truong) (?:khac|con lai)|con lai) giu nguyen)?"
+            + "(?: (?:giup|cho) (?:minh|toi|em))?(?: (?:nha|nhe|please))?[.!]?";
     private static final Pattern DUE_SHIFT = Pattern.compile(
-            "(?iu)(?:(?:dời|lùi)\\s+hạn(?: chót)?\\s+"
-                    + "|(?:(?:dời|lùi|doi|đổi|sửa|extend|move)\\s+)?(?:the\\s+)?(?:hạn(?: chót)?|han(?: chot)?|deadline|due)"
-                    + "\\s*(?:thêm\\s+|them\\s+|by\\s+|\\+\\s*))"
-                    + "(\\d{1,4})\\s*(?:phút|phut|minutes?|mins?)(?:\\s+thôi)?"
-                    + "(?:\\s*,?\\s*(?:mấy cái kia|các mục khác|còn lại|các phần khác) giữ nguyên)?"
-                    + "(?:\\s+(?:nha|nhé|please))?[.!]?");
+            "(?:(?:doi|lui) han(?: chot)? |" + DUE_PREFIX + " *(?:them |by |\\+ *))"
+                    + "(\\d{1,4}) *(?:phut|minutes?|mins?)" + END);
+    private static final Pattern DUE_TIME = Pattern.compile(
+            DUE_PREFIX + "(?: *: *| )(?:(?:sang|thanh|la|luc|to|at) )?(\\d{1,2}[:h]\\d{2})" + END);
+    private static final Pattern DUE_ATTEMPT = Pattern.compile(
+            "^" + DUE_PREFIX + "(?: *(?:them |by |\\+)| (?:thanh|sang|la|luc) \\d)");
     private static final String FIELD = "(?:người làm|người nhận|người thực hiện|giao cho|assignee|reassign|"
             + "công việc|tên việc|việc|title|task|(?:giờ )?bắt đầu|start(?: time)?|"
             + "(?:giờ )?kết thúc|xong|finish(?: time)?|end(?: time)?|hạn(?: chót)?|deadline|due(?: date)?|"
@@ -33,14 +40,23 @@ record WorkRevision(CreateRequest task, String question) {
 
     boolean accepts(String text) {
         if (text != null) text = command(text);
-        return text != null && !text.contains("?") && (text.matches("(?iu)^(?:" + VERB + "|reassign)\\s+.+")
-                || DUE_SHIFT.matcher(text).matches()
+        if (text == null || text.contains("?")) return false;
+        var folded = foldDeadline(text);
+        return text.matches("(?iu)^(?:" + VERB + "|reassign)\\s+.+")
+                || DUE_SHIFT.matcher(folded).matches() || DUE_TIME.matcher(folded).matches()
+                || DUE_ATTEMPT.matcher(folded).find()
                 || PART.matcher(text).matches() && !WorkDraftChecks.isAssignment(text)
-                || "deadline-early".equals(question) && CLOCK_REPLY.matcher(text).matches());
+                || "deadline-early".equals(question) && CLOCK_REPLY.matcher(text).matches();
+    }
+
+    private static String foldDeadline(String text) {
+        return Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "").replace('đ', 'd').replaceAll("\\s+", " ")
+                .replaceFirst("^a,? ", "");
     }
 
     private static String command(String text) {
-        return text.strip().replaceFirst("(?iu)^(?:à|actually|vậy|then|khoan),?\\s+", "");
+        return text.strip().replaceFirst("(?iu)^(?:à|actually|vậy|vay|then|khoan),?\\s+", "");
     }
 
     WorkRevision apply(String edit, LocalDateTime now, Function<String, UUID> member) {
@@ -53,11 +69,15 @@ record WorkRevision(CreateRequest task, String question) {
         var seen = new HashSet<String>();
         var invalid = new WorkRevision(task, "edit");
         String normalized = command(edit);
-        var shift = DUE_SHIFT.matcher(normalized);
+        var folded = foldDeadline(normalized);
+        var shift = DUE_SHIFT.matcher(folded);
+        var absolute = DUE_TIME.matcher(folded);
         if (shift.matches()) {
             int delta = Integer.parseInt(shift.group(1));
             if (delta < 1 || delta > 1440) return invalid;
             normalized = "deadline " + ISO.format(task.dueAt().plusMinutes(delta));
+        } else if (absolute.matches()) {
+            normalized = "deadline " + absolute.group(1).replace('h', ':');
         }
         if ("deadline-early".equals(question) && CLOCK_REPLY.matcher(normalized).matches()) {
             normalized = "deadline " + normalized;

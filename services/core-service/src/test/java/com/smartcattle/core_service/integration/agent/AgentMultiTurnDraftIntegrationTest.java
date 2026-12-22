@@ -462,7 +462,9 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
                 + " lúc 07:00, dự kiến xong " + day + " lúc 07:45, hạn " + day + " lúc 08:00.", 201);
         assertThat(original.at("/data/kind").asString()).isEqualTo("PROPOSAL");
         var first = UUID.fromString(original.at("/data/proposal/proposalId").asString());
-        var edit = draft(key(), "Khoan, dời hạn chót thêm 15 phút thôi, mấy cái kia giữ nguyên nha.", 201);
+        var editKey = key();
+        var instruction = "Cho hạn thêm 15 phút nữa, các thông tin còn lại giữ nguyên nhé";
+        var edit = draft(editKey, instruction, 201);
         var changes = edit.at("/data/proposal/proposedChanges");
         assertThat(changes.path("dueAt").asString()).startsWith(date + "T08:15");
         assertThat(changes.path("assignedMembershipId").asString()).isEqualTo(id);
@@ -470,6 +472,8 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
         assertThat(changes.path("busyUntil").asString()).startsWith(date + "T07:45");
         assertThat(changes.path("title").asString()).isEqualTo("dọn máng ăn");
         var second = UUID.fromString(edit.at("/data/proposal/proposalId").asString());
+        assertThat(draft(editKey, instruction, 201).at("/data/proposal/proposalId").asString())
+                .isEqualTo(second.toString());
         assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?",
                 String.class, first)).isEqualTo("REJECTED");
         assertThat(draft(key(), "Hạn 07:15", 201).at("/data/kind").asString()).isEqualTo("CLARIFICATION");

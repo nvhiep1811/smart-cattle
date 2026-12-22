@@ -27,6 +27,7 @@ FINISH_REQUEST = "Giao việc Dọn máng ăn cho Lô Văn A, bắt đầu 2026-
 FINISH_REQUEST_ON_WIRE = FINISH_REQUEST.replace("Lô Văn A", f"thành viên {MEMBER}")
 FINISH_ON_WIRE = "bận đến 06:45"
 EDIT_ON_WIRE = "Đổi hạn sang 08/12/2026 20:30"
+EXTEND_DUE = "Cho hạn thêm 15 phút nữa, các thông tin còn lại giữ nguyên nhé"
 STOP_DRAFT = "Thôi."
 STOPPED = "Đã dừng bản nháp. Không có đề xuất mới được tạo."
 
@@ -178,13 +179,14 @@ class AgentBrowserSmoke(unittest.TestCase):
                     reply = self.turn(conv, content, "READ", tool, data)
                     return ok(reply, 201)
                 if suffix == "action-drafts":
-                    if content == EDIT_ON_WIRE:
+                    if content in {EDIT_ON_WIRE, EXTEND_DUE}:
                         old = next(item["proposal"] for item in reversed(self.proposals)
                                    if item["proposal"]["conversationId"] == conv)
                         self.assertEqual(old["confirmationStatus"], "PENDING")
                         old.update(confirmationStatus="REJECTED", superseded=True)
                         draft = self.draft(conv, content=content, changes={
-                            **old["proposedChanges"], "dueAt": "2026-12-08T20:30:00",
+                            **old["proposedChanges"],
+                            "dueAt": "2026-12-08T20:15:00" if content == EXTEND_DUE else "2026-12-08T20:30:00",
                         })
                         return ok(draft, 201)
                     if content == REQUEST_ON_WIRE:
@@ -579,6 +581,17 @@ class AgentBrowserSmoke(unittest.TestCase):
         card.last.get_by_role("button", name="Giao việc", exact=True).click()
         expect(card.last.get_by_role("status")).to_have_text("Đã giao")
         self.assertEqual(self.posts[2:], [("confirm", revised), ("execute", revised)])
+
+    def test_natural_deadline_edit_after_reload_is_not_a_lookup_or_execution(self):
+        self.draft(CONV)
+        self.page.reload()
+        cards = self.page.get_by_role("article", name=re.compile("Giao việc"))
+        expect(cards.get_by_role("button", name="Xác nhận", exact=True)).to_be_enabled()
+        self.send(EXTEND_DUE)
+        expect(cards.first.get_by_text("Đã thay bằng đề xuất mới")).to_be_visible()
+        expect(cards.last.get_by_text(re.compile("20:15"))).to_be_visible()
+        expect(cards.last.get_by_role("button", name="Xác nhận", exact=True)).to_be_enabled()
+        self.assertEqual(self.posts, [("action-drafts", EXTEND_DUE)])
 
     def test_failed_inline_edit_is_recoverable_without_another_write(self):
         self.send(REQUEST)

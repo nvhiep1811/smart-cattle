@@ -25,6 +25,35 @@ class AgentWorkDialogueTest {
     private final AgentDraftSourcePolicy policy = new AgentDraftSourcePolicy(
             new OperationsClock(Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE)));
 
+    @Test
+    void naturalDeadlineEditsUseTheSavedDeadlineNotTheFinishOrTheCurrentTime() {
+        var day = NOW.toLocalDate().plusDays(1);
+        var task = new CreateRequest("Dọn máng", "Chuồng A", day.atTime(15, 0), day.atTime(16, 0),
+                Priority.NORMAL, member, day.atTime(15, 30));
+        var open = new WorkRevision(task, null);
+        for (var edit : List.of("Cho hạn thêm 15 phút nữa, các thông tin còn lại giữ nguyên nhé",
+                "cho han them 15 phut nua, cac thong tin con lai giu nguyen nhe",
+                "Dời hạn thêm 15 phút nữa, các thông tin còn lại giữ nguyên nhé",
+                "Gia hạn thêm 15 phút giúp mình", "Doi han chot thanh 16:15", "Hạn chót là 16:15 nhé",
+                "Vay doi han chot thanh 16:15")) {
+            assertThat(open.accepts(edit)).as(edit).isTrue();
+            var revised = open.apply(edit, NOW, unused -> null);
+            assertThat(revised.question()).as(edit).isNull();
+            assertThat(revised.task()).as(edit).isEqualTo(new CreateRequest("Dọn máng", "Chuồng A",
+                    day.atTime(15, 0), day.atTime(16, 15), Priority.NORMAL, member, day.atTime(15, 30)));
+        }
+        for (var invalid : List.of("Cho hạn thêm 15 phút từ lúc bắt đầu", "Cho hạn thêm 0 phút",
+                "Cho hạn thêm 15 phút nữa, đổi người làm", "Doi han chot thanh 25:91")) {
+            assertThat(open.accepts(invalid)).as(invalid).isTrue();
+            var rejected = open.apply(invalid, NOW, unused -> null);
+            assertThat(rejected.question()).as(invalid).isNotNull();
+            assertThat(rejected.task()).isEqualTo(task);
+        }
+        assertThat(open.accepts("Cho hạn thêm 15 phút được không?")).isFalse();
+        assertThat(open.accepts("Cho tôi xem việc quá hạn")).isFalse();
+        assertThat(open.accepts("A task for the new worker")).isFalse();
+    }
+
     private ProposeTyped work(String end) {
         return new ProposeTyped("work_task.create", new ObjectMapper().valueToTree(Map.of(
                 "title", "Tắm bò", "priority", "NORMAL", "assignedMembershipId", member.toString(),
