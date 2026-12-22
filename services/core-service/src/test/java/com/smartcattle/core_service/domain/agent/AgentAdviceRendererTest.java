@@ -15,6 +15,28 @@ class AgentAdviceRendererTest {
     private final AgentAdviceRenderer renderer = new AgentAdviceRenderer();
 
     @Test
+    void fallbackExplainsThatFcrGuidanceIsGeneralRatherThanReportingTotalFailure() {
+        var context = new Grounding(ContextStatus.GENERAL, null, null, List.of(), List.of(),
+                false, List.of("REFERENCE_ONLY"), Set.of());
+        var vi = renderer.fallback(new AdviceRequest("FCR là gì?", "vi", context));
+        assertThat(vi.data().generation()).isEqualTo(Generation.FALLBACK);
+        assertThat(vi.content()).containsIgnoringCase("hướng dẫn chung").contains("không dương")
+                .doesNotContain("Chưa tạo được tư vấn");
+        var en = renderer.fallback(new AdviceRequest("Explain FCR", "en", context));
+        assertThat(en.data().generation()).isEqualTo(Generation.FALLBACK);
+        assertThat(en.content()).containsIgnoringCase("general guidance").contains("negative")
+                .doesNotContain("Generated advice unavailable");
+        var missing = new Grounding(ContextStatus.NO_DATA, "fcr.summary", Instant.EPOCH,
+                List.of(), List.of(), false, List.of("REFERENCE_ONLY", "NO_RECORDED_DATA"), Set.of());
+        var scoped = renderer.fallback(new AdviceRequest("FCR của lô A", "vi", missing));
+        assertThat(scoped.data().contextStatus()).isEqualTo(ContextStatus.NO_DATA);
+        assertThat(scoped.content()).containsIgnoringCase("hướng dẫn chung").contains("\n\nChưa có dữ liệu")
+                .doesNotContain("Chưa tạo được tư vấn");
+        assertThat(renderer.fallback(new AdviceRequest("FCR for lot A", "en", missing)).content())
+                .contains("\n\nNo recorded data").doesNotContain("Generated advice unavailable");
+    }
+
+    @Test
     void failedGeneralAdviceSuggestsRetryRatherThanClaimingRecordsAreMissing() {
         var context = new Grounding(ContextStatus.GENERAL, null, null, List.of(), List.of(),
                 false, List.of("REFERENCE_ONLY"), Set.of());
