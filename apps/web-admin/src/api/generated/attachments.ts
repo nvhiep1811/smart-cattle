@@ -231,6 +231,7 @@ export interface components {
         | 'VACCINATION_EVIDENCE'
         | 'WORK_TASK_EVIDENCE'
         | 'HEALTH_RECORD_EVIDENCE'
+        | 'LATE_HEALTH_EVIDENCE'
         | 'LOT_DOCUMENT'
         | 'LOT_DOCUMENT_CREATE';
       /** Format: uuid */

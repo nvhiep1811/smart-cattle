@@ -15,6 +15,7 @@ import { useFarmSession } from '@/hooks/useFarmSession';
 import { localNow, whenOf } from '@/modules/tenant/approvals/reviewLabels';
 import { CarePanelHeader } from '@/modules/tenant/lots/components/CareDayPanel';
 import { CasePanel } from '../components/CasePanel';
+import { LateReports } from '../components/LateReports';
 import {
   CULLING,
   OUTCOME,
@@ -101,7 +102,7 @@ const ALL_BARNS = 'ALL';
 
 export const HealthBookPage: React.FC = () => {
   const { t } = useLingui();
-  const { role } = useFarmSession();
+  const { role, currentFarmId } = useFarmSession();
   const owner = role === 'FARM_OWNER';
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<Tab>('WAITING');
@@ -222,28 +223,31 @@ export const HealthBookPage: React.FC = () => {
             />
           }
           actions={
-            <SegmentedTabs
-              label={t`Ca bệnh`}
-              value={tab}
-              onChange={(t) => {
-                setTab(t);
-                setBarn(ALL_BARNS);
-                setParams({}, { replace: true });
-              }}
-              tabs={TABS.map((t) => ({
-                key: t.key,
-                label: t.label,
-                count:
-                  t.key === 'WAITING'
-                    ? waiting.length
-                    : t.key === 'ACTIVE'
-                      ? openCases.length -
-                        waiting.length +
-                        (closed.data ?? []).filter(isCulling).length
-                      : undefined,
-                alert: t.key === 'WAITING',
-              }))}
-            />
+            <>
+              {currentFarmId && <LateReports key={currentFarmId} farmId={currentFarmId} />}
+              <SegmentedTabs
+                label={t`Ca bệnh`}
+                value={tab}
+                onChange={(t) => {
+                  setTab(t);
+                  setBarn(ALL_BARNS);
+                  setParams({}, { replace: true });
+                }}
+                tabs={TABS.map((t) => ({
+                  key: t.key,
+                  label: t.label,
+                  count:
+                    t.key === 'WAITING'
+                      ? waiting.length
+                      : t.key === 'ACTIVE'
+                        ? openCases.length -
+                          waiting.length +
+                          (closed.data ?? []).filter(isCulling).length
+                        : undefined,
+                  alert: t.key === 'WAITING',
+                }))}
+              />
+            </>
           }
         />
       }

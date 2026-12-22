@@ -4791,6 +4791,70 @@ export interface paths {
     patch: operations['updateMedication'];
     trace?: never;
   };
+  '/late-health-reports': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** Owner only, newest first, 20 reports per page */
+    get: operations['listLateHealthReports'];
+    put?: never;
+    /** Preserve an observation for owner review only after a confirmed sale */
+    post: operations['submitLateHealthReport'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/late-health-reports/{id}/photos': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** Bound evidence for the submitting worker or the farm owner */
+    get: operations['listLateHealthPhotos'];
+    put?: never;
+    /**
+     * Bind READY LATE_HEALTH_EVIDENCE images to the sender's report within 24 hours
+     * @description Up to ten photos total. Replaying the same ordered batch is idempotent.
+     */
+    post: operations['bindLateHealthPhotos'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/late-health-reports/{id}/review': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record the owner's review without changing the sale or cattle status */
+    post: operations['reviewLateHealthReport'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/health-records': {
     parameters: {
       query?: never;
@@ -9279,6 +9343,31 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    LateObservation: {
+      observation: components['schemas']['HealthRequest'];
+      weightKg?: number | null;
+      photoCount?: number | null;
+    };
+    LateReport: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      saleId: string;
+      cattleCode: string;
+      /** @description Sale time in farm local time */
+      soldAt: string;
+      /** Format: uuid */
+      reporterId: string;
+      reporterName?: string | null;
+      /** Format: date-time */
+      receivedAt: string;
+      report: components['schemas']['LateObservation'];
+      /** Format: date-time */
+      reviewedAt?: string | null;
+      /** Format: uuid */
+      reviewerId?: string | null;
+      reviewNote?: string | null;
+    };
     AccountSession: {
       /**
        * Format: uuid
@@ -11793,6 +11882,7 @@ export interface components {
         | 'VACCINATION_EVIDENCE'
         | 'WORK_TASK_EVIDENCE'
         | 'HEALTH_RECORD_EVIDENCE'
+        | 'LATE_HEALTH_EVIDENCE'
         | 'LOT_DOCUMENT'
         | 'LOT_DOCUMENT_CREATE';
       /** Format: uuid */
@@ -15644,6 +15734,29 @@ export interface components {
       /** @description Confirms a > 3x / < 1/3 reference price change on purpose; otherwise 409 PRICE_JUMP_UNCONFIRMED. */
       confirmPriceJump?: boolean;
     };
+    HealthRequest: {
+      /** Format: uuid */
+      cattleId: string;
+      /**
+       * @description Local business date-time in configured operations zone, without UTC offset.
+       * @example 2026-01-02T08:00:00
+       */
+      observedAt: string;
+      symptoms: string;
+      temperature?: number | null;
+      /** @enum {string} */
+      severity?: 'MILD' | 'MODERATE' | 'SEVERE';
+      followUp?: string | null;
+      note?: string | null;
+      /** @description Picked sign codes (GET /health-signs, openapi-health-cases-v1.yaml). With signs the server triages the report and sets severity itself: PULL out now = SEVERE, WATCH = MODERATE, NOTE = MILD. severity is required only without signs. */
+      signs?: string[] | null;
+      /** @description The reporter separated the cow at once; only when the signs pull it out (else 400). MOVED moves it into toBarnId, an isolation barn with room (400 other barn, 409 full); the cow keeps its lot. IN_PLACE: tied or penned apart where it stands. */
+      separation?: {
+        /** @enum {string} */
+        mode: 'MOVED' | 'IN_PLACE';
+        toBarnId?: string | null;
+      } | null;
+    };
     HealthRecord: {
       /** @enum {string} */
       recordStatus?: 'ACTIVE' | 'VOIDED';
@@ -15678,29 +15791,6 @@ export interface components {
         items: components['schemas']['HealthRecord'][];
         page: components['schemas']['PageMetadata'];
       };
-    };
-    HealthRequest: {
-      /** Format: uuid */
-      cattleId: string;
-      /**
-       * @description Local business date-time in configured operations zone, without UTC offset.
-       * @example 2026-01-02T08:00:00
-       */
-      observedAt: string;
-      symptoms: string;
-      temperature?: number | null;
-      /** @enum {string} */
-      severity?: 'MILD' | 'MODERATE' | 'SEVERE';
-      followUp?: string | null;
-      note?: string | null;
-      /** @description Picked sign codes (GET /health-signs, openapi-health-cases-v1.yaml). With signs the server triages the report and sets severity itself: PULL out now = SEVERE, WATCH = MODERATE, NOTE = MILD. severity is required only without signs. */
-      signs?: string[] | null;
-      /** @description The reporter separated the cow at once; only when the signs pull it out (else 400). MOVED moves it into toBarnId, an isolation barn with room (400 other barn, 409 full); the cow keeps its lot. IN_PLACE: tied or penned apart where it stands. */
-      separation?: {
-        /** @enum {string} */
-        mode: 'MOVED' | 'IN_PLACE';
-        toBarnId?: string | null;
-      } | null;
     };
     HealthRecordEnvelope: components['schemas']['ApiResponse'] & {
       data: components['schemas']['HealthRecord'];
@@ -18222,6 +18312,7 @@ export interface components {
         | 'WITHDRAWAL_PERIOD_ACTIVE'
         | 'WITHDRAWAL_PERIOD_UNKNOWN'
         | 'ACTIVE_TREATMENT_INCOMPLETE'
+        | 'URGENT_HEALTH_REVIEW_PENDING'
         | null;
       /** @description When the withdrawal ends (local business time) */
       clearAt?: string | null;
@@ -18672,6 +18763,20 @@ export interface components {
     };
   };
   responses: {
+    /** @description Idempotent receipt; no change to cattle, clinical records or sales */
+    LateReceipt: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ApiResponse'] & {
+          data?: {
+            /** Format: uuid */
+            id: string;
+          };
+        };
+      };
+    };
     /** @description Pending plan change, when present. */
     OwnerScheduledChangeResult: {
       headers: {
@@ -29361,6 +29466,209 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+    };
+  };
+  listLateHealthReports: {
+    parameters: {
+      query?: {
+        reviewed?: boolean;
+        page?: number;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Observations received after sale */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['LateReport'][];
+          };
+        };
+      };
+      /** @description Owner only */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  submitLateHealthReport: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LateObservation'];
+      };
+    };
+    responses: {
+      201: components['responses']['LateReceipt'];
+      /** @description Invalid observation */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Access denied */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Cattle not found in farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No confirmed sale or conflicting key */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listLateHealthPhotos: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Ordered list of attachment FileSummary objects */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Report not accessible */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  bindLateHealthPhotos: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          attachmentIds: string[];
+        };
+      };
+    };
+    responses: {
+      /** @description Ordered list of all bound photos */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Report or image not accessible */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Upload window closed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  reviewLateHealthReport: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          note: string;
+        };
+      };
+    };
+    responses: {
+      200: components['responses']['LateReceipt'];
+      /** @description Owner only */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Report not found in farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Already reviewed or conflicting key */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
     };
   };
   listHealthRecord: {

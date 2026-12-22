@@ -117,8 +117,13 @@ export const useDeliver = () => {
   const farmId = useFarmId();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ planId, ...body }: { planId: string } & Parameters<typeof deliver>[2]) =>
-      deliver(farmId, planId, body, newIdempotencyKey()),
+    mutationFn: ({
+      planId,
+      idempotencyKey,
+      ...body
+    }: { planId: string; idempotencyKey: string } & Parameters<typeof deliver>[2]) =>
+      deliver(farmId, planId, body, idempotencyKey),
+    retry: false,
     onSettled: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: saleKeys.all(farmId) }),
