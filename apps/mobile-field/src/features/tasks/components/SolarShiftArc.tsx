@@ -166,7 +166,7 @@ interface SolarShiftArcProps {
   currentTimeStr?: string; // "realtime" or static like "09:40"
   shiftStartStr?: string;
   shiftEndStr?: string;
-  onPressActiveTask?: () => void;
+  onPressActiveTask?: (taskId: string) => void;
   onPressDot?: (item: TimelineShiftItem) => void;
   /** Real sunrise/sunset for the farm today; the moon and sun swap there. Defaults to 06:00/18:00. */
   sun?: SunTimes;
@@ -661,7 +661,7 @@ export function SolarShiftArc({
                 task={displayTask}
                 onPressAction={() => {
                   if (selectedItem) setSelectedDotId(null);
-                  onPressActiveTask?.();
+                  onPressActiveTask?.(displayTask.id);
                 }}
               />
             ) : (
@@ -923,7 +923,7 @@ export function SolarShiftArc({
                 task={displayTask}
                 onPressAction={() => {
                   if (selectedItem) setSelectedDotId(null);
-                  onPressActiveTask?.();
+                  onPressActiveTask?.(displayTask.id);
                 }}
               />
             ) : (

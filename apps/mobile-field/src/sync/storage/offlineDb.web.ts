@@ -16,8 +16,8 @@ const keys = () => {
 };
 
 export const kvStorage: KeyValueStorage = {
-  getItem: (key) => ls()?.getItem(key) ?? null,
-  setItem: (key, value) => ls()?.setItem(key, value),
+  getItem: (key) => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
   removeItem: (key) => ls()?.removeItem(key),
 };
 

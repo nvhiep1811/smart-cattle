@@ -3,6 +3,8 @@ import { useCallback, useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import { bindStepPhotos, photographTarget } from '@/api/acceptance.api';
 import { api, ApiError, ensureFreshSession } from '@/api/client';
+import { updateTaskProgress } from '@/api/tasks.api';
+import { deliverObservation, releaseObservationPhotos } from '@/features/health';
 import { useSession } from '@/features/auth';
 import {
   clearTaskEvidence,
@@ -25,6 +27,12 @@ const EVERY_MS = 15_000;
 
 const send = async (item: OutboxItem, isCurrent: () => boolean): Promise<void | 'skipped'> => {
   try {
+    if (item.kind === 'health-report') {
+      await deliverObservation(item, isCurrent);
+      noteAnswer();
+      return;
+    }
+
     if (item.kind === 'step-photo' && item.photo && item.taskId) {
       const { localUri, step, width, height, takenAt } = item.photo;
       let attachmentId = item.photo.attachmentId;
@@ -88,6 +96,18 @@ const send = async (item: OutboxItem, isCurrent: () => boolean): Promise<void | 
       return;
     }
 
+    if (item.kind === 'task-progress') {
+      if (!item.taskId || item.request.path !== `/work-tasks/${item.taskId}/progress`)
+        throw new ApiError(400, 'INVALID_INPUT', 'Invalid task reference');
+      await updateTaskProgress(
+        item.farmId,
+        item.taskId,
+        item.request.body as Parameters<typeof updateTaskProgress>[2],
+        item.id,
+      );
+      noteAnswer();
+      return;
+    }
     await api(item.request.path, {
       method: item.request.method,
       body: item.request.body,
@@ -134,7 +154,12 @@ export function OutboxRunner() {
       return; // no answer: tried again later; session ended: the work stays for the same person
     }
     if (!worker.isCurrent()) return;
-    const result = await outbox.flush(send, describe);
+    const result = await outbox
+      .flush(send, describe, (item) => {
+        if (item.kind === 'health-report') releaseObservationPhotos(item.cowPhoto);
+      })
+      .catch(() => null);
+    if (!result) return; // Storage failure is exposed by useOutbox, not a network failure.
     if (!worker.isCurrent()) return;
     if (result.sent > 0) {
       void requestFarmSync('OUTBOX_FLUSH', result.sent);
@@ -143,7 +168,10 @@ export function OutboxRunner() {
   }, [client, farmId, userId]);
 
   useEffect(() => {
-    void outbox.load().then(flush);
+    void outbox
+      .load()
+      .then(flush)
+      .catch(() => undefined);
     setOutboxFlusher(flush);
     return () => setOutboxFlusher(null);
   }, [flush]);

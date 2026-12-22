@@ -214,9 +214,9 @@ export function HomeScreen() {
   );
 
   // A task opens its run screen: what to hand in, then start and finish it there.
-  const handlePressActiveTask = useCallback(() => {
-    if (activeTask) router.push(`/task/${activeTask.id}`);
-  }, [activeTask]);
+  const handlePressActiveTask = useCallback((taskId: string) => {
+    router.push(`/task/${taskId}`);
+  }, []);
 
   // Quick entry for "Việc khác": capture evidence photo + note and send to owner for +1 pt approval.
   const openOtherWork = useCallback(() => {

@@ -25,12 +25,12 @@ msgstr "· auto-stamped"
 #~ msgstr "· optional"
 
 #. placeholder {0}: look.title
-#: src/features/health/screens/ReportScreen.tsx:498
+#: src/features/health/screens/ReportScreen.tsx:531
 msgid "{0} · dấu hiệu lây"
 msgstr "{0} · signs of contagion"
 
 #. placeholder {0}: stamp(scan.analyzedAt)
-#: src/features/cattle/screens/CowScreen.tsx:583
+#: src/features/cattle/screens/CowScreen.tsx:595
 msgid "{0} · lúc nhập"
 msgstr "{0} · at intake"
 
@@ -158,10 +158,14 @@ msgid "{ahead} việc còn lại"
 msgstr "{ahead, plural, one {# task left} other {# tasks left}}"
 
 #: src/features/tasks/components/OutboxSheet.tsx:85
-msgid "{at} · Chờ có mạng"
-msgstr "{at} · Waiting for signal"
+#~ msgid "{at} · Chờ có mạng"
+#~ msgstr "{at} · Waiting for signal"
 
-#: src/features/tasks/components/OutboxSheet.tsx:84
+#: src/features/tasks/components/OutboxSheet.tsx:115
+msgid "{at} · Đã lưu trên máy, chờ gửi"
+msgstr "{at} · Saved on this device, waiting to send"
+
+#: src/features/tasks/components/OutboxSheet.tsx:112
 msgid "{at} · Không gửi được: {why}"
 msgstr "{at} · Not sent: {why}"
 
@@ -199,7 +203,7 @@ msgid "{count} việc đã xong"
 msgstr "{count} done"
 
 #: src/features/tasks/screens/PhotoRunScreen.tsx:75
-#: src/features/tasks/screens/TaskRunScreen.tsx:199
+#: src/features/tasks/screens/TaskRunScreen.tsx:227
 #: src/features/tasks/screens/VaccRunScreen.tsx:118
 msgid "{cowCount} con"
 msgstr "{cowCount, plural, one {# animal} other {# animals}}"
@@ -338,7 +342,7 @@ msgid "AI {k}"
 msgstr "AI {k}"
 
 #. placeholder {0}: Math.round(scan.confidence)
-#: src/features/cattle/screens/CowScreen.tsx:614
+#: src/features/cattle/screens/CowScreen.tsx:626
 msgid "AI chắc {0} phần trăm"
 msgstr "AI confidence: {0} percent"
 
@@ -413,7 +417,7 @@ msgstr "Photo {0}"
 msgid "ảnh {0}/{MAX_PHOTOS}"
 msgstr "photo {0}/{MAX_PHOTOS}"
 
-#: src/features/health/screens/ReportScreen.tsx:549
+#: src/features/health/screens/ReportScreen.tsx:578
 msgid "Ảnh {code}"
 msgstr "Photo {code}"
 
@@ -482,11 +486,11 @@ msgstr "Close-up {number}, no visible signs"
 msgid "Ảnh cận da {number}: chụp ảnh AI"
 msgstr "Close-up {number}: take a photo for AI screening"
 
-#: src/features/health/screens/ReadingsScreen.tsx:290
+#: src/features/health/screens/ReadingsScreen.tsx:292
 msgid "Ảnh cận da còn thiếu: {count}"
 msgstr "Close-ups missing: {count}"
 
-#: src/features/health/screens/ReadingsScreen.tsx:344
+#: src/features/health/screens/ReadingsScreen.tsx:346
 msgid "Ảnh cận da vừa quét lại nghi LSD. Chạm vào ảnh để chọn vị trí rồi gửi."
 msgstr "The new scan flagged possible LSD. Tap the photo to mark the location before sending."
 
@@ -495,30 +499,29 @@ msgid "Ảnh chưa rõ"
 msgstr "Photo not clear"
 
 #. js-lingui-explicit-id
-#: src/features/health/utils/readings.ts:193
-msgid "field.readings.missing"
-msgstr "The photo has expired on the server. Tap it to upload again."
-
-#. js-lingui-explicit-id
 #: src/features/scan/utils/labels.ts:86
 msgid "scan.error.scope"
 msgstr "The photo is outside the scope for cattle skin screening. Please retake it."
 
-#: src/features/cattle/screens/CowScreen.tsx:560
+#: src/features/cattle/screens/CowScreen.tsx:572
 msgid "Ảnh da {code}"
 msgstr "Skin photo for {code}"
 
-#: src/features/health/screens/ReadingsScreen.tsx:295
+#: src/features/health/screens/ReadingsScreen.tsx:297
 msgid "Ảnh da đang tải"
 msgstr "Uploading skin photos"
 
-#: src/features/health/screens/ReportScreen.tsx:543
+#: src/features/health/screens/ReportScreen.tsx:572
 msgid "Ảnh đi kèm phiếu báo: thêm dấu hiệu, nhiệt hoặc ghi chú"
 msgstr "To attach a photo, add a symptom, temperature or note"
 
+#: src/features/health/components/LateReportReceipt.tsx:35
+#~ msgid "Ảnh không được gửi kèm phiếu đối chiếu."
+#~ msgstr "Photos were not attached to the review report."
+
 #. js-lingui-explicit-id
-#: src/features/evidence/utils/stepPhotoUpload.ts:100
-#: src/features/tasks/components/OutboxSheet.tsx:66
+#: src/features/evidence/utils/stepPhotoUpload.ts:101
+#: src/features/tasks/components/OutboxSheet.tsx:88
 msgid "field.stepPhotoUpload.invalid"
 msgstr "Invalid photo. Retake it."
 
@@ -589,12 +592,12 @@ msgid "Ảnh quá xa, chụp gần vùng da hơn."
 msgstr "Too far: shoot closer to the skin."
 
 #. js-lingui-explicit-id
-#: src/features/evidence/utils/stepPhotoUpload.ts:42
-#: src/features/tasks/components/OutboxSheet.tsx:71
+#: src/features/evidence/utils/stepPhotoUpload.ts:43
+#: src/features/tasks/components/OutboxSheet.tsx:93
 msgid "field.stepPhotoUpload.missing"
 msgstr "Temporary photo no longer available. Retake it."
 
-#: src/features/cattle/screens/CowScreen.tsx:604
+#: src/features/cattle/screens/CowScreen.tsx:616
 msgid "Ảnh thường"
 msgstr "Standard photo"
 
@@ -644,6 +647,10 @@ msgstr "You can scan the photo again."
 msgid "mobile.recovery.help"
 msgstr "Try opening this screen again. If the problem continues, contact your manager."
 
+#: src/features/tasks/components/ProgressEditor.tsx:138
+msgid "Bản đã nhập"
+msgstr "Your entry"
+
 #: src/features/auth/screens/ChangePasswordScreen.tsx:36
 msgid "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau."
 msgstr "Too many attempts. Please try again later."
@@ -683,6 +690,10 @@ msgstr "Daytime"
 msgid "Bản nháp đã dừng"
 msgstr "Draft cancelled"
 
+#: src/features/tasks/components/ProgressEditor.tsx:151
+msgid "Bản trên máy chủ"
+msgstr "Server version"
+
 #. js-lingui-explicit-id
 #: src/features/support/utils/timelineMilestones.ts:43
 msgid "field.timelineMilestones.confirm"
@@ -692,7 +703,8 @@ msgstr "Your confirmation"
 msgid "bao"
 msgstr "bags"
 
-#: src/features/health/screens/ReportScreen.tsx:475
+#: src/features/cattle/screens/CowScreen.tsx:272
+#: src/features/health/screens/ReportScreen.tsx:508
 msgid "Báo bất thường"
 msgstr "Report an issue"
 
@@ -721,6 +733,10 @@ msgstr "REPORT NOW"
 msgid "Báo sự cố kèm ảnh để chủ trại xử lý."
 msgstr "Report a problem with photos for the owner to handle."
 
+#: src/features/tasks/components/OutboxSheet.tsx:42
+msgid "Báo sức khỏe"
+msgstr "Health report"
+
 #: src/features/auth/screens/LoginScreen.tsx:64
 msgid "Bật"
 msgstr "Enable"
@@ -742,7 +758,7 @@ msgstr "Start"
 #: src/features/tasks/screens/CheckRunScreen.tsx:407
 #: src/features/tasks/screens/CowRunScreen.tsx:297
 #: src/features/tasks/screens/PhotoRunScreen.tsx:87
-#: src/features/tasks/screens/TaskRunScreen.tsx:232
+#: src/features/tasks/screens/TaskRunScreen.tsx:260
 msgid "Bắt đầu làm"
 msgstr "Start"
 
@@ -750,7 +766,7 @@ msgstr "Start"
 msgid "Bắt đầu làm việc"
 msgstr "Start working"
 
-#: src/features/tasks/components/OutboxSheet.tsx:33
+#: src/features/tasks/components/OutboxSheet.tsx:36
 msgid "Bắt đầu việc"
 msgstr "Start task"
 
@@ -786,8 +802,8 @@ msgstr "Dawn"
 #: src/features/assistant/components/labels.ts:119
 #: src/features/health/components/MeasureGroup.tsx:113
 #: src/features/health/components/ReadingsSent.tsx:71
-#: src/features/health/screens/ReportScreen.tsx:95
-#: src/features/health/screens/ReportScreen.tsx:321
+#: src/features/health/screens/ReportScreen.tsx:96
+#: src/features/health/screens/ReportScreen.tsx:354
 msgid "Bình thường"
 msgstr "Normal"
 
@@ -799,13 +815,14 @@ msgid "Bò"
 msgstr "Cattle"
 
 #: src/features/assistant/components/AssistantSheet.tsx:486
-#: src/features/tasks/components/OutboxSheet.tsx:98
+#: src/features/tasks/components/OutboxSheet.tsx:130
+#: src/features/tasks/components/OutboxSheet.tsx:136
 #: src/features/tasks/components/PaperSheet.tsx:123
 msgid "Bỏ"
 msgstr "Discard"
 
 #. placeholder {0}: s.label
-#: src/features/health/screens/ReportScreen.tsx:388
+#: src/features/health/screens/ReportScreen.tsx:421
 msgid "Bỏ {0}"
 msgstr "Remove {0}"
 
@@ -819,7 +836,7 @@ msgstr "Remove {0}"
 msgid "Bò {cowCode}"
 msgstr "Animal {cowCode}"
 
-#: src/features/health/screens/ReadingsScreen.tsx:106
+#: src/features/health/screens/ReadingsScreen.tsx:107
 #: src/features/scan/screens/ScanScreen.tsx:142
 msgid "Bò {cowCode}, đổi bò"
 msgstr "Animal {cowCode}, change animal"
@@ -841,7 +858,7 @@ msgstr "Remove photo {0}"
 msgid "Bỏ ảnh cận trên mặt này trước rồi chụp lại."
 msgstr "Remove the close-up on this side before retaking the photo."
 
-#: src/features/health/screens/ReadingsScreen.tsx:273
+#: src/features/health/screens/ReadingsScreen.tsx:275
 msgid "Bộ ảnh da"
 msgstr "Skin photos"
 
@@ -852,6 +869,14 @@ msgstr "SKIN PHOTOS"
 #: src/features/tasks/screens/CheckRunScreen.tsx:311
 msgid "Bộ ảnh da · {setDay}"
 msgstr "Skin set · {setDay}"
+
+#: src/features/health/components/LateReportReceipt.tsx:27
+msgid "Bò đã bán. Báo cáo đã được lưu riêng để chủ trại đối chiếu."
+msgstr "This animal has been sold. The report was saved separately for the farm owner to review."
+
+#: src/features/tasks/components/OutboxSheet.tsx:133
+msgid "Bỏ dữ liệu chưa gửi?"
+msgstr "Discard unsent data?"
 
 #: src/features/tasks/screens/MonthScreen.tsx:95
 msgid "Bỏ lỡ · chủ trại xử lý"
@@ -968,8 +993,8 @@ msgstr "Full month"
 msgid "Cả trang trong khung, thẳng, đủ sáng"
 msgstr "Keep the entire page in frame, straight and well lit"
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:189
-#: src/features/tasks/screens/TaskRunScreen.tsx:193
+#: src/features/tasks/screens/TaskRunScreen.tsx:217
+#: src/features/tasks/screens/TaskRunScreen.tsx:221
 msgid "Các bước"
 msgstr "Steps"
 
@@ -977,9 +1002,9 @@ msgstr "Steps"
 #~ msgid "Các chuồng đang nuôi bao nhiêu con?"
 #~ msgstr "How many cattle are in each barn?"
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:181
-#: src/features/tasks/screens/TaskRunScreen.tsx:187
-#: src/features/tasks/screens/TaskRunScreen.tsx:199
+#: src/features/tasks/screens/TaskRunScreen.tsx:209
+#: src/features/tasks/screens/TaskRunScreen.tsx:215
+#: src/features/tasks/screens/TaskRunScreen.tsx:227
 msgid "Các con"
 msgstr "Animals"
 
@@ -1050,8 +1075,8 @@ msgstr "Feed, medicine, tools"
 #: src/features/cattle/screens/CowScreen.tsx:247
 #: src/features/health/components/MeasureGroup.tsx:129
 #: src/features/health/components/ReadingsSent.tsx:78
-#: src/features/health/screens/ReadingsScreen.tsx:272
-#: src/features/health/screens/ReportScreen.tsx:456
+#: src/features/health/screens/ReadingsScreen.tsx:274
+#: src/features/health/screens/ReportScreen.tsx:489
 #: src/features/tasks/screens/CheckRunScreen.tsx:294
 #: src/features/tasks/screens/IntakeRunScreen.tsx:92
 msgid "Cân"
@@ -1063,7 +1088,7 @@ msgstr "Weight"
 msgid "Cân {0}{1}"
 msgstr "Weight {0}{1}"
 
-#: src/features/health/screens/ReadingsScreen.tsx:473
+#: src/features/health/screens/ReadingsScreen.tsx:504
 #: src/features/tasks/screens/CheckRunScreen.tsx:187
 msgid "Cân & giao bò"
 msgstr "Weigh & load"
@@ -1105,12 +1130,18 @@ msgstr "Use at least 8 characters."
 msgid "field.taxonomy.weight"
 msgstr "Weight (kg)"
 
+#: src/features/health/components/PreviewRecovery.tsx:52
+#: src/features/health/screens/ReadingsScreen.tsx:410
+#: src/features/health/screens/ReportScreen.tsx:296
+msgid "Cần kiểm tra trong Chờ gửi"
+msgstr "Check the outbox"
+
 #: src/features/tasks/components/ActiveTaskCard.tsx:29
 msgid "CẦN LÀM LẠI"
 msgstr "REDO REQUIRED"
 
 #. placeholder {0}: noteOf.get(t.id) ?? tr`chủ trại trả lại`
-#: src/features/tasks/hooks/index.ts:623
+#: src/features/tasks/hooks/index.ts:607
 msgid "Cần làm lại · {0}"
 msgstr "Redo required · {0}"
 
@@ -1124,7 +1155,7 @@ msgstr "Weight on arrival"
 
 #: src/features/assistant/components/labels.ts:37
 #: src/features/assistant/components/labels.ts:62
-#: src/features/health/screens/ReportScreen.tsx:457
+#: src/features/health/screens/ReportScreen.tsx:490
 msgid "Cân nặng"
 msgstr "Weight"
 
@@ -1132,10 +1163,14 @@ msgstr "Weight"
 msgid "Cân nặng, kilôgam"
 msgstr "Weight in kilograms"
 
-#: src/features/health/screens/ReadingsScreen.tsx:303
-#: src/features/health/screens/ReportScreen.tsx:179
+#: src/features/health/screens/ReadingsScreen.tsx:305
+#: src/features/health/screens/ReportScreen.tsx:178
 msgid "Cân phải lớn hơn 0"
 msgstr "Weight must be greater than 0"
+
+#: src/features/tasks/components/OutboxSheet.tsx:74
+msgid "Cần quét lại ảnh cận da. Thao tác này dùng lượt AI."
+msgstr "Scan the close-ups again. This uses your AI quota."
 
 #: src/features/evidence/components/EvidenceCamera.tsx:135
 msgid "Cần quyền camera để chụp bằng chứng tại chỗ."
@@ -1165,6 +1200,10 @@ msgstr "Needs more information"
 msgid "Cần xác nhận"
 msgstr "To confirm"
 
+#: src/features/tasks/components/OutboxSheet.tsx:80
+msgid "Cần xử lý mục trước của việc này."
+msgstr "Resolve the earlier item for this task first."
+
 #: src/features/assistant/components/labels.ts:120
 msgid "Cao"
 msgstr "High"
@@ -1173,9 +1212,9 @@ msgstr "High"
 msgid "Cập nhật"
 msgstr "Update"
 
-#: src/features/health/screens/ReadingsScreen.tsx:79
-#: src/features/health/screens/ReadingsScreen.tsx:132
-#: src/features/health/screens/ReadingsScreen.tsx:473
+#: src/features/health/screens/ReadingsScreen.tsx:80
+#: src/features/health/screens/ReadingsScreen.tsx:133
+#: src/features/health/screens/ReadingsScreen.tsx:504
 #: src/features/tasks/screens/CheckRunScreen.tsx:187
 msgid "Cập nhật thông số"
 msgstr "Readings update"
@@ -1198,6 +1237,11 @@ msgstr "Update readings"
 #: src/features/tasks/screens/CheckRunScreen.tsx:534
 msgid "Cập nhật thông số đã gửi"
 msgstr "Readings sent"
+
+#: src/features/tasks/components/OutboxSheet.tsx:35
+#: src/features/tasks/screens/TaskRunScreen.tsx:362
+msgid "Cập nhật tiến độ"
+msgstr "Update progress"
 
 #: src/features/profile/screens/NotificationPreferencesScreen.tsx:168
 msgid "Cấp quyền trên điện thoại này"
@@ -1236,7 +1280,7 @@ msgstr "Tap a day to see its tasks. The month calendar and other work are here t
 msgid "Chạm một việc để xem các bước. Việc đã xong nằm trong Lịch sử."
 msgstr "Tap a task to see its steps. Finished tasks are in History."
 
-#: src/features/tasks/hooks/index.ts:124
+#: src/features/tasks/hooks/index.ts:110
 msgid "Chăm sóc & vệ sinh chuồng"
 msgstr "Care & barn cleaning"
 
@@ -1283,7 +1327,7 @@ msgstr "Track tasks"
 msgid "Chỉ chụp tại chỗ, không chọn ảnh có sẵn"
 msgstr "Take a photo on site. Gallery photos are not allowed."
 
-#: src/features/health/screens/ReportScreen.tsx:98
+#: src/features/health/screens/ReportScreen.tsx:99
 msgid "Chỉ lưu số đo, không mở ca"
 msgstr "Save readings only, without opening a case"
 
@@ -1299,7 +1343,7 @@ msgstr "The breakdown by barn or batch is incomplete."
 msgid "Cho ăn"
 msgstr "Feeding"
 
-#: src/features/tasks/hooks/index.ts:122
+#: src/features/tasks/hooks/index.ts:108
 msgid "Cho ăn theo khẩu phần"
 msgstr "Feed by ration"
 
@@ -1320,6 +1364,11 @@ msgstr "awaiting owner review"
 msgid "Chờ có mạng · tự gửi"
 msgstr "Offline · will send automatically"
 
+#: src/features/health/components/LateReportReceipt.tsx:20
+#: src/features/tasks/components/OutboxSheet.tsx:107
+msgid "Chờ đối chiếu"
+msgstr "Awaiting review"
+
 #: src/features/cattle/screens/CowScreen.tsx:244
 #: src/features/tasks/screens/CheckRunScreen.tsx:546
 msgid "Chờ duyệt"
@@ -1329,7 +1378,7 @@ msgstr "Awaiting review"
 msgid "CHỜ DUYỆT"
 msgstr "AWAITING REVIEW"
 
-#: src/features/tasks/components/OutboxSheet.tsx:54
+#: src/features/tasks/components/OutboxSheet.tsx:62
 msgid "Chờ gửi"
 msgstr "Waiting to send"
 
@@ -1337,7 +1386,7 @@ msgstr "Waiting to send"
 msgid "Chờ gửi, {pending} việc"
 msgstr "Pending sync: {pending}"
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:229
+#: src/features/tasks/screens/TaskRunScreen.tsx:257
 msgid "Chờ kiểm tra lại"
 msgstr "Awaiting recheck"
 
@@ -1347,8 +1396,8 @@ msgid "Chờ mạng"
 msgstr "Waiting for signal"
 
 #: src/features/tasks/screens/TaskRunScreen.tsx:402
-msgid "Chờ mạng · tự gửi khi có mạng"
-msgstr "Offline · will send when connected"
+#~ msgid "Chờ mạng · tự gửi khi có mạng"
+#~ msgstr "Offline · will send when connected"
 
 #: src/features/auth/screens/ActivateScreen.tsx:212
 msgid "Cho phép camera để quét mã QR trên phiếu kích hoạt."
@@ -1382,9 +1431,9 @@ msgstr "Choose another JPG or PNG, or retake the photo."
 msgid "Chọn ảnh khác"
 msgstr "Choose another photo"
 
-#: src/features/health/screens/ReadingsScreen.tsx:106
-#: src/features/health/screens/ReadingsScreen.tsx:112
-#: src/features/health/screens/ReadingsScreen.tsx:138
+#: src/features/health/screens/ReadingsScreen.tsx:107
+#: src/features/health/screens/ReadingsScreen.tsx:113
+#: src/features/health/screens/ReadingsScreen.tsx:139
 #: src/features/scan/screens/ScanScreen.tsx:142
 #: src/features/scan/screens/ScanScreen.tsx:171
 msgid "Chọn bò"
@@ -1423,7 +1472,7 @@ msgstr "The farm owner signed this device out"
 msgid "field.taxonomy.verify"
 msgstr "Owner verification"
 
-#: src/features/health/screens/ReportScreen.tsx:67
+#: src/features/health/screens/ReportScreen.tsx:68
 msgid "Chủ trại được báo đỏ, quyết trong 30 phút"
 msgstr "Urgent alert sent to the owner · decision within 30 minutes"
 
@@ -1436,11 +1485,11 @@ msgstr "Owner approval required"
 msgid "Chủ trại nhận báo ngay và quyết định giao người khác, đổi giờ hoặc huỷ."
 msgstr "The owner is notified immediately and can reassign, reschedule or cancel the task."
 
-#: src/features/health/screens/ReportScreen.tsx:77
+#: src/features/health/screens/ReportScreen.tsx:78
 msgid "Chủ trại quyết trong 2 giờ"
 msgstr "Owner decides within 2 hours"
 
-#: src/features/tasks/hooks/index.ts:623
+#: src/features/tasks/hooks/index.ts:607
 msgid "chủ trại trả lại"
 msgstr "returned by the farm owner"
 
@@ -1453,7 +1502,7 @@ msgstr "Sent back · redo"
 msgid "field.taxonomy.light"
 msgstr "Quick owner review"
 
-#: src/features/health/screens/ReportScreen.tsx:87
+#: src/features/health/screens/ReportScreen.tsx:88
 msgid "Chủ trại xem trong ngày"
 msgstr "Owner reviews today"
 
@@ -1462,7 +1511,7 @@ msgstr "Owner reviews today"
 msgid "field.stepSummary.pending"
 msgstr "Not yet"
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:220
+#: src/features/tasks/screens/TaskRunScreen.tsx:248
 msgid "Chưa bắt đầu được. Thử lại."
 msgstr "Could not start. Try again."
 
@@ -1473,6 +1522,11 @@ msgstr "Could not set it aside"
 #: src/features/health/components/SkinSetCapture.tsx:209
 msgid "Chưa bỏ được ảnh cũ"
 msgstr "Could not remove the old photo"
+
+#: src/features/tasks/components/ProgressEditor.tsx:48
+#: src/features/tasks/components/ProgressEditor.tsx:170
+msgid "Chưa cập nhật được. Kiểm tra công việc rồi thử lại."
+msgstr "Could not update. Check the task and try again."
 
 #: src/features/tasks/components/IntakeParts.tsx:59
 msgid "Chưa chắc"
@@ -1503,7 +1557,7 @@ msgstr "No points earned yet"
 msgid "Chưa có dữ liệu trên máy. Kết nối mạng để tải công việc."
 msgstr "No data saved on this device. Connect to the internet to load your work."
 
-#: src/features/cattle/screens/CowScreen.tsx:293
+#: src/features/cattle/screens/CowScreen.tsx:305
 msgid "Chưa có ghi chép"
 msgstr "No records yet"
 
@@ -1571,6 +1625,15 @@ msgstr "No requests yet"
 msgid "Chưa đọc"
 msgstr "Unread"
 
+#: src/features/health/screens/ReportScreen.tsx:325
+#~ msgid "Chưa ghi được dữ liệu. Kiểm tra trạng thái bò và thông tin đã nhập."
+#~ msgstr "Data not saved. Check the animal’s status and your entries."
+
+#. js-lingui-explicit-id
+#: src/features/health/utils/readings.ts:201
+msgid "field.readings.conflict"
+msgstr "Report not saved. Check the animal’s status, previous reports and the isolation barn."
+
 #: src/features/tasks/components/PhotoSheet.tsx:80
 #: src/features/tasks/screens/FeedRunScreen.tsx:340
 msgid "Chưa gỡ được ảnh. Kiểm tra mạng rồi thử lại."
@@ -1586,11 +1649,15 @@ msgid "field.readings.fail"
 msgstr "Could not send. Check your connection and try again."
 
 #: src/features/act/screens/SelfDoneScreen.tsx:299
-#: src/features/health/screens/ReportScreen.tsx:289
 msgid "Chưa gửi được. Kiểm tra mạng rồi thử lại."
 msgstr "Could not submit. Check your connection and try again."
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:364
+#: src/features/tasks/screens/TaskRunScreen.tsx:134
+#: src/features/tasks/screens/TaskRunScreen.tsx:326
+msgid "Chưa gửi được. Mở mục Chờ gửi để kiểm tra."
+msgstr "Not sent. Open the pending list to review."
+
+#: src/features/tasks/screens/TaskRunScreen.tsx:438
 msgid "Chưa gửi được. Thử lại."
 msgstr "Could not send. Try again."
 
@@ -1615,6 +1682,10 @@ msgstr "Not started"
 msgid "Chưa làm được"
 msgstr "Can't do that yet"
 
+#: src/features/health/screens/ReportScreen.tsx:325
+msgid "Chưa lưu được báo cáo trên máy. Kiểm tra bộ nhớ rồi thử lại."
+msgstr "Couldn't save the report on this device. Check storage and try again."
+
 #: src/features/tasks/screens/VaccRunScreen.tsx:135
 msgid "Chưa lưu được số lô. Kiểm tra mạng, Nộp sẽ gửi lại."
 msgstr "Batch number not saved. Check the network; Hand in will send it again."
@@ -1626,6 +1697,15 @@ msgstr "Could not save the paper"
 #: src/features/profile/components/EditDisplayNameSheet.tsx:33
 msgid "Chưa lưu được tên hiển thị. Vui lòng thử lại."
 msgstr "Couldn't save your display name. Try again."
+
+#: src/features/tasks/components/OutboxSheet.tsx:47
+msgid "Chưa lưu được thay đổi trên máy. Kiểm tra bộ nhớ rồi thử lại."
+msgstr "Could not save changes on this device. Check storage and try again."
+
+#: src/features/requests/screens/AskScreen.tsx:148
+#: src/features/tasks/components/ProgressEditor.tsx:47
+msgid "Chưa lưu được trên máy. Giữ màn hình này, kiểm tra bộ nhớ rồi thử lại."
+msgstr "Not saved on this device. Keep this screen open, check storage and try again."
 
 #: src/features/health/components/SkinSetCapture.tsx:486
 msgid "Chưa lưu được vị trí"
@@ -1640,7 +1720,7 @@ msgstr "Could not save the location"
 msgid "Chưa lưu được. Kiểm tra mạng rồi thử lại."
 msgstr "Not saved. Check the connection and try again."
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:220
+#: src/features/tasks/screens/TaskRunScreen.tsx:248
 msgid "Chưa lưu được. Thử lại."
 msgstr "Could not save. Try again."
 
@@ -1679,6 +1759,10 @@ msgstr "Still unresolved"
 msgid "Chưa quét da"
 msgstr "Skin not scanned"
 
+#: src/features/health/components/PreviewRecovery.tsx:57
+msgid "Chưa quét lại được. Phiếu và ảnh vẫn ở Chờ gửi."
+msgstr "Could not rescan. Your readings and photos are still in the Outbox."
+
 #: src/features/health/components/SkinPile.tsx:37
 msgid "Chưa rõ da bò"
 msgstr "Skin not clearly visible"
@@ -1687,7 +1771,23 @@ msgstr "Skin not clearly visible"
 msgid "Chưa rõ giống"
 msgstr "Unknown breed"
 
-#: src/features/health/screens/ReportScreen.tsx:169
+#: src/features/health/screens/ReportScreen.tsx:328
+msgid "Chưa rõ kết quả ghi cân. Kiểm tra hồ sơ bò."
+msgstr "Weight not confirmed. Check the animal’s record."
+
+#: src/features/health/screens/ReportScreen.tsx:332
+#~ msgid "Chưa rõ kết quả gửi. Thử lại với cùng nội dung."
+#~ msgstr "Submission not yet verified. Retry with the same entries."
+
+#: src/features/health/screens/ReportScreen.tsx:270
+msgid "Chưa rõ kết quả lần gửi trước. Kiểm tra hồ sơ bò trước khi gửi nội dung khác."
+msgstr "Previous submission not yet verified. Check the animal’s record before sending different entries."
+
+#: src/features/tasks/components/OutboxSheet.tsx:114
+msgid "Chưa rõ máy chủ đã nhận. Sẽ gửi lại cùng mã."
+msgstr "Delivery unconfirmed. Will retry with the same key."
+
+#: src/features/health/screens/ReportScreen.tsx:168
 msgid "Chưa tách được"
 msgstr "Could not isolate"
 
@@ -1753,7 +1853,7 @@ msgstr "Feeding records for this period have not been confirmed as complete."
 msgid "Chưa xác nhận được thay đổi. Hãy kiểm tra lựa chọn và thử lại."
 msgstr "Couldn't confirm the change. Check your setting and try again."
 
-#: src/features/tasks/hooks/index.ts:625
+#: src/features/tasks/hooks/index.ts:609
 msgid "chưa xong"
 msgstr "not done"
 
@@ -1781,13 +1881,13 @@ msgstr "Barn"
 msgid "CHUỒNG"
 msgstr "BARN"
 
-#: src/features/tasks/hooks/index.ts:507
+#: src/features/tasks/hooks/index.ts:491
 msgid "Chuồng {barn}"
 msgstr "Barn {barn}"
 
 #: src/features/health/screens/ReportScreen.tsx:288
-msgid "Chuồng cách ly vừa đầy. Chọn Tách tại chỗ rồi gửi lại."
-msgstr "Isolation barn is full. Choose Isolate in place and send again."
+#~ msgid "Chuồng cách ly vừa đầy. Chọn Tách tại chỗ rồi gửi lại."
+#~ msgstr "Isolation barn is full. Choose Isolate in place and send again."
 
 #. js-lingui-explicit-id
 #: src/features/cattle/utils/cattleHelpers.ts:45
@@ -1902,7 +2002,7 @@ msgstr "Keep shooting"
 msgid "Chụp trang"
 msgstr "Shoot page"
 
-#: src/features/health/screens/ReportScreen.tsx:463
+#: src/features/health/screens/ReportScreen.tsx:496
 msgid "Chụp vùng da nghi bệnh"
 msgstr "Photograph the affected skin"
 
@@ -1918,7 +2018,7 @@ msgstr "Sun"
 msgid "Có"
 msgstr "Yes"
 
-#: src/features/health/screens/ReadingsScreen.tsx:294
+#: src/features/health/screens/ReadingsScreen.tsx:296
 msgid "Có ảnh chưa gửi/hết hạn · chạm ảnh để gửi lại"
 msgstr "An upload is incomplete or expired. Tap the photo to retry."
 
@@ -1999,7 +2099,7 @@ msgstr "{0} left"
 #~ msgstr "{0} of {1} left"
 
 #. placeholder {0}: b.capacity - b.occupancy
-#: src/features/health/screens/ReportScreen.tsx:161
+#: src/features/health/screens/ReportScreen.tsx:160
 msgid "còn {0} chỗ"
 msgstr "{0} places free"
 
@@ -2073,7 +2173,7 @@ msgstr "Water left"
 msgid "Còn thiếu: {lacking}"
 msgstr "Still missing: {lacking}"
 
-#: src/features/health/screens/ReadingsScreen.tsx:305
+#: src/features/health/screens/ReadingsScreen.tsx:307
 msgid "Còn thiếu: {missing}"
 msgstr "Still needed: {missing}"
 
@@ -2099,17 +2199,21 @@ msgstr "Earned +{earned}"
 #: src/features/tasks/screens/MonthScreen.tsx:319
 #: src/features/tasks/screens/RunScreen.tsx:34
 #: src/features/tasks/screens/StepRunScreen.tsx:105
-#: src/features/tasks/screens/TaskRunScreen.tsx:101
-#: src/features/tasks/screens/TaskRunScreen.tsx:111
-#: src/features/tasks/screens/TaskRunScreen.tsx:174
+#: src/features/tasks/screens/TaskRunScreen.tsx:119
+#: src/features/tasks/screens/TaskRunScreen.tsx:129
+#: src/features/tasks/screens/TaskRunScreen.tsx:202
 msgid "Công việc"
 msgstr "Task"
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:311
+#: src/features/tasks/screens/TaskRunScreen.tsx:385
 msgid "CÔNG VIỆC"
 msgstr "TASKS"
 
-#: src/features/tasks/hooks/index.ts:128
+#: src/features/tasks/components/OutboxSheet.tsx:78
+msgid "Công việc đã thay đổi trên máy chủ."
+msgstr "This task changed on the server."
+
+#: src/features/tasks/hooks/index.ts:114
 msgid "Công việc hiện trường"
 msgstr "Field work"
 
@@ -2122,7 +2226,7 @@ msgid "Đã bán"
 msgstr "Sold"
 
 #. placeholder {0}: BLOCKED_TEXT[review!.blockedReason!]
-#: src/features/tasks/screens/TaskRunScreen.tsx:423
+#: src/features/tasks/screens/TaskRunScreen.tsx:497
 msgid "Đã báo: {0}"
 msgstr "Reported: {0}"
 
@@ -2196,6 +2300,22 @@ msgstr "Resolved"
 msgid "Đã gửi"
 msgstr "Sent"
 
+#: src/features/health/components/LateReportReceipt.tsx:33
+msgid "Đã gửi kèm {photos} ảnh."
+msgstr "Photos attached: {photos}."
+
+#: src/features/tasks/components/OutboxSheet.tsx:107
+msgid "Đã gửi phiếu"
+msgstr "Report received"
+
+#: src/features/health/screens/ReportScreen.tsx:323
+#~ msgid "Đã gửi phiếu, chưa ghi được cân nặng. Kiểm tra hồ sơ bò."
+#~ msgstr "Report sent, but weight not saved. Check the animal’s record."
+
+#: src/features/health/screens/ReportScreen.tsx:331
+#~ msgid "Đã gửi phiếu, chưa rõ kết quả ghi cân. Thử lại với cùng số liệu."
+#~ msgstr "Report sent. Weight not yet verified. Retry with the same values."
+
 #. js-lingui-explicit-id
 #: src/features/support/utils/timelineMilestones.ts:17
 msgid "field.timelineMilestones.sent"
@@ -2231,7 +2351,7 @@ msgstr "Got it"
 msgid "Đã hoàn điểm"
 msgstr "Refunded"
 
-#: src/features/tasks/hooks/index.ts:567
+#: src/features/tasks/hooks/index.ts:551
 msgid "Đã hoàn thành"
 msgstr "Completed"
 
@@ -2272,9 +2392,25 @@ msgstr "Done"
 msgid "Đã làm"
 msgstr "Done"
 
+#: src/features/health/screens/ReadingsScreen.tsx:410
+#: src/features/health/screens/ReportScreen.tsx:296
+msgid "Đã lưu trên máy"
+msgstr "Saved on this device"
+
+#: src/features/tasks/screens/TaskRunScreen.tsx:135
+#: src/features/tasks/screens/TaskRunScreen.tsx:327
+#: src/features/tasks/screens/TaskRunScreen.tsx:476
+msgid "Đã lưu trên máy. Chưa có xác nhận từ máy chủ."
+msgstr "Saved on this device. Not yet confirmed by the server."
+
 #: src/features/auth/screens/LoginScreen.tsx:158
 msgid "Đã nhận lời mời. Đăng nhập lại để cập nhật trang trại."
 msgstr "Invitation accepted. Sign in again to refresh your farm."
+
+#: src/features/health/screens/ReadingsScreen.tsx:412
+#: src/features/health/screens/ReportScreen.tsx:298
+msgid "Đã nhận phiếu. Một phần dữ liệu vẫn đang chờ gửi."
+msgstr "Report received. Some data is still waiting to be sent."
 
 #. placeholder {0}: clock(t.lastMessageAt as string)
 #: src/features/support/components/TicketCard.tsx:220
@@ -2300,7 +2436,7 @@ msgstr "Recorded {done}/{total}"
 msgid "Đã nộp"
 msgstr "Handed in"
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:407
+#: src/features/tasks/screens/TaskRunScreen.tsx:481
 msgid "Đã nộp · chờ duyệt"
 msgstr "Submitted · awaiting review"
 
@@ -2377,7 +2513,7 @@ msgstr "In isolation · {0} head"
 msgid "Đang chờ"
 msgstr "Waiting"
 
-#: src/features/tasks/hooks/index.ts:567
+#: src/features/tasks/hooks/index.ts:551
 msgid "Đang chờ thực hiện"
 msgstr "Waiting to start"
 
@@ -2388,6 +2524,10 @@ msgstr "Preparing farm data…"
 #: src/features/assistant/components/labels.ts:112
 msgid "Đang điều trị"
 msgstr "In treatment"
+
+#: src/features/tasks/components/AppTopBar.tsx:95
+msgid "Đang đọc các mục chờ gửi trên máy…"
+msgstr "Loading pending items from this device…"
 
 #: src/features/tasks/components/SolarShiftArc.tsx:724
 #: src/features/tasks/components/SolarShiftArc.tsx:986
@@ -2431,7 +2571,7 @@ msgstr "Checking usage…"
 #: src/features/assistant/components/labels.ts:114
 #: src/features/tasks/components/UpcomingTaskList.tsx:285
 #: src/features/tasks/screens/MonthScreen.tsx:102
-#: src/features/tasks/screens/TaskRunScreen.tsx:427
+#: src/features/tasks/screens/TaskRunScreen.tsx:501
 msgid "Đang làm"
 msgstr "In progress"
 
@@ -2447,11 +2587,15 @@ msgstr "In progress · handed in"
 msgid "Đang lưu tùy chọn…"
 msgstr "Saving preferences…"
 
-#: src/features/tasks/components/AppTopBar.tsx:96
-msgid "Đang ngoại tuyến · Dữ liệu vẫn được lưu trên máy"
-msgstr "Offline · Your data stays on this device"
+#: src/features/tasks/components/AppTopBar.tsx:100
+msgid "Đang ngoại tuyến"
+msgstr "Offline"
 
-#: src/features/tasks/components/AppTopBar.tsx:95
+#: src/features/tasks/components/AppTopBar.tsx:96
+#~ msgid "Đang ngoại tuyến · Dữ liệu vẫn được lưu trên máy"
+#~ msgstr "Offline · Your data stays on this device"
+
+#: src/features/tasks/components/AppTopBar.tsx:99
 msgid "Đang ngoại tuyến · Mục chờ gửi: {pendingCount}"
 msgstr "Offline · Items waiting to sync: {pendingCount}"
 
@@ -2501,6 +2645,10 @@ msgstr "Sick"
 #: src/features/tasks/screens/PhotoRunScreen.tsx:35
 msgid "Đang ốm, không làm được"
 msgstr "Sick, could not be done"
+
+#: src/features/health/components/PreviewRecovery.tsx:66
+msgid "Đang quét…"
+msgstr "Scanning…"
 
 #: src/features/tasks/components/SolarShiftArc.tsx:386
 msgid "đang tải"
@@ -2565,6 +2713,10 @@ msgstr "Previous turn in progress"
 msgid "Đang xử lý tệp…"
 msgstr "Processing file…"
 
+#: src/features/tasks/components/ProgressEditor.tsx:88
+msgid "Đang xử lý. Chưa có xác nhận từ máy chủ."
+msgstr "Processing. The server hasn’t confirmed this update yet."
+
 #: src/features/profile/hooks/useProfileActions.ts:32
 #: src/features/profile/hooks/useProfileActions.ts:35
 #: src/features/profile/screens/ProfileScreen.tsx:97
@@ -2588,7 +2740,7 @@ msgstr "A quick tour of the main buttons. Busy right now? Tap Skip."
 
 #: src/features/tasks/components/TaskHistory.tsx:57
 #: src/features/tasks/screens/HistoryScreen.tsx:222
-#: src/features/tasks/screens/TaskRunScreen.tsx:411
+#: src/features/tasks/screens/TaskRunScreen.tsx:485
 msgid "Đạt"
 msgstr "Accepted"
 
@@ -2600,7 +2752,7 @@ msgstr "Set new password"
 msgid "Dấu hiệu"
 msgstr "Signs"
 
-#: src/features/health/screens/ReportScreen.tsx:363
+#: src/features/health/screens/ReportScreen.tsx:396
 msgid "DẤU HIỆU"
 msgstr "SYMPTOMS"
 
@@ -2744,6 +2896,14 @@ msgstr "Close without rating"
 msgid "Đóng trợ lý"
 msgstr "Close assistant"
 
+#: src/features/tasks/components/OutboxSheet.tsx:84
+msgid "Dữ liệu không còn phù hợp. Kiểm tra lại công việc."
+msgstr "The data no longer matches. Check the task."
+
+#: src/features/tasks/components/OutboxSheet.tsx:63
+msgid "Dữ liệu trên máy chưa được máy chủ xác nhận."
+msgstr "The server has not confirmed these local changes."
+
 #: src/features/tasks/screens/FeedRunScreen.tsx:402
 #: src/features/tasks/screens/FeedRunScreen.tsx:661
 msgid "Đưa cả máng vào khung"
@@ -2802,7 +2962,7 @@ msgstr "Urgent"
 msgid "Gặp lỗi app, đăng nhập hay đồng bộ? Bấm + để nhắn SmartCattle."
 msgstr "Having trouble with the app, sign-in or sync? Tap + to contact SmartCattle."
 
-#: src/features/tasks/components/OutboxSheet.tsx:37
+#: src/features/tasks/components/OutboxSheet.tsx:40
 msgid "Ghi bò"
 msgstr "Cow recorded"
 
@@ -2828,8 +2988,8 @@ msgstr "Note"
 #: src/features/act/screens/SelfDoneScreen.tsx:417
 #: src/features/assistant/components/labels.ts:35
 #: src/features/assistant/components/labels.ts:83
-#: src/features/health/screens/ReadingsScreen.tsx:570
-#: src/features/health/screens/ReportScreen.tsx:485
+#: src/features/health/screens/ReadingsScreen.tsx:601
+#: src/features/health/screens/ReportScreen.tsx:518
 msgid "Ghi chú"
 msgstr "Note"
 
@@ -2842,11 +3002,16 @@ msgstr "NOTES"
 msgid "Ghi chú cho chủ trại"
 msgstr "Note for the owner"
 
+#: src/features/tasks/components/ProgressEditor.tsx:69
+#: src/features/tasks/components/ProgressEditor.tsx:73
+msgid "Ghi chú tiến độ"
+msgstr "Progress note"
+
 #: src/features/support/screens/SupportTicketScreen.tsx:565
 msgid "Ghi lý do ở ô bên dưới. Gửi xong, phiếu quay lại trạng thái “Đang xử lý”."
 msgstr "Enter a reason below. Sending it returns the ticket to “In progress”."
 
-#: src/features/health/screens/ReportScreen.tsx:84
+#: src/features/health/screens/ReportScreen.tsx:85
 msgid "Ghi nhận"
 msgstr "Record"
 
@@ -2885,7 +3050,7 @@ msgstr "Resolve"
 msgid "field.taxonomy.document"
 msgstr "Document"
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:297
+#: src/features/tasks/screens/TaskRunScreen.tsx:371
 msgid "Giờ"
 msgstr "Time"
 
@@ -2906,7 +3071,7 @@ msgstr "Breed"
 msgid "Giữ"
 msgstr "Keep"
 
-#: src/features/health/screens/ReadingsScreen.tsx:463
+#: src/features/health/screens/ReadingsScreen.tsx:494
 #: src/features/tasks/screens/CheckRunScreen.tsx:105
 #: src/features/tasks/screens/CheckRunScreen.tsx:545
 #: src/features/tasks/screens/CheckRunScreen.tsx:553
@@ -2939,19 +3104,19 @@ msgstr "Comments (optional)"
 
 #: src/features/health/components/UrgentSheet.tsx:72
 #: src/features/health/components/UrgentSheet.tsx:125
-#: src/features/health/screens/ReadingsScreen.tsx:592
+#: src/features/health/screens/ReadingsScreen.tsx:623
 msgid "Gửi"
 msgstr "Send"
 
-#: src/features/health/screens/ReadingsScreen.tsx:634
+#: src/features/health/screens/ReadingsScreen.tsx:665
 msgid "Gửi · giữ lại con này"
 msgstr "Send · hold this cow back"
 
-#: src/features/health/screens/ReportScreen.tsx:531
-msgid "Gửi ảnh"
-msgstr "Send photo"
+#: src/features/health/screens/ReportScreen.tsx:580
+#~ msgid "Gửi ảnh"
+#~ msgstr "Send photo"
 
-#: src/features/tasks/components/OutboxSheet.tsx:35
+#: src/features/tasks/components/OutboxSheet.tsx:38
 msgid "Gửi ảnh bò"
 msgstr "Upload cattle photo"
 
@@ -2961,7 +3126,7 @@ msgstr "Upload cattle photo"
 msgid "field.actions.proof"
 msgstr "Submit photos for review"
 
-#: src/features/tasks/components/OutboxSheet.tsx:34
+#: src/features/tasks/components/OutboxSheet.tsx:37
 msgid "Gửi ảnh minh chứng"
 msgstr "Upload task photo"
 
@@ -2973,7 +3138,7 @@ msgstr "Send question"
 msgid "Gửi chủ trại"
 msgstr "Send to owner"
 
-#: src/features/health/screens/ReadingsScreen.tsx:636
+#: src/features/health/screens/ReadingsScreen.tsx:667
 msgid "Gửi chủ trại duyệt"
 msgstr "Send for owner review"
 
@@ -2995,14 +3160,14 @@ msgstr "Submit for review"
 msgid "Gửi hơi nhanh"
 msgstr "Too many requests"
 
-#: src/features/health/screens/ReadingsScreen.tsx:631
+#: src/features/health/screens/ReadingsScreen.tsx:662
 msgid "Gửi kết quả kiểm tra"
 msgstr "Send inspection results"
 
 #: src/features/assistant/components/AssistantSheet.tsx:420
+#: src/features/health/components/PreviewRecovery.tsx:46
 #: src/features/health/components/SkinSetCapture.tsx:374
-#: src/features/health/screens/ReportScreen.tsx:531
-#: src/features/tasks/components/OutboxSheet.tsx:101
+#: src/features/tasks/components/OutboxSheet.tsx:153
 #: src/features/tasks/components/PhotoSheet.tsx:312
 #: src/features/tasks/screens/FeedRunScreen.tsx:364
 msgid "Gửi lại"
@@ -3016,12 +3181,12 @@ msgstr "Send link"
 msgid "Gửi lý do cho chủ trại"
 msgstr "Send reason to owner"
 
-#: src/features/health/screens/ReportScreen.tsx:531
-#: src/features/tasks/components/OutboxSheet.tsx:115
+#: src/features/health/screens/ReportScreen.tsx:563
+#: src/features/tasks/components/OutboxSheet.tsx:166
 msgid "Gửi ngay"
 msgstr "Send now"
 
-#: src/features/tasks/components/OutboxSheet.tsx:36
+#: src/features/tasks/components/OutboxSheet.tsx:39
 msgid "Gửi số liệu công việc"
 msgstr "Send task data"
 
@@ -3038,9 +3203,9 @@ msgstr "Send and reopen request"
 msgid "field.actions.ticket"
 msgstr "Send a support ticket with photos"
 
-#: src/features/requests/screens/AskScreen.tsx:343
+#: src/features/requests/screens/AskScreen.tsx:346
 #: src/features/support/screens/SupportNewScreen.tsx:253
-#: src/features/tasks/components/OutboxSheet.tsx:39
+#: src/features/tasks/components/OutboxSheet.tsx:43
 msgid "Gửi yêu cầu"
 msgstr "Send request"
 
@@ -3219,7 +3384,10 @@ msgstr "User guide"
 msgid "Huỷ"
 msgstr "Cancel"
 
+#: src/features/health/components/PreviewRecovery.tsx:44
 #: src/features/profile/hooks/useProfileActions.ts:33
+#: src/features/tasks/components/OutboxSheet.tsx:134
+#: src/features/tasks/screens/TaskRunScreen.tsx:353
 msgid "Hủy"
 msgstr "Cancel"
 
@@ -3237,7 +3405,7 @@ msgstr "Planned"
 msgid "Kể ngắn điều chưa ổn, SmartCattle sẽ xử lý tiếp."
 msgstr "Tell us what’s still wrong so we can follow up."
 
-#: src/features/health/screens/ReportScreen.tsx:64
+#: src/features/health/screens/ReportScreen.tsx:65
 msgid "Kéo ra ngay"
 msgstr "Separate now"
 
@@ -3261,6 +3429,14 @@ msgstr "Connect to the internet to see your points."
 msgid "Kết quả"
 msgstr "Result"
 
+#: src/features/health/components/PreviewRecovery.tsx:38
+msgid "Kết quả quét đã thay đổi. Hãy kiểm tra lại bò. Phiếu cũ vẫn ở Chờ gửi."
+msgstr "The scan result changed. Check the animal again. Your original readings are still in the Outbox."
+
+#: src/features/health/components/PreviewRecovery.tsx:43
+msgid "Kết quả quét không đổi. Gửi lại phiếu với hai ảnh vừa quét?"
+msgstr "The scan results match. Resend the readings with the two new scans?"
+
 #: src/features/tasks/screens/IntakeRunScreen.tsx:673
 msgid "kg mỗi con"
 msgstr "kg per cow"
@@ -3278,12 +3454,12 @@ msgid "Khác"
 msgstr "Other"
 
 #: src/features/health/components/SignPicker.tsx:98
-#: src/features/health/screens/ReportScreen.tsx:374
+#: src/features/health/screens/ReportScreen.tsx:407
 msgid "khẩn"
 msgstr "urgent"
 
 #: src/features/health/components/UrgentSheet.tsx:67
-#: src/features/health/screens/ReadingsScreen.tsx:531
+#: src/features/health/screens/ReadingsScreen.tsx:562
 #: src/features/tasks/components/UpcomingTaskList.tsx:205
 msgid "Khẩn"
 msgstr "Urgent"
@@ -3325,6 +3501,10 @@ msgstr "No"
 #: src/features/health/utils/states.ts:47
 msgid "field.states.healthy"
 msgstr "Not sick"
+
+#: src/features/health/components/LateReportReceipt.tsx:30
+msgid "Không cập nhật sổ bệnh, cân nặng, công việc hay giao dịch bán."
+msgstr "The health record, weight, task and sale have not changed."
 
 #: src/features/support/utils/attachments.ts:85
 msgid "Không chọn được tệp. Vui lòng thử lại."
@@ -3392,6 +3572,10 @@ msgstr "No work this day"
 msgid "Không có yêu cầu chờ bạn"
 msgstr "No requests need your confirmation"
 
+#: src/features/tasks/components/OutboxSheet.tsx:76
+msgid "Không còn quyền hoặc không tìm thấy việc."
+msgstr "Access denied or task not found."
+
 #. js-lingui-explicit-id
 #: src/features/auth/utils/labels.ts:38
 msgid "field.labels.failed"
@@ -3406,7 +3590,7 @@ msgid "Không đạt"
 msgstr "Not passed"
 
 #: src/features/tasks/components/SummaryRows.tsx:106
-#: src/features/tasks/screens/TaskRunScreen.tsx:416
+#: src/features/tasks/screens/TaskRunScreen.tsx:490
 msgid "Không đạt · cần làm lại"
 msgstr "Not approved · redo required"
 
@@ -3431,8 +3615,8 @@ msgstr "Sign in without a code"
 #: src/features/health/components/ReadingsSent.tsx:151
 #: src/features/health/components/UrgentSheet.tsx:67
 #: src/features/health/components/UrgentSheet.tsx:73
-#: src/features/health/screens/ReadingsScreen.tsx:604
-#: src/features/health/screens/ReadingsScreen.tsx:622
+#: src/features/health/screens/ReadingsScreen.tsx:635
+#: src/features/health/screens/ReadingsScreen.tsx:653
 msgid "Không gửi"
 msgstr "Do not send"
 
@@ -3465,9 +3649,13 @@ msgstr "Could not verify the code. Try again later."
 
 #: src/features/tasks/components/BlockedSheet.tsx:54
 #: src/features/tasks/components/TaskHistory.tsx:53
-#: src/features/tasks/screens/TaskRunScreen.tsx:273
+#: src/features/tasks/screens/TaskRunScreen.tsx:305
 msgid "Không làm được"
 msgstr "Cannot complete"
+
+#: src/features/tasks/components/ProgressEditor.tsx:116
+msgid "Không lấy được bản mới. Kiểm tra kết nối và quyền xem việc."
+msgstr "Could not load the latest version. Check your connection and task access."
 
 #: src/features/tasks/screens/CheckRunScreen.tsx:443
 msgid "Không lên xe"
@@ -3534,7 +3722,7 @@ msgstr "Could not find this cow"
 msgid "scan.healthy.tag"
 msgstr "No visible signs in this photo"
 
-#: src/features/cattle/screens/CowScreen.tsx:607
+#: src/features/cattle/screens/CowScreen.tsx:619
 #: src/features/health/components/SkinPile.tsx:53
 #: src/features/health/components/SkinSetCapture.tsx:432
 #: src/features/tasks/components/IntakeParts.tsx:66
@@ -3546,7 +3734,7 @@ msgstr "No lumps seen"
 msgid "Không thấy nốt sần kiểu viêm da nổi cục. Ảnh rõ, đủ sáng."
 msgstr "No lumpy-skin-disease nodules seen. The photo is clear and well lit."
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:115
+#: src/features/tasks/screens/TaskRunScreen.tsx:142
 msgid "Không thấy việc này"
 msgstr "Task not found"
 
@@ -3554,9 +3742,18 @@ msgstr "Task not found"
 msgid "Không thấy yêu cầu nào khớp"
 msgstr "No matching requests"
 
+#: src/features/tasks/components/AppTopBar.tsx:97
+msgid "Không thể đọc hoặc lưu hàng đợi. Kiểm tra bộ nhớ máy."
+msgstr "Could not read or save pending items. Check device storage."
+
 #: src/features/tasks/screens/VaccRunScreen.tsx:53
 msgid "Không tiêm được"
 msgstr "Could not vaccinate"
+
+#. js-lingui-explicit-id
+#: src/features/health/utils/readings.ts:193
+msgid "field.readings.missing"
+msgstr "Animal or attachment not found. Check the animal’s record and photos."
 
 #: src/features/assistant/components/AssistantSheet.tsx:225
 msgid "Không tìm thấy dữ liệu"
@@ -3602,7 +3799,7 @@ msgstr "Check your\n"
 "email"
 
 #. js-lingui-explicit-id
-#: src/features/evidence/utils/stepPhotoUpload.ts:111
+#: src/features/evidence/utils/stepPhotoUpload.ts:112
 msgid "field.stepPhotoUpload.timeout"
 msgstr "Photo verification timed out."
 
@@ -3611,7 +3808,7 @@ msgid "Kiểm tra đàn"
 msgstr "Herd check"
 
 #: src/components/AiQuotaNotice.tsx:150
-#: src/features/health/screens/ReadingsScreen.tsx:473
+#: src/features/health/screens/ReadingsScreen.tsx:504
 msgid "Kiểm tra lại"
 msgstr "Recheck"
 
@@ -3652,22 +3849,22 @@ msgid "Làm"
 msgstr "Do"
 
 #: src/features/tasks/components/OutboxSheet.tsx:55
-msgid "Làm lúc mất mạng, tự gửi khi có mạng."
-msgstr "Done with no signal; sent by itself once online."
+#~ msgid "Làm lúc mất mạng, tự gửi khi có mạng."
+#~ msgstr "Done with no signal; sent by itself once online."
 
-#: src/features/health/screens/ReadingsScreen.tsx:499
+#: src/features/health/screens/ReadingsScreen.tsx:530
 msgid "Làm mới"
 msgstr "Start over"
 
-#: src/features/health/screens/ReadingsScreen.tsx:481
+#: src/features/health/screens/ReadingsScreen.tsx:512
 msgid "Làm mới phiếu"
 msgstr "Start this form over"
 
-#: src/features/health/screens/ReadingsScreen.tsx:462
+#: src/features/health/screens/ReadingsScreen.tsx:493
 msgid "Làm mới phiếu này?"
 msgstr "Reset this form?"
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:235
+#: src/features/tasks/screens/TaskRunScreen.tsx:263
 msgid "Làm tiếp"
 msgstr "Resume"
 
@@ -3724,11 +3921,11 @@ msgid "Lần trước {previousTemp}°"
 msgstr "Previous: {previousTemp}°"
 
 #: src/features/health/components/SignPicker.tsx:98
-#: src/features/health/screens/ReportScreen.tsx:374
+#: src/features/health/screens/ReportScreen.tsx:407
 msgid "lây"
 msgstr "contagious"
 
-#: src/features/health/screens/ReadingsScreen.tsx:635
+#: src/features/health/screens/ReadingsScreen.tsx:666
 #: src/features/tasks/screens/CheckRunScreen.tsx:414
 #: src/features/tasks/screens/CheckRunScreen.tsx:540
 msgid "Lên xe"
@@ -3739,7 +3936,7 @@ msgstr "Load"
 msgid "Lịch sử"
 msgstr "History"
 
-#: src/features/cattle/screens/CowScreen.tsx:287
+#: src/features/cattle/screens/CowScreen.tsx:299
 #: src/features/tasks/components/TaskHistory.tsx:87
 msgid "LỊCH SỬ"
 msgstr "HISTORY"
@@ -3831,7 +4028,7 @@ msgstr "At"
 msgid "field.taskFacts.amount"
 msgstr "Amount"
 
-#: src/features/health/screens/ReportScreen.tsx:531
+#: src/features/health/screens/ReportScreen.tsx:563
 #: src/features/tasks/components/SkipSheet.tsx:76
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:292
 #: src/features/tasks/hooks/useCowPhotoRun.tsx:299
@@ -3865,6 +4062,10 @@ msgstr "Save document · {pageCount, plural, one {# page} other {# pages}}"
 msgid "Lưu tên"
 msgstr "Save name"
 
+#: src/features/tasks/screens/TaskRunScreen.tsx:338
+msgid "Lưu tiến độ"
+msgstr "Save progress"
+
 #: src/features/health/components/SkinSetCapture.tsx:476
 msgid "Lưu vị trí"
 msgstr "Save location"
@@ -3884,7 +4085,7 @@ msgid "Mã"
 msgstr "Code"
 
 #: src/features/assistant/components/labels.ts:51
-#: src/features/health/screens/ReadingsScreen.tsx:104
+#: src/features/health/screens/ReadingsScreen.tsx:105
 msgid "Mã bò"
 msgstr "Ear tag"
 
@@ -3904,6 +4105,10 @@ msgstr "Code expired or already used. Ask the owner for a new one."
 msgid "Mã đặt lại mật khẩu"
 msgstr "Password reset code"
 
+#: src/features/tasks/components/OutboxSheet.tsx:82
+msgid "Mã gửi đã được dùng cho nội dung khác."
+msgstr "This key was already used for different content."
+
 #: src/features/auth/screens/ActivateScreen.tsx:31
 #: src/features/auth/screens/ResetPasswordScreen.tsx:40
 msgid "Mã không đúng, đã dùng hoặc đã hết hạn. Nhờ chủ trại cấp mã mới."
@@ -3920,6 +4125,10 @@ msgstr "Work invitation code"
 #: src/features/auth/screens/LoginScreen.tsx:503
 msgid "Mã mời làm việc (XXXX-XXXX)"
 msgstr "Work invitation code (XXXX-XXXX)"
+
+#: src/features/health/components/LateReportReceipt.tsx:38
+msgid "Mã phiếu: {id}"
+msgstr "Report ID: {id}"
 
 #: src/features/tasks/components/TagScanner.tsx:347
 msgid "Mã thẻ chỉ gồm chữ, số và dấu -"
@@ -4045,19 +4254,19 @@ msgstr "Very strong password."
 msgid "Mất khoảng"
 msgstr "Time spent"
 
-#: src/features/health/screens/ReadingsScreen.tsx:287
+#: src/features/health/screens/ReadingsScreen.tsx:289
 msgid "Mặt phải"
 msgstr "Right-side photo"
 
-#: src/features/health/screens/ReadingsScreen.tsx:288
+#: src/features/health/screens/ReadingsScreen.tsx:290
 msgid "Mặt sau"
 msgstr "Rear photo"
 
-#: src/features/health/screens/ReadingsScreen.tsx:285
+#: src/features/health/screens/ReadingsScreen.tsx:287
 msgid "Mặt trái"
 msgstr "Left-side photo"
 
-#: src/features/health/screens/ReadingsScreen.tsx:286
+#: src/features/health/screens/ReadingsScreen.tsx:288
 msgid "Mặt trước"
 msgstr "Front photo"
 
@@ -4069,6 +4278,11 @@ msgstr "AI screening is temporarily unavailable. Try again in a few minutes."
 #: src/features/auth/screens/ResetPasswordScreen.tsx:51
 msgid "Máy chủ chưa gửi được email. Thử lại sau."
 msgstr "Could not send email. Try again later."
+
+#: src/features/health/screens/ReadingsScreen.tsx:413
+#: src/features/health/screens/ReportScreen.tsx:299
+msgid "Máy chủ chưa xác nhận. Xem trong Chờ gửi."
+msgstr "Not yet confirmed by the server. Check the outbox."
 
 #. js-lingui-explicit-id
 #: src/features/health/utils/readings.ts:209
@@ -4119,7 +4333,7 @@ msgstr "Reopen ticket"
 #~ msgid "Mở lúc {0}"
 #~ msgstr "Opened at {0}"
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:233
+#: src/features/tasks/screens/TaskRunScreen.tsx:261
 msgid "Mở lúc {openingTime}"
 msgstr "Opens at {openingTime}"
 
@@ -4216,7 +4430,7 @@ msgstr "Less guesswork."
 msgid "Nghi LSD"
 msgstr "Suspected LSD"
 
-#: src/features/cattle/screens/CowScreen.tsx:606
+#: src/features/cattle/screens/CowScreen.tsx:618
 #: src/features/tasks/components/IntakeParts.tsx:37
 #: src/features/tasks/components/LastSkinStrip.tsx:128
 msgid "Nghi viêm da nổi cục"
@@ -4300,9 +4514,9 @@ msgid "Nhập email hoặc số điện thoại đăng nhập. Liên kết đặ
 msgstr "Enter your sign-in email or phone number. We’ll send a reset link to your account email, if available."
 
 #: src/features/act/screens/SelfDoneScreen.tsx:422
-#: src/features/health/screens/ReadingsScreen.tsx:575
-#: src/features/health/screens/ReportScreen.tsx:490
-#: src/features/requests/screens/AskScreen.tsx:337
+#: src/features/health/screens/ReadingsScreen.tsx:606
+#: src/features/health/screens/ReportScreen.tsx:523
+#: src/features/requests/screens/AskScreen.tsx:340
 #: src/features/tasks/components/BlockedSheet.tsx:101
 msgid "Nhập ghi chú"
 msgstr "Enter a note"
@@ -4372,6 +4586,10 @@ msgstr "Add a comment"
 msgid "Nhập số lô"
 msgstr "Enter batch number"
 
+#: src/features/tasks/components/ProgressEditor.tsx:67
+msgid "Nhập số nguyên từ {minimum} đến 99."
+msgstr "Enter a whole number from {minimum} to 99."
+
 #: src/features/tasks/components/TagPanel.tsx:53
 #: src/features/tasks/components/TagScanner.tsx:239
 msgid "Nhập số thẻ"
@@ -4401,15 +4619,15 @@ msgstr "Enter message"
 msgid "Nhẹ"
 msgstr "Mild"
 
-#: src/features/tasks/hooks/index.ts:626
+#: src/features/tasks/hooks/index.ts:610
 msgid "Nhiệm vụ trong ngày"
 msgstr "Scheduled for this day"
 
 #: src/features/cattle/screens/CowScreen.tsx:227
 #: src/features/health/components/MeasureGroup.tsx:104
 #: src/features/health/components/ReadingsSent.tsx:63
-#: src/features/health/screens/ReadingsScreen.tsx:271
-#: src/features/health/screens/ReportScreen.tsx:433
+#: src/features/health/screens/ReadingsScreen.tsx:273
+#: src/features/health/screens/ReportScreen.tsx:466
 #: src/features/tasks/screens/CheckRunScreen.tsx:289
 #: src/features/tasks/screens/IntakeRunScreen.tsx:91
 msgid "Nhiệt"
@@ -4420,7 +4638,7 @@ msgstr "Temperature"
 msgid "field.taxonomy.temperature"
 msgstr "Temperature"
 
-#: src/features/health/screens/ReportScreen.tsx:446
+#: src/features/health/screens/ReportScreen.tsx:479
 msgid "Nhiệt độ"
 msgstr "Temperature"
 
@@ -4432,8 +4650,8 @@ msgstr "Last temperature"
 msgid "Nhiệt độ, độ C"
 msgstr "Temperature in degrees Celsius"
 
-#: src/features/health/screens/ReadingsScreen.tsx:302
-#: src/features/health/screens/ReportScreen.tsx:177
+#: src/features/health/screens/ReadingsScreen.tsx:304
+#: src/features/health/screens/ReportScreen.tsx:176
 msgid "Nhiệt từ 35 đến 42 °C"
 msgstr "Temperature must be between 35 and 42 °C"
 
@@ -4476,7 +4694,7 @@ msgstr "Hand in again"
 msgid "Nộp lần {0}"
 msgstr "Submission {0}"
 
-#: src/features/tasks/components/OutboxSheet.tsx:38
+#: src/features/tasks/components/OutboxSheet.tsx:41
 msgid "Nộp việc"
 msgstr "Hand in"
 
@@ -4532,23 +4750,18 @@ msgstr "Invalid report. Check the readings and submit again."
 
 #. placeholder {0}: Math.min(uploaded + 1, shots.length)
 #. placeholder {1}: shots.length
-#: src/features/health/screens/ReportScreen.tsx:540
-msgid "Phiếu đã gửi · đang tải và kiểm tra ảnh {0}/{1}"
-msgstr "Report sent · uploading and checking photo {0}/{1}"
+#: src/features/health/screens/ReportScreen.tsx:589
+#~ msgid "Phiếu đã gửi · đang tải và kiểm tra ảnh {0}/{1}"
+#~ msgstr "Report sent · uploading and checking photo {0}/{1}"
 
-#: src/features/health/screens/ReportScreen.tsx:297
-msgid "Phiếu đã gửi, ảnh chưa lên được. Bấm Gửi ảnh để thử lại."
-msgstr "Report sent, but photos failed to upload. Tap Send photo to retry."
+#: src/features/health/screens/ReportScreen.tsx:342
+#~ msgid "Phiếu đã gửi, ảnh chưa lên được. Bấm Gửi ảnh để thử lại."
+#~ msgstr "Report sent, but photos failed to upload. Tap Send photo to retry."
 
 #: src/features/support/screens/SupportTicketScreen.tsx:312
 #: src/features/support/screens/SupportTicketScreen.tsx:325
 msgid "Phiếu hỗ trợ"
 msgstr "Support ticket"
-
-#. js-lingui-explicit-id
-#: src/features/health/utils/readings.ts:201
-msgid "field.readings.conflict"
-msgstr "Report already submitted or isolation barn changed. Please check."
 
 #: src/features/support/screens/SupportTicketScreen.tsx:332
 msgid "Phiếu này không tồn tại hoặc bạn không có quyền xem."
@@ -4558,7 +4771,7 @@ msgstr "This ticket does not exist or you do not have access."
 msgid "Quá hạn"
 msgstr "Overdue"
 
-#: src/features/health/screens/ReportScreen.tsx:167
+#: src/features/health/screens/ReportScreen.tsx:166
 msgid "quây góc, buộc riêng"
 msgstr "section off a corner or tether separately"
 
@@ -4599,7 +4812,7 @@ msgstr "Forgot\n"
 msgid "Quên mật khẩu?"
 msgstr "Forgot password?"
 
-#: src/features/health/screens/ReportScreen.tsx:462
+#: src/features/health/screens/ReportScreen.tsx:495
 msgid "Quét da AI"
 msgstr "AI skin scan"
 
@@ -4610,6 +4823,10 @@ msgstr "Which cow are you scanning?"
 #: src/features/health/components/SkinSetCapture.tsx:392
 msgid "Quét lại"
 msgstr "Scan again"
+
+#: src/features/health/components/PreviewRecovery.tsx:66
+msgid "Quét lại 2 ảnh"
+msgstr "Rescan 2 photos"
 
 #: src/components/AiQuotaNotice.tsx:154
 msgid "Quét lại ảnh"
@@ -4750,7 +4967,7 @@ msgstr "Phone number"
 
 #: src/features/health/components/MeasureGroup.tsx:99
 #: src/features/health/components/ReadingsSent.tsx:58
-#: src/features/health/screens/ReportScreen.tsx:428
+#: src/features/health/screens/ReportScreen.tsx:461
 msgid "SỐ ĐO"
 msgstr "MEASUREMENTS"
 
@@ -4790,13 +5007,13 @@ msgstr "Draft a record"
 
 #: src/features/health/components/MeasureGroup.tsx:112
 #: src/features/health/components/ReadingsSent.tsx:70
-#: src/features/health/screens/ReportScreen.tsx:320
+#: src/features/health/screens/ReportScreen.tsx:353
 msgid "Sốt"
 msgstr "Fever"
 
 #: src/features/health/components/MeasureGroup.tsx:110
 #: src/features/health/components/ReadingsSent.tsx:68
-#: src/features/health/screens/ReportScreen.tsx:318
+#: src/features/health/screens/ReportScreen.tsx:351
 msgid "Sốt cao"
 msgstr "High fever"
 
@@ -4858,11 +5075,11 @@ msgstr "Fri"
 msgid "T7"
 msgstr "Sat"
 
-#: src/features/health/screens/ReadingsScreen.tsx:580
+#: src/features/health/screens/ReadingsScreen.tsx:611
 msgid "TÁCH BÒ"
 msgstr "SEPARATE THIS COW"
 
-#: src/features/health/screens/ReportScreen.tsx:506
+#: src/features/health/screens/ReportScreen.tsx:539
 msgid "TÁCH KHỎI ĐÀN NGAY"
 msgstr "ISOLATE FROM HERD NOW"
 
@@ -4876,7 +5093,7 @@ msgstr "Move to"
 msgid "Tách sang {0}"
 msgstr "Move to {0}"
 
-#: src/features/health/screens/ReportScreen.tsx:166
+#: src/features/health/screens/ReportScreen.tsx:165
 msgid "Tách tại chỗ"
 msgstr "Isolate in place"
 
@@ -5070,13 +5287,13 @@ msgstr "Add paper"
 
 #: src/features/health/components/ConditionGroup.tsx:135
 #: src/features/health/components/ConditionGroup.tsx:150
-#: src/features/health/screens/ReportScreen.tsx:403
-#: src/features/health/screens/ReportScreen.tsx:418
+#: src/features/health/screens/ReportScreen.tsx:436
+#: src/features/health/screens/ReportScreen.tsx:451
 msgid "Thêm dấu hiệu"
 msgstr "Add a sign"
 
 #: src/features/assistant/components/labels.ts:111
-#: src/features/health/screens/ReportScreen.tsx:74
+#: src/features/health/screens/ReportScreen.tsx:75
 msgid "Theo dõi"
 msgstr "Monitoring"
 
@@ -5084,7 +5301,7 @@ msgstr "Monitoring"
 msgid "theo dõi online."
 msgstr "online."
 
-#: src/features/tasks/hooks/index.ts:508
+#: src/features/tasks/hooks/index.ts:492
 msgid "Theo kế hoạch trang trại"
 msgstr "From the farm schedule"
 
@@ -5122,7 +5339,7 @@ msgstr "Notifications"
 msgid "Thông báo đẩy"
 msgstr "Push notifications"
 
-#: src/features/notifications/hooks/useDevicePushPermission.ts:21
+#: src/features/notifications/hooks/useDevicePushPermission.ts:23
 msgid "Thông báo SmartCattle"
 msgstr "SmartCattle notifications"
 
@@ -5131,11 +5348,11 @@ msgid "Thông báo, {unread} chưa đọc"
 msgstr "Notifications, unread: {unread}"
 
 #: src/features/cattle/components/WorkButtons.tsx:59
-#: src/features/cattle/screens/CowScreen.tsx:303
+#: src/features/cattle/screens/CowScreen.tsx:315
 msgid "Thông số"
 msgstr "Readings"
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:295
+#: src/features/tasks/screens/TaskRunScreen.tsx:369
 msgid "THÔNG TIN"
 msgstr "DETAILS"
 
@@ -5213,7 +5430,7 @@ msgid "field.taskFacts.medication"
 msgstr "Medication"
 
 #. placeholder {0}: due.vaccineName
-#: src/features/cattle/screens/CowScreen.tsx:272
+#: src/features/cattle/screens/CowScreen.tsx:284
 msgid "Tiêm {0}"
 msgstr "Vaccinate {0}"
 
@@ -5225,13 +5442,18 @@ msgstr "Vaccination"
 msgid "Tiêm từng con"
 msgstr "Vaccinate each cow"
 
-#: src/features/tasks/hooks/index.ts:126
+#: src/features/tasks/hooks/index.ts:112
 msgid "Tiêm vắc xin theo lịch"
 msgstr "Vaccinate as scheduled"
 
 #: src/features/assistant/components/labels.ts:85
 msgid "Tiến độ"
 msgstr "Progress"
+
+#: src/features/tasks/components/ProgressEditor.tsx:56
+#: src/features/tasks/components/ProgressEditor.tsx:60
+msgid "Tiến độ (%)"
+msgstr "Progress (%)"
 
 #: src/components/ui/Guide.tsx:414
 #: src/features/onboarding/screens/OnboardingScreen.tsx:206
@@ -5314,7 +5536,7 @@ msgstr "Find tasks"
 msgid "Tín hiệu khoẻ"
 msgstr "No visible signs"
 
-#: src/features/health/screens/ReadingsScreen.tsx:274
+#: src/features/health/screens/ReadingsScreen.tsx:276
 #: src/features/tasks/screens/IntakeRunScreen.tsx:93
 msgid "Tình trạng"
 msgstr "Condition"
@@ -5422,6 +5644,10 @@ msgstr "This page will not be part of the paper."
 msgid "Trạng thái"
 msgstr "Status"
 
+#: src/features/tasks/components/ProgressEditor.tsx:178
+msgid "Trạng thái việc đã thay đổi. Không gửi lại thao tác này."
+msgstr "The task status changed. Do not resend this action."
+
 #: src/features/onboarding/components/Slides.tsx:189
 msgid "Tranh khắc người chăm bò cầm bảng việc cần làm bên máng cỏ"
 msgstr "Illustration of a cattle worker holding a checklist by a feed trough"
@@ -5430,7 +5656,7 @@ msgstr "Illustration of a cattle worker holding a checklist by a feed trough"
 msgid "TRAO ĐỔI VÀ CẬP NHẬT"
 msgstr "MESSAGES AND UPDATES"
 
-#: src/features/tasks/hooks/index.ts:604
+#: src/features/tasks/hooks/index.ts:588
 msgid "Trễ hạn"
 msgstr "Overdue"
 
@@ -5553,7 +5779,7 @@ msgstr "Completed automatically when all evidence is submitted"
 msgid "TỰ LÀM, GỬI DUYỆT"
 msgstr "DO FIRST, SUBMIT FOR REVIEW"
 
-#: src/features/health/screens/ReportScreen.tsx:377
+#: src/features/health/screens/ReportScreen.tsx:410
 msgid "tự thêm"
 msgstr "added manually"
 
@@ -5594,7 +5820,7 @@ msgstr "Vaccine"
 msgid "Vắc-xin"
 msgstr "Vaccine"
 
-#: src/features/health/screens/ReadingsScreen.tsx:531
+#: src/features/health/screens/ReadingsScreen.tsx:562
 msgid "Vẫn bất thường"
 msgstr "Still abnormal"
 
@@ -5650,7 +5876,7 @@ msgstr "Back to sign in"
 msgid "Vì sao không gửi?"
 msgstr "Why wasn’t it sent?"
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:298
+#: src/features/tasks/screens/TaskRunScreen.tsx:372
 msgid "Vị trí"
 msgstr "Location"
 
@@ -5659,7 +5885,7 @@ msgstr "Location"
 msgid "field.skinSet.pin"
 msgstr "AI photo location"
 
-#: src/features/health/screens/ReadingsScreen.tsx:291
+#: src/features/health/screens/ReadingsScreen.tsx:293
 msgid "Vị trí ảnh AI"
 msgstr "Location of flagged photo"
 
@@ -5670,7 +5896,7 @@ msgstr "Location of flagged photo"
 msgid "Việc"
 msgstr "Tasks"
 
-#: src/features/tasks/screens/TaskRunScreen.tsx:116
+#: src/features/tasks/screens/TaskRunScreen.tsx:143
 msgid "Việc có thể đã được đổi người hoặc không thuộc hôm nay."
 msgstr "This task may have been reassigned or scheduled for another day."
 
@@ -5685,7 +5911,7 @@ msgstr "Today’s tasks"
 #: src/features/act/screens/SelfDoneScreen.tsx:138
 #: src/features/cattle/components/StartSheet.tsx:38
 #: src/features/cattle/components/WorkButtons.tsx:50
-#: src/features/cattle/screens/CowScreen.tsx:319
+#: src/features/cattle/screens/CowScreen.tsx:331
 #: src/features/tasks/components/WeekCalendarStrip.tsx:129
 #: src/features/tasks/screens/HomeScreen.tsx:361
 msgid "Việc khác"
@@ -5738,6 +5964,10 @@ msgstr "Confirmation"
 msgid "Xác nhận"
 msgstr "Confirm"
 
+#: src/features/tasks/components/ProgressEditor.tsx:134
+msgid "Xác nhận gửi bản sửa"
+msgstr "Confirm and send revision"
+
 #. placeholder {0}: p.done
 #: src/features/tasks/screens/IntakeRunScreen.tsx:342
 #~ msgid "Xem {0} con đã nhập"
@@ -5784,6 +6014,10 @@ msgstr "View feed efficiency"
 msgid "Xem lại bất cứ lúc nào"
 msgstr "Come back any time"
 
+#: src/features/tasks/components/ProgressEditor.tsx:147
+msgid "Xem và xử lý"
+msgstr "Review and resolve"
+
 #: src/features/tasks/screens/CheckRunScreen.tsx:429
 #: src/features/tasks/screens/CowRunScreen.tsx:333
 #: src/features/tasks/screens/PhotoRunScreen.tsx:96
@@ -5811,7 +6045,7 @@ msgstr "Request supplies"
 msgid "Xoá"
 msgstr "Delete"
 
-#: src/features/health/screens/ReadingsScreen.tsx:464
+#: src/features/health/screens/ReadingsScreen.tsx:495
 msgid "Xoá & chụp mới"
 msgstr "Clear & retake"
 
@@ -5827,7 +6061,7 @@ msgstr "Clear username"
 msgid "Xoá tìm kiếm"
 msgstr "Clear search"
 
-#: src/features/health/screens/ReadingsScreen.tsx:462
+#: src/features/health/screens/ReadingsScreen.tsx:493
 msgid "Xoá toàn bộ ảnh và số đo đang nhập để chụp mới."
 msgstr "Clear all current photos and readings to start over."
 
@@ -5845,7 +6079,7 @@ msgstr "Clear search"
 #: src/features/tasks/screens/CheckRunScreen.tsx:372
 #: src/features/tasks/screens/CowRunScreen.tsx:249
 #: src/features/tasks/screens/HistoryScreen.tsx:222
-#: src/features/tasks/screens/TaskRunScreen.tsx:236
+#: src/features/tasks/screens/TaskRunScreen.tsx:264
 msgid "Xong"
 msgstr "Done"
 

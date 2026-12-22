@@ -1,11 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Crypto from 'expo-crypto';
 import { useEffect, useState } from 'react';
 import { bindStepPhotos, handInTask } from '@/api/acceptance.api';
 import { useProfile } from '@/features/auth';
 import { getBarnSlots, listBarns } from '@/api/farm.api';
 import { addWeighIn, getCattleTwin, type WeighIn } from '@/api/cattle.api';
-import { getCowStates, getHealthSigns, reportHealth, type HealthReport } from '@/api/health.api';
+import { getCowStates, getHealthSigns, type HealthReport } from '@/api/health.api';
 import {
   sendReadings,
   taskReadings,
@@ -17,6 +16,7 @@ import { previewDiagnosis, scanKey, type Photo } from '@/api/scan.api';
 import { preparePhoto } from '@/features/scan';
 import { uploadStepPhoto } from '@/features/evidence';
 import { statesByCow } from '../utils/states';
+import { queueObservation } from '../utils/submitObservation';
 
 const keys = {
   signs: (farmId: string) => ['health-signs', farmId] as const,
@@ -58,10 +58,22 @@ export function useIsolationBarns() {
 
 /** Sends a report; the herd's states and list refresh after it. */
 export function useReportHealth() {
-  const { farmId } = useProfile();
+  const { farmId, userId } = useProfile();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: HealthReport) => reportHealth(farmId, body, Crypto.randomUUID()),
+    mutationFn: ({
+      body,
+      key,
+      weightKg,
+      label,
+      shots,
+    }: {
+      label: string;
+      shots: Photo[];
+      body: HealthReport;
+      key: string;
+      weightKg: number | null;
+    }) => queueObservation({ farmId, userId, key, body, weightKg, label, shots }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.states(farmId) });
       void client.invalidateQueries({ queryKey: keys.barns(farmId) });
@@ -77,8 +89,8 @@ export function useWeighIn() {
   const { farmId } = useProfile();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ cattleId, body }: { cattleId: string; body: WeighIn }) =>
-      addWeighIn(farmId, cattleId, body, Crypto.randomUUID()),
+    mutationFn: ({ cattleId, body, key }: { cattleId: string; body: WeighIn; key: string }) =>
+      addWeighIn(farmId, cattleId, body, key),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['barn-slots', farmId] });
       void client.invalidateQueries({ queryKey: ['cattle-twin', farmId] });
@@ -97,6 +109,15 @@ export async function sendReadingsWork(
   proof: Photo | null = null,
 ) {
   const spec = await sendReadings(farmId, { ...body, photos: proof ? 1 : 0 }, key);
+  return completeReading(farmId, spec, key, proof);
+}
+
+async function completeReading(
+  farmId: string,
+  spec: { workTaskId: string },
+  key: string,
+  proof: Photo | null,
+) {
   if (!proof) return spec;
   await bindStepPhotos(
     farmId,
@@ -111,18 +132,34 @@ export async function sendReadingsWork(
 
 /** Sends a cow's readings to the owner; the worker's work list shows them, waiting for review. */
 export function useSendReadings() {
-  const { farmId } = useProfile();
+  const { farmId, userId } = useProfile();
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({
       body,
       key,
-      proof = null,
+      observedAt,
+      proof,
+      shots,
+      label,
     }: {
       body: ReadingsBody;
       key: string;
-      proof?: Photo | null;
-    }) => sendReadingsWork(farmId, body, key, proof),
+      observedAt: string;
+      proof: Photo | null;
+      shots: Photo[];
+      label: string;
+    }) =>
+      queueObservation({
+        farmId,
+        userId,
+        key,
+        label,
+        weightKg: body.weightKg,
+        body: { ...body, photos: proof ? 1 : 0 },
+        readings: { observedAt, proof: !!proof },
+        shots: proof ? [...shots, proof] : shots,
+      }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['work-tasks', farmId] });
       void client.invalidateQueries({ queryKey: ['readings', farmId] });

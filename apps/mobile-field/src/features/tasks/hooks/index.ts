@@ -50,7 +50,7 @@ import { indexTaskSpecs } from '../utils/taskSpecs';
 import { provinceCentre, sunTimes, type SunTimes } from '../utils/sunTimes';
 import { toWorkSchedule, type WorkSchedule } from '../utils/workClock';
 import type { ActiveShiftTask, DailyTaskItem } from '../types';
-import { isOffline, localStamp, outbox, retryRead, sendOrQueue } from '@/sync';
+import { isOffline, outbox, retryRead, sendOrQueue } from '@/sync';
 import type { QueryClient } from '@tanstack/react-query';
 
 /**
@@ -94,20 +94,6 @@ function syncSpecIntoLists(client: QueryClient, farmId: string, updated: TaskSpe
   }
 }
 
-/** A hand-in kept with no signal: the task shows as handed in (waiting for the owner) until it is sent. */
-function markHandedIn(client: QueryClient, farmId: string, taskId: string) {
-  const apply = (spec: TaskSpecLike | null | undefined) =>
-    spec
-      ? {
-          ...spec,
-          review: { ...spec.review, state: 'SUBMITTED', handedInAt: localStamp() },
-        }
-      : spec;
-  const next = client.setQueryData(keys.spec(farmId, taskId), apply) as TaskSpec | null | undefined;
-  if (next) syncSpecIntoLists(client, farmId, next);
-}
-type TaskSpecLike = { review?: Record<string, unknown> } & Record<string, unknown>;
-
 /** Extract barn badge from task title or description (e.g. "Chuồng A" -> "A") */
 function extractBarn(text?: string | null): string | undefined {
   if (!text) return undefined;
@@ -144,7 +130,8 @@ export function useTaskTypes() {
 export function useTaskRun(id: string) {
   const { farmId, userId } = useProfile();
   const queryClient = useQueryClient();
-  const { tasks, isLoading, startTaskAsync, completeTaskAsync } = useWorkTasks();
+  const { tasks, isLoading, startTaskAsync, completeTaskAsync, updateProgressAsync } =
+    useWorkTasks();
   // Today's list first; a task of another day (late work opened from its own day) is read by id.
   const listed = tasks.find((t) => t.id === id);
   const byId = useQuery({
@@ -212,11 +199,7 @@ export function useTaskRun(id: string) {
         },
         () => handInTask(farmId, id, key, note, doneAt),
       );
-      if (sent.queued) {
-        markHandedIn(queryClient, farmId, id);
-        return null;
-      }
-      return sent.value;
+      return sent.queued ? null : sent.value;
     },
     onSuccess: (next) => {
       if (next) queryClient.setQueryData(keys.spec(farmId, id), next);
@@ -320,6 +303,7 @@ export function useTaskRun(id: string) {
     look: task ? describeTask(task.sourceType, spec.data ?? undefined, catalog.data) : null,
     submit,
     start: startTaskAsync,
+    progress: updateProgressAsync,
     complete: completeTaskAsync,
     handIn: handIn.mutateAsync,
     blocked,
@@ -708,6 +692,8 @@ export function useWorkTasks(targetDate?: Date) {
         () => startWorkTask(farmId, task.id, task.version, key),
       );
       if (sent.queued) {
+        if (outbox.items(farmId).some((i) => i.id === key && i.state === 'failed'))
+          throw new Error('OUTBOX_REVIEW');
         markStarted(queryClient, farmId, task.id);
         return { ...task, status: 'IN_PROGRESS' as const };
       }
@@ -724,17 +710,31 @@ export function useWorkTasks(targetDate?: Date) {
   });
 
   const progressMutation = useMutation({
-    mutationFn: (data: { task: WorkTask; progressPercent: number; note?: string }) =>
-      updateTaskProgress(
-        farmId,
-        data.task.id,
+    mutationFn: async ({
+      task,
+      progressPercent,
+      note,
+    }: {
+      task: WorkTask;
+      progressPercent: number;
+      note?: string;
+    }) => {
+      const key = Crypto.randomUUID();
+      const body = { expectedVersion: task.version, progressPercent, progressNote: note };
+      const result = await sendOrQueue(
+        outbox,
         {
-          expectedVersion: data.task.version,
-          progressPercent: data.progressPercent,
-          progressNote: data.note,
+          id: key,
+          farmId,
+          taskId: task.id,
+          kind: 'task-progress',
+          label: task.title ?? '',
+          request: { method: 'PATCH', path: `/work-tasks/${task.id}/progress`, body },
         },
-        Crypto.randomUUID(),
-      ),
+        () => updateTaskProgress(farmId, task.id, body, key),
+      );
+      return result.queued ? null : result.value;
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.all(farmId) });
     },
@@ -776,6 +776,7 @@ export function useWorkTasks(targetDate?: Date) {
     lateDays,
     startTask: startMutation.mutate,
     updateProgress: progressMutation.mutate,
+    updateProgressAsync: progressMutation.mutateAsync,
     completeTask: completeMutation.mutate,
     startTaskAsync: startMutation.mutateAsync,
     completeTaskAsync: completeMutation.mutateAsync,

@@ -34,22 +34,32 @@ const db = () =>
     throw e;
   }));
 
+// Expo's exclusive cache transaction uses a separate SQLite connection.
+// WAL still permits just one writer. Queue all writers for this file, not
+// reads or network calls. Only the caller of a failed operation sees its error.
+let writing = Promise.resolve();
+function writeOffline(run: (connection: SQLite.SQLiteDatabase) => Promise<void>) {
+  const operation = writing.then(async () => run(await db()));
+  writing = operation.catch(() => {});
+  return operation;
+}
+
 export const kvStorage: KeyValueStorage = {
   getItem: async (key) =>
     (await (await db()).getFirstAsync<{ value: string }>('SELECT value FROM kv WHERE key = ?', key))
       ?.value ?? null,
-  setItem: async (key, value) => {
-    await (
-      await db()
-    ).runAsync(
-      'INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-      key,
-      value,
-    );
-  },
-  removeItem: async (key) => {
-    await (await db()).runAsync('DELETE FROM kv WHERE key = ?', key);
-  },
+  setItem: (key, value) =>
+    writeOffline(async (connection) => {
+      await connection.runAsync(
+        'INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        key,
+        value,
+      );
+    }),
+  removeItem: (key) =>
+    writeOffline(async (connection) => {
+      await connection.runAsync('DELETE FROM kv WHERE key = ?', key);
+    }),
 };
 
 export const queryStore: QueryStore = {
@@ -63,26 +73,27 @@ export const queryStore: QueryStore = {
     );
     return row ? { hash, data: row.data, updatedAt: row.updated_at } : null;
   },
-  write: async (owner, rows) => {
-    const d = await db();
-    await d.withExclusiveTransactionAsync(async (tx) => {
-      for (const r of rows)
-        await tx.runAsync(
-          `INSERT INTO query_cache (owner, hash, data, updated_at) VALUES (?, ?, ?, ?)
+  write: (owner, rows) =>
+    writeOffline(async (d) => {
+      await d.withExclusiveTransactionAsync(async (tx) => {
+        for (const r of rows)
+          await tx.runAsync(
+            `INSERT INTO query_cache (owner, hash, data, updated_at) VALUES (?, ?, ?, ?)
            ON CONFLICT(owner, hash) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
-          owner,
-          r.hash,
-          r.data,
-          r.updatedAt,
-        );
-    });
-  },
-  clear: async (owner) => {
-    const d = await db();
-    if (owner) await d.runAsync('DELETE FROM query_cache WHERE owner = ?', owner);
-    else await d.runAsync('DELETE FROM query_cache');
-  },
-  prune: async (olderThan) => {
-    await (await db()).runAsync('DELETE FROM query_cache WHERE updated_at < ?', olderThan);
-  },
+            owner,
+            r.hash,
+            r.data,
+            r.updatedAt,
+          );
+      });
+    }),
+  clear: (owner) =>
+    writeOffline(async (d) => {
+      if (owner) await d.runAsync('DELETE FROM query_cache WHERE owner = ?', owner);
+      else await d.runAsync('DELETE FROM query_cache');
+    }),
+  prune: (olderThan) =>
+    writeOffline(async (d) => {
+      await d.runAsync('DELETE FROM query_cache WHERE updated_at < ?', olderThan);
+    }),
 };

@@ -188,6 +188,57 @@ test('delta sync applies UPSERT/DELETE (cascading growth records) then ACKs, and
   assert.deepEqual(acks[1], { trigger: 'OUTBOX_FLUSH', itemsSent: 4, cursor: 'cursor-2' });
 });
 
+test('a capped delta resumes without cooldown and a lost ACK does not advance the cursor', async () => {
+  const kv = memoryKv();
+  const local = new LocalStore(kv);
+  const key = 'smartcattle_sync_state:u1:f1';
+  await kv.setItem(key, JSON.stringify({ deviceId: 'dev', cursor: '0', lastSyncAt: null }));
+  const cursor = async () => JSON.parse((await kv.getItem(key))!).cursor;
+  let loseAck = true;
+  const engine = createSyncEngine({
+    kv,
+    local,
+    ensureFreshSession: async () => undefined,
+    registerDevice: async () => assert.fail('unexpected registration'),
+    startSnapshot: async () => assert.fail('unexpected bootstrap'),
+    readSnapshotPage: async () => assert.fail('unexpected snapshot'),
+    readChangesPage: async (_farm, _device, from): Promise<ChangesPage> => {
+      const sequence = Number(from) + 1;
+      return {
+        items: [
+          {
+            sequence,
+            entityType: 'CATTLE',
+            entityId: 'cow',
+            operation: sequence === 51 ? 'DELETE' : 'UPSERT',
+            data: sequence === 51 ? null : { id: 'cow', code: String(sequence) },
+          },
+        ],
+        nextCursor: String(sequence),
+        hasMore: sequence < 51,
+      };
+    },
+    acknowledgeSync: async (_farm, _device, next) => {
+      if (next === '51' && loseAck) {
+        loseAck = false;
+        throw new Error('lost ACK');
+      }
+      return { acknowledgedSequence: Number(next), lastSyncAt: '2026-12-21T10:00:00Z' };
+    },
+  });
+  const pull = () => engine.syncFarmNow({ owner: 'u1:f1', farmId: 'f1', trigger: 'APP_OPEN' });
+  assert.equal((await pull()).status, 'partial');
+  assert.equal(await cursor(), '50');
+  assert.equal(engine.getStatus().lastSyncAt, null);
+  assert.equal(local.getEntity('CATTLE', 'cow')?.code, '50');
+  assert.equal((await pull()).status, 'error');
+  assert.equal(local.getEntity('CATTLE', 'cow'), null);
+  assert.equal(await cursor(), '50');
+  assert.equal((await pull()).status, 'synced');
+  assert.equal(await cursor(), '51');
+  assert.equal(local.getEntity('CATTLE', 'cow'), null);
+});
+
 test('falls back to bootstrap once when server returns SYNC_BOOTSTRAP_REQUIRED', async () => {
   const kv = memoryKv();
   const local = new LocalStore(kv);

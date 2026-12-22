@@ -28,7 +28,7 @@ export interface SyncStatusSnapshot {
 }
 
 export interface SyncResult {
-  status: 'synced' | 'skipped' | 'revoked' | 'offline' | 'error';
+  status: 'synced' | 'partial' | 'skipped' | 'revoked' | 'offline' | 'error';
   appliedChanges: number;
   lastSyncAt?: string;
   counts?: SyncCounts;
@@ -252,6 +252,12 @@ export function createSyncEngine(deps: SyncEngineDeps) {
       // Persist changes locally BEFORE sending ACK.
       const applied = await deps.local.applyChanges(collected);
       const ack = await deps.acknowledgeSync(farmId, stored.deviceId, cursor, trigger, itemsSent);
+      // A checkpoint is durable, but it is not a completed refresh.
+      if (hasMore) {
+        await writeState(owner, { ...stored, cursor });
+        lastSyncMs.delete(owner);
+        return { status: 'partial', appliedChanges: applied };
+      }
       await writeState(owner, {
         deviceId: stored.deviceId,
         cursor,

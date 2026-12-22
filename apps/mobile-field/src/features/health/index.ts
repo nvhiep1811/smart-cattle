@@ -3,6 +3,9 @@
  * thông số) and each cow's health state for its card.
  */
 
+export { deliverObservation } from './utils/submitObservation';
+export { PreviewRecovery } from './components/PreviewRecovery';
+export { releaseObservationPhotos } from './utils/reportPhotos';
 export { ReportScreen } from './screens/ReportScreen';
 export { ReadingsPickScreen, ReadingsScreen } from './screens/ReadingsScreen';
 export { useCowStates, useHealthSigns } from './hooks';

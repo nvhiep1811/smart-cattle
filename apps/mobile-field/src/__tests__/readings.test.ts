@@ -191,8 +191,8 @@ describe('readingsSubmitError: accurate Vietnamese messages instead of blanket n
       /hết hạn.*15 phút/i,
     );
     assert.match(readingsSubmitError({ status: 400, message: 'Invalid' }), /chưa hợp lệ/i);
-    assert.match(readingsSubmitError({ status: 404, message: 'Not found' }), /quá hạn/i);
-    assert.match(readingsSubmitError({ status: 409, message: 'Conflict' }), /trước đó|cách ly/i);
+    assert.match(readingsSubmitError({ status: 404, message: 'Not found' }), /bò.*ảnh/i);
+    assert.match(readingsSubmitError({ status: 409, message: 'Conflict' }), /trạng thái bò/i);
     assert.match(readingsSubmitError({ status: 503, message: 'Unavailable' }), /bận/i);
     assert.match(readingsSubmitError({ status: 0, message: 'fetch failed' }), /Kiểm tra mạng/i);
   });

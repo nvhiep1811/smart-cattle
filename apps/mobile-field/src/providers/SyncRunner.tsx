@@ -39,7 +39,7 @@ export function SyncRunner() {
         itemsSent,
         force: trigger === 'MANUAL_REFRESH' || trigger === 'OUTBOX_FLUSH',
       });
-      if (res.status === 'synced') {
+      if (res.status === 'synced' || res.status === 'partial') {
         noteAnswer();
         if (res.appliedChanges > 0) {
           void queryClient.invalidateQueries();

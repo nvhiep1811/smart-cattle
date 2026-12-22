@@ -40,6 +40,7 @@ export interface HealthReport {
   symptoms: string;
   signs: string[];
   temperature: number | null;
+  followUp?: string | null;
   note?: string | null;
   separation?: Separation | null;
   /** Only when nothing is picked and no temperature is taken (typed signs only): the server has nothing to triage. */
@@ -68,8 +69,13 @@ export interface ReportPhoto {
 }
 
 /** Binds scanned photos (up to 5 per call) to the worker's own report, within a day of sending it. */
-export const bindReportPhotos = (farmId: string, recordId: string, attachmentIds: string[]) =>
-  api<ReportPhoto[]>(`/health-records/${recordId}/photos`, {
+export const bindReportPhotos = (
+  farmId: string,
+  recordId: string,
+  attachmentIds: string[],
+  late = false,
+) =>
+  api<ReportPhoto[]>(`/${late ? 'late-health-reports' : 'health-records'}/${recordId}/photos`, {
     method: 'POST',
     farmId,
     body: { attachmentIds },

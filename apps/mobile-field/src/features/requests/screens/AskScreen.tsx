@@ -5,6 +5,7 @@ import { Lock, Package, ShieldAlert, Tag, Warehouse, Zap } from 'lucide-react-na
 import { useMemo, useReducer, useRef, useState } from 'react';
 import { Platform, Switch, Text, TextInput, View } from 'react-native';
 import { ApiError } from '@/api/errors';
+import { outbox } from '@/sync';
 import type { RequestType, Urgency } from '@/api/requests.api';
 import {
   FooterBar,
@@ -143,17 +144,19 @@ export function AskScreen({
       },
       onError: (e) =>
         setError(
-          e instanceof ApiError && e.status === 409
-            ? en
-              ? 'The records have changed. Refresh and try again.'
-              : 'Bò đã ở chuồng này hoặc vừa có yêu cầu khác. Tải lại rồi thử.'
-            : e instanceof ApiError && e.status === 400
+          outbox.storageFailed
+            ? t`Chưa lưu được trên máy. Giữ màn hình này, kiểm tra bộ nhớ rồi thử lại.`
+            : e instanceof ApiError && e.status === 409
               ? en
-                ? 'Check the request details and try again.'
-                : 'Thông tin chưa hợp lệ. Kiểm tra lại chuồng và lý do.'
-              : en
-                ? 'Could not send the request. Check your connection and try again.'
-                : 'Chưa gửi được. Kiểm tra mạng rồi thử lại.',
+                ? 'The records have changed. Refresh and try again.'
+                : 'Bò đã ở chuồng này hoặc vừa có yêu cầu khác. Tải lại rồi thử.'
+              : e instanceof ApiError && e.status === 400
+                ? en
+                  ? 'Check the request details and try again.'
+                  : 'Thông tin chưa hợp lệ. Kiểm tra lại chuồng và lý do.'
+                : en
+                  ? 'Could not send the request. Check your connection and try again.'
+                  : 'Chưa gửi được. Kiểm tra mạng rồi thử lại.',
         ),
     });
   };

@@ -265,6 +265,18 @@ export function CowScreen({ id }: { id: string }) {
           />
         </View>
 
+        {cow.status === 'ACTIVE' && (
+          <Group>
+            <GroupRow
+              icon={ShieldPlus}
+              title={translate`Báo bất thường`}
+              onPress={() =>
+                router.push({ pathname: '/report/[id]', params: { id: cow.id, code: cow.code } })
+              }
+            />
+          </Group>
+        )}
+
         {due && (
           <Group>
             <GroupRow
