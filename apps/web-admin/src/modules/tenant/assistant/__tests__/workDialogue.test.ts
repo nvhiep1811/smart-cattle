@@ -5,6 +5,32 @@ import { resolveAgentSendMode, prepareAgentTurn } from '../assistantFeedback.ts'
 import { missingOf, shortAnswerFieldOf } from '../quickAnswers.ts';
 import * as feedback from '../assistantFeedback.ts';
 
+test('an explicit pick cannot silently rebind to another member after roster refresh', () => {
+  const picked = { id: '1', name: 'Hà' };
+  const other = { id: '2', name: 'Hà' };
+  assert.equal(feedback.bindMentions('Nhờ @Hà rửa máng', [other], [picked]), null);
+  assert.equal(feedback.bindMentions('Nhờ @Hà rửa máng', [], [picked]), null);
+  assert.equal(
+    feedback.bindMentions('Nhờ @Hà rửa máng', [other, picked], [picked]),
+    'Nhờ thành viên 1 rửa máng',
+  );
+});
+
+test('only label a changed deadline on an otherwise identical replacement', () => {
+  const before = {
+    title: 'Wash',
+    assignedMembershipId: 'm',
+    scheduledAt: '2026-12-22T14:00',
+    busyUntil: '2026-12-22T14:30',
+    dueAt: '2026-12-22T15:00',
+  };
+  const after = { ...before, dueAt: '2026-12-22T15:15' };
+  assert.deepEqual(feedback.deadlineDifference(before, after), [before.dueAt, after.dueAt]);
+  assert.equal(feedback.deadlineDifference(before, before), null);
+  assert.equal(feedback.deadlineDifference(before, { ...after, assignedMembershipId: 'n' }), null);
+  assert.equal(feedback.deadlineDifference(before, { ...after, newField: true }), null);
+});
+
 test('only suppress persisted failures for this exact pending turn, not an earlier identical question', () => {
   const old = [
     { id: '1', role: 'USER', content: 'Q' },
@@ -39,6 +65,41 @@ test('replaced drafts are not rejected or actionable, confirmed drafts still awa
     feedback.proposalState({ ...proposal, confirmationStatus: 'PENDING' }, now),
     'pending',
   );
+});
+
+test('handoff only uses exact and verified schedule windows, never a suggested next slot', () => {
+  const free = { membershipId: 'm', state: 'AVAILABLE', availabilityVerified: true };
+  const window = { windowFrom: '2031-01-05T23:45:00', windowTo: '2031-01-06T00:15:00' };
+  assert.deepEqual(feedback.availableSlot(window, free), {
+    start: '05/01/2031',
+    startTime: '23:45',
+    end: '06/01/2031',
+    endTime: '00:15',
+  });
+  for (const item of [{ ...free, availabilityVerified: false }, { ...free, state: 'CONFLICT' }, {}])
+    assert.equal(feedback.availableSlot(window, item), null);
+  for (const page of [
+    {},
+    { ...window, windowTo: window.windowFrom },
+    { ...window, windowFrom: '2031-01-05T12:30:21' },
+    { ...window, windowTo: '2031-01-07T00:15:00' },
+  ])
+    assert.equal(feedback.availableSlot(page, free), null);
+});
+
+test('a relative deadline correction stays with an open work draft only', () => {
+  for (const text of [
+    'Dời hạn thêm 15 phút',
+    'doi han them 15 phut',
+    'Khoan, dời hạn chót thêm 15 phút thôi, mấy cái kia giữ nguyên nha.',
+    'Extend the deadline by 15 minutes',
+  ]) {
+    assert.equal(resolveAgentSendMode(text, 'ask'), 'ask');
+    assert.equal(resolveAgentSendMode(text, 'ask', { hasRevisableProposal: true }), 'act');
+  }
+  for (const text of ['Dời hạn thêm 15 phút được không?', 'Dời hạn thêm 15 phút rồi xem tồn kho']) {
+    assert.equal(resolveAgentSendMode(text, 'ask', { hasRevisableProposal: true }), 'ask');
+  }
 });
 
 test('conversational deadlines only update a matching draft, never questions or mixed requests', () => {

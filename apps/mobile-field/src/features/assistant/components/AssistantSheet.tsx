@@ -51,6 +51,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { AgentMessage } from '@/api/agent.api';
 import { listActiveCattle, listCattle, type Cow } from '@/api/cattle.api';
+import { ApiError } from '@/api/errors';
 import { listBarns } from '@/api/farm.api';
 import { useProfile } from '@/hooks/useAuth';
 import { useAndroidBack } from '@/hooks/useAndroidBack';
@@ -293,7 +294,7 @@ const Conversation = memo(function Conversation({
       case 'provider_unavailable':
         return {
           label: t`Trợ lý đang tạm nghỉ`,
-          text: t`Trợ lý đang tạm nghỉ. Thử lại sau ít phút.`,
+          text: t`Hãy thử lại sau ít phút.`,
         };
       case 'server_error':
         return {
@@ -398,6 +399,11 @@ const Conversation = memo(function Conversation({
               return (
                 <AssistantTurn label={copy.label}>
                   <AssistantText text={copy.text} />
+                  {pending.error instanceof ApiError && pending.error.agentReference && (
+                    <Text selectable style={[iosText(u, 'footnote'), { color: colors.inkMuted }]}>
+                      {t`Mã hỗ trợ`}: {pending.error.agentReference}
+                    </Text>
+                  )}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: u(8) }}>
                     {failure.retryable && (
                       <Pressable

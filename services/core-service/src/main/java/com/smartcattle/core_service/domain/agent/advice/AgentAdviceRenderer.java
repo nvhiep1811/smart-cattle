@@ -21,15 +21,15 @@ import java.util.regex.Pattern;
 public class AgentAdviceRenderer {
     private static final int MAX_CONTENT_LENGTH = 2000;
     private static final Pattern NEW_LOT = Pattern.compile(
-            "(?iu)\\b(?:lô (?:bò )?mới|new (?:cattle )?(?:lot|batch))\\b");
+            "\\b(?:lo (?:bo )?moi|new (?:cattle )?(?:lot|batch))\\b");
     private static final Pattern MONITOR = Pattern.compile(
-            "(?iu)\\b(?:theo dõi|quan sát|kiểm tra|monitor|track|check|watch)\\b");
-    private static final Pattern FIRST_WEEK = Pattern.compile("(?iu)\\b(?:tuần đầu|first week|week one|week 1)\\b");
-    private static final Pattern GAIN = Pattern.compile("(?iu)\\b(?:tăng trọng|tăng cân|weight gain|growth)\\b");
-    private static final Pattern INTAKE = Pattern.compile("(?iu)\\b(?:lượng ăn|thức ăn|feed|intake)\\b");
+            "\\b(?:theo doi|quan sat|kiem tra|monitor|track|check|watch)\\b");
+    private static final Pattern FIRST_WEEK = Pattern.compile("\\b(?:tuan dau|first week|week one|week 1)\\b");
+    private static final Pattern GAIN = Pattern.compile("\\b(?:tang trong|tang can|weight gain|growth)\\b");
+    private static final Pattern INTAKE = Pattern.compile("\\b(?:luong an|thuc an|feed|intake)\\b");
 
     private static boolean firstWeekRecords(AdviceRequest request) {
-        String prompt = request.prompt();
+        String prompt = FcrAdvice.normalize(request.prompt());
         return request.grounding().contextStatus() == ContextStatus.GENERAL
                 && FIRST_WEEK.matcher(prompt).find() && MONITOR.matcher(prompt).find()
                 && GAIN.matcher(prompt).find() && INTAKE.matcher(prompt).find();
@@ -139,10 +139,11 @@ public class AgentAdviceRenderer {
     RenderedAdvice fallback(AdviceRequest request, boolean rateLimited) {
         Locale locale = locale(request);
         boolean general = request.grounding().contextStatus() == ContextStatus.GENERAL;
+        String prompt = FcrAdvice.normalize(request.prompt());
         String key = general ? "agent.advice.fallback.general" : "agent.advice.fallback.header";
         if (rateLimited) key = "agent.advice.provider.busy";
         else if (firstWeekRecords(request)) key = "agent.advice.first-week";
-        else if (general && NEW_LOT.matcher(request.prompt()).find() && MONITOR.matcher(request.prompt()).find())
+        else if (general && NEW_LOT.matcher(prompt).find() && MONITOR.matcher(prompt).find())
             key = "agent.advice.new-lot";
         StringBuilder content = new StringBuilder(text(key, locale));
         if (rateLimited && firstWeekRecords(request))

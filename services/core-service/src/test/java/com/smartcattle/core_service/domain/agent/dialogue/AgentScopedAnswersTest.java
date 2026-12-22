@@ -30,6 +30,9 @@ class AgentScopedAnswersTest {
             }
         }
         assertThat(renderer.fallback(new AdviceRequest("Hi", "en", context)).content()).doesNotContain("1.");
+        var plain = new AdviceRequest("Tuan dau nen theo doi tang trong va luong an the nao?", "vi", context);
+        assertThat(renderer.generated(plain, offTopic).content()).contains("đầu và cuối", "thức ăn thừa", "chuyển");
+        assertThat(renderer.fallback(plain).content()).contains("đầu và cuối", "thức ăn thừa", "chuyển");
     }
     @Test void fallbackDoesNotInventFarmDataOrLoseTheNewLotChecklist() {
         var context = new Grounding(ContextStatus.GENERAL, null, null, List.of(), List.of(), false, List.of(), Set.of());

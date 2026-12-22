@@ -76,6 +76,8 @@ public class GeminiIntentDecoder {
         while (fields.hasNext()) if (!NEW_KEYS.contains(fields.next())) throw invalid();
         String rawKind = text(intent, "kind");
         String name = text(intent, "toolName");
+        // A roster is a local owner-only request, never a model-selected grounding source.
+        if ("work.assignee.list".equals(name)) throw invalid();
         JsonNode args = intent.get("arguments");
         if (rawKind == null || name == null || args == null || !args.isObject()) throw invalid();
         ReplyKind kind;

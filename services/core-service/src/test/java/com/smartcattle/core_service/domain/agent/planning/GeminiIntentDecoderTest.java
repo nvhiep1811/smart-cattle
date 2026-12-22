@@ -20,7 +20,13 @@ class GeminiIntentDecoderTest {
         var request = AgentModelPrompts.intent("Xem lịch sử bò và tình trạng phân công", List.of());
         var names = new ObjectMapper().readTree(request.outputSchema()).at("/properties/toolName/enum");
         assertThat(names).anyMatch(n -> n.asText().equals("cattle.history"))
-                .anyMatch(n -> n.asText().equals("work.availability"));
+                .anyMatch(n -> n.asText().equals("work.availability"))
+                .noneMatch(n -> n.asText().equals("work.assignee.list"));
+        for (String kind : List.of("READ", "ADVICE")) {
+            assertUnavailable(wrapper("""
+                    {"kind":"%s","toolName":"work.assignee.list","arguments":{}}
+                    """.formatted(kind)));
+        }
     }
 
     @Test

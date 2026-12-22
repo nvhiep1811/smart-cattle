@@ -9,6 +9,7 @@ import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -214,6 +215,47 @@ class GeminiAgentNaturalInputLiveTest {
         assertThat(result.path("toolName").asString()).startsWith("work.");
         assertThat(proposalCount()).isZero();
         assertThat(workCount()).isZero();
+    }
+
+    @Test
+    void ownerChecksScheduleThenRevisesOnlyTheDeadlineWithoutExecuting() throws Exception {
+        UUID member = addWorker("Mai QA");
+        LocalDate day = LocalDate.now(FARM_ZONE).plusDays(2);
+        String conversation = newConversation();
+        var schedule = once(conversation, "messages",
+                "Ngày " + day + " ai không trùng lịch từ 14:00 tới 14:30?");
+        assertThat(schedule.path("toolName").asString()).isEqualTo("work.availability");
+        assertThat(schedule.path("content").asString()).contains("14:00", "14:30");
+        assertThat(schedule.at("/data/items")).anyMatch(row ->
+                member.toString().equals(row.path("membershipId").asString())
+                        && row.path("availabilityVerified").asBoolean()
+                        && "AVAILABLE".equals(row.path("state").asString()));
+        Thread.sleep(8000);
+        String date = day.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        var initial = once(conversation, "action-drafts", "Nhờ thành viên " + member
+                + " dọn máng ăn, bắt đầu " + date + " lúc 14:00, dự kiến xong " + date
+                + " lúc 14:30, hạn " + date + " lúc 14:45.");
+        assertThat(initial.path("kind").asString()).isEqualTo("PROPOSAL");
+        Thread.sleep(8000);
+        var revised = once(conversation, "action-drafts", "Dời hạn thêm 15 phút");
+        var changes = revised.at("/proposal/proposedChanges");
+        assertThat(changes.path("assignedMembershipId").asString()).isEqualTo(member.toString());
+        assertThat(changes.path("scheduledAt").asString()).startsWith(day + "T14:00");
+        assertThat(changes.path("busyUntil").asString()).startsWith(day + "T14:30");
+        assertThat(changes.path("dueAt").asString()).startsWith(day + "T15:00");
+        assertThat(workCount()).isZero();
+    }
+
+    private JsonNode once(String conversation, String channel, String prompt) throws Exception {
+        var request = actor(post("/agent/conversations/{id}/" + channel, conversation))
+                .header("Idempotency-Key", YearMonth.now(ZoneOffset.UTC) + ":" + UUID.randomUUID())
+                .header("Accept-Language", "vi");
+        MvcResult response = perform(request, Map.of("content", prompt));
+        JsonNode envelope = body(response);
+        int status = response.getResponse().getStatus();
+        System.out.printf("GEMINI_SMOKE channel=%s http=%d code=%s%n", channel, status, envelope.path("code").asString());
+        assertThat(status).isEqualTo(201);
+        return envelope.path("data");
     }
 
     @Test

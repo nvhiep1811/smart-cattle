@@ -37,7 +37,7 @@ msgstr " · unsaved"
 msgid " · còn {futureCost}"
 msgstr " · {futureCost} left"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:186
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:195
 msgid " · còn {left}"
 msgstr " · {left} left"
 
@@ -287,12 +287,12 @@ msgid "{0} · mức {1}"
 msgstr "{0} · level {1}"
 
 #. placeholder {0}: number.format(value)
-#: src/modules/tenant/assistant/agentLabels.ts:919
+#: src/modules/tenant/assistant/agentLabels.ts:933
 msgid "{0} con"
 msgstr "{0} head"
 
 #. placeholder {0}: v.toLocaleString('vi-VN')
-#: src/modules/tenant/assistant/agentLabels.ts:662
+#: src/modules/tenant/assistant/agentLabels.ts:669
 msgid "{0} đ"
 msgstr "{0} ₫"
 
@@ -338,7 +338,7 @@ msgid "{0} nghi bệnh"
 msgstr "{0} suspected"
 
 #. placeholder {0}: c.durationMinutes
-#: src/modules/tenant/assistant/agentLabels.ts:368
+#: src/modules/tenant/assistant/agentLabels.ts:375
 msgid "{0} phút"
 msgstr "{0} min"
 
@@ -361,7 +361,7 @@ msgstr "{0} watched"
 
 #. placeholder {0}: item.occupancy
 #. placeholder {1}: item.capacity
-#: src/modules/tenant/assistant/agentLabels.ts:966
+#: src/modules/tenant/assistant/agentLabels.ts:997
 msgid "{0}/{1} con"
 msgstr "{0}/{1} head"
 
@@ -472,7 +472,7 @@ msgstr "{badge} new"
 msgid "{bandCount} thẻ"
 msgstr "{bandCount} tags"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:629
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:726
 msgid "{barn} đang nuôi bao nhiêu con?"
 msgstr "How many head does {barn} hold?"
 
@@ -501,7 +501,7 @@ msgid "{bookedName} · {bookedCows} con"
 msgstr "{bookedName} · {bookedCows} head"
 
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:193
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:440
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:444
 #: src/modules/tenant/assistant/components/QuotaNotice.tsx:42
 msgid "{botCount} câu"
 msgstr "{botCount} questions"
@@ -677,7 +677,7 @@ msgstr "{devices} connected phone(s) · View history"
 msgid "{disabledCustomerText} khoá"
 msgstr "{disabledCustomerText} locked"
 
-#: src/modules/tenant/assistant/agentLabels.ts:778
+#: src/modules/tenant/assistant/agentLabels.ts:792
 msgid "{display} con"
 msgstr "{display} head"
 
@@ -954,14 +954,14 @@ msgstr "{lotCount} lots · {cattleCount} head"
 msgid "{lotHeads} con"
 msgstr "{lotHeads} head"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:454
+#: src/modules/tenant/assistant/components/MessageItem.tsx:497
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:226
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:62
 #: src/modules/tenant/tasks/taskLabels.ts:144
 msgid "{m} phút"
 msgstr "{m} min"
 
-#: src/modules/tenant/assistant/agentLabels.ts:381
+#: src/modules/tenant/assistant/agentLabels.ts:388
 msgid "{many} con"
 msgstr "{many} head"
 
@@ -997,7 +997,7 @@ msgid "{mins} phút"
 msgstr "{mins} min"
 
 #: src/modules/tenant/approvals/reviewLabels.ts:26
-#: src/modules/tenant/assistant/agentLabels.ts:895
+#: src/modules/tenant/assistant/agentLabels.ts:909
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:410
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:217
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:239
@@ -1441,7 +1441,7 @@ msgstr "{total} records"
 msgid "{total} hội thoại"
 msgstr "{total} conversations"
 
-#: src/modules/tenant/assistant/agentLabels.ts:946
+#: src/modules/tenant/assistant/agentLabels.ts:960
 msgid "{total} kết quả"
 msgstr "{total} results"
 
@@ -1634,15 +1634,15 @@ msgstr "+{newCustomerText} new"
 msgid "+{newFarms} trại mới trong kỳ"
 msgstr "+{newFarms} new farms in the period"
 
-#: src/modules/tenant/assistant/agentLabels.ts:1050
+#: src/modules/tenant/assistant/agentLabels.ts:1081
 msgid "+1 giờ"
 msgstr "+1 hr"
 
-#: src/modules/tenant/assistant/agentLabels.ts:1051
+#: src/modules/tenant/assistant/agentLabels.ts:1082
 msgid "+2 giờ"
 msgstr "+2 hrs"
 
-#: src/modules/tenant/assistant/agentLabels.ts:1049
+#: src/modules/tenant/assistant/agentLabels.ts:1080
 msgid "+30 phút"
 msgstr "+30 min"
 
@@ -1848,7 +1848,7 @@ msgstr "down {decrease} million"
 msgid "Ẩn"
 msgstr "Hide"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:902
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1025
 msgid "Ẩn danh sách hội thoại"
 msgstr "Hide conversation list"
 
@@ -2145,6 +2145,7 @@ msgstr "Sell"
 #: src/components/domain/TicketTimeline.tsx:83
 #: src/components/domain/TicketTimeline.tsx:104
 #: src/modules/platform/tickets/components/TicketDetail.tsx:284
+#: src/modules/tenant/assistant/agentLabels.ts:967
 msgid "Bạn"
 msgstr "You"
 
@@ -2222,8 +2223,7 @@ msgstr "You closed the request"
 msgid "bạn đã trả lại"
 msgstr "you sent it back"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:205
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:32
+#: src/modules/tenant/assistant/proposalStatus.ts:26
 msgid "Bạn đã từ chối"
 msgstr "You declined"
 
@@ -2275,7 +2275,7 @@ msgstr "Hand over"
 msgid "Bạn không có quyền ghi cho con bò này."
 msgstr "You don't have permission to record for this cow."
 
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:75
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:55
 msgid "Bạn không có quyền tạo việc này."
 msgstr "You don't have permission to create this task."
 
@@ -2287,17 +2287,21 @@ msgstr "You do not have permission to view this data or perform this request in 
 msgid "Bạn làm việc tại <0>{farmName}</0>. Tên đăng nhập: <1>{username}</1>. Đặt mật khẩu để đăng nhập ứng dụng trên điện thoại."
 msgstr "You work at <0>{farmName}</0>. Username: <1>{username}</1>. Set a password to sign in to the phone app."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:746
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:869
 msgid "Bạn muốn soạn đề xuất cho yêu cầu này?"
 msgstr "Would you like to draft a proposal for this request?"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:105
+#: src/modules/tenant/assistant/components/MessageItem.tsx:125
 msgid "Bản nháp đã dừng"
 msgstr "Draft cancelled"
 
 #: src/components/domain/ChangePasswordDialog.tsx:121
 msgid "Bạn nhập sai quá nhiều lần. Vui lòng đợi 15 phút hoặc chọn Quên mật khẩu."
 msgstr "Too many failed attempts. Wait 15 minutes or use Forgot password."
+
+#: src/modules/tenant/assistant/proposalStatus.ts:20
+msgid "Bản nháp, chưa giao"
+msgstr "Draft, not assigned"
 
 #: src/modules/tenant/lots/components/DuplicateMethodDialog.tsx:39
 msgid "Bản sao của “{source}” với toàn bộ giai đoạn và việc. Đặt tên mới để phân biệt."
@@ -2483,8 +2487,8 @@ msgid "bắt buộc"
 msgstr "required"
 
 #: src/modules/tenant/approvals/components/TaskInfoRows.tsx:66
-#: src/modules/tenant/assistant/agentLabels.ts:353
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:112
+#: src/modules/tenant/assistant/agentLabels.ts:360
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:106
 #: src/modules/tenant/barns/components/MoveCattleDialog.tsx:311
 msgid "Bắt đầu"
 msgstr "Start"
@@ -2502,7 +2506,7 @@ msgstr "Start {startDate}"
 msgid "Bắt đầu bằng chữ cái"
 msgstr "Start with a letter"
 
-#: src/modules/tenant/assistant/agentLabels.ts:852
+#: src/modules/tenant/assistant/agentLabels.ts:866
 msgid "Bắt đầu dự kiến"
 msgstr "Scheduled start"
 
@@ -2510,11 +2514,11 @@ msgstr "Scheduled start"
 msgid "Bắt đầu dùng"
 msgstr "Get started"
 
-#: src/modules/tenant/assistant/agentLabels.ts:772
+#: src/modules/tenant/assistant/agentLabels.ts:786
 msgid "Bắt đầu kỳ"
 msgstr "Period start"
 
-#: src/modules/tenant/assistant/agentLabels.ts:810
+#: src/modules/tenant/assistant/agentLabels.ts:824
 msgid "Bắt đầu kỳ thu–chi"
 msgstr "Financial period start"
 
@@ -2572,7 +2576,7 @@ msgstr "Diseases being watched"
 msgid "Bệnh được sàng lọc"
 msgstr "Disease screened"
 
-#: src/modules/tenant/assistant/agentLabels.ts:424
+#: src/modules/tenant/assistant/agentLabels.ts:431
 #: src/modules/tenant/lots/components/ProtocolDialog.tsx:37
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:277
 msgid "Bệnh lây"
@@ -2598,7 +2602,7 @@ msgstr "Suspended"
 msgid "Bình quân tháng"
 msgstr "Monthly average"
 
-#: src/modules/tenant/assistant/agentLabels.ts:276
+#: src/modules/tenant/assistant/agentLabels.ts:283
 #: src/modules/tenant/cattle/twin/OverviewPanels.tsx:41
 #: src/modules/tenant/cattle/twin/OverviewPanels.tsx:436
 #: src/modules/tenant/cattle/twin/twinLabels.ts:69
@@ -2614,8 +2618,8 @@ msgid "bò"
 msgstr "cattle"
 
 #: src/modules/tenant/account/components/MeterRows.tsx:61
-#: src/modules/tenant/assistant/agentLabels.ts:312
-#: src/modules/tenant/assistant/agentLabels.ts:412
+#: src/modules/tenant/assistant/agentLabels.ts:319
+#: src/modules/tenant/assistant/agentLabels.ts:419
 #: src/modules/tenant/health/components/CaseCullSection.tsx:28
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:273
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:227
@@ -2658,7 +2662,7 @@ msgstr "Cow {cattleCode}"
 msgid "Bỏ {code}"
 msgstr "Remove {code}"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:616
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:709
 msgid "Bò {cow} đang thế nào?"
 msgstr "How is cow {cow}?"
 
@@ -2850,7 +2854,7 @@ msgstr "Heifer"
 msgid "Bò trong {barnName}"
 msgstr "Cattle in {barnName}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:302
+#: src/modules/tenant/assistant/agentLabels.ts:309
 msgid "Bò trong trại"
 msgstr "Cattle on the farm"
 
@@ -3054,7 +3058,7 @@ msgstr "Steps"
 msgid "Các bước kích hoạt"
 msgstr "Activation steps"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:637
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:734
 msgid "Các chuồng hiện đang nuôi bao nhiêu con?"
 msgstr "How many cattle are currently in each barn?"
 
@@ -3136,6 +3140,10 @@ msgstr "How it closed"
 msgid "Cách dùng"
 msgstr "How to use"
 
+#: src/modules/tenant/assistant/agentLabels.ts:230
+msgid "Cách dùng trợ lý"
+msgstr "Using the assistant"
+
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:393
 msgid "Cách kích hoạt"
 msgstr "How to activate"
@@ -3143,8 +3151,8 @@ msgstr "How to activate"
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:74
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:529
 #: src/modules/tenant/approvals/intakeSplit.ts:22
-#: src/modules/tenant/assistant/agentLabels.ts:421
-#: src/modules/tenant/assistant/agentLabels.ts:616
+#: src/modules/tenant/assistant/agentLabels.ts:428
+#: src/modules/tenant/assistant/agentLabels.ts:623
 #: src/modules/tenant/barns/barnLabels.ts:45
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:383
 msgid "Cách ly"
@@ -3183,7 +3191,7 @@ msgstr "How severity is counted"
 msgid "Cách xem"
 msgstr "View"
 
-#: src/modules/tenant/assistant/agentLabels.ts:580
+#: src/modules/tenant/assistant/agentLabels.ts:587
 #: src/modules/tenant/barns/barnLabels.ts:101
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:724
 msgid "Cái"
@@ -3278,7 +3286,7 @@ msgstr "Row {rowNum} weight"
 msgid "Cân gần nhất"
 msgstr "Latest weight"
 
-#: src/modules/tenant/assistant/agentLabels.ts:496
+#: src/modules/tenant/assistant/agentLabels.ts:503
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:455
 msgid "Cân hiện tại"
 msgstr "Current weight"
@@ -3313,7 +3321,7 @@ msgstr "weighed at sale"
 msgid "cân lúc nhập"
 msgstr "weighed at intake"
 
-#: src/modules/tenant/assistant/agentLabels.ts:493
+#: src/modules/tenant/assistant/agentLabels.ts:500
 msgid "Cân lúc nhập"
 msgstr "Weight at intake"
 
@@ -3321,8 +3329,8 @@ msgstr "Weight at intake"
 #~ msgid "Cân lúc nhập trại"
 #~ msgstr "Weight on arrival"
 
-#: src/modules/tenant/assistant/agentLabels.ts:342
-#: src/modules/tenant/assistant/agentLabels.ts:499
+#: src/modules/tenant/assistant/agentLabels.ts:349
+#: src/modules/tenant/assistant/agentLabels.ts:506
 #: src/modules/tenant/cattle/twin/OverviewPanels.tsx:157
 #: src/modules/tenant/cattle/twin/OwnerReadingDialog.tsx:99
 msgid "Cân nặng"
@@ -3369,7 +3377,7 @@ msgstr "Avg weight ({intakeDate} → {lastWeighed})"
 msgid "Cân TB ({intakeDate} → nay)"
 msgstr "Avg weight ({intakeDate} → now)"
 
-#: src/modules/tenant/assistant/agentLabels.ts:230
+#: src/modules/tenant/assistant/agentLabels.ts:237
 msgid "Cần thêm thông tin"
 msgstr "Needs more information"
 
@@ -3455,7 +3463,7 @@ msgstr "prompts / {hours}h"
 #~ msgid "câu hỏi"
 #~ msgstr "questions"
 
-#: src/modules/tenant/assistant/components/Composer.tsx:221
+#: src/modules/tenant/assistant/components/Composer.tsx:226
 msgid "Câu hỏi cho trợ lý"
 msgstr "Question for the assistant"
 
@@ -3500,7 +3508,7 @@ msgstr "Tap where the photo was taken"
 msgid "Chân"
 msgstr "Leg"
 
-#: src/modules/tenant/assistant/agentLabels.ts:541
+#: src/modules/tenant/assistant/agentLabels.ts:548
 #: src/modules/tenant/health/healthLabels.ts:274
 msgid "Chẩn đoán"
 msgstr "Diagnosis"
@@ -3513,7 +3521,7 @@ msgstr "Diagnosis (optional)"
 msgid "Chào {displayName}"
 msgstr "Hi {displayName}"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:205
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:214
 msgid "Chào buổi chiều"
 msgstr "Good afternoon"
 
@@ -3521,7 +3529,7 @@ msgstr "Good afternoon"
 msgid "Chào buổi chiều, {name}."
 msgstr "Good afternoon, {name}."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:201
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:210
 msgid "Chào buổi sáng"
 msgstr "Good morning"
 
@@ -3529,7 +3537,7 @@ msgstr "Good morning"
 msgid "Chào buổi sáng, {name}."
 msgstr "Good morning, {name}."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:206
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:215
 msgid "Chào buổi tối"
 msgstr "Good evening"
 
@@ -3537,7 +3545,7 @@ msgstr "Good evening"
 msgid "Chào buổi tối, {name}."
 msgstr "Good evening, {name}."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:203
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:212
 msgid "Chào buổi trưa"
 msgstr "Good afternoon"
 
@@ -3553,7 +3561,7 @@ msgstr "Welcome to Smart Cattle"
 msgid "Chào Mừng!"
 msgstr "Welcome Back!"
 
-#: src/modules/tenant/assistant/components/Composer.tsx:261
+#: src/modules/tenant/assistant/components/Composer.tsx:270
 msgid "Chế độ"
 msgstr "Mode"
 
@@ -3565,11 +3573,11 @@ msgstr "View"
 msgid "Chênh lệch"
 msgstr "Difference"
 
-#: src/modules/tenant/assistant/agentLabels.ts:830
+#: src/modules/tenant/assistant/agentLabels.ts:844
 msgid "Chênh lệch này chỉ tính các khoản đã xác định cho lô, không phải lợi nhuận."
 msgstr "This difference covers only amounts attributed to the batch. It is not profit."
 
-#: src/modules/tenant/assistant/agentLabels.ts:820
+#: src/modules/tenant/assistant/agentLabels.ts:834
 msgid "Chênh lệch thu–chi đã xác định"
 msgstr "Identified revenue less expenses"
 
@@ -3696,9 +3704,13 @@ msgstr "Only the farm owner sees sale tickets"
 msgid "Chỉ dành cho tài khoản Quản trị nền tảng. Mọi lần đăng nhập đều được ghi nhật ký."
 msgstr "For Platform Admin accounts only. Every sign-in is logged."
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:385
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:389
 msgid "Chỉ đọc dữ liệu bạn được xem trong trại này."
 msgstr "Reads only the data you can see on this farm."
+
+#: src/modules/tenant/assistant/components/MessageItem.tsx:150
+msgid "Chỉ đổi hạn:"
+msgstr "Only the deadline changed:"
 
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:373
 msgid "Chỉ giữ {MAX_COWS} con đầu tiên (tối đa {MAX_COWS} con mỗi lần nhập)."
@@ -3713,7 +3725,7 @@ msgstr "Letters, digits, and hyphens only"
 msgid "Chỉ hỗ trợ ảnh JPG, PNG hoặc file PDF"
 msgstr "Only JPG, PNG, or PDF files are supported"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:754
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:877
 msgid "Chỉ hỏi"
 msgstr "Just ask"
 
@@ -3725,7 +3737,7 @@ msgstr "other costs"
 msgid "Chỉ lô này"
 msgstr "This lot only"
 
-#: src/modules/tenant/assistant/agentLabels.ts:819
+#: src/modules/tenant/assistant/agentLabels.ts:833
 msgid "Chi phí đã xác định"
 msgstr "Identified expenses"
 
@@ -3774,7 +3786,7 @@ msgstr "Staff details"
 msgid "Chi tiết sự kiện"
 msgstr "Event details"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:288
+#: src/modules/tenant/assistant/components/MessageItem.tsx:331
 msgid "Chi tiết theo chuồng hoặc lô chưa đầy đủ."
 msgstr "The breakdown by barn or batch is incomplete."
 
@@ -3861,7 +3873,7 @@ msgstr "Feed"
 msgid "Cho ăn {taskDay} {mealWord} · {who}"
 msgstr "Feeding {taskDay} {mealWord} · {who}"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:322
+#: src/modules/tenant/assistant/components/MessageItem.tsx:365
 msgid "Cho ăn một lần"
 msgstr "Feed once"
 
@@ -3887,14 +3899,13 @@ msgid "Chờ bạn quyết"
 msgstr "Waiting for you"
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:185
-msgid "Chờ bạn tạo"
-msgstr "Waiting for you to create"
+#~ msgid "Chờ bạn tạo"
+#~ msgstr "Waiting for you to create"
 
 #: src/components/domain/TicketTimeline.tsx:105
 msgid "chờ bạn xác nhận"
 msgstr "waiting for your confirmation"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:185
 #: src/modules/tenant/support/components/TicketDetailPane.tsx:101
 #: src/modules/tenant/support/components/TicketListPane.tsx:44
 msgid "Chờ bạn xác nhận"
@@ -3904,7 +3915,7 @@ msgstr "Waiting for your confirmation"
 msgid "chờ đánh giá"
 msgstr "to review"
 
-#: src/modules/tenant/assistant/agentLabels.ts:601
+#: src/modules/tenant/assistant/agentLabels.ts:608
 #: src/modules/tenant/health/healthLabels.ts:45
 msgid "Chờ đánh giá"
 msgstr "Awaiting assessment"
@@ -4161,12 +4172,12 @@ msgstr "Choose a request to view"
 msgid "Chọn ngày kết thúc"
 msgstr "Choose an end date"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:433
-#: src/modules/tenant/assistant/components/MessageItem.tsx:436
+#: src/modules/tenant/assistant/components/MessageItem.tsx:476
+#: src/modules/tenant/assistant/components/MessageItem.tsx:479
 msgid "Chọn ngày khác"
 msgstr "Choose another day"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:382
+#: src/modules/tenant/assistant/components/MessageItem.tsx:425
 msgid "Chọn ngày và giờ cụ thể"
 msgstr "Choose exact date and time"
 
@@ -4182,7 +4193,7 @@ msgstr "Pick a sale date and price, see the profit of every animal."
 msgid "Chọn ngôn ngữ"
 msgstr "Choose language"
 
-#: src/modules/tenant/assistant/components/Composer.tsx:189
+#: src/modules/tenant/assistant/components/Composer.tsx:194
 #: src/modules/tenant/assistant/components/ProposalCard.tsx:246
 #: src/modules/tenant/lots/components/LotKeepers.tsx:89
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:2215
@@ -4203,20 +4214,20 @@ msgstr "Choose who does it"
 msgid "Chọn nhân viên"
 msgstr "Choose a staff member"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:456
+#: src/modules/tenant/assistant/components/MessageItem.tsx:499
 #: src/modules/tenant/lots/pages/CareMethodsPage.tsx:139
 msgid "Chọn nhanh"
 msgstr "Quick pick"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:426
+#: src/modules/tenant/assistant/components/MessageItem.tsx:469
 msgid "Chọn nhanh ngày"
 msgstr "Quick date pick"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:380
+#: src/modules/tenant/assistant/components/MessageItem.tsx:423
 msgid "Chọn nhanh ngày giờ kết thúc dự kiến"
 msgstr "Quick planned end date and time"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:380
+#: src/modules/tenant/assistant/components/MessageItem.tsx:423
 msgid "Chọn nhanh ngày và giờ"
 msgstr "Quick date and time"
 
@@ -4614,11 +4625,11 @@ msgstr "No cattle records yet"
 msgid "Chưa có hoạt động cập nhật nào trong 30 ngày qua."
 msgstr "No update activity in the last 30 days."
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:283
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:287
 msgid "Chưa có hoạt động nào."
 msgstr "No activity yet."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:850
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:973
 msgid "Chưa có hội thoại nào."
 msgstr "No conversations yet."
 
@@ -4795,6 +4806,10 @@ msgstr "Don't have a farm account?"
 msgid "Chưa có tài liệu"
 msgstr "No papers"
 
+#: src/modules/tenant/assistant/agentLabels.ts:967
+msgid "Chưa có tên thành viên"
+msgstr "Member name unavailable"
+
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1538
 msgid "Chưa có thẻ"
 msgstr "No tags"
@@ -4916,7 +4931,7 @@ msgstr "Unread"
 msgid "Chưa đọc được cài đặt AI."
 msgstr "Couldn't read the AI settings."
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:455
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:459
 msgid "Chưa đọc được hạn mức."
 msgstr "Couldn't read the limits."
 
@@ -5006,8 +5021,8 @@ msgstr "Not saved. Try again."
 msgid "Chưa ghi nhận chuyển khoản cho đơn này. Bạn có thể quay lại tạo đơn mới."
 msgstr "No transfer was recorded for this order. You can go back and create a new one."
 
-#: src/modules/tenant/assistant/agentLabels.ts:858
-#: src/modules/tenant/assistant/agentLabels.ts:896
+#: src/modules/tenant/assistant/agentLabels.ts:872
+#: src/modules/tenant/assistant/agentLabels.ts:910
 #: src/modules/tenant/health/components/CaseCullSection.tsx:49
 #: src/modules/tenant/health/healthLabels.ts:410
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:856
@@ -5084,7 +5099,7 @@ msgstr "Could not complete the lot. Try again later."
 msgid "Chưa làm"
 msgstr "Not started"
 
-#: src/modules/tenant/assistant/agentLabels.ts:228
+#: src/modules/tenant/assistant/agentLabels.ts:235
 msgid "Chưa làm được"
 msgstr "Can't do that yet"
 
@@ -5095,6 +5110,10 @@ msgstr "Couldn't create the ticket. Try again."
 #: src/modules/platform/users/components/TrafficBoard.tsx:394
 msgid "Chưa lập trại"
 msgstr "No farm yet"
+
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:54
+msgid "Chưa lấy được kết quả. Thử lại sau ít phút."
+msgstr "Could not retrieve the result. Try again in a few minutes."
 
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:262
 msgid "Chưa lô nào có lịch dùng mặt hàng này."
@@ -5184,7 +5203,7 @@ msgstr "unknown"
 msgid "Chưa rõ người"
 msgstr "Unknown person"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:239
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:243
 msgid "Chưa sẵn sàng"
 msgstr "Not ready"
 
@@ -5229,7 +5248,7 @@ msgstr "Upload failed. Please try again."
 msgid "Chưa tạo được đơn gia hạn, thử lại sau"
 msgstr "Could not create the renewal order, try again later"
 
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:77
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:57
 msgid "Chưa tạo được. Thử lại sau ít phút."
 msgstr "Couldn't create it. Try again in a few minutes."
 
@@ -5252,7 +5271,7 @@ msgstr "Unassigned"
 msgid "Chưa thuộc trại nào"
 msgstr "Not in any farm"
 
-#: src/modules/tenant/assistant/agentLabels.ts:724
+#: src/modules/tenant/assistant/agentLabels.ts:738
 msgid "Chưa tính được"
 msgstr "Not available"
 
@@ -5268,7 +5287,7 @@ msgstr "Not yet included in FCR"
 msgid "Chưa tốt"
 msgstr "Poor"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:345
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:349
 msgid "Chưa tra được"
 msgstr "Couldn't look it up"
 
@@ -5289,14 +5308,30 @@ msgstr "Not in a barn"
 msgid "Chưa vào lô"
 msgstr "Not in a lot"
 
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:863
+msgid "Chưa xác định được người nhận việc. Gõ @ rồi chọn lại theo mã nhân viên."
+msgstr "Could not verify the assignee. Type @ and select the person again by employee code."
+
 #: src/modules/platform/users/components/TrafficBoard.tsx:395
 msgid "Chưa xác minh"
 msgstr "Unverified"
 
-#: src/modules/tenant/assistant/agentLabels.ts:337
-#: src/modules/tenant/assistant/agentLabels.ts:886
+#: src/modules/tenant/assistant/proposalStatus.ts:16
+msgid "Chưa xác minh đã giao hay chưa"
+msgstr "Assignment not verified yet"
+
+#: src/modules/tenant/assistant/agentLabels.ts:344
+#: src/modules/tenant/assistant/agentLabels.ts:900
 msgid "Chưa xác minh được đơn vị"
 msgstr "Unit not verified"
+
+#: src/modules/tenant/assistant/proposalStatus.ts:16
+msgid "Chưa xác minh kết quả thực hiện"
+msgstr "Outcome not verified yet"
+
+#: src/modules/tenant/assistant/agentLabels.ts:976
+msgid "Chưa xác minh lịch"
+msgstr "Schedule not verified"
 
 #: src/modules/tenant/approvals/components/HerdCheckReview.tsx:17
 msgid "Chưa xem"
@@ -5340,9 +5375,9 @@ msgid "chuồng"
 msgstr "barn"
 
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:523
-#: src/modules/tenant/assistant/agentLabels.ts:313
-#: src/modules/tenant/assistant/agentLabels.ts:418
-#: src/modules/tenant/assistant/agentLabels.ts:508
+#: src/modules/tenant/assistant/agentLabels.ts:320
+#: src/modules/tenant/assistant/agentLabels.ts:425
+#: src/modules/tenant/assistant/agentLabels.ts:515
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:243
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:847
 #: src/modules/tenant/barns/pages/BarnDetailPage.tsx:116
@@ -5461,7 +5496,7 @@ msgstr "Not enough free barn space remaining."
 msgid "Chuồng không đủ chỗ"
 msgstr "The barn has no room for them"
 
-#: src/modules/tenant/assistant/agentLabels.ts:320
+#: src/modules/tenant/assistant/agentLabels.ts:327
 msgid "chuồng mới"
 msgstr "new barn"
 
@@ -5522,7 +5557,7 @@ msgstr "Empty barn · new lot “{newLotName}” · {remaining} places left"
 msgid "Chuồng trống nhận bò mới. Lô nuôi tự mở từ đây."
 msgstr "An empty barn takes in new cattle. A lot opens from here."
 
-#: src/modules/tenant/assistant/agentLabels.ts:313
+#: src/modules/tenant/assistant/agentLabels.ts:320
 msgid "Chuồng trong trại"
 msgstr "Barn on the farm"
 
@@ -5546,7 +5581,7 @@ msgstr "Barn is no longer empty or already holds a lot. Reload or pick another b
 msgid "Chuồng xa không có sóng vẫn ghi được; app tự gửi lên khi có mạng lại."
 msgstr "Records still save in barns with no signal; the app sends them when the network is back."
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:88
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:89
 msgid "Chuồng, lô nuôi"
 msgstr "Barns, lots"
 
@@ -5570,7 +5605,7 @@ msgstr "Taken with the field app"
 msgid "Chụp nhanh vết da nghi ngờ, AI sàng lọc viêm da nổi cục (LSD) và báo ngay cho chủ trại."
 msgstr "Snap a suspicious skin patch; AI screens it for lumpy skin disease (LSD) and tells the owner right away."
 
-#: src/modules/tenant/assistant/agentLabels.ts:319
+#: src/modules/tenant/assistant/agentLabels.ts:326
 msgid "Chuyển"
 msgstr "Move"
 
@@ -5591,7 +5626,7 @@ msgstr "Move {cows} to {barn}"
 msgid "chuyển {outDate}"
 msgstr "moved {outDate}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:220
+#: src/modules/tenant/assistant/agentLabels.ts:225
 #: src/modules/tenant/barns/components/MoveCattleDialog.tsx:173
 msgid "Chuyển bò"
 msgstr "Move cattle"
@@ -5616,8 +5651,8 @@ msgstr "Underpaid transfer"
 msgid "Chuyển chưa đủ số tiền. Liên hệ Hỗ trợ để xử lý."
 msgstr "The transfer was short. Contact Support to resolve it."
 
-#: src/modules/tenant/assistant/agentLabels.ts:207
-#: src/modules/tenant/assistant/agentLabels.ts:613
+#: src/modules/tenant/assistant/agentLabels.ts:212
+#: src/modules/tenant/assistant/agentLabels.ts:620
 #: src/modules/tenant/barns/components/BarnCattleSheet.tsx:113
 msgid "Chuyển chuồng"
 msgstr "Move barn"
@@ -5685,7 +5720,7 @@ msgstr "Move to In progress"
 msgid "Chuyển tháng để xem thu chi và lãi từng ngày."
 msgstr "Change the month to see income, costs and daily profit."
 
-#: src/modules/tenant/assistant/agentLabels.ts:451
+#: src/modules/tenant/assistant/agentLabels.ts:458
 msgid "Chuyển tới"
 msgstr "Move to"
 
@@ -5694,7 +5729,7 @@ msgid "Chuyển, nhập, xuất"
 msgstr "Moves, intake, exit"
 
 #: src/modules/platform/users/components/TrafficBoard.tsx:308
-#: src/modules/tenant/assistant/agentLabels.ts:234
+#: src/modules/tenant/assistant/agentLabels.ts:241
 #: src/modules/tenant/dashboard/utils/overview.ts:406
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
@@ -5703,7 +5738,7 @@ msgstr "Moves, intake, exit"
 msgid "CN"
 msgstr "Sun"
 
-#: src/modules/tenant/assistant/agentLabels.ts:659
+#: src/modules/tenant/assistant/agentLabels.ts:666
 msgid "Có"
 msgstr "Yes"
 
@@ -5755,7 +5790,7 @@ msgstr "Shows signs of illness"
 msgid "Có dấu hiệu dễ lây · chuyển sang chuồng cách ly?"
 msgstr "Contagious sign observed · move to an isolation barn?"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:882
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1005
 msgid "Có đề xuất chờ bạn xác nhận"
 msgstr "A proposal is waiting for your confirmation"
 
@@ -5789,7 +5824,7 @@ msgstr "Active in the last 7 days"
 msgid "Có lần cho ăn theo lịch chưa được ghi."
 msgstr "Some scheduled feedings are not recorded."
 
-#: src/modules/tenant/assistant/agentLabels.ts:229
+#: src/modules/tenant/assistant/agentLabels.ts:236
 msgid "Có lỗi"
 msgstr "Error"
 
@@ -5797,13 +5832,13 @@ msgstr "Error"
 msgid "Có mạng trở lại, tự động cập nhật dữ liệu"
 msgstr "Reconnected and updated data automatically"
 
-#: src/modules/tenant/assistant/agentLabels.ts:783
+#: src/modules/tenant/assistant/agentLabels.ts:797
 msgid "Có mặt trong kỳ"
 msgstr "Present during the period"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:740
-msgid "Có nhiều nhân viên trùng tên. Gõ @ rồi chọn đúng mã nhân viên."
-msgstr "Several employees share this name. Type @ and select the correct employee code."
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:849
+#~ msgid "Có nhiều nhân viên trùng tên. Gõ @ rồi chọn đúng mã nhân viên."
+#~ msgstr "Several employees share this name. Type @ and select the correct employee code."
 
 #: src/modules/tenant/support/components/NewTicketPane.tsx:143
 msgid "Có phải bạn gặp lại vấn đề cũ?"
@@ -6021,7 +6056,7 @@ msgstr "head in it. Move some cattle out before saving."
 msgid "Con lãi"
 msgstr "Profitable head"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:437
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:441
 #: src/modules/tenant/assistant/components/QuotaNotice.tsx:42
 msgid "Còn lại"
 msgstr "Remaining"
@@ -6073,7 +6108,7 @@ msgstr "Next cow"
 msgid "Còn tới ngày xuất"
 msgstr "Left until the sale date"
 
-#: src/modules/tenant/assistant/agentLabels.ts:460
+#: src/modules/tenant/assistant/agentLabels.ts:467
 msgid "Còn trong kho"
 msgstr "On hand"
 
@@ -6185,6 +6220,7 @@ msgstr "Platform admin portal"
 #~ msgid "Công thức chưa hợp lệ, sửa rồi phát hành lại."
 #~ msgstr "The formula is not valid yet, fix it and publish again."
 
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:107
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:770
 #: src/modules/tenant/tasks/components/CarryRow.tsx:65
 #: src/modules/tenant/tasks/components/WorkActions.tsx:290
@@ -6197,8 +6233,8 @@ msgstr "Work"
 msgid "Cột Tình trạng chỉ nhận “Khoẻ” hoặc để trống; nếu có triệu chứng, chọn trực tiếp trong bảng sau khi đổ."
 msgstr "Condition column only accepts “Healthy” or blank; pick symptoms directly in the table after importing."
 
-#: src/modules/tenant/assistant/agentLabels.ts:257
-#: src/modules/tenant/assistant/agentLabels.ts:260
+#: src/modules/tenant/assistant/agentLabels.ts:264
+#: src/modules/tenant/assistant/agentLabels.ts:267
 msgid "Cũ hơn"
 msgstr "Older"
 
@@ -6271,7 +6307,7 @@ msgstr "sold"
 
 #: src/modules/tenant/approvals/components/SaleReview.tsx:85
 #: src/modules/tenant/approvals/components/SaleReview.tsx:134
-#: src/modules/tenant/assistant/agentLabels.ts:400
+#: src/modules/tenant/assistant/agentLabels.ts:407
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:49
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:134
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:185
@@ -6292,7 +6328,7 @@ msgstr "Sold / head"
 msgid "Đã bàn giao cho {keeper}"
 msgstr "Handed over to {keeper}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:784
+#: src/modules/tenant/assistant/agentLabels.ts:798
 msgid "Đã bán trong kỳ"
 msgstr "Sold during the period"
 
@@ -6316,7 +6352,7 @@ msgstr "Spent on lots being raised"
 msgid "Đã chi nuôi"
 msgstr "Raising costs"
 
-#: src/modules/tenant/assistant/agentLabels.ts:332
+#: src/modules/tenant/assistant/agentLabels.ts:339
 msgid "Đã cho"
 msgstr "Given"
 
@@ -6495,6 +6531,7 @@ msgid "đã giao"
 msgstr "assigned"
 
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:199
+#: src/modules/tenant/assistant/proposalStatus.ts:24
 #: src/modules/tenant/health/components/CasePlanSection.tsx:30
 #: src/modules/tenant/health/components/CaseReturnSection.tsx:18
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:374
@@ -6578,7 +6615,7 @@ msgstr "Expired {endDate}"
 msgid "Đã hết lịch"
 msgstr "Schedule finished"
 
-#: src/modules/tenant/assistant/agentLabels.ts:629
+#: src/modules/tenant/assistant/agentLabels.ts:636
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:187
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:380
 #: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:123
@@ -6591,7 +6628,7 @@ msgstr "Cancelled"
 msgid "Đã huỷ thanh toán trên PayOS"
 msgstr "Payment cancelled on PayOS"
 
-#: src/modules/tenant/assistant/agentLabels.ts:403
+#: src/modules/tenant/assistant/agentLabels.ts:410
 msgid "Đã kết thúc nuôi"
 msgstr "Exited herd"
 
@@ -6614,7 +6651,7 @@ msgstr "done, waiting for your approval"
 msgid "Đã lập phiếu, chưa giao được việc cân. {why}"
 msgstr "Ticket made, weighing not handed out. {why}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:635
+#: src/modules/tenant/assistant/agentLabels.ts:642
 msgid "Đã lên lịch"
 msgstr "Scheduled"
 
@@ -6742,8 +6779,8 @@ msgid "Đã tạm ngưng {done} chuồng."
 msgstr "Paused {done} barns."
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:194
-msgid "Đã tạo"
-msgstr "Created"
+#~ msgid "Đã tạo"
+#~ msgstr "Created"
 
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:299
 msgid "Đã tạo mặt hàng mới, nhưng chưa ghi được phiếu nhập. Bấm thử lại để ghi sổ."
@@ -6758,7 +6795,7 @@ msgstr "Password created"
 msgid "Đã tạo nhiều lần, thử lại sau 15 phút."
 msgstr "Created too many times, try again in 15 minutes."
 
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:29
+#: src/modules/tenant/assistant/proposalStatus.ts:24
 msgid "Đã tạo xong"
 msgstr "Created"
 
@@ -6770,8 +6807,7 @@ msgstr "Paid"
 msgid "Đã thanh toán thành công"
 msgstr "Payment confirmed"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:203
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:35
+#: src/modules/tenant/assistant/proposalStatus.ts:28
 msgid "Đã thay bằng đề xuất mới"
 msgstr "Replaced by a newer proposal"
 
@@ -6832,7 +6868,11 @@ msgstr "Confirmed"
 msgid "Đã xác nhận email"
 msgstr "Email confirmed"
 
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:26
+#: src/modules/tenant/assistant/proposalStatus.ts:22
+msgid "Đã xác nhận, chưa giao"
+msgstr "Confirmed, not assigned"
+
+#: src/modules/tenant/assistant/proposalStatus.ts:22
 msgid "Đã xác nhận, chưa tạo"
 msgstr "Confirmed, not created"
 
@@ -6845,8 +6885,8 @@ msgid "đã xong"
 msgstr "done"
 
 #: src/modules/tenant/approvals/components/FieldRequestBoard.tsx:62
-#: src/modules/tenant/assistant/agentLabels.ts:846
-#: src/modules/tenant/assistant/agentLabels.ts:899
+#: src/modules/tenant/assistant/agentLabels.ts:860
+#: src/modules/tenant/assistant/agentLabels.ts:913
 #: src/modules/tenant/lots/components/LotCard.tsx:147
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:777
 msgid "Đã xong"
@@ -6856,11 +6896,11 @@ msgstr "Done"
 msgid "đã xuất hết"
 msgstr "sold out"
 
-#: src/modules/tenant/assistant/agentLabels.ts:785
+#: src/modules/tenant/assistant/agentLabels.ts:799
 msgid "Đàn bò"
 msgstr "Herd"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:621
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:717
 msgid "Đàn bò hiện có bao nhiêu con?"
 msgstr "How many cattle are in the herd right now?"
 
@@ -6873,7 +6913,7 @@ msgstr "Herd healthy"
 msgid "Đàn bò trên đồng cỏ lúc bình minh, người chăn nuôi quét sức khỏe bằng máy tính bảng"
 msgstr "Cattle on a pasture at sunrise, a farmer scanning their health with a tablet"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:82
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:83
 msgid "Đàn bò, tăng trọng"
 msgstr "Herd, weight gain"
 
@@ -6899,8 +6939,8 @@ msgstr "Applying…"
 msgid "Đang bán"
 msgstr "On sale"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:241
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:242
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:245
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:246
 msgid "Đang bật"
 msgstr "On"
 
@@ -6927,7 +6967,7 @@ msgstr "Being issued"
 msgid "Đang cập nhật…"
 msgstr "Updating…"
 
-#: src/modules/tenant/assistant/agentLabels.ts:589
+#: src/modules/tenant/assistant/agentLabels.ts:596
 msgid "Đang chờ"
 msgstr "Waiting"
 
@@ -6985,7 +7025,7 @@ msgstr "Signing out…"
 msgid "Đang đeo"
 msgstr "In use"
 
-#: src/modules/tenant/assistant/agentLabels.ts:598
+#: src/modules/tenant/assistant/agentLabels.ts:605
 msgid "Đang điều trị"
 msgstr "Treating"
 
@@ -7005,7 +7045,7 @@ msgstr "Returning"
 #: src/modules/tenant/account/components/planItems.ts:78
 #: src/modules/tenant/account/components/planItems.ts:94
 #: src/modules/tenant/account/components/PlansTab.tsx:131
-#: src/modules/tenant/assistant/agentLabels.ts:571
+#: src/modules/tenant/assistant/agentLabels.ts:578
 #: src/modules/tenant/assistant/components/ModelSettings.tsx:74
 #: src/modules/tenant/inventory/components/InventoryTable.tsx:51
 msgid "Đang dùng"
@@ -7112,12 +7152,12 @@ msgstr "Checking files…"
 msgid "Đang kiểm tra trạng thái đơn hàng…"
 msgstr "Checking order status…"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1096
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1233
 msgid "Đang kiểm tra yêu cầu"
 msgstr "Checking your request"
 
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:257
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:237
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:241
 msgid "Đang kiểm tra…"
 msgstr "Checking…"
 
@@ -7140,7 +7180,7 @@ msgstr "Register now"
 msgid "đang làm"
 msgstr "in progress"
 
-#: src/modules/tenant/assistant/agentLabels.ts:632
+#: src/modules/tenant/assistant/agentLabels.ts:639
 #: src/modules/tenant/dashboard/components/TodayIsland.tsx:65
 #: src/modules/tenant/health/components/CasePlanSection.tsx:33
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:162
@@ -7257,9 +7297,9 @@ msgstr "Sign-in, passwords, staff accounts"
 msgid "đang nuôi"
 msgstr "in use"
 
-#: src/modules/tenant/assistant/agentLabels.ts:397
-#: src/modules/tenant/assistant/agentLabels.ts:484
-#: src/modules/tenant/assistant/agentLabels.ts:700
+#: src/modules/tenant/assistant/agentLabels.ts:404
+#: src/modules/tenant/assistant/agentLabels.ts:491
+#: src/modules/tenant/assistant/agentLabels.ts:707
 #: src/modules/tenant/barns/components/BarnKpis.tsx:89
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:46
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:131
@@ -7279,7 +7319,7 @@ msgstr "Keeping {kept} cows"
 msgid "Đang nuôi {kept} con, cần ít nhất {min} con"
 msgstr "Keeping {kept} cows, need at least {min}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:782
+#: src/modules/tenant/assistant/agentLabels.ts:796
 msgid "Đang nuôi hiện tại"
 msgstr "Currently in the herd"
 
@@ -7319,7 +7359,7 @@ msgstr "Publishing…"
 msgid "Đang phụ trách: {otherNames}"
 msgstr "In charge of: {otherNames}"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1099
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1236
 msgid "Đang soạn đề xuất"
 msgstr "Drafting a proposal"
 
@@ -7366,7 +7406,7 @@ msgstr "Loading feeding records…"
 msgid "Đang tải file…"
 msgstr "Uploading files…"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:980
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1103
 msgid "Đang tải hội thoại…"
 msgstr "Loading conversations…"
 
@@ -7399,9 +7439,9 @@ msgstr "Loading farm…"
 #: src/modules/platform/plans/components/SharedCapsDialog.tsx:111
 #: src/modules/platform/tickets/components/TicketDetail.tsx:258
 #: src/modules/platform/tickets/components/TicketList.tsx:312
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:455
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:459
 #: src/modules/tenant/assistant/components/ModelSettings.tsx:32
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:845
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:968
 #: src/modules/tenant/dashboard/components/BottomIslands.tsx:33
 #: src/modules/tenant/dashboard/components/BottomIslands.tsx:164
 #: src/modules/tenant/dashboard/components/BottomIslands.tsx:305
@@ -7461,7 +7501,7 @@ msgstr "Continuing the draft from {savedDay}"
 msgid "Đang tính…"
 msgstr "Calculating…"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1111
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1248
 msgid "Đang trả lời"
 msgstr "Answering"
 
@@ -7486,8 +7526,8 @@ msgid "Đang xem {monthLabel}"
 msgstr "Viewing {monthLabel}"
 
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:1098
-msgid "Đang xem dữ liệu trại"
-msgstr "Reading farm data"
+#~ msgid "Đang xem dữ liệu trại"
+#~ msgstr "Reading farm data"
 
 #: src/modules/tenant/cattle/twin/LesionsTab.tsx:155
 msgid "Đang xem sườn"
@@ -7508,7 +7548,7 @@ msgstr "Deleting…"
 #: src/components/domain/TicketStepper.tsx:28
 #: src/modules/platform/tickets/components/TicketActionBanner.tsx:130
 #: src/modules/platform/tickets/filters.ts:28
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:443
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:447
 #: src/modules/tenant/guide/guideSteps.ts:204
 #: src/modules/tenant/guide/guideSteps.ts:205
 #: src/modules/tenant/health/healthLabels.ts:53
@@ -7517,9 +7557,13 @@ msgstr "Deleting…"
 msgid "Đang xử lý"
 msgstr "In progress"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:167
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:176
 msgid "Đang xử lý câu trước"
 msgstr "Previous turn in progress"
+
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1235
+msgid "Đang xử lý yêu cầu…"
+msgstr "Processing your request…"
 
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:115
 msgid "Đang xử lý…"
@@ -7752,15 +7796,23 @@ msgstr "Contagious"
 msgid "Để sau"
 msgstr "Later"
 
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:73
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:53
 msgid "Đề xuất đã hết hạn hoặc dữ liệu vừa thay đổi. Nhờ trợ lý soạn lại."
 msgstr "The proposal expired or the data just changed. Ask the assistant to draft it again."
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:384
+#: src/modules/tenant/assistant/proposalStatus.ts:30
+msgid "Đề xuất đã hết hạn, chưa giao"
+msgstr "Proposal expired, not assigned"
+
+#: src/modules/tenant/assistant/agentLabels.ts:231
+msgid "Đề xuất giao việc"
+msgstr "Task assignment proposal"
+
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:388
 msgid "Đề xuất hết hạn sau 10 phút."
 msgstr "Proposals expire after 10 minutes."
 
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:23
+#: src/modules/tenant/assistant/proposalStatus.ts:20
 msgid "Đề xuất, chưa tạo gì"
 msgstr "Proposed, nothing created"
 
@@ -7856,6 +7908,10 @@ msgstr "Phone in use"
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:442
 msgid "Diện tích"
 msgstr "Area"
+
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:319
+msgid "Điền vào ô soạn"
+msgstr "Fill in composer"
 
 #: src/modules/tenant/account/components/HistoryTab.tsx:31
 msgid "Điều chỉnh số dư"
@@ -7965,7 +8021,7 @@ msgstr "Readings accepted"
 msgid "Độ tin cậy"
 msgstr "Confidence"
 
-#: src/modules/tenant/assistant/agentLabels.ts:818
+#: src/modules/tenant/assistant/agentLabels.ts:832
 msgid "Doanh thu đã xác định"
 msgstr "Identified revenue"
 
@@ -7993,6 +8049,10 @@ msgstr "Mark all as read"
 #: src/modules/tenant/tasks/components/WorkActions.tsx:306
 msgid "Dời"
 msgstr "Move"
+
+#: src/modules/tenant/assistant/agentLabels.ts:170
+msgid "Đối chiếu lịch làm việc"
+msgstr "Check work schedules"
 
 #: src/modules/tenant/tasks/components/TeamFreePanel.tsx:80
 #: src/modules/tenant/tasks/components/TeamFreePanel.tsx:88
@@ -8178,8 +8238,8 @@ msgstr "unit"
 msgid "Đơn vị"
 msgstr "Unit"
 
-#: src/modules/tenant/assistant/agentLabels.ts:336
-#: src/modules/tenant/assistant/agentLabels.ts:885
+#: src/modules/tenant/assistant/agentLabels.ts:343
+#: src/modules/tenant/assistant/agentLabels.ts:899
 msgid "Đơn vị hiện tại"
 msgstr "Current unit"
 
@@ -8357,7 +8417,7 @@ msgstr "Return to {homeBarn}"
 msgid "Đưa về chuồng"
 msgstr "Return to barn"
 
-#: src/modules/tenant/assistant/agentLabels.ts:577
+#: src/modules/tenant/assistant/agentLabels.ts:584
 #: src/modules/tenant/barns/barnLabels.ts:98
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:712
 msgid "Đực"
@@ -8404,7 +8464,7 @@ msgstr "Use another email"
 msgid "Đúng giờ"
 msgstr "On time"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:387
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:391
 msgid "Đừng gõ mật khẩu, số thẻ vào khung chat."
 msgstr "Don't type passwords or card numbers into the chat."
 
@@ -8576,7 +8636,7 @@ msgstr "high"
 
 #: src/layouts/tenant/NotificationBell.tsx:231
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:91
-#: src/modules/tenant/assistant/agentLabels.ts:280
+#: src/modules/tenant/assistant/agentLabels.ts:287
 msgid "Gấp"
 msgstr "High"
 
@@ -8592,7 +8652,7 @@ msgstr "Having a problem? Click “New request” to contact support."
 msgid "ghi"
 msgstr "recorded"
 
-#: src/modules/tenant/assistant/agentLabels.ts:204
+#: src/modules/tenant/assistant/agentLabels.ts:209
 msgid "Ghi cân bò"
 msgstr "Record cow weight"
 
@@ -8604,18 +8664,22 @@ msgstr "Record weight"
 msgid "Ghi cân nặng · {code}"
 msgstr "Record weight · {code}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:195
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:801
+msgid "Ghi cân nặng của bò"
+msgstr "Record cattle weight"
+
+#: src/modules/tenant/assistant/agentLabels.ts:200
 msgid "Ghi chăm sóc"
 msgstr "Record care"
 
-#: src/modules/tenant/assistant/agentLabels.ts:198
+#: src/modules/tenant/assistant/agentLabels.ts:203
 msgid "Ghi cho ăn"
 msgstr "Record feeding"
 
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:105
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:138
-#: src/modules/tenant/assistant/agentLabels.ts:372
-#: src/modules/tenant/assistant/agentLabels.ts:517
+#: src/modules/tenant/assistant/agentLabels.ts:379
+#: src/modules/tenant/assistant/agentLabels.ts:524
 #: src/modules/tenant/cattle/twin/OwnerReadingDialog.tsx:344
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:579
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1158
@@ -8664,7 +8728,7 @@ msgid "Ghi lượng đã dùng hoặc hư hỏng."
 msgstr "Record what was used or spoiled."
 
 #. placeholder {0}: today.iso
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:702
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:802
 msgid "Ghi nhận cân bò {cow} lúc {0} 07:00 khối lượng 320 kg"
 msgstr "Record weight for cow {cow} on {0} 07:00, 320 kg"
 
@@ -8672,8 +8736,12 @@ msgstr "Record weight for cow {cow} on {0} 07:00, 320 kg"
 msgid "Ghi nhận Cân nặng & Lịch Tiêm phòng"
 msgstr "Weights & vaccination schedule"
 
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:811
+msgid "Ghi nhận chăm sóc bò"
+msgstr "Record cattle care"
+
 #. placeholder {0}: today.iso
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:711
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:812
 msgid "Ghi nhận chăm sóc bò {cow} lúc {0} 07:00 nội dung kiểm tra móng, kết quả bình thường"
 msgstr "Record care for cow {cow} on {0} 07:00: hoof check, result normal"
 
@@ -8689,7 +8757,7 @@ msgstr "Remember me"
 msgid "Ghi nhớ trên thiết bị này"
 msgstr "Remember on this device"
 
-#: src/modules/tenant/assistant/agentLabels.ts:221
+#: src/modules/tenant/assistant/agentLabels.ts:226
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:272
 msgid "Ghi sổ"
 msgstr "Record"
@@ -8722,7 +8790,7 @@ msgstr "Record readings"
 msgid "Ghi thông số · {code}"
 msgstr "Record readings · {code}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:201
+#: src/modules/tenant/assistant/agentLabels.ts:206
 msgid "Ghi tiêm"
 msgstr "Record vaccination"
 
@@ -8858,7 +8926,7 @@ msgstr "Price per year"
 #~ msgid "Giá một năm"
 #~ msgstr "Price for one year"
 
-#: src/modules/tenant/assistant/agentLabels.ts:565
+#: src/modules/tenant/assistant/agentLabels.ts:572
 msgid "Giá mua"
 msgstr "Purchase price"
 
@@ -9103,8 +9171,8 @@ msgstr "Assign as suggested"
 msgid "Giao tiêu huỷ"
 msgstr "Hand out culling"
 
-#: src/modules/tenant/assistant/agentLabels.ts:183
-#: src/modules/tenant/assistant/agentLabels.ts:216
+#: src/modules/tenant/assistant/agentLabels.ts:188
+#: src/modules/tenant/assistant/agentLabels.ts:221
 #: src/modules/tenant/cattle/pages/CowTwinPage.tsx:340
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:993
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:449
@@ -9135,7 +9203,7 @@ msgstr "Assign moving {count} cows"
 msgid "Giao việc còn lại cho"
 msgstr "Assign the remaining tasks to"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:691
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:790
 msgid "Giao việc dọn máng ăn"
 msgstr "Assign trough cleaning"
 
@@ -9286,7 +9354,7 @@ msgstr "Shared caps were updated elsewhere. Reloaded — review and try again."
 msgid "Giới hạn vận hành áp dụng cho mọi gói"
 msgstr "Operational caps shared across all plans"
 
-#: src/modules/tenant/assistant/agentLabels.ts:475
+#: src/modules/tenant/assistant/agentLabels.ts:482
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:700
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:144
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:742
@@ -9294,7 +9362,7 @@ msgstr "Operational caps shared across all plans"
 msgid "Giới tính"
 msgstr "Sex"
 
-#: src/modules/tenant/assistant/agentLabels.ts:472
+#: src/modules/tenant/assistant/agentLabels.ts:479
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:237
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:612
 #: src/modules/tenant/lots/pages/CareMethodsPage.tsx:460
@@ -9514,7 +9582,7 @@ msgstr "Suggested"
 msgid "Gợi ý · người phụ trách chuồng"
 msgstr "Suggested · the barn's caretaker"
 
-#: src/modules/tenant/assistant/agentLabels.ts:227
+#: src/modules/tenant/assistant/agentLabels.ts:234
 msgid "Gợi ý tham khảo"
 msgstr "Suggestion for reference"
 
@@ -9529,8 +9597,8 @@ msgstr "More feedback (optional)"
 #: src/components/domain/ChatComposer.tsx:167
 #: src/components/domain/ChatComposer.tsx:215
 #: src/modules/platform/tickets/components/TicketActionBanner.tsx:77
-#: src/modules/tenant/assistant/components/Composer.tsx:290
-#: src/modules/tenant/assistant/components/MessageItem.tsx:417
+#: src/modules/tenant/assistant/components/Composer.tsx:299
+#: src/modules/tenant/assistant/components/MessageItem.tsx:460
 #: src/modules/tenant/cattle/twin/LesionsTab.tsx:36
 msgid "Gửi"
 msgstr "Send"
@@ -9552,7 +9620,7 @@ msgstr "Sent records saved while offline"
 msgid "Gửi email"
 msgstr "Send email"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:177
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:186
 msgid "Gửi hơi nhanh"
 msgstr "Too many requests"
 
@@ -9574,7 +9642,7 @@ msgstr "Send link"
 msgid "Gửi liên kết mới"
 msgstr "Send a new link"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:340
+#: src/modules/tenant/assistant/components/MessageItem.tsx:383
 msgid "Gửi lựa chọn hằng ngày"
 msgstr "Send daily choice"
 
@@ -9620,10 +9688,10 @@ msgstr "due"
 
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:236
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:302
-#: src/modules/tenant/assistant/agentLabels.ts:367
-#: src/modules/tenant/assistant/agentLabels.ts:529
-#: src/modules/tenant/assistant/components/MessageItem.tsx:367
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:114
+#: src/modules/tenant/assistant/agentLabels.ts:374
+#: src/modules/tenant/assistant/agentLabels.ts:536
+#: src/modules/tenant/assistant/components/MessageItem.tsx:410
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:108
 msgid "Hạn"
 msgstr "Due"
 
@@ -9658,7 +9726,7 @@ msgid "Hạn mức AI đã hết"
 msgstr "AI quota used up"
 
 #: src/modules/tenant/account/components/OverviewTab.tsx:141
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:63
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:64
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:139
 msgid "Hạn mức đang dùng"
 msgstr "Usage against limits"
@@ -9688,8 +9756,8 @@ msgstr "Queue"
 msgid "Hàng chờ duyệt"
 msgstr "Review queue"
 
-#: src/modules/tenant/assistant/agentLabels.ts:341
-#: src/modules/tenant/assistant/agentLabels.ts:890
+#: src/modules/tenant/assistant/agentLabels.ts:348
+#: src/modules/tenant/assistant/agentLabels.ts:904
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:298
 msgid "Hằng ngày"
 msgstr "Daily"
@@ -9711,11 +9779,11 @@ msgstr "Remove sign-in or payment details before sending again."
 msgid "Hãy kiểm tra lại nội dung rồi sửa câu trước khi gửi lại."
 msgstr "Check your message and edit it before sending again."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:158
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:167
 msgid "Hãy xem lại hội thoại và kiểm tra yêu cầu trước khi gửi lại."
 msgstr "Review the conversation and check your request before sending again."
 
-#: src/modules/tenant/assistant/agentLabels.ts:723
+#: src/modules/tenant/assistant/agentLabels.ts:737
 msgid "Hệ số chuyển đổi thức ăn (FCR)"
 msgstr "Feed conversion ratio (FCR)"
 
@@ -9779,8 +9847,7 @@ msgstr "Expires {expiresAt}"
 msgid "Hết hạn lúc {expiresAt}"
 msgstr "Expires at {expiresAt}"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:206
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:38
+#: src/modules/tenant/assistant/proposalStatus.ts:30
 msgid "Hết hạn, chưa tạo gì"
 msgstr "Expired, nothing created"
 
@@ -9816,7 +9883,7 @@ msgstr "Session expired"
 msgid "Hết thời vụ"
 msgstr "Season ended"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:902
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1025
 msgid "Hiện danh sách hội thoại"
 msgstr "Show conversation list"
 
@@ -9844,7 +9911,7 @@ msgstr "Show new password"
 msgid "Hiển thị"
 msgstr "Show"
 
-#: src/modules/tenant/assistant/agentLabels.ts:945
+#: src/modules/tenant/assistant/agentLabels.ts:959
 msgid "Hiển thị {shown} trong {total} kết quả"
 msgstr "Showing {shown} of {total} results"
 
@@ -9861,7 +9928,7 @@ msgstr "Effective from {VERSION}"
 msgid "Hiệu quả nuôi"
 msgstr "Feeding performance"
 
-#: src/modules/tenant/assistant/agentLabels.ts:790
+#: src/modules/tenant/assistant/agentLabels.ts:804
 msgid "Hiệu quả thức ăn"
 msgstr "Feed efficiency"
 
@@ -10015,7 +10082,7 @@ msgstr "Refund"
 #~ msgid "Hoàn tiền giữa kỳ"
 #~ msgstr "Mid-term refund"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:49
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:50
 msgid "Hoạt động"
 msgstr "Activity"
 
@@ -10038,7 +10105,7 @@ msgid "Hoạt động trong 30 ngày qua"
 msgstr "Activity in the last 30 days"
 
 #: src/modules/tenant/assistant/components/Composer.tsx:43
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:961
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1084
 #: src/modules/tenant/guide/guideSteps.ts:304
 #: src/modules/tenant/guide/guideSteps.ts:305
 msgid "Hỏi"
@@ -10048,20 +10115,20 @@ msgstr "Ask"
 msgid "Hỏi còn việc gì hôm nay, nhờ ghi cân, ghi cho ăn, ghi tiêm; mọi thao tác ghi đều chờ bạn xác nhận."
 msgstr "Ask what is left today, have it record weight, feeding or vaccination; every write waits for your confirmation."
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:326
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:330
 msgid "Hỏi được"
 msgstr "Can ask"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:178
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:187
 msgid "Hỏi hơi nhanh, đợi một chút rồi thử lại."
 msgstr "Asking a bit fast, wait a moment and try again."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:375
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:818
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:456
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:941
 msgid "Hội thoại"
 msgstr "Conversation"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:162
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:171
 msgid "Hội thoại đã đầy"
 msgstr "Conversation full"
 
@@ -10069,19 +10136,19 @@ msgstr "Conversation full"
 msgid "Hội thoại hỗ trợ"
 msgstr "Support conversation"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:375
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:835
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:836
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:913
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:914
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:997
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1074
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:456
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:958
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:959
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1036
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1037
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1120
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1211
 #: src/modules/tenant/guide/guideSteps.ts:319
 #: src/modules/tenant/guide/guideSteps.ts:320
 msgid "Hội thoại mới"
 msgstr "New conversation"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:163
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:172
 msgid "Hội thoại này đã đạt giới hạn. Mở hội thoại mới để tiếp tục."
 msgstr "This conversation has reached its limit. Start a new conversation to continue."
 
@@ -10089,7 +10156,7 @@ msgstr "This conversation has reached its limit. Start a new conversation to con
 msgid "Hội thoại này không còn tồn tại ở trang trại hiện tại. Mở hội thoại mới để tiếp tục."
 msgstr "This conversation no longer exists in the current farm. Start a new conversation to continue."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:877
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1000
 msgid "Hội thoại trống"
 msgstr "Empty conversation"
 
@@ -10121,8 +10188,8 @@ msgstr "today"
 
 #: src/modules/platform/users/components/TrafficBoard.tsx:399
 #: src/modules/platform/users/eventModel.ts:72
-#: src/modules/tenant/assistant/agentLabels.ts:254
-#: src/modules/tenant/assistant/agentLabels.ts:260
+#: src/modules/tenant/assistant/agentLabels.ts:261
+#: src/modules/tenant/assistant/agentLabels.ts:267
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:975
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:209
 #: src/modules/tenant/staff/components/SyncHistoryDialog.tsx:235
@@ -10146,7 +10213,7 @@ msgstr "Today · {startDate}"
 msgid "Hôm nay chưa có việc nào."
 msgstr "No work today yet."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:651
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:748
 msgid "Hôm nay có việc gì cần làm?"
 msgstr "What tasks are scheduled for today?"
 
@@ -10154,7 +10221,7 @@ msgstr "What tasks are scheduled for today?"
 msgid "Hôm nay là ngày {day}."
 msgstr "Today is day {day}."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:937
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1060
 msgid "Hôm nay muốn xem gì ở"
 msgstr "What would you like to see today at"
 
@@ -10169,8 +10236,8 @@ msgstr "yesterday"
 #: src/layouts/tenant/NotificationBell.tsx:150
 #: src/modules/platform/users/eventModel.ts:73
 #: src/modules/platform/users/labels.ts:54
-#: src/modules/tenant/assistant/agentLabels.ts:255
-#: src/modules/tenant/assistant/agentLabels.ts:260
+#: src/modules/tenant/assistant/agentLabels.ts:262
+#: src/modules/tenant/assistant/agentLabels.ts:267
 #: src/modules/tenant/staff/components/SyncHistoryDialog.tsx:237
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:731
 #: src/utils/format.ts:55
@@ -10317,12 +10384,12 @@ msgstr "At least {PASSWORD_MIN_LENGTH} characters"
 msgid "ít nhất 8 ký tự"
 msgstr "at least 8 characters"
 
-#: src/modules/tenant/assistant/agentLabels.ts:556
+#: src/modules/tenant/assistant/agentLabels.ts:563
 #: src/modules/tenant/cattle/twin/OverviewPanels.tsx:465
 msgid "Kế hoạch"
 msgstr "Plan"
 
-#: src/modules/tenant/assistant/agentLabels.ts:192
+#: src/modules/tenant/assistant/agentLabels.ts:197
 msgid "Kế hoạch bán"
 msgstr "Sale plan"
 
@@ -10334,12 +10401,12 @@ msgstr "Extend {label} by a day"
 msgid "Kéo qua các ô để chọn nhiều ngày · Shift chọn một dải · ⌘ / Ctrl chọn thêm từng ngày."
 msgstr "Drag across cells to pick several days · Shift picks a range · ⌘ / Ctrl adds single days."
 
-#: src/modules/tenant/assistant/agentLabels.ts:1073
+#: src/modules/tenant/assistant/agentLabels.ts:1104
 msgid "Kết hợp"
 msgstr "Combined"
 
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:302
-#: src/modules/tenant/assistant/agentLabels.ts:343
+#: src/modules/tenant/assistant/agentLabels.ts:350
 #: src/modules/tenant/cattle/twin/PhotosTab.tsx:128
 msgid "Kết quả"
 msgstr "Result"
@@ -10392,11 +10459,11 @@ msgstr "Resolution"
 msgid "Kết thúc {label} sớm một ngày"
 msgstr "End {label} a day earlier"
 
-#: src/modules/tenant/assistant/agentLabels.ts:773
+#: src/modules/tenant/assistant/agentLabels.ts:787
 msgid "Kết thúc kỳ (không tính mốc này)"
 msgstr "Period end (excluding this time)"
 
-#: src/modules/tenant/assistant/agentLabels.ts:813
+#: src/modules/tenant/assistant/agentLabels.ts:827
 msgid "Kết thúc kỳ thu–chi (không tính mốc này)"
 msgstr "Financial period end (excluding this date)"
 
@@ -10653,7 +10720,7 @@ msgstr "{tagsLeft} free tags left after this intake"
 msgid "kho còn {tagsLeft} trống"
 msgstr "{tagsLeft} free in stock"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:658
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:755
 msgid "Kho còn bao nhiêu thức ăn?"
 msgstr "How much feed is left in stock?"
 
@@ -10711,7 +10778,7 @@ msgstr "Ticket vault"
 msgid "Khoá"
 msgstr "Lock"
 
-#: src/modules/tenant/assistant/agentLabels.ts:1070
+#: src/modules/tenant/assistant/agentLabels.ts:1101
 msgid "Khoá AI của trại"
 msgstr "Farm AI key"
 
@@ -10737,7 +10804,7 @@ msgstr "Time range"
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:484
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:203
 #: src/modules/tenant/approvals/components/SaleReview.tsx:186
-#: src/modules/tenant/assistant/agentLabels.ts:583
+#: src/modules/tenant/assistant/agentLabels.ts:590
 #: src/modules/tenant/barns/barnLabels.ts:74
 #: src/modules/tenant/barns/components/CowPanel.tsx:321
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:565
@@ -10759,7 +10826,7 @@ msgstr "Healthy"
 msgid "Khỏi"
 msgstr "Recovered"
 
-#: src/modules/tenant/assistant/agentLabels.ts:659
+#: src/modules/tenant/assistant/agentLabels.ts:666
 msgid "Không"
 msgstr "No"
 
@@ -10786,7 +10853,7 @@ msgstr "No need to transfer again"
 msgid "Không chạm"
 msgstr "Contactless"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:386
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:390
 msgid "Không chẩn đoán, không kê thuốc."
 msgstr "No diagnosis, no prescriptions."
 
@@ -10854,7 +10921,7 @@ msgstr "No requests match the filters"
 msgid "Không có đơn nào ở đây"
 msgstr "No requests here"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:227
+#: src/modules/tenant/assistant/components/MessageItem.tsx:273
 msgid "Không có dữ liệu nào khớp."
 msgstr "No data matches."
 
@@ -10870,7 +10937,7 @@ msgstr "Nothing is waiting on you."
 msgid "Không có gói nào khớp"
 msgstr "No matching plans"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:850
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:973
 msgid "Không có hội thoại khớp."
 msgstr "No conversations match."
 
@@ -11065,8 +11132,8 @@ msgstr "Couldn't assign. Try again later."
 msgid "không giới hạn"
 msgstr "unlimited"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:418
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:440
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:422
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:444
 msgid "Không giới hạn"
 msgstr "Unlimited"
 
@@ -11105,7 +11172,7 @@ msgstr "Can't reach the server."
 #: src/modules/auth/pages/ForgotPasswordPage.tsx:39
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:35
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:132
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:193
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:202
 msgid "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại."
 msgstr "Can't reach the server. Check your connection and try again."
 
@@ -11228,7 +11295,7 @@ msgstr "Could not create item. Try again later."
 msgid "Không tạo được trang trại, vui lòng thử lại."
 msgstr "Could not create the farm, please try again."
 
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:347
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:359
 msgid "Không tạo gì"
 msgstr "Creates nothing"
 
@@ -11323,6 +11390,10 @@ msgstr "The cattle code or data you asked about was not found in the current far
 #: src/components/ui/NotFound.tsx:82
 msgid "Không tìm thấy trang này"
 msgstr "Page not found"
+
+#: src/modules/tenant/assistant/agentLabels.ts:973
+msgid "Không trùng lịch"
+msgstr "No scheduling conflict"
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:390
 #~ msgid "Không tự làm: mọi việc là đề xuất, bạn bấm Xác nhận mới tạo."
@@ -11434,6 +11505,10 @@ msgstr "Check the water trough"
 msgid "Kiểm tra số thẻ"
 msgstr "Check the tag numbers"
 
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:314
+msgid "Kiểm tra trạng thái"
+msgstr "Check status"
+
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:352
 msgid "Kiểu chuồng"
 msgstr "Barn type"
@@ -11525,7 +11600,7 @@ msgstr "Profit by animal"
 msgid "Lãi từng lô"
 msgstr "Profit per lot"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:56
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:57
 msgid "Làm được gì"
 msgstr "What it can do"
 
@@ -11564,8 +11639,8 @@ msgstr "Works at"
 msgid "Làm ở {worker} trại"
 msgstr "Works on {worker} farms"
 
-#: src/modules/tenant/assistant/agentLabels.ts:368
-#: src/modules/tenant/assistant/agentLabels.ts:895
+#: src/modules/tenant/assistant/agentLabels.ts:375
+#: src/modules/tenant/assistant/agentLabels.ts:909
 msgid "Làm trong"
 msgstr "Takes"
 
@@ -11630,7 +11705,7 @@ msgstr "Repeat"
 msgid "Lấp đầy"
 msgstr "Occupancy"
 
-#: src/modules/tenant/assistant/agentLabels.ts:218
+#: src/modules/tenant/assistant/agentLabels.ts:223
 msgid "Lập kế hoạch"
 msgstr "Make a plan"
 
@@ -11673,12 +11748,20 @@ msgstr "Take in a row from"
 #~ msgstr "Upgrade"
 
 #. placeholder {0}: next.vi
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:682
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:781
 msgid "Lên lịch cho {barn} ăn 2,5 kg {feed} một lần lúc 08:00 ngày {0}, trong 30 phút"
 msgstr "Schedule one 30-minute feeding of 2.5 kg of {feed} for {barn} at 08:00 on {0}"
 
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:780
+msgid "Lên lịch cho ăn"
+msgstr "Schedule feeding"
+
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:770
+msgid "Lên lịch vệ sinh chuồng"
+msgstr "Schedule barn cleaning"
+
 #. placeholder {0}: next.vi
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:673
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:771
 msgid "Lên lịch vệ sinh chuồng cho {cow} ngày {0} lúc 08:30 trong 30 phút"
 msgstr "Schedule barn cleaning for {cow} on {0} 08:30 for 30 minutes"
 
@@ -11692,7 +11775,7 @@ msgid "Lịch"
 msgstr "Calendar"
 
 #: src/modules/marketing/IPadStory.tsx:195
-#: src/modules/tenant/assistant/agentLabels.ts:180
+#: src/modules/tenant/assistant/agentLabels.ts:185
 #: src/modules/tenant/guide/guideSteps.ts:221
 #: src/modules/tenant/guide/guideSteps.ts:222
 #: src/modules/tenant/lots/components/LotCard.tsx:135
@@ -11715,12 +11798,12 @@ msgstr "Care schedules for each of the farm's lots."
 msgid "Lịch chăm sóc, mô phỏng lãi và xuất bán của từng lô."
 msgstr "Each lot's care schedule, profit simulation and sale."
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:94
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:95
 msgid "Lịch chăm sóc, tiêm, ăn"
 msgstr "Care, vaccination and feeding schedules"
 
-#: src/modules/tenant/assistant/agentLabels.ts:186
-#: src/modules/tenant/assistant/agentLabels.ts:951
+#: src/modules/tenant/assistant/agentLabels.ts:191
+#: src/modules/tenant/assistant/agentLabels.ts:982
 msgid "Lịch cho ăn"
 msgstr "Feeding schedule"
 
@@ -11740,6 +11823,7 @@ msgstr "Lot schedule"
 msgid "Lịch của lô không dùng vật tư trong kho"
 msgstr "The lot schedule uses no stock items"
 
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:162
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:120
 #: src/modules/tenant/tasks/components/WorkActions.tsx:53
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:702
@@ -11762,6 +11846,10 @@ msgstr "Today's lot schedule"
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:298
 msgid "Lịch này đã qua hết."
 msgstr "This schedule is over."
+
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:114
+msgid "Lịch nhân viên"
+msgstr "Staff schedules"
 
 #: src/modules/platform/tickets/components/TicketList.tsx:206
 #: src/modules/platform/tickets/components/TicketList.tsx:225
@@ -11833,11 +11921,11 @@ msgstr "History and sale price of each lot"
 msgid "Lịch sử, các con và nhật ký từng con hiện ở đây."
 msgstr "History, cattle and each cow's log show here."
 
-#: src/modules/tenant/assistant/agentLabels.ts:189
+#: src/modules/tenant/assistant/agentLabels.ts:194
 msgid "Lịch tiêm phòng"
 msgstr "Vaccination schedule"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:665
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:762
 msgid "Lịch tiêm tuần này"
 msgstr "Vaccination schedule this week"
 
@@ -11873,7 +11961,7 @@ msgstr "A confirmation link works once and expires after 24 hours. Enter the ema
 msgid "liều"
 msgstr "dose"
 
-#: src/modules/tenant/assistant/agentLabels.ts:326
+#: src/modules/tenant/assistant/agentLabels.ts:333
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:515
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:819
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:2109
@@ -11892,9 +11980,9 @@ msgstr "Flexible monthly billing"
 msgid "lô"
 msgstr "lot"
 
-#: src/modules/tenant/assistant/agentLabels.ts:315
-#: src/modules/tenant/assistant/agentLabels.ts:511
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:320
+#: src/modules/tenant/assistant/agentLabels.ts:322
+#: src/modules/tenant/assistant/agentLabels.ts:518
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:409
 #: src/modules/tenant/barns/barnLabels.ts:188
 #: src/modules/tenant/barns/pages/BarnsPage.tsx:103
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:125
@@ -12062,7 +12150,7 @@ msgstr "The lot will be marked Completed, keeping all history and releasing its 
 msgid "Lô sẽ theo phương pháp riêng, tách từ <0>{method}</0>."
 msgstr "The lot goes onto its own method, split off from <0>{method}</0>."
 
-#: src/modules/tenant/assistant/agentLabels.ts:315
+#: src/modules/tenant/assistant/agentLabels.ts:322
 msgid "Lô trong trại"
 msgstr "Lot on the farm"
 
@@ -12181,7 +12269,7 @@ msgstr "Filter by barn"
 msgid "Lọc theo lô"
 msgstr "Filter by lot"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:348
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:352
 msgid "Lọc theo một người"
 msgstr "Filter by one person"
 
@@ -12237,7 +12325,7 @@ msgstr "App issues, sync, AI skin screening photos"
 #~ msgstr "Shared plan rules"
 
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:101
-#: src/modules/tenant/assistant/agentLabels.ts:526
+#: src/modules/tenant/assistant/agentLabels.ts:533
 msgid "Lúc"
 msgstr "At"
 
@@ -12273,7 +12361,7 @@ msgstr "Go back or forward a day to review or assign ahead."
 msgid "Lưng"
 msgstr "Back"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:376
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:380
 msgid "Luôn cần bạn"
 msgstr "Always needs you"
 
@@ -12405,7 +12493,7 @@ msgstr "Running total by day · hover to see each day"
 #: src/modules/platform/users/components/ReasonDialog.tsx:69
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:94
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:195
-#: src/modules/tenant/assistant/agentLabels.ts:344
+#: src/modules/tenant/assistant/agentLabels.ts:351
 #: src/modules/tenant/staff/components/OffboardDialog.tsx:125
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1151
 #: src/modules/tenant/tasks/components/WorkActions.tsx:378
@@ -12452,7 +12540,7 @@ msgstr "Reason for inviting this worker back"
 #: src/modules/platform/tickets/components/TicketDetail.tsx:186
 #: src/modules/platform/tickets/components/TicketHistory.tsx:58
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:38
-#: src/modules/tenant/assistant/agentLabels.ts:466
+#: src/modules/tenant/assistant/agentLabels.ts:473
 #: src/modules/tenant/support/components/TicketDetailPane.tsx:94
 msgid "Mã"
 msgstr "Code"
@@ -12461,7 +12549,7 @@ msgstr "Code"
 msgid "Mã {code} vừa được dùng. Chọn mã khác."
 msgstr "Code {code} was just taken. Pick another."
 
-#: src/modules/tenant/assistant/agentLabels.ts:409
+#: src/modules/tenant/assistant/agentLabels.ts:416
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:455
 msgid "Mã bò"
 msgstr "Cow ID"
@@ -12521,7 +12609,7 @@ msgstr "The 8-character code on the slip the farm owner gave you."
 msgid "Mã hết hạn"
 msgstr "Code expires"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1052
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1189
 msgid "Mã hỗ trợ"
 msgstr "Support ID"
 
@@ -12615,7 +12703,7 @@ msgstr "Row {rowNum} stock ear tag"
 msgid "Mã thẻ mang sẵn dòng {rowNum}"
 msgstr "Row {rowNum} on-cow ear tag"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:130
+#: src/modules/tenant/assistant/components/MessageItem.tsx:175
 msgid "Mã tin nhắn"
 msgstr "Message ID"
 
@@ -12675,7 +12763,7 @@ msgid "Mất / hỏng"
 msgstr "Lost / damaged"
 
 #: src/modules/tenant/approvals/components/StockReceiptReview.tsx:62
-#: src/modules/tenant/assistant/agentLabels.ts:457
+#: src/modules/tenant/assistant/agentLabels.ts:464
 #: src/modules/tenant/inventory/components/InventoryTable.tsx:42
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:321
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1990
@@ -12698,7 +12786,7 @@ msgstr "The item is no longer on the farm."
 msgid "Mặt hàng mới"
 msgstr "New item"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:192
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:201
 msgid "Mất kết nối"
 msgstr "Connection lost"
 
@@ -12801,11 +12889,11 @@ msgstr "The server cannot send email right now. Try again later."
 msgid "Máy chủ chưa nhận thông tin này. Kiểm tra lại rồi lưu lại."
 msgstr "The server did not accept this. Check it and save again."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:188
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:197
 msgid "Máy chủ đang gặp sự cố khi xử lý yêu cầu. Thử lại sau ít phút."
 msgstr "The server ran into an error while processing your request. Try again in a few minutes."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:187
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:196
 msgid "Máy chủ gặp lỗi"
 msgstr "Server error"
 
@@ -12882,7 +12970,7 @@ msgstr "Open the SmartCattle app"
 msgid "Mở bản sao số"
 msgstr "Open the digital copy"
 
-#: src/modules/tenant/assistant/agentLabels.ts:433
+#: src/modules/tenant/assistant/agentLabels.ts:440
 #: src/modules/tenant/health/healthLabels.ts:203
 msgid "Mở ca"
 msgstr "Open case"
@@ -12891,11 +12979,11 @@ msgstr "Open case"
 msgid "Mở ca trong Sổ bệnh · {planName}"
 msgstr "Open the case in the Health book · {planName}"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:213
+#: src/modules/tenant/assistant/components/MessageItem.tsx:259
 msgid "Mở chuồng"
 msgstr "Open barn"
 
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:65
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:45
 msgid "Mở Chuồng trại"
 msgstr "Open Barns"
 
@@ -12920,7 +13008,7 @@ msgstr "Open the list of tasks assigned today."
 msgid "Mở hàng chờ duyệt"
 msgstr "Open the review queue"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:70
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:71
 msgid "Mô hình AI"
 msgstr "AI model"
 
@@ -12934,7 +13022,7 @@ msgstr "Hologram model of cow {0}, {1}"
 msgid "Mở hồ sơ"
 msgstr "Open profile"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:299
+#: src/modules/tenant/assistant/components/MessageItem.tsx:342
 #: src/modules/tenant/health/components/CasePanel.tsx:206
 msgid "Mở hồ sơ bò"
 msgstr "Open cow record"
@@ -12947,7 +13035,7 @@ msgstr "Open the record of cow {cattleCode}"
 msgid "Mở hội thoại"
 msgstr "Open conversation"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:213
+#: src/modules/tenant/assistant/components/MessageItem.tsx:259
 msgid "Mở kế hoạch lô"
 msgstr "Open lot plan"
 
@@ -12997,7 +13085,7 @@ msgstr "Reopen farm"
 msgid "Mở lại xử lý"
 msgstr "Reopen request"
 
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:59
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:39
 msgid "Mở Lô nuôi"
 msgstr "Open Lots"
 
@@ -13099,9 +13187,9 @@ msgstr "Open feed task"
 msgid "Mở việc hôm nay"
 msgstr "Open today's work"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:294
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:47
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:53
+#: src/modules/tenant/assistant/components/MessageItem.tsx:337
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:27
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:33
 msgid "Mở Việc hôm nay"
 msgstr "Open Today's tasks"
 
@@ -13199,8 +13287,8 @@ msgstr "All types"
 msgid "Mời làm việc lại"
 msgstr "Invite back"
 
-#: src/modules/tenant/assistant/agentLabels.ts:332
-#: src/modules/tenant/assistant/agentLabels.ts:883
+#: src/modules/tenant/assistant/agentLabels.ts:339
+#: src/modules/tenant/assistant/agentLabels.ts:897
 msgid "Mỗi lần"
 msgstr "Per time"
 
@@ -13259,8 +13347,8 @@ msgstr "Rump"
 msgid "MỘT CON BÒ · HAI MÀN HÌNH"
 msgstr "ONE ANIMAL · TWO SCREENS"
 
-#: src/modules/tenant/assistant/agentLabels.ts:340
-#: src/modules/tenant/assistant/agentLabels.ts:889
+#: src/modules/tenant/assistant/agentLabels.ts:347
+#: src/modules/tenant/assistant/agentLabels.ts:903
 msgid "Một lần"
 msgstr "Once"
 
@@ -13302,8 +13390,8 @@ msgid "Mức"
 msgstr "Urgency"
 
 #. placeholder {0}: i + 1
-#: src/modules/tenant/assistant/agentLabels.ts:958
-#: src/modules/tenant/assistant/agentLabels.ts:970
+#: src/modules/tenant/assistant/agentLabels.ts:989
+#: src/modules/tenant/assistant/agentLabels.ts:1001
 msgid "Mục {0}"
 msgstr "Item {0}"
 
@@ -13323,7 +13411,7 @@ msgstr "The case's level was set differently from these readings."
 msgid "Mục đích"
 msgstr "Purpose"
 
-#: src/modules/tenant/assistant/agentLabels.ts:415
+#: src/modules/tenant/assistant/agentLabels.ts:422
 #: src/modules/tenant/cattle/twin/PhotosTab.tsx:110
 #: src/modules/tenant/cattle/twin/RecordDialogs.tsx:221
 msgid "Mức độ"
@@ -13341,7 +13429,7 @@ msgstr "Severity"
 msgid "Mức duyệt"
 msgstr "Review level"
 
-#: src/modules/tenant/assistant/agentLabels.ts:445
+#: src/modules/tenant/assistant/agentLabels.ts:452
 msgid "Mức gấp"
 msgstr "Urgency"
 
@@ -13402,7 +13490,7 @@ msgstr "Next year is already paid"
 #~ msgid "Năm sau tính giá mới"
 #~ msgstr "New price from next year"
 
-#: src/modules/tenant/assistant/agentLabels.ts:610
+#: src/modules/tenant/assistant/agentLabels.ts:617
 #: src/modules/tenant/cattle/pages/CowTwinPage.tsx:124
 #: src/modules/tenant/cattle/twin/RecordDialogs.tsx:129
 msgid "Nặng"
@@ -13478,7 +13566,7 @@ msgstr "If sold {saleDate} · {price}đ/kg · {counted} head"
 msgid "ngày"
 msgstr "days"
 
-#: src/modules/tenant/assistant/agentLabels.ts:538
+#: src/modules/tenant/assistant/agentLabels.ts:545
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:277
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:525
 #: src/modules/tenant/lots/components/PhaseBar.tsx:253
@@ -13581,8 +13669,8 @@ msgstr "Day 1 – {lengthDays}"
 msgid "Ngày 1 bắt đầu từ"
 msgstr "Day 1 starts on"
 
-#: src/modules/tenant/assistant/agentLabels.ts:364
-#: src/modules/tenant/assistant/agentLabels.ts:562
+#: src/modules/tenant/assistant/agentLabels.ts:371
+#: src/modules/tenant/assistant/agentLabels.ts:569
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:511
 msgid "Ngày bán"
 msgstr "Sale date"
@@ -13591,7 +13679,7 @@ msgstr "Sale date"
 msgid "ngày bắt đầu"
 msgstr "first day"
 
-#: src/modules/tenant/assistant/agentLabels.ts:892
+#: src/modules/tenant/assistant/agentLabels.ts:906
 #: src/modules/tenant/staff/components/RehireDialog.tsx:143
 msgid "Ngày bắt đầu"
 msgstr "Start date"
@@ -13613,15 +13701,15 @@ msgstr "Selected days"
 msgid "Ngày đang xem"
 msgstr "Viewing day"
 
-#: src/modules/tenant/assistant/agentLabels.ts:353
-#: src/modules/tenant/assistant/agentLabels.ts:356
-#: src/modules/tenant/assistant/agentLabels.ts:891
+#: src/modules/tenant/assistant/agentLabels.ts:360
+#: src/modules/tenant/assistant/agentLabels.ts:363
+#: src/modules/tenant/assistant/agentLabels.ts:905
 msgid "Ngày giờ"
 msgstr "Date and time"
 
-#: src/modules/tenant/assistant/agentLabels.ts:366
-#: src/modules/tenant/assistant/components/MessageItem.tsx:382
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:113
+#: src/modules/tenant/assistant/agentLabels.ts:373
+#: src/modules/tenant/assistant/components/MessageItem.tsx:425
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:107
 msgid "Ngày giờ kết thúc dự kiến"
 msgstr "Planned end date and time"
 
@@ -13629,12 +13717,12 @@ msgstr "Planned end date and time"
 msgid "Ngay hôm nay"
 msgstr "Today"
 
-#: src/modules/tenant/assistant/agentLabels.ts:893
+#: src/modules/tenant/assistant/agentLabels.ts:907
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:148
 msgid "Ngày kết thúc"
 msgstr "End date"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:326
+#: src/modules/tenant/assistant/components/MessageItem.tsx:369
 msgid "Ngày kết thúc lịch hằng ngày"
 msgstr "End date for daily feeding"
 
@@ -13667,7 +13755,7 @@ msgstr "Leaving date<0> *</0>"
 msgid "Ngày nhận lô"
 msgstr "Lot intake date"
 
-#: src/modules/tenant/assistant/agentLabels.ts:490
+#: src/modules/tenant/assistant/agentLabels.ts:497
 msgid "Ngày nhập"
 msgstr "Intake date"
 
@@ -13688,7 +13776,7 @@ msgstr "Avg days on feed"
 msgid "Ngày sau"
 msgstr "Next day"
 
-#: src/modules/tenant/assistant/agentLabels.ts:487
+#: src/modules/tenant/assistant/agentLabels.ts:494
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:145
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:753
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:327
@@ -13726,7 +13814,7 @@ msgstr "suspected"
 #~ msgid "Nghi {0}"
 #~ msgstr "Suspected {0}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:592
+#: src/modules/tenant/assistant/agentLabels.ts:599
 #: src/modules/tenant/health/healthLabels.ts:38
 msgid "Nghi bệnh"
 msgstr "Suspected sick"
@@ -13748,7 +13836,7 @@ msgstr "LSD suspected {pct}%"
 
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:222
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:344
-#: src/modules/tenant/assistant/agentLabels.ts:442
+#: src/modules/tenant/assistant/agentLabels.ts:449
 msgid "Nghi vấn"
 msgstr "Suspected"
 
@@ -13781,7 +13869,7 @@ msgstr "Outside Vietnam"
 msgid "Ngôn ngữ: {languageName}"
 msgstr "Language: {languageName}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:574
+#: src/modules/tenant/assistant/agentLabels.ts:581
 msgid "Ngưng"
 msgstr "Pause"
 
@@ -13824,6 +13912,10 @@ msgstr "Fed by"
 msgid "Người chuyển"
 msgstr "Moved by"
 
+#: src/modules/tenant/assistant/agentLabels.ts:173
+msgid "Người có thể nhận việc"
+msgstr "Eligible assignees"
+
 #: src/modules/tenant/lots/components/LotKeepers.tsx:153
 msgid "người cũ"
 msgstr "the current keeper"
@@ -13850,7 +13942,7 @@ msgstr "Recorded by"
 #: src/modules/platform/messages/components/ConversationInfo.tsx:153
 #: src/modules/platform/tickets/components/TicketInfoMenu.tsx:77
 #: src/modules/tenant/approvals/components/FieldRequestBoard.tsx:81
-#: src/modules/tenant/assistant/agentLabels.ts:448
+#: src/modules/tenant/assistant/agentLabels.ts:455
 msgid "Người gửi"
 msgstr "Sender"
 
@@ -13864,12 +13956,12 @@ msgstr "Active people per day"
 
 #: src/modules/tenant/approvals/components/TaskInfoRows.tsx:42
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:300
-#: src/modules/tenant/assistant/agentLabels.ts:370
-#: src/modules/tenant/assistant/agentLabels.ts:436
-#: src/modules/tenant/assistant/agentLabels.ts:862
-#: src/modules/tenant/assistant/agentLabels.ts:896
-#: src/modules/tenant/assistant/agentLabels.ts:897
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:115
+#: src/modules/tenant/assistant/agentLabels.ts:377
+#: src/modules/tenant/assistant/agentLabels.ts:443
+#: src/modules/tenant/assistant/agentLabels.ts:876
+#: src/modules/tenant/assistant/agentLabels.ts:910
+#: src/modules/tenant/assistant/agentLabels.ts:911
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:109
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:868
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:2210
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:2222
@@ -13886,6 +13978,7 @@ msgid "Người này"
 msgstr "This person"
 
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:37
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:161
 #: src/modules/tenant/health/components/CaseReturnSection.tsx:32
 #: src/modules/tenant/tasks/components/WorkActions.tsx:49
 msgid "Người này đã có việc trùng giờ. Chọn người hoặc giờ khác."
@@ -13929,7 +14022,7 @@ msgstr "lot keeper"
 msgid "Người trong trại"
 msgstr "People on the farm"
 
-#: src/modules/tenant/assistant/agentLabels.ts:514
+#: src/modules/tenant/assistant/agentLabels.ts:521
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:769
 #: src/modules/tenant/health/components/CasePanel.tsx:243
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1958
@@ -14219,7 +14312,7 @@ msgstr "Enter weight"
 msgid "Nhập cân nặng"
 msgstr "Enter weight"
 
-#: src/modules/tenant/assistant/components/Composer.tsx:223
+#: src/modules/tenant/assistant/components/Composer.tsx:228
 msgid "Nhập câu hỏi"
 msgstr "Enter a question"
 
@@ -14638,7 +14731,7 @@ msgstr "Enter the cows' age (months)"
 msgid "Nhập việc cần làm lại"
 msgstr "Enter what to redo"
 
-#: src/modules/tenant/assistant/components/Composer.tsx:223
+#: src/modules/tenant/assistant/components/Composer.tsx:228
 msgid "Nhập yêu cầu, gõ @ để chọn người"
 msgstr "Enter a request, type @ to pick someone"
 
@@ -14648,7 +14741,7 @@ msgstr "Enter a request, type @ to pick someone"
 msgid "Nhật ký"
 msgstr "Log"
 
-#: src/modules/tenant/assistant/agentLabels.ts:797
+#: src/modules/tenant/assistant/agentLabels.ts:811
 msgid "Nhật ký cho ăn"
 msgstr "Feeding records"
 
@@ -14669,7 +14762,7 @@ msgstr "Platform log"
 msgid "nhẹ"
 msgstr "mild"
 
-#: src/modules/tenant/assistant/agentLabels.ts:604
+#: src/modules/tenant/assistant/agentLabels.ts:611
 #: src/modules/tenant/barns/barnLabels.ts:86
 #: src/modules/tenant/cattle/twin/PhotosTab.tsx:12
 #: src/modules/tenant/cattle/twin/RecordDialogs.tsx:117
@@ -14716,7 +14809,7 @@ msgstr "Body temperature"
 msgid "Nhiệt độ dòng {rowNum}"
 msgstr "Row {rowNum} temperature"
 
-#: src/modules/tenant/assistant/agentLabels.ts:430
+#: src/modules/tenant/assistant/agentLabels.ts:437
 msgid "Nhiệt độ gần nhất"
 msgstr "Last temperature"
 
@@ -14732,26 +14825,43 @@ msgstr "Latest temperature"
 msgid "Nhiều số thẻ hơn số con ({tagCount}/{count})."
 msgstr "More tag numbers than cows ({tagCount}/{count})."
 
+#. placeholder {0}: person.name
+#. placeholder {1}: slot.start
+#. placeholder {2}: slot.startTime
+#. placeholder {3}: slot.end
+#. placeholder {4}: slot.endTime
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:842
+msgid "Nhờ @{0} {title}, bắt đầu {1} lúc {2}, dự kiến xong {3} lúc {4}"
+msgstr "Ask @{0} to {title}. Start at {2} on {1}, expected finish at {4} on {3}"
+
+#. placeholder {0}: assignee.name
+#. placeholder {1}: next.vi
+#. placeholder {2}: next.vi
+#. placeholder {3}: next.vi
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:791
+msgid "Nhờ @{0} dọn máng ăn, bắt đầu {1} lúc 07:00, dự kiến xong {2} lúc 07:45, hạn {3} lúc 08:00."
+msgstr "Ask @{0} to clean the trough. Start at 07:00 on {1}, expected finish at 07:45 on {2}, deadline at 08:00 on {3}."
+
 #. placeholder {0}: assignee.name
 #. placeholder {1}: next.vi
 #. placeholder {2}: next.vi
 #. placeholder {3}: next.vi
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:692
-msgid "Nhờ @{0} dọn máng ăn, bắt đầu {1} lúc 07:00, hạn {2} lúc 08:00, bận đến {3} lúc 07:45."
-msgstr "Ask @{0} to clean the trough. Start at 07:00 on {1}, deadline 08:00 on {2}, busy until 07:45 on {3}."
+#~ msgid "Nhờ @{0} dọn máng ăn, bắt đầu {1} lúc 07:00, hạn {2} lúc 08:00, bận đến {3} lúc 07:45."
+#~ msgstr "Ask @{0} to clean the trough. Start at 07:00 on {1}, deadline 08:00 on {2}, busy until 07:45 on {3}."
 
 #: src/modules/tenant/staff/pages/StaffManagementPage.tsx:164
 msgid "Nhờ chủ trại thêm hoặc mời lại tài khoản nhân viên."
 msgstr "Ask the owner to add or re-invite the staff account."
 
 #: src/modules/tenant/assistant/components/Composer.tsx:53
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:961
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1084
 #: src/modules/tenant/guide/guideSteps.ts:309
 #: src/modules/tenant/guide/guideSteps.ts:310
 msgid "Nhờ làm"
 msgstr "Ask to do"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:360
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:364
 msgid "Nhờ làm được"
 msgstr "Can do tasks"
 
@@ -14788,7 +14898,7 @@ msgid "Những gì bạn đã duyệt, để xem lại khi cần."
 msgstr "What you have approved, to look back on when needed."
 
 #: src/modules/tenant/approvals/components/TaskInfoRows.tsx:62
-#: src/modules/tenant/assistant/agentLabels.ts:864
+#: src/modules/tenant/assistant/agentLabels.ts:878
 msgid "Nội dung"
 msgstr "Details"
 
@@ -14822,7 +14932,7 @@ msgid "Nộp lại"
 msgstr "Resubmit"
 
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:301
-#: src/modules/tenant/assistant/agentLabels.ts:439
+#: src/modules/tenant/assistant/agentLabels.ts:446
 msgid "Nộp lúc"
 msgstr "Submitted at"
 
@@ -14880,7 +14990,7 @@ msgstr "Pens in {targetName}"
 msgid "Ô trong chuồng mới"
 msgstr "Pen in the new barn"
 
-#: src/modules/tenant/assistant/agentLabels.ts:586
+#: src/modules/tenant/assistant/agentLabels.ts:593
 msgid "Ốm"
 msgstr "Sick"
 
@@ -14932,7 +15042,7 @@ msgstr "PayOS has not confirmed the cancellation; the money may already be sent.
 msgid "phác đồ"
 msgstr "protocol"
 
-#: src/modules/tenant/assistant/agentLabels.ts:427
+#: src/modules/tenant/assistant/agentLabels.ts:434
 #: src/modules/tenant/health/components/CasePlanSection.tsx:101
 msgid "Phác đồ"
 msgstr "Protocol"
@@ -15068,7 +15178,7 @@ msgstr "Sale ticket"
 msgid "Phiếu xuất bán {day}"
 msgstr "Sale ticket {day}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:325
+#: src/modules/tenant/assistant/agentLabels.ts:332
 msgid "Phòng bệnh"
 msgstr "Prevention"
 
@@ -15425,7 +15535,7 @@ msgstr "Copy request ID"
 msgid "Sao chép mã yêu cầu"
 msgstr "Copy request ID"
 
-#: src/modules/tenant/assistant/agentLabels.ts:463
+#: src/modules/tenant/assistant/agentLabels.ts:470
 msgid "Sắp thiếu"
 msgstr "Running low"
 
@@ -15529,7 +15639,7 @@ msgstr "Health book"
 msgid "Sổ bệnh dành cho chủ trại"
 msgstr "Sick log for owners"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:100
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:101
 msgid "Sổ bệnh, sức khoẻ"
 msgstr "Sick log, health"
 
@@ -15537,6 +15647,10 @@ msgstr "Sick log, health"
 #: src/modules/tenant/account/components/ChangePlanDrawer.tsx:372
 msgid "Số bò"
 msgstr "Cows"
+
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:725
+msgid "Số bò ở {barn}"
+msgstr "Cattle count in {barn}"
 
 #: src/modules/tenant/lots/components/LotCard.tsx:174
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1474
@@ -15598,11 +15712,11 @@ msgstr "Readings"
 msgid "số đo 1 con"
 msgstr "one cow's readings"
 
-#: src/modules/tenant/assistant/agentLabels.ts:802
+#: src/modules/tenant/assistant/agentLabels.ts:816
 msgid "Số ghi nhận mức nặng"
 msgstr "Severe observations"
 
-#: src/modules/tenant/assistant/agentLabels.ts:801
+#: src/modules/tenant/assistant/agentLabels.ts:815
 msgid "Số ghi nhận sức khỏe"
 msgstr "Health observations"
 
@@ -15610,15 +15724,15 @@ msgstr "Health observations"
 msgid "Sổ kho"
 msgstr "Stock book"
 
-#: src/modules/tenant/assistant/agentLabels.ts:795
+#: src/modules/tenant/assistant/agentLabels.ts:809
 msgid "Số lần cho ăn đã ghi"
 msgstr "Recorded feedings"
 
-#: src/modules/tenant/assistant/agentLabels.ts:796
+#: src/modules/tenant/assistant/agentLabels.ts:810
 msgid "Số lần chưa quy đổi sang kg"
 msgstr "Feedings not converted to kg"
 
-#: src/modules/tenant/assistant/agentLabels.ts:803
+#: src/modules/tenant/assistant/agentLabels.ts:817
 msgid "Số lần điều trị"
 msgstr "Treatments recorded"
 
@@ -15626,7 +15740,7 @@ msgstr "Treatments recorded"
 msgid "Số liệu chi phí thuốc tính theo giá ghi nhận tại thời điểm điều trị."
 msgstr "Medication costs are calculated from prices recorded at treatment time."
 
-#: src/modules/tenant/assistant/agentLabels.ts:553
+#: src/modules/tenant/assistant/agentLabels.ts:560
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:340
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:408
 #: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:95
@@ -15708,7 +15822,7 @@ msgid "Số thẻ trên bò"
 msgstr "Tag numbers on the cows"
 
 #: src/modules/platform/users/components/LogBoard.tsx:189
-#: src/modules/tenant/assistant/agentLabels.ts:547
+#: src/modules/tenant/assistant/agentLabels.ts:554
 #: src/modules/tenant/billing/components/CheckoutDialog.tsx:418
 #: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:339
 #: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:367
@@ -15734,14 +15848,18 @@ msgstr "Against the previous weigh-in, divided by the days between them"
 msgid "So với lô"
 msgstr "Compare with lot"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:761
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:884
 msgid "Soạn đề xuất"
 msgstr "Draft proposal"
 
 #. placeholder {0}: PROPOSAL_TITLES[proposal.toolName].toLowerCase()
-#: src/modules/tenant/assistant/agentLabels.ts:225
+#: src/modules/tenant/assistant/agentLabels.ts:232
 msgid "Soạn đề xuất {0}"
 msgstr "Drafting proposal {0}"
+
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:293
+msgid "Soạn việc cho người này"
+msgstr "Draft a task for this person"
 
 #: src/modules/platform/auth/pages/AdminLoginPage.tsx:27
 msgid "Soạn, phát hành và ngừng cung cấp gói"
@@ -15801,7 +15919,7 @@ msgid "Sửa"
 msgstr "Edit"
 
 #: src/modules/tenant/assistant/components/QuotaNotice.tsx:60
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1086
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1223
 msgid "Sửa câu"
 msgstr "Edit message"
 
@@ -15865,7 +15983,7 @@ msgstr "Edit feed"
 msgid "Sửa thuốc"
 msgstr "Edit drug"
 
-#: src/modules/tenant/assistant/agentLabels.ts:481
+#: src/modules/tenant/assistant/agentLabels.ts:488
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:426
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:444
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:494
@@ -15881,7 +15999,7 @@ msgstr "Capacity (= rows × pens)"
 msgid "Sức chứa chuồng mới"
 msgstr "New barn capacity"
 
-#: src/modules/tenant/assistant/agentLabels.ts:505
+#: src/modules/tenant/assistant/agentLabels.ts:512
 #: src/modules/tenant/barns/components/CowHistorySheet.tsx:60
 #: src/modules/tenant/barns/components/CowPanel.tsx:218
 msgid "Sức khoẻ"
@@ -15891,7 +16009,7 @@ msgstr "Health"
 msgid "SỨC KHOẺ"
 msgstr "HEALTH"
 
-#: src/modules/tenant/assistant/agentLabels.ts:804
+#: src/modules/tenant/assistant/agentLabels.ts:818
 msgid "Sức khỏe"
 msgstr "Health"
 
@@ -15900,7 +16018,7 @@ msgstr "Health"
 msgid "Sức khoẻ đàn"
 msgstr "Herd health"
 
-#: src/modules/tenant/assistant/agentLabels.ts:502
+#: src/modules/tenant/assistant/agentLabels.ts:509
 msgid "Sức khoẻ lúc nhập"
 msgstr "Health at intake"
 
@@ -15929,7 +16047,7 @@ msgid "T{prevMonthLabel}: {lastMonthAmountText}"
 msgstr "M{prevMonthLabel}: {lastMonthAmountText}"
 
 #: src/modules/platform/users/components/TrafficBoard.tsx:308
-#: src/modules/tenant/assistant/agentLabels.ts:234
+#: src/modules/tenant/assistant/agentLabels.ts:241
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
@@ -15938,7 +16056,7 @@ msgid "T2"
 msgstr "Mon"
 
 #: src/modules/platform/users/components/TrafficBoard.tsx:308
-#: src/modules/tenant/assistant/agentLabels.ts:234
+#: src/modules/tenant/assistant/agentLabels.ts:241
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
@@ -15947,7 +16065,7 @@ msgid "T3"
 msgstr "Tue"
 
 #: src/modules/platform/users/components/TrafficBoard.tsx:308
-#: src/modules/tenant/assistant/agentLabels.ts:234
+#: src/modules/tenant/assistant/agentLabels.ts:241
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
@@ -15956,7 +16074,7 @@ msgid "T4"
 msgstr "Wed"
 
 #: src/modules/platform/users/components/TrafficBoard.tsx:308
-#: src/modules/tenant/assistant/agentLabels.ts:234
+#: src/modules/tenant/assistant/agentLabels.ts:241
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
@@ -15965,7 +16083,7 @@ msgid "T5"
 msgstr "Thu"
 
 #: src/modules/platform/users/components/TrafficBoard.tsx:308
-#: src/modules/tenant/assistant/agentLabels.ts:234
+#: src/modules/tenant/assistant/agentLabels.ts:241
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
@@ -15974,7 +16092,7 @@ msgid "T6"
 msgstr "Fri"
 
 #: src/modules/platform/users/components/TrafficBoard.tsx:308
-#: src/modules/tenant/assistant/agentLabels.ts:234
+#: src/modules/tenant/assistant/agentLabels.ts:241
 #: src/modules/tenant/inventory/inventoryLabels.ts:15
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:85
 #: src/modules/tenant/tasks/components/CarryRow.tsx:11
@@ -16158,14 +16276,14 @@ msgstr "Provisional total"
 msgid "tấn"
 msgstr "ton"
 
-#: src/modules/tenant/assistant/agentLabels.ts:340
-#: src/modules/tenant/assistant/agentLabels.ts:341
-#: src/modules/tenant/assistant/agentLabels.ts:889
-#: src/modules/tenant/assistant/agentLabels.ts:890
+#: src/modules/tenant/assistant/agentLabels.ts:347
+#: src/modules/tenant/assistant/agentLabels.ts:348
+#: src/modules/tenant/assistant/agentLabels.ts:903
+#: src/modules/tenant/assistant/agentLabels.ts:904
 msgid "Tần suất"
 msgstr "Frequency"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:319
+#: src/modules/tenant/assistant/components/MessageItem.tsx:362
 msgid "Tần suất cho ăn"
 msgstr "Feeding frequency"
 
@@ -16202,7 +16320,7 @@ msgstr "Increase free months"
 msgid "Tăng tăng trọng 5%"
 msgstr "Weight gain +5%"
 
-#: src/modules/tenant/assistant/agentLabels.ts:729
+#: src/modules/tenant/assistant/agentLabels.ts:743
 #: src/modules/tenant/barns/components/CowPanel.tsx:59
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:455
 #: src/modules/tenant/cattle/twin/TwinStage.tsx:100
@@ -16288,7 +16406,7 @@ msgstr "Create a new barn and set its capacity."
 msgid "Tạo gói"
 msgstr "Create plan"
 
-#: src/modules/tenant/assistant/agentLabels.ts:214
+#: src/modules/tenant/assistant/agentLabels.ts:219
 msgid "Tạo lịch"
 msgstr "Create schedule"
 
@@ -16443,7 +16561,7 @@ msgid "TB"
 msgstr "avg"
 
 #: src/modules/platform/tickets/components/TicketInfoMenu.tsx:65
-#: src/modules/tenant/assistant/agentLabels.ts:469
+#: src/modules/tenant/assistant/agentLabels.ts:476
 #: src/modules/tenant/inventory/components/FeedTypeDialog.tsx:133
 #: src/modules/tenant/inventory/components/MedicationDialog.tsx:116
 #: src/modules/tenant/lots/components/ForkNameDialog.tsx:59
@@ -16483,7 +16601,7 @@ msgstr "Plan name"
 #~ msgid "Tên hiển thị"
 #~ msgstr "Display name"
 
-#: src/modules/tenant/assistant/agentLabels.ts:758
+#: src/modules/tenant/assistant/agentLabels.ts:772
 msgid "Tên lô"
 msgstr "Lot name"
 
@@ -16525,6 +16643,8 @@ msgstr "Farm name"
 msgid "Tên trang trại"
 msgstr "Farm / Ranch Name"
 
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:308
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:309
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:356
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:693
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:698
@@ -16638,7 +16758,8 @@ msgstr "Plan payment"
 msgid "Thanh toán theo năm"
 msgstr "Billed annually"
 
-#: src/modules/tenant/assistant/agentLabels.ts:370
+#: src/modules/tenant/assistant/agentLabels.ts:377
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:398
 msgid "Thành viên trại"
 msgstr "Farm members"
 
@@ -16666,7 +16787,7 @@ msgstr "Too fast. Wait a minute and try again."
 msgid "Thao tác: {taskTitle}"
 msgstr "Actions: {taskTitle}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:273
+#: src/modules/tenant/assistant/agentLabels.ts:280
 #: src/modules/tenant/cattle/twin/OverviewPanels.tsx:41
 #: src/modules/tenant/cattle/twin/OverviewPanels.tsx:439
 msgid "Thấp"
@@ -16931,7 +17052,7 @@ msgstr "By area"
 msgid "theo dõi"
 msgstr "watching"
 
-#: src/modules/tenant/assistant/agentLabels.ts:595
+#: src/modules/tenant/assistant/agentLabels.ts:602
 #: src/modules/tenant/barns/barnLabels.ts:77
 #: src/modules/tenant/cattle/twin/PhotosTab.tsx:114
 #: src/modules/tenant/cattle/twin/RecordDialogs.tsx:273
@@ -17103,7 +17224,7 @@ msgstr "Move time"
 msgid "Thời điểm phải sau lần nhập trại hoặc lần chuyển gần nhất, không ở tương lai; ô phải nằm trong chuồng."
 msgstr "The time must be after the arrival or the last move and not in the future; the pen must be in the barn."
 
-#: src/modules/tenant/assistant/agentLabels.ts:361
+#: src/modules/tenant/assistant/agentLabels.ts:368
 msgid "Thời gian"
 msgstr "Time"
 
@@ -17199,7 +17320,7 @@ msgstr "Conversation details"
 msgid "Thông tin lần cho ăn"
 msgstr "Feeding details"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:348
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:352
 msgid "Thông tin nhân viên"
 msgstr "Staff details"
 
@@ -17297,7 +17418,7 @@ msgstr "Money in {monthNo}/{year}"
 msgid "Thu chi trong tháng"
 msgstr "This month's income and costs"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:112
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:120
 msgid "Thu chi, bán bò"
 msgstr "Income and costs, cattle sales"
 
@@ -17317,7 +17438,7 @@ msgstr "Revoke invitation"
 
 #: src/components/ui/QueryState.tsx:60
 #: src/modules/auth/pages/VerifyEmailPage.tsx:156
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1064
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1201
 msgid "Thử lại"
 msgstr "Try again"
 
@@ -17372,7 +17493,7 @@ msgstr "Probation"
 msgid "Thử việc đến"
 msgstr "Probation until"
 
-#: src/modules/tenant/assistant/agentLabels.ts:828
+#: src/modules/tenant/assistant/agentLabels.ts:842
 msgid "Thu–chi của lô"
 msgstr "Batch revenue and expenses"
 
@@ -17380,9 +17501,9 @@ msgstr "Batch revenue and expenses"
 msgid "thức ăn"
 msgstr "feed"
 
-#: src/modules/tenant/assistant/agentLabels.ts:328
-#: src/modules/tenant/assistant/agentLabels.ts:622
-#: src/modules/tenant/assistant/agentLabels.ts:881
+#: src/modules/tenant/assistant/agentLabels.ts:335
+#: src/modules/tenant/assistant/agentLabels.ts:629
+#: src/modules/tenant/assistant/agentLabels.ts:895
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:176
 #: src/modules/tenant/inventory/components/ItemCombobox.tsx:252
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:350
@@ -17404,11 +17525,11 @@ msgstr "Feed / kg gained"
 msgid "Thức ăn đã được ghi cho ăn nên không đổi được đơn vị."
 msgstr "This feed has feedings recorded, so its unit cannot change."
 
-#: src/modules/tenant/assistant/agentLabels.ts:728
+#: src/modules/tenant/assistant/agentLabels.ts:742
 msgid "Thức ăn đã ghi"
 msgstr "Feed recorded"
 
-#: src/modules/tenant/assistant/agentLabels.ts:328
+#: src/modules/tenant/assistant/agentLabels.ts:335
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:444
 msgid "Thức ăn trong kho"
 msgstr "Feed in the store"
@@ -17417,7 +17538,7 @@ msgstr "Feed in the store"
 msgid "Thức ăn, thuốc và vắc-xin. Kho báo trước khi sắp hết."
 msgstr "Feed, drugs and vaccines. Stock warns you before it runs low."
 
-#: src/modules/tenant/assistant/agentLabels.ts:559
+#: src/modules/tenant/assistant/agentLabels.ts:566
 msgid "Thực tế"
 msgstr "Actual"
 
@@ -17453,7 +17574,7 @@ msgstr "in the next weigh round"
 msgid "Thuốc trong kho"
 msgstr "Medicine in the store"
 
-#: src/modules/tenant/assistant/agentLabels.ts:625
+#: src/modules/tenant/assistant/agentLabels.ts:632
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:176
 #: src/modules/tenant/inventory/components/ItemCombobox.tsx:253
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:350
@@ -17516,7 +17637,7 @@ msgstr "Money"
 msgid "Tiền đã được hệ thống ghi nhận cho tài khoản. Trang này sẽ tự động cập nhật trong vài giây."
 msgstr "Your payment has been recorded for the account. This page will update in a few seconds."
 
-#: src/modules/tenant/assistant/agentLabels.ts:850
+#: src/modules/tenant/assistant/agentLabels.ts:864
 msgid "Tiến độ"
 msgstr "Progress"
 
@@ -17607,7 +17728,7 @@ msgstr "Culled"
 msgid "Tiêu huỷ {cattleCode}"
 msgstr "Culling {cattleCode}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:86
+#: src/modules/tenant/assistant/agentLabels.ts:88
 msgid "Tìm bò"
 msgstr "Find cattle"
 
@@ -17627,8 +17748,8 @@ msgstr "Search support tickets"
 msgid "Tìm gói theo tên, mã"
 msgstr "Search plans by name, code"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:827
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:828
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:950
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:951
 msgid "Tìm hội thoại"
 msgstr "Find conversations"
 
@@ -17770,7 +17891,7 @@ msgstr "Use this price for future costs (currently {existingRefPrice} VND/{exist
 #~ msgid "tính cho {cowsText} con"
 #~ msgstr "for {cowsText} cows"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:644
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:741
 msgid "Tình hình sức khoẻ đàn tháng này"
 msgstr "Herd health this month"
 
@@ -17784,8 +17905,8 @@ msgid "Tính năng này đang tắt trên máy chủ."
 msgstr "This feature is turned off on the server."
 
 #: src/modules/tenant/assistant/components/ProposalCard.tsx:74
-msgid "Tính năng tạo từ trợ lý đang tắt trên máy chủ."
-msgstr "Creating from the assistant is turned off on the server."
+#~ msgid "Tính năng tạo từ trợ lý đang tắt trên máy chủ."
+#~ msgstr "Creating from the assistant is turned off on the server."
 
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:504
 msgid "tính ở lô mới"
@@ -17819,6 +17940,10 @@ msgstr "Status"
 msgid "TÌNH TRẠNG"
 msgstr "STATUS"
 
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:708
+msgid "Tình trạng bò {cow}"
+msgstr "Status of {cow}"
+
 #: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:136
 msgid "Tình trạng máng"
 msgstr "Trough status"
@@ -17840,7 +17965,7 @@ msgstr "All"
 msgid "Toàn bộ bò đã xếp chuồng"
 msgstr "All cattle assigned to barns"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:348
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:352
 msgid "Toàn bộ lịch sử"
 msgstr "Full history"
 
@@ -17922,7 +18047,7 @@ msgstr "Total points"
 #~ msgid "Tổng giá cho {cows} con"
 #~ msgstr "Total price for {cows} cows"
 
-#: src/modules/tenant/assistant/agentLabels.ts:406
+#: src/modules/tenant/assistant/agentLabels.ts:413
 msgid "Tổng hồ sơ bò"
 msgstr "Total cattle records"
 
@@ -17953,7 +18078,7 @@ msgid "Tổng tăng trọng trong kỳ không dương."
 msgstr "Total gain in the period is not positive."
 
 #: src/modules/tenant/approvals/components/StockReceiptReview.tsx:76
-#: src/modules/tenant/assistant/agentLabels.ts:550
+#: src/modules/tenant/assistant/agentLabels.ts:557
 msgid "Tổng tiền"
 msgstr "Total"
 
@@ -17985,7 +18110,7 @@ msgstr "Frees 1 seat in the plan"
 msgid "Tra cứu dữ liệu của trại."
 msgstr "Look up farm data."
 
-#: src/modules/tenant/assistant/agentLabels.ts:226
+#: src/modules/tenant/assistant/agentLabels.ts:233
 msgid "Tra cứu dữ liệu trại"
 msgstr "Look up farm data"
 
@@ -18040,7 +18165,7 @@ msgstr "Left"
 
 #: src/modules/platform/dashboard/pages/DashboardPage.tsx:328
 #: src/modules/tenant/account/components/MeterRows.tsx:72
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:937
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1060
 msgid "trại"
 msgstr "farm"
 
@@ -18116,7 +18241,7 @@ msgstr "Next page"
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:38
 #: src/modules/tenant/approvals/components/FieldRequestBoard.tsx:81
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:82
-#: src/modules/tenant/assistant/agentLabels.ts:478
+#: src/modules/tenant/assistant/agentLabels.ts:485
 #: src/modules/tenant/guide/guideSteps.ts:332
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:259
 #: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:105
@@ -18270,7 +18395,7 @@ msgstr "On the cow image, choose the left or right side"
 msgid "Trên một màn hình."
 msgstr "On one screen."
 
-#: src/modules/tenant/assistant/agentLabels.ts:544
+#: src/modules/tenant/assistant/agentLabels.ts:551
 #: src/modules/tenant/cattle/twin/PhotosTab.tsx:109
 #: src/modules/tenant/cattle/twin/RecordDialogs.tsx:209
 msgid "Triệu chứng"
@@ -18296,11 +18421,11 @@ msgstr "Assistant"
 #: src/layouts/tenantNav.ts:45
 #: src/modules/marketing/IPadStory.tsx:211
 #: src/modules/tenant/account/components/MeterRows.tsx:67
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:221
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:229
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:225
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:233
 #: src/modules/tenant/assistant/components/QuotaNotice.tsx:42
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:805
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:813
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:928
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:936
 #: src/modules/tenant/guide/guideSteps.ts:93
 #: src/modules/tenant/guide/guideSteps.ts:94
 msgid "Trợ lý AI"
@@ -18320,7 +18445,7 @@ msgid "Trợ lý AI / {winHours} giờ"
 msgstr "AI assistant / {winHours}h"
 
 #: src/components/domain/PriceCard.tsx:70
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:419
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:423
 msgid "trợ lý AI / tháng"
 msgstr "AI assistant / month"
 
@@ -18337,19 +18462,19 @@ msgstr "An AI assistant for daily work"
 msgid "Trợ lý AI trong app: việc còn lại hôm nay, ghi cân, ghi cho ăn, ghi tiêm"
 msgstr "The AI assistant in the app: work left today, record weight, feeding, vaccination"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:168
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:177
 msgid "Trợ lý còn đang trả lời câu trước. Đợi vài giây rồi thử lại."
 msgstr "The assistant is still answering the previous question. Wait a few seconds and try again."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:182
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:191
 msgid "Trợ lý tạm gián đoạn"
 msgstr "Assistant temporarily unavailable"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:183
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:192
 msgid "Trợ lý tạm thời không phản hồi. Thử lại sau ít phút."
 msgstr "The assistant isn't responding right now. Try again in a few minutes."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1105
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1242
 msgid "Trợ lý vẫn đang xử lý. Bạn không cần gửi lại."
 msgstr "The assistant is still working. No need to resend."
 
@@ -18396,6 +18521,10 @@ msgstr "Clashes with the chosen time"
 #: src/modules/tenant/tasks/components/PersonPicker.tsx:163
 msgid "Trùng giờ: {conflictTitle} {conflictStart}"
 msgstr "Clash: {conflictTitle} {conflictStart}"
+
+#: src/modules/tenant/assistant/agentLabels.ts:975
+msgid "Trùng lịch"
+msgstr "Scheduling conflict"
 
 #: src/modules/tenant/lots/components/LotKeepers.tsx:184
 msgid "Trùng lịch · cần phân công lại"
@@ -18485,7 +18614,7 @@ msgstr "50 to 200 cattle"
 
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:149
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:200
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:313
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:325
 msgid "Từ chối"
 msgstr "Decline"
 
@@ -18593,8 +18722,8 @@ msgstr "Week {number}"
 msgid "Tuần {week}"
 msgstr "Week {week}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:256
-#: src/modules/tenant/assistant/agentLabels.ts:260
+#: src/modules/tenant/assistant/agentLabels.ts:263
+#: src/modules/tenant/assistant/agentLabels.ts:267
 msgid "Tuần trước"
 msgstr "Last week"
 
@@ -18652,8 +18781,8 @@ msgstr "Field app"
 #~ msgid "Ưu đãi chuẩn: trả tiền 10 tháng, dùng 12 tháng"
 #~ msgstr "Standard offer: pay for 10 months, get 12 months"
 
-#: src/modules/tenant/assistant/agentLabels.ts:371
-#: src/modules/tenant/assistant/agentLabels.ts:532
+#: src/modules/tenant/assistant/agentLabels.ts:378
+#: src/modules/tenant/assistant/agentLabels.ts:539
 msgid "Ưu tiên"
 msgstr "Priority"
 
@@ -18670,8 +18799,8 @@ msgstr "and"
 msgid "vắc-xin"
 msgstr "vaccine"
 
-#: src/modules/tenant/assistant/agentLabels.ts:324
-#: src/modules/tenant/assistant/agentLabels.ts:535
+#: src/modules/tenant/assistant/agentLabels.ts:331
+#: src/modules/tenant/assistant/agentLabels.ts:542
 msgid "Vắc-xin"
 msgstr "Vaccine"
 
@@ -18753,7 +18882,7 @@ msgstr "arrived {entered}"
 msgid "Vào, ra trong kỳ"
 msgstr "In and out in period"
 
-#: src/modules/tenant/assistant/agentLabels.ts:454
+#: src/modules/tenant/assistant/agentLabels.ts:461
 #: src/modules/tenant/inventory/components/InventoryTabs.tsx:10
 msgid "Vật tư"
 msgstr "Supplies"
@@ -18902,10 +19031,10 @@ msgid "việc"
 msgstr "tasks"
 
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:299
-#: src/modules/tenant/assistant/agentLabels.ts:323
-#: src/modules/tenant/assistant/agentLabels.ts:520
-#: src/modules/tenant/assistant/agentLabels.ts:523
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:111
+#: src/modules/tenant/assistant/agentLabels.ts:330
+#: src/modules/tenant/assistant/agentLabels.ts:527
+#: src/modules/tenant/assistant/agentLabels.ts:530
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:105
 #: src/modules/tenant/tasks/components/BandMenus.tsx:210
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:496
 #: src/modules/tenant/tasks/components/WorkActions.tsx:311
@@ -19070,8 +19199,8 @@ msgid "việc,"
 msgstr "tasks,"
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:106
-msgid "Việc, ai đang rảnh"
-msgstr "Tasks, who is free"
+#~ msgid "Việc, ai đang rảnh"
+#~ msgstr "Tasks, who is free"
 
 #: src/modules/tenant/barns/barnLabels.ts:15
 msgid "Vỗ béo"
@@ -19086,7 +19215,7 @@ msgstr "Fattening by lot"
 msgid "vừa"
 msgstr "moderate"
 
-#: src/modules/tenant/assistant/agentLabels.ts:607
+#: src/modules/tenant/assistant/agentLabels.ts:614
 #: src/modules/tenant/barns/barnLabels.ts:89
 #: src/modules/tenant/cattle/twin/PhotosTab.tsx:15
 #: src/modules/tenant/cattle/twin/RecordDialogs.tsx:123
@@ -19132,7 +19261,7 @@ msgid "WEB CHO CHỦ TRẠI"
 msgstr "WEB FOR FARM OWNERS"
 
 #: src/modules/tenant/assistant/components/ProposalCard.tsx:296
-#: src/modules/tenant/assistant/components/ProposalCard.tsx:333
+#: src/modules/tenant/assistant/components/ProposalCard.tsx:345
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:937
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:1144
 #: src/modules/tenant/tasks/taskLabels.ts:91
@@ -19188,11 +19317,11 @@ msgstr "Payment verification"
 msgid "Xác nhận trước"
 msgstr "Confirm first"
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:382
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:386
 msgid "Xác nhận trước, sau đó bấm tạo để thực hiện."
 msgstr "Confirm first, then select Create to proceed."
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:248
+#: src/modules/tenant/assistant/components/AssistantPanel.tsx:252
 msgid "Xem"
 msgstr "View"
 
@@ -19210,8 +19339,8 @@ msgid "Xem {photoCount} ảnh & việc"
 msgstr "View {photoCount} photos & task"
 
 #: src/modules/tenant/assistant/agentLabels.ts:168
-msgid "Xem ai đang rảnh"
-msgstr "See who is free"
+#~ msgid "Xem ai đang rảnh"
+#~ msgstr "See who is free"
 
 #: src/modules/tenant/approvals/components/StepPhotoStrip.tsx:19
 msgid "Xem ảnh {cow}"
@@ -19226,27 +19355,27 @@ msgstr "View photo {fileName}"
 msgid "Xem ảnh {no}"
 msgstr "View photo {no}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:110
+#: src/modules/tenant/assistant/agentLabels.ts:112
 msgid "Xem báo cáo cho ăn"
 msgstr "View feeding report"
 
-#: src/modules/tenant/assistant/agentLabels.ts:132
+#: src/modules/tenant/assistant/agentLabels.ts:134
 msgid "Xem báo cáo đàn"
 msgstr "View herd report"
 
-#: src/modules/tenant/assistant/agentLabels.ts:129
+#: src/modules/tenant/assistant/agentLabels.ts:131
 msgid "Xem báo cáo sức khoẻ"
 msgstr "View health report"
 
-#: src/modules/tenant/assistant/agentLabels.ts:120
+#: src/modules/tenant/assistant/agentLabels.ts:122
 msgid "Xem báo cáo tăng trọng"
 msgstr "View weight gain report"
 
-#: src/modules/tenant/assistant/agentLabels.ts:123
+#: src/modules/tenant/assistant/agentLabels.ts:125
 msgid "Xem ca bệnh"
 msgstr "View sick cases"
 
-#: src/modules/tenant/assistant/agentLabels.ts:50
+#: src/modules/tenant/assistant/agentLabels.ts:52
 msgid "Xem các chuồng"
 msgstr "View barns"
 
@@ -19259,34 +19388,34 @@ msgstr "See the lot's barns"
 msgid "Xem các gói"
 msgstr "See plans"
 
-#: src/modules/tenant/assistant/agentLabels.ts:95
+#: src/modules/tenant/assistant/agentLabels.ts:97
 msgid "Xem các khoản chi"
 msgstr "View expenses"
 
-#: src/modules/tenant/assistant/agentLabels.ts:141
+#: src/modules/tenant/assistant/agentLabels.ts:143
 msgid "Xem các lô nuôi"
 msgstr "View lots"
 
-#: src/modules/tenant/assistant/agentLabels.ts:153
+#: src/modules/tenant/assistant/agentLabels.ts:155
 msgid "Xem các phiếu bán"
 msgstr "View sale slips"
 
-#: src/modules/tenant/assistant/agentLabels.ts:47
+#: src/modules/tenant/assistant/agentLabels.ts:49
 msgid "Xem chuồng"
 msgstr "View barn"
 
-#: src/modules/tenant/assistant/agentLabels.ts:53
-#: src/modules/tenant/assistant/agentLabels.ts:56
+#: src/modules/tenant/assistant/agentLabels.ts:55
+#: src/modules/tenant/assistant/agentLabels.ts:58
 msgid "Xem ghi chăm sóc"
 msgstr "View care records"
 
-#: src/modules/tenant/assistant/agentLabels.ts:104
-#: src/modules/tenant/assistant/agentLabels.ts:107
+#: src/modules/tenant/assistant/agentLabels.ts:106
+#: src/modules/tenant/assistant/agentLabels.ts:109
 msgid "Xem ghi cho ăn"
 msgstr "View feeding records"
 
-#: src/modules/tenant/assistant/agentLabels.ts:156
-#: src/modules/tenant/assistant/agentLabels.ts:159
+#: src/modules/tenant/assistant/agentLabels.ts:158
+#: src/modules/tenant/assistant/agentLabels.ts:161
 msgid "Xem ghi tiêm"
 msgstr "View vaccination records"
 
@@ -19298,7 +19427,7 @@ msgstr "View price for"
 msgid "Xem gói có mục này"
 msgstr "See plans with this"
 
-#: src/modules/tenant/assistant/agentLabels.ts:98
+#: src/modules/tenant/assistant/agentLabels.ts:100
 msgid "Xem hiệu quả thức ăn"
 msgstr "View feed efficiency"
 
@@ -19306,20 +19435,20 @@ msgstr "View feed efficiency"
 msgid "Xem hồ sơ"
 msgstr "View profile"
 
-#: src/modules/tenant/assistant/agentLabels.ts:65
+#: src/modules/tenant/assistant/agentLabels.ts:67
 msgid "Xem hồ sơ bò"
 msgstr "View cow record"
 
-#: src/modules/tenant/assistant/agentLabels.ts:144
-#: src/modules/tenant/assistant/agentLabels.ts:147
+#: src/modules/tenant/assistant/agentLabels.ts:146
+#: src/modules/tenant/assistant/agentLabels.ts:149
 msgid "Xem kế hoạch bán"
 msgstr "View sale plan"
 
-#: src/modules/tenant/assistant/agentLabels.ts:77
+#: src/modules/tenant/assistant/agentLabels.ts:79
 msgid "Xem kho"
 msgstr "See stock"
 
-#: src/modules/tenant/assistant/agentLabels.ts:92
+#: src/modules/tenant/assistant/agentLabels.ts:94
 msgid "Xem khoản chi"
 msgstr "View expense"
 
@@ -19327,17 +19456,17 @@ msgstr "View expense"
 msgid "Xem lại bất cứ lúc nào"
 msgstr "Come back any time"
 
-#: src/modules/tenant/assistant/agentLabels.ts:59
-#: src/modules/tenant/assistant/agentLabels.ts:62
+#: src/modules/tenant/assistant/agentLabels.ts:61
+#: src/modules/tenant/assistant/agentLabels.ts:64
 msgid "Xem lịch chăm sóc"
 msgstr "View care schedule"
 
-#: src/modules/tenant/assistant/agentLabels.ts:113
-#: src/modules/tenant/assistant/agentLabels.ts:116
+#: src/modules/tenant/assistant/agentLabels.ts:115
+#: src/modules/tenant/assistant/agentLabels.ts:118
 msgid "Xem lịch cho ăn"
 msgstr "View feeding schedule"
 
-#: src/modules/tenant/assistant/agentLabels.ts:83
+#: src/modules/tenant/assistant/agentLabels.ts:85
 msgid "Xem lịch sử bò"
 msgstr "View cow history"
 
@@ -19349,16 +19478,16 @@ msgstr "View update history"
 msgid "Xem lịch sử cập nhật trên điện thoại"
 msgstr "View phone update history"
 
-#: src/modules/tenant/assistant/agentLabels.ts:89
+#: src/modules/tenant/assistant/agentLabels.ts:91
 msgid "Xem lịch sử sàng lọc da"
 msgstr "View skin screening history"
 
-#: src/modules/tenant/assistant/agentLabels.ts:162
-#: src/modules/tenant/assistant/agentLabels.ts:165
+#: src/modules/tenant/assistant/agentLabels.ts:164
+#: src/modules/tenant/assistant/agentLabels.ts:167
 msgid "Xem lịch tiêm"
 msgstr "View vaccination schedule"
 
-#: src/modules/tenant/assistant/agentLabels.ts:138
+#: src/modules/tenant/assistant/agentLabels.ts:140
 msgid "Xem lô nuôi"
 msgstr "View lot"
 
@@ -19379,16 +19508,16 @@ msgstr "View log"
 msgid "Xem phiếu"
 msgstr "Open readings"
 
-#: src/modules/tenant/assistant/agentLabels.ts:150
+#: src/modules/tenant/assistant/agentLabels.ts:152
 msgid "Xem phiếu bán"
 msgstr "View sale slip"
 
-#: src/modules/tenant/assistant/agentLabels.ts:68
-#: src/modules/tenant/assistant/agentLabels.ts:126
+#: src/modules/tenant/assistant/agentLabels.ts:70
+#: src/modules/tenant/assistant/agentLabels.ts:128
 msgid "Xem sổ bệnh"
 msgstr "View sick log"
 
-#: src/modules/tenant/assistant/agentLabels.ts:80
+#: src/modules/tenant/assistant/agentLabels.ts:82
 msgid "Xem tăng trọng"
 msgstr "View weight gain"
 
@@ -19413,7 +19542,7 @@ msgstr "See more"
 msgid "Xem theo người"
 msgstr "View by person"
 
-#: src/modules/tenant/assistant/agentLabels.ts:135
+#: src/modules/tenant/assistant/agentLabels.ts:137
 msgid "Xem thông báo"
 msgstr "View notifications"
 
@@ -19425,7 +19554,7 @@ msgstr "See older messages"
 msgid "Xem tin nhắn cũ hơn"
 msgstr "See older messages"
 
-#: src/modules/tenant/assistant/agentLabels.ts:101
+#: src/modules/tenant/assistant/agentLabels.ts:103
 msgid "Xem tổng hợp lô nuôi"
 msgstr "View batch summary"
 
@@ -19434,7 +19563,7 @@ msgstr "View batch summary"
 msgid "Xem trên bản đồ"
 msgstr "Show on map"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:159
+#: src/modules/tenant/assistant/components/MessageItem.tsx:204
 msgid "Xem trợ lý hỏi được gì"
 msgstr "See what the assistant can answer"
 
@@ -19450,17 +19579,17 @@ msgstr "head by head"
 msgid "Xem video giới thiệu"
 msgstr "Watch the intro video"
 
-#: src/modules/tenant/assistant/agentLabels.ts:171
-#: src/modules/tenant/assistant/agentLabels.ts:174
+#: src/modules/tenant/assistant/agentLabels.ts:176
+#: src/modules/tenant/assistant/agentLabels.ts:179
 #: src/modules/tenant/reports/reportModel.ts:55
 msgid "Xem việc"
 msgstr "View task"
 
-#: src/modules/tenant/assistant/agentLabels.ts:71
+#: src/modules/tenant/assistant/agentLabels.ts:73
 msgid "Xem việc chờ duyệt"
 msgstr "See work waiting for review"
 
-#: src/modules/tenant/assistant/agentLabels.ts:74
+#: src/modules/tenant/assistant/agentLabels.ts:76
 msgid "Xem yêu cầu từ hiện trường"
 msgstr "See requests from the field"
 
@@ -19475,7 +19604,7 @@ msgstr "Asks for {0} {1} {2} · {who}"
 msgid "Xin {qty} {unit} {item}"
 msgstr "Request {qty} {unit} {item}"
 
-#: src/modules/tenant/assistant/agentLabels.ts:619
+#: src/modules/tenant/assistant/agentLabels.ts:626
 msgid "Xin vật tư"
 msgstr "Supply request"
 
@@ -19658,7 +19787,8 @@ msgstr "Requests"
 msgid "Yêu cầu ban đầu"
 msgstr "Original request"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:157
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:158
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:166
 msgid "Yêu cầu bị xung đột"
 msgstr "Request conflict"
 
@@ -19691,7 +19821,7 @@ msgstr "The request is closed; the conversation is kept for review only."
 msgid "Yêu cầu đã gửi, chờ bộ phận hỗ trợ tiếp nhận"
 msgstr "Request sent, waiting for support to take it"
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:172
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:181
 msgid "Yêu cầu đã hết hạn"
 msgstr "Request expired"
 
@@ -19711,8 +19841,8 @@ msgstr "Support request"
 msgid "Yêu cầu mật khẩu"
 msgstr "Password requirements"
 
-#: src/modules/tenant/assistant/components/Composer.tsx:149
-#: src/modules/tenant/assistant/components/Composer.tsx:150
+#: src/modules/tenant/assistant/components/Composer.tsx:154
+#: src/modules/tenant/assistant/components/Composer.tsx:155
 #: src/modules/tenant/guide/guideSteps.ts:314
 #: src/modules/tenant/guide/guideSteps.ts:315
 msgid "Yêu cầu mẫu"
@@ -19726,7 +19856,7 @@ msgstr "New request, not taken yet"
 msgid "Yêu cầu sẽ được đóng. Đánh giá giúp SmartCattle hỗ trợ tốt hơn."
 msgstr "The request will be closed. Your rating helps SmartCattle support you better."
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:173
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:182
 msgid "Yêu cầu trước đã hết thời gian chờ. Bấm Thử lại để gửi lượt mới."
 msgstr "The previous request timed out. Tap Retry to send a new turn."
 

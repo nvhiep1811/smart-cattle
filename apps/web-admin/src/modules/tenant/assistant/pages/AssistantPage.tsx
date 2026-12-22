@@ -35,7 +35,6 @@ import {
 import { useBarnHerd, useBarnOverview } from '@/hooks/queries/tenant/useBarns';
 import { useInventory } from '@/hooks/queries/tenant/useInventory';
 import { useWorkers } from '@/hooks/queries/tenant/useWorkers';
-import { nameOf } from '@/modules/tenant/staff/staffLabels';
 import {
   dayGroups,
   dayGroup,
@@ -60,6 +59,7 @@ import {
   isDraftClarification,
   prepareAgentTurn,
   type AgentFailure,
+  type AvailableSlot,
   type DraftFollowup,
   type SuggestionSpec,
 } from '../assistantFeedback';
@@ -151,6 +151,15 @@ const failureCopy = (failure: AgentFailure): { label: string; text: string } => 
       return {
         label: tr`Có thông tin nhạy cảm`,
         text: tr`Hãy bỏ thông tin đăng nhập hoặc thanh toán khỏi câu trước khi gửi lại.`,
+      };
+    case 'time_conflict':
+    case 'time_unverified':
+      return {
+        label: tr`Yêu cầu bị xung đột`,
+        text:
+          failure.kind === 'time_conflict'
+            ? tr`Người này đã có việc trùng giờ. Chọn người hoặc giờ khác.`
+            : tr`Lịch của người này chưa rõ giờ. Chọn người khác.`,
       };
     case 'conflict':
       return {
@@ -266,6 +275,55 @@ const pairProposals = (
  * questions answered from the farm's records, "Nhờ làm" requests turned into proposals to confirm — and on the
  * right what the assistant did, its rules and this month's use.
  */
+const SlotTask = ({ onPick }: { onPick: (title: string) => void }) => {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const action =
+    'min-h-11 self-start text-left text-sm font-semibold text-brand-ink focus-visible:outline-2 focus-visible:outline-focus';
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className={action}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Trans>Soạn việc cho người này</Trans>
+      </button>
+      {open && (
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const title = String(new FormData(event.currentTarget).get('title') ?? '').trim();
+            if (title) onPick(title);
+          }}
+        >
+          <input
+            autoFocus
+            required
+            name="title"
+            aria-label={t`Tên việc`}
+            placeholder={t`Tên việc`}
+            className="min-h-11 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-ink focus-visible:outline-2 focus-visible:outline-focus"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                setOpen(false);
+                trigger.current?.focus();
+              }
+            }}
+          />
+          <button type="submit" className={action}>
+            <Trans>Điền vào ô soạn</Trans>
+          </button>
+        </form>
+      )}
+    </>
+  );
+};
+
 const AssistantPage: React.FC = () => {
   const { t: tr, i18n } = useLingui();
   const { user } = useAuth();
@@ -296,6 +354,7 @@ const AssistantPage: React.FC = () => {
   const [slowKey, setSlowKey] = useState<string | null>(null);
   const [ambiguousDraft, setAmbiguousDraft] = useState<string | null>(null);
   const [panelTab, setPanelTab] = useState<PanelTab>('activity');
+  const [unverified, setUnverified] = useState<ReadonlySet<string>>(() => new Set());
   const mention = (p: Person) =>
     updateDraft((draft) => ({
       ...draft,
@@ -308,6 +367,15 @@ const AssistantPage: React.FC = () => {
   // An existing conversation needs its last message ID before we can distinguish retries.
   const waitingForHistory = !!current && conversation.isPending;
   const proposals = useProposals();
+  const checkProposal = async (id: string) => {
+    const result = await proposals.refetch();
+    if (!result.isSuccess || !result.data.items.some((p) => p.proposal.proposalId === id)) return;
+    setUnverified((ids) => {
+      const next = new Set(ids);
+      next.delete(id);
+      return next;
+    });
+  };
   const create = useCreateConversation();
   const send = useSendToAgent();
 
@@ -315,6 +383,25 @@ const AssistantPage: React.FC = () => {
   const overview = useBarnOverview();
   const workers = useWorkers();
   const stock = useInventory(owner);
+  const members = useMemo(
+    () =>
+      (workers.data?.items ?? []).map((w) => {
+        const privateLabels = [w.username, w.email, w.phone].map((s) => s?.trim().toLowerCase());
+        const safeLabel = (s?: string | null) => {
+          const value = s?.trim();
+          return value && !privateLabels.includes(value.toLowerCase()) ? value : undefined;
+        };
+        const name = safeLabel(w.farmDisplayName) || safeLabel(w.displayName);
+        const code = safeLabel(w.employeeCode);
+        return {
+          id: w.id,
+          name: name || `${tr`Thành viên trại`} · ${code || w.id.slice(-8)}`,
+          code: name ? code : undefined,
+          active: w.status === 'ACTIVE' && !w.invitationPending,
+        };
+      }),
+    [workers.data, tr],
+  );
   const names = useMemo<Names>(
     () => ({
       cattle: new Map((herd.data?.cattle ?? []).map((c) => [c.id, c.code] as const)),
@@ -322,9 +409,7 @@ const AssistantPage: React.FC = () => {
         (herd.data?.lots ?? []).flatMap((l) => (l.id ? [[l.id, l.name ?? tr`Lô`] as const] : [])),
       ),
       barns: new Map((overview.data?.barns ?? []).map((b) => [b.id, b.name] as const)),
-      people: new Map(
-        (workers.data?.items ?? []).map((w) => [w.id, w.farmDisplayName || nameOf(w)] as const),
-      ),
+      people: new Map(members.map((w) => [w.id, w.name])),
       feeds: new Map(
         (stock.data ?? []).filter((i) => i.kind === 'FEED').map((i) => [i.itemId, i.name] as const),
       ),
@@ -332,16 +417,10 @@ const AssistantPage: React.FC = () => {
         (stock.data ?? []).filter((i) => i.kind === 'FEED').map((i) => [i.itemId, i.unit] as const),
       ),
     }),
-    [herd.data, overview.data, workers.data, stock.data, tr],
+    [herd.data, overview.data, members, stock.data, tr],
   );
 
-  const people = useMemo<Person[]>(
-    () =>
-      (workers.data?.items ?? [])
-        .filter((w) => w.status === 'ACTIVE' && !w.invitationPending)
-        .map((w) => ({ id: w.id, name: w.farmDisplayName || nameOf(w), code: w.employeeCode })),
-    [workers.data],
-  );
+  const people = useMemo<Person[]>(() => members.filter((w) => w.active), [members]);
   const list = useMemo(() => conversations.data?.items ?? [], [conversations.data]);
   const allProposals = useMemo(() => proposals.data?.items ?? [], [proposals.data]);
   const waiting = useMemo(
@@ -394,7 +473,6 @@ const AssistantPage: React.FC = () => {
 
   const open = (id: string | null) => {
     setChoice(null);
-    setPending(null);
     setParams(id ? { c: id } : {});
     setFocusKey((k) => k + 1);
   };
@@ -595,7 +673,9 @@ const AssistantPage: React.FC = () => {
   const latest = last?.role === 'ASSISTANT' && !pendingHere ? paired.get(last.id) : undefined;
   const now = useNow(latest?.confirmationStatus === 'PENDING');
   const hasRevisableProposal =
-    latest?.toolName === 'work_task.create' && proposalState(latest, now) === 'pending';
+    latest?.toolName === 'work_task.create' &&
+    !unverified.has(latest.proposalId) &&
+    proposalState(latest, now) === 'pending';
   const editField = (field: WorkEdit, value: string, person?: Person) => {
     if (text.trim() || !hasRevisableProposal) return;
     // Submitting replaces the editor and its trigger; keep keyboard focus in the conversation.
@@ -623,7 +703,13 @@ const AssistantPage: React.FC = () => {
     switch (spec.kind) {
       case 'ask_cow': {
         const { cow } = spec;
-        return { mode: 'ask', text: tr`Bò ${cow} đang thế nào?`, icon: Tag, tone: '#0f766e' };
+        return {
+          mode: 'ask',
+          label: tr`Tình trạng bò ${cow}`,
+          text: tr`Bò ${cow} đang thế nào?`,
+          icon: Tag,
+          tone: '#0f766e',
+        };
       }
       case 'ask_herd_count':
         return {
@@ -636,6 +722,7 @@ const AssistantPage: React.FC = () => {
         const { barn } = spec;
         return {
           mode: 'ask',
+          label: tr`Số bò ở ${barn}`,
           text: tr`${barn} đang nuôi bao nhiêu con?`,
           icon: Warehouse,
           tone: '#c2410c',
@@ -680,6 +767,7 @@ const AssistantPage: React.FC = () => {
         const { cow } = spec;
         return {
           mode: 'act',
+          label: tr`Lên lịch vệ sinh chuồng`,
           text: tr`Lên lịch vệ sinh chuồng cho ${cow} ngày ${next.vi} lúc 08:30 trong 30 phút`,
           icon: CalendarClock,
           tone: '#7c3aed',
@@ -689,6 +777,7 @@ const AssistantPage: React.FC = () => {
         const { barn, feed } = spec;
         return {
           mode: 'act',
+          label: tr`Lên lịch cho ăn`,
           text: tr`Lên lịch cho ${barn} ăn 2,5 kg ${feed} một lần lúc 08:00 ngày ${next.vi}, trong 30 phút`,
           icon: CalendarClock,
           tone: '#0369a1',
@@ -699,7 +788,7 @@ const AssistantPage: React.FC = () => {
         return {
           mode: 'act',
           label: tr`Giao việc dọn máng ăn`,
-          text: tr`Nhờ @${assignee.name} dọn máng ăn, bắt đầu ${next.vi} lúc 07:00, hạn ${next.vi} lúc 08:00, bận đến ${next.vi} lúc 07:45.`,
+          text: tr`Nhờ @${assignee.name} dọn máng ăn, bắt đầu ${next.vi} lúc 07:00, dự kiến xong ${next.vi} lúc 07:45, hạn ${next.vi} lúc 08:00.`,
           mentions: [assignee],
           icon: ClipboardList,
           tone: '#0369a1',
@@ -709,6 +798,7 @@ const AssistantPage: React.FC = () => {
         const { cow } = spec;
         return {
           mode: 'act',
+          label: tr`Ghi cân nặng của bò`,
           text: tr`Ghi nhận cân bò ${cow} lúc ${today.iso} 07:00 khối lượng 320 kg`,
           icon: Scale,
           tone: '#c2410c',
@@ -718,6 +808,7 @@ const AssistantPage: React.FC = () => {
         const { cow } = spec;
         return {
           mode: 'act',
+          label: tr`Ghi nhận chăm sóc bò`,
           text: tr`Ghi nhận chăm sóc bò ${cow} lúc ${today.iso} 07:00 nội dung kiểm tra móng, kết quả bình thường`,
           icon: CalendarClock,
           tone: '#7c3aed',
@@ -730,11 +821,33 @@ const AssistantPage: React.FC = () => {
   );
   const pick = (s: Suggestion) => {
     updateDraft(() => ({ text: s.text, mode: s.mode, mentions: s.mentions ?? [] }));
-    setPending(null);
     setFocusKey((k) => k + 1);
   };
 
   const busy = send.isPending || create.isPending || validating;
+  const scheduleAction = (id: string, slot: AvailableSlot) => {
+    const person = people.find((p) => p.id === id);
+    if (!person) return null;
+    const duplicate = people.some(
+      (p) => p.id !== id && p.name.toLowerCase() === person.name.toLowerCase(),
+    );
+    if (duplicate && !person.code) return null;
+    return (
+      <>
+        {duplicate && <span className="text-sm text-ink-muted">{person.code}</span>}
+        <SlotTask
+          onPick={(title) => {
+            updateDraft(() => ({
+              mode: 'act',
+              text: tr`Nhờ @${person.name} ${title}, bắt đầu ${slot.start} lúc ${slot.startTime}, dự kiến xong ${slot.end} lúc ${slot.endTime}`,
+              mentions: [person],
+            }));
+            setFocusKey((k) => k + 1);
+          }}
+        />
+      </>
+    );
+  };
   const timing = useAgentTiming(
     busy,
     pendingHere?.failure != null ||
@@ -747,7 +860,7 @@ const AssistantPage: React.FC = () => {
     <>
       {ambiguousDraft === draftKey && (
         <p role="alert" className="mb-2 text-sm text-ink">
-          {tr`Có nhiều nhân viên trùng tên. Gõ @ rồi chọn đúng mã nhân viên.`}
+          {tr`Chưa xác định được người nhận việc. Gõ @ rồi chọn lại theo mã nhân viên.`}
         </p>
       )}
       {chooseMode && (
@@ -935,7 +1048,7 @@ const AssistantPage: React.FC = () => {
               aria-hidden
               className={`${glassBackdropClass} pointer-events-none absolute inset-x-0 top-0 h-[460px] opacity-80`}
             />
-            <div className="relative mx-auto flex w-full max-w-[620px] flex-col items-center px-4 pb-10 pt-[min(10vh,96px)]">
+            <div className="@container relative mx-auto flex w-full max-w-[620px] flex-col items-center px-4 pb-10 pt-6 sm:pt-[min(10vh,96px)]">
               <span className="rounded-full p-1.5 shadow-[0_0_32px_rgba(0,135,90,.22),0_0_0_1px_rgba(255,255,255,.6)] bg-white/40 backdrop-blur-md dark:shadow-[0_0_32px_rgba(16,185,129,.22),0_0_0_1px_rgba(255,255,255,.15)] dark:bg-white/[.06]">
                 <Mascot size={96} />
               </span>
@@ -947,15 +1060,15 @@ const AssistantPage: React.FC = () => {
                 <Trans>Hôm nay muốn xem gì ở</Trans> {currentFarm?.name ?? tr`trại`}?
               </p>
               <div className="mt-7 w-full">{composer}</div>
-              <ul className="m-0 mt-5 grid w-full list-none grid-cols-1 gap-3 p-0 sm:grid-cols-3">
+              <ul className="m-0 mt-5 grid w-full auto-rows-fr list-none grid-cols-1 gap-3 p-0 @xs:grid-cols-2 @lg:grid-cols-3">
                 {suggestions.map((s) => {
                   const Icon = s.icon;
                   return (
-                    <li key={s.text}>
+                    <li key={s.text} className="min-w-0">
                       <button
                         type="button"
                         onClick={() => pick(s)}
-                        className={`group flex h-full min-h-[118px] w-full cursor-pointer flex-col justify-between gap-3 p-3.5 text-left transition-all duration-200 ${glassCardClass} backdrop-blur-sm hover:-translate-y-0.5 hover:shadow-[inset_0_1px_0_rgba(255,255,255,.95),0_12px_28px_-10px_rgba(0,135,90,.24)] hover:ring-1 hover:ring-brand/50 dark:hover:shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_12px_28px_-10px_rgba(0,0,0,.7)]`}
+                        className={`flex h-full w-full cursor-pointer flex-col gap-2 p-3 text-left @lg:gap-3 @lg:p-4 ${glassCardClass} hover:ring-1 hover:ring-brand/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
                       >
                         <span className="flex items-center justify-between">
                           <span
@@ -971,7 +1084,7 @@ const AssistantPage: React.FC = () => {
                             {s.mode === 'ask' ? tr`Hỏi` : tr`Nhờ làm`}
                           </span>
                         </span>
-                        <span className="text-[14px] font-semibold leading-5 text-ink">
+                        <span className="wrap-anywhere text-[14px] font-semibold leading-5 text-ink">
                           {s.label ?? s.text}
                         </span>
                       </button>
@@ -1015,7 +1128,21 @@ const AssistantPage: React.FC = () => {
                     <AssistantMessage
                       key={m.id}
                       message={m}
+                      scheduleAction={
+                        owner && m.id === last?.id && !busy && !pendingHere && !text.trim()
+                          ? scheduleAction
+                          : undefined
+                      }
                       proposal={paired.get(m.id) ?? null}
+                      previousProposal={
+                        i >= 2 && messages[i - 1]?.role === 'USER'
+                          ? paired.get(messages[i - 2].id)
+                          : undefined
+                      }
+                      unverified={unverified}
+                      onUnverified={(id) => setUnverified((ids) => new Set(ids).add(id))}
+                      onCheck={checkProposal}
+                      checking={proposals.isFetching}
                       names={names}
                       busy={busy}
                       editPeople={people}
@@ -1105,7 +1232,7 @@ const AssistantPage: React.FC = () => {
                           validating
                             ? tr`Đang kiểm tra yêu cầu`
                             : pendingHere.mode === 'ask'
-                              ? tr`Đang xem dữ liệu trại`
+                              ? tr`Đang xử lý yêu cầu…`
                               : tr`Đang soạn đề xuất`
                         }
                         icon={Loader2}
@@ -1147,6 +1274,7 @@ const AssistantPage: React.FC = () => {
         <AssistantPanel
           quota={quota}
           proposals={allProposals}
+          unverified={unverified}
           names={names}
           owner={owner}
           tab={panelTab}

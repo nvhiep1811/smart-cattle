@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.Propose;
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.ProposeTyped;
 import com.smartcattle.core_service.domain.farm.api.FarmAssigneeLookup.Candidate;
+import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CreateRequest;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -27,6 +29,66 @@ class AgentWorkDialogueTest {
         return new ProposeTyped("work_task.create", new ObjectMapper().valueToTree(Map.of(
                 "title", "Tắm bò", "priority", "NORMAL", "assignedMembershipId", member.toString(),
                 "scheduledAt", "2026-12-14T20:00", "busyUntil", "2026-12-14T" + end, "dueAt", "2026-12-14T21:00")));
+    }
+
+    @Test
+    void deadlineShiftUsesOnlyTheCurrentDeadlineAndPreservesTheOtherFields() {
+        var day = NOW.toLocalDate().plusDays(1);
+        var task = new CreateRequest("Dọn máng", "Chuồng A", day.atTime(7, 0), day.atTime(8, 0),
+                Priority.NORMAL, member, day.atTime(7, 45));
+        var original = new WorkRevision(task, null);
+        for (var text : List.of("Khoan, dời hạn chót thêm 15 phút thôi, mấy cái kia giữ nguyên nha.",
+                "doi han chot them 15 phut", "Hạn +15 phút", "Dời hạn 15 phút", "Extend the deadline by 15 minutes")) {
+            assertThat(original.accepts(text)).as(text).isTrue();
+            var updated = original.apply(text, NOW, unused -> null);
+            assertThat(updated.question()).as(text).isNull();
+            assertThat(updated.task()).isEqualTo(new CreateRequest("Dọn máng", "Chuồng A",
+                    day.atTime(7, 0), day.atTime(8, 15), Priority.NORMAL, member, day.atTime(7, 45)));
+            assertThat(updated.apply(text, NOW, unused -> null).task().dueAt()).isEqualTo(day.atTime(8, 30));
+        }
+        for (var text : List.of("Hạn 15 phút", "Dời hạn thêm 0 phút", "Dời hạn thêm 15 phút, đổi ngày",
+                "Dời hạn thêm 15 phút từ lúc bắt đầu", "Đổi hạn thêm 15 phút lúc 17:30")) {
+            var invalid = original.apply(text, NOW, unused -> null);
+            assertThat(invalid.question()).as(text).isNotNull();
+            assertThat(invalid.task()).isEqualTo(task);
+        }
+    }
+
+    @Test
+    void webTemplateAndTrailingSpokenLabelsGroundTheSameThreeSlots() {
+        var choice = new ProposeTyped("work_task.create", new ObjectMapper().valueToTree(Map.of(
+                "title", "dọn máng ăn", "priority", "NORMAL", "assignedMembershipId", member.toString(),
+                "scheduledAt", "2026-12-14T07:00", "busyUntil", "2026-12-14T07:45", "dueAt", "2026-12-14T08:00")));
+        for (String source : List.of(
+                "Nhờ thành viên " + member + " dọn máng ăn, bắt đầu 14/12/2026 lúc 07:00, hạn 14/12/2026 lúc 08:00, bận đến 14/12/2026 lúc 07:45.",
+                "Nhờ thành viên " + member + " dọn máng ăn, bắt đầu 14/12/2026 lúc 07:00, dự kiến xong 14/12/2026 lúc 07:45, hạn 14/12/2026 lúc 08:00.",
+                "Dọn máng ăn cho thành viên " + member + " đó. Mai 7 giờ sáng bắt đầu, 7 giờ 45 làm xong, chậm nhất 8 giờ nhé.")) {
+            var draft = AgentDraftContext.singleTurn(source, NOW, ZONE);
+            assertThat(WorkDraftChecks.nextQuestion(draft, true)).as(source).isNull();
+            assertThat(policy.validateTyped(source, choice, draft).toolName()).isEqualTo("work_task.create");
+        }
+    }
+
+    @Test
+    void aSpokenHalfHourReplyGroundsDurationButNotDeadline() {
+        var turn = new AgentDraftContext.TurnEntry("Mai nhờ anh An dọn máng", NOW, ZONE.getId());
+        for (var text : List.of("4 rưỡi chiều, nửa tiếng", "bốn rưỡi chiều, làm nửa tiếng", "4 ruoi chieu, nua tieng")) {
+            var draft = new AgentDraftContext(null, null, null, true, false, NOW, ZONE, 0L, 2, "OPEN",
+                    List.of(turn), List.of(), text, List.of(), List.of(), List.of(), List.of(),
+                    List.of(new Candidate(member, "An")));
+            assertThat(WorkDraftChecks.isAssignment(turn.text())).isTrue();
+            var question = WorkDraftChecks.nextQuestion(draft, true);
+            assertThat(question).as(text).isNotNull();
+            assertThat(question.key()).isEqualTo("deadline");
+            assertThat(question.args()).contains("17:00, 14/12/2026");
+            var answered = new AgentDraftContext(null, null, null, true, false, NOW, ZONE, 1L, 4, "OPEN",
+                    draft.timelineTurns(), List.of(), WorkDraftChecks.deadlineReply(draft, "17:15"),
+                    List.of(), List.of(), List.of(), List.of(), draft.assigneeCandidates());
+            var choice = new ProposeTyped("work_task.create", new ObjectMapper().valueToTree(Map.of(
+                    "title", "dọn máng", "priority", "NORMAL", "assignedMembershipId", member.toString(),
+                    "scheduledAt", "2026-12-14T16:30", "busyUntil", "2026-12-14T17:00", "dueAt", "2026-12-14T17:15")));
+            assertThat(policy.validateTyped(answered.currentText(), choice, answered).toolName()).isEqualTo("work_task.create");
+        }
     }
 
     @Test

@@ -370,8 +370,11 @@ public class OperationsReadTools {
         return workPage(work.list(farmId, 0, 10), 10);
     }
 
-    public Result openToday(UUID farmId, int limit) {
-        return workPage(work.openToday(farmId, limit), limit);
+    public record AgendaPage(LocalDate date, Result result) {}
+
+    public AgendaPage openAgenda(UUID farmId, boolean today, boolean overdue, boolean priority, int limit) {
+        var agenda = new WorkService.Agenda(clock.now(), today, overdue, priority, limit);
+        return new AgendaPage(agenda.now().toLocalDate(), workPage(work.openAgenda(farmId, agenda), limit));
     }
 
     private Result workPage(PageResponse<WorkTask> page, int limit) {

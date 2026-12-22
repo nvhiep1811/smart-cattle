@@ -93,9 +93,9 @@ public class WorkTaskRepository {
                 Boolean.class,farm,task,member));
     }
     public PageResponse<WorkTask> list(UUID farm,int page,int size,UUID assignee,Filter filter) {
-        return list(farm,page,size,assignee,filter,false);
+        return list(farm,page,size,assignee,filter,null);
     }
-    PageResponse<WorkTask> list(UUID farm,int page,int size,UUID assignee,Filter filter,boolean openAgenda) {
+    PageResponse<WorkTask> list(UUID farm,int page,int size,UUID assignee,Filter filter,WorkService.Agenda agenda) {
         PageResponse.validate(page,size);var args=new ArrayList<Object>();args.add(farm);String where=" where farm_id=?";
         // A worker's work: assigned to them, or shared with them as a lot's second keeper.
         if(assignee!=null){where+=" and (assigned_membership_id=? or id in (select work_task_id from work_task_specs where farm_id=? and ?=any(helper_membership_ids)))";
@@ -103,11 +103,22 @@ public class WorkTaskRepository {
         if(filter.status()!=null){where+=" and status=?";args.add(filter.status().name());}
         if(filter.sourceType()!=null){where+=" and source_type=?";args.add(filter.sourceType().name());}
         if(filter.from()!=null){where+=" and scheduled_at>=?";args.add(filter.from());}
-        if(filter.to()!=null){where+=openAgenda?" and scheduled_at<?":" and scheduled_at<=?";args.add(filter.to());}
-        if(openAgenda)where+=" and status in ('PLANNED','IN_PROGRESS')";
+        if(filter.to()!=null){where+=agenda!=null?" and scheduled_at<?":" and scheduled_at<=?";args.add(filter.to());}
+        String order="created_at,id";
+        if(agenda!=null) {
+            where+=" and status in ('PLANNED','IN_PROGRESS')";
+            order="scheduled_at,id";
+            if(agenda.overdue()) {
+                where+=" and due_at is not null and due_at<?";
+                args.add(agenda.now());
+                order="due_at,scheduled_at,id";
+            }
+            if(agenda.priority()) {
+                order="case priority when 'URGENT' then 1 when 'HIGH' then 2 when 'NORMAL' then 3 when 'LOW' then 4 else 5 end,"+order;
+            }
+        }
         long total=jdbc.queryForObject("select count(*) from work_tasks"+where,Long.class,args.toArray());
         args.add(size);args.add((long)page*size);
-        String order= openAgenda ? "scheduled_at,id" : "created_at,id";
         var result=jdbc.query("select row_to_json(t)::text from work_tasks t"+where+" order by "+order+" limit ? offset ?",
                 (r,n)->rows.readValue(r.getString(1),WorkTask.class),args.toArray());
         return PageResponse.of(result,page,size,total);

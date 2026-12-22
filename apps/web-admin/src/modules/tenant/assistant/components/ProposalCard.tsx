@@ -17,27 +17,7 @@ import {
 import { useNow } from '../useNow';
 import type { WorkEdit } from '../assistantFeedback';
 import type { Person } from './Composer';
-
-const SUB: Record<ReturnType<typeof proposalState>, string> = {
-  get pending() {
-    return t`Đề xuất, chưa tạo gì`;
-  },
-  get confirmed() {
-    return t`Đã xác nhận, chưa tạo`;
-  },
-  get done() {
-    return t`Đã tạo xong`;
-  },
-  get rejected() {
-    return t`Bạn đã từ chối`;
-  },
-  get superseded() {
-    return t`Đã thay bằng đề xuất mới`;
-  },
-  get expired() {
-    return t`Hết hạn, chưa tạo gì`;
-  },
-};
+import { needsProposalCheck, proposalStatus } from '../proposalStatus';
 
 /** Where the created record shows up in the portal. */
 const OPEN: Partial<Record<Proposal['toolName'], { to: string; label: string }>> = {
@@ -71,13 +51,17 @@ const failText = (e: unknown) => {
   if (e instanceof ApiError) {
     if (e.status === 409)
       return t`Đề xuất đã hết hạn hoặc dữ liệu vừa thay đổi. Nhờ trợ lý soạn lại.`;
-    if (e.status === 503) return t`Tính năng tạo từ trợ lý đang tắt trên máy chủ.`;
+    if (e.status === 503) return t`Chưa lấy được kết quả. Thử lại sau ít phút.`;
     if (e.status === 403) return t`Bạn không có quyền tạo việc này.`;
   }
   return t`Chưa tạo được. Thử lại sau ít phút.`;
 };
 
 export interface ProposalEditing {
+  unverified: ReadonlySet<string>;
+  onUnverified: (id: string) => void;
+  onCheck: (id: string) => Promise<void>;
+  checking: boolean;
   onEdit?: (field: WorkEdit, value: string, person?: Person) => void;
   editPeople?: Person[];
   busy?: boolean;
@@ -95,7 +79,17 @@ export const ProposalCard: React.FC<
     proposal: Proposal;
     names: Names;
   } & ProposalEditing
-> = ({ proposal, names, onEdit, editPeople = [], busy }) => {
+> = ({
+  proposal,
+  names,
+  onEdit,
+  editPeople = [],
+  busy,
+  unverified,
+  onUnverified,
+  onCheck,
+  checking,
+}) => {
   const { t } = useLingui();
   const [editing, setEditing] = useState<{
     field: WorkEdit;
@@ -114,7 +108,7 @@ export const ProposalCard: React.FC<
     [t`Hạn`, 'deadline'],
     [t`Người làm`, 'assignee'],
   ]);
-  const decide = useDecideProposal();
+  const decide = useDecideProposal(onUnverified);
   // Ticks while the server still waits for a decision; the clock then turns it expired on its own.
   const now = useNow(
     proposal.executionStatus === 'NOT_EXECUTED' &&
@@ -122,12 +116,13 @@ export const ProposalCard: React.FC<
         proposal.confirmationStatus === 'CONFIRMED_PENDING_EXECUTION'),
   );
   const state = proposalState(proposal, now);
-  const open = state === 'pending' || state === 'confirmed';
+  const uncertain = needsProposalCheck(proposal, unverified);
+  const open = !uncertain && (state === 'pending' || state === 'confirmed');
   const left = open ? countdown(proposal.expiresAt, now) : null;
   const verb = proposalVerb(proposal.toolName);
   const rows = proposalRows(proposal, names);
   const target = OPEN[proposal.toolName];
-  const canEdit = state === 'pending' && onEdit && proposal.toolName === 'work_task.create';
+  const canEdit = open && state === 'pending' && onEdit && proposal.toolName === 'work_task.create';
   const locked = busy || decide.isPending || (canEdit && !!editing);
   const inputClass =
     'h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-2 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus';
@@ -135,23 +130,28 @@ export const ProposalCard: React.FC<
   return (
     <article
       aria-label={proposalHeadline(proposal, names)}
-      className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(0,0,0,.04),0_8px_24px_-12px_rgba(0,0,0,.12)]"
+      className="@container overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(0,0,0,.04),0_8px_24px_-12px_rgba(0,0,0,.12)]"
     >
       <header
-        className={`flex items-center gap-3 px-4 py-3.5 text-white ${open || state === 'done' ? 'bg-brand dark:bg-[#00875a]' : 'bg-[#6b7280]'}`}
+        className={`flex flex-wrap items-center gap-2 px-4 py-3.5 text-white @sm:gap-3 ${open || state === 'done' ? 'bg-brand dark:bg-[#00875a]' : 'bg-[#6b7280]'}`}
       >
-        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] bg-white/18 shadow-[inset_0_1px_0_rgba(255,255,255,.25)]">
+        <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-[11px] bg-white/18 shadow-[inset_0_1px_0_rgba(255,255,255,.25)] @sm:inline-flex">
           {state === 'done' ? (
             <CircleCheck className="h-5 w-5" aria-hidden />
           ) : (
             <WandSparkles className="h-5 w-5" aria-hidden />
           )}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 grow basis-40 flex-col">
           <strong className="break-words text-[16px] font-bold leading-6">
             {proposalHeadline(proposal, names)}
           </strong>
-          <span className="break-words text-[13px] text-white">{SUB[state]}</span>
+          <span
+            role={uncertain ? 'alert' : 'status'}
+            className="break-words text-[13px] text-white"
+          >
+            {proposalStatus(proposal, state, uncertain)}
+          </span>
         </span>
         {left && (
           <span
@@ -168,7 +168,7 @@ export const ProposalCard: React.FC<
         {rows.map((r) => (
           <div
             key={r.label}
-            className="grid grid-cols-[minmax(96px,32%)_1fr] items-center gap-3 border-b border-line px-4 py-3 last:border-b-0"
+            className="grid grid-cols-1 items-center gap-1 border-b border-line px-4 py-2 last:border-b-0 @xs:grid-cols-[minmax(96px,32%)_minmax(0,1fr)] @xs:gap-3 @xs:py-3"
           >
             <dt className="text-[13.5px] text-ink-muted">
               {r.label}
@@ -289,7 +289,7 @@ export const ProposalCard: React.FC<
         {(open || state === 'done') && (
           <ol
             aria-label={t`Các bước`}
-            className="m-0 flex min-w-[180px] flex-1 list-none items-center gap-2 p-0"
+            className="m-0 flex min-w-0 grow basis-52 flex-wrap items-center gap-2 list-none p-0"
           >
             <Step
               n={1}
@@ -297,11 +297,23 @@ export const ProposalCard: React.FC<
               done={state === 'confirmed' || state === 'done'}
               active={state === 'pending'}
             />
-            <span aria-hidden className="h-px min-w-6 flex-1 bg-line-strong" />
+            <span aria-hidden className="hidden h-px flex-1 bg-line-strong @xs:inline" />
             <Step n={2} label={verb} done={state === 'done'} active={state === 'confirmed'} />
           </ol>
         )}
-        {open ? (
+        {uncertain ? (
+          <button
+            type="button"
+            disabled={checking}
+            onClick={() => {
+              decide.reset();
+              void onCheck(proposal.proposalId);
+            }}
+            className="min-h-10 cursor-pointer rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-brand-ink disabled:opacity-60"
+          >
+            <Trans>Kiểm tra trạng thái</Trans>
+          </button>
+        ) : open ? (
           <span className="flex flex-wrap items-center gap-2">
             {state === 'pending' && (
               <button
@@ -347,7 +359,7 @@ export const ProposalCard: React.FC<
             <Trans>Không tạo gì</Trans>
           </span>
         ) : null}
-        {decide.isError && (
+        {decide.isError && open && !!decide.variables.confirmed === (state === 'confirmed') && (
           <p
             role="alert"
             className="m-0 basis-full text-[13px] font-semibold text-[#d70015] dark:text-[#ff6961]"

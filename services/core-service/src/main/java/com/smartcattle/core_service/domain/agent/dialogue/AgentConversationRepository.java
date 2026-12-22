@@ -278,10 +278,11 @@ public class AgentConversationRepository {
                 metadata);
         UUID assistantId = UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,tool_result,created_at)
-                VALUES (?,?,?,'ASSISTANT',?,CAST(? AS jsonb),clock_timestamp())
+                INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,tool_result,reply_kind,created_at)
+                VALUES (?,?,?,'ASSISTANT',?,CAST(? AS jsonb),?,clock_timestamp())
                 """, assistantId, conversationId, farmId, safeReply,
-                outcome == null || failed ? null : encode(Map.of("draftOutcome", outcome.name())));
+                outcome == null || failed ? null : encode(Map.of("draftOutcome", outcome.name())),
+                failed ? "FAILURE" : null);
         return assistantId;
     }
 
