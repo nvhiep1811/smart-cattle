@@ -172,7 +172,7 @@ export function workEditText(field: WorkEdit, value: string, locale: string) {
 }
 
 // Route only whole edits. Keep the original text for Core to validate against the saved proposal.
-const DEADLINE_CLOCK = String.raw`(?:[01]?\d|2[0-3])(?::[0-5]\d(?::[0-5]\d)?| *(?:gio|h|g) *(?:[0-5]?\d(?: *(?:phut|p))?|ruoi|kem [0-5]?\d))(?: (?:sang|trua|chieu|toi|dem))?`;
+const DEADLINE_CLOCK = String.raw`(?:[01]?\d|2[0-3])(?::[0-5]\d(?::[0-5]\d)?| *(?:gio|h|g)(?: *(?:[0-5]?\d(?: *(?:phut|p))?|ruoi|kem [0-5]?\d))?)(?: (?:sang|trua|chieu|toi|dem))?`;
 const SPOKEN_DEADLINE_REPLY = new RegExp(
   String.raw`^(?:luc |at |by )?${DEADLINE_CLOCK}(?: (?:nhe|please))?[.!]?$`,
   'u',

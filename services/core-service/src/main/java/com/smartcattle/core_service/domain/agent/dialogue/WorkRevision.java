@@ -26,7 +26,7 @@ record WorkRevision(CreateRequest task, String question) {
             "(?:(?:doi|lui) han(?: chot)? |" + DUE_PREFIX + " *(?:them |by |\\+ *))"
                     + "(\\d{1,4}) *(?:phut|minutes?|mins?)" + END);
     private static final String CLOCK = "\\d{1,2}:\\d{2}(?::\\d{2})?";
-    private static final String SPOKEN_CLOCK = "\\d{1,2} *(?:gio|h|g) *\\d{1,2}(?: *phut)?";
+    private static final String SPOKEN_CLOCK = "\\d{1,2} *(?:gio|h|g)(?: *\\d{1,2}(?: *phut)?)?";
     private static final String LOCAL_CLOCK = "(?:" + CLOCK + "|" + SPOKEN_CLOCK + ")(?: (?:sang|trua|chieu|toi|dem))?";
     private static final Pattern DUE_TIME = Pattern.compile(
             DUE_PREFIX + "(?: *: *| )(?:(?:sang|thanh|la|luc|to|at) )?(" + LOCAL_CLOCK + ")"

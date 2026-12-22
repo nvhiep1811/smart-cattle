@@ -120,8 +120,23 @@ class AgentWorkDialogueTest {
             assertThat(result.task().dueAt()).as(edit).isEqualTo(day.atTime(16, 30));
         }
         var waiting = new WorkRevision(task, "deadline-early");
-        assertThat(waiting.accepts("17 giờ kém 15")).isTrue();
-        assertThat(waiting.apply("17 giờ kém 15", NOW, unused -> null).task().dueAt()).isEqualTo(day.atTime(16, 45));
+        for (var reply : List.of("17 giờ kém 15", "17 gio kem 15", "Cho han 17 gio kem 15")) {
+            assertThat(waiting.accepts(reply)).as(reply).isTrue();
+            var result = waiting.apply(reply, NOW, unused -> null);
+            assertThat(result.question()).as(reply).isNull();
+            assertThat(result.task().dueAt()).as(reply).isEqualTo(day.atTime(16, 45));
+        }
+        assertThat(waiting.accepts("17 gio kem 90")).isFalse();
+        for (var reply : List.of("17 giờ", "17g", "17h", "17 gio nhe", "lúc 5 giờ chiều", "5 gio chieu")) {
+            assertThat(open.accepts(reply)).as(reply).isFalse();
+            assertThat(waiting.accepts(reply)).as(reply).isTrue();
+            assertThat(waiting.apply(reply, NOW, unused -> null).task().dueAt()).as(reply)
+                    .isEqualTo(day.atTime(17, 0));
+        }
+        assertThat(open.accepts("Cho hạn 17 giờ")).isTrue();
+        assertThat(open.apply("Cho hạn 17 giờ", NOW, unused -> null).task().dueAt()).isEqualTo(day.atTime(17, 0));
+        assertThat(waiting.accepts("17")).isFalse();
+        assertThat(waiting.accepts("17 giờ rồi xem lịch")).isFalse();
         assertThat(open.apply("Đổi hạn sang 16:30:25 ngày 24/12", NOW, unused -> null).task().dueAt())
                 .isEqualTo(day.plusDays(1).atTime(16, 30, 25));
     }

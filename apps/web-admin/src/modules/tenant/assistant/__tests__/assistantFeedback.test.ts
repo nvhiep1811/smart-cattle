@@ -517,6 +517,23 @@ test('route complete Vietnamese deadline corrections without rewriting the user 
   }
 });
 
+test('route whole hours only for the requested deadline or an explicit edit', () => {
+  const pending = { hasRevisableProposal: true };
+  const waiting = { hasDraftClarification: true, shortAnswerField: 'deadline' } as const;
+  for (const content of ['17 giờ', 'lúc 5 giờ', '5 giờ chiều', '17g', '17 gio nhe']) {
+    assert.equal(prepareAgentTurn(content, 'ask', pending).mode, 'ask', content);
+    assert.equal(prepareAgentTurn(content, 'ask', waiting).mode, 'act', content);
+    assert.equal(resolveAgentSendMode(content, 'ask', waiting), 'act', content);
+  }
+  for (const content of ['Cho hạn 17 giờ', 'Cho han 17g', 'Đổi hạn sang 5 giờ chiều']) {
+    assert.equal(prepareAgentTurn(content, 'ask').mode, 'ask', content);
+    assert.deepEqual(prepareAgentTurn(content, 'ask', pending), { mode: 'act', content });
+  }
+  for (const content of ['17', '17 giờ rồi xem lịch', '17 giờ hay 18 giờ?', 'Cho hạn 25 giờ']) {
+    assert.equal(prepareAgentTurn(content, 'ask', waiting).mode, 'ask', content);
+  }
+});
+
 test('a work edit clarification still accepts a short named deadline, not an unlabelled clock', () => {
   for (const [prompt, content] of [
     [

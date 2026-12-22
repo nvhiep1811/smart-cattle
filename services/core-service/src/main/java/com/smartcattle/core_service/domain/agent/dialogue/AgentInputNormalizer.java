@@ -44,7 +44,7 @@ final class AgentInputNormalizer {
     private static final Pattern SHORT_HALF_CLOCK = Pattern.compile(
             NOT_WORD + "(\\d{1,2})\\s+(?:rưỡi|ruoi)(?=\\s+(?:sáng|trưa|chiều|tối|đêm|sang|trua|chieu|toi|dem)" + END_WORD + ")", FLAGS);
     private static final Pattern QUARTER_TO_CLOCK = Pattern.compile(
-            NOT_WORD + "(\\d{1,2})\\s*(?:giờ|h|g)\\s*kém\\s*(\\d{1,2})" + END_WORD, FLAGS);
+            NOT_WORD + "(\\d{1,2})\\s*(?:giờ|h|g)\\s*k[ée]m\\s*(\\d{1,2})" + END_WORD, FLAGS);
     private static final Pattern HALF_UNIT = Pattern.compile(
             NOT_WORD + "(\\d+)\\s*(ký|kí|kg)\\s*rưỡi" + END_WORD, FLAGS);
     private static final Pattern HALF_KG = Pattern.compile(NOT_WORD + "nửa\\s*(ký|kí|kg)" + END_WORD, FLAGS);
