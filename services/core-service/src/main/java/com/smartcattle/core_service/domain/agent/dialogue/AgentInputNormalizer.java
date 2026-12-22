@@ -94,6 +94,12 @@ final class AgentInputNormalizer {
     private static final Pattern NGAY_BEFORE_NUMBER = Pattern.compile(NOT_WORD + "ngay(?=\\s+\\d)", FLAGS);
     private static final String CLOCK_TEXT =
             "\\d{1,2}(?::\\d{2}|\\s*(?:h|g|giờ)(?:\\s*\\d{1,2})?)(?:\\s*(?:sáng|trưa|chiều|tối|đêm))?";
+    // A bare half hour is a clock only next to a start with a period and a finish cue.
+    private static final Pattern SHORT_HALF_FINISH = Pattern.compile(
+            NOT_WORD + "((?:bắt\\s+đầu|từ)\\s+(?:lúc\\s+)?" + CLOCK_TEXT
+                    + "(?<=sáng|trưa|chiều|tối|đêm)\\h*[,;]?\\h*(?:dự\\s+kiến\\s+)?"
+                    + "(?:xong|kết\\s+thúc|đến)\\s+(?:lúc\\s+)?)(1[0-2]|0?[1-9])\\s+(?:rưỡi|ruoi)"
+                    + "(?=\\h*(?:$|[,;.!]|hạn\\b))", FLAGS);
     // The dash is a range only in a scheduling context, not an ISO offset or a farm code.
     private static final Pattern CLOCK_RANGE = Pattern.compile(
             "(?<![\\p{L}\\p{N}_/.-])((?:\\d{1,2}/\\d{1,2}|lúc|từ|from|at)\\h+"
@@ -234,6 +240,7 @@ final class AgentInputNormalizer {
 
         s = replaceGroup(s, QUARTER_TO_CLOCK, null, AgentInputNormalizer::quarterTo);
         s = replaceGroup(s, HALF_HOUR_CLOCK, "$1:30");
+        s = SHORT_HALF_FINISH.matcher(s).replaceAll("$1$2:30");
         s = replaceGroup(s, HALF_UNIT, "$1,5 $2");
         s = replaceGroup(s, HALF_KG, "0,5 $1");
         s = replaceGroup(s, HOURS_AND_HALF, null, m -> (Integer.parseInt(m.group(1)) * 60 + 30) + " phút");

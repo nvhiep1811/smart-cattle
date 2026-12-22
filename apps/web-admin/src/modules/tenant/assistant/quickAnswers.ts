@@ -13,17 +13,20 @@ export type ShortAnswerField =
   | 'minutes'
   | 'feedingFrequency'
   | 'workDate'
+  | 'workEdit'
   | 'deadline'
   | 'assignee'
   | 'reschedule'
   | 'finish';
 
-/** Only these known single-field prompts allow a short answer from the Ask composer. */
+/** Recognize the Core prompts that allow a constrained reply from the Ask composer. */
 export const shortAnswerFieldOf = (text: string): ShortAnswerField | null => {
   const prompt = text
     .trim()
     .normalize('NFC')
     .split(/ (?:Vẫn chưa đúng ý\?|Still not right\?)/u)[0];
+  if (/^(?:Bạn muốn sửa thông tin nào|Which details should I change)\?/u.test(prompt))
+    return 'workEdit';
   if (
     /^(?:Bạn muốn đặt hạn hoàn thành|What deadline do you want|Bạn muốn tính từ lúc bắt đầu|Should I count from the start|Hạn hoàn thành không thể|The deadline cannot be|Bạn cho biết cả ngày và giờ của hạn|Please give the full date and time for the deadline)/u.test(
       prompt,
@@ -145,7 +148,13 @@ export const missingOf = (text: string): Missing => {
   const field = shortAnswerFieldOf(text);
   if (field === 'workDate') return 'date';
   if (field === 'finish') return 'minutes';
-  if (field === 'deadline' || field === 'assignee' || field === 'reschedule') return null;
+  if (
+    field === 'workEdit' ||
+    field === 'deadline' ||
+    field === 'assignee' ||
+    field === 'reschedule'
+  )
+    return null;
   const t = text.toLowerCase();
   // Asking to re-check or fill several fields at once: no single quick answer fits.
   if (

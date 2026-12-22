@@ -476,13 +476,63 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
                 .isEqualTo(second.toString());
         assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?",
                 String.class, first)).isEqualTo("REJECTED");
-        assertThat(draft(key(), "Hạn 07:15", 201).at("/data/kind").asString()).isEqualTo("CLARIFICATION");
-        assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?",
-                String.class, second)).isEqualTo("PENDING");
-        var fixed = draft(key(), "08:30", 201);
-        assertThat(fixed.at("/data/proposal/proposedChanges/dueAt").asString()).startsWith(date + "T08:30");
+        var other = worker().membership();
+        var wrongPerson = draft(key(), "Vẫn thành viên " + other + ", chỉ đổi hạn thành 08:30", 201);
+        assertThat(wrongPerson.at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        var dated = draft(key(), "Vẫn thành viên " + id + ", chỉ đổi hạn hoàn thành thành 08:30 ngày "
+                + day + " thôi", 201);
+        var updated = dated.at("/data/proposal/proposedChanges");
+        assertThat(updated.path("dueAt").asString()).startsWith(date + "T08:30");
+        assertThat(updated.path("assignedMembershipId").asString()).isEqualTo(id);
+        assertThat(updated.path("scheduledAt").asString()).startsWith(date + "T07:00");
+        assertThat(updated.path("busyUntil").asString()).startsWith(date + "T07:45");
+        assertThat(updated.path("title").asString()).isEqualTo("dọn máng ăn");
+        var third = UUID.fromString(dated.at("/data/proposal/proposalId").asString());
         assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?",
                 String.class, second)).isEqualTo("REJECTED");
+        assertThat(draft(key(), "Hạn 07:15", 201).at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?",
+                String.class, third)).isEqualTo("PENDING");
+        var fixed = draft(key(), "08:45", 201);
+        assertThat(fixed.at("/data/proposal/proposedChanges/dueAt").asString()).startsWith(date + "T08:45");
+        assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?",
+                String.class, third)).isEqualTo("REJECTED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM work_tasks WHERE farm_id=?", Long.class, actor.farm()))
+                .isZero();
+    }
+
+    @Test
+    void spokenFinishAndRepeatedNameStayBoundToTheSameTaskAcrossTurns() throws Exception {
+        var member = worker().membership();
+        jdbc.update("UPDATE farm_memberships SET farm_display_name=? WHERE farm_id=? AND id=?",
+                "Lô Văn A", actor.farm(), member);
+        var date = LocalDate.now(VN_ZONE).plusDays(1);
+        var day = date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        var incomplete = new NoAction(Reason.MISSING_DETAILS, MissingField.BUSY_UNTIL);
+        var candidate = providerJson.valueToTree(Map.of(
+                "title", "dọn máng", "assignedMembershipId", member.toString(), "priority", "NORMAL",
+                "scheduledAt", date + "T15:00:00", "busyUntil", date + "T15:30:00", "dueAt", date + "T16:45:00"));
+        when(drafts.plan(anyString())).thenReturn(incomplete);
+        when(drafts.plan(any(AiInvocationContext.class), anyString(), any(AgentDraftPromptContext.class)))
+                .thenAnswer(inv -> "hạn 16:45".equals(inv.getArgument(1))
+                        ? new ProposeTyped("work_task.create", candidate) : incomplete);
+        var prompt = "Giao việc dọn máng cho thành viên " + member + " ngày " + day
+                + ", bắt đầu lúc 3 giờ chiều, dự kiến xong lúc 3 rưỡi";
+        var ask = draft(key(), prompt, 201);
+        assertThat(ask.at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        assertThat(ask.at("/data/message").asString()).contains("15:30");
+        assertThat(draft(key(), "hạn 16:45", 201).at("/data/kind").asString()).isEqualTo("PROPOSAL");
+        var extended = draft(key(), "Cho hạn thêm 15 phút nữa", 201);
+        assertThat(extended.at("/data/proposal/proposedChanges/dueAt").asString()).startsWith(date + "T17:00");
+        var uncertain = draft(key(), "Vẫn Lô Văn Anh, chỉ đổi hạn thành 17:15", 201);
+        assertThat(uncertain.at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        var edit = draft(key(), "Vẫn Lô Văn A, chỉ đổi hạn hoàn thành thành 17:15 ngày " + day + " thôi", 201);
+        var changes = edit.at("/data/proposal/proposedChanges");
+        assertThat(changes.path("dueAt").asString()).startsWith(date + "T17:15");
+        assertThat(changes.path("busyUntil").asString()).startsWith(date + "T15:30");
+        assertThat(changes.path("scheduledAt").asString()).startsWith(date + "T15:00");
+        assertThat(changes.path("title").asString()).isEqualTo("dọn máng");
+        assertThat(changes.path("assignedMembershipId").asString()).isEqualTo(member.toString());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM work_tasks WHERE farm_id=?", Long.class, actor.farm()))
                 .isZero();
     }

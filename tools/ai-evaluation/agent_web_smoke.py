@@ -28,6 +28,7 @@ FINISH_REQUEST_ON_WIRE = FINISH_REQUEST.replace("Lô Văn A", f"thành viên {ME
 FINISH_ON_WIRE = "bận đến 06:45"
 EDIT_ON_WIRE = "Đổi hạn sang 08/12/2026 20:30"
 EXTEND_DUE = "Cho hạn thêm 15 phút nữa, các thông tin còn lại giữ nguyên nhé"
+DATED_DUE = "Vẫn Lô Văn A, chỉ đổi hạn hoàn thành thành 20:30 ngày 08/12/2026 thôi"
 STOP_DRAFT = "Thôi."
 STOPPED = "Đã dừng bản nháp. Không có đề xuất mới được tạo."
 
@@ -179,7 +180,7 @@ class AgentBrowserSmoke(unittest.TestCase):
                     reply = self.turn(conv, content, "READ", tool, data)
                     return ok(reply, 201)
                 if suffix == "action-drafts":
-                    if content in {EDIT_ON_WIRE, EXTEND_DUE}:
+                    if content in {EDIT_ON_WIRE, EXTEND_DUE, DATED_DUE, "Hạn 20:30"}:
                         old = next(item["proposal"] for item in reversed(self.proposals)
                                    if item["proposal"]["conversationId"] == conv)
                         self.assertEqual(old["confirmationStatus"], "PENDING")
@@ -591,7 +592,26 @@ class AgentBrowserSmoke(unittest.TestCase):
         expect(cards.first.get_by_text("Đã thay bằng đề xuất mới")).to_be_visible()
         expect(cards.last.get_by_text(re.compile("20:15"))).to_be_visible()
         expect(cards.last.get_by_role("button", name="Xác nhận", exact=True)).to_be_enabled()
-        self.assertEqual(self.posts, [("action-drafts", EXTEND_DUE)])
+        self.send(DATED_DUE)
+        expect(cards.last.get_by_text(re.compile("20:30"))).to_be_visible()
+        expect(cards.last.get_by_role("button", name="Xác nhận", exact=True)).to_be_enabled()
+        self.assertEqual(self.posts, [("action-drafts", EXTEND_DUE), ("action-drafts", DATED_DUE)])
+        if OPTIONS.evidence:
+            cards.last.screenshot(path=OPTIONS.evidence / "agent-dated-deadline.png")
+
+    def test_short_deadline_after_edit_clarification_survives_reload(self):
+        self.draft(CONV)
+        entry = self.turn(CONV, "Vẫn Lô Văn Anh, chỉ đổi hạn thành 20:30", None, None,
+                          {"draftOutcome": "CLARIFICATION"})
+        entry["content"] = "Bạn muốn sửa thông tin nào? Ví dụ: đổi giờ bắt đầu sang 16:00, kết thúc 16:45, hạn 17:30."
+        self.page.reload()
+        expect(self.page.get_by_text(entry["content"])).to_be_visible()
+        self.send("Hạn 20:30")
+        cards = self.page.get_by_role("article", name=re.compile("Giao việc"))
+        expect(cards.first.get_by_text("Đã thay bằng đề xuất mới")).to_be_visible()
+        expect(cards.last.get_by_text(re.compile("20:30"))).to_be_visible()
+        expect(cards.last.get_by_role("button", name="Xác nhận", exact=True)).to_be_enabled()
+        self.assertEqual(self.posts, [("action-drafts", "Hạn 20:30")])
 
     def test_failed_inline_edit_is_recoverable_without_another_write(self):
         self.send(REQUEST)

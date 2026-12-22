@@ -60,7 +60,7 @@ class AgentDraftContextService {
         if (revision && base != null) {
             var changed = base.apply(currentText, anchorNow, name -> {
                 var candidates = currentWorkAssignees(farmId, name);
-                return candidates.size() == 1 ? candidates.getFirst().membershipId() : null;
+                return candidates.size() == 1 ? candidates.getFirst() : null;
             });
             activeTurns = List.of(new TurnEntry("", anchorNow, zone.getId(), changed));
             currentText = changed.evidence();
