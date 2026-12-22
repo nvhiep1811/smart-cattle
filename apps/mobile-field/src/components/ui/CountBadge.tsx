@@ -52,7 +52,7 @@ export function CountBadge({ count, tone = 'brand', anchor }: Props) {
           fontWeight: '600',
           includeFontPadding: false,
           textAlign: 'center',
-          transform: opticalInset ? [{ translateX: opticalInset }] : undefined,
+          transform: [{ translateX: opticalInset }],
         }}
       >
         {label}

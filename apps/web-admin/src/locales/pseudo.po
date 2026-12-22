@@ -506,7 +506,7 @@ msgstr ""
 msgid "{botCount} câu"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:192
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:193
 msgid "{caseCount} ca đang xử lý"
 msgstr ""
 
@@ -1146,7 +1146,7 @@ msgstr ""
 msgid "{openCount} việc theo lịch chưa có người"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:188
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:189
 msgid "{overdue} ca quá hạn quyết"
 msgstr ""
 
@@ -1712,7 +1712,7 @@ msgstr ""
 #~ msgid "1.000 con"
 #~ msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:193
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:194
 msgid "100 ca đóng gần nhất"
 msgstr ""
 
@@ -1827,7 +1827,7 @@ msgstr ""
 msgid "AI nghi LSD {percent}%"
 msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:189
+#: src/modules/tenant/approvals/components/SaleReview.tsx:194
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:349
 msgid "AI nghi nốt"
 msgstr ""
@@ -2183,7 +2183,7 @@ msgstr ""
 msgid "Bản {revisionText}"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:175
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:176
 msgid "Bạn báo bò bất thường trong app hiện trường; chủ trại theo dõi và quyết ở đây."
 msgstr ""
 
@@ -2420,6 +2420,10 @@ msgstr ""
 msgid "Báo cáo FCR và lời lỗ theo lô"
 msgstr ""
 
+#: src/modules/tenant/health/components/LateReports.tsx:83
+msgid "Báo cáo sau bán"
+msgstr ""
+
 #: src/modules/tenant/account/components/RequirePlanFeature.tsx:26
 msgid "Báo cáo tăng trọng & FCR"
 msgstr ""
@@ -2621,7 +2625,7 @@ msgstr ""
 #: src/modules/tenant/assistant/agentLabels.ts:319
 #: src/modules/tenant/assistant/agentLabels.ts:419
 #: src/modules/tenant/health/components/CaseCullSection.tsx:28
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:273
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:277
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:227
 #: src/modules/tenant/lots/components/MoveCowsDialog.tsx:185
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:554
@@ -2951,7 +2955,7 @@ msgstr ""
 #: src/modules/tenant/barns/components/BarnCard.tsx:243
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:353
 #: src/modules/tenant/health/components/CasePanel.tsx:237
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:226
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:229
 msgid "Ca bệnh"
 msgstr ""
 
@@ -3154,7 +3158,7 @@ msgstr ""
 #: src/modules/tenant/assistant/agentLabels.ts:428
 #: src/modules/tenant/assistant/agentLabels.ts:623
 #: src/modules/tenant/barns/barnLabels.ts:45
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:383
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:387
 msgid "Cách ly"
 msgstr ""
 
@@ -3222,7 +3226,7 @@ msgstr ""
 
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:459
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:104
-#: src/modules/tenant/approvals/components/SaleReview.tsx:180
+#: src/modules/tenant/approvals/components/SaleReview.tsx:185
 #: src/modules/tenant/barns/components/CowHistorySheet.tsx:61
 #: src/modules/tenant/barns/components/CowPanel.tsx:279
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:768
@@ -3309,7 +3313,7 @@ msgid "Cần làm lại"
 msgstr ""
 
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:340
-#: src/modules/tenant/approvals/components/SaleReview.tsx:255
+#: src/modules/tenant/approvals/components/SaleReview.tsx:273
 msgid "Cần làm lại gì?"
 msgstr ""
 
@@ -3737,6 +3741,10 @@ msgstr ""
 msgid "Chỉ lô này"
 msgstr ""
 
+#: src/modules/tenant/health/components/LateReports.tsx:107
+msgid "Chỉ lưu để đối chiếu. Bò vẫn ở trạng thái đã bán, sổ bệnh và giao dịch không thay đổi."
+msgstr ""
+
 #: src/modules/tenant/assistant/agentLabels.ts:833
 msgid "Chi phí đã xác định"
 msgstr ""
@@ -3762,7 +3770,7 @@ msgstr ""
 msgid "Chi tiết"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:298
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:302
 msgid "Chi tiết ca bệnh"
 msgstr ""
 
@@ -3920,6 +3928,10 @@ msgstr ""
 msgid "Chờ đánh giá"
 msgstr ""
 
+#: src/modules/tenant/health/components/LateReports.tsx:120
+msgid "Chờ đối chiếu"
+msgstr ""
+
 #: src/modules/tenant/dashboard/pages/TenantDashboardPage.tsx:254
 msgid "chỗ dùng"
 msgstr ""
@@ -3948,11 +3960,16 @@ msgstr ""
 msgid "Chờ duyệt · {signsSeen}"
 msgstr ""
 
+#: src/modules/tenant/approvals/components/SaleReview.tsx:161
+#: src/modules/tenant/approvals/components/SaleReview.tsx:166
+msgid "Chờ duyệt báo cáo khẩn"
+msgstr ""
+
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:366
 msgid "Chờ duyệt giao"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:378
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:382
 msgid "Chờ duyệt phiếu"
 msgstr ""
 
@@ -4001,7 +4018,7 @@ msgstr ""
 
 #: src/modules/tenant/guide/guideSteps.ts:199
 #: src/modules/tenant/guide/guideSteps.ts:200
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:41
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:42
 msgid "Chờ quyết"
 msgstr ""
 
@@ -4124,7 +4141,7 @@ msgstr ""
 msgid "Chọn loại việc, giờ làm và người làm."
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:336
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:340
 msgid "Chọn một ca"
 msgstr ""
 
@@ -4568,7 +4585,7 @@ msgstr ""
 msgid "Chưa có chuồng trống"
 msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:320
+#: src/modules/tenant/approvals/components/SaleReview.tsx:342
 msgid "Chưa có con nào lên xe"
 msgstr ""
 
@@ -5053,8 +5070,8 @@ msgid "Chưa giao được: có con còn phân rã thuốc lúc đó, hoặc phi
 msgstr ""
 
 #: src/modules/tenant/approvals/components/SaleReview.tsx:247
-msgid "Chưa giao được: có con còn phân rã thuốc, hoặc phiếu vừa đổi. Tải lại."
-msgstr ""
+#~ msgid "Chưa giao được: có con còn phân rã thuốc, hoặc phiếu vừa đổi. Tải lại."
+#~ msgstr ""
 
 #: src/modules/tenant/health/components/CaseReturnSection.tsx:37
 #: src/modules/tenant/tasks/pages/TodayTasksPage.tsx:707
@@ -5091,7 +5108,7 @@ msgstr ""
 msgid "Chưa kết thúc được lô. Thử lại sau."
 msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:133
+#: src/modules/tenant/approvals/components/SaleReview.tsx:134
 #: src/modules/tenant/reports/pages/ReportsAnalyticsPage.tsx:498
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:156
 #: src/modules/tenant/tasks/components/CarryRow.tsx:54
@@ -5146,7 +5163,7 @@ msgstr ""
 #: src/modules/platform/users/components/ReasonDialog.tsx:33
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:42
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:91
-#: src/modules/tenant/approvals/components/SaleReview.tsx:248
+#: src/modules/tenant/approvals/components/SaleReview.tsx:266
 #: src/modules/tenant/barns/components/SelfIntakeDrawer.tsx:469
 #: src/modules/tenant/health/components/CasePanel.tsx:123
 #: src/modules/tenant/health/components/CasePlanSection.tsx:45
@@ -5194,7 +5211,7 @@ msgstr ""
 #~ msgid "Chưa quét trong 30 ngày"
 #~ msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:164
+#: src/modules/tenant/approvals/components/SaleReview.tsx:169
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:359
 msgid "chưa rõ"
 msgstr ""
@@ -5325,6 +5342,10 @@ msgstr ""
 msgid "Chưa xác minh được đơn vị"
 msgstr ""
 
+#: src/modules/tenant/approvals/components/SaleReview.tsx:263
+msgid "Chưa xác minh được kết quả giao bò. Thử lại để gửi đúng yêu cầu cũ."
+msgstr ""
+
 #: src/modules/tenant/assistant/proposalStatus.ts:16
 msgid "Chưa xác minh kết quả thực hiện"
 msgstr ""
@@ -5333,16 +5354,20 @@ msgstr ""
 msgid "Chưa xác minh lịch"
 msgstr ""
 
+#: src/modules/tenant/health/components/LateReports.tsx:213
+msgid "Chưa xác nhận được kết quả. Hãy làm mới danh sách."
+msgstr ""
+
 #: src/modules/tenant/approvals/components/HerdCheckReview.tsx:17
 msgid "Chưa xem"
 msgstr ""
 
 #: src/modules/tenant/barns/components/BarnKpis.tsx:122
 #: src/modules/tenant/health/components/CasePanel.tsx:193
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:146
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:153
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:219
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:408
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:147
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:154
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:220
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:412
 #: src/modules/tenant/tasks/treatmentRows.ts:61
 msgid "Chưa xếp chuồng"
 msgstr ""
@@ -5654,6 +5679,7 @@ msgstr ""
 #: src/modules/tenant/assistant/agentLabels.ts:212
 #: src/modules/tenant/assistant/agentLabels.ts:620
 #: src/modules/tenant/barns/components/BarnCattleSheet.tsx:113
+#: src/modules/tenant/health/components/LateReports.tsx:175
 msgid "Chuyển chuồng"
 msgstr ""
 
@@ -5770,11 +5796,11 @@ msgstr ""
 msgid "Có chuồng trong nháp không còn, chọn lại chuồng."
 msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:318
+#: src/modules/tenant/approvals/components/SaleReview.tsx:340
 msgid "Có con còn phân rã thuốc"
 msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:130
+#: src/modules/tenant/approvals/components/SaleReview.tsx:131
 msgid "Có dấu hiệu"
 msgstr ""
 
@@ -5836,7 +5862,7 @@ msgstr ""
 msgid "Có mặt trong kỳ"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:849
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:750
 #~ msgid "Có nhiều nhân viên trùng tên. Gõ @ rồi chọn đúng mã nhân viên."
 #~ msgstr "POT-Creation-Date: 2026-11-08 16:42+0700\n"
 #~ "MIME-Version: 1.0\n"
@@ -6077,7 +6103,7 @@ msgstr ""
 msgid "Còn ở"
 msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:160
+#: src/modules/tenant/approvals/components/SaleReview.tsx:161
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:356
 msgid "Còn phân rã thuốc"
 msgstr ""
@@ -6201,7 +6227,7 @@ msgstr ""
 msgid "Công cụ phương pháp"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:200
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:201
 msgid "Công cụ sổ bệnh"
 msgstr ""
 
@@ -6312,7 +6338,7 @@ msgid "đã bán"
 msgstr ""
 
 #: src/modules/tenant/approvals/components/SaleReview.tsx:85
-#: src/modules/tenant/approvals/components/SaleReview.tsx:134
+#: src/modules/tenant/approvals/components/SaleReview.tsx:135
 #: src/modules/tenant/assistant/agentLabels.ts:407
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:49
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:134
@@ -6321,6 +6347,7 @@ msgstr ""
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:473
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:617
 #: src/modules/tenant/dashboard/components/LotsIsland.tsx:40
+#: src/modules/tenant/health/components/LateReports.tsx:149
 #: src/modules/tenant/lots/pages/LotProfitPage.tsx:49
 #: src/modules/tenant/lots/pages/LotsPage.tsx:146
 msgid "Đã bán"
@@ -6445,6 +6472,10 @@ msgstr ""
 msgid "Đã đọc hết, không còn gì mới."
 msgstr ""
 
+#: src/modules/tenant/health/components/LateReports.tsx:120
+msgid "Đã đối chiếu"
+msgstr ""
+
 #: src/layouts/platform/PlatformNoticeBell.tsx:31
 msgid "Đã đổi gói dịch vụ"
 msgstr ""
@@ -6460,7 +6491,7 @@ msgstr ""
 #: src/modules/tenant/guide/guideSteps.ts:209
 #: src/modules/tenant/guide/guideSteps.ts:210
 #: src/modules/tenant/health/healthLabels.ts:67
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:53
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:54
 #: src/modules/tenant/support/components/TicketListPane.tsx:180
 msgid "Đã đóng"
 msgstr ""
@@ -6693,6 +6724,10 @@ msgstr ""
 
 #: src/modules/tenant/account/components/HistoryTab.tsx:40
 msgid "Đã nhận"
+msgstr ""
+
+#: src/modules/tenant/health/components/LateReports.tsx:35
+msgid "Đã nhận {count}/{expected} ảnh"
 msgstr ""
 
 #: src/modules/tenant/billing/components/CheckoutDialog.tsx:367
@@ -7455,6 +7490,8 @@ msgstr ""
 #: src/modules/tenant/dashboard/components/LotsIsland.tsx:53
 #: src/modules/tenant/dashboard/components/TodayIsland.tsx:82
 #: src/modules/tenant/dashboard/components/TodayIsland.tsx:130
+#: src/modules/tenant/health/components/LateReports.tsx:30
+#: src/modules/tenant/health/components/LateReports.tsx:134
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:322
 #: src/modules/tenant/lots/components/LotPapers.tsx:200
 #: src/modules/tenant/staff/components/PerformanceTab.tsx:167
@@ -7531,7 +7568,7 @@ msgstr ""
 msgid "Đang xem {monthLabel}"
 msgstr ""
 
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1098
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:1108
 #~ msgid "Đang xem dữ liệu trại"
 #~ msgstr ""
 
@@ -7559,7 +7596,7 @@ msgstr ""
 #: src/modules/tenant/guide/guideSteps.ts:205
 #: src/modules/tenant/health/healthLabels.ts:53
 #: src/modules/tenant/health/healthLabels.ts:60
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:47
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:48
 msgid "Đang xử lý"
 msgstr ""
 
@@ -7659,7 +7696,7 @@ msgstr ""
 msgid "Danh sách bò"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:262
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:266
 msgid "Danh sách ca bệnh"
 msgstr ""
 
@@ -7684,8 +7721,8 @@ msgstr ""
 
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:272
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:316
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:260
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:290
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:264
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:294
 msgid "Danh sách trống với bộ lọc hiện tại."
 msgstr ""
 
@@ -7893,7 +7930,7 @@ msgstr ""
 msgid "Diễn biến"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:337
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:341
 msgid "Diễn biến của con bò và các quyết định hiện ở đây."
 msgstr ""
 
@@ -8311,7 +8348,7 @@ msgid "Đóng hướng dẫn"
 msgstr ""
 
 #: src/modules/platform/tickets/components/TicketHistory.tsx:63
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:277
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:281
 #: src/modules/tenant/support/components/TicketActionBar.tsx:130
 msgid "Đóng lúc"
 msgstr ""
@@ -8530,6 +8567,10 @@ msgstr ""
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:2350
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:2393
 msgid "Duyệt"
+msgstr ""
+
+#: src/modules/tenant/approvals/components/SaleReview.tsx:251
+msgid "Duyệt báo cáo sức khỏe khẩn trước khi xác nhận giao bò."
 msgstr ""
 
 #: src/layouts/tenantNav.ts:38
@@ -8751,6 +8792,10 @@ msgstr ""
 msgid "Ghi nhận chăm sóc bò {cow} lúc {0} 07:00 nội dung kiểm tra móng, kết quả bình thường"
 msgstr ""
 
+#: src/modules/tenant/health/components/LateReports.tsx:211
+msgid "Ghi nhận đã đối chiếu"
+msgstr ""
+
 #: src/modules/tenant/billing/components/CheckoutDialog.tsx:301
 msgid "Ghi nhận ngày {from}. Gói và hạn mức mới đã được áp dụng."
 msgstr ""
@@ -8805,7 +8850,7 @@ msgid "Ghi trực tiếp"
 msgstr ""
 
 #: src/modules/tenant/health/healthLabels.ts:181
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:73
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:74
 msgid "Ghi trước khi có sổ bệnh"
 msgstr ""
 
@@ -9096,6 +9141,10 @@ msgstr ""
 msgid "Giao chuyển sang {targetName}"
 msgstr ""
 
+#: src/modules/tenant/health/components/LateReports.tsx:159
+msgid "Giao dịch bán"
+msgstr ""
+
 #: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:413
 msgid "Giao dịch chưa hoàn tất hoặc đã hết hạn"
 msgstr ""
@@ -9323,7 +9372,7 @@ msgstr ""
 msgid "Giờ làm"
 msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:170
+#: src/modules/tenant/approvals/components/SaleReview.tsx:175
 msgid "Giờ lên xe"
 msgstr ""
 
@@ -9393,7 +9442,7 @@ msgstr ""
 msgid "Giữ {endsAt} (còn {days} ngày)"
 msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:295
+#: src/modules/tenant/approvals/components/SaleReview.tsx:313
 msgid "Giữ {rest} con còn lại cho đợt sau"
 msgstr ""
 
@@ -9402,7 +9451,7 @@ msgstr ""
 msgid "Giữ đơn"
 msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:131
+#: src/modules/tenant/approvals/components/SaleReview.tsx:132
 #: src/modules/tenant/tasks/components/WorkActions.tsx:370
 msgid "Giữ lại"
 msgstr ""
@@ -9667,7 +9716,7 @@ msgid "Gửi tin đầu tiên cũng nhận xử lý yêu cầu"
 msgstr ""
 
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:388
-#: src/modules/tenant/approvals/components/SaleReview.tsx:287
+#: src/modules/tenant/approvals/components/SaleReview.tsx:305
 msgid "Gửi trả lại cho {name}"
 msgstr ""
 
@@ -9750,7 +9799,7 @@ msgstr ""
 msgid "Hạn nộp"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:277
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:281
 msgid "Hạn quyết"
 msgstr ""
 
@@ -10437,6 +10486,11 @@ msgstr ""
 msgid "Kết quả chờ duyệt, ca bệnh cần quyết và kho sắp hết nằm ở đây."
 msgstr ""
 
+#: src/modules/tenant/health/components/LateReports.tsx:183
+#: src/modules/tenant/health/components/LateReports.tsx:199
+msgid "Kết quả đối chiếu"
+msgstr ""
+
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:201
 msgid "Kết quả kiểm tra lại"
 msgstr ""
@@ -10671,8 +10725,8 @@ msgstr ""
 msgid "Khi không đỡ"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:259
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:289
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:263
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:293
 msgid "Khi nhân viên báo bò bất thường, ca mới hiện ở đây và trên chuông."
 msgstr ""
 
@@ -10809,7 +10863,7 @@ msgstr ""
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:201
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:484
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:203
-#: src/modules/tenant/approvals/components/SaleReview.tsx:186
+#: src/modules/tenant/approvals/components/SaleReview.tsx:191
 #: src/modules/tenant/assistant/agentLabels.ts:590
 #: src/modules/tenant/barns/barnLabels.ts:74
 #: src/modules/tenant/barns/components/CowPanel.tsx:321
@@ -10887,17 +10941,21 @@ msgstr ""
 msgid "Không có"
 msgstr ""
 
+#: src/modules/tenant/health/components/LateReports.tsx:136
+msgid "Không có báo cáo trên trang này."
+msgstr ""
+
 #: src/modules/tenant/cattle/twin/OverviewPanels.tsx:349
 msgid "Không có bệnh đang theo dõi"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:256
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:286
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:260
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:290
 msgid "Không có ca chờ quyết"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:256
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:286
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:260
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:290
 msgid "Không có ca nào"
 msgstr ""
 
@@ -11018,7 +11076,7 @@ msgstr ""
 msgid "Không có xác nhận sau 72 giờ, yêu cầu tự đóng"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:190
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:191
 msgid "Không còn ca chờ bạn"
 msgstr ""
 
@@ -11271,6 +11329,14 @@ msgstr ""
 msgid "Không tải được ảnh"
 msgstr ""
 
+#: src/modules/tenant/health/components/LateReports.tsx:28
+msgid "Không tải được ảnh. Thử lại"
+msgstr ""
+
+#: src/modules/tenant/health/components/LateReports.tsx:132
+msgid "Không tải được báo cáo. Hãy thử lại."
+msgstr ""
+
 #: src/components/domain/SessionsDialog.tsx:89
 msgid "Không tải được danh sách thiết bị."
 msgstr ""
@@ -11310,7 +11376,7 @@ msgid "Không thành công"
 msgstr ""
 
 #: src/modules/tenant/approvals/components/HerdCheckReview.tsx:16
-#: src/modules/tenant/approvals/components/SaleReview.tsx:132
+#: src/modules/tenant/approvals/components/SaleReview.tsx:133
 #: src/modules/tenant/approvals/reviewLabels.ts:98
 msgid "Không thấy"
 msgstr ""
@@ -11610,7 +11676,7 @@ msgstr ""
 msgid "Làm được gì"
 msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:311
+#: src/modules/tenant/approvals/components/SaleReview.tsx:331
 #: src/modules/tenant/tasks/components/CarryRow.tsx:51
 #: src/modules/tenant/tasks/components/OffPlanRow.tsx:37
 #: src/modules/tenant/tasks/components/PeopleBoard.tsx:514
@@ -11618,9 +11684,9 @@ msgstr ""
 msgid "Làm lại"
 msgstr ""
 
-#: src/modules/tenant/assistant/components/AssistantPanel.tsx:452
-#~ msgid "Làm mới"
-#~ msgstr ""
+#: src/modules/tenant/health/components/LateReports.tsx:129
+msgid "Làm mới"
+msgstr ""
 
 #: src/modules/tenant/account/components/MeterRows.tsx:84
 #: src/modules/tenant/assistant/useAssistantQuota.ts:37
@@ -11741,7 +11807,7 @@ msgstr ""
 msgid "Lật xem"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:388
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:392
 msgid "Lây"
 msgstr ""
 
@@ -11772,7 +11838,7 @@ msgid "Lên lịch vệ sinh chuồng cho {cow} ngày {0} lúc 08:30 trong 30 ph
 msgstr ""
 
 #: src/modules/tenant/approvals/components/SaleReview.tsx:76
-#: src/modules/tenant/approvals/components/SaleReview.tsx:129
+#: src/modules/tenant/approvals/components/SaleReview.tsx:130
 msgid "Lên xe"
 msgstr ""
 
@@ -12265,7 +12331,7 @@ msgstr ""
 msgid "Lọc thẻ"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:210
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:211
 msgid "Lọc theo chuồng"
 msgstr ""
 
@@ -12655,6 +12721,10 @@ msgstr ""
 #: src/modules/platform/plans/planModel.ts:47
 #: src/modules/platform/plans/planModel.ts:49
 msgid "Mã này đã có"
+msgstr ""
+
+#: src/modules/tenant/health/components/LateReports.tsx:162
+msgid "Mã phiếu"
 msgstr ""
 
 #: src/modules/tenant/billing/components/CheckoutDialog.tsx:370
@@ -13095,7 +13165,7 @@ msgstr ""
 msgid "Mở Lô nuôi"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:276
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:280
 msgid "Mở lúc"
 msgstr ""
 
@@ -13243,7 +13313,7 @@ msgstr ""
 #~ msgstr ""
 
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:80
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:215
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:216
 msgid "Mọi chuồng"
 msgstr ""
 
@@ -13573,7 +13643,7 @@ msgid "ngày"
 msgstr ""
 
 #: src/modules/tenant/assistant/agentLabels.ts:545
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:277
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:281
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:525
 #: src/modules/tenant/lots/components/PhaseBar.tsx:253
 #: src/modules/tenant/lots/components/PhaseBar.tsx:260
@@ -13884,7 +13954,7 @@ msgstr ""
 msgid "Ngừng dùng"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:403
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:407
 msgid "Ngưng thuốc {hold}"
 msgstr ""
 
@@ -14733,7 +14803,7 @@ msgstr ""
 msgid "Nhập tuổi bò (tháng)"
 msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:263
+#: src/modules/tenant/approvals/components/SaleReview.tsx:281
 msgid "Nhập việc cần làm lại"
 msgstr ""
 
@@ -14777,13 +14847,13 @@ msgid "Nhẹ"
 msgstr ""
 
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:95
-#: src/modules/tenant/approvals/components/SaleReview.tsx:174
+#: src/modules/tenant/approvals/components/SaleReview.tsx:179
 #: src/modules/tenant/barns/components/CowPanel.tsx:56
 #: src/modules/tenant/barns/components/CowPanel.tsx:265
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:782
 #: src/modules/tenant/cattle/pages/CowTwinPage.tsx:138
 #: src/modules/tenant/health/components/SeverityRow.tsx:89
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:275
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:279
 msgid "Nhiệt"
 msgstr ""
 
@@ -14852,7 +14922,7 @@ msgstr ""
 #. placeholder {1}: next.vi
 #. placeholder {2}: next.vi
 #. placeholder {3}: next.vi
-#: src/modules/tenant/assistant/pages/AssistantPage.tsx:692
+#: src/modules/tenant/assistant/pages/AssistantPage.tsx:702
 #~ msgid "Nhờ @{0} dọn máng ăn, bắt đầu {1} lúc 07:00, hạn {2} lúc 08:00, bận đến {3} lúc 07:45."
 #~ msgstr ""
 
@@ -15166,6 +15236,10 @@ msgstr ""
 msgid "Phiếu chờ duyệt"
 msgstr ""
 
+#: src/modules/tenant/approvals/components/SaleReview.tsx:265
+msgid "Phiếu có thể đã thay đổi hoặc bò chưa đủ điều kiện bán. Kiểm tra lại phiếu."
+msgstr ""
+
 #: src/modules/tenant/staff/components/ActivationPanel.tsx:43
 msgid "Phiếu kích hoạt · {name}"
 msgstr ""
@@ -15332,6 +15406,10 @@ msgstr ""
 msgid "Quản lý trang trại khách hàng, gói dịch vụ và hỗ trợ trên toàn nền tảng."
 msgstr ""
 
+#: src/modules/tenant/health/components/LateReports.tsx:149
+msgid "Quan sát"
+msgstr ""
+
 #: src/modules/platform/users/eventModel.ts:29
 msgid "Quản trị"
 msgstr ""
@@ -15348,7 +15426,7 @@ msgstr ""
 #: src/components/ui/NotFound.tsx:45
 #: src/modules/tenant/approvals/components/FieldRequestPanel.tsx:180
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:373
-#: src/modules/tenant/approvals/components/SaleReview.tsx:273
+#: src/modules/tenant/approvals/components/SaleReview.tsx:291
 #: src/modules/tenant/guide/GuideProvider.tsx:358
 #: src/modules/tenant/reports/components/FeedLogDetailSheet.tsx:188
 #: src/modules/tenant/reports/components/FeedLogsSection.tsx:67
@@ -15397,7 +15475,7 @@ msgstr ""
 
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:435
 #: src/modules/platform/users/components/TrafficBoard.tsx:500
-#: src/modules/tenant/approvals/components/SaleReview.tsx:189
+#: src/modules/tenant/approvals/components/SaleReview.tsx:194
 #: src/modules/tenant/cattle/twin/TwinStage.tsx:109
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:292
 #: src/modules/tenant/tasks/components/SaleTicketSheet.tsx:349
@@ -15471,7 +15549,7 @@ msgstr ""
 msgid "Quyết tiêu huỷ {closedAt}{noteSuffix}"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:189
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:190
 msgid "Quyết trước hạn của từng ca"
 msgstr ""
 
@@ -15637,11 +15715,11 @@ msgstr ""
 #: src/modules/marketing/IPadStory.tsx:219
 #: src/modules/tenant/guide/guideSteps.ts:69
 #: src/modules/tenant/guide/guideSteps.ts:70
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:197
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:198
 msgid "Sổ bệnh"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:174
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:175
 msgid "Sổ bệnh dành cho chủ trại"
 msgstr ""
 
@@ -16117,7 +16195,8 @@ msgstr ""
 msgid "Tách ngay khỏi đàn"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:393
+#: src/modules/tenant/health/components/LateReports.tsx:174
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:397
 msgid "Tách tại chỗ"
 msgstr ""
 
@@ -16213,7 +16292,7 @@ msgid "Tải lên thất bại"
 msgstr ""
 
 #: src/modules/tenant/health/components/CasePanel.tsx:287
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:398
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:402
 msgid "Tái phát"
 msgstr ""
 
@@ -16274,7 +16353,7 @@ msgid "Tạm tắt"
 msgstr ""
 
 #: src/modules/tenant/approvals/components/SaleReview.tsx:85
-#: src/modules/tenant/approvals/components/SaleReview.tsx:197
+#: src/modules/tenant/approvals/components/SaleReview.tsx:202
 msgid "Tạm tính"
 msgstr ""
 
@@ -17286,7 +17365,7 @@ msgstr ""
 msgid "Thông số · {hour} {day} · {decided}"
 msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:143
+#: src/modules/tenant/approvals/components/SaleReview.tsx:144
 msgid "Thông số {code}"
 msgstr ""
 
@@ -17450,6 +17529,10 @@ msgstr ""
 
 #: src/modules/auth/pages/VerifyEmailPage.tsx:322
 msgid "Thử lại sau ít phút"
+msgstr ""
+
+#: src/modules/tenant/approvals/components/SaleReview.tsx:363
+msgid "Thử lại yêu cầu cũ"
 msgstr ""
 
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:404
@@ -17676,6 +17759,10 @@ msgstr ""
 msgid "Tiếp"
 msgstr ""
 
+#: src/modules/tenant/health/components/LateReports.tsx:153
+msgid "Tiếp nhận"
+msgstr ""
+
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:240
 msgid "Tiếp theo {nextTime}"
 msgstr ""
@@ -17781,7 +17868,7 @@ msgid "Tìm mã bò"
 msgstr ""
 
 #: src/modules/tenant/guide/guideSteps.ts:194
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:203
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:204
 msgid "Tìm mã bò, triệu chứng, chẩn đoán"
 msgstr ""
 
@@ -17929,7 +18016,7 @@ msgstr ""
 #: src/components/domain/ConditionRow.tsx:25
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:478
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:124
-#: src/modules/tenant/approvals/components/SaleReview.tsx:186
+#: src/modules/tenant/approvals/components/SaleReview.tsx:191
 #: src/modules/tenant/barns/selfIntake/SelfIntakeTable.tsx:230
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:455
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:797
@@ -18239,6 +18326,7 @@ msgstr ""
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:324
 #: src/modules/platform/users/components/LogBoard.tsx:125
 #: src/modules/platform/users/components/network/FarmsBoard.tsx:394
+#: src/modules/tenant/health/components/LateReports.tsx:231
 msgid "Trang sau"
 msgstr ""
 
@@ -18341,6 +18429,7 @@ msgstr ""
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:313
 #: src/modules/platform/users/components/LogBoard.tsx:116
 #: src/modules/platform/users/components/network/FarmsBoard.tsx:383
+#: src/modules/tenant/health/components/LateReports.tsx:226
 msgid "Trang trước"
 msgstr ""
 
@@ -18407,7 +18496,7 @@ msgstr ""
 msgid "Triệu chứng"
 msgstr ""
 
-#: src/modules/tenant/health/pages/HealthBookPage.tsx:274
+#: src/modules/tenant/health/pages/HealthBookPage.tsx:278
 msgid "Triệu chứng gần nhất"
 msgstr ""
 
@@ -19286,7 +19375,7 @@ msgstr ""
 msgid "Xác nhận đã chuyển"
 msgstr ""
 
-#: src/modules/tenant/approvals/components/SaleReview.tsx:336
+#: src/modules/tenant/approvals/components/SaleReview.tsx:363
 msgid "Xác nhận đã giao {n} con"
 msgstr ""
 

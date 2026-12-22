@@ -16,6 +16,20 @@ import org.springframework.stereotype.Repository;
 public class SaleWithdrawalRepository {
     private final NamedParameterJdbcTemplate jdbc;
 
+    /** Same pending/submitted pair as the review queue. An urgent hold has no drug expiry date. */
+    public List<UUID> pendingUrgentReviews(UUID farm, Collection<UUID> cattleIds) {
+        if (cattleIds.isEmpty()) return List.of();
+        return jdbc.queryForList("""
+                SELECT DISTINCT r.cattle_id
+                FROM work_task_readings r
+                JOIN work_task_specs s ON s.farm_id = r.farm_id AND s.work_task_id = r.work_task_id
+                JOIN work_tasks t ON t.farm_id = r.farm_id AND t.id = r.work_task_id
+                WHERE r.farm_id = :farm AND r.cattle_id IN (:ids)
+                  AND r.urgency = 'URGENT' AND r.state = 'PENDING'
+                  AND s.review_state = 'SUBMITTED' AND t.status <> 'CANCELLED'
+                """, Map.of("farm", farm, "ids", cattleIds), UUID.class);
+    }
+
     public record TreatmentEvidence(
             UUID treatmentId,
             UUID cattleId,

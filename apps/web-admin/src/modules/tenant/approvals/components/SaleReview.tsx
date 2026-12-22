@@ -12,7 +12,7 @@ import {
   Truck,
   type LucideIcon,
 } from 'lucide-react';
-import { ApiError } from '@/api/http';
+import { ApiError, newIdempotencyKey } from '@/api/http';
 import type { Delivery, DeliveryCow } from '@/api/tenant/sales';
 import { IosRow, IosSection } from '@/components/ui/IosPanel';
 import { useDeliver, useDeliveryOfTask } from '@/hooks/queries/tenant/useSales';
@@ -116,6 +116,7 @@ const CowRow: React.FC<{
   const signs = r ? [...r.signLabels, ...r.otherSigns] : [];
   const lsd = r?.scans?.some((s) => s.label === 'LSD') ?? false;
   const blocked = cow.clearance && !cow.clearance.safe;
+  const awaitingReview = cow.clearance?.reasonCode === 'URGENT_HEALTH_REVIEW_PENDING';
   // Waiting readings glow: green for a cow on the truck, red for one held back.
   const glow =
     pending && r?.state === 'PENDING'
@@ -157,11 +158,15 @@ const CowRow: React.FC<{
           <span className="truncate text-[15px] font-bold text-ink tabular-nums">{cow.code}</span>
           {blocked && (
             <span
-              title={t`Còn phân rã thuốc`}
+              title={awaitingReview ? t`Chờ duyệt báo cáo khẩn` : t`Còn phân rã thuốc`}
               className="inline-flex items-center gap-1 text-[12px] font-semibold text-danger tabular-nums"
             >
               <Clock className="h-3 w-3" aria-hidden />
-              {cow.clearance?.clearAt ? dm(cow.clearance.clearAt) : t`chưa rõ`}
+              {awaitingReview
+                ? t`Chờ duyệt báo cáo khẩn`
+                : cow.clearance?.clearAt
+                  ? dm(cow.clearance.clearAt)
+                  : t`chưa rõ`}
             </span>
           )}
         </span>
@@ -240,11 +245,24 @@ export const SaleReviewFooter: React.FC<{
   const n = going.length;
   const rest = d.cows.filter((c) => c.outcome !== 'BOARDED' && c.outcome !== 'SOLD').length;
   const blocked = going.some((c) => c.clearance && !c.clearance.safe);
+  const pendingHealth = going.some(
+    (c) => c.clearance?.reasonCode === 'URGENT_HEALTH_REVIEW_PENDING',
+  );
+  const healthNotice = t`Duyệt báo cáo sức khỏe khẩn trước khi xác nhận giao bò.`;
   const busy = deliver.isPending || decide.isPending;
-  const error = deliver.error ?? decide.error;
-  const failText = (e: unknown) =>
-    e instanceof ApiError && e.status === 409
-      ? t`Chưa giao được: có con còn phân rã thuốc, hoặc phiếu vừa đổi. Tải lại.`
+  // A lost reply may follow a committed sale. Replay only the exact command the owner saw.
+  const attempt = deliver.variables;
+  const sameTicket = attempt?.planId === d.salePlanId && attempt?.expectedVersion === d.planVersion;
+  const error = (sameTicket && deliver.error) || decide.error;
+  const status = error instanceof ApiError ? error.status : 0;
+  const retry =
+    sameTicket && deliver.isError && (status < 400 || status === 408 || status >= 500)
+      ? attempt
+      : undefined;
+  const failText = retry
+    ? t`Chưa xác minh được kết quả giao bò. Thử lại để gửi đúng yêu cầu cũ.`
+    : status === 409
+      ? t`Phiếu có thể đã thay đổi hoặc bò chưa đủ điều kiện bán. Kiểm tra lại phiếu.`
       : t`Chưa lưu được. Thử lại.`;
   return (
     <footer className="flex shrink-0 flex-col gap-3 border-t border-line bg-surface p-4">
@@ -296,6 +314,7 @@ export const SaleReviewFooter: React.FC<{
               <input
                 type="checkbox"
                 checked={keepRest}
+                disabled={busy || !!retry}
                 onChange={(e) => setKeepRest(e.target.checked)}
                 className="h-5 w-5 cursor-pointer accent-[var(--color-brand)]"
               />
@@ -305,6 +324,7 @@ export const SaleReviewFooter: React.FC<{
             <button
               type="button"
               onClick={() => setWriting(true)}
+              disabled={busy || !!retry}
               className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border-0 bg-surface-sunken px-4 text-[14.5px] font-bold text-ink hover:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-surface-sunken))]"
             >
               <RotateCcw className="h-4 w-4" aria-hidden />
@@ -314,15 +334,22 @@ export const SaleReviewFooter: React.FC<{
               type="button"
               disabled={busy || n === 0 || blocked}
               title={
-                blocked
-                  ? t`Có con còn phân rã thuốc`
-                  : n === 0
-                    ? t`Chưa có con nào lên xe`
-                    : undefined
+                pendingHealth
+                  ? healthNotice
+                  : blocked
+                    ? t`Có con còn phân rã thuốc`
+                    : n === 0
+                      ? t`Chưa có con nào lên xe`
+                      : undefined
               }
               onClick={() =>
                 deliver.mutate(
-                  { planId: d.salePlanId, expectedVersion: d.planVersion, keepRest },
+                  retry ?? {
+                    planId: d.salePlanId,
+                    expectedVersion: d.planVersion,
+                    keepRest,
+                    idempotencyKey: newIdempotencyKey(),
+                  },
                   { onSuccess: onDecided },
                 )
               }
@@ -333,15 +360,21 @@ export const SaleReviewFooter: React.FC<{
               ) : (
                 <Truck className="h-4 w-4" aria-hidden />
               )}
-              {t`Xác nhận đã giao ${n} con`}
+              {retry ? t`Thử lại yêu cầu cũ` : t`Xác nhận đã giao ${n} con`}
             </button>
           </span>
         </>
       )}
-      {error && (
-        <p role="alert" className="m-0 text-[13px] font-semibold text-danger">
-          {failText(error)}
+      {pendingHealth && !writing ? (
+        <p role="status" className="m-0 text-[13px] font-semibold text-danger">
+          {healthNotice}
         </p>
+      ) : (
+        error && (
+          <p role="alert" className="m-0 text-[13px] font-semibold text-danger">
+            {failText}
+          </p>
+        )
       )}
     </footer>
   );

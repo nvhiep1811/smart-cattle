@@ -26,7 +26,8 @@ async function uploadPhoto(
   farmId: string,
   taskId: string,
   photo: Photo,
-  purpose: 'WORK_TASK_EVIDENCE' | 'LOT_DOCUMENT',
+  purpose:
+    'WORK_TASK_EVIDENCE' | 'LOT_DOCUMENT' | 'HEALTH_RECORD_EVIDENCE' | 'LATE_HEALTH_EVIDENCE',
   fileName: string,
   checkpoint?: ScanCheckpoint,
 ): Promise<string> {
@@ -112,6 +113,22 @@ async function awaitScan(farmId: string, id: string, path: string, isCurrent?: (
     ),
   );
 }
+
+export const uploadHealthPhoto = (
+  farmId: string,
+  reportId: string,
+  photo: Photo,
+  late: boolean,
+  checkpoint: ScanCheckpoint,
+) =>
+  uploadPhoto(
+    farmId,
+    reportId,
+    photo,
+    late ? 'LATE_HEALTH_EVIDENCE' : 'HEALTH_RECORD_EVIDENCE',
+    `bao-${Date.now()}.jpg`,
+    checkpoint,
+  );
 
 /** One step photo of my task, to bind to the step. */
 export const uploadStepPhoto = (

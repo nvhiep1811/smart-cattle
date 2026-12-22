@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { ApiError } from '@/api/errors';
+import { LateReportReceipt } from '../components/LateReportReceipt';
 import { dropSidePhoto, uploadSidePhoto, type Readings } from '@/api/readings.api';
 import { scanKey, type Photo } from '@/api/scan.api';
 import {
@@ -197,7 +198,8 @@ function Form({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // One key per body: a retry of the same readings is answered once, changed readings are new.
-  const sent = useRef<{ json: string; key: string } | null>(null);
+  const [late, setLate] = useState<{ id: string; photoCount: number } | null>(null);
+  const sent = useRef<{ json: string; key: string; observedAt: string } | null>(null);
 
   const list = signs.data ?? [];
   const cow = twin.data;
@@ -380,14 +382,41 @@ function Form({
       separation: sending ? place.separation : null,
     };
     const json = JSON.stringify(body);
-    const key = sent.current?.json === json ? sent.current.key : scanKey();
-    sent.current = { json, key };
+    const now = new Date();
+    const { key, observedAt } =
+      sent.current?.json === json
+        ? sent.current
+        : {
+            key: scanKey(),
+            observedAt: new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+              .toISOString()
+              .slice(0, 19),
+          };
+    sent.current = { json, key, observedAt };
     send.mutate(
-      { body, key, proof: sending ? proof : null },
       {
-        onSuccess: () => {
+        body,
+        key,
+        observedAt,
+        proof: sending ? proof : null,
+        label: code,
+        shots: [...skin.sides, ...skin.closeUps].filter((s) => s.id).map((s) => s.photo),
+      },
+      {
+        onSuccess: ({ receipt, state, photoCount }) => {
           dropDraft(cattleId, taskId);
-          successFeedback();
+          if (state) {
+            Alert.alert(
+              state === 'failed' ? t`Cần kiểm tra trong Chờ gửi` : t`Đã lưu trên máy`,
+              receipt
+                ? t`Đã nhận phiếu. Một phần dữ liệu vẫn đang chờ gửi.`
+                : t`Máy chủ chưa xác nhận. Xem trong Chờ gửi.`,
+            );
+          } else if (receipt?.kind === 'late') {
+            setHolding(0);
+            setLate({ id: receipt.id, photoCount });
+            return;
+          } else successFeedback();
           setHolding(0);
           router.back();
         },
@@ -439,6 +468,8 @@ function Form({
     skin.sides.length > 0 ||
     skin.closeUps.length > 0 ||
     proof != null;
+
+  if (late) return <LateReportReceipt id={late.id} code={code} photos={late.photoCount} />;
 
   const resetForm = () => {
     const apply = () => {

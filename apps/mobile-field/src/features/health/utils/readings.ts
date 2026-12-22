@@ -192,7 +192,7 @@ export function readingsSubmitError(error: unknown): string {
     return translate(
       /*i18n*/ {
         id: 'field.readings.missing',
-        message: 'Ảnh chụp không còn trên máy chủ (đã quá hạn). Chạm vào ảnh để gửi lại.',
+        message: 'Không tìm thấy bò hoặc ảnh đính kèm. Kiểm tra lại hồ sơ bò và ảnh.',
       },
     );
   }
@@ -200,7 +200,7 @@ export function readingsSubmitError(error: unknown): string {
     return translate(
       /*i18n*/ {
         id: 'field.readings.conflict',
-        message: 'Phiếu này đã được gửi trước đó hoặc chuồng cách ly đã thay đổi. Kiểm tra lại.',
+        message: 'Chưa ghi được phiếu. Kiểm tra trạng thái bò, phiếu đã gửi và chuồng cách ly.',
       },
     );
   }

@@ -17,10 +17,12 @@ import {
   X,
   Zap,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import * as Crypto from 'expo-crypto';
 import { Image } from 'expo-image';
 import {
   ActivityIndicator,
+  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -43,13 +45,12 @@ import {
   type TileTone,
 } from '@/components/ui';
 import { EvidenceCamera } from '@/features/evidence';
-import { useProfile } from '@/hooks/useAuth';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { SignPicker } from '../components/SignPicker';
+import { LateReportReceipt } from '../components/LateReportReceipt';
 import { useHealthSigns, useIsolationBarns, useReportHealth, useWeighIn } from '../hooks';
 import { plan, readKg, readTemp } from '../utils/report';
-import { sendReportPhotos } from '../utils/reportPhotos';
 import { isCheck, triage } from '../utils/triage';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -133,15 +134,13 @@ export function ReportScreen({
   const [note, setNote] = useState('');
   const [choice, setChoice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { farmId } = useProfile();
+  const weighAttempt = useRef<{ key: string; kg: number; at: string; cattleId: string } | null>(
+    null,
+  );
+  const submitting = useRef(false);
   const [shots, setShots] = useState<{ uri: string; width: number; height: number }[]>([]);
   const [shooting, setShooting] = useState(false);
-  // Once the report is in, a retry only sends the photos again.
-  const [sent, setSent] = useState<string | null>(null);
-  const [weighed, setWeighed] = useState(false);
-  /** Photos through the scan while uploading, else null. */
-  const [uploaded, setUploaded] = useState<number | null>(null);
-
+  const [lateId, setLateId] = useState<string | null>(null);
   const list = signs.data ?? [];
   const temp = readTemp(tempText);
   const kg = readKg(kgText);
@@ -178,6 +177,7 @@ export function ReportScreen({
       : kg === undefined
         ? tr`Cân phải lớn hơn 0`
         : null;
+  const sent = report.isPending;
   const photoStrip = (
     <View>
       <GroupTitle>{shots.length ? tr`ẢNH · ${shots.length}` : tr`ẢNH`}</GroupTitle>
@@ -249,17 +249,27 @@ export function ReportScreen({
     </View>
   );
   const empty = !said && temperature == null && kg == null;
-  const busy = report.isPending || weigh.isPending || uploaded != null;
+  const busy = report.isPending || weigh.isPending;
   // Photos go with a report: a weigh-in alone has none to hang on.
   const orphan = shots.length > 0 && !said && temperature == null;
   // Only numbers, nothing to report: saved quietly. Anything else goes to the owner now.
   const save = checking || (!said && temperature == null);
 
   const send = async () => {
-    if (bad || empty) return;
+    if (bad || empty || busy || submitting.current) return;
     setError(null);
     const labels = list.filter((s) => picked.includes(s.code)).map((s) => s.label);
-    const at = localNow();
+    const at = weighAttempt.current?.at ?? localNow();
+    if (
+      weighAttempt.current &&
+      (weighAttempt.current.cattleId !== cattleId ||
+        weighAttempt.current.kg !== kg ||
+        said ||
+        temperature != null)
+    ) {
+      setError(tr`Chưa rõ kết quả lần gửi trước. Kiểm tra hồ sơ bò trước khi gửi nội dung khác.`);
+      return;
+    }
     const p = plan({
       cattleId,
       at,
@@ -271,37 +281,60 @@ export function ReportScreen({
       kg: kg ?? null,
       separation: chosen?.separation ?? null,
     });
-    // Each write is kept as soon as it lands, so sending again after a failure never repeats it.
-    let record = sent;
+    submitting.current = true;
     try {
-      if (!record && p.health) {
-        record = (await report.mutateAsync(p.health)).id;
-        setSent(record);
+      if (p.health) {
+        const result = await report.mutateAsync({
+          body: p.health,
+          key: Crypto.randomUUID(),
+          label: code,
+          shots,
+          weightKg: p.weigh?.weightKg ?? null,
+        });
+        if (result.state) {
+          Alert.alert(
+            result.state === 'failed' ? tr`Cần kiểm tra trong Chờ gửi` : tr`Đã lưu trên máy`,
+            result.receipt
+              ? tr`Đã nhận phiếu. Một phần dữ liệu vẫn đang chờ gửi.`
+              : tr`Máy chủ chưa xác nhận. Xem trong Chờ gửi.`,
+          );
+        } else if (result.receipt?.kind === 'late') {
+          setLateId(result.receipt.id);
+          return;
+        }
+      } else if (p.weigh) {
+        const attempt = (weighAttempt.current ??= {
+          cattleId,
+          kg: p.weigh.weightKg,
+          at,
+          key: Crypto.randomUUID(),
+        });
+        await weigh.mutateAsync({ cattleId, body: p.weigh, key: attempt.key });
       }
-      if (!weighed && p.weigh) {
-        await weigh.mutateAsync({ cattleId, body: p.weigh });
-        setWeighed(true);
-      }
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
-        void barns.refetch();
-        setError(tr`Chuồng cách ly vừa đầy. Chọn Tách tại chỗ rồi gửi lại.`);
-      } else setError(tr`Chưa gửi được. Kiểm tra mạng rồi thử lại.`);
-      return;
+      router.back();
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        error.status !== 408
+      )
+        weighAttempt.current = null;
+      setError(
+        p.health
+          ? tr`Chưa lưu được báo cáo trên máy. Kiểm tra bộ nhớ rồi thử lại.`
+          : error instanceof ApiError
+            ? error.message
+            : tr`Chưa rõ kết quả ghi cân. Kiểm tra hồ sơ bò.`,
+      );
+    } finally {
+      submitting.current = false;
     }
-    if (record && shots.length > 0) {
-      setUploaded(0);
-      try {
-        await sendReportPhotos(farmId, record, shots, setUploaded);
-      } catch {
-        setError(tr`Phiếu đã gửi, ảnh chưa lên được. Bấm Gửi ảnh để thử lại.`);
-        return;
-      } finally {
-        setUploaded(null);
-      }
-    }
-    router.back();
   };
+
+  if (lateId) {
+    return <LateReportReceipt id={lateId} code={code} photos={shots.length} />;
+  }
 
   const tempTone: TileTone =
     temperature == null
@@ -527,20 +560,16 @@ export function ReportScreen({
 
       <FooterBar
         safeBottom
-        label={
-          sent ? (shots.length > 0 ? tr`Gửi ảnh` : tr`Gửi lại`) : save ? tr`Lưu` : tr`Gửi ngay`
-        }
+        label={save ? tr`Lưu` : tr`Gửi ngay`}
         icon={save ? Check : Zap}
         tone={save ? 'brand' : result.level === 'NOTE' ? 'ink' : 'danger'}
         onPress={() => void send()}
         disabled={empty || !!bad || orphan}
         loading={busy}
         note={
-          uploaded != null
-            ? tr`Phiếu đã gửi · đang tải và kiểm tra ảnh ${Math.min(uploaded + 1, shots.length)}/${shots.length}`
-            : (error ??
-              bad ??
-              (orphan ? tr`Ảnh đi kèm phiếu báo: thêm dấu hiệu, nhiệt hoặc ghi chú` : null))
+          error ??
+          bad ??
+          (orphan ? tr`Ảnh đi kèm phiếu báo: thêm dấu hiệu, nhiệt hoặc ghi chú` : null)
         }
       />
 

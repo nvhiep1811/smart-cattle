@@ -24,6 +24,8 @@ export function useOutbox(farmId: string | undefined) {
     const items = farmId ? all.filter((i) => i.farmId === farmId) : [];
     return {
       items,
+      storageFailed: outbox.storageFailed,
+      restoring: !outbox.restored && !outbox.storageFailed,
       waiting: items.filter((i) => i.state === 'waiting').length,
       failed: items.filter((i) => i.state === 'failed').length,
     };

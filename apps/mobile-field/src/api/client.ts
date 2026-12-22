@@ -8,6 +8,7 @@ import { acceptLanguage, i18n, matchLocale } from '@smartcattle/i18n';
 import { API_URL } from '@/config';
 import {
   clearAuthSession,
+  currentSessionGeneration,
   getStoredRefreshToken,
   getStoredToken,
   setAuthSession,
@@ -65,21 +66,10 @@ export const parseJsonResponse = async (res: Response) => {
   }
 };
 
-let isRefreshing = false;
-let failedQueue: {
-  resolve: (value?: unknown) => void;
-  reject: (reason?: unknown) => void;
-}[] = [];
+let pendingRefresh: { generation: number; result: Promise<string> } | undefined;
 
-const processQueue = (error: Error | null) => {
-  failedQueue.forEach((promise) => {
-    if (error) {
-      promise.reject(error);
-    } else {
-      promise.resolve();
-    }
-  });
-  failedQueue = [];
+const checkSession = (generation: number) => {
+  if (generation !== currentSessionGeneration()) throw new SessionEndedError();
 };
 
 /**
@@ -108,8 +98,9 @@ const fetchWithTimeout = async (
 
 class RefreshUnanswered extends Error {}
 
-const refreshAuthTokens = async (serverUrl: string): Promise<string> => {
+const refreshAuthTokens = async (serverUrl: string, generation: number): Promise<string> => {
   const refreshToken = await getStoredRefreshToken();
+  checkSession(generation);
   if (!refreshToken) {
     throw new Error('No refresh token available');
   }
@@ -139,15 +130,36 @@ const refreshAuthTokens = async (serverUrl: string): Promise<string> => {
   if (!response.ok) {
     throw new Error(data?.message || 'Refresh token expired');
   }
-  if (!data?.success) {
+  if (!data?.success || !data.data?.token || !data.data?.refreshToken) {
     throw new RefreshUnanswered(`Refresh answer unreadable (HTTP ${response.status}).`);
   }
 
   const newToken = data.data.token;
   const newRefreshToken = data.data.refreshToken;
-  await setAuthSession(newToken, newRefreshToken);
+  await setAuthSession(newToken, newRefreshToken, generation);
+  checkSession(generation);
   return newToken;
 };
+
+function refreshOnce(serverUrl: string, generation: number) {
+  checkSession(generation);
+  if (pendingRefresh?.generation === generation) return pendingRefresh.result;
+  const result = refreshAuthTokens(serverUrl, generation)
+    .catch(async (error: unknown) => {
+      checkSession(generation);
+      if (error instanceof RefreshUnanswered) throw new ApiError(0, 'NETWORK', error.message);
+      const clearing = clearAuthSession();
+      const signedOut = currentSessionGeneration();
+      await clearing;
+      if (signedOut === currentSessionGeneration()) onSessionEnded?.();
+      throw new SessionEndedError('Session expired. Please log in again.');
+    })
+    .finally(() => {
+      if (pendingRefresh?.generation === generation) pendingRefresh = undefined;
+    });
+  pendingRefresh = { generation, result };
+  return result;
+}
 
 export const fetchWithAuth = async (
   serverUrl: string,
@@ -155,7 +167,9 @@ export const fetchWithAuth = async (
   options: RequestInit = {},
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ): Promise<Response> => {
+  const generation = currentSessionGeneration();
   const token = await getStoredToken();
+  checkSession(generation);
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
@@ -169,33 +183,12 @@ export const fetchWithAuth = async (
     : `${serverUrl}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
   const response = await fetchWithTimeout(fullUrl, { ...options, headers }, timeoutMs);
 
+  checkSession(generation);
   if (response.status === 401 && (await getStoredRefreshToken())) {
-    if (isRefreshing) {
-      return new Promise((resolve, reject) => {
-        failedQueue.push({ resolve, reject });
-      }).then(async () => {
-        const updatedToken = await getStoredToken();
-        headers['Authorization'] = `Bearer ${updatedToken}`;
-        return fetchWithTimeout(fullUrl, { ...options, headers }, timeoutMs);
-      });
-    }
-
-    isRefreshing = true;
-
-    let newToken: string;
-    try {
-      newToken = await refreshAuthTokens(serverUrl);
-      isRefreshing = false;
-      processQueue(null);
-    } catch (refreshErr: unknown) {
-      isRefreshing = false;
-      processQueue(refreshErr instanceof Error ? refreshErr : new Error(String(refreshErr)));
-      // No answer is not a refusal: the worker stays signed in, the call is offline (api() → status 0).
-      if (refreshErr instanceof RefreshUnanswered) throw refreshErr;
-      await clearAuthSession();
-      throw new Error('Session expired. Please log in again.');
-    }
-
+    const latest = await getStoredToken();
+    checkSession(generation);
+    const newToken = latest && latest !== token ? latest : await refreshOnce(serverUrl, generation);
+    checkSession(generation);
     // Sent again with the new token; losing the signal here is an offline call, not the end of the session.
     headers['Authorization'] = `Bearer ${newToken}`;
     return fetchWithTimeout(fullUrl, { ...options, headers }, timeoutMs);
@@ -223,33 +216,14 @@ const tokenExpiresAt = (token: string): number | null => {
  * ends the session (the queue is kept for the same person).
  */
 export async function ensureFreshSession(serverUrl: string = API_URL): Promise<void> {
+  const generation = currentSessionGeneration();
   const token = await getStoredToken();
   if (!token || !(await getStoredRefreshToken())) return;
+  checkSession(generation);
   const expiresAt = tokenExpiresAt(token);
   if (expiresAt !== null && expiresAt - Date.now() > 30_000) return;
-  if (isRefreshing) {
-    await new Promise((resolve, reject) => failedQueue.push({ resolve, reject })).catch(
-      (err: unknown) => {
-        throw err instanceof RefreshUnanswered
-          ? new ApiError(0, 'NETWORK', err.message)
-          : new SessionEndedError('Session expired. Please log in again.');
-      },
-    );
-    return;
-  }
-  isRefreshing = true;
-  try {
-    await refreshAuthTokens(serverUrl);
-    isRefreshing = false;
-    processQueue(null);
-  } catch (err: unknown) {
-    isRefreshing = false;
-    processQueue(err instanceof Error ? err : new Error(String(err)));
-    if (err instanceof RefreshUnanswered) throw new ApiError(0, 'NETWORK', err.message);
-    await clearAuthSession();
-    onSessionEnded?.();
-    throw new SessionEndedError('Session expired. Please log in again.');
-  }
+  await refreshOnce(serverUrl, generation);
+  checkSession(generation);
 }
 
 /**
@@ -298,20 +272,19 @@ export async function api<T>(
 
   const timeoutMs = requestTimeout ?? (form || raw ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
 
+  const generation = currentSessionGeneration();
   let res: Response;
   try {
     res = anonymous
       ? await fetchWithTimeout(`${API_URL}${path}${qs}`, init, timeoutMs)
       : await fetchWithAuth(API_URL, `${path}${qs}`, init, timeoutMs);
   } catch (err) {
-    if (err instanceof Error && err.message.startsWith('Session expired')) {
-      onSessionEnded?.();
-      throw new SessionEndedError(err.message);
-    }
+    if (err instanceof SessionEndedError || err instanceof ApiError) throw err;
     throw new ApiError(0, 'NETWORK', err instanceof Error ? err.message : 'fetch failed');
   }
 
   const json = res.status === 204 ? null : await parseJsonResponse(res).catch(() => null);
+  if (!anonymous) checkSession(generation);
   if (!res.ok) {
     const errorCode = typeof json?.code === 'string' ? json.code : undefined;
     const effectiveFarmId = farmId ?? extra?.['X-Farm-Id'];

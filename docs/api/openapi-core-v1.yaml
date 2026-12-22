@@ -1012,6 +1012,92 @@ paths:
     $ref: './openapi-health-v1.json#/paths/~1medications'
   /medications/{id}:
     $ref: './openapi-health-v1.json#/paths/~1medications~1{id}'
+  /late-health-reports:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+    post:
+      operationId: submitLateHealthReport
+      summary: Preserve an observation for owner review only after a confirmed sale
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LateObservation' }
+      responses:
+        '201': { $ref: '#/components/responses/LateReceipt' }
+        '400': { description: Invalid observation }
+        '403': { description: Access denied }
+        '404': { description: Cattle not found in farm }
+        '409': { description: No confirmed sale or conflicting key }
+    get:
+      operationId: listLateHealthReports
+      summary: Owner only, newest first, 20 reports per page
+      parameters:
+        - { name: reviewed, in: query, schema: { type: boolean, default: false } }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200':
+          description: Observations received after sale
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/LateReport' } }
+        '403': { description: Owner only }
+  /late-health-reports/{id}/photos:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listLateHealthPhotos
+      summary: Bound evidence for the submitting worker or the farm owner
+      responses:
+        '200': { description: Ordered list of attachment FileSummary objects }
+        '404': { description: Report not accessible }
+    post:
+      operationId: bindLateHealthPhotos
+      summary: Bind READY LATE_HEALTH_EVIDENCE images to the sender's report within 24 hours
+      description: Up to ten photos total. Replaying the same ordered batch is idempotent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attachmentIds]
+              properties:
+                attachmentIds: { type: array, minItems: 1, maxItems: 5, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        '200': { description: Ordered list of all bound photos }
+        '404': { description: Report or image not accessible }
+        '409': { description: Upload window closed, limit exceeded or image not ready }
+  /late-health-reports/{id}/review:
+    post:
+      operationId: reviewLateHealthReport
+      summary: Record the owner's review without changing the sale or cattle status
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        '200': { $ref: '#/components/responses/LateReceipt' }
+        '403': { description: Owner only }
+        '404': { description: Report not found in farm }
+        '409': { description: Already reviewed or conflicting key }
   /health-records:
     $ref: './openapi-health-v1.json#/paths/~1health-records'
   /health-records/{id}:
@@ -3063,6 +3149,20 @@ components:
         maximum: 50
         default: 20
   responses:
+    LateReceipt:
+      description: Idempotent receipt; no change to cattle, clinical records or sales
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ApiResponse'
+              - type: object
+                properties:
+                  data:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: { type: string, format: uuid }
     OwnerScheduledChangeResult:
       description: Pending plan change, when present.
       content:
@@ -3164,6 +3264,28 @@ components:
           schema:
             $ref: '#/components/schemas/ApiResponse'
   schemas:
+    LateObservation:
+      type: object
+      required: [observation]
+      properties:
+        observation: { $ref: './openapi-health-v1.json#/components/schemas/HealthRequest' }
+        weightKg: { type: number, minimum: 0, maximum: 2000, nullable: true }
+        photoCount: { type: integer, minimum: 0, maximum: 10, nullable: true }
+    LateReport:
+      type: object
+      required: [id, saleId, cattleCode, soldAt, reporterId, receivedAt, report]
+      properties:
+        id: { type: string, format: uuid }
+        saleId: { type: string, format: uuid }
+        cattleCode: { type: string }
+        soldAt: { type: string, description: Sale time in farm local time }
+        reporterId: { type: string, format: uuid }
+        reporterName: { type: string, nullable: true }
+        receivedAt: { type: string, format: date-time }
+        report: { $ref: '#/components/schemas/LateObservation' }
+        reviewedAt: { type: string, format: date-time, nullable: true }
+        reviewerId: { type: string, format: uuid, nullable: true }
+        reviewNote: { type: string, nullable: true }
     AccountSession:
       type: object
       required: [id, signedInAt, lastUsedAt, current]

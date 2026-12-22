@@ -34,6 +34,8 @@ import { useProfile } from '@/features/auth';
 import { ReadingsSent } from '@/features/health';
 import { useOutbox } from '@/sync';
 import { BLOCKED_TEXT, BlockedSheet } from '../components/BlockedSheet';
+import { ProgressEditor } from '../components/ProgressEditor';
+import { WorkDataNotice } from '../components/WorkDataNotice';
 import { TaskHistory } from '../components/TaskHistory';
 import { useTaskRun } from '../hooks';
 import { useIntake } from '../hooks/useIntake';
@@ -60,12 +62,28 @@ const clockOf = (local?: string | null) => (local ? formatClock(local) : null);
 export function TaskRunScreen({ id }: { id: string }) {
   const { u } = useDesign();
   const { t } = useLingui();
-  const { task, isLoading, spec, look, start, complete, blocked } = useTaskRun(id);
+  const {
+    task,
+    isLoading,
+    isReadPaused,
+    refetchRunData,
+    spec,
+    look,
+    start,
+    progress,
+    complete,
+    blocked,
+  } = useTaskRun(id);
   const cows = useTargets(id);
   const history = useTaskHistory(id, !!spec);
   const { farmId } = useProfile();
   // A hand-in kept on the phone until there is a signal.
-  const queued = useOutbox(farmId).items.some(
+  const [editing, setEditing] = useState<NonNullable<typeof task>>();
+  const { items } = useOutbox(farmId);
+  const pending = items.find(
+    (i) => i.taskId === id && (i.kind === 'task-progress' || i.kind === 'task-start'),
+  );
+  const queued = items.some(
     (i) => i.taskId === id && i.kind === 'hand-in' && i.state === 'waiting',
   );
   // Nhập bò is done on its own screen, cow by cow; this screen leads there.
@@ -110,11 +128,21 @@ export function TaskRunScreen({ id }: { id: string }) {
       <View style={{ flex: 1, backgroundColor: colors.ground }}>
         <ScreenHeader compact title={t`Công việc`} back={back} />
         <View style={{ height: u(16) }} />
-        <EmptyState
-          icon={ClipboardX}
-          title={t`Không thấy việc này`}
-          body={t`Việc có thể đã được đổi người hoặc không thuộc hôm nay.`}
-        />
+        {pending || queued ? (
+          <Text accessibilityLiveRegion="polite" style={{ color: colors.ink, padding: u(16) }}>
+            {pending?.state === 'failed'
+              ? t`Chưa gửi được. Mở mục Chờ gửi để kiểm tra.`
+              : t`Đã lưu trên máy. Chưa có xác nhận từ máy chủ.`}
+          </Text>
+        ) : isReadPaused ? (
+          <WorkDataNotice status="offline" onRetry={() => void refetchRunData()} />
+        ) : (
+          <EmptyState
+            icon={ClipboardX}
+            title={t`Không thấy việc này`}
+            body={t`Việc có thể đã được đổi người hoặc không thuộc hôm nay.`}
+          />
+        )}
       </View>
     );
   }
@@ -234,7 +262,11 @@ export function TaskRunScreen({ id }: { id: string }) {
       : spec
         ? t`Làm tiếp`
         : t`Xong`;
-  const ctaDisabled = !recheck && (settled || (task.status === 'PLANNED' && !canStart));
+  const ctaDisabled =
+    queued ||
+    !!editing ||
+    pending?.kind === 'task-progress' ||
+    (!recheck && (settled || (task.status === 'PLANNED' && !canStart)));
 
   return (
     <KeyboardAwareView style={{ flex: 1, backgroundColor: colors.ground }}>
@@ -288,6 +320,48 @@ export function TaskRunScreen({ id }: { id: string }) {
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
         <StatusLine task={task} review={spec?.review} due={due} queued={queued} />
+        {pending ? (
+          <Text accessibilityLiveRegion="polite" style={{ color: colors.warning }}>
+            {pending.state === 'failed'
+              ? t`Chưa gửi được. Mở mục Chờ gửi để kiểm tra.`
+              : t`Đã lưu trên máy. Chưa có xác nhận từ máy chủ.`}
+          </Text>
+        ) : null}
+        {editing && editing.id === id && editing.farmId === farmId ? (
+          <View style={{ gap: u(10) }}>
+            <ProgressEditor
+              initial={{
+                progressPercent: editing.progressPercent,
+                progressNote: editing.progressNote ?? '',
+              }}
+              minimum={editing.progressPercent}
+              label={t`Lưu tiến độ`}
+              save={async (v) => {
+                await progress({
+                  task: editing,
+                  progressPercent: v.progressPercent,
+                  note: v.progressNote,
+                });
+                setEditing(undefined);
+              }}
+            />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setEditing(undefined)}
+              style={{ padding: u(12) }}
+            >
+              <Text style={{ color: colors.brandInk }}>{t`Hủy`}</Text>
+            </Pressable>
+          </View>
+        ) : open && started && !spec && !queued && !pending && task.sourceType === 'STANDALONE' ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setEditing(task)}
+            style={{ paddingVertical: u(14) }}
+          >
+            <Text style={{ color: colors.brandInk, fontWeight: '600' }}>{t`Cập nhật tiến độ`}</Text>
+          </Pressable>
+        ) : null}
 
         {/* Readings sent on their own have no time, place or brief to show: the status line says when. */}
         {!readings && (
@@ -399,7 +473,7 @@ function StatusLine({
     time?: string | null;
     note?: string | null;
   } | null = queued
-    ? { icon: CloudOff, tone: 'warning', title: tr`Chờ mạng · tự gửi khi có mạng` }
+    ? { icon: CloudOff, tone: 'warning', title: tr`Đã lưu trên máy. Chưa có xác nhận từ máy chủ.` }
     : state === 'SUBMITTED'
       ? {
           icon: Clock,

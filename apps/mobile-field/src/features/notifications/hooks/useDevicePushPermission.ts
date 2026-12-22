@@ -1,5 +1,6 @@
 import { t as ui } from '@lingui/core/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { isRunningInExpoGo } from 'expo';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -7,8 +8,9 @@ import { Platform } from 'react-native';
 
 export const pushProjectId =
   Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-const supportsPush =
+export const supportsPush =
   Platform.OS !== 'web' &&
+  !isRunningInExpoGo() &&
   Device.isDevice &&
   !!pushProjectId &&
   Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;

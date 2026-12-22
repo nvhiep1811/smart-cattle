@@ -70,7 +70,7 @@ export function AppTopBar() {
           onPending={() => setQueueOpen(true)}
           onHelp={openHelp}
         />
-        {!online ? (
+        {!online || queue.storageFailed || queue.restoring ? (
           <Pressable
             accessibilityRole="button"
             disabled={pendingCount === 0}
@@ -86,14 +86,18 @@ export function AppTopBar() {
               backgroundColor: '#fef3c7',
             }}
           >
-            <WifiOff size={u(14)} color="#92400e" strokeWidth={2} />
+            {!online && <WifiOff size={u(14)} color="#92400e" strokeWidth={2} />}
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
               style={{ flex: 1, fontSize: u(12), fontWeight: '500', color: '#92400e' }}
             >
-              {pendingCount > 0
-                ? t`Đang ngoại tuyến · Mục chờ gửi: ${pendingCount}`
-                : t`Đang ngoại tuyến · Dữ liệu vẫn được lưu trên máy`}
+              {queue.restoring
+                ? t`Đang đọc các mục chờ gửi trên máy…`
+                : queue.storageFailed
+                  ? t`Không thể đọc hoặc lưu hàng đợi. Kiểm tra bộ nhớ máy.`
+                  : pendingCount > 0
+                    ? t`Đang ngoại tuyến · Mục chờ gửi: ${pendingCount}`
+                    : t`Đang ngoại tuyến`}
             </Text>
           </Pressable>
         ) : null}

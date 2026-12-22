@@ -96,11 +96,46 @@ class HealthRecordPhotoIntegrationTest {
         intent(mai, record, 409);
     }
 
+    @Test
+    void onlyReporterCanAttachLateEvidenceAndReplayDoesNotDuplicateIt() throws Exception {
+        Actor a = owner(), reporter = worker(a), other = worker(a), outsider = owner();
+        String cow = call(write(post("/cattle"), a), Map.of("code", "P" + UUID.randomUUID().toString().substring(0, 8), "breed", "Lai Sind",
+                "sex", "MALE", "birthDate", "2024-01-01", "source", "Purchased", "entryDate", "2026-01-01", "purchasePrice", 1000,
+                "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"), 201).path("id").asText();
+        var preview = call(write(post("/sale-transactions/preview"), a), Map.of("soldAt", clock.now().withNano(0).toString(),
+                "items", List.of(Map.of("cattleId", cow, "actualWeightKg", 300, "pricePerKg", 85000))), 201);
+        call(write(post("/sale-transactions/confirm"), a), Map.of("previewId", preview.path("id").asText()), 201);
+        String id = call(write(post("/late-health-reports"), reporter), Map.of("observation", Map.of("cattleId", cow,
+                "observedAt", clock.now().minusMinutes(5).withNano(0).toString(), "symptoms", "Late", "severity", "MILD")), 201)
+                .path("id").asText();
+        String path = "/late-health-reports/" + id + "/photos";
+        String purpose = "LATE_HEALTH_EVIDENCE";
+        intent(reporter, id, 404);
+        call(write(post("/attachments/uploads"), other), Map.of("purpose", purpose, "parentId", id,
+                "fileName", "da.png", "declaredMediaType", "image/png", "expectedBytes", 100), 404);
+        UUID photo = upload(reporter, id, purpose);
+        var body = Map.of("attachmentIds", List.of(photo));
+        call(write(post(path), other), body, 404);
+        for (int i = 0; i < 2; i++) {
+            assertThat(call(write(post(path), reporter), body, 200).findValuesAsText("id")).containsExactly(photo.toString());
+        }
+        assertThat(call(as(get(path), a), null, 200).findValuesAsText("id")).containsExactly(photo.toString());
+        call(as(get(path), other), null, 404);
+        call(as(get(path), outsider), null, 404);
+        mvc.perform(as(get("/attachments/{id}/content", photo), a)).andExpect(status().isOk());
+        mvc.perform(as(get("/attachments/{id}/content", photo), other)).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT status FROM cattle WHERE id=?", String.class, UUID.fromString(cow))).isEqualTo("SOLD");
+    }
+
     UUID upload(Actor who, String record) throws Exception {
+        return upload(who, record, "HEALTH_RECORD_EVIDENCE");
+    }
+
+    UUID upload(Actor who, String record, String purpose) throws Exception {
         var out = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(3, 2, BufferedImage.TYPE_INT_RGB), "png", out);
         byte[] bytes = out.toByteArray();
-        UUID file = UUID.fromString(call(write(post("/attachments/uploads"), who), Map.of("purpose", "HEALTH_RECORD_EVIDENCE",
+        UUID file = UUID.fromString(call(write(post("/attachments/uploads"), who), Map.of("purpose", purpose,
                 "parentId", record, "fileName", "da.png", "declaredMediaType", "image/png", "expectedBytes", bytes.length), 201)
                 .path("id").asText());
         mvc.perform(as(put("/attachments/{id}/content", file), who).contentType("image/png").content(bytes)).andExpect(status().isAccepted());

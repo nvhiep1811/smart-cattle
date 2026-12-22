@@ -250,6 +250,7 @@ export interface components {
         | 'WITHDRAWAL_PERIOD_ACTIVE'
         | 'WITHDRAWAL_PERIOD_UNKNOWN'
         | 'ACTIVE_TREATMENT_INCOMPLETE'
+        | 'URGENT_HEALTH_REVIEW_PENDING'
         | null;
       /** @description When the withdrawal ends (local business time) */
       clearAt?: string | null;

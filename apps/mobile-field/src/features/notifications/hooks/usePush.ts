@@ -14,11 +14,12 @@ import {
   devicePushPermissionKey,
   ensureDevicePushChannel,
   pushProjectId,
+  supportsPush,
   useDevicePushPermission,
 } from './useDevicePushPermission';
 
 // A push that arrives while the app is open still shows, like one from the lock screen.
-if (Platform.OS !== 'web') {
+if (supportsPush) {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,
@@ -142,7 +143,7 @@ export function usePushNotifications() {
 
 /** Mounted once behind sign-in. */
 export function PushNotifications() {
-  return Platform.OS === 'web' ? null : createElement(NativePushNotifications);
+  return supportsPush ? createElement(NativePushNotifications) : null;
 }
 
 function NativePushNotifications() {

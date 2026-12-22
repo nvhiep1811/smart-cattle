@@ -1,73 +1,51 @@
-import * as Crypto from 'expo-crypto';
-import { bindReportPhotos } from '@/api/health.api';
-import { createUpload, getAttachment, putContent } from '@/api/support.api';
-import type { Photo } from '@/features/scan';
-import { compressPhoto } from '@/utils/compressPhoto';
-import { EVIDENCE_PHOTO_PRESET, needsEvidenceCompression } from '@/utils/photoCompression';
+import { Directory, File, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
+import { randomUUID } from 'expo-crypto';
+import type { Photo } from '@/api/scan.api';
+import type { OutboxCowPhotoPayload } from '@/sync';
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const directory = () => new Directory(Paths.document, 'health-outbox');
 
-/** One photo of a sent report: an intent for the report, the JPEG bytes, then polling until the scan marks it READY. */
-async function upload(farmId: string, recordId: string, photo: Photo): Promise<string> {
-  const jpeg = needsEvidenceCompression(photo, EVIDENCE_PHOTO_PRESET.maxEdge)
-    ? await compressPhoto(photo, EVIDENCE_PHOTO_PRESET)
-    : photo;
-  const bytes = await (await fetch(jpeg.uri)).arrayBuffer();
-  const meta = await createUpload(
-    farmId,
-    {
-      purpose: 'HEALTH_RECORD_EVIDENCE',
-      parentId: recordId,
-      fileName: `bao-${Date.now()}.jpg`,
-      declaredMediaType: 'image/jpeg',
-      expectedBytes: bytes.byteLength,
-    },
-    Crypto.randomUUID(),
-  );
-  if (!meta.uploadPath || !meta.statusPath) throw new Error('Upload path missing');
-  await putContent(farmId, meta.uploadPath, bytes, 'image/jpeg');
-  for (
-    let attempt = 0, delay = 250;
-    attempt < 65;
-    attempt++, delay = Math.min(Math.round(delay * 1.4), 1000)
-  ) {
-    const status = await getAttachment(farmId, meta.statusPath);
-    if (status.state === 'READY' || status.state === 'BOUND') return meta.id;
-    if (status.state === 'REJECTED' || status.state === 'DELETED')
-      throw new Error('Photo rejected');
-    await wait(delay);
+export function releaseObservationPhotos(photos?: OutboxCowPhotoPayload) {
+  for (const { localUri } of photos?.photos ?? []) {
+    try {
+      if (Platform.OS === 'web') continue;
+      const file = new File(localUri);
+      if (file.parentDirectory.uri === directory().uri && file.exists) file.delete();
+    } catch {
+      // Cleanup must never turn a delivered report into another send.
+    }
   }
-  throw new Error('Photo scan timed out');
 }
 
-const MAX_CONCURRENT_UPLOADS = 3;
-
-/**
- * Uploads the report's photos concurrently (up to 3 at a time) and binds them, five at a time. Returns how many went up.
- * Each photo waits for the server's virus scan, so `onProgress` reports how many are through.
- */
-export async function sendReportPhotos(
-  farmId: string,
-  recordId: string,
-  photos: Photo[],
-  onProgress?: (done: number) => void,
-): Promise<number> {
-  const ids: string[] = new Array(photos.length);
-  let next = 0;
-  let completed = 0;
-  onProgress?.(0);
-  const worker = async () => {
-    while (next < photos.length) {
-      const idx = next++;
-      ids[idx] = await upload(farmId, recordId, photos[idx]);
-      completed += 1;
-      onProgress?.(completed);
+export async function keepObservationPhotos(cattleId: string, shots: Photo[]) {
+  const stored: OutboxCowPhotoPayload = { cattleId, photos: [] };
+  try {
+    for (const shot of shots) {
+      let localUri: string;
+      if (Platform.OS === 'web') {
+        const blob = await (await fetch(shot.uri)).blob();
+        if (!blob.size) throw new Error('PHOTO_COPY_FAILED');
+        localUri = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob);
+        });
+        stored.photos.push({ localUri, width: shot.width, height: shot.height });
+      } else {
+        const dir = directory();
+        dir.create({ intermediates: true, idempotent: true });
+        const target = new File(dir, randomUUID() + '.jpg');
+        new File(shot.uri).copySync(target);
+        localUri = target.uri;
+        stored.photos.push({ localUri, width: shot.width, height: shot.height });
+        if (!target.exists || !target.size) throw new Error('PHOTO_COPY_FAILED');
+      }
     }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(MAX_CONCURRENT_UPLOADS, photos.length) }, () => worker()),
-  );
-  for (let i = 0; i < ids.length; i += 5)
-    await bindReportPhotos(farmId, recordId, ids.slice(i, i + 5));
-  return ids.length;
+    return stored;
+  } catch (error) {
+    releaseObservationPhotos(stored);
+    throw error;
+  }
 }

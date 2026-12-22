@@ -25,10 +25,25 @@ public class SaleWithdrawalPolicy {
     public static final String CODE_ONGOING_TREATMENT = "ACTIVE_TREATMENT_INCOMPLETE";
     public static final String CODE_UNKNOWN_WITHDRAWAL = "WITHDRAWAL_PERIOD_UNKNOWN";
     public static final String CODE_WITHDRAWAL_ACTIVE = "WITHDRAWAL_PERIOD_ACTIVE";
+    public static final String CODE_PENDING_REVIEW = "URGENT_HEALTH_REVIEW_PENDING";
 
     private final SaleWithdrawalRepository repository;
 
     public record CattleClearance(boolean safe, String reasonCode, LocalDateTime clearAt) { }
+
+    /** Current review state, not the historical boarding time, gates the owner's decision. */
+    public void requireUrgentReviewsResolved(UUID farm, Collection<UUID> cattleIds) {
+        available(repository.pendingUrgentReviews(farm, cattleIds).isEmpty(),
+                "Review urgent cattle readings before confirming the sale");
+    }
+
+    public Map<UUID, CattleClearance> deliveryClearances(UUID farm, Map<UUID, LocalDateTime> boardedAt) {
+        var result = clearances(farm, boardedAt);
+        for (UUID id : repository.pendingUrgentReviews(farm, boardedAt.keySet())) {
+            if (result.get(id).safe()) result.put(id, new CattleClearance(false, CODE_PENDING_REVIEW, null));
+        }
+        return result;
+    }
 
     public void requireClearForSale(UUID farm, Collection<UUID> cattleIds, LocalDateTime soldAt) {
         if (cattleIds == null || cattleIds.isEmpty()) {

@@ -104,6 +104,7 @@ public class SaleDeliveryService {
             }
             // ① Withdrawal at each cow's boarding time: nothing is written while any cow is blocked.
             for (var line : lines) withdrawal.requireClearForSale(farm, List.of(line.cattleId()), line.soldAt());
+            withdrawal.requireUrgentReviewsResolved(farm, lines.stream().map(DeliveryLine::cattleId).toList());
             // ② The readings enter each cow's record, as the worker's, at the time measured; the run completes.
             String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
             run.accept(farm, weigh.workTaskId(), owner, note);
@@ -133,7 +134,7 @@ public class SaleDeliveryService {
         if (done != null) done.cows().forEach(c -> onRun.put(c.cattleId(), c));
         Map<UUID, LocalDateTime> boardedAt = new LinkedHashMap<>();
         onRun.values().stream().filter(c -> c.boardedAt() != null).forEach(c -> boardedAt.put(c.cattleId(), c.boardedAt()));
-        var clear = withdrawal.clearances(farm, boardedAt);
+        var clear = withdrawal.deliveryClearances(farm, boardedAt);
         var cows = new ArrayList<Cow>();
         int n = 0;
         BigDecimal kg = BigDecimal.ZERO, total = new BigDecimal("0.00");

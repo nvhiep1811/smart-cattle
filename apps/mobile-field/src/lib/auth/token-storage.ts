@@ -5,6 +5,9 @@ export const TOKEN_KEY = 'smartcattle_access_token';
 export const REFRESH_TOKEN_KEY = 'smartcattle_refresh_token';
 
 const memoryStorageFallback = new Map<string, string>();
+// Sign-in and sign-out change the owner. Rotating credentials does not.
+let sessionGeneration = 0;
+export const currentSessionGeneration = () => sessionGeneration;
 /** In-memory mirrors avoid hitting native Keychain/Keystore IPC on every parallel API call. */
 let tokenCache: { loaded: boolean; value: string | null } = { loaded: false, value: null };
 let refreshCache: { loaded: boolean; value: string | null } = { loaded: false, value: null };
@@ -54,6 +57,7 @@ export const removeStorageItem = async (key: string): Promise<void> => {
 export const getStoredToken = async (): Promise<string | null> => {
   if (tokenCache.loaded) return tokenCache.value;
   const value = await getStorageItem(TOKEN_KEY);
+  if (tokenCache.loaded) return tokenCache.value;
   tokenCache = { loaded: true, value };
   return value;
 };
@@ -61,24 +65,28 @@ export const getStoredToken = async (): Promise<string | null> => {
 export const getStoredRefreshToken = async (): Promise<string | null> => {
   if (refreshCache.loaded) return refreshCache.value;
   const value = await getStorageItem(REFRESH_TOKEN_KEY);
+  if (refreshCache.loaded) return refreshCache.value;
   refreshCache = { loaded: true, value };
   return value;
 };
 
-export const setAuthSession = async (token: string, refreshToken?: string) => {
+export const setAuthSession = async (token: string, refreshToken?: string, rotation?: number) => {
+  if (rotation !== undefined && rotation !== sessionGeneration) return;
+  if (rotation === undefined) sessionGeneration++;
+  const generation = sessionGeneration;
   tokenCache = { loaded: true, value: token };
-  if (refreshToken) {
-    refreshCache = { loaded: true, value: refreshToken };
-  }
+  refreshCache = { loaded: true, value: refreshToken ?? null };
   await setStorageItem(TOKEN_KEY, token);
+  if (generation !== sessionGeneration) return;
   if (refreshToken) {
     await setStorageItem(REFRESH_TOKEN_KEY, refreshToken);
-  }
+  } else await removeStorageItem(REFRESH_TOKEN_KEY);
 };
 
 export const clearAuthSession = async () => {
+  const generation = ++sessionGeneration;
   tokenCache = { loaded: true, value: null };
   refreshCache = { loaded: true, value: null };
   await removeStorageItem(TOKEN_KEY);
-  await removeStorageItem(REFRESH_TOKEN_KEY);
+  if (generation === sessionGeneration) await removeStorageItem(REFRESH_TOKEN_KEY);
 };
