@@ -484,6 +484,39 @@ test('a repeated assignee and dated deadline stay intact on the way to the edito
   }
 });
 
+test('route complete Vietnamese deadline corrections without rewriting the user input', () => {
+  const pending = { hasRevisableProposal: true };
+  const waiting = { hasDraftClarification: true, shortAnswerField: 'deadline' } as const;
+  for (const content of [
+    'Thôi, đổi hạn chót thành 15:15 ngày 23/12 nhé, giữ nguyên giờ làm.',
+    'Khoan, chỉ sửa hạn chót thành 16:45 thôi, giữ nguyên bản nháp vừa tạo nhé.',
+    'Vậy cho hạn 16 giờ 30 nhé.',
+    'Vay cho han 16 gio 30 phut nhe',
+    'Cho hạn 16g30',
+    'Cho hạn 16h30p',
+    'Cho hạn 4 giờ rưỡi chiều nhé.',
+    'Cho hạn 17 giờ kém 15',
+    'Cho hạn 16:30:25 ngày 24/12',
+  ]) {
+    assert.equal(prepareAgentTurn(content, 'ask').mode, 'ask');
+    for (const followup of [pending, waiting]) {
+      assert.deepEqual(prepareAgentTurn(content, 'ask', followup), { mode: 'act', content });
+    }
+  }
+  for (const content of ['17 giờ kém 15', '16 giờ rưỡi', '4 giờ rưỡi chiều']) {
+    assert.equal(prepareAgentTurn(content, 'ask', pending).mode, 'ask');
+    assert.deepEqual(prepareAgentTurn(content, 'ask', waiting), { mode: 'act', content });
+  }
+  for (const content of [
+    'Vậy cho hạn 16 giờ 30 được không?',
+    'Thôi, không đổi hạn 16:30',
+    'Cho hạn 16 giờ 30 rồi xem lịch',
+    'Cho hạn 16 giờ 30 hay 17 giờ 30?',
+  ]) {
+    assert.equal(prepareAgentTurn(content, 'ask', waiting).mode, 'ask');
+  }
+});
+
 test('a work edit clarification still accepts a short named deadline, not an unlabelled clock', () => {
   for (const [prompt, content] of [
     [

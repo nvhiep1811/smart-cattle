@@ -25,10 +25,11 @@ record WorkRevision(CreateRequest task, String question) {
     private static final Pattern DUE_SHIFT = Pattern.compile(
             "(?:(?:doi|lui) han(?: chot)? |" + DUE_PREFIX + " *(?:them |by |\\+ *))"
                     + "(\\d{1,4}) *(?:phut|minutes?|mins?)" + END);
-    private static final String CLOCK = "\\d{1,2}:\\d{2}";
-    private static final String SPOKEN_CLOCK = "\\d{1,2} *(?:gio|h) *\\d{1,2}(?: *phut)?";
+    private static final String CLOCK = "\\d{1,2}:\\d{2}(?::\\d{2})?";
+    private static final String SPOKEN_CLOCK = "\\d{1,2} *(?:gio|h|g) *\\d{1,2}(?: *phut)?";
+    private static final String LOCAL_CLOCK = "(?:" + CLOCK + "|" + SPOKEN_CLOCK + ")(?: (?:sang|trua|chieu|toi|dem))?";
     private static final Pattern DUE_TIME = Pattern.compile(
-            DUE_PREFIX + "(?: *: *| )(?:(?:sang|thanh|la|luc|to|at) )?(" + CLOCK + "|" + SPOKEN_CLOCK + ")"
+            DUE_PREFIX + "(?: *: *| )(?:(?:sang|thanh|la|luc|to|at) )?(" + LOCAL_CLOCK + ")"
                     + "(?: (?:ngay )?(\\d{1,2}/\\d{1,2}(?:/\\d{4})?))?" + END);
     private static final Pattern DUE_ATTEMPT = Pattern.compile(
             "^" + DUE_PREFIX + "(?: *(?:them |by |\\+)| (?:thanh|sang|la|luc) \\d)");
@@ -42,7 +43,7 @@ record WorkRevision(CreateRequest task, String question) {
             + VERB + " )?(?:the )?" + FIELD + "\\b))\\s*");
     private static final DateTimeFormatter ISO = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
     private static final Pattern CLOCK_REPLY = Pattern.compile(
-            "(?:luc |at |by )?(" + CLOCK + "(?: *(?:am|pm))?|" + SPOKEN_CLOCK + ")(?: (?:nhe|please))?[.!]?");
+            "(?:luc |at |by )?(" + CLOCK + " *(?:am|pm)|" + LOCAL_CLOCK + ")(?: (?:nhe|please))?[.!]?");
 
     boolean accepts(String text) {
         if (text != null) text = command(text);
@@ -57,12 +58,28 @@ record WorkRevision(CreateRequest task, String question) {
     }
 
     private static String foldDeadline(String text) {
-        return fold(text).replaceFirst("^(?:a|thoi),? ", "");
+        return fold(AgentInputNormalizer.normalize(text)).replaceFirst("^(?:a|thoi),? ", "");
     }
 
     // Only normalize an entire matched clock. The shared parser still validates the time and date.
     private static String deadlineClock(String clock) {
-        return clock.replace("gio", "giờ").replace("phut", "phút");
+        return clock.replace("gio", "giờ").replace("phut", "phút")
+                .replace("sang", "sáng").replace("trua", "trưa").replace("chieu", "chiều")
+                .replace("toi", "tối").replace("dem", "đêm");
+    }
+
+    // A missing date can inherit the draft day; an unread date or clock fragment cannot.
+    private static boolean fullyParsed(String value, AgentRelativeTimeParser.ParsedTurnTime parsed) {
+        var remainder = new StringBuilder(value);
+        var time = parsed.times().getFirst();
+        // A combined date/time mention may give both fields the same span.
+        remainder.replace(time.start(), time.end(), " ".repeat(time.end() - time.start()));
+        for (var date : parsed.dates()) {
+            remainder.replace(date.start(), date.end(), " ".repeat(date.end() - date.start()));
+        }
+        String rest = fold(remainder.toString()).strip();
+        return rest.matches("(?:(?:luc|at) )?(?:nhe|please)?[.!]?")
+                || !parsed.dates().isEmpty() && rest.matches("(?:(?:ngay|on|at|luc) ?)*(?:nhe|please)?[.!]?");
     }
 
     private static String fold(String text) {
@@ -131,9 +148,10 @@ record WorkRevision(CreateRequest task, String question) {
                 if (duration == null || duration < 1 || duration > 1440) return invalid;
             } else {
                 if (value.matches("(?iu)(?:thêm|them|by|\\+).*")) return invalid;
+                value = AgentInputNormalizer.normalize(value);
                 var parsed = AgentRelativeTimeParser.parse(value, now);
                 if (parsed.ambiguous() || parsed.contradiction() || parsed.times().size() != 1
-                        || parsed.dates().size() > 1) return invalid;
+                        || parsed.dates().size() > 1 || !fullyParsed(value, parsed)) return invalid;
                 String slot = key.matches(".*bắt đầu|start.*") ? "start"
                         : key.matches("hạn.*|deadline|due.*") ? "due" : "finish";
                 if (!seen.add(slot)) return invalid;

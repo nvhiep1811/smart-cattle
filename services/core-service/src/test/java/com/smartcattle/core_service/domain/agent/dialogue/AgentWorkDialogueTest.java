@@ -107,6 +107,46 @@ class AgentWorkDialogueTest {
     }
 
     @Test
+    void revisionUnderstandsSpokenClocksWithoutEditingOtherFields() {
+        var day = NOW.toLocalDate().plusDays(10);
+        var task = new CreateRequest("Dọn máng", null, day.atTime(15, 0), day.atTime(17, 15),
+                Priority.NORMAL, member, day.atTime(15, 30));
+        var open = new WorkRevision(task, null);
+        for (var edit : List.of("Đổi hạn chót sang 16 giờ rưỡi", "Đổi hạn chót sang bốn giờ rưỡi chiều",
+                "Cho hạn 16h30p", "Cho hạn 16g30", "Vậy cho hạn 4 giờ rưỡi chiều nhé.")) {
+            assertThat(open.accepts(edit)).as(edit).isTrue();
+            var result = open.apply(edit, NOW, unused -> null);
+            assertThat(result.question()).as(edit).isNull();
+            assertThat(result.task().dueAt()).as(edit).isEqualTo(day.atTime(16, 30));
+        }
+        var waiting = new WorkRevision(task, "deadline-early");
+        assertThat(waiting.accepts("17 giờ kém 15")).isTrue();
+        assertThat(waiting.apply("17 giờ kém 15", NOW, unused -> null).task().dueAt()).isEqualTo(day.atTime(16, 45));
+        assertThat(open.apply("Đổi hạn sang 16:30:25 ngày 24/12", NOW, unused -> null).task().dueAt())
+                .isEqualTo(day.plusDays(1).atTime(16, 30, 25));
+    }
+
+    @Test
+    void incompleteTemporalParsesCannotSilentlyReuseAnOldDateOrRoundTheClock() {
+        var day = NOW.toLocalDate().plusDays(10);
+        var task = new CreateRequest("Dọn máng", null, day.atTime(15, 0), day.atTime(17, 15),
+                Priority.NORMAL, member, day.atTime(15, 30));
+        var open = new WorkRevision(task, null);
+        for (var value : List.of("16:30 ngày 24-12", "16:30 ngày 24.12", "16:30 ngày 24/12/26",
+                "16:30 sau 2 ngày", "16:30 ngày hai mươi bốn tháng mười hai", "16 giờ 30 phút 25 giây",
+                "16:30:75", "16 giờ kém 90", "16:30 ngày 24/12/2026 thêm 20 phút")) {
+            var result = open.apply("Đổi hạn chót sang " + value, NOW, unused -> null);
+            assertThat(result.question()).as(value).isNotNull();
+            assertThat(result.task()).as(value).isEqualTo(task);
+        }
+        for (var value : List.of("24/12/2026 16:30", "16:30 ngày 24-12-2026", "16:30 ngày 24.12.2026",
+                "16:30 ngày 24 tháng 12 năm 2026", "16:30 2026-12-24")) {
+            var result = open.apply("Đổi hạn chót sang " + value, NOW, unused -> null);
+            assertThat(result.task().dueAt()).as(value).isEqualTo(day.plusDays(1).atTime(16, 30));
+        }
+    }
+
+    @Test
     void restatingTheSameWorkerEditsOnlyTheDeadlineAndNeverReassigns() {
         var day = NOW.toLocalDate().plusDays(10);
         var task = new CreateRequest("Dọn máng", "Chuồng B", day.atTime(15, 0), day.atTime(17, 0),
