@@ -34,9 +34,9 @@ public class HealthPhotoService {
     public List<FileSummary> bind(UUID farm, UUID record, List<UUID> attachmentIds) {
         UUID actor = guard.lock(farm, false);
         if (!repo.exists(farm, record)) throw notFound();
-        // Each call binds a new set, so photos taken later are added to the report.
+        // A lost response must replay the same ordered set, not append it a second time.
         bindings.bind(new Caller(actor, farm, AccessChannel.TENANT),
-                new BindingTarget(farm, Purpose.HEALTH_RECORD_EVIDENCE, record, UUID.randomUUID()), attachmentIds);
+                new BindingTarget(farm, Purpose.HEALTH_RECORD_EVIDENCE, record, attachmentIds.getFirst()), attachmentIds);
         return list(farm, record, actor);
     }
 

@@ -104,8 +104,8 @@ public class AttachmentRepository {
         UUID id = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO attachments(id,farm_id,uploader_id,purpose,chat_conversation_id,support_conversation_id,support_ticket_id,draft_id,
-                    file_name,declared_media_type,expected_bytes,reserved_bytes,expires_at,vaccination_session_id,work_task_id,health_record_id)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    file_name,declared_media_type,expected_bytes,reserved_bytes,expires_at,vaccination_session_id,work_task_id,health_record_id,late_report_id)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """, id, scope.farmId(), scope.uploaderId(), scope.purpose().name(),
                 scope.purpose() == Purpose.FARM_CHAT_MESSAGE ? scope.parentId() : null,
                 scope.purpose() == Purpose.SUPPORT_CONVERSATION_MESSAGE ? scope.parentId() : null,
@@ -113,7 +113,8 @@ public class AttachmentRepository {
                 scope.draftId(), request.fileName(), request.declaredMediaType(), request.expectedBytes(), request.expectedBytes(), Timestamp.from(expiresAt),
                 scope.purpose()==Purpose.VACCINATION_EVIDENCE?scope.parentId():null,
                 scope.purpose()==Purpose.WORK_TASK_EVIDENCE||scope.purpose()==Purpose.LOT_DOCUMENT?scope.parentId():null,
-                scope.purpose()==Purpose.HEALTH_RECORD_EVIDENCE?scope.parentId():null);
+                scope.purpose()==Purpose.HEALTH_RECORD_EVIDENCE?scope.parentId():null,
+                scope.purpose()==Purpose.LATE_HEALTH_EVIDENCE?scope.parentId():null);
         return find(id, false).orElseThrow();
     }
 
@@ -173,6 +174,7 @@ public class AttachmentRepository {
             case SUPPORT_TICKET_MESSAGE -> row.getObject("support_ticket_id", UUID.class);
             case VACCINATION_EVIDENCE -> row.getObject("vaccination_session_id", UUID.class);
             case WORK_TASK_EVIDENCE, LOT_DOCUMENT -> row.getObject("work_task_id", UUID.class);
+            case LATE_HEALTH_EVIDENCE -> row.getObject("late_report_id", UUID.class);
             case HEALTH_RECORD_EVIDENCE -> row.getObject("health_record_id", UUID.class);
             default -> null;
         };

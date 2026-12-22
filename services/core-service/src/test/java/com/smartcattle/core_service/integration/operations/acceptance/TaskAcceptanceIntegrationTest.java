@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
@@ -42,6 +43,7 @@ import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisImageStorage;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisStorageException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
@@ -2112,6 +2114,177 @@ class TaskAcceptanceIntegrationTest {
         call(as(get("/sale-plans/" + run.plan() + "/delivery"), mai), null, 403);
         assertThat(read(a, "/sale-plans/delivery?workTaskId=" + run.task()).path("salePlanId").asText()).isEqualTo(run.plan());
         call(as(get("/sale-plans/delivery?workTaskId=" + UUID.randomUUID()), a), null, 404);
+    }
+
+    @Test
+    void twoWorkersWeighTheSameCowSeparatelyAndReplayTheirOwnReceipts() throws Exception {
+        Actor a = owner();
+        UUID cow = jdbc.queryForObject("select id from cattle where barn_id=?", UUID.class, barnWithCattle(a, null, 1));
+        String path = "/cattle/" + cow + "/growth-records";
+        var workers = List.of(worker(a), worker(a));
+        var ids = new ArrayList<UUID>();
+        LocalDateTime first = clock.now().minusMinutes(10).withNano(0);
+        long before = count("growth_records", cow);
+        for (int i = 0; i < workers.size(); i++) {
+            Actor who = workers.get(i);
+            UUID key = UUID.randomUUID();
+            LocalDateTime at = first.plusMinutes(i);
+            var body = Map.of("measuredAt", at.toString(), "weightKg", 318, "note", "Same scale");
+            var created = call(as(post(path), who).header("Idempotency-Key", key), body, 201);
+            var replay = call(as(post(path), who).header("Idempotency-Key", key), body, 201);
+            assertThat(replay.path("id")).isEqualTo(created.path("id"));
+            UUID id = UUID.fromString(created.path("id").asText());
+            ids.add(id);
+            assertThat(jdbc.queryForObject("""
+                    select count(*) from growth_records where id=? and cattle_id=? and measured_at=?
+                    and weight_kg=318 and created_by=?""", Integer.class, id, cow, at, who.user())).isOne();
+        }
+        assertThat(ids).doesNotHaveDuplicates();
+        assertThat(count("growth_records", cow)).isEqualTo(before + 2);
+    }
+
+    @Test
+    void aPendingSuspectedIllnessIsNotSilentlyLostAtDelivery() throws Exception {
+        Actor a = owner();
+        Actor keeper = worker(a);
+        var run = saleRun(a, keeper, 1, clock.now().plusMinutes(5));
+        doRun(keeper, run, List.of(0), List.of(), List.of());
+        UUID cow = run.cows().getFirst();
+        long preview = planVersion(a, run);
+        UUID task = send(keeper, cow, Map.of("temperature", 39.8, "choice", "HOLD", "reason", "Vừa đuổi bò chạy"));
+        assertThat(caseOf(a, cow).path("awaiting").asBoolean()).isTrue();
+        var blocked = read(a, "/sale-plans/" + run.plan() + "/delivery");
+        assertThat(blocked.at("/cows/0/clearance/reasonCode").asText()).isEqualTo("URGENT_HEALTH_REVIEW_PENDING");
+        assertThat(blocked.at("/cows/0/clearance/safe").asBoolean()).isFalse();
+        call(write(post("/sale-plans/" + run.plan() + "/deliveries"), a), Map.of("expectedVersion", preview), 409);
+        assertThat(jdbc.queryForObject("select status from cattle where id=?", String.class, cow)).isEqualTo("ACTIVE");
+        assertThat(count("cattle_sale_items", cow)).isZero();
+        assertThat(read(a, "/work-tasks/" + task + "/readings").path("reason").asText()).isEqualTo("Vừa đuổi bò chạy");
+        assertThat(read(a, "/sale-plans/" + run.plan() + "/delivery")).isEqualTo(blocked);
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 200);
+        assertThat(read(a, "/sale-plans/" + run.plan() + "/delivery").at("/cows/0/clearance/safe").asBoolean()).isTrue();
+    }
+
+    @Test
+    void anUrgentReportAfterPreviewBlocksTheEntireDirectSale() throws Exception {
+        Actor a = owner();
+        Actor keeper = worker(a);
+        UUID barn = barnWithCattle(a, null, 2);
+        List<UUID> cows = jdbc.queryForList("select id from cattle where barn_id=? order by code", UUID.class, barn);
+        var body = Map.of("soldAt", clock.now().minusMinutes(1).withNano(0).toString(),
+                "items", cows.stream().map(c -> Map.of("cattleId", c, "actualWeightKg", 300, "pricePerKg", 85000)).toList());
+        String preview = call(write(post("/sale-transactions/preview"), a), body, 201).path("id").asText();
+        send(keeper, cows.getLast(), Map.of("temperature", 39.8, "choice", "HOLD", "reason", "Vừa đuổi bò chạy"));
+        call(write(post("/sale-transactions/confirm"), a), Map.of("previewId", preview), 409);
+        call(write(post("/sale-transactions/preview"), a), body, 409);
+        for (UUID cow : cows) assertThat(count("cattle_sale_items", cow)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from sale_transactions where farm_id=?", Integer.class, a.farm())).isZero();
+    }
+
+    @Test
+    void lateWorkerObservationCannotReopenSoldCowOrChangeTheDeliveredTicket() throws Exception {
+        Actor a = owner();
+        Actor keeper = worker(a);
+        var run = saleRun(a, keeper, 2, clock.now().plusMinutes(5));
+        UUID cow = run.cows().getFirst();
+        var observation = Map.of("cattleId", cow, "observedAt", clock.now().minusHours(1).withNano(0).toString(),
+                "symptoms", "Late observation", "severity", "MODERATE", "signs", List.of());
+        String inbox = "/late-health-reports";
+        var body = Map.of("observation", observation, "weightKg", 315);
+        call(write(post(inbox), keeper), body, 409);
+        var readings = full(keeper, cow, Map.of("temperature", 39.8, "choice", "HOLD", "reason", "Late reading"));
+        doRun(keeper, run, List.of(0, 1), List.of(), List.of());
+        String ticket = "/sale-plans/" + run.plan();
+        call(write(post(ticket + "/deliveries"), a), Map.of("expectedVersion", planVersion(a, run)), 201);
+        var before = read(a, ticket + "/delivery");
+        UUID key = UUID.randomUUID();
+        for (int attempt = 0; attempt < 2; attempt++) {
+            call(as(post("/health-records"), keeper).header("Idempotency-Key", key), observation, 409);
+        }
+        // The readings picker only addresses active cattle, so no longer exposes this target.
+        call(write(post("/work-tasks/readings"), keeper), readings, 404);
+        JsonNode saved = call(as(post(inbox), keeper).header("Idempotency-Key", key), body, 201);
+        assertThat(saved.path("id").asText()).isNotBlank();
+        assertThat(call(as(post(inbox), keeper).header("Idempotency-Key", key), body, 201)).isEqualTo(saved);
+        call(as(post(inbox), keeper).header("Idempotency-Key", key), Map.of("observation", observation), 409);
+        Actor other = owner();
+        call(write(post(inbox), other), body, 404);
+        call(as(get(inbox), keeper), null, 403);
+        assertThat(read(other, inbox).size()).isZero();
+        JsonNode pending = read(a, inbox);
+        assertThat(pending.size()).isOne();
+        JsonNode row = pending.get(0);
+        // Each animal boards separately. The ticket header tracks the last one, not necessarily this cow.
+        assertThat(LocalDateTime.parse(row.path("soldAt").asText())).isEqualTo(jdbc.queryForObject(
+                "select sold_at from cattle_sale_items where farm_id=? and cattle_id=?", LocalDateTime.class, a.farm(), cow));
+        assertThat(row.path("reporterId").asText()).isEqualTo(keeper.user().toString());
+        assertThat(row.at("/report/observation/symptoms").asText()).isEqualTo("Late observation");
+        assertThat(row.at("/report/weightKg").asInt()).isEqualTo(315);
+        assertThat(row.path("receivedAt").asText()).isNotBlank();
+        assertThat(row.path("saleId").asText()).isEqualTo(jdbc.queryForObject(
+                "select sale_transaction_id from cattle_sale_items where cattle_id=?", UUID.class, cow).toString());
+        String review = inbox + "/" + saved.path("id").asText() + "/review";
+        var decision = Map.of("note", "Checked with the worker");
+        call(write(post(review), keeper), decision, 403);
+        call(write(post(review), other), decision, 404);
+        call(write(post(review), a), decision, 200);
+        call(write(post(review), a), decision, 409);
+        assertThat(read(a, inbox).size()).isZero();
+        assertThat(read(a, inbox + "?reviewed=true").at("/0/reviewNote").asText()).isEqualTo("Checked with the worker");
+        assertThat(jdbc.queryForObject("select count(*) from work_task_readings where cattle_id=? and worker_reason=?",
+                Integer.class, cow, "Late reading")).isZero();
+        assertThat(read(a, ticket + "/delivery")).isEqualTo(before);
+        assertThat(jdbc.queryForObject("select status from cattle where id=?", String.class, cow)).isEqualTo("SOLD");
+        assertThat(jdbc.queryForObject("select count(*) from cattle_sale_items where cattle_id=?", Integer.class, cow)).isOne();
+        assertThat(jdbc.queryForObject("select count(*) from health_records where cattle_id=? and symptoms=?",
+                Integer.class, cow, "Late observation")).isZero();
+    }
+
+    @Test
+    void twoOwnerSessionsDeliverOneTicketOnceAndReplayTheWinningReceipt() throws Exception {
+        Actor a = owner();
+        Actor keeper = worker(a);
+        var run = saleRun(a, keeper, 1, clock.now().plusMinutes(5));
+        doRun(keeper, run, List.of(0), List.of(), List.of());
+        String username = jdbc.queryForObject("select username from users where id=?", String.class, a.user());
+        var login = call(post("/auth/login").with(r -> { r.setRemoteAddr(username); return r; }),
+                Map.of("usernameOrEmail", username, "password", "StrongPass!123"), 200);
+        String token = login.path("token").asText();
+        assertThat(!token.isBlank() && !token.equals(a.token())).isTrue();
+        Actor b = new Actor(token, a.farm(), a.user(), a.member());
+        String path = "/sale-plans/" + run.plan() + "/deliveries";
+        var body = Map.of("expectedVersion", planVersion(a, run), "keepRest", false);
+        assertThat(planVersion(b, run)).isEqualTo(body.get("expectedVersion"));
+        call(write(post(path), keeper), body, 403);
+        call(write(post(path), owner()), body, 404);
+        var keys = List.of(UUID.randomUUID(), UUID.randomUUID());
+        var actors = List.of(a, b);
+        var ready = new CountDownLatch(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var replies = new ArrayList<Future<Integer>>();
+            for (int i = 0; i < 2; i++) {
+                var request = as(post(path), actors.get(i)).header("Idempotency-Key", keys.get(i))
+                        .contentType("application/json").content(json.writeValueAsString(body));
+                replies.add(pool.submit(() -> {
+                    ready.countDown();
+                    assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+                    return mvc.perform(request).andReturn().getResponse().getStatus();
+                }));
+            }
+            var codes = List.of(replies.get(0).get(30, TimeUnit.SECONDS), replies.get(1).get(30, TimeUnit.SECONDS));
+            assertThat(codes).containsExactlyInAnyOrder(201, 409);
+            int winner = codes.indexOf(201);
+            var replay = call(as(post(path), actors.get(winner)).header("Idempotency-Key", keys.get(winner)), body, 201);
+            assertThat(replay.path("cows").findValuesAsText("outcome")).containsExactly("SOLD");
+            call(as(post(path), actors.get(winner)).header("Idempotency-Key", keys.get(winner)),
+                    Map.of("expectedVersion", body.get("expectedVersion"), "keepRest", true), 409);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from cattle_sale_items where cattle_id=?",
+                Integer.class, run.cows().getFirst())).isOne();
+        assertThat(jdbc.queryForObject("select total_amount from sale_transactions where farm_id=?",
+                BigDecimal.class, a.farm())).isEqualByComparingTo("25500000");
+        assertThat(jdbc.queryForObject("select count(*) from cattle_command_receipts where farm_id=? and route=?",
+                Integer.class, a.farm(), path)).isOne();
     }
 
     @Test

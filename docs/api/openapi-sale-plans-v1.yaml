@@ -333,7 +333,7 @@ components:
       required: [safe]
       properties:
         safe: {type: boolean}
-        reasonCode: {type: [string, 'null'], enum: [WITHDRAWAL_PERIOD_ACTIVE, WITHDRAWAL_PERIOD_UNKNOWN, ACTIVE_TREATMENT_INCOMPLETE, null]}
+        reasonCode: {type: [string, 'null'], enum: [WITHDRAWAL_PERIOD_ACTIVE, WITHDRAWAL_PERIOD_UNKNOWN, ACTIVE_TREATMENT_INCOMPLETE, URGENT_HEALTH_REVIEW_PENDING, null]}
         clearAt: {type: [string, 'null'], description: When the withdrawal ends (local business time)}
     Candidate:
       type: object

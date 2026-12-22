@@ -53,6 +53,7 @@ public class SaleTransactionService {
             var checks=chronology.prepareChecks(farm,seen,request.soldAt());
             seen.stream().sorted().forEach(c->codes.put(c,checks.check(c)));
             withdrawal.requireClearForSale(farm,seen,request.soldAt());
+            withdrawal.requireUrgentReviewsResolved(farm, seen);
             var linked=repo.linkedPlanItems(farm,request.items().stream().map(LineRequest::salePlanItemId).toList());
             var lines=new ArrayList<Line>();BigDecimal weight=BigDecimal.ZERO,total=new BigDecimal("0.00");
             for(var row:request.items()) {
@@ -81,6 +82,7 @@ public class SaleTransactionService {
                 available(Objects.equals(planVersion(linked,row.cattleId(),row.salePlanItemId()),row.planVersion()),"Linked plan changed; preview again");
             }
             withdrawal.requireClearForSale(farm,cattleIds,p.soldAt());
+            withdrawal.requireUrgentReviewsResolved(farm, cattleIds);
             UUID sale=UUID.randomUUID();repo.insert(farm,actor,sale,p);
             var affected=new TreeSet<UUID>();var left=new TreeSet<UUID>();
             for(var row:p.items()) {

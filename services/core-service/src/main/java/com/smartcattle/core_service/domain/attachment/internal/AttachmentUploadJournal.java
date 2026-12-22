@@ -268,6 +268,7 @@ public class AttachmentUploadJournal {
             case SUPPORT_CONVERSATION_CREATE, SUPPORT_TICKET_CREATE, LOT_DOCUMENT_CREATE -> "attachment_drafts";
             case VACCINATION_EVIDENCE -> "vaccination_execution_sessions";
             case WORK_TASK_EVIDENCE, LOT_DOCUMENT -> "work_tasks";
+            case LATE_HEALTH_EVIDENCE -> "late_health_reports";
             case HEALTH_RECORD_EVIDENCE -> "health_records";
             default -> throw conflict();
         };
